@@ -880,12 +880,6 @@ steps:
       name: mi
       value: (1,2)
       expect: { shows: "[(1,2)] (1,2)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point's dimension is set at the load: content from a math input is an error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -1538,7 +1538,6 @@ expectedFailures:
             - "after step 3 (drag): $s.length is"
             - "after step 10 (drag): renders w: endpoints"
             - "after step 10 (drag): $K is"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -1606,7 +1605,6 @@ expectedFailures:
         fails:
             - "after step 2 (drag): renders s: endpoints"
             - "after step 2 (drag): $m is"
-            - "after a save and reload: <document>"
 ```
 
 ```yaml case

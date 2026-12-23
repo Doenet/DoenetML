@@ -867,10 +867,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#4604"
-        reason: "the submitted fields show blanks, before and after the reload, where the answer also holds a choice input that selects several"
+        reason: "a choice input's submitted response before any submission is the empty text, shown as nothing, not the blank"
         fails:
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (reload): shows"
+            - "after the load: shows"
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input
@@ -2551,7 +2550,7 @@ answer that makes its own input, it describes that input: `description.written`.
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
 through to the source's), #4249 (an answer's `<shortDescription>` and `<description>` go to no
-input written in it, with no warning), #4134 (on the cells core, a reference to a `<description>` written in an input is refused).
+input written in it, with no warning).
 
 **Cases.**
 

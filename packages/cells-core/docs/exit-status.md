@@ -8,7 +8,7 @@ re-checked separately. This file is replaced at each re-check.
 | ---------------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
 | 1. The specification holds         | fail    | 4,406 cases; 1,404 carry a `cells` marker, 1,385 of them citing to-do issues, 18 a divergence        |
 | 3. Every consumer on the core API  | fail    | Prototype specs run on cells (#2933 closed); behavioral specs (#2934) open; 37 parity rows open      |
-| 4. Students' work is safe          | unknown | The case runner's round trip fails on 11 marked cases; docs examples aren't round-tripped            |
+| 4. Students' work is safe          | partial | Cases: no round-trip failure left (the 11 markers retired); docs: every example that runs round-trips clean, 235 known failures stop before it |
 | 5. No known crash from author input | fail    | 5 open "stops the core" issues and a panic in a spec case; the nightly fuzzer failed its last 3 runs |
 | 6. Not worse for students          | pass    | Every measure no slower, within the 8 ms tolerance; prototype page 3.49 MB, under 3.52 MB budget     |
 
@@ -39,12 +39,28 @@ re-checked separately. This file is replaced at each re-check.
   - Headless grading, printing, the docs site and the editor were not checked in this pass. They count as unknown.
 - **Biggest blockers:** #2934, the 37 open parity rows, and an API test for each of the remaining consumers.
 
-## 4. Students' work is safe: unknown
+## 4. Students' work is safe: partial
 
-- **Cases:** the case runner saves and reloads at the end of every cells case. 11 markers still name a failure "after a save and reload".
-  - #3462 (written list entries lost on reload) now holds on the tip. Its markers were retired in `83ef77edb5`.
-  - Two `repeat.md` drag cases newly differ after the reload, in a point's `selectedStyle`. That's for stream 14.
-- **Docs examples:** they aren't round-tripped, so this half of the check can't be measured yet.
+Re-checked by stream 7 on the tip after `f9fc78d45d`.
+
+- **Cases: pass.** The case runner saves and reloads at the end of every cells case, marked or not.
+  No marker names a failure "after a save and reload" any more. The 11 that did were run with that
+  line removed, and all 12 lines (in 11 cases) now hold, so they were retired:
+  - types.md ×4 (responses), diagnostics.md and names.md (#3462, a written entry), names.md and
+    repeat.md ×2 (#3815 drags), lineSegment.md ×2 (#4125, slope and endpoints), answer.md
+    (#3786, a written `maxNumAttempts`).
+  - The fixes that closed them on the way: a saved list entry named by its item (`number1`, row
+    111), a capped list's written value (#4112), an orbital diagram's row labels (row 62), a
+    matrix saved as its tree (row 1).
+- **Docs examples: partial.** The docs runner already round-trips: after an example's checks pass it
+  saves, reloads and compares the flat DAST and the saved state (`docsExamples.ts`, "a save and
+  reload changes it"). All 2,452 cells docs tests pass, so every example that gets that far
+  reloads the same. The 235 examples listed in `knownFailures/cells` stop at their first failure
+  and are never round-tripped.
+  - What full coverage takes: in `docsExamples.ts`, run the round trip after an expected failure too
+    (the document loaded, whatever it showed or reported), and report a difference as its own
+    failure, separate from the known one. Expect a small change to the runner and a sweep of
+    whatever it finds in those 235 examples.
 - **Clean slate:** decided (2026-12-16). Nothing to check.
 
 ## 5. No known crash from author input: fail

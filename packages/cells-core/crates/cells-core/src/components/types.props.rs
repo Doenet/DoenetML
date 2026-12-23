@@ -61,6 +61,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("addControls", Is(C::Text)),
     ("allowImplicitIdentities", Is(C::Boolean)),
     ("allowPermutations", Is(C::Boolean)),
+    ("allowDilation", Is(C::Boolean)),
     ("allowReflection", Is(C::Boolean)),
     ("allowRotation", Is(C::Boolean)),
     ("allowTranslation", Is(C::Boolean)),
@@ -142,6 +143,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("positionFromAnchor", Is(C::Text)),
     ("preserveCase", Is(C::Boolean)),
     ("preserveLastChoice", Is(C::Boolean)),
+    ("preserveSimilarity", Is(C::Boolean)),
     ("readOnly", Is(C::Boolean)),
     ("renderAsMath", Is(C::Boolean)),
     ("rendered", Is(C::Boolean)),
@@ -793,7 +795,8 @@ impl ComponentType {
                 ("math", Is(Math)),
                 ("number", Is(Number)),
             ],
-            Boolean | When => &[("value", Is(Boolean))],
+            Boolean => &[("value", Is(Boolean))],
+            When => &[("value", Is(Boolean)), ("fractionSatisfied", Is(Number))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
             ExtractMath => &[

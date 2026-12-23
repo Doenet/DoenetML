@@ -5688,15 +5688,6 @@ expectedFailures:
         reason: "a subset of the reals written as a response stops the load"
         fails:
             - "does not load: Error: subset.toMathExpression is not a function"
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a subset of the reals is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s1'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s2'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -8129,7 +8120,6 @@ expectedFailures:
         reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
         fails:
             - "after step 3 (click): shows"
-            - "after a save and reload: <document> (the document's child 1)'s child 3 is"
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
 ```
 
@@ -9519,8 +9509,8 @@ doenetML: |
     </document>
 expect: { shows: "1: [answer], 2: [answer] 1 1" }
 steps:
-    - { do: typeMath, name: a1, value: "1", expect: {} }
-    - { do: typeMath, name: a2, value: "999", expect: {} }
+    - { do: typeMath, name: a1, value: "1", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
+    - { do: typeMath, name: a2, value: "999", expect: { shows: "1: [answer], 2: [answer] 1 1" } }
     - { do: submit, name: d, expect: { shows: "1: [answer], 2: [answer] 1 1" } }
 ```
 

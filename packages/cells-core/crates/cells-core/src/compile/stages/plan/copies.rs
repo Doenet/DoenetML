@@ -324,6 +324,21 @@ impl<'a> Planning<'a> {
         let echo_type = self.echo_referent_type(t, e, referent);
         let echoes_referent =
             |i: usize, name: &str| echo_type.is_some_and(|ty| ty.prop_index(name) == Some(i));
+        // A referent of another type of its own: no composite or option,
+        // which the build reads through to what it holds.
+        // Told only along elements and iterations, whose types outlining
+        // knows; a pick's are its option's, which the build reads.
+        let plain_path = self.ar.refs[extend.index()]
+            .steps
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
+        let other_type = plain_path
+            && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
+                ty != component_type
+                    && ty.structure_kind().is_none()
+                    && ty.type_decl() != crate::components::TypeDecl::ByElement
+            })
+            && !of_prop;
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -338,6 +353,11 @@ impl<'a> Planning<'a> {
                     Source::absent()
                 }
                 _ if when == Some(i) => Source::constant(0.0),
+                // An extend of a component of another type is refused
+                // (doenet-e0065): its ports are another type's, which no
+                // prop aliases by position; each is the missing value
+                // (#4579).
+                _ if other_type => Source::constant(f64::NAN),
                 _ => Source::port_of(extend, i),
             })
             .collect();
