@@ -4650,3 +4650,16 @@ fn an_ode_solution_shows_as_the_current_core_shows_it() {
         "f(10) = 22026.46854132"
     );
 }
+
+/// A button with no label written shows its `label` property, which an
+/// `updateValue` may change (#2984).
+#[test]
+fn a_button_shows_the_label_an_update_writes() {
+    let mut doc = load(r#"<updateValue name="uv" target="$uv.label" newValue="Hello!"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "");
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "Hello!");
+}

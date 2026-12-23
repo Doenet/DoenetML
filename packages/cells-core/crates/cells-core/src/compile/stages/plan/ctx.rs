@@ -196,6 +196,25 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = self.p.rd.dast;
         let scope = self.p.rd.child_scope(t, e);
         let children = self.elem().children.clone();
+        // A label of one text element is that text, which a change
+        // written to the label sets (`$ti.label` of
+        // `<label><text>Hello</text></label>`, INHERITANCE-1.9, #2984).
+        if mode == Joined::Shown
+            && let [Child::Elem(k)] = children[..]
+        {
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled("(a child)".into()),
+            ));
+            if self.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text)
+                && self.p.rd.own_row(t, k).node != NodeId::NONE
+                && d.attr_peek(self.p.rd.own_row(t, k).node, "hide").is_none()
+            {
+                return Ok(Some(Source::reference(p)));
+            }
+        }
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
             let source = match ch {

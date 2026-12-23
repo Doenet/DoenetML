@@ -6071,14 +6071,6 @@ expect: { shows: "" }
 steps:
     - { do: click, name: uv, expect: { shows: "Hello!" } }
     - { do: reload, expect: { shows: "Hello!" } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
 ```
 
 ```yaml case

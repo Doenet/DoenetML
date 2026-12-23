@@ -734,7 +734,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(is_name) = doc.attr_text(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
     {
-        return name_as_label(doc, c);
+        return written_label(r, c).unwrap_or_else(|| name_as_label(doc, c));
     }
     if let Some(referent) = doc.components.referent(c) {
         return label_of(r, referent);
@@ -752,7 +752,18 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(answer) = sole_input_of(doc, c) {
         return label_of(r, answer);
     }
-    String::new()
+    written_label(r, c).unwrap_or_default()
+}
+
+/// A button's or an input's `label` property, where its label is a value
+/// an `updateValue` may change (#2984): its name made a label, or empty
+/// where nothing else gives one (`plan_label`).
+fn written_label(r: &mut Reader<'_>, c: CompIdx) -> Option<String> {
+    let ty = r.doc.component_type(c);
+    if !(ty.is_button() || ty.is_input()) || ty.prop_index("label").is_none() {
+        return None;
+    }
+    Some(r.text(c, "label"))
 }
 
 /// The component whose own `<label>` child is `c`'s label, as `label_of`
