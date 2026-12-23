@@ -2280,15 +2280,6 @@ expect: { shows: "[graph] 4 purple 2 red" }
 name: a graphical object's default is style 1, in a graph or in prose
 doenetML: <p><point name="P"/> <vector name="v"/> <line name="l"/></p><p>$P.styleNumber $v.styleNumber $l.styleNumber</p>
 expect: { shows: "(0, 0) (1, 0) 0 = -y 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
 ```
 
 ```yaml case
@@ -2318,31 +2309,12 @@ expect:
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no error at styleNumber=\"0\", and styleNumber isn't a property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "styleNumber=\"0\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleNumber"'
 ```
 
 ```yaml case
 name: an inherited style 0 stops at a graphical object
 doenetML: <section styleNumber="0"><graph><point name="P"/><text name="u" anchor="(1,1)">b</text></graph><text name="t">a</text><group styleNumber="0"><point name="Q"/></group></section><p>$P.styleNumber $t.styleNumber $u.styleNumber $Q.styleNumber</p>
 expect: { shows: "[graph] a (0, 0) 1 0 0 1" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ```yaml case
@@ -2502,21 +2474,6 @@ expect:
         - { ref: $R.textStyleDescription, value: blue }
     diagnostics:
         - { level: info, marks: styleNumber="2" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber, textColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
-        fails:
-            - "after the load: $P.styleNumber is"
-            - "after the load: $P.textColor is"
-            - "after the load: $P.textStyleDescription is"
-            - "after the load: $Q.styleNumber is"
-            - "after the load: $Q.textColor is"
-            - "after the load: $Q.textStyleDescription is"
-            - "after the load: $R.styleNumber is"
-            - "after the load: $R.textColor is"
-            - "after the load: $R.textStyleDescription is"
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -3809,14 +3766,6 @@ expect:
         - { ref: $s.P.styleDescription, value: blue }
         - { ref: $s.Q.styleDescription, value: orange }
         - { ref: $B.styleDescription, value: red }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $s.P.styleDescription is"
-            - "after the load: $s.Q.styleDescription is"
-            - "after the load: $B.styleDescription is"
 ```
 
 ```yaml case
