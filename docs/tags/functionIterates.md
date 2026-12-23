@@ -548,7 +548,7 @@ expectedFailures:
         reason: "a point from an iterate is an error, and isn't drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: renders Q: it is not drawn'
+            - "after the load: renders Q: it is not drawn"
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
 ```
 

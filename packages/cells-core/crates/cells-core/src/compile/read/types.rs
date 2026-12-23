@@ -387,7 +387,26 @@ impl SourceReader<'_> {
                     }
                     return Typed::Is(typed);
                 }
-                let node = self.elem(t, c).node;
+                // A clone (an answer in a copy of a section) is read as the
+                // answer it was copied from, followed back.
+                let (mut at, mut node) = ((t, c), self.elem(t, c).node);
+                for _ in 0..16 {
+                    if node != NodeId::NONE {
+                        break;
+                    }
+                    let Some(p) = self.elem(at.0, at.1).extend else {
+                        break;
+                    };
+                    let Ok((_, Some(next))) = self.ref_target(ar, at.0, p) else {
+                        break;
+                    };
+                    at = next;
+                    node = self.elem(at.0, at.1).node;
+                }
+                if node == NodeId::NONE {
+                    return Typed::Unknown;
+                }
+                let (t, c) = at;
                 match self.answer_is_text(t, c, node) {
                     Ok(true) => Some(PropType::Is(Role::TextValue.ty())),
                     Ok(false) if self.answer_is_boolean(t, c, node) => {

@@ -217,17 +217,14 @@ expectedFailures:
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>; an extend of a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.p"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.p"'
             - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$e.p"'
             - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
 ```
 
 ```yaml case
@@ -595,8 +592,8 @@ steps:
     - { do: typeMath, name: "r[2].mi", value: "8", expect: { shows: "[true] [], [8] [], [7]" } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a repeat is cells-banned: an error box in place of the copy"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
@@ -631,8 +628,8 @@ steps:
               - { ref: "$outer[1].r2[1].Q", value: "(5,5)" }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a <repeatForSequence> is refused (cells-banned): an error box"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
@@ -975,8 +972,8 @@ expectedFailures:
         fails:
             - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a repeat is refused"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - 'after the load: unexpected error cells-banned at ""'
             - 'after step 1 (setBoolean): unexpected error cells-banned at ""'
@@ -1757,7 +1754,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - "after the load: no accessibility level 1 at \"<mathInput\""
+            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -2132,12 +2129,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of a repeat as a list is refused (e0065), an error box in its place, and typing into the input bound to the copy throws"
+        reason: "the extend holds the repeat's values, but simplified (2, 4), and an index into it or its copy reads the whole list or a blank, so neither input writes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$r\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 1 (typeMath): Error"
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 3 (reload): shows"
+            - 'after step 3 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
 ```
 
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend

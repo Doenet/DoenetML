@@ -705,13 +705,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: it passed only while the input's accessibility diagnostic counted as one"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ```yaml case
@@ -966,17 +959,6 @@ steps:
       expect:
           renders:
               free: { points: [[1, 0], [2, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute on a line: an error at the whole tag, and the line moves"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: movable"
-            - "after step 1 (drag): renders l: points"
-            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -1469,14 +1451,6 @@ expectedFailures:
         ref: "#4162"
         reason: "a circle is drawn as not movable, but a drag of its center still moves it"
         fails:
-            - "after step 1 (drag): renders c: center"
-            - "after step 2 (drag): renders d: center"
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute on a circle: an error at the whole tag, and the circle moves"
-        fails:
-            - "after the load: renders c: movable"
-            - "after the load: renders d: movable"
             - "after step 1 (drag): renders c: center"
             - "after step 2 (drag): renders d: center"
 ```
@@ -2377,12 +2351,6 @@ expect:
     shows: "0 [graph] 1"
     diagnostics:
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: 'no warning at styleNumber="$n", a 0 the compile could decide (ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no warning at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2525,12 +2493,6 @@ expect: { shows: "[graph] 2 1" }
 name: a list's styleNumber fills in what an entry's source doesn't set
 doenetML: <group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>
 expect: { shows: "x y x, y 3 2" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "an entry of a collect reads its source's styleNumber, 0, not the collect's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3312,12 +3274,6 @@ expectedFailures:
         fails:
             - "after the load: renders b: textColor"
             - "after the load: renders b: textColorDarkMode"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a text, a math, a number or a boolean: drawn in the page's color"
-        fails:
-            - "after the load: renders b: textColor"
-            - "after the load: renders b: textColorDarkMode"
 ```
 
 ```yaml case
@@ -3337,13 +3293,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <p> and an <em> are sent no style: their own words are in the page's color"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders e: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <p> or for what is in it"
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
@@ -3371,12 +3320,11 @@ expectedFailures:
             - "after the load: renders s.li: textColor"
     cells:
         ref: "#4227"
-        reason: "no text color is sent for a container"
+        reason: "the section is sent its style, but it is drawn as a division, whose renderer reads none: its heading, words and list items are in the page's color"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
             - "after the load: renders s.ti: textColor"
-            - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
 ```
 
@@ -3399,16 +3347,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <div>, an <alert>, an <em> and a <span> are sent no style"
-        fails:
-            - "after the load: renders d: textColor"
-            - "after the load: renders a: textColor"
-            - "after the load: renders e: textColor"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders e2: textColor"
-            - "after the load: renders a2: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a container or for a text in one"
         fails:
             - "after the load: renders d: textColor"
             - "after the load: renders a: textColor"
@@ -3447,18 +3385,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <p>, a <span> and a <div> are sent no style: no color and no background"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders p: backgroundColor"
-            - "after the load: renders p: backgroundColorDarkMode"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders sp: backgroundColor"
-            - "after the load: renders d: textColor"
-            - "after the load: renders d: backgroundColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color or background is sent"
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
@@ -3876,20 +3802,20 @@ expectedFailures:
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
-            - "after the load: unexpected info doenet-i0054 at \"$s[1]\""
-            - "after the load: unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
+            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
 ```
 
 ```yaml case
@@ -3936,19 +3862,6 @@ expectedFailures:
     js:
         ref: "#4120, #3178"
         reason: "no error at load: the updateValue is a button whose click silently changes nothing; and no warning at the binding"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-    cells:
-        ref: "#4120, #3178"
-        reason: "no error at load: the updateValue is a button; and no warning at the binding"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
@@ -4544,14 +4457,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
             - 'after step 3 (setBoolean): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
             - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding to a graph's bound that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-            - 'after step 1 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-            - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -5053,7 +4958,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
+        reason: 'fixLocation="false" on an extend of a location-fixed point unfixes it, and it reports false'
         fails:
             - "after the load: renders XF: movable"
             - "after the load: $XF.fixLocation is"
@@ -5205,14 +5110,14 @@ steps:
         - { ref: $UK, value: "(9,9)" }
         - { ref: $K, value: "(9,9)" }
 expectedFailures:
-  cells:
-    ref: "#3844"
-    reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
-    fails:
-      - "after the load: renders UV: headMovable"
-      - "after step 4 (drag): $UF is"
-      - "after step 5 (drag): $UHF is"
-      - "after step 6 (drag): $UK is"
+    cells:
+        ref: "#3844"
+        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
+        fails:
+            - "after the load: renders UV: headMovable"
+            - "after step 4 (drag): $UF is"
+            - "after step 5 (drag): $UHF is"
+            - "after step 6 (drag): $UK is"
 ```
 
 ```yaml case
@@ -5259,19 +5164,19 @@ steps:
         - { ref: $o2C1.fixed, value: true }
         - { ref: $o2E1.fixed, value: true }
 expectedFailures:
-  cells:
-    ref: "#3844"
-    reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
-    fails:
-      - "after the load: $jC2.fixLocation is"
-      - "after the load: $oC2.fixLocation is"
-      - "after the load: $o2C2.fixLocation is"
-      - "after step 1 (setBoolean): $jC1.fixed is"
-      - "after step 1 (setBoolean): $jE1.fixed is"
-      - "after step 1 (setBoolean): $oC1.fixed is"
-      - "after step 1 (setBoolean): $oE1.fixed is"
-      - "after step 1 (setBoolean): $o2C1.fixed is"
-      - "after step 1 (setBoolean): $o2E1.fixed is"
+    cells:
+        ref: "#3844"
+        reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
+        fails:
+            - "after the load: $jC2.fixLocation is"
+            - "after the load: $oC2.fixLocation is"
+            - "after the load: $o2C2.fixLocation is"
+            - "after step 1 (setBoolean): $jC1.fixed is"
+            - "after step 1 (setBoolean): $jE1.fixed is"
+            - "after step 1 (setBoolean): $oC1.fixed is"
+            - "after step 1 (setBoolean): $oE1.fixed is"
+            - "after step 1 (setBoolean): $o2C1.fixed is"
+            - "after step 1 (setBoolean): $o2E1.fixed is"
 ```
 
 ---
@@ -5372,10 +5277,10 @@ expectedFailures:
         ref: "#3435"
         reason: "a vector shows its displacement without its display settings"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p1d shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p3d shows'
+            - "after the load: p1 shows"
+            - "after the load: p1d shows"
+            - "after the load: p3 shows"
+            - "after the load: p3d shows"
 ```
 
 ```yaml case

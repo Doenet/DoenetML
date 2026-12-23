@@ -726,13 +726,13 @@ expectedFailures:
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - "after the load: unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
             - "after the load: unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
             - "after the load: unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
             - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
             - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
             - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
             - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
 ```
@@ -875,13 +875,6 @@ expectedFailures:
             - 'after the load: no error at "$l.points[3]"'
             - 'after the load: no error at "$l.points[3].x"'
             - 'after the load: no error at "$l.points[3].coords"'
-            - 'after the load: no error at "$pg.vertices[4].x.latex"'
-            - 'after the load: no error at "$Q.xs[0]"'
-            - 'after the load: no error at "$Q.xs[0].latex"'
-            - 'after the load: no error at "$pl[5].x.latex"'
-            - 'after the load: no error at "$s[7].value.latex"'
-            - 'after the load: no error at "$v.xs[3].text"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p>'
 ```
 
 ```yaml case

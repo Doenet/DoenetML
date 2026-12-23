@@ -85,6 +85,22 @@ pub(crate) struct Plans {
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// The style numbers given by a value that is 0 unless something
+    /// writes it, for the check's verdict (ADR 0126, decision 5).
+    pub(crate) style_zero: Vec<StyleZero>,
+}
+
+/// A graphical object's `styleNumber` given by a reference to a value
+/// planned as a given 0 (`<number name="n">0</number>`): the DoenetML
+/// decides it, a warning, when nothing writes that value.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct StyleZero {
+    /// The object's node, where the warning is.
+    pub(crate) node: crate::dast::NodeId,
+    /// The value's template, element and port.
+    pub(crate) template: TemplateId,
+    pub(crate) elem: ElemId,
+    pub(crate) port: usize,
 }
 
 impl Compiled {
@@ -121,6 +137,39 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// Where a collect's copy of element `source` takes the collect's
+    /// style number in place of its source's, the copy's port and the
+    /// collect's (a style number is last before the flags, so each type's
+    /// is at its own place): a copy takes the
+    /// style its source writes, not the one it inherits (INHERITANCE-1.7),
+    /// and with none written, the style where the copy sits (#2983). A
+    /// graphical source keeps its own beside a collect planned as style 0,
+    /// which draws no graphics. The template graph and the build ask the
+    /// same.
+    pub(crate) fn collect_style_port(
+        &self,
+        dast: &Dast,
+        (st, se): (TemplateId, ElemId),
+        (ct, ce): (TemplateId, ElemId),
+    ) -> Option<(usize, usize)> {
+        let row = self.templates.get(st.index())?.row(se);
+        let pi = row.component_type.style_prop()?;
+        let node = row.attr_node(dast, "styleNumber");
+        if node != crate::dast::NodeId::NONE && dast.attr_peek(node, "styleNumber").is_some() {
+            return None;
+        }
+        let collect = self.templates.get(ct.index())?;
+        let at = collect.row(ce).component_type.style_prop()?;
+        let zero = matches!(
+            collect.plan(ce).props.get(at),
+            Some(Source::Leaf(Leaf::Const(v))) if *v == 0.0
+        );
+        if row.component_type.is_graphical() && zero {
+            return None;
+        }
+        Some((pi, at))
+    }
+
     /// How plan `p` is shown in an error, spelled from `dast`.
     pub(crate) fn ref_display(&self, dast: &Dast, p: RefId) -> String {
         display_of(dast, &self.refs[p.index()])

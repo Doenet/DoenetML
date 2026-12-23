@@ -124,7 +124,7 @@ expectedFailures:
         ref: "#3426"
         reason: "with its displacement written, the vector shows the displacement"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -146,7 +146,7 @@ expectedFailures:
         ref: "#3426"
         reason: "with x written, the vector shows (3, 0), though the warning says it has no value"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
     cells:
         ref: "#3327"
         reason: "a tail that is an array, [1,2], gives no warning"
@@ -179,12 +179,6 @@ expectedFailures:
         reason: "the vector shows its displacement, though the warning says it has no value"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: a tail of three is an error, cells-bad-math, and one from an input an arity error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -231,12 +225,11 @@ expect:
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
 expectedFailures:
     cells:
-        ref: "#3327, #2989"
-        reason: "an array is read as coordinates, with no warning, and three coordinates are an error, cells-bad-math"
+        ref: "#3327"
+        reason: "an array is read as coordinates, with no warning (doenet-i0053)"
         fails:
             - 'after the load: no warning at "tail=\"[1,2]\""'
             - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
-            - "after the load: unexpected warning doenet-w0008 at \"<vector copy=\\\"$v2\\\"/>\""
 ```
 
 ```yaml case
@@ -361,8 +354,8 @@ expectedFailures:
         ref: "#3429"
         reason: "an extend of a coords as content is an error, cells-bad-math"
         fails:
-            - 'after the load: renders f:'
-            - 'after the load: unexpected error cells-bad-math at'
+            - "after the load: renders f:"
+            - "after the load: unexpected error cells-bad-math at"
 ```
 
 ```yaml case
@@ -411,9 +404,9 @@ expectedFailures:
         ref: "#3429"
         reason: "an extend of a coords as content is an error, cells-bad-math, so it can't be dragged"
         fails:
-            - 'renders f:'
-            - 'unexpected error cells-bad-math at'
-            - 'after step 4 (drag): Error: no drag for a <_error>'
+            - "renders f:"
+            - "unexpected error cells-bad-math at"
+            - "after step 4 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -577,7 +570,7 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: no info at"
             - "after the load: no warning at"
-            - "after step 1 (drag): p shows \"[ 5, 7 ]; ( 5, 7 ) ( 5, 6 ) ( 5, 6 )\", expected \"[5,6]; ＿ ＿ ＿\""
+            - 'after step 1 (drag): p shows "[ 5, 7 ]; ( 5, 7 ) ( 5, 6 ) ( 5, 6 )", expected "[5,6]; ＿ ＿ ＿"'
             - "after step 1 (drag): no info at \"<vector name=\\\"v\\\">$arr</vector>\""
             - "after step 1 (drag): no warning at \"<vector name=\\\"w\\\">[5,6)</vector>\""
             - "after step 1 (drag): no warning at \"<vector name=\\\"u\\\">{5,6}</vector>\""
@@ -2643,8 +2636,8 @@ expectedFailures:
         ref: "#3427"
         reason: "a negative magnitude reverses the vector"
         fails:
-            - 'after step 3 (typeMath): renders v: head is'
-            - 'after step 3 (typeMath): $v.magnitude is'
+            - "after step 3 (typeMath): renders v: head is"
+            - "after step 3 (typeMath): $v.magnitude is"
 ```
 
 ```yaml case
@@ -2799,16 +2792,16 @@ expectedFailures:
         ref: "#3428"
         reason: "displayWithAngleBrackets is refused, so the vector shows in parentheses"
         fails:
-            - 'p2 shows'
-            - 'p3 shows'
-            - 'p1a shows'
-            - 'p2a shows'
-            - 'p2d shows'
-            - 'p3d shows'
-            - 'p3a shows'
-            - 'p1ad shows'
-            - 'p3ad shows'
-            - 'unexpected error cells-unsupported-attribute at'
+            - "p2 shows"
+            - "p3 shows"
+            - "p1a shows"
+            - "p2a shows"
+            - "p2d shows"
+            - "p3d shows"
+            - "p3a shows"
+            - "p1ad shows"
+            - "p3ad shows"
+            - "unexpected error cells-unsupported-attribute at"
 ```
 
 ```yaml case
@@ -2823,7 +2816,7 @@ expectedFailures:
         ref: "#3435"
         reason: "a vector shows its displacement in scientific notation, whatever avoidScientificNotation says"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ## Label

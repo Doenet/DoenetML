@@ -448,11 +448,16 @@ describe.each(CORES)("renders a text's colors on the %s core", (core) => {
         (await runCase({ doenetML, expect: { renders } as any }, core)).join(
             "\n",
         );
+    // The paragraph's words and its emphasis: in its style on the cells
+    // core, in the page's color on the JavaScript core, which sends a <p>
+    // and an <em> no style (#911).
+    const [pColor, pColorDark] =
+        core === "cells" ? ["#D4042D", "#FF7A7A"] : ["black", "white"];
     it("passes when it states what is drawn", { timeout: 60000 }, async () => {
         expect(
             await failures({
-                p: { textColor: "black", backgroundColor: "none" },
-                e: { textColor: "black", textColorDarkMode: "white" },
+                p: { textColor: pColor, backgroundColor: "none" },
+                e: { textColor: pColor, textColorDarkMode: pColorDark },
                 t: { textColor: "#d4042d", textColorDarkMode: "#ff7a7a" },
                 t2: { textColor: "#D4042D", backgroundColor: "none" },
                 t4: {
@@ -473,13 +478,13 @@ describe.each(CORES)("renders a text's colors on the %s core", (core) => {
         async () => {
             expect(
                 await failures({
-                    p: { textColor: "#D4042D" },
+                    p: { textColor: "green" },
                     t4: { backgroundColor: "none", kind: "text" },
                     P: { textColor: "black" },
                 }),
             ).toBe(
                 [
-                    'after the load: renders p: textColor is "black", expected "#D4042D"',
+                    `after the load: renders p: textColor is "${pColor}", expected "green"`,
                     'after the load: renders t4: backgroundColor is "yellow", expected "none"',
                     "after the load: renders t4: it is drawn as a text outside a graph, which has no description yet",
                     "after the load: renders P: it is drawn in a graph as a <point>: only a text, a math, a number or a label in a graph has text colors (a graphical object's are its style's)",

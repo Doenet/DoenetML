@@ -275,7 +275,9 @@ mod col {
 
 /// The definition of `<latex>`.
 mod latex {
+    use crate::compile::api::*;
     use crate::components::define::*;
+    use crate::program::{OpSpec, SymKind, text_ops::SplitBy};
 
     component! {
         /// A snippet of LaTeX: its text as written, and the LaTeX of the
@@ -283,12 +285,78 @@ mod latex {
         tags: ["latex"],
         flags: [container],
         props {
+            // Its LaTeX, read back (`$l.value`, `$l.text`, `$l.latex`):
+            // its children's, a text as written and a value's LaTeX, as
+            // an `<m>`'s; made only where it or what is made of it is read
+            // (ADR 0127, the planner's).
+            value: by_planner { text },
+            // That LaTeX read as math, and its number, as a `<text
+            // isLatex>`'s; how many characters, words and list items it has.
+            math: by_planner { derived, expr_of: math },
+            number: by_planner { derived },
+            numCharacters: computed(OpSpec::Sym(SymKind::TextLength), [value]) { derived },
+            numWords: computed(
+                OpSpec::Sym(SymKind::SplitCount { by: SplitBy::TextWord }),
+                [value]
+            ) { derived },
+            numListItems: computed(
+                OpSpec::Sym(SymKind::SplitCount { by: SplitBy::ListItem }),
+                [value]
+            ) { derived },
             // Attributes read back as the current core shows them (ADR 0124).
             isLatex: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
-        planner: Props,
+        alternate_names {
+            text: value,
+            latex: value,
+        }
+        planner: Plan(plan),
+    }
+
+    /// Every prop it has that is its LaTeX or made of it.
+    const OF_VALUE: [&str; 8] = [
+        "value",
+        "text",
+        "latex",
+        "math",
+        "number",
+        "numCharacters",
+        "numWords",
+        "numListItems",
+    ];
+
+    /// Its LaTeX, where a reference reads it or what is made of it.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let value = if OF_VALUE.iter().any(|n| ctx.reads_prop(n)) {
+            match ctx.notation_latex(&mut wiring, None)? {
+                Some((latex, _)) => latex.into(),
+                None => Wire::absent(),
+            }
+        } else {
+            Wire::absent()
+        };
+        let at = Props::PORTS;
+        let as_math = || Source::computed(OpSpec::Sym(SymKind::LatexAsMath), vec![at.value]);
+        let math = match ctx.reads_prop("math") {
+            true => as_math().into(),
+            false => Wire::absent(),
+        };
+        let number = match ctx.reads_prop("number") {
+            true => {
+                let math = wiring.hidden(as_math());
+                Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![math])
+            }
+            false => Wire::absent(),
+        };
+        wiring.set_planned(Planned {
+            value,
+            math,
+            number,
+        });
+        Ok(wiring)
     }
 }
 

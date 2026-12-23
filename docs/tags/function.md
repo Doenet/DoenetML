@@ -770,13 +770,6 @@ expect:
     shows: "[graph: curve] 2 9"
     showsOf:
         - { name: p, shows: "2 9" }
-expectedFailures:
-    cells:
-        ref: "#4296"
-        reason: "an evaluation is an unevaluated cases expression"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
 ```
 
 ## Open items

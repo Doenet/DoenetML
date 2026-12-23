@@ -121,7 +121,7 @@ expectedFailures:
         ref: "#3015"
         reason: "a bare reference to an <updateValue> is cells-uncopyable-type, so the item can't be shown or clicked"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$v"'
             - 'after step 1 (click): Error: "r[1].v" does not resolve: notFound'
 ```
@@ -142,7 +142,7 @@ expectedFailures:
         ref: "#3015"
         reason: "a bare reference to an <updateValue> is cells-uncopyable-type, so the item can't be shown or clicked"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$i"'
             - 'after step 1 (click): Error: "r[1].i" does not resolve: notFound'
 ```
@@ -380,7 +380,7 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
     cells:
         ref: "#3811"
-        reason: "<group extend=\"$r[2]\"/> is cells-uncopyable-type (an error box), and no info while the iteration is withheld; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        reason: '<group extend="$r[2]"/> is cells-uncopyable-type (an error box), and no info while the iteration is withheld; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
@@ -820,12 +820,12 @@ doenetML: <shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shu
 expect:
   shows: "true, true true true"
 expectedFailures:
-  cells:
-    ref: "#3858"
-    reason: "a for of several references, or of an index, is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh[2] $sh[1]\" valueName='
+    cells:
+        ref: "#3858"
+        reason: "a for of several references, or of an index, is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh[2] $sh[1]\" valueName='
 ```
 
 ```yaml case
@@ -836,12 +836,12 @@ expect:
   diagnostics:
     - { level: error, marks: 'for="$so[2] $t"', code: doenet-e0081 }
 expectedFailures:
-  cells:
-    ref: "#3858"
-    reason: "a for of several references, or of an index, is unsupported"
-    fails:
-      - 'after the load: no error at "for=\"$so[2] $t\""'
-      - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$so[2] $t\" valueName=\"v\'
+    cells:
+        ref: "#3858"
+        reason: "a for of several references, or of an index, is unsupported"
+        fails:
+            - 'after the load: no error at "for=\"$so[2] $t\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$so[2] $t\" valueName=\"v\'
 ```
 
 ```yaml case
@@ -851,18 +851,18 @@ expect:
   shows: "1, 2, 3 2"
   diagnostics: []
 expectedFailures:
-  js:
-    ref: "#4391"
-    reason: "e0081 at the for"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0081 at "for=\"$so[2]\""'
-  cells:
-    ref: "#3858"
-    reason: "a for of several references, or of an index, is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-unsupported at "<repeat type=\"text\" for=\"$so[2]\" '
+    js:
+        ref: "#4391"
+        reason: "e0081 at the for"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$so[2]\""'
+    cells:
+        ref: "#3858"
+        reason: "a for of several references, or of an index, is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat type=\"text\" for=\"$so[2]\" '
 ```
 
 ```yaml case
@@ -967,7 +967,7 @@ expectedFailures:
         ref: "#3825"
         reason: "a group of composites is taken as an item of several components, and a name after an item of several references is not read yet"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "$d.P"'
             - 'after the load: unexpected error doenet-e0094 at "$d.P"'
 ```
@@ -997,7 +997,7 @@ expectedFailures:
         ref: "#3825"
         reason: "a group in for is iterated child by child ([a], [b], [c]), and a name after an item of several references is not read yet (cells-unsupported at $d.R)"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "$d.R"'
 ```
 
@@ -1035,8 +1035,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - "after the load: unexpected error cells-unknown-prop at \"$d.P\""
-            - "after step 1 (setBoolean): unexpected error cells-unknown-prop at \"$d.P\""
+            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$d.P"'
 ```
 
 ```yaml case

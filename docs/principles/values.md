@@ -1526,13 +1526,13 @@ expectedFailures:
         ref: "#3075, #4455, #4607"
         reason: "a name in a conditionalContent with no else gives a tag no info, a missing boolean is a blank, not false, and a label types a blank as LaTeX"
         fails:
-            - 'after the load: renders P1: label'
-            - 'after the load: renders P4: label'
+            - "after the load: renders P1: label"
+            - "after the load: renders P4: label"
             - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
-            - 'after the load: renders P5: label'
+            - "after the load: renders P5: label"
 ```
 
 ```yaml case
@@ -1553,7 +1553,7 @@ expectedFailures:
         ref: "#3444"
         reason: "a point whose number of coordinates is known only as the document runs is an error"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1611,7 +1611,7 @@ expectedFailures:
         ref: "#3445"
         reason: "a list of vectors is unsupported"
         fails:
-            - 'after step 1 (setBoolean): s shows'
+            - "after step 1 (setBoolean): s shows"
             - 'after the load: unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
 ```
@@ -1837,8 +1837,8 @@ expectedFailures:
         ref: "#3444"
         reason: "a point whose number of coordinates is known only as the document runs is an error"
         fails:
-            - 'after the load: r[2].p shows'
-            - 'after the load: r[2].q shows'
+            - "after the load: r[2].p shows"
+            - "after the load: r[2].q shows"
 ```
 
 ```yaml case
@@ -1880,8 +1880,8 @@ expectedFailures:
         ref: "#4555"
         reason: "an aspectRatio cleared is NaN, not a blank"
         fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): q shows'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -2650,7 +2650,7 @@ expectedFailures:
         reason: "a point's content of unknown size beside x is an error (arity mismatch)"
         fails:
             - "after step 1 (typeMath): shows"
-            - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ```yaml case
@@ -2723,8 +2723,8 @@ expectedFailures:
             - 'after the load: no info at "<point name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</point>"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"D\"'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
+            - "after the load: q shows"
+            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -2751,8 +2751,8 @@ expectedFailures:
             - 'after the load: no info at "<vector name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</vector>"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"A\"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"D\"'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
+            - "after the load: q shows"
+            - "after the load: r shows"
 ```
 
 ```yaml case

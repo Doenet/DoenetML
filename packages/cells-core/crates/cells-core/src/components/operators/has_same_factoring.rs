@@ -42,6 +42,22 @@ component! {
         restrictDivision: Bool(false),
         monomialFactorMustMatch: Bool(false),
         allowOnlySignDifferences: Bool(false),
+        // How far numbers may differ where the two are compared, as the
+        // current core's: a literal number, as an answer's.
+        allowedErrorInNumbers: Text,
+        allowedErrorIsAbsolute: Bool(false),
+        includeErrorInNumberExponents: Bool(false),
+        // Compare attributes the current core's takes (a `<boolean>`'s)
+        // and compares nothing by: taken, changing nothing.
+        // `numSignErrorsMatched`, which it does compare by, is refused.
+        symbolicEquality: Text,
+        expandOnCompare: Text,
+        simplifyOnCompare: Text,
+        unorderedCompare: Text,
+        matchByExactPositions: Text,
+        numPeriodicSetMatchesRequired: Text,
+        caseInsensitiveMatch: Text,
+        matchBlanks: Text,
     }
     children: List,
     planner: Plan(plan),
@@ -51,10 +67,25 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
+    let allowed_error = match attrs.allowedErrorInNumbers.as_deref() {
+        None => 0.0,
+        Some(text) => match text.trim().parse::<f64>() {
+            Ok(v) if v.is_finite() && v >= 0.0 => v,
+            _ => {
+                return Err(Error::Unsupported(format!(
+                    "allowedErrorInNumbers=\"{}\": only a literal number is modelled",
+                    text.trim()
+                )));
+            }
+        },
+    };
     let opts = FactoringOpts {
         restrict_division: attrs.restrictDivision,
         monomial_must_match: attrs.monomialFactorMustMatch,
         only_sign_differences: attrs.allowOnlySignDifferences,
+        allowed_error_bits: allowed_error.to_bits(),
+        error_is_absolute: attrs.allowedErrorIsAbsolute,
+        error_in_exponents: attrs.includeErrorInNumberExponents,
     };
     let variable = variables_of(ctx, "variable", attrs.variable)?
         .into_iter()

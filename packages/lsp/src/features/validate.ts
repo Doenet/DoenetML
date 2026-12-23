@@ -63,12 +63,21 @@ export function addValidationSupport(
         documents.all().forEach(validateTextDocument);
     });
 
+    // The viewer's diagnostics for a document the editor hasn't opened here
+    // yet. A viewer whose core starts quickly (its compiled wasm shared by
+    // the page) reports before the editor's first `didOpen` arrives; they
+    // were dropped then, and the editor showed none of them until the
+    // viewer reported again. They are kept and applied when the document
+    // opens: they describe the source it opens with.
+    const pendingAdditionalDiagnostics = new Map<string, Diagnostic[]>();
+
     connection.onRequest(
         DOENET_LSP_METHODS.setAdditionalDiagnostics,
         (params: { uri: string; additionalDiagnostics: Diagnostic[] }) => {
             const { uri, additionalDiagnostics } = params;
             const info = documentInfo.get(uri);
             if (!info) {
+                pendingAdditionalDiagnostics.set(uri, additionalDiagnostics);
                 return;
             }
             info.additionalDiagnostics = additionalDiagnostics;
@@ -91,7 +100,11 @@ export function addValidationSupport(
     documents.onDidChangeContent(async (change) => {
         const uri = change.document.uri;
         let info = documentInfo.get(uri);
+        // The viewer's diagnostics that arrived before the document opened.
+        let pending: Diagnostic[] | undefined;
         if (!info) {
+            pending = pendingAdditionalDiagnostics.get(uri);
+            pendingAdditionalDiagnostics.delete(uri);
             const autoCompleter = new AutoCompleter();
             info = {
                 autoCompleter,
@@ -101,8 +114,12 @@ export function addValidationSupport(
             documentInfo.set(uri, info);
         }
         info.autoCompleter.setSource(change.document.getText());
-        // Additional diagnostics may no longer be relevant after the contents of the file changes
+        // Additional diagnostics may no longer be relevant after the contents
+        // of the file changes, except the ones that came before it opened.
         info.additionalDiagnostics.length = 0;
+        if (pending) {
+            info.additionalDiagnostics.push(...pending);
+        }
 
         // Queue the rust-adapter source sync *now*, before this async handler
         // yields.  `updateSource` synchronously appends to the adapter's sync
@@ -215,6 +232,7 @@ export function addValidationSupport(
         const info = documentInfo.get(event.document.uri);
         info?.rustCoreTerminate?.();
         documentInfo.delete(event.document.uri);
+        pendingAdditionalDiagnostics.delete(event.document.uri);
     });
 
     async function validateTextDocument(

@@ -22,4 +22,12 @@ spec! {
         request { "n.value" = 3 }
         expect { "e.text" = "1s² 2s¹" }
     }
+
+    // Whether it is a number, and its shape, as a math's (#2866).
+    case "a configuration's isNumber and shape read back as a math's" {
+        doenet r#"<electronConfiguration name="e">1s^2 2s^2</electronConfiguration>
+                  <text name="a">$e.isNumber|$e.numDimensions|$e.numRows</text>"#;
+        expect { "a.value" = "false|1|1" }
+        diagnostics []
+    }
 }
