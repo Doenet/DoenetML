@@ -181,6 +181,23 @@ const NAVIGATED_DIVISIONS = new Set([
     "givenAnswer",
 ]);
 
+/** Whether a hold refuses a write of `cells`, prop `prop` of `c`: any
+ * cell held, or, for one point's coordinates, every one (a shape's
+ * points, written whole, are refused by any one held). A coordinate held
+ * alone (`<number fixed>`) stays where it is while the drag moves the
+ * others, as the current core's movePoint (#3812). */
+function refusedByHold(
+    core: Core,
+    c: number,
+    prop: string,
+    cells: number[],
+): boolean {
+    const held = cells.filter((k) => core.is_held(k)).length;
+    return core.is_coords_prop(c, prop)
+        ? held > 0 && held === cells.length
+        : held > 0;
+}
+
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
     return {
@@ -1201,7 +1218,7 @@ export class CellsDocument implements DoenetDocument {
             return { reason: "notWritable" };
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
-        if (cells.some((k) => core.is_held(k))) {
+        if (refusedByHold(core, c, target, cells)) {
             return {
                 reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
             };
@@ -1370,8 +1387,11 @@ export class CellsDocument implements DoenetDocument {
         const type = bridge.table.componentType(c);
         const properties = propertiesOf(type);
         const free = (prop: string) =>
-            !Array.from(core.prop_cells(c, prop) as Uint32Array).some((k) =>
-                core.is_held(k),
+            !refusedByHold(
+                core,
+                c,
+                prop,
+                Array.from(core.prop_cells(c, prop) as Uint32Array),
             );
         const out: WritableProp[] = [];
         for (const name of candidates) {

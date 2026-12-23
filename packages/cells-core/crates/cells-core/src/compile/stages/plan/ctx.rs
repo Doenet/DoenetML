@@ -2083,6 +2083,34 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last))
     }
 
+    /// The texts of the `<choice>` children of the `<choiceInput>` that
+    /// reference `p` names by a path of names alone, white space collapsed,
+    /// when it writes one or more and each is text alone: None otherwise.
+    pub(crate) fn ref_written_choice_texts(&self, p: RefId) -> Option<Vec<String>> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let mut texts = Vec::new();
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Element if d.str(k) == "choice" => {
+                    let text: String = d
+                        .children(k)
+                        .iter()
+                        .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                        .collect::<Option<String>>()?;
+                    texts.push(text.split_whitespace().collect::<Vec<_>>().join(" "));
+                }
+                NodeKind::Text if d.str(k).trim().is_empty() => {}
+                NodeKind::Element if d.str(k) == "label" => {}
+                _ => return None,
+            }
+        }
+        (!texts.is_empty()).then_some(texts)
+    }
+
     /// How many coordinates the point or vector reference `p` names (its
     /// whole, its `coords`, `head`, `tail` or `displacement`) writes
     /// literally as its content (`<point>(1,2)</point>`: 2), nothing else
@@ -2491,12 +2519,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
-    /// An info with code `code` about the element's attribute `attr`,
-    /// decided at compile and present for good (DIAGNOSTICS-2.2, #3949):
-    /// what a reader may enter there that the element can't use.
-    pub(crate) fn info_at_attribute(&mut self, attr: &str, code: &'static str, message: &str) {
+    /// An info with code `code` about the element's attribute `attr`, or
+    /// the element itself without one, decided at compile and present for
+    /// good (DIAGNOSTICS-2.2, #3949): what a reader may enter there that
+    /// the element can't use.
+    pub(crate) fn info_at_attribute(
+        &mut self,
+        attr: Option<&str>,
+        code: &'static str,
+        message: &str,
+    ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
-        d.attribute = Some(attr.to_string());
+        d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
 

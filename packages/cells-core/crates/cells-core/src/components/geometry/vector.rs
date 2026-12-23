@@ -256,9 +256,36 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => (None, Named::Content),
     };
+    // A tail that is one reference to a math input's value has the
+    // value's dimension as the document runs (#2989).
+    let tail_input = match &attrs.tail {
+        Some(PointAttr::Point(GivenPoint::Ref(p)))
+            if ctx.ref_kind(*p) == Some(ValueKind::Math)
+                && ctx.reference_type(*p)? == Some(ComponentType::MathInput) =>
+        {
+            Some(*p)
+        }
+        _ => None,
+    };
     let tail = point(attrs.tail, attr::tail)?;
     let head = point(attrs.head, attr::head)?;
     let len = |p: &Option<Vec<Wire>>| p.as_ref().map(Vec::len);
+    // One of another dimension than what it goes with leaves the vector no
+    // value: each coordinate is blank while the counts differ, with an info
+    // at load, for what a reader may enter (`doenet-w0008`).
+    let gate_by = match (tail_input, len(&displacement).or(len(&head)), len(&tail)) {
+        (Some(p), Some(n), Some(t)) if t == n => {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0008",
+                &format!(
+                    "`tail` is read from an input: while it gives this `<vector>` a number of coordinates other than {n}, the vector has no value."
+                ),
+            );
+            Some((p, n))
+        }
+        _ => None,
+    };
     // Two pieces of different dimensions: no value, with a warning
     // (`doenet-w0008`), the first named as written.
     let mismatch = match (len(&displacement), len(&tail), len(&head)) {
@@ -268,6 +295,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => None,
     };
     let mut wiring = ElemWiring::of(ComponentType::Vector);
+    // Each piece's coordinate times 1 while the input's count is `n`,
+    // else blank.
+    let (tail, displacement, head) = match gate_by {
+        Some((p, n)) => {
+            let dims = wiring.hidden(Source::dims(p));
+            let same = wiring.hidden(Source::computed_k(OpSpec::Eq, dims, n as f64));
+            let gate = wiring.hidden(Source::computed_k(
+                OpSpec::ZeroTo,
+                same,
+                crate::program::MISSING,
+            ));
+            let mut gated = |ws: Option<Vec<Wire>>| {
+                ws.map(|ws| {
+                    ws.into_iter()
+                        .map(|w| {
+                            let port = wiring.hidden_wire(w);
+                            Wire::from(Source::computed(OpSpec::Mul, vec![port, gate]))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            };
+            (gated(tail), gated(displacement), gated(head))
+        }
+        None => (tail, displacement, head),
+    };
     let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let draggable_flags = |wiring: &mut ElemWiring| {
         let [draggable, head_draggable] = super::drag::flags(

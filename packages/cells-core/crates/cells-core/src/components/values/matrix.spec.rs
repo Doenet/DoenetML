@@ -163,4 +163,12 @@ spec! {
         expect { "t.value" = r"\begin{bmatrix} h\left(x\right) \\ k x \end{bmatrix}|\begin{bmatrix} q\left(y\right) \\ h x \end{bmatrix}|\begin{bmatrix} h\left(x\right) & k\left(x\right) \end{bmatrix}" }
         diagnostics []
     }
+
+    // Its text and LaTeX, as it shows, and whether it is a number (#2866).
+    case "a matrix's text, latex and isNumber read back as a math's" {
+        doenet r#"<matrix name="m"><row>1 2</row><row>3 4</row></matrix>
+                  <text name="b">$m.text|$m.isNumber|$m.numListItems</text>"#;
+        expect { "b.value" = "[[1, 2], [3, 4]]|false|1" }
+        diagnostics []
+    }
 }
