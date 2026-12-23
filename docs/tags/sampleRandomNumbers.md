@@ -622,11 +622,19 @@ expectedFailures:
             - 'after the load: no error at "numTrials=\"-1\""'
             - 'after the load: no error at "logVariance=\"-1\""'
             - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"again\"'
-            - "after step 1 (click): Error: no click for a <_error>"
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"0.4\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.5\""'
+            - "after step 1 (click): shows"
+            - "after step 1 (click): no error at \"variance=\\\"-1\\\"\""
+            - "after step 1 (click): no error at \"numTrials=\\\"-1\\\"\""
+            - "after step 1 (click): no error at \"logVariance=\\\"-1\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.4\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"2.5\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"0.4\\\"\""
+            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.5\\\"\""
+            - "after step 1 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"again\\\" target=\\\"$c\\\" actionName=\\\"resample\\\"/>\""
 ```
 
 ## Reported moments

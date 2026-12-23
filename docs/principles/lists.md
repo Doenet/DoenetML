@@ -673,7 +673,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $poly.vertices[3] is"
-            - "after the load: unexpected error cells-arity-mismatch at \"<polygon name=\\\"poly\\\" vertices=\\\"$c\\\"/>\""
+            - "after the load: unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\" vertices=\\\"$c\\\"/>\""
 ```
 
 ```yaml case
@@ -1985,7 +1985,6 @@ expectedFailures:
         reason: "no `x` there"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g.x"'
             - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
 ```
 
@@ -2126,10 +2125,8 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'after the load: unexpected error cells-banned at "$cc"'
-            - 'after the load: unexpected error cells-unknown-prop at "$gr.numItems"'
             - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
             - 'after the load: unexpected error cells-unknown-prop at "$gs.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$gw.numItems"'
             - 'after the load: unexpected error cells-not-indexable at "$gs[1]"'
 ```
 
@@ -4867,9 +4864,9 @@ expectedFailures:
         reason: "an error at the <shuffle>, for another reason: `l` has no default prop"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-no-default-prop at "<shuffle name=\"s\">$l</shuffle>"'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-no-default-prop at "<shuffle name=\"s\">$l</shuffle>"'
+            - "after the load (variant 1): unexpected error cells-list-of-lists at \"$l\""
+            - "after the load (variant 2): unexpected error cells-list-of-lists at \"$l\""
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry

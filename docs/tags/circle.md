@@ -784,13 +784,6 @@ expect:
         - { ref: $a.draggable, value: true }
         - { ref: $b.filled, value: true }
         - { ref: $b.draggable, value: false }
-expectedFailures:
-    cells:
-        ref: "#4059, #4162"
-        reason: "filled is an unknown property, and draggable an unsupported attribute: an error at the whole tag, and no property"
-        fails:
-            - "after the load: $a.draggable is"
-            - "after the load: $b.draggable is"
 ```
 
 ### circle.style-description: its style in words

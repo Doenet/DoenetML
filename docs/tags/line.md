@@ -222,14 +222,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: pa shows"
             - "after the load: pb shows"
-            - "after the load: $c.coeffVar1 is"
-            - "after the load: $c.coeffVar2 is"
-            - "after the load: $d.coeffVar1 is"
-            - "after the load: $d.coeffVar2 is"
-            - "after the load: $e.coeffVar1 is"
-            - "after the load: $e.coeffVar2 is"
-            - "after the load: $f.coeffVar1 is"
-            - "after the load: $f.coeffVar2 is"
 ```
 
 ```yaml case
@@ -610,7 +602,6 @@ expectedFailures:
             - 'after the load: no warning at "equation=\"/2\""'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"a\"'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"b\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.coeffVar1"'
 ```
 
 ```yaml case
@@ -634,8 +625,6 @@ expectedFailures:
         reason: "the constant of a blank equation is NaN, not blank, and the coefficients of the variables are unknown properties"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.coeffVar1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.coeffVar2"'
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
@@ -864,9 +853,6 @@ expectedFailures:
         reason: "numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
         fails:
             - "after the load: pv shows"
-            - "after the load: $l.coeff0 is"
-            - "after the load: $l.coeffVar1 is"
-            - "after the load: $l.coeffVar2 is"
             - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
 ```
 

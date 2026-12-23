@@ -20,8 +20,7 @@
         "fails": [
             "after the load: shows",
             "unexpected error cells-unknown-prop at \"$mi1.prefill",
-            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols",
-            "unexpected error cells-unknown-prop at \"$mi2.prefillLatex"
+            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols"
         ]
     },
     "reference/mathInput.mdx#554437ac89": {
@@ -36,7 +35,7 @@
     },
     "reference/mathInput.mdx#638a603142": {
         "ref": "#3630",
-        "reason": "a blank's latex is \uff3f where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
+        "reason": "a blank's latex is ＿ where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
         "fails": [
             "after the load: shows",
             "after step 1 (editMath): shows",

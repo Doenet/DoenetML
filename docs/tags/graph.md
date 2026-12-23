@@ -4815,7 +4815,6 @@ expectedFailures:
         ref: "#4253"
         reason: "an image takes no anchor, positionFromAnchor or draggable, and has none to read"
         fails:
-            - 'unexpected error cells-unknown-prop at "$u.'
             - "after the load: renders t: positionFromAnchor"
             - "after step 5 (setBoolean): renders u: movable"
             - "after step 6 (setBoolean): renders t: movable"

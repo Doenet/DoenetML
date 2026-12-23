@@ -1542,7 +1542,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
             - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
-            - 'unexpected error cells-no-default-prop at "<award>$g</award>"'
+            - "after the load: unexpected warning doenet-w0206 at \"<award>$g</award>\""
 ```
 
 ```yaml case
@@ -3304,9 +3304,10 @@ expectedFailures:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a5\">$c</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"a7\"><award><group><'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
+            - "after step 1 (typeMath): unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
 ```
 
 ```yaml case
@@ -3328,9 +3329,9 @@ expectedFailures:
         reason: "a bare reference to a group is cells-no-default-prop, and a group in an award cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a1\">$g</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"a2\">'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
+            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a1\\\">$g</answer>\""
 ```
 
 ```yaml case

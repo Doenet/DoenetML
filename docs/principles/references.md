@@ -850,7 +850,6 @@ expectedFailures:
         reason: "a <shuffle> of a <group> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle><group><mathInput/>'
 ```
 
 ```yaml case
@@ -1542,11 +1541,7 @@ expectedFailures:
         ref: "#4102, #2999"
         reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
         fails:
-            - "after the load: $g3.l.coeffVar1 is"
-            - "after the load: $g3.l.coeffVar2 is"
             - "after the load: $g3.l.variables is"
-            - "after step 1 (drag): $g1.l.coeffVar1 is"
-            - "after step 1 (drag): $g1.l.coeffVar2 is"
 ```
 
 ```yaml case

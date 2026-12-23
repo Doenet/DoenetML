@@ -388,12 +388,6 @@ expect:
         - { ref: "$x.vertices[2]", value: "(4,0)" }
         - { ref: "$x.vertices[3][2]", value: 3 }
         - { ref: "$x.vertices[2].x", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#4059"
-        reason: "numSides is unknown"
-        fails:
-            - "after the load: $x.numSides is"
 ```
 
 ```yaml case
@@ -563,13 +557,6 @@ expect:
         - { ref: $b.draggable, value: false }
         - { ref: $b.verticesDraggable, value: true }
         - { ref: $c.preserveSimilarity, value: true }
-expectedFailures:
-    cells:
-        ref: "#4059, #3320"
-        reason: "filled, rigid and preserveSimilarity are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $a.preserveSimilarity is"
-            - "after the load: $c.preserveSimilarity is"
 ```
 
 ### polygon.style-description: its style in words
@@ -1378,5 +1365,26 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
             - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipP\"'
             - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipR\"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): renders pg: it"
+            - "after step 1 (click): no info at \"<callAction name=\\\"flipP\\\"\""
+            - "after step 1 (click): unexpected error doenet-e0090 at \"allowReflection=\\\"$b\\\"\""
+            - "after step 1 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipP\\\" target=\\\"$pg\\\" actionName=\\\"r"
+            - "after step 1 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipR\\\" target=\\\"$r\\\" actionName=\\\"re"
+            - "after step 2 (click): renders r: it"
+            - "after step 2 (click): no info at \"<callAction name=\\\"flipP\\\"\""
+            - "after step 2 (click): no info at \"<callAction name=\\\"flipR\\\"\""
+            - "after step 2 (click): unexpected error doenet-e0090 at \"allowReflection=\\\"$b\\\"\""
+            - "after step 2 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipP\\\" target=\\\"$pg\\\" actionName=\\\"r"
+            - "after step 2 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipR\\\" target=\\\"$r\\\" actionName=\\\"re"
+            - "after step 3 (setBoolean): unexpected error doenet-e0090 at \"allowReflection=\\\"$b\\\"\""
+            - "after step 3 (setBoolean): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipP\\\" target=\\\"$pg\\\" actionNam"
+            - "after step 3 (setBoolean): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipR\\\" target=\\\"$r\\\" actionName"
+            - "after step 4 (click): renders pg: it"
+            - "after step 4 (click): unexpected error doenet-e0090 at \"allowReflection=\\\"$b\\\"\""
+            - "after step 4 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipP\\\" target=\\\"$pg\\\" actionName=\\\"r"
+            - "after step 4 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipR\\\" target=\\\"$r\\\" actionName=\\\"re"
+            - "after step 5 (click): renders r: it"
+            - "after step 5 (click): unexpected error doenet-e0090 at \"allowReflection=\\\"$b\\\"\""
+            - "after step 5 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipP\\\" target=\\\"$pg\\\" actionName=\\\"r"
+            - "after step 5 (click): unexpected error cells-boxed-referent at \"<callAction name=\\\"flipR\\\" target=\\\"$r\\\" actionName=\\\"re"
 ```

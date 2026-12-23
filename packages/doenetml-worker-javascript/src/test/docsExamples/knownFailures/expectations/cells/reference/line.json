@@ -1,13 +1,4 @@
 {
-    "reference/line.mdx#2f7f23ae5f": {
-        "ref": "#2999",
-        "reason": "coeffVar1 and coeffVar2 are unknown properties, and coeff0 has the other sign",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.coeffVar1\"",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.coeffVar2\""
-        ]
-    },
     "reference/line.mdx#4e41500c92": {
         "ref": "#4162, #2982",
         "reason": "draggable and hide are unsupported attributes on a line: error boxes, the line can be dragged, and it is still drawn when hidden",
