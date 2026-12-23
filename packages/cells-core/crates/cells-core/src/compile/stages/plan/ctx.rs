@@ -270,7 +270,28 @@ impl<'a> PlanCtx<'_, 'a> {
                         None,
                         RefDisplay::Spelled("(a child)".into()),
                     ));
-                    self.joined_ref(wiring, p)
+                    let source = self.joined_ref(wiring, p);
+                    // One that writes its `hide` adds nothing while it is
+                    // hidden, as it shows (LISTS-1.5, #2982).
+                    let node = self.p.rd.own_row(t, k).node;
+                    match (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
+                        .then(|| self.child_prop(k, "hide"))
+                        .flatten()
+                    {
+                        Some(h) => {
+                            let shown = wiring.hidden(source);
+                            let hide = wiring.hidden(Source::reference(h));
+                            let hidden =
+                                wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+                            let one = wiring.hidden(Source::constant(1.0));
+                            let pick =
+                                wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
+                            let id = self.p.ar.intern_literal(d, "");
+                            let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+                            Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, empty])
+                        }
+                        None => source,
+                    }
                 }
             };
             parts.push(wiring.hidden(source));

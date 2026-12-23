@@ -95,6 +95,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("extrapolateForward", Is(C::Boolean)),
     ("feedbackText", Is(C::Text)),
     ("filled", Is(C::Boolean)),
+    ("focused", Is(C::Boolean)),
     ("flipFunction", Is(C::Boolean)),
     ("forceFullCheckWorkButton", Is(C::Boolean)),
     ("forceNumeric", Is(C::Boolean)),
@@ -441,7 +442,6 @@ impl ComponentType {
             InlineMath => &[("math", Is(Math))],
             P
             | Error
-            | Hint
             | Setup
             | LooseOption
             | StyleDefinition
@@ -709,6 +709,7 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            Hint => &[("title", Is(Text))],
             // Its layout as resolved, in percent of the row (#3001).
             SideBySide => &[
                 ("widths", ListOf(Number)),
@@ -1079,8 +1080,6 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
-                // Whether one of its inputs has focus.
-                ("focused", Is(Boolean)),
                 ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 // `creditByAttempt` (#3760).

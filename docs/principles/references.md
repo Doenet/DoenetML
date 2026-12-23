@@ -3061,13 +3061,11 @@ steps:
     - { do: typeMath, name: me, value: "y", expect: { shows: "[y]\ny y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3 | y, 3\n[y]\ny y y y y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3" } }
 expectedFailures:
     cells:
-        ref: "#4437, #3893"
-        reason: "a name inside an extend of a list is an unknown property (#4437), and an extend of a conditional or a select is refused (cells-banned, #3893)"
+        ref: "#4437"
+        reason: "a name inside an extend of a list is an unknown property (#4437); an extend of a select now shows its picks (ADR 0140)"
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-unknown-prop"
-            - "after the load: unexpected error cells-path-too-deep"
-            - "after the load: unexpected error cells-banned"
             - "after step 1 (typeMath)"
 ```
 
@@ -3748,13 +3746,6 @@ doenetML: |
     <setup><line name="l" through="(0,0) (1,1)"/><function name="f">2x</function><label name="lb">2</label><point name="P">(1,2)<label>$l.slope</label></point></setup>
     <p><number>$l.slope</number>|<text>$l.equation</text>|<text>$f.formula</text>|<number>$lb.text</number>|$P.label</p>
 expect: { shows: "1|0 = -x + y|2 x|2|1" }
-expectedFailures:
-    cells:
-        ref: "#4614"
-        reason: "a label has no text property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$lb.text"'
 ```
 
 ```yaml case

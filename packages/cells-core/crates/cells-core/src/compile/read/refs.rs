@@ -8,6 +8,11 @@ use crate::compile::*;
 /// them, when the parent's type has no prop of the name (ADR 0075).
 const CHILD_PROPS: &[&str] = &["label", "title", "caption", "shortDescription"];
 
+/// The inputs an `<m>` draws in its expression (`view::values::embedded_input`).
+const EMBEDDED: &[&str] = &["mathInput", "textInput", "choiceInput"];
+/// What draws an input written in it as a gap in its expression.
+const MATH_DISPLAYS: &[&str] = &["m", "me", "md", "men", "mdn", "mrow"];
+
 /// What a reference names, as far as the templates tell: its type, and
 /// the last element its path named.
 pub(in crate::compile) type RefTarget = (Option<ComponentType>, Option<(TemplateId, ElemId)>);
@@ -194,6 +199,48 @@ impl<'a> SourceReader<'a> {
             }
         }
         last.map(|e| (self.template_up(t, plan.hops), e))
+    }
+
+    /// Refuses `$i.shortDescription` of an input that writes no
+    /// `<shortDescription>` when the current core gives it one that is not
+    /// the empty text its derived prop holds (ADR 0075): an extend's or a
+    /// copy's, which is its referent's, and an input written in an `<m>`,
+    /// `<me>` or `<md>` with no label, which the current core describes by
+    /// the expression it is a gap in.
+    fn short_description_is_empty(&self, t: TemplateId, e: ElemId, display: &str) -> Result<()> {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        let refuse = |why: &str| {
+            Err(Error::Unsupported(format!(
+                "{display}: the short description of {why}"
+            )))
+        };
+        if el.node == NodeId::NONE || el.cloned || el.extend.is_some() {
+            return refuse("an extend or a copy that writes none of its own");
+        }
+        let node = el.node;
+        let labeled = d.attr(node, "label").is_some()
+            || d.attr(node, "labelIsName").is_some_and(|a| {
+                self.attr_text(a)
+                    .is_none_or(|v| !v.trim().eq_ignore_ascii_case("false"))
+            })
+            || d.children(node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Element && d.str(k) == "label");
+        if labeled || !EMBEDDED.contains(&el.component_type.tag()) {
+            return Ok(());
+        }
+        let in_math = (0..d.len()).map(NodeId::from_index).any(|p| {
+            d.kind(p) == NodeKind::Element
+                && MATH_DISPLAYS.contains(&d.str(p))
+                && d.children(p).contains(&node)
+        });
+        if in_math {
+            return refuse(
+                "an input written in math with no label, which reads the expression it is a gap in",
+            );
+        }
+        Ok(())
     }
 
     /// The last `<name>` child of element `e` of template `t`, as written,
@@ -1868,6 +1915,16 @@ impl<'a> SourceReader<'a> {
                             // `$l.points[1]`, `$l.points[$k][2]`, `$l.points[2].y`:
                             // points of a list, by any index (ADR 0041). The prop is
                             // found once per type and spelling (`prop_sel`).
+                            // An input's short description where it writes
+                            // none is the empty text, unless it is one the
+                            // cells core does not make.
+                            if name == "shortDescription"
+                                && crate::components::derived::input_short_description(
+                                    component_type,
+                                )
+                            {
+                                self.short_description_is_empty(cur_t, e, &display.to_string())?;
+                            }
                             let sel = ar.prop_sel(self.dast, component_type, names[i]);
                             let prop_of = |sel| RefProp::of(component_type, sel);
                             // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
@@ -2752,6 +2809,7 @@ impl<'a> SourceReader<'a> {
         if let (At::Elem(e), None, false) = (at, &prop, after_iface)
             && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
             && !self.choice(cid).reactive
+            && !ar.whole_select
         {
             self.picks_one(cid, &display.to_string())?;
             steps.push(Step::Item(

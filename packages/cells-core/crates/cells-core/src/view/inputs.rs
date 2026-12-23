@@ -153,6 +153,7 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("showTicks", true),
         ("showControls", false),
         ("showValue", true),
+        ("rotateTickLabels", false),
     ] {
         out.insert(
             name.into(),
@@ -844,9 +845,8 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
 
 pub(crate) use crate::program::text_ops::label_has_latex;
 
-/// A name shown as a label (`labelIsName`): `x_axis` as `x axis`,
-/// `firstName` as `first name`, `FirstName` as `First Name`; none for a
-/// name the author did not give.
+/// A name shown as a label (`labelIsName`): its own, else its
+/// referent's, in words (`text_ops::name_as_label`).
 fn name_as_label(doc: &Document, c: CompIdx) -> String {
     let mut name = String::new();
     let mut k = Some(c);
@@ -861,31 +861,7 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
         }
         k = doc.components.referent(at);
     }
-    if name.is_empty() || name.starts_with('_') {
-        return String::new();
-    }
-    if name.contains(['_', '-']) {
-        return name.replace(['_', '-'], " ");
-    }
-    let has_upper = name.chars().any(|ch| ch.is_ascii_uppercase());
-    let has_lower = name.chars().any(|ch| ch.is_ascii_lowercase());
-    let spaced = |s: &str| {
-        let mut out = String::new();
-        for ch in s.chars() {
-            if ch.is_ascii_uppercase() {
-                out.push(' ');
-            }
-            out.push(ch);
-        }
-        out
-    };
-    if name.starts_with(|ch: char| ch.is_ascii_lowercase()) && has_upper {
-        return spaced(&name).to_lowercase();
-    }
-    if name.starts_with(|ch: char| ch.is_ascii_uppercase()) && has_lower {
-        return spaced(&name).chars().skip(1).collect();
-    }
-    name
+    crate::program::text_ops::name_as_label(&name)
 }
 
 /// An input's short description: its own, or the answer's for the input
