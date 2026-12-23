@@ -1214,6 +1214,28 @@ impl<'a> SourceReader<'a> {
                         .machinery
                         == Some(Machinery::Answer)
                 {
+                    // `$a.submittedResponse[2]`: an entry of the one
+                    // response, a list held as one math (#3668), read
+                    // inside its handle as a math's entry is.
+                    if !record.0 && i + 1 == parts.len() && d.part_indices(part).next().is_some() {
+                        let (x, sel) = self.response_at(ar, cur_t, e, record, &[], display)?;
+                        if x != e {
+                            steps.push(Step::Elem(x));
+                        }
+                        prop = Some(RefProp::of(
+                            self.outlined(cur_t).elems[x.index()].component_type,
+                            sel,
+                        ));
+                        for expr in d.part_indices(part) {
+                            let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                            entries.push(EntryIndex {
+                                index,
+                                width: EntryIndex::IN_HANDLE,
+                            });
+                        }
+                        at = At::Elem(x);
+                        break;
+                    }
                     if d.part_indices(part).next().is_some() {
                         return Err(Error::Banned(format!(
                             "'${display}' indexes an answer's responses, a record reached by name: name the input, as $a.{name}.mi"
