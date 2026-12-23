@@ -655,11 +655,66 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Whether element `e` of template `t` is a list written with no
+    /// content, its `extend` or `copy` attribute `a` naming a repeat by
+    /// `p` alone: read as a list holding that reference.
+    fn list_of_a_repeat(&self, t: TemplateId, e: ElemId, a: crate::dast::AttrId, p: RefId) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        let node = el.node;
+        if node == NodeId::NONE || el.cloned {
+            return false;
+        }
+        let tag = d.str(node);
+        // A list over a repeat's points is its own type (ADR 0091).
+        let of_points = el.component_type.over_iterations().is_some()
+            || d.attr_peek(node, "type").is_some_and(|a| {
+                self.rd().attr_text(a).is_some_and(|ty| {
+                    let ty = ty.trim();
+                    ty.eq_ignore_ascii_case("point") || ty.eq_ignore_ascii_case("vector")
+                })
+            });
+        let is_list = (tag == "list" && !of_points)
+            || ComponentType::from_tag(tag)
+                .is_some_and(|ty| ty.list_entry().is_some() && ty.over_iterations().is_none());
+        if !is_list
+            || !d.attr_name(a).eq_ignore_ascii_case("extend")
+                && !d.attr_name(a).eq_ignore_ascii_case("copy")
+        {
+            return false;
+        }
+        let blank = d.children(node).iter().all(|&k| match d.kind(k) {
+            NodeKind::Text => d.str(k).trim().is_empty(),
+            NodeKind::Other => true,
+            _ => false,
+        });
+        let plan = &self.ar.refs[p.index()];
+        blank
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && matches!(
+                self.rd().ref_target(&self.ar, t, p),
+                Ok((Some(rt), Some((rt_t, re))))
+                    if matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
+                        // A repeat written with a body, not one whose
+                        // items follow a table (a regular polygon's).
+                        && matches!(self.outlined(rt_t).elems[re.index()].body,
+                            Body::Repeat { template } if self
+                                .outlined(template)
+                                .elems
+                                .iter()
+                                .any(|r| r.node != NodeId::NONE))
+            )
+    }
+
     /// The reference in `e`'s `extend`, planned once, when outlining, from
     /// where `e` sits.
     pub(super) fn plan_extend(&mut self, t: TemplateId, e: ElemId) -> Result<Option<RefId>> {
         if let Some(p) = self.outlined(t).elems[e.index()].extend {
             return Ok(Some(p));
+        }
+        if self.settled.extend_as_content.contains(&(t, e)) {
+            return Ok(None);
         }
         let Elem {
             node, name_scope, ..
@@ -687,6 +742,13 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
         self.ar.whole_grid = false;
         let p = p?;
+        // A `<list>` of a repeat, written as nothing but `extend="$r"` or
+        // `copy="$r"`: the repeat's values, the reference its content,
+        // as `<list>$r</list>` reads it (names.md, #3015).
+        if self.list_of_a_repeat(t, e, a, p) {
+            self.settled.extend_as_content.insert((t, e));
+            return Ok(None);
+        }
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
         // extend is a place that wants its own type (ADR 0076 §4), and what
         // the referent is there is the typing stage's fit, decided here
