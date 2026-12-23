@@ -3484,8 +3484,8 @@ expectedFailures:
             - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
     cells:
-        ref: "#4227"
-        reason: "the section is sent its style, but it is drawn as a division, whose renderer reads none: its heading, words and list items are in the page's color"
+        ref: "#4227 (#4042 comment 8003857821)"
+        reason: "the core sends the section its style, but names it `division`, which textStyles.ts reads as a renderer that reads no style: the element name and the renderer map are the prototype team's to agree"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
@@ -5958,13 +5958,6 @@ expectedFailures:
     js:
         ref: "#3636"
         reason: "split before every capital, some words lowercased: A B Cdef, a b c, x2 go"
-        fails:
-            - "after the load: $ABCdef.label is"
-            - "after the load: $aBC.label is"
-            - "after the load: $x2Go.label is"
-    cells:
-        ref: "#2984"
-        reason: "a run of capitals, and a digit, aren't split as the current core splits them"
         fails:
             - "after the load: $ABCdef.label is"
             - "after the load: $aBC.label is"

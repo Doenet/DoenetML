@@ -1937,14 +1937,6 @@ expect:
     shows: "1, 2 [] ＿"
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "an arity error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\">$l</mathInput>"'
 ```
 
 ## Properties

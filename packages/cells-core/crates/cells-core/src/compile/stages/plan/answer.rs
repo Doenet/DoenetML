@@ -2332,6 +2332,7 @@ impl<'a> Planning<'a> {
                     labelPosition: Source::absent(),
                     label: Source::absent(),
                     labelIsName: Source::absent(),
+                    focused: Source::absent(),
                     asToggleButton: Source::absent(),
                     positionFromAnchor: Source::absent(),
                     // Placed nowhere: at the origin, as unwritten.

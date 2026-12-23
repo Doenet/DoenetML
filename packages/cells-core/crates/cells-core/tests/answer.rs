@@ -1484,3 +1484,32 @@ fn a_list_holding_what_references_are_responses_names_is_the_response() {
     doc.submit(a);
     assert_eq!(common::text(&doc, "c"), "1|1");
 }
+
+/// A feedback with `updateWith` shows or hides by its condition only when
+/// what it names is submitted: hidden before the first, kept in between
+/// (FEEDBACK update-with).
+#[test]
+fn a_feedback_with_update_with_follows_its_condition_only_at_a_submission() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><answer name="ans"><award><when>$mi = x</when></award></answer>
+        <section name="s"><feedback condition="$mi = y" updateWith="$ans"><p>Y!</p></feedback></section>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let shown = |doc: &Document| common::text(doc, "s").contains("Y!");
+    let a = doc.resolve_path("ans").unwrap();
+    common::type_into(&mut doc, "mi", "y");
+    assert!(!shown(&doc), "before the first submission");
+    doc.submit(a);
+    assert!(shown(&doc), "at the submission");
+    common::type_into(&mut doc, "mi", "x");
+    assert!(shown(&doc), "between submissions");
+    doc.submit(a);
+    assert!(!shown(&doc), "at the next submission");
+}
