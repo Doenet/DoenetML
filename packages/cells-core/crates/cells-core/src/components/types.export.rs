@@ -142,6 +142,24 @@ const UNIVERSAL_ATTRS: &[&str] = &["name", "extend", "copy", "copyWithState"];
 /// the core, so this table and what the core reads can't drift
 /// (`tests/schema.rs`).
 const READ_BY_NAME: &[(&str, &[&str])] = &[
+    // An answer's kind, its hand grading, how it reads the maths in it,
+    // and the choices it is sugar for (compile/read/answer.rs, variants).
+    (
+        "answer",
+        &[
+            "type",
+            "handGraded",
+            "splitSymbols",
+            "parseScientificNotation",
+            "matchPartial",
+            "selectMultiple",
+            "shuffleOrder",
+            "preserveLastChoice",
+        ],
+    ),
+    // How an award or a when compares, over its answer (`compare_attrs`).
+    ("award", &["matchPartial"]),
+    ("when", &["matchPartial"]),
     (
         "aside",
         &[
