@@ -195,7 +195,7 @@ expect: { shows: "|«a»||«b»| |«a»||«b»|" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "the extend shows the same picks, but a selection nested in a pick draws again: a follower's pick contents are not linked to the source's yet (ADR 0139, decision 3)"
+        reason: "the extend shows the same picks, but a selection nested in a pick draws again: a follower's pick contents are not linked to the source's yet (ADR 0140, decision 3)"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"

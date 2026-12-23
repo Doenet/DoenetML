@@ -3062,7 +3062,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4437"
-        reason: "a name inside an extend of a list is an unknown property (#4437); an extend of a select now shows its picks (ADR 0139)"
+        reason: "a name inside an extend of a list is an unknown property (#4437); an extend of a select now shows its picks (ADR 0140)"
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-unknown-prop"
