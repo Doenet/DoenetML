@@ -1770,6 +1770,14 @@ impl ComponentType {
             })
     }
 
+    /// Whether a math list reads an item of this type as the tuple of its
+    /// coordinates (`SymKind::ListOfMath`): a point's or a vector's, of
+    /// as many as it has (a repeat of points read as a value).
+    pub fn lists_as_coords(self) -> bool {
+        matches!(self.text_kind(), Some(TextKind::Coords(..)))
+            && matches!(self.default_sel(), Some(PropSel::Parts { .. }))
+    }
+
     /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
     /// its expression's port (None for a number, held as one) and its
     /// value's. None for a text, boolean or point.
