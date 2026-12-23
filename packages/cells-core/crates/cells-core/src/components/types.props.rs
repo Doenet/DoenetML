@@ -1205,7 +1205,7 @@ impl ComponentType {
                 ("numItemsWithInitial", Is(Integer)),
                 ("finalIterate", Is(Math)),
             ],
-            StructuralSequence | StructuralLetterSequence => &[
+            StructuralSequence | StructuralLetterSequence | StructuralMathSequence => &[
                 // Numbers, letters or maths, by its `type` (ADR 0074).
                 ("from", ByElement),
                 ("step", ByElement),

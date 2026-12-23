@@ -19,7 +19,7 @@ a copy that overrides the radius shares the center: cells 25 · essential 8 · c
 a through point by name, in the current core's spellings, and past the end: cells 30 · essential 8 · constant 19 · instrs 1 · components 8
 a bare copy holds its referent's through points: cells 26 · essential 8 · constant 15 · instrs 1 · components 4
 through another circle's through points: cells 26 · essential 8 · constant 15 · instrs 1 · components 4
-an interface circle as long as its longest branch: cells 54 · essential 16 · constant 19 · instrs 15 · components 10
+an interface circle as long as its longest branch: cells 56 · essential 16 · constant 21 · instrs 15 · components 10
 center, radius and a through point: over-determined: cells 21 · essential 6 · constant 15 · instrs 0 · components 3
 four through points: over-determined: cells 25 · essential 10 · constant 15 · instrs 0 · components 3
 a center and two through points: over-determined: cells 23 · essential 8 · constant 15 · instrs 0 · components 3

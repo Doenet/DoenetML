@@ -300,6 +300,38 @@ export function boundToNumber(t: CellsTable, c: number): boolean {
     );
 }
 
+/**
+ * A box of a matrix or a fraction input, drawn as a math input, so typed
+ * into as one: LaTeX typed (`updateRawValue`), parsed by the core with the
+ * box's options and kept until Enter (`updateValue` with no text), which
+ * writes it, since a box has no edit apart from its value. Text written
+ * into it (`updateValue` with `text`) is entered as a math input's.
+ */
+const MATH_BOX: Record<"updateRawValue" | "updateValue", Resolver> = {
+    updateRawValue: (t, c, { rawRendererValue }) => {
+        const latex = String(rawRendererValue ?? "");
+        t._typedLatex.set(c, {
+            latex,
+            handle: parseTypedLatex(t.core, c, latex),
+            base: t.value(cellOf(t, c, "expr")),
+        });
+        return { kind: "none" };
+    },
+    updateValue: (t, c, args) => {
+        if (args.text !== undefined) {
+            return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
+        }
+        const typed = t._typedLatex.get(c);
+        t._typedLatex.delete(c);
+        return typed === undefined
+            ? { kind: "none" }
+            : {
+                  kind: "request",
+                  pairs: [[cellOf(t, c, "expr"), typed.handle]],
+              };
+    },
+};
+
 export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // A click or a focus changes nothing of a point: the core's action of
     // that name, which a button may wait on (ADR 0042). The prototype's
@@ -708,9 +740,11 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         switchCurve: switchFlag("stable"),
     },
     // A fraction input's box (ADR 0045): typed into as a math input.
+    // Its boxes are drawn as math inputs, so they take what a math input's
+    // field sends: LaTeX as typed, entered on Enter (`MATH_BOX`).
     _fractionInputComponent: {
-        updateValue: (t, c, args) =>
-            RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
+        updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
+        updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),
     },
     // A matrix input's size controls (ADR 0045), as the current core's
     // actions: a request on its size, which rebuilds the grid; and its
@@ -730,28 +764,8 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // core with the box's options and kept until Enter (`updateValue`
     // with none), which writes it: a box has no edit apart from its value.
     _matrixComponentInput: {
-        updateRawValue: (t, c, { rawRendererValue }) => {
-            const latex = String(rawRendererValue ?? "");
-            t._typedLatex.set(c, {
-                latex,
-                handle: parseTypedLatex(t.core, c, latex),
-                base: t.value(cellOf(t, c, "expr")),
-            });
-            return { kind: "none" };
-        },
-        updateValue: (t, c, args) => {
-            if (args.text !== undefined) {
-                return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
-            }
-            const typed = t._typedLatex.get(c);
-            t._typedLatex.delete(c);
-            return typed === undefined
-                ? { kind: "none" }
-                : {
-                      kind: "request",
-                      pairs: [[cellOf(t, c, "expr"), typed.handle]],
-                  };
-        },
+        updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
+        updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),
     },
     // A click on or a focus of a text, a number, a label or an image: the
     // core's action of that name, which a button may wait on (ADR 0092).

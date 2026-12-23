@@ -774,9 +774,24 @@ pub(super) fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
         return super::read::shown_parent(doc, owner).is_none_or(|p| labels_nothing(doc, p));
     }
     let tag = ty.tag();
+    // A caption, a title or code text labels nothing either: a label
+    // written in one is drawn in its place, as DoenetViewer draws it.
     if matches!(
         tag,
-        "document" | "li" | "span" | "em" | "alert" | "q" | "sq" | "term" | "footnote"
+        "document"
+            | "li"
+            | "span"
+            | "em"
+            | "alert"
+            | "q"
+            | "sq"
+            | "term"
+            | "footnote"
+            | "caption"
+            | "title"
+            | "c"
+            | "tag"
+            | "attr"
     ) {
         return true;
     }

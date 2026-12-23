@@ -42,14 +42,9 @@ pile@rendered                      #3349
 premise.styleNumber                #3349
 premise.text                       #3349
 
-# On every type: hide, disabled, isResponse; hidden, disabled, doenetML.
-*@disabled                         #2982
-*@hide                             #2982
-*.disabled                         #2982
+# On every type: disabled, an accepted divergence (ADR 0133); doenetML.
+*@disabled                         #3212  accepted: INHERITANCE-1.4, only what a reader works and containers (ADR 0122, 0133)
 *.doenetML                         #2982
-*.hidden                           #2982
-*.hide                             #2982
-*.isResponse                       #2982
 
 # Every public property and attribute of the shared tags: a name no tag has,
 *@addControls                      #2866
@@ -499,6 +494,10 @@ cascadeMessage.weight              #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
+case.hide                          #2866  ADR 0017: a case's name names no component
+case.hidden                        #2866  ADR 0017: a case's name names no component
+case.disabled                      #2866  ADR 0017: a case's name names no component
+case.isResponse                    #2866  ADR 0017: a case's name names no component
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866

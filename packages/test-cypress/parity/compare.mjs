@@ -279,6 +279,9 @@ const ALIASES = new Map([
     // the cells view sends a cascade's message as a paragraph (fe20dd03d),
     // drawn with the markup DoenetViewer's cascadeMessage draws
     ["cascadeMessage", "p"],
+    // a matrix input's cells: DoenetViewer's are `_matrixComponentInput`s,
+    // the cells view's `mathInput`s, drawn with the same markup
+    ["_matrixComponentInput", "mathInput"],
 ]);
 export function canonicalComp(comp) {
     return ALIASES.get(comp) ?? comp;

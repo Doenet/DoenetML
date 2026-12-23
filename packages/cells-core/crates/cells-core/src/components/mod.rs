@@ -395,6 +395,7 @@ component_types! {
     /// A `<sequence type="letters">` whose count follows a value: its
     /// items texts (ADR 0074).
     StructuralLetterSequence => values::structural_sequence::LETTERS,
+    StructuralMathSequence => values::structural_sequence::MATHS,
     /// `<label>`: a component's label, with its text as a value (ADR
     /// 0024, ADR 0075).
     Label => containers::label::DEFINITION,
@@ -892,6 +893,8 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // A flag read up the tree (ADR 0133).
+            PropSel::Derived { op, .. } if derived::up_of(op).is_some() => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).
             PropSel::Derived { op, .. }
                 if derived::echo_of(op).is_some_and(|e| {
