@@ -63,6 +63,11 @@ Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
    dimension (a list, a sort, a list input) keep two cells per entry. A
    follow-up decides whether a list of points holds each entry's
    dimension or the list's largest.
+7. **Not yet:** a point of more than three coordinates (`<point>(s,t,u,v)</point>`,
+   which tags/sort.md sorts by a property) is refused: a point holds an
+   `x`, a `y` and a `z` cell only. Holding more would need a point's
+   coordinates as a variable-width sequence (as a list's entries are)
+   rather than named cells; open (#3444).
 
 ## Consequences
 

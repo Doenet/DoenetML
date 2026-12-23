@@ -431,6 +431,35 @@ impl RequestEngine<'_> {
     /// What cell `c` holds once this inversion lands, as far as it is
     /// known: the value an essential write gives it, or the value asked
     /// of its producer, else its current value.
+    /// Whether a write to `cell` lands: down through what computes it, it
+    /// reaches a value a request writes that nothing holds. Past a vector
+    /// or symbolic operator, or one of a scalar's that has no way back,
+    /// it is taken to land.
+    fn lands(&self, mut cell: CellIdx) -> bool {
+        for _ in 0..64 {
+            if self.program.holds.holds(cell, self.cells) {
+                return false;
+            }
+            let Some(p) = self.program.producer_of(cell) else {
+                return self.essentials.contains(&cell.index());
+            };
+            let Some(op) = self.program.instrs.get(p.index()).map(|ins| ins.op) else {
+                return false;
+            };
+            if matches!(op, Op::Vec(..) | Op::Sym(..)) {
+                return true;
+            }
+            let Some(&value) = self.cells.get(cell.index()) else {
+                return false;
+            };
+            match op.invert(self.cells, value) {
+                Some((c, _)) => cell = c,
+                None => return false,
+            }
+        }
+        true
+    }
+
     fn value_after(&self, c: CellIdx) -> f64 {
         if let Some(&i) = self.write_index.get(&c)
             && let Some(&(_, v)) = self.inversion.writes.get(i)
@@ -869,6 +898,27 @@ impl RequestEngine<'_> {
                                 .collect();
                             (!binds.is_empty()).then_some(binds)
                         });
+                        // A sum of another shape than the value asked: its
+                        // one term that is a leaf whose write lands takes
+                        // what makes the sum the value, the others kept
+                        // (INTERACTION-1.3, CORE-REQUESTS row 168).
+                        let solved = match binds {
+                            Some(_) => None,
+                            None => {
+                                let cells = self.cells;
+                                let value_of = |c: u32, _math: bool| {
+                                    cells.get(c as usize).copied().filter(|v| !v.is_nan())
+                                };
+                                engine.sum_term_values(template, desired, &value_of)
+                            }
+                        };
+                        let binds = binds.or_else(|| {
+                            solved?
+                                .into_iter()
+                                .find(|&(cell, _, _)| self.lands(CellIdx::new(cell)))
+                                .map(|b| vec![b])
+                        });
+                        let engine = &mut *self.sym.engine;
                         match binds {
                             Some(binds) => {
                                 for (cell, math, w) in binds {
