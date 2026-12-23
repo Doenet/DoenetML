@@ -2302,14 +2302,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3015, #4346"
-        reason: "a reference to a group is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: showsOf p: it does not resolve (notFound)"
-            - "after the load: unexpected error doenet-e0005 at \"<section name=\\\"s\\\"><p name=\\\"p\\\">hi</p></section>\""
 ```
 
 ```yaml case

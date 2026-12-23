@@ -61,6 +61,13 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Its value as text, its numbers shown as its display settings
+        // say, as a math input's (`text`).
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation]
+        ) { text, derived },
     }
     combined_props {
         matrixSize: [numRows, numColumns],
@@ -81,6 +88,11 @@ component! {
         // A `U` standing apart in what is typed into a box read as a
         // union, as a math input reads it (`Document::parse_math_latex_for`).
         unionFromU: Bool(false),
+        // How its boxes, its prefill and its default entry read math
+        // (`boxes_reading`).
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
     }
     actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
     params { VALUE_CHANGED, FOCUSED }
@@ -153,6 +165,9 @@ pub(crate) mod bound {
             format: Written,
             // As the matrix input's (`Document::parse_math_latex_for`).
             unionFromU: Written,
+            splitSymbols: Written,
+            functionSymbols: Written,
+            parseScientificNotation: Written,
         }
         actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
         params { VALUE_CHANGED, MEMORY, FOCUSED }
@@ -272,14 +287,16 @@ fn grid(rows: Port, cols: Port) -> Aggregate {
 /// boxes' expressions.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let latex = attrs
-        .format
-        .as_deref()
-        .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+    let opts = super::boxes_reading(
+        attrs.format.as_deref(),
+        attrs.splitSymbols,
+        attrs.functionSymbols.as_deref(),
+        attrs.parseScientificNotation,
+    );
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let prefill = given_math(attrs.prefill.as_ref(), latex, "prefill")?;
-    let default_entry = given_math(attrs.defaultEntry.as_ref(), latex, "defaultEntry")?;
+    let prefill = given_math(attrs.prefill.as_ref(), &opts, "prefill")?;
+    let default_entry = given_math(attrs.defaultEntry.as_ref(), &opts, "defaultEntry")?;
     // The size the author gave, else the prefill's, the student's to
     // change; one that is no whole number counts none.
     let prefill_size = prefill.as_ref().map_or((1, 1), |tree| {
@@ -309,11 +326,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// A prefill or default entry: literal math text, or LaTeX with
-/// `format="latex"`, as a constant expression; none when not given.
+/// A prefill or default entry: literal math, read as `opts` say
+/// (`boxes_reading`), as a constant expression; none when not given.
 fn given_math(
     v: Option<&ValueChildren>,
-    latex: bool,
+    opts: &crate::sym::ParseOpts,
     name: &str,
 ) -> Result<Option<crate::sym::Tree<RefId>>> {
     let text = match v.map(|v| &v.value) {
@@ -325,19 +342,15 @@ fn given_math(
             )));
         }
     };
-    // Build-time only, so a throwaway engine parses it.
-    let mut engine = crate::sym::Engine::new();
-    let bad = |reason| Error::BadMath {
-        text: text.clone(),
-        reason,
-    };
     if text.is_empty() {
         return Ok(None);
     }
-    if latex {
-        return engine.parse_latex_tree(&text).map(Some).map_err(bad);
-    }
-    engine.parse_given(&text).map(Some).map_err(bad)
+    super::literal_math(&text, opts)
+        .map(Some)
+        .map_err(|reason| Error::BadMath {
+            text: text.clone(),
+            reason,
+        })
 }
 
 /// A row of an unbound grid: its count of columns, and what its boxes

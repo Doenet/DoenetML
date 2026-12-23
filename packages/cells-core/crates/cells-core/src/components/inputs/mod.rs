@@ -3,6 +3,54 @@
 
 use super::define::*;
 
+/// How a fraction or a matrix input reads literal math it is written with
+/// (a prefill, a default entry), as its boxes read what is typed
+/// (`Document::parse_math_latex_for`): LaTeX with `format="latex"`, and
+/// its `splitSymbols`, `functionSymbols` and `parseScientificNotation`.
+pub(crate) fn boxes_reading(
+    format: Option<&str>,
+    split_symbols: bool,
+    function_symbols: Option<&str>,
+    scientific: bool,
+) -> crate::sym::ParseOpts {
+    crate::sym::ParseOpts {
+        latex: format.is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+        no_split: !split_symbols,
+        scientific,
+        function_symbols: function_symbols
+            .map(|t| t.split_whitespace().map(str::to_string).collect()),
+        ..Default::default()
+    }
+}
+
+/// Literal math `text`, read as `opts` say, at build time.
+pub(crate) fn literal_math(
+    text: &str,
+    opts: &crate::sym::ParseOpts,
+) -> std::result::Result<crate::sym::Tree<crate::compile::api::RefId>, String> {
+    // Build-time only, so a throwaway engine parses it.
+    let mut engine = crate::sym::Engine::new();
+    let latex_only = crate::sym::ParseOpts {
+        latex: true,
+        ..Default::default()
+    };
+    if opts.is_default() {
+        engine.parse_given(text)
+    } else if *opts == latex_only {
+        engine.parse_latex_tree(text)
+    } else if opts.latex {
+        // The build's LaTeX reading takes none of the others: refused, not
+        // read without them.
+        Err(
+            "LaTeX written with splitSymbols, functionSymbols or parseScientificNotation \
+             is not supported here"
+                .into(),
+        )
+    } else {
+        engine.parse_tree_as(text, Some(opts))
+    }
+}
+
 /// `focusChanged`: the reader's focus entering (`1`) or leaving (`0`) an
 /// input, written to its `focused` as the current core writes it, and
 /// never saved. Nothing waits on it: it is no act (ACTIONS-2.1).
