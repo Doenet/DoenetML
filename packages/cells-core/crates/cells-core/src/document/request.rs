@@ -563,10 +563,10 @@ impl Document {
                 Op::Add(a, b) => Some(('+', a, Some(b))),
                 Op::Sub(a, b) => Some(('-', a, Some(b))),
                 Op::Mul(a, b) => Some(('*', a, Some(b))),
-                Op::Div(a, b) => Some(('/', a, Some(b))),
+                Op::Div(a, b) | Op::Slope(a, b) => Some(('/', a, Some(b))),
                 Op::RSub(a, b) => Some(('-', b, Some(a))),
                 Op::RDiv(a, b) => Some(('/', b, Some(a))),
-                Op::Negate(a) => Some(('n', a, None)),
+                Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
                 Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
                 _ => None,
             };

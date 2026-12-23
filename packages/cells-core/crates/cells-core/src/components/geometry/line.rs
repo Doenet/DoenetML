@@ -344,7 +344,7 @@ pub(super) fn plan_as(
                 y1,
                 x2,
                 y2,
-                slope: Wire::computed(OpSpec::Negate, vec![q]),
+                slope: Wire::computed(OpSpec::NegSlope, vec![q]),
                 xIntercept: Wire::computed(OpSpec::Negate, vec![xi]),
                 yIntercept: Wire::computed(OpSpec::Negate, vec![yi]),
                 coeffvar1: a.into(),
@@ -451,7 +451,7 @@ pub(super) fn plan_as(
             y1,
             x2,
             y2,
-            slope: Wire::computed(OpSpec::Div, vec![dy, dx]),
+            slope: Wire::computed(OpSpec::Slope, vec![dy, dx]),
             // Shown only, as in the current core: each reads the first
             // point along two paths (through the slope too), so a request
             // could not land where it asks (CORE-REQUESTS row 35).
