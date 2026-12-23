@@ -41,8 +41,8 @@ expectedFailures:
 ### abs.write-back: asked for a negative value, it writes 0
 
 **Statement.** A change that asks an abs for a negative value writes `0`, the nearest value an abs
-can give, as INTERACTION-2.3 has a change write the nearest value an operator that snaps can show.
-Asked for a value of 0 or more, it writes that value, the sign of its content not kept.
+can give. Asked for a value of 0 or more, it writes that value, the sign of its content not kept
+(INTERACTION-2.3).
 
 ```yaml case
 principle: INTERACTION-2.3

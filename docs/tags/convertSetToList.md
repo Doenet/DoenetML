@@ -54,10 +54,10 @@ expectedFailures:
 
 ### convertSetToList.unordered: the list compares in any order
 
-**Statement.** A convertSetToList is as a `<list unordered>` holding the set's elements: the tag
-sets `unordered` itself, and takes no such attribute. So wherever a `<list unordered>` compares
-in any order, so does it: in a `<boolean>` and as an answer's award (ANSWERS-1.8). It is still
-shown in the order its elements are first written.
+**Statement.** A convertSetToList acts as a `<list unordered>` holding the set's elements: the tag
+sets `unordered` itself. So wherever a `<list unordered>` compares in any order, so does it: in a
+`<boolean>` and as an answer's award (ANSWERS-1.8). It is still shown in the order its elements
+are first written.
 
 ```yaml case
 name: in a boolean, a converted set equals a list of its elements in any order
