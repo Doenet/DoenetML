@@ -51,6 +51,14 @@ pub enum SymKind {
     },
     /// The expression in input 0 as a number; NaN with free symbols.
     Evaluate,
+    /// A coordinate read from a math (#3441): the expression in input 0
+    /// as a number, as [`SymKind::Evaluate`] gives it, but an expression
+    /// that gives no number is the symbolic number that shows it, a
+    /// point's `q` read from an input. A request writes its number as the
+    /// expression, as `Evaluate`'s does. A plan names beside it the value
+    /// the coordinate is where it holds no math (a numeric math), which
+    /// the build reads instead.
+    Coordinate,
     /// Input 0 with `x` set to input 1.
     EvalAt,
     /// d/dx of input 0.
@@ -352,8 +360,17 @@ pub enum SymKind {
     /// A line's equation from its two points, inputs 0 to 3 (`x1`, `y1`,
     /// `x2`, `y2`), in the variables the math cells inputs 4 and 5 hold
     /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
-    /// blank where the points are not two. One-way.
-    LineEquation,
+    /// blank where the points are not two. One-way. With `coeffs`, a line
+    /// given by an equation: the equation as written, input 5, while its
+    /// coefficients, inputs 0 to 2 (`a`, `b`, `c`), are those it was
+    /// written with, inputs 6 to 8; else, once a drag moved it,
+    /// `0 = a x + b y + c` in the variables inputs 3 and 4, as the
+    /// current core's line writes its equation back.
+    LineEquation {
+        /// From its coefficients and its equation as written, not its
+        /// two points.
+        coeffs: bool,
+    },
     /// The list of the 1-based places of the bits set in input 0, a
     /// whole number (bit 0 is place 1): a `<matching>` premise's matched
     /// responses, held as a mask, as the current core's list of their
@@ -512,6 +529,11 @@ pub enum SymKind {
     /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
     /// text. Reads the strings and makes none.
     TextLength,
+    /// 1 when the text of input 0 (a string id) holds LaTeX between `\(`
+    /// and `\)` on one line, as a label's `hasLatex` (the current core's
+    /// `Label.js`); 0 otherwise, also for a missing text. Reads the
+    /// strings and makes none.
+    HasLatex,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -1322,16 +1344,26 @@ impl SymKind {
         }
     }
 
+    /// Whether it reads its inputs after the first only as a fallback for
+    /// a blank first: a math's entries as a list read its number only
+    /// where it was lowered to one (#2987), so a write to the math reaches
+    /// it along one path (ADR 0026).
+    pub fn reads_fallback(self) -> bool {
+        matches!(self, SymKind::EntriesList)
+    }
+
     /// The input positions its inverse may write: `Evaluate`'s expression,
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
-            SymKind::Evaluate => 1,
+            SymKind::Evaluate | SymKind::Coordinate => 1,
             SymKind::Subset {
                 part: crate::sym::SubsetPart::Value,
                 ..
             } => 1,
             SymKind::Entry | SymKind::ListItem | SymKind::ListAtMost { .. } => 1,
+            // A math's entries as a list write its expression (#2987).
+            SymKind::EntriesList => 1,
             SymKind::MatrixSize {
                 remembers: true, ..
             } => 0b11,
@@ -1339,6 +1371,9 @@ impl SymKind {
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
+            // A text read as math writes the text of the math asked: a
+            // spreadsheet's cell read as math (#3444, SAVING-2.1).
+            SymKind::TextAsMath => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
@@ -1427,6 +1462,7 @@ impl SymKind {
                 | SymKind::TextAsMath
                 | SymKind::LatexAsMath
                 | SymKind::TextLength
+                | SymKind::HasLatex
                 | SymKind::Letters
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
@@ -1481,7 +1517,7 @@ impl SymKind {
                 | SymKind::Entry
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
-                | SymKind::LineEquation
+                | SymKind::LineEquation { .. }
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
                 | SymKind::MaskList
@@ -1649,6 +1685,7 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::IsBlank
                 | SymKind::Evaluate
+                | SymKind::Coordinate
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::ListCount
@@ -1657,7 +1694,13 @@ impl OpSpec {
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
-            OpSpec::Sym(SymKind::LineEquation) => 6,
+            OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
+                if *coeffs {
+                    9
+                } else {
+                    6
+                }
+            }
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
             OpSpec::Sym(
                 SymKind::Sample | SymKind::ClampFunction | SymKind::WrapFunctionPeriodic,
@@ -1707,6 +1750,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
+            OpSpec::Sym(SymKind::HasLatex) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
@@ -1773,6 +1817,9 @@ impl OpSpec {
                 | SymKind::AsMatrix
                 | SymKind::MatrixLines { .. },
             ) => n == 1 || n == 2,
+            // A coordinate's math, and in a plan the value it is where
+            // it holds no math (a numeric math), which the build reads.
+            OpSpec::Sym(SymKind::Coordinate) => n == 1 || n == 2,
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
@@ -1928,6 +1975,7 @@ mod arity {
                 post: Post::None,
             }),
             OpSpec::Sym(SymKind::Evaluate),
+            OpSpec::Sym(SymKind::Coordinate),
             OpSpec::Sym(SymKind::EvalAt),
             OpSpec::Sym(SymKind::Derivative),
             OpSpec::Sym(SymKind::Equals),
@@ -2044,7 +2092,8 @@ mod arity {
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
-            OpSpec::Sym(SymKind::LineEquation),
+            OpSpec::Sym(SymKind::HasLatex),
+            OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
             OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
@@ -2262,7 +2311,7 @@ mod arity {
                     SymKind::MathOperator => 65,
                     SymKind::SimplifyAssuming { .. } => 66,
                     SymKind::TextChoice { .. } => 67,
-                    SymKind::LineEquation => 68,
+                    SymKind::LineEquation { .. } => 68,
                     SymKind::NumberAsMath { .. } => 69,
                     SymKind::SetRelation { .. } => 70,
                     SymKind::IsBlank => 71,
@@ -2314,13 +2363,15 @@ mod arity {
                     SymKind::ListAsTuple => 114,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
+                    SymKind::HasLatex => 120,
+                    SymKind::Coordinate => 121,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 148;
+    const N_TAGS: usize = 150;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2393,7 +2444,8 @@ mod arity {
                     SymKind::EntriesList
                     | SymKind::EntriesVector
                     | SymKind::AsMatrix
-                    | SymKind::MatrixLines { .. },
+                    | SymKind::MatrixLines { .. }
+                    | SymKind::Coordinate,
                 ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),

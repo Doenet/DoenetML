@@ -406,24 +406,17 @@ impl Built {
                     ct if ct.plays(Role::Refused) => return None,
                     _ => {
                         // A collect among them, or a bare copy of one, is
-                        // what it gathers (`<group>$col</group>`, lists.md).
+                        // what it gathers (`<group>$col</group>`, lists.md);
+                        // a bare copy of a group (`$g`), what it holds.
                         let mut items = Vec::new();
-                        for ch in self.children(c) {
-                            let Child::Component(cc) = ch else { continue };
-                            if !(look.keep)(cc) {
-                                continue;
-                            }
-                            if !self.component_type(c).gathers()
-                                && self.component_type(cc).gathers()
-                            {
-                                items.extend(
-                                    self.component_children(cc)
-                                        .into_iter()
-                                        .filter(|&g| (look.keep)(g)),
-                                );
-                            } else {
-                                items.push(cc);
-                            }
+                        if self.component_type(c).gathers() {
+                            items.extend(
+                                self.component_children(c)
+                                    .into_iter()
+                                    .filter(|&g| (look.keep)(g)),
+                            );
+                        } else {
+                            self.indexed_items(c, look, &mut items, 0);
                         }
                         cur = items.into_iter().nth(k.checked_sub(1)?);
                     }
@@ -519,6 +512,23 @@ impl Built {
             at = parent;
         }
         self.find_in_scope(None, name, look)
+    }
+
+    /// The components an index into `c` counts, in order: its children,
+    /// a collect among them, or a bare copy of a group, read as what it
+    /// gathers or holds (`<group>$col</group>`, `<group>$g</group>`).
+    fn indexed_items(&self, c: CompIdx, look: Lookup<'_>, out: &mut Vec<CompIdx>, depth: u32) {
+        for cc in self.component_children(c) {
+            if !(look.keep)(cc) {
+                continue;
+            }
+            let ty = self.component_type(cc);
+            if depth < 16 && (ty.gathers() || (ty.plays(Role::Group) && self.is_copy(cc))) {
+                self.indexed_items(cc, look, out, depth + 1);
+            } else {
+                out.push(cc);
+            }
+        }
     }
 
     /// The component named `name` that iteration `scope` of `repeat`

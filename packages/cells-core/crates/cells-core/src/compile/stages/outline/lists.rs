@@ -56,6 +56,15 @@ impl Outlining<'_> {
             let node = self.outlined(t).elems[e.index()].node;
             match results[k].take().expect("each list settled") {
                 Ok(s) => {
+                    // A collection whose count is a cell among its items:
+                    // the capped list of its type (ADR 0129, amended).
+                    if let Some(capped) = crate::components::values::list::capped_of(s.ty)
+                        && self.holds_live_collection(t, e, &refs[k])
+                    {
+                        let el = &mut self.outlined_mut(t).elems[e.index()];
+                        el.component_type = capped;
+                        el.planned_as = capped;
+                    }
                     self.list_hint(t, e);
                     self.list_brackets(t, e, s.ty);
                     self.repeats_of_collections(t, e);
@@ -112,6 +121,64 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// Whether `<list>` `e` of template `t`, its references `refs`, holds
+    /// beside other items, or as a structural `<sequence>`, a repeat or a
+    /// collect, by an element child or a reference naming one whole: a
+    /// collection whose count is a cell. A list written as a whole over a
+    /// value of its own is one list (ACTIONS-1.4), not one of these.
+    fn holds_live_collection(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> bool {
+        let d = self.dast;
+        let live = |rt: TemplateId, x: ElemId| {
+            let row = &self.outlined(rt).elems[x.index()];
+            let over_value = row.component_type.is_over_value()
+                || row.component_type.plays(Role::WrittenTexts)
+                || row.component_type.plays(Role::WrittenBooleans);
+            matches!(row.body, Body::Repeat { .. } | Body::Collect { .. }) && !over_value
+        };
+        let el = &self.outlined(t).elems[e.index()];
+        let node = if el.source != NodeId::NONE {
+            el.source
+        } else {
+            el.node
+        };
+        // The pieces written: element children and references, and text.
+        let written = d
+            .children(node)
+            .iter()
+            .filter(|&&c| match d.kind(c) {
+                NodeKind::Text => !d.str(c).trim().is_empty(),
+                _ => true,
+            })
+            .count();
+        let mut found = false;
+        let mut sequence = false;
+        for x in el.children.iter().filter_map(|c| match c {
+            Child::Elem(x) => Some(*x),
+            _ => None,
+        }) {
+            if live(t, x) {
+                found = true;
+                let n = self.outlined(t).elems[x.index()].node;
+                sequence |= n != NodeId::NONE && d.str(n) == "sequence";
+            }
+        }
+        for &p in refs {
+            let plan = &self.ar.refs[p.index()];
+            if plan.prop.is_some()
+                || !plan.entries.is_empty()
+                || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
+                continue;
+            }
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                continue;
+            };
+            let rt = self.rd().template_up(t, plan.hops);
+            found |= live(rt, x);
+        }
+        found && (written > 1 || sequence)
     }
 
     /// The hint for `<list>` `e` of template `t`, an info, where it has no

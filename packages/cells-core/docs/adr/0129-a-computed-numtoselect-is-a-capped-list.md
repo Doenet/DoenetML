@@ -131,6 +131,13 @@ them has a count that is a cell, so they listed NaN or one entry
 - Outlining settles an `<indexOf>` or `<searchSorted>` whose `target`
   names a repeat or a collect as the list of positions
   (`settle_index_of_lists`).
+- A typed `<list>` (and `<numberList>`, `<mathList>`, `<textList>`,
+  `<booleanList>`) holding such a collection beside other items, or a
+  structural `<sequence>` alone, settles as its capped list
+  (`CappedNumberList`, ...; `list::capped_of`) and lists the
+  collection's items the same way (`plan_list_as`), its element rows
+  counted so (`element_rows`). It takes one such collection, written
+  last; one before other items stays refused (`cells-unsupported`).
 - Such a list has no count its record tells (`list_len` is None), so a
   reference to it (`<sum>$s</sum>`, `<list>$s 7</list>`) is one value of
   its live entries, as a selection's of a computed count is.

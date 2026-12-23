@@ -994,8 +994,8 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$t[$five]"'
     cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info: the booleans are right"
         fails:
             - 'after the load: no info at "$t[$five]"'
 ```

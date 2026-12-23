@@ -174,6 +174,16 @@ impl Graph for Cells<'_> {
         )
     }
 
+    fn first_only(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Sym(kind)) if kind.reads_fallback()
+            )
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)
@@ -226,7 +236,8 @@ pub(crate) fn refuse_warnings(
         }
     }
     // Asked again for the input unless an input asked it first, or it is a
-    // point's coordinate, once a cell.
+    // point's coordinate, once a cell; but two inputs the author bound to
+    // one cell each have their own finding (#3178).
     if !again.is_empty() {
         let mut first: FxMap<GraphNode, (usize, usize)> = again
             .iter()
@@ -243,7 +254,30 @@ pub(crate) fn refuse_warnings(
             let Some(&(fc, fp)) = first.get(&cell) else {
                 continue;
             };
-            if fc == usize::MAX || on_value(g.comps[fc], fp) || is_coordinate(g, (fc, fp)) {
+            // An input asked first on its value is asked again only for
+            // another input the author bound to the same cell, by
+            // `bindValueTo` or by a reference as its content (#3178): each
+            // is warned. Not for another prop of the one asking first, nor
+            // for an input bound to nothing (an extend of an input, which
+            // shares its cells), nor after what is no input of the
+            // author's (a repeat's item).
+            let author_bound = |ci: usize| {
+                g.comps[ci].component_type.response().is_some()
+                    && g.comps[ci].elem.is_some_and(|(t, e)| {
+                        let n = c.plans.templates[t.index()].row(e).node;
+                        !n.is_none()
+                            && (c.dast.attr_peek(n, "bindValueTo").is_some()
+                                || c.dast
+                                    .children(n)
+                                    .iter()
+                                    .any(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro))
+                    })
+            };
+            if fc == usize::MAX
+                || fc == ci
+                || is_coordinate(g, (fc, fp))
+                || (on_value(g.comps[fc], fp) && !(author_bound(fc) && author_bound(ci)))
+            {
                 continue;
             }
             asked.push(cell);
@@ -548,13 +582,13 @@ pub(crate) fn refuse_warnings(
                         let def = &g.defs[p.index()];
                         // The number of a math made of several: a list
                         // input's value over a `<collect>`'s list (#3178).
-                        from_several(def)
+                        from_several(&cells, def)
                             || matches!(def, Def::Op(op) if matches!(**op,
                                 GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Evaluate)))
                                 && op.inputs().len() == 1
                                 && cells
                                     .producer(d.cell_of(op.inputs()[0]))
-                                    .is_some_and(|q| from_several(&g.defs[q.index()])))
+                                    .is_some_and(|q| from_several(&cells, &g.defs[q.index()])))
                     }) =>
             {
                 Finding::Unwritable { drops: true }
@@ -686,8 +720,9 @@ fn binds(ty: crate::components::ComponentType, pi: usize) -> bool {
 
 /// Whether `def` computes one value from several with no way back to any:
 /// the max or min of several values, a text joined from several pieces, or
-/// the value a repeat's iteration takes from a generated sequence (#3178).
-fn from_several(def: &Def) -> bool {
+/// the value a repeat's iteration takes from a generated sequence, whose
+/// entries are all constants (#3178).
+fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
     use crate::program::{Reduction, SymKind, VecOp};
     let Def::Op(op) = def else {
         return false;
@@ -698,7 +733,14 @@ fn from_several(def: &Def) -> bool {
             n,
         })) => n >= 2,
         GraphOp::Spec(OpSpec::Sym(SymKind::JoinWith { n, .. })) => n >= 2,
-        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => true,
+        // A value an iteration takes from a generated sequence: every
+        // entry the choose picks among a constant. One from literal text
+        // (`for="1 2"`) or a selection takes a change through its entry.
+        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => op
+            .inputs()
+            .iter()
+            .skip(1)
+            .all(|&s| cells.constant(cells.d.cell_of(s)).is_some()),
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
         GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,

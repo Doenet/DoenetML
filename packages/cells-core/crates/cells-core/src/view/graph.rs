@@ -124,7 +124,11 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
         };
     }
     let values: Vec<f64> = cells.iter().map(|&cell| r.cell(cell)).collect();
-    r.display(c).coords_latex(&values)
+    // A coordinate that is no number shows its math (#3441).
+    let engine = &r.doc.math.engine;
+    r.display(c).coords_latex_with(&values, |v| {
+        crate::program::symbolic_handle(v).map(|h| engine.expr(crate::sym::Handle::new(h)).clone())
+    })
 }
 
 /// Where a point's label sits: its `labelPosition` prop, `upperright` for

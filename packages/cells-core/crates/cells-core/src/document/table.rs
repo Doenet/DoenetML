@@ -755,12 +755,27 @@ impl Document {
                 let v = value(pi).unwrap_or(f64::NAN);
                 if crate::program::is_missing(v) {
                     out.push_str(BLANK);
+                } else if let Some(h) = crate::program::symbolic_handle(v) {
+                    // A coordinate that is no number, `$P.x` of `(a, 2)`,
+                    // which the current core holds as math (#3441).
+                    let display = self.display_settings(c).0;
+                    out.push_str(
+                        &self
+                            .math
+                            .engine
+                            .display_text(crate::sym::Handle::new(h), &display),
+                    );
                 } else {
                     out.push_str(&self.display_settings(c).0.number_text(v));
                 }
             }
             Some(TextKind::Number(pi)) => {
-                out.push_str(&format_number(value(pi).unwrap_or(f64::NAN)))
+                let v = value(pi).unwrap_or(f64::NAN);
+                match crate::program::symbolic_handle(v) {
+                    // A coordinate that is no number (#3441).
+                    Some(h) => out.push_str(&self.math.engine.text(crate::sym::Handle::new(h))),
+                    None => out.push_str(&format_number(v)),
+                }
             }
             Some(TextKind::Math(expr, pi)) if self.has_display_settings(c) => {
                 let (display, _) = self.display_settings(c);
@@ -770,6 +785,14 @@ impl Document {
                         let v = value(pi).unwrap_or(f64::NAN);
                         if crate::program::is_missing(v) {
                             out.push_str(BLANK);
+                        } else if let Some(h) = crate::program::symbolic_handle(v) {
+                            // A math that is no number, `$P.x` of `(a, 2)` (#3441).
+                            out.push_str(
+                                &self
+                                    .math
+                                    .engine
+                                    .display_text(crate::sym::Handle::new(h), &display),
+                            );
                         } else {
                             out.push_str(&display.number_text(v));
                         }
@@ -790,7 +813,14 @@ impl Document {
             }
             Some(TextKind::Math(expr, pi)) => match self.shown_expr(c, expr) {
                 Some(e) => out.push_str(&self.math_text(e)),
-                None => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
+                None => {
+                    let v = value(pi).unwrap_or(f64::NAN);
+                    match crate::program::symbolic_handle(v) {
+                        // A math that is no number (#3441).
+                        Some(h) => out.push_str(&self.math.engine.text(crate::sym::Handle::new(h))),
+                        None => out.push_str(&format_number(v)),
+                    }
+                }
             },
             // Rounded by its settings, as a math value (ADR 0071): a
             // point's or a vector's coordinates (ADR 0107).
@@ -891,6 +921,14 @@ impl Document {
             crate::program::ValueType::Math => self.display_text(cell, display),
             crate::program::ValueType::Number if crate::program::is_missing(v) => BLANK.into(),
             crate::program::ValueType::Number if v.is_finite() => display.number_text(v),
+            // A math that is no number, a point's `a` (#3441).
+            crate::program::ValueType::Number
+                if let Some(h) = crate::program::symbolic_handle(v) =>
+            {
+                self.math
+                    .engine
+                    .display_text(crate::sym::Handle::new(h), display)
+            }
             _ => self.held_text(cell),
         }
     }
@@ -904,7 +942,13 @@ impl Document {
             }
             crate::program::ValueType::Math => self.math_text(cell),
             crate::program::ValueType::Text => self.text_value(cell),
-            crate::program::ValueType::Number => format_number(self.cells[cell.index()]),
+            crate::program::ValueType::Number => {
+                match crate::program::symbolic_handle(self.cells[cell.index()]) {
+                    // A math that is no number, a point's `a` (#3441).
+                    Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
+                    None => format_number(self.cells[cell.index()]),
+                }
+            }
         }
     }
 

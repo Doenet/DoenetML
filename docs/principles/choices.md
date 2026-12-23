@@ -127,7 +127,7 @@ expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)"
+        reason: "an extend of a <select> is refused (cells-banned)"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -136,7 +136,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
 ```
 
 ```yaml case
@@ -281,17 +280,6 @@ steps:
           references:
               - { ref: $b.mean, value: 2 }
               - { ref: $b.variance, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#3915"
-        reason: "a sampler has no means property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.means"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.means"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$a.means"'
 ```
 
 ```yaml case
@@ -583,13 +571,6 @@ expectedFailures:
     js:
         ref: "#3919"
         reason: "only the first parameter that reads an input is an error"
-        fails:
-            - 'after the load: no error at "standardDeviations=\"0 $m\""'
-            - 'after the load: no error at "weights=\"1 $m\""'
-            - 'after the load: no error at "logStandardDeviation=\"$sd\""'
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole <selectRandomNumbers>, not the parameter"
         fails:
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
@@ -981,6 +962,14 @@ expect:
     references:
         - { ref: "$k[1]", value: 1.9999999999 }
         - { ref: "$k[2]", value: 2.9999999999 }
+expectedFailures:
+    cells:
+        ref: "#4660"
+        reason: "a count 1e-10 short of a whole number is given that number, and the values are counted back from to: 0 to 0.9999999999 shows 0, 1, and to 2.9999999999 has three values"
+        fails:
+            - "after the load: shows"
+            - "after the load: $k[1] is"
+            - "after the load: $k[2] is"
 ```
 
 ```yaml case
