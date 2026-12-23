@@ -610,6 +610,116 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a polygon's entry name is still read, with a warning
+doenetML: |
+    <graph>
+      <triangle name="t" vertices="(1,2) (3,4) (5,0)"/>
+      <point name="E" extend="$t.vertex1"/>
+    </graph>
+    <p name="q">$t.vertexX1_2</p>
+expect:
+    renders:
+        E: { coords: [1, 2] }
+    showsOf:
+        - { name: q, shows: "2" }
+    diagnostics:
+        - { level: warning, marks: $t.vertex1 }
+        - { level: warning, marks: $t.vertexX1_2 }
+steps:
+    - do: drag
+      name: E
+      to: [-2, 6]
+      expect:
+          renders:
+              t: { vertices: [[-2, 6], [3, 4], [5, 0]] }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$t.vertex1"'
+            - 'after the load: no warning at "$t.vertexX1_2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$t.vertex1"'
+            - 'after the load: no warning at "$t.vertexX1_2"'
+```
+
+```yaml case
+name: a line segment's entry names are still read, with a warning
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="(-5,9) (1,2)"/>
+      <point name="A" extend="$l.endpoint1"/>
+      <point name="B" extend="$l.endpoint2"/>
+    </graph>
+expect:
+    renders:
+        A: { coords: [-5, 9] }
+        B: { coords: [1, 2] }
+    diagnostics:
+        - { level: warning, marks: $l.endpoint1 }
+        - { level: warning, marks: $l.endpoint2 }
+steps:
+    - do: drag
+      name: B
+      to: [3, -4]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [3, -4]] }
+    - do: drag
+      name: A
+      to: [0, 6]
+      expect:
+          renders:
+              l: { endpoints: [[0, 6], [3, -4]] }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$l.endpoint1"'
+            - 'after the load: no warning at "$l.endpoint2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$l.endpoint1"'
+            - 'after the load: no warning at "$l.endpoint2"'
+```
+
+```yaml case
+name: a vector's entry names are still read, with a warning
+doenetML: <vector name="v" tail="(1,5)" head="(7,3)"/><p>$v.x1 $v.x2 $v.headX1 $v.headX2</p>
+expect:
+    shows: "(6, -2) 6 -2 7 3"
+    diagnostics:
+        - { level: warning, marks: $v.x1 }
+        - { level: warning, marks: $v.x2 }
+        - { level: warning, marks: $v.headX1 }
+        - { level: warning, marks: $v.headX2 }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$v.x1"'
+            - 'after the load: no warning at "$v.x2"'
+            - 'after the load: no warning at "$v.headX1"'
+            - 'after the load: no warning at "$v.headX2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$v.x1"'
+            - 'after the load: no warning at "$v.x2"'
+            - 'after the load: no warning at "$v.headX1"'
+            - 'after the load: no warning at "$v.headX2"'
+```
+
+```yaml case
 name: a math's entry name is still read, with a warning
 doenetML: <setup><math name="m">(a,b,c,d)</math></setup><p>$m.x1 $m.x4</p>
 expect:

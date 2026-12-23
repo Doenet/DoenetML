@@ -1327,6 +1327,61 @@ doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
 ```
 
+```yaml case
+name: y or z alone gives at least two coordinates, content and a displacement of one value give one, and x alone drags in the plane
+doenetML: |
+    <graph>
+      <vector name="vx" x="3"/>
+      <vector name="vy" y="3"/>
+      <vector name="vz" z="3"/>
+      <vector name="c1">(7)</vector>
+      <vector name="d1" displacement="3"/>
+    </graph>
+    <p name="p">$vx $vy $vz $c1 $d1</p>
+    <vector name="xt" x="3" tail="(1,2)"/>
+    <vector name="xh" x="3" head="5"/>
+    <p name="q">$xt; $xt.head</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(3,0) (0,3) (0,0,3) 7 3" }
+        - { name: q, shows: "(3,0); (4,2)" }
+    references:
+        - { ref: $vx.numDimensions, value: 2 }
+        - { ref: $c1.numDimensions, value: 1 }
+        - { ref: $d1.numDimensions, value: 1 }
+    diagnostics:
+        - level: warning
+          marks: <vector name="xh" x="3" head="5"/>
+          quotes: ["`x`", "`head`"]
+          code: doenet-w0008
+steps:
+    - do: drag
+      name: vx
+      to: [4, 6]
+      expect:
+          showsOf:
+              - { name: p, shows: "(4,6) (0,3) (0,0,3) 7 3" }
+          diagnostics:
+              - level: warning
+                marks: <vector name="xh" x="3" head="5"/>
+                quotes: ["`x`", "`head`"]
+                code: doenet-w0008
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a vector has two coordinates and no numDimensions property: one or three are an error, cells-bad-math, and z is refused"
+        fails:
+            - "p shows"
+            - "after the load: $vx.numDimensions is"
+            - "after the load: $c1.numDimensions is"
+            - "after the load: $d1.numDimensions is"
+            - 'no warning at "<vector name=\"xh\"'
+            - 'unexpected error cells-bad-math at "<vector name=\"c1\"'
+            - 'unexpected error cells-bad-math at "<vector name=\"d1\"'
+            - 'unexpected error cells-bad-math at "<vector name=\"xh\"'
+            - 'unexpected error cells-unsupported-attribute at "<vector name=\"vz\"'
+```
+
 ---
 
 ```yaml case
@@ -1339,6 +1394,10 @@ doenetML: |
     <vector name="e" x="9">(-4,10)</vector>
     <vector name="f" y="10" displacement="(-4,2)"/>
     <vector name="g" z="7" xs="-4 2"/>
+    <vector name="a2" displacement="(9,10)"><vector>(-4,2)</vector></vector>
+    <vector name="b2" xs="9 10"><point>(-4,2)</point></vector>
+    <vector name="b3" xs="9 10">(-4,2)</vector>
+    <vector name="h" x="9" y="10" xs="-4 2"/>
 expect:
     references:
         - { ref: $a.displacement, value: "(9,10)" }
@@ -1348,10 +1407,103 @@ expect:
         - { ref: $e.displacement, value: "(9,10)" }
         - { ref: $f.displacement, value: "(-4,10)" }
         - { ref: $g.displacement, value: "(-4,2,7)" }
-    diagnostics:
+        - { ref: $a2.displacement, value: "(9,10)" }
+        - { ref: $b2.displacement, value: "(9,10)" }
+        - { ref: $b3.displacement, value: "(9,10)" }
+        - { ref: $h.displacement, value: "(9,10)" }
+    diagnostics: &warnings
         - { level: warning, marks: '<vector name="a" displacement="(9,10)"><point>(-4,2)</point></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="b" xs="9 10"><vector>(-4,2)</vector></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="d" x="9" y="10">(-4,2)</vector>', code: doenet-w0202 }
+        - { level: warning, marks: '<vector name="a2" displacement="(9,10)"><vector>(-4,2)</vector></vector>', code: doenet-w0202 }
+        - { level: warning, marks: '<vector name="b2" xs="9 10"><point>(-4,2)</point></vector>', code: doenet-w0202 }
+        - { level: warning, marks: '<vector name="b3" xs="9 10">(-4,2)</vector>', code: doenet-w0202 }
+steps:
+    - do: drag
+      name: a
+      to: [1, -2]
+      expect:
+          references:
+              - { ref: $a.displacement, value: "(1,-2)" }
+          diagnostics: *warnings
+    - do: drag
+      name: b
+      to: [2, -3]
+      expect:
+          references:
+              - { ref: $b.displacement, value: "(2,-3)" }
+          diagnostics: *warnings
+    - do: drag
+      name: c
+      to: [3, -4]
+      expect:
+          references:
+              - { ref: $c.displacement, value: "(3,-4)" }
+          diagnostics: *warnings
+    - do: drag
+      name: d
+      to: [4, -5]
+      expect:
+          references:
+              - { ref: $d.displacement, value: "(4,-5)" }
+          diagnostics: *warnings
+    - do: drag
+      name: e
+      to: [5, -6]
+      expect:
+          references:
+              - { ref: $e.displacement, value: "(5,-6)" }
+          diagnostics: *warnings
+    - do: drag
+      name: f
+      to: [6, -7]
+      expect:
+          references:
+              - { ref: $f.displacement, value: "(6,-7)" }
+          diagnostics: *warnings
+    - do: drag
+      name: a2
+      to: [7, -8]
+      expect:
+          references:
+              - { ref: $a2.displacement, value: "(7,-8)" }
+          diagnostics: *warnings
+    - do: drag
+      name: b2
+      to: [8, -9]
+      expect:
+          references:
+              - { ref: $b2.displacement, value: "(8,-9)" }
+          diagnostics: *warnings
+    - do: drag
+      name: b3
+      to: [9, -10]
+      expect:
+          references:
+              - { ref: $b3.displacement, value: "(9,-10)" }
+          diagnostics: *warnings
+    - do: drag
+      name: h
+      to: [10, -11]
+      expect:
+          references:
+              - { ref: $h.displacement, value: "(10,-11)" }
+          diagnostics: *warnings
+expectedFailures:
+    cells:
+        ref: "#3432, #2989"
+        reason: "the content comes before xs, x and y, and xs before x and y, with no warning, and z is refused"
+        fails:
+            - 'after the load: $b.displacement is'
+            - 'after the load: $d.displacement is'
+            - 'after the load: $e.displacement is'
+            - 'after the load: $f.displacement is'
+            - 'after the load: $g.displacement is'
+            - 'after the load: $b2.displacement is'
+            - 'after the load: $b3.displacement is'
+            - 'after the load: $h.displacement is'
+            - 'no warning at'
+            - 'unexpected error cells-unsupported-attribute at'
 ```
 
 ## Values of different types
