@@ -3237,8 +3237,8 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧] [⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$g[3]', quotes: ['$g[3]', '<repeat>'], code: doenet-w0181 }
-              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeat>'], code: doenet-w0181 }
+              - { level: error, marks: '$g[3]', quotes: ['$g[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
+              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
 expectedFailures:
     js:
         ref: "#2674"
@@ -3247,16 +3247,16 @@ expectedFailures:
             - 'after the load: no error at "$s[$i].x"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[$i].x": `$s[$i].x`: the `<select>` made only 2 picks.'
             - 'after step 1 (load): p shows'
-            - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>"]'
-            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>"]'
+            - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$g[3]": `$g[3]`: the `<repeat>` made only 2 iterations.'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$r[3]": `$r[3]`: the `<repeat>` made only 2 iterations.'
     cells:
         ref: "#3853, #4586"
         reason: "an index after a group holding a reference to a group holding the repeat is cells-not-indexable, and one past a repeat whose iterations hold several is cells-ambiguous-iteration"
         fails:
-            - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>"]'
-            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>"]'
+            - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
             - "after step 1 (load): unexpected error cells-not-indexable at \"$g[3]\": '$g' is"
             - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
 ```
@@ -3270,7 +3270,7 @@ expect:
     showsOf:
         - { name: p, shows: "[⟦⟧]" }
     diagnostics:
-        - { level: error, marks: '$s[3]', quotes: ['$s[3]', '<select>'], code: doenet-w0181 }
+        - { level: error, marks: '$s[3]', quotes: ['$s[3]', '<select>', '2 picks'], code: doenet-w0181 }
 steps:
     - do: load
       doenetML: |
@@ -3279,7 +3279,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeatForSequence>'], code: doenet-w0181 }
+              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeatForSequence>', '2 iterations'], code: doenet-w0181 }
     - do: load
       doenetML: |
           <repeatForSequence name="r" length="2" valueName="i"><repeatForSequence length="3" valueName="j"><math>$i+$j</math><math>x</math></repeatForSequence></repeatForSequence><p name="p">[$r[1][4]]</p>
@@ -3287,7 +3287,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$r[1][4]', quotes: ['$r[1][4]', '<repeatForSequence>'], code: doenet-w0181 }
+              - { level: error, marks: '$r[1][4]', quotes: ['$r[1][4]', '<repeatForSequence>', '3 iterations'], code: doenet-w0181 }
     - do: load
       doenetML: |
           <repeatForSequence name="r" length="0"><math>x</math><math>y</math></repeatForSequence><p name="p">[$r[1]]</p>
@@ -3295,7 +3295,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$r[1]', quotes: ['$r[1]', '<repeatForSequence>'], code: doenet-w0181 }
+              - { level: error, marks: '$r[1]', quotes: ['$r[1]', '<repeatForSequence>', 'no iterations'], code: doenet-w0181 }
     - do: load
       doenetML: |
           <section name="sec"><p>a</p><p>b</p></section><collect name="c" from="$sec" componentType="p" /><p name="p">[$c[3]]</p>
@@ -3303,40 +3303,40 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$c[3]', quotes: ['$c[3]', '<collect>'], code: doenet-w0181 }
+              - { level: error, marks: '$c[3]', quotes: ['$c[3]', '<collect>', '2 items'], code: doenet-w0181 }
 expectedFailures:
     js:
         ref: "#2674"
         reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>"]'
+            - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>","2 picks"]'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]": `$s[3]`: the `<select>` made only 2 picks.'
             - 'after step 1 (load): p shows'
-            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>"]'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>","2 iterations"]'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$r[3]": `$r[3]`: the `<repeatForSequence>` made only 2 iterations.'
             - 'after step 2 (load): p shows'
-            - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>"]'
+            - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>","3 iterations"]'
             - 'after step 2 (load): unexpected warning doenet-w0181 at "$r[1][4]": `$r[1][4]`: the `<repeatForSequence>` made only 3 iterations.'
             - 'after step 3 (load): p shows'
-            - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>"]'
+            - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>","no iterations"]'
             - 'after step 3 (load): unexpected warning doenet-w0181 at "$r[1]": `$r[1]`: the `<repeatForSequence>` made no iterations.'
             - 'after step 4 (load): p shows'
-            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>"]'
+            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
             - 'after step 4 (load): unexpected warning doenet-w0181 at "$c[3]": `$c[3]`: the `<collect>` has only 2 items.'
     cells:
         ref: "#3075, #4586, #3794, #3846"
-        reason: "an index past a select of several is a silent blank, one past a repeat whose iterations hold several is cells-ambiguous-iteration, one into nested repeats cells-not-indexable, and a collect of paragraphs is refused"
+        reason: "an index past a select of several is a silent blank, one past a repeat whose iterations hold several is cells-ambiguous-iteration, one into nested repeats cells-not-indexable, and a collect of paragraphs is refused, so an index after it is cells-not-indexable, with no count"
         fails:
             - 'after the load: p shows'
-            - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>"]'
-            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>"]'
+            - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>","2 picks"]'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>","2 iterations"]'
             - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
-            - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>"]'
+            - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>","3 iterations"]'
             - "after step 2 (load): unexpected error cells-not-indexable at \"$r[1][4]\": '$r' is"
-            - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>"]'
+            - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>","no iterations"]'
             - "after step 3 (load): unexpected error cells-ambiguous-iteration at \"$r[1]\": '$r' names an iteration with 2 component children, so it needs a child name"
-            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>"]'
+            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
             - "after step 4 (load): unexpected error cells-bad-collect-type at \"<collect name=\\\"c\\\" from=\\\"$sec\\\" componentType=\\\"p\\\" />\": <collect> componentType 'p' is not a known tag"
             - "after step 4 (load): unexpected error cells-not-indexable at \"$c[3]\": '$c' is"
 ```

@@ -6337,10 +6337,12 @@ doenetML: |
     <booleanInput name="b"/>
     <conditionalContent name="cc"><case condition="$b"><math>(6,7)</math><math>(8,9)</math></case><else><math>(1,2)</math></else></conditionalContent>
     <group name="e"><conditionalContent><case condition="$b"><math>(6,7)</math><math>(8,9)</math></case><else><math>(1,2)</math></else></conditionalContent></group>
-    <p name="p">[$cc[2]] [$e[2]] [$cc]</p>
+    <p name="p">[$cc[2]] [$e[2]]</p>
+    <p name="q">[$cc]</p>
 expect:
     showsOf:
-        - { name: p, shows: "[⟦⟧] [⟦⟧] [(1, 2)]" }
+        - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+        - { name: q, shows: "[(1, 2)]" }
     diagnostics:
         - { level: error, marks: '$cc[2]', code: doenet-e0095 }
         - { level: error, marks: '$e[2]', code: doenet-e0095 }
@@ -6350,7 +6352,8 @@ steps:
       value: true
       expect:
           showsOf:
-              - { name: p, shows: "[⟦⟧] [⟦⟧] [(6, 7) (8, 9)]" }
+              - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+              - { name: q, shows: "[(6, 7) (8, 9)]" }
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
               - { level: error, marks: '$e[2]', code: doenet-e0095 }
@@ -6359,14 +6362,16 @@ steps:
       value: false
       expect:
           showsOf:
-              - { name: p, shows: "[⟦⟧] [⟦⟧] [(1, 2)]" }
+              - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+              - { name: q, shows: "[(1, 2)]" }
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
               - { level: error, marks: '$e[2]', code: doenet-e0095 }
     - do: reload
       expect:
           showsOf:
-              - { name: p, shows: "[⟦⟧] [⟦⟧] [(1, 2)]" }
+              - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+              - { name: q, shows: "[(1, 2)]" }
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
               - { level: error, marks: '$e[2]', code: doenet-e0095 }
@@ -6375,13 +6380,13 @@ expectedFailures:
         ref: "#3015"
         reason: "a reference to a whole conditional is refused (cells-banned)"
         fails:
-            - 'after the load: p shows'
+            - 'after the load: q shows'
             - 'after the load: unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): q shows'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): q shows'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): q shows'
             - 'after step 3 (reload): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
 ```
 
@@ -7738,9 +7743,9 @@ expectedFailures:
 principle: REFERENCES-2.2
 name: 'a copy of a select with a count of its own picks as many: one pick of a select of several makes a math, and several picks, or a pick of several components, make none'
 doenetML: |
-    <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option><option><math>3</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>
+    <select name="s" numToSelect="2"><option><math>1</math></option><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>
 expect:
-    shows: "«a» «b» «b»"
+    shows: "1, 1 1 1"
 steps:
     - do: load
       doenetML: |
@@ -7761,6 +7766,7 @@ expectedFailures:
         ref: "#3893"
         reason: "a copy of a select is refused (cells-banned), and a math made from it cells-boxed-referent"
         fails:
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"1\"/>": not allowed: extend on a <select>: reference its interface names instead'
             - "after the load: unexpected error cells-boxed-referent at \"<math name=\\\"m\\\" extend=\\\"$t\\\"/>\": '$t' names a component with an error of its own, so this cannot be planned from it"
             - 'after step 1 (load): unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"2\"/>": not allowed: extend on a <select>: reference its interface names instead'

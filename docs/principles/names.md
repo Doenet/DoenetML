@@ -2233,23 +2233,37 @@ doenetML: |
     <sequence name="seq" length="2" />
     <repeat name="r" for="$seq" valueName="v"><text>$v</text></repeat>
     <repeat name="r2" copy="$r" />
-    <group name="g" copy="$r[1]" />
-    <p name="p">[$r[2]] [$r[2][2].v] [$r2[1][2].v] [$g[2].v]</p>
+    <p name="p">[$r[2]] [$r[2][2].v] [$r2[1][2].v]</p>
 expect:
     showsOf:
-        - { name: p, shows: "[2] [⟦⟧] [⟦⟧] [⟦⟧]" }
+        - { name: p, shows: "[2] [⟦⟧] [⟦⟧]" }
     diagnostics:
         - { level: error, marks: '$r[2][2].v', code: doenet-w0100 }
         - { level: error, marks: '$r2[1][2].v', code: doenet-w0100 }
-        - { level: error, marks: '$g[2].v', code: doenet-w0100 }
 steps:
     - do: reload
       expect:
           showsOf:
-              - { name: p, shows: "[2] [⟦⟧] [⟦⟧] [⟦⟧]" }
+              - { name: p, shows: "[2] [⟦⟧] [⟦⟧]" }
           diagnostics:
               - { level: error, marks: '$r[2][2].v', code: doenet-w0100 }
               - { level: error, marks: '$r2[1][2].v', code: doenet-w0100 }
+    - do: load
+      doenetML: |
+          <sequence name="seq" length="2" />
+          <repeat name="r" for="$seq" valueName="v"><text>$v</text></repeat>
+          <group name="g" copy="$r[1]" />
+          <p name="p">[$g[2].v]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$g[2].v', code: doenet-w0100 }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
               - { level: error, marks: '$g[2].v', code: doenet-w0100 }
 expectedFailures:
     js:
@@ -2259,23 +2273,25 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "$r[2][2].v"'
             - 'after the load: no error at "$r2[1][2].v"'
-            - 'after the load: no error at "$g[2].v"'
             - 'after the load: unexpected warning doenet-w0100 at "$r[2][2].v": Cannot reference index `$r[2][2].v`'
             - 'after the load: unexpected warning doenet-w0100 at "$r2[1][2].v": Cannot reference index `$r2[1][2].v`'
-            - 'after the load: unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
             - 'after step 1 (reload): p shows'
             - 'after step 1 (reload): no error at "$r[2][2].v"'
             - 'after step 1 (reload): no error at "$r2[1][2].v"'
-            - 'after step 1 (reload): no error at "$g[2].v"'
             - 'after step 1 (reload): unexpected warning doenet-w0100 at "$r[2][2].v": Cannot reference index `$r[2][2].v`'
             - 'after step 1 (reload): unexpected warning doenet-w0100 at "$r2[1][2].v": Cannot reference index `$r2[1][2].v`'
-            - 'after step 1 (reload): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$g[2].v"'
+            - 'after step 2 (load): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
+            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): no error at "$g[2].v"'
+            - 'after step 3 (reload): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
     cells:
         ref: "#3811"
         reason: "a group copied from an iteration is refused (cells-uncopyable-type)"
         fails:
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
+            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
+            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written
