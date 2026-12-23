@@ -3653,6 +3653,30 @@ steps:
           diagnostics:
               - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
               - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: a
+      value: "8"
+      expect:
+          shows: "[2] [1] 2, 3, 4, 5, 6, 7 [2] [5]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: step
+      value: "6"
+      expect:
+          shows: "[2] [6] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: b
+      value: "41"
+      expect:
+          shows: "[2] [6] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
 expectedFailures:
     js:
         ref: "#3178"
@@ -3666,6 +3690,12 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
     cells:
         ref: "#3178"
         reason: "no warning at a binding that can never write; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
@@ -3678,7 +3708,12 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
-            - "unexpected info doenet-i0054"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
 ```
 
 ```yaml case
@@ -5678,20 +5713,37 @@ enabled: it belongs to no answer.
 
 ```yaml case
 name: disableAfterCorrect disables the inputs inside after a correct submission
-doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled</p>
-expect: { shows: "[answer] false" }
+doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled $mi</p>
+expect: { shows: "[answer] false ＿" }
 steps:
     - do: typeMath
       name: mi
       value: x
-      expect: { shows: "[answer] false" }
+      expect: { shows: "[answer] false x" }
     - do: submit
       name: a
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
     - do: typeMath
       name: mi
       value: y
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.disabled"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$mi.disabled"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
 ```
 
 ```yaml case

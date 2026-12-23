@@ -1126,6 +1126,18 @@ steps:
       name: from
       value: "3"
       expect: { shows: "[3] 3, 5, 7 [5]" }
+    - do: typeMath
+      name: from
+      value: "8"
+      expect: { shows: "[8] [5]" }
+    - do: typeMath
+      name: a
+      value: "2"
+      expect: { shows: "[8] [2]" }
+    - do: typeMath
+      name: from
+      value: "0"
+      expect: { shows: "[0] 0, 2, 4, 6 [2]" }
 expectedFailures:
     cells:
         ref: "#3803"
@@ -1133,6 +1145,9 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
             - "unexpected info doenet-i0054"
 ```
