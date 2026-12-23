@@ -2440,8 +2440,8 @@ expect:
         - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
 expectedFailures:
     cells:
-        ref: "#4346"
-        reason: "a repeat over two references is refused"
+        ref: "ADR 0012 (amended 2026-12-23)"
+        reason: "accepted divergence: the repeat's count is two whatever the number is, so no loop is reported; only a count that reads a number it decides is a cycle (ADR 0012, amendment of 2026-12-23)"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
 ```
