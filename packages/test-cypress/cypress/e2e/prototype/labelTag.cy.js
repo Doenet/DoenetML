@@ -12,7 +12,7 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3348",
-        "a matrixInput's label draws its markup without the author's ids (sent to H)",
+        "the core's view gives a matrixInput's label markup generated ids, not the author's names (H is sending L a row)",
         "markup in the labels of inputs, buttons, and sliders",
         () => {
             cy.window().then(async (win) => {

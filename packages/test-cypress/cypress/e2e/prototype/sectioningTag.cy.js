@@ -258,16 +258,12 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#p2").should("have.text", "Good day!");
     });
 
-    knownFailure(
-        "#2934",
-        "an untitled aside's title is drawn as ＿ where the original gives Aside 1 (CORE-REQUESTS row 106)",
-        "Add auto name to aside",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("Add auto name to aside", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
       <aside name="aside1">
         <p><lorem generateSentences="1" /></p>
       </aside>
@@ -294,37 +290,36 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
       <p>Title 3.2: <text name="title32" extend="$aside32.title" /></p>
 
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#aside1_title").should("contain.text", "Aside 1");
-            cy.get("#aside1_title").should("not.contain.text", ":");
-            cy.get("#aside2_title").should("contain.text", "Aside: Side point");
-            cy.get("#aside3_title").should(
-                "contain.text",
-                "Aside 3: Another side point",
+                },
+                "*",
             );
-            cy.get("#title1").should("have.text", "Aside 1");
-            cy.get("#title2").should("have.text", "Side point");
-            cy.get("#title3").should("have.text", "Another side point");
+        });
 
-            cy.get("#aside3_title").click();
+        cy.get("#aside1_title").should("contain.text", "Aside 1");
+        cy.get("#aside1_title").should("not.contain.text", ":");
+        cy.get("#aside2_title").should("contain.text", "Aside: Side point");
+        cy.get("#aside3_title").should(
+            "contain.text",
+            "Aside 3: Another side point",
+        );
+        cy.get("#title1").should("have.text", "Aside 1");
+        cy.get("#title2").should("have.text", "Side point");
+        cy.get("#title3").should("have.text", "Another side point");
 
-            cy.get("#aside31_title").should("contain.text", "Subpoint");
-            cy.get("#aside31_title").should("not.contain.text", "1");
-            cy.get("#aside31_title").should("not.contain.text", ":");
-            // The asides inside an aside are numbered from 1 again, because a
-            // numbered division bounds the numbering of what it holds.
-            // PROPERTIES-2.2 doesn't speak to a block inside a block.
-            cy.get("#aside32_title").should("contain.text", "Aside 2");
-            cy.get("#aside32_title").should("not.contain.text", ":");
+        cy.get("#aside3_title").click();
 
-            cy.get("#title31").should("have.text", "Subpoint");
-            cy.get("#title32").should("have.text", "Aside 2");
-        },
-    );
+        cy.get("#aside31_title").should("contain.text", "Subpoint");
+        cy.get("#aside31_title").should("not.contain.text", "1");
+        cy.get("#aside31_title").should("not.contain.text", ":");
+        // The asides inside an aside are numbered from 1 again, because a
+        // numbered division bounds the numbering of what it holds.
+        // PROPERTIES-2.2 doesn't speak to a block inside a block.
+        cy.get("#aside32_title").should("contain.text", "Aside 2");
+        cy.get("#aside32_title").should("not.contain.text", ":");
+
+        cy.get("#title31").should("have.text", "Subpoint");
+        cy.get("#title32").should("have.text", "Aside 2");
+    });
 
     it("Exercise with statement, hint, givenanswer, and solution", () => {
         cy.window().then(async (win) => {
@@ -694,16 +689,12 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#exp8_title").should("have.text", "Definition 1");
     });
 
-    knownFailure(
-        "#3960",
-        "an untitled problem's list is named exercises.ol by the core, where DoenetViewer names it prob1.ol after its nearest named ancestor (with L as a CORE-REQUESTS row, root_names)",
-        "Problems tag causes child sections to be rendered as a list",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("Problems tag causes child sections to be rendered as a list", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <problem name="aProb">
       <title>This is a problem</title>
       <p>Here is a problem!</p>
@@ -732,53 +723,48 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
     </exercises>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#aProb_title").should("have.text", "This is a problem");
-            cy.get(cesc("#aProb.ol")).should(
-                "have.css",
-                "list-style-type",
-                "decimal",
+        cy.get("#aProb_title").should("have.text", "This is a problem");
+        cy.get(cesc("#aProb.ol")).should(
+            "have.css",
+            "list-style-type",
+            "decimal",
+        );
+
+        cy.get("#exercises" + " article")
+            .eq(0)
+            .should(
+                "contain.text",
+                "We don't have a title, but we have a list.",
             );
 
-            cy.get("#exercises" + " article")
-                .eq(0)
-                .should(
-                    "contain.text",
-                    "We don't have a title, but we have a list.",
-                );
+        cy.get("#prob1_title").should("not.exist");
+        cy.get(cesc("#prob1.ol")).should(
+            "have.css",
+            "list-style-type",
+            "lower-alpha",
+        );
 
-            cy.get("#prob1_title").should("not.exist");
-            cy.get(cesc("#prob1.ol")).should(
-                "have.css",
-                "list-style-type",
-                "lower-alpha",
-            );
+        cy.get("#prob2_title").should("have.text", "A titled problem");
 
-            cy.get("#prob2_title").should("have.text", "A titled problem");
+        cy.get("#aProbb_title").should("have.text", "This is a problem");
+        cy.get(cesc("#aProbb.ol")).should(
+            "have.css",
+            "list-style-type",
+            "lower-alpha",
+        );
+    });
 
-            cy.get("#aProbb_title").should("have.text", "This is a problem");
-            cy.get(cesc("#aProbb.ol")).should(
-                "have.css",
-                "list-style-type",
-                "lower-alpha",
-            );
-        },
-    );
-
-    knownFailure(
-        "#3960",
-        "an untitled problem's list is named exercises.ol by the core, where DoenetViewer names it prob1.ol after its nearest named ancestor (with L as a CORE-REQUESTS row, root_names)",
-        "As list attribute causes child sections to be rendered as a list",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("As list attribute causes child sections to be rendered as a list", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <problem name="aProb">
       <title>This is a problem</title>
       <p>Here is a problem!</p>
@@ -807,42 +793,41 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
     </section>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#aProb_title").should("have.text", "This is a problem");
-            cy.get(cesc("#aProb.ol")).should(
-                "have.css",
-                "list-style-type",
-                "decimal",
+        cy.get("#aProb_title").should("have.text", "This is a problem");
+        cy.get(cesc("#aProb.ol")).should(
+            "have.css",
+            "list-style-type",
+            "decimal",
+        );
+
+        cy.get("#exercises" + " article")
+            .eq(0)
+            .should(
+                "contain.text",
+                "We don't have a title, but we have a list.",
             );
 
-            cy.get("#exercises" + " article")
-                .eq(0)
-                .should(
-                    "contain.text",
-                    "We don't have a title, but we have a list.",
-                );
+        cy.get("#prob1_title").should("not.exist");
+        cy.get(cesc("#prob1.ol")).should(
+            "have.css",
+            "list-style-type",
+            "lower-alpha",
+        );
 
-            cy.get("#prob1_title").should("not.exist");
-            cy.get(cesc("#prob1.ol")).should(
-                "have.css",
-                "list-style-type",
-                "lower-alpha",
-            );
+        cy.get("#prob2_title").should("have.text", "A titled problem");
 
-            cy.get("#prob2_title").should("have.text", "A titled problem");
-
-            cy.get("#aProbb_title").should("have.text", "This is a problem");
-            cy.get(cesc("#aProbb.ol")).should(
-                "have.css",
-                "list-style-type",
-                "lower-alpha",
-            );
-        },
-    );
+        cy.get("#aProbb_title").should("have.text", "This is a problem");
+        cy.get(cesc("#aProbb.ol")).should(
+            "have.css",
+            "list-style-type",
+            "lower-alpha",
+        );
+    });
 
     // A `<cascade>` only reveals its children: it draws no heading and no box
     // of its own, and a section inside it is drawn at the heading level of the

@@ -616,35 +616,28 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             },
         );
 
-        knownFailure(
-            "#2928",
-            "the prototype's math input draws no preview",
-            "keeps the math input's preview left-to-right too",
-            () => {
-                // The preview draws the same notation as the field it previews,
-                // and its popover does not portal — so inside a right-to-left
-                // document this div is the sharp case among the islands: it is
-                // the scroll container for a long expression, and an RTL scroll
-                // container opens at the tail with `scrollLeft` running from the
-                // negatives up to zero, which inverts the renderer's Home/End
-                // handling.
-                render({
-                    doenetML: `
+        it("keeps the math input's preview left-to-right too", () => {
+            // The preview draws the same notation as the field it previews,
+            // and its popover does not portal — so inside a right-to-left
+            // document this div is the sharp case among the islands: it is
+            // the scroll container for a long expression, and an RTL scroll
+            // container opens at the tail with `scrollLeft` running from the
+            // negatives up to zero, which inverts the renderer's Home/End
+            // handling.
+            render({
+                doenetML: `
                 <p><mathInput name="mi" showPreview /></p>
                 <p name="ready">ready</p>`,
-                    documentLocale: RTL,
-                });
+                documentLocale: RTL,
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.get("#mi textarea").type("x+1", { force: true });
-                cy.get("#mi [data-test='MathInput Preview']").should(
-                    "be.visible",
-                );
-                cy.get("#mi-preview").should(($el) => {
-                    expect(getComputedStyle($el[0]).direction).to.equal("ltr");
-                });
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            cy.get("#mi textarea").type("x+1", { force: true });
+            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+            cy.get("#mi-preview").should(($el) => {
+                expect(getComputedStyle($el[0]).direction).to.equal("ltr");
+            });
+        });
 
         it("hangs list-item numbers off the side the text starts from", () => {
             // The layout that has been reworked five times. Asserted as the

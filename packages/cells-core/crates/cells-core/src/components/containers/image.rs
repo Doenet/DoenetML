@@ -37,6 +37,12 @@ component! {
         asFileName: echo(""),
         mimeType: echo(""),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it is drawn in a graph, which a drag moves (`moveImage`,
+        // CORE-REQUESTS row 72).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     // Where it came from, which the renderer reads as written to credit
     // it (#2920).
