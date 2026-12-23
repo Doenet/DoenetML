@@ -784,8 +784,10 @@ impl ElemWiring {
         };
         // A display setting the type's planner leaves alone (an echo past
         // the prefix a reused planner fills) is absent, as `set_planned`
-        // leaves it: `plan_display` plans it after the planner.
-        let defs = self.component_type.prop_defs();
+        // leaves it: `plan_display` plans it after the planner. A prop the
+        // table computes, left alone so, is the table's.
+        let ty = self.component_type;
+        let defs = ty.prop_defs();
         let props = self
             .props
             .into_iter()
@@ -794,6 +796,12 @@ impl ElemWiring {
                 Some(p) => p,
                 None if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) => {
                     Source::absent()
+                }
+                None if defs.get(i).is_some_and(|d| {
+                    matches!(d.from, PropFrom::Computed { .. } | PropFrom::Aggregate(_))
+                }) =>
+                {
+                    Wire::from_table(ty, Port::table(i)).source
                 }
                 None => panic!("public prop {i} left unplanned"),
             })

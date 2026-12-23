@@ -342,6 +342,29 @@ has shipped.
   (coordinated mode off and on), the VS Code preview (`F5` with the
   extension), doenet.org's activity viewer against a local bundle.
 
+### After the switch: the other consumers' fallbacks
+
+The PreTeXt export and the language server already run on the cells core by default
+(exit criterion 3). Each keeps a fallback to an older core, which goes once the
+JavaScript core and the legacy viewer are retired, not at the switch:
+
+- **The PreTeXt export** (`@doenet/doenetml-to-pretext`): its `core: "javascript"`
+  option (`src/index.ts`), which no caller in the repository passes, and with it
+  `src/index-inline-worker.ts`, which inlines the whole `@doenet/doenetml-worker` bundle
+  and its WASM (most of `dist/index.js`'s 33 MB; the Python package bundles the same
+  file); the `javascript` vitest project (`vite.config.ts`); and the worker of
+  `test/utils/dast-to-flat-dast.ts`. First, `test/knownFailures.ts` must have no
+  `failsOnCells` left (#2952).
+- **The language server** (`@doenet/lsp`): `src/rust-core.ts` and the `doenetWorkerUrl`
+  path in `src/features/validate.ts`, used only by hosts that give no `cellsWasmUrl`
+  (the legacy `EditorViewer`, `doenetml/src/EditorViewer/EditorViewer.tsx`, and the dev
+  sites of `parser`, `v06-to-v07`, `lsp-tools`, `doenetml-to-pretext` and
+  `doenetml-print`); `@doenet/codemirror`'s `setDoenetWorkerUrl`; and the VS Code
+  extension's worker blob (`vscode-extension/src/extension/index.ts`), which passes
+  both today.
+- **Printing** (`@doenet/doenetml-print`) calls no core: it compiles the export's
+  PreTeXt.
+
 ## 6. Dry run
 
 Run on 2026-12-22 in a container, on `claude/cells-exit`, with every
