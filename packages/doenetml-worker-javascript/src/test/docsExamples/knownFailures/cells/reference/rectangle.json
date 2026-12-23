@@ -1,6 +1,1 @@
-{
-    "reference/rectangle.mdx#2c7544d221": {
-        "ref": "#4063",
-        "reason": "cells-unsupported-attribute: attribute 'rigid' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it"
-    }
-}
+{}
