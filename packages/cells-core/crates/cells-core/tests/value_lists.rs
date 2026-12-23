@@ -151,3 +151,15 @@ fn a_function_given_a_list_takes_its_entries() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "3");
 }
+
+/// A select that picks one, written in a math, is its pick read there
+/// (PLACEMENT-1.1).
+#[test]
+fn a_pick_in_a_math_is_part_of_its_expression() {
+    let doc = load(
+        r#"<math name="m">1 + <select><option><math>2</math></option><option><math>2</math></option></select></math>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "1 + 2");
+}
