@@ -3586,6 +3586,19 @@ impl<'a> Planning<'a> {
                     matches!(ty.trim().to_ascii_lowercase().as_str(), "number" | "math")
                 })
             }),
+            // A chooser of a literal number of several from a sequence of
+            // numbers or maths (not letters): the list of them (#3668).
+            "selectFromSequence" => {
+                let several = d
+                    .attr_peek(n, "numToSelect")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1));
+                let letters = d
+                    .attr_peek(n, "type")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("letters"));
+                several && !letters
+            }
             // A select of one whose options each hold one list of maths.
             "select"
                 if d.attr_peek(n, "numToSelect")

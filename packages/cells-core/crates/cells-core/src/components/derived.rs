@@ -1210,6 +1210,27 @@ pub(crate) const DERIVED: &[Derived] = &[
         "functionSymbols",
         "f, g",
     ),
+    // The other types the current core makes maths of, which read their
+    // text with the current core's default function symbols (#2866):
+    // what is written, else `f, g`.
+    echo_words(
+        &[
+            ComponentType::ClampNumber,
+            ComponentType::WrapNumberPeriodic,
+            ComponentType::ConvertSetToList,
+            ComponentType::ExtractMath,
+            ComponentType::ArgMin,
+            ComponentType::ArgMax,
+            ComponentType::ElectronConfiguration,
+            ComponentType::Interval,
+            ComponentType::Evaluate,
+            ComponentType::PeriodicSet,
+            ComponentType::SubsetOfReals,
+            ComponentType::Matrix,
+        ],
+        "functionSymbols",
+        "f, g",
+    ),
     echo_choice(MATH_OPERATORS, "format", &["text", "latex"]),
     echo_choice(
         MATH_OPERATORS,

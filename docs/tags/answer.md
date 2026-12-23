@@ -9106,16 +9106,6 @@ steps:
           shows: "[answer] ∞ 2 false"
           diagnostics:
               - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "no warning at the ignored maxNumAttempts"
-        fails:
-            - 'after the load: no warning at "maxNumAttempts=\"1\""'
-            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 2 (submit): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 3 (typeMath): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 4 (submit): no warning at "maxNumAttempts=\"1\""'
 ```
 
 ```yaml case
@@ -9140,14 +9130,6 @@ steps:
           shows: "[answer] 1 1 1"
           diagnostics:
               - { level: warning, marks: maxNumAttempts="5", code: doenet-w0081 }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "no warning at the ignored maxNumAttempts"
-        fails:
-            - 'after the load: no warning at "maxNumAttempts=\"5\""'
-            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"5\""'
-            - 'after step 2 (submit): no warning at "maxNumAttempts=\"5\""'
 ```
 
 ```yaml case
