@@ -864,7 +864,7 @@ pub(crate) fn spreadsheet_props(
             widths[col] = size.json();
         }
     }
-    // Its size and each place's text are the core's (ADR 0133): a place
+    // Its size and each place's text are the core's (ADR 0134): a place
     // a `<cell>` lands at shows that cell's text, any other what a
     // reader typed there.
     let count = |r: &mut super::read::Reader<'_>, name: &str| {
@@ -883,7 +883,7 @@ pub(crate) fn spreadsheet_props(
     let all_fixed = flag(doc, s, "fixed");
     let mut fixed = vec![vec![Value::Bool(all_fixed); num_cols]; num_rows];
     // Its own grid, or its referent's for an extend that shares it (ADR
-    // 0133).
+    // 0134).
     let mut at = Some(s);
     let mut own_grid = None;
     for _ in 0..16 {

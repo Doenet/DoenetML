@@ -641,7 +641,7 @@ function runAction(
             return rendererAction(doc, { componentIdx: c, actionName, args });
         // A spreadsheet is typed into as its renderer types into it: its
         // `changes` are the core's `onChange` on it, which writes the
-        // places a reader types at (ADR 0133); a place no cell fills has
+        // places a reader types at (ADR 0134); a place no cell fills has
         // no prop a request names.
         case "spreadsheet.onChange":
             return rendererAction(doc, { componentIdx: c, actionName, args });
