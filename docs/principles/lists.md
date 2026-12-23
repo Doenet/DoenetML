@@ -1064,12 +1064,12 @@ name: a list operator's results are read as its entries by each kind of parent, 
 doenetML: |
     <mathInput name="n" prefill="3"/>
     <setup><list name="pop">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><sequence name="draws" from="40" step="40" length="$n"/><searchSorted name="which" target="$draws">$cum</searchSorted><sortIndices name="perm">$pop</sortIndices></setup>
-    <p>$which|The draws are in $which.</p>
-    <p><math>($which)</math>|<math>$which + 1</math>|<math>($perm)</math>|<text>$cum</text>|<text>$perm</text></p>
-    <p><sum>$which</sum>|<count>$which</count>|<list type="number">$which</list>|<list type="math">$cum</list></p>
-    <p>$which[2]|$pop[$perm[1]]|<cumulativeSum>$which</cumulativeSum>|<sort>$perm</sort>|<point>($cum[1], $cum[2])</point>|<number><indexOf target="45">$pop</indexOf></number></p>
+    <p name="p1">$which|The draws are in $which.</p>
+    <p name="p2"><math>($which)</math>|<math>$which + 1</math>|<math>($perm)</math>|<text>$cum</text>|<text>$perm</text></p>
+    <p name="p3"><sum>$which</sum>|<count>$which</count></p><p name="p5"><list type="number">$which</list>|<list type="math">$cum</list></p>
+    <p name="p4">$which[2]|$pop[$perm[1]]|<cumulativeSum>$which</cumulativeSum>|<sort>$perm</sort>|<point>($cum[1], $cum[2])</point>|<number><indexOf target="45">$pop</indexOf></number></p>
 expect:
-    shows: "[3] 2, 3, 4|The draws are in 2, 3, 4. (2, 3, 4)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 9|3|2, 3, 4|30, 75, 87, 147 3|12|2, 5, 9|1, 2, 3, 4|(30, 75)|2"
+    shows: "[3] 2, 3, 4|The draws are in 2, 3, 4. (2, 3, 4)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 9|3 2, 3, 4|30, 75, 87, 147 3|12|2, 5, 9|1, 2, 3, 4|(30, 75)|2"
     diagnostics:
         - { level: warning, marks: $which, code: doenet-w0203 }
 steps:
@@ -1077,14 +1077,14 @@ steps:
       name: n
       value: "5"
       expect:
-          shows: "[5] 2, 3, 4, 5, 5|The draws are in 2, 3, 4, 5, 5. (2, 3, 4, 5, 5)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 19|5|2, 3, 4, 5, 5|30, 75, 87, 147 3|12|2, 5, 9, 14, 19|1, 2, 3, 4|(30, 75)|2"
+          shows: "[5] 2, 3, 4, 5, 5|The draws are in 2, 3, 4, 5, 5. (2, 3, 4, 5, 5)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 19|5 2, 3, 4, 5, 5|30, 75, 87, 147 3|12|2, 5, 9, 14, 19|1, 2, 3, 4|(30, 75)|2"
           diagnostics:
               - { level: warning, marks: $which, code: doenet-w0203 }
     - do: typeMath
       name: n
       value: "1"
       expect:
-          shows: "[1] 2|The draws are in 2. 2|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 2|1|2|30, 75, 87, 147 ＿|12|2|1, 2, 3, 4|(30, 75)|2"
+          shows: "[1] 2|The draws are in 2. 2|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 2|1 2|30, 75, 87, 147 ＿|12|2|1, 2, 3, 4|(30, 75)|2"
           diagnostics:
               - { level: warning, marks: $which, code: doenet-w0203 }
               - { level: info, marks: "$which[2]" }
@@ -1092,7 +1092,13 @@ steps:
       name: n
       value: "0"
       expect:
-          shows: "[0] |The draws are in . ＿|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 0|0||30, 75, 87, 147 ＿|12||1, 2, 3, 4|(30, 75)|2"
+          shows: "[0] |The draws are in . ＿|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 0|0 |30, 75, 87, 147 ＿|12||1, 2, 3, 4|(30, 75)|2"
+          showsOf:
+              - { name: p1, shows: "|The draws are in ." }
+              - { name: p2, shows: "＿|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4" }
+              - { name: p3, shows: "0|0" }
+              - { name: p5, shows: "|30, 75, 87, 147" }
+              - { name: p4, shows: "＿|12||1, 2, 3, 4|(30, 75)|2" }
           diagnostics:
               - { level: warning, marks: $which, code: doenet-w0203 }
               - { level: info, marks: $which, code: doenet-i0064 }
@@ -1101,7 +1107,7 @@ steps:
       name: n
       value: "2"
       expect:
-          shows: "[2] 2, 3|The draws are in 2, 3. (2, 3)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 5|2|2, 3|30, 75, 87, 147 3|12|2, 5|1, 2, 3, 4|(30, 75)|2"
+          shows: "[2] 2, 3|The draws are in 2, 3. (2, 3)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 5|2 2, 3|30, 75, 87, 147 3|12|2, 5|1, 2, 3, 4|(30, 75)|2"
           diagnostics:
               - { level: warning, marks: $which, code: doenet-w0203 }
 expectedFailures:
@@ -1111,6 +1117,7 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): no info at "$which[2]"'
             - "after step 3 (typeMath): shows"
+            - "after step 3 (typeMath): p3 shows"
             - 'after step 3 (typeMath): no info at "$which[2]"'
     cells:
         ref: "#4176, #3005"
@@ -1127,6 +1134,11 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$which[2]"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<searchSorted name=\"which\" target=\"$draws\">$cum</searchSorted>"'
             - "after step 3 (typeMath): shows"
+            - "after step 3 (typeMath): p1 shows"
+            - "after step 3 (typeMath): p2 shows"
+            - "after step 3 (typeMath): p3 shows"
+            - "after step 3 (typeMath): p5 shows"
+            - "after step 3 (typeMath): p4 shows"
             - 'after step 3 (typeMath): no warning at "$which"'
             - 'after step 3 (typeMath): no info at "$which"'
             - 'after step 3 (typeMath): no info at "$which[2]"'
@@ -4342,10 +4354,20 @@ principle: [VALUES-1.2, LISTS-2.11, sum.value, count.items]
 name: an empty list shows nothing, is a blank in a math, sums to 0 with a warning, counts 0, and adds nothing to a list
 doenetML: |
     <list name="empty" type="number"/><list name="emptyM" type="math"/><list name="emptyT" type="text"/>
-    <p>a $empty b</p>
-    <p><math>$empty</math> <math>$emptyM + 1</math> <sum>$empty</sum> <sum>$empty 2</sum> [<text>$emptyT</text>] <count>$empty</count> <list type="number">$empty 1</list></p>
+    <p name="p">a $empty b</p>
+    <p name="m"><math>$empty</math></p><p name="m2"><math>$emptyM + 1</math></p>
+    <p name="s"><sum>$empty</sum></p><p name="s2"><sum>$empty 2</sum></p>
+    <p name="t">[<text>$emptyT</text>]</p><p name="c"><count>$empty</count></p><p name="l"><list type="number">$empty 1</list></p>
 expect:
-    shows: "a  b ＿ ＿ + 1 0 2 [] 0 1"
+    showsOf:
+        - { name: p, shows: "a  b" }
+        - { name: m, shows: "＿" }
+        - { name: m2, shows: "＿ + 1" }
+        - { name: s, shows: "0" }
+        - { name: s2, shows: "2" }
+        - { name: t, shows: "[]" }
+        - { name: c, shows: "0" }
+        - { name: l, shows: "1" }
     diagnostics:
         - { level: warning, marks: $empty, code: doenet-w0203 }
         - { level: warning, marks: $emptyM, code: doenet-w0203 }
@@ -4355,13 +4377,16 @@ expectedFailures:
         ref: "#4235, #4192"
         reason: "a sum and a count of an empty list are blanks, and the sum has no warning"
         fails:
-            - "after the load: shows"
+            - "after the load: s shows"
+            - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
         ref: "#4235, #4192"
-        reason: "a sum and a count of an empty list are NaN, and the sum has no warning"
+        reason: "a sum and a count of an empty list are NaN, and the sum has no warning; a text holding the empty list of texts is a blank, ＿ (no issue filed yet)"
         fails:
-            - "after the load: shows"
+            - "after the load: s shows"
+            - "after the load: t shows"
+            - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
 ```
 
@@ -6739,19 +6764,27 @@ principle: INHERITANCE-1.8
 name: a list's display settings fill in what an entry written in it, or a referenced entry's source, doesn't set
 doenetML: |
     <math name="a" displayDigits="5">1.41421356</math>
-    <p><list type="math" displayDigits="2">3.14159265 <math displayDigits="6">2.718281828</math> <math padZeros>1</math></list> | <list type="math" displayDigits="2">$a</list> | <list type="math">$a</list></p>
-expect: { shows: "1.4142 3.1, 2.71828, 1.0 | 1.4142 | 1.4142" }
+    <p name="pl"><list type="math" displayDigits="2">3.14159265 <math displayDigits="6">2.718281828</math> <math padZeros>1</math></list></p>
+    <p name="pr"><list type="math" displayDigits="2">$a</list></p>
+    <p name="pn"><list type="math">$a</list></p>
+expect:
+    showsOf:
+        - { name: pl, shows: "3.1, 2.71828, 1.0" }
+        - { name: pr, shows: "1.4142" }
+        - { name: pn, shows: "1.4142" }
 expectedFailures:
     js:
         ref: "#4442"
         reason: "the list's displayDigits override those the referenced math writes: 1.4"
         fails:
-            - "after the load: shows"
+            - "after the load: pr shows"
     cells:
         ref: "#4277"
         reason: "the list's pieces and both references are shown unrounded"
         fails:
-            - "after the load: shows"
+            - "after the load: pl shows"
+            - "after the load: pr shows"
+            - "after the load: pn shows"
 ```
 
 ```yaml case
@@ -6762,20 +6795,40 @@ doenetML: |
     <list name="n" type="number">3.14159265</list>
     <list name="l4" type="math" displayDigits="5"><math displayDigits="2">2.7182818</math> 3.14159265</list>
     <list name="nd" type="number" displayDecimals="3"><number displayDigits="2">2.7182818</number> 3.14159265</list></setup>
-    <p><list copy="$l" displayDigits="4"/> | <list extend="$l" displayDigits="4"/> | <math copy="$l[2]" displayDecimals="1"/> | <list type="math" displayDigits="5"><math copy="$l[2]"/></list> | <number copy="$n[1]" displayDecimals="1"/></p>
-    <p><list copy="$l4"/> | <list extend="$l4"/> | <list copy="$nd"/> | <list extend="$nd"/></p>
-expect: { shows: "2.7, 3.142 | 2.7, 3.142 | 3.1 | 3.1416 | 3.1 2.7, 3.1416 | 2.7, 3.1416 | 2.7, 3.142 | 2.7, 3.142" }
+    <p name="cl"><list copy="$l" displayDigits="4"/></p><p name="el"><list extend="$l" displayDigits="4"/></p>
+    <p name="ce"><math copy="$l[2]" displayDecimals="1"/></p><p name="il"><list type="math" displayDigits="5"><math copy="$l[2]"/></list></p>
+    <p name="cn"><number copy="$n[1]" displayDecimals="1"/></p>
+    <p name="cs"><list copy="$l4"/></p><p name="es"><list extend="$l4"/></p><p name="cnl"><list copy="$nd"/></p><p name="enl"><list extend="$nd"/></p>
+expect:
+    showsOf:
+        - { name: cl, shows: "2.7, 3.142" }
+        - { name: el, shows: "2.7, 3.142" }
+        - { name: ce, shows: "3.1" }
+        - { name: il, shows: "3.1416" }
+        - { name: cn, shows: "3.1" }
+        - { name: cs, shows: "2.7, 3.1416" }
+        - { name: es, shows: "2.7, 3.1416" }
+        - { name: cnl, shows: "2.7, 3.142" }
+        - { name: enl, shows: "2.7, 3.142" }
 expectedFailures:
     js:
         ref: "#4283"
         reason: "the display settings written on a copy and an extend of the list replace the entry's own displayDigits"
         fails:
-            - "after the load: shows"
+            - "after the load: cl shows"
+            - "after the load: el shows"
     cells:
         ref: "#4277, #4444"
-        reason: "the lists of maths are shown unrounded, and the copies of an entry as a <math> are refused"
+        reason: "the lists of maths are shown unrounded, a copy or an extend of the list of numbers gives an entry the list's displayDecimals over its own displayDigits, and the copies of an entry as a <math> are refused"
         fails:
-            - "after the load: shows"
+            - "after the load: cl shows"
+            - "after the load: el shows"
+            - "after the load: ce shows"
+            - "after the load: il shows"
+            - "after the load: cs shows"
+            - "after the load: es shows"
+            - "after the load: cnl shows"
+            - "after the load: enl shows"
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\" displayDecimals=\"1\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\"/>"'
 ```

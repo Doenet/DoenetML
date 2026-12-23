@@ -5484,25 +5484,40 @@ expectedFailures:
 principle: LISTS-1.5
 name: a reference to a sort or shuffle inside a hidden group or case is shown, as inside a hidden paragraph, section or setup, and so are its entries
 doenetML: |
-    <group hide><sort name="n1"><number>1</number><math>2</math></sort></group><p>1: $n1|<sort>$n1[1] $n1[2]</sort></p>
-    <conditionalContent hide><case condition="true"><sort name="n2"><number>1</number><math>2</math></sort></case></conditionalContent><p>2: $n2|<sort>$n2[1] $n2[2]</sort></p>
-    <p hide><sort name="n3"><number>1</number><math>2</math></sort></p><p>3: $n3|<sort>$n3[1] $n3[2]</sort></p>
-    <section hide><sort name="n4"><number>1</number><math>2</math></sort></section><p>4: $n4|<sort>$n4[1] $n4[2]</sort></p>
-    <setup><sort name="n5"><number>1</number><math>2</math></sort></setup><p>5: $n5|<sort>$n5[1] $n5[2]</sort></p>
-    <group hide><shuffle name="n6"><number>1</number><math>2</math></shuffle></group><p>6: <sort>$n6</sort>|<sort>$n6[1] $n6[2]</sort></p>
+    <group hide><sort name="n1"><number>1</number><math>2</math></sort></group><p name="w1">1: $n1</p><p name="e1"><sort>$n1[1] $n1[2]</sort></p>
+    <conditionalContent hide><case condition="true"><sort name="n2"><number>1</number><math>2</math></sort></case></conditionalContent><p name="w2">2: $n2</p><p name="e2"><sort>$n2[1] $n2[2]</sort></p>
+    <p hide><sort name="n3"><number>1</number><math>2</math></sort></p><p name="w3">3: $n3</p><p name="e3"><sort>$n3[1] $n3[2]</sort></p>
+    <section hide><sort name="n4"><number>1</number><math>2</math></sort></section><p name="w4">4: $n4</p><p name="e4"><sort>$n4[1] $n4[2]</sort></p>
+    <setup><sort name="n5"><number>1</number><math>2</math></sort></setup><p name="w5">5: $n5</p><p name="e5"><sort>$n5[1] $n5[2]</sort></p>
+    <group hide><shuffle name="n6"><number>1</number><math>2</math></shuffle></group><p name="w6">6: <sort>$n6</sort></p><p name="e6"><sort>$n6[1] $n6[2]</sort></p>
 expect:
-    shows: "1: 1, 2|1, 2 2: 1, 2|1, 2 3: 1, 2|1, 2 4: 1, 2|1, 2 5: 1, 2|1, 2 6: 1, 2|1, 2"
+    showsOf:
+        - { name: w1, shows: "1: 1, 2" }
+        - { name: e1, shows: "1, 2" }
+        - { name: w2, shows: "2: 1, 2" }
+        - { name: e2, shows: "1, 2" }
+        - { name: w3, shows: "3: 1, 2" }
+        - { name: e3, shows: "1, 2" }
+        - { name: w4, shows: "4: 1, 2" }
+        - { name: e4, shows: "1, 2" }
+        - { name: w5, shows: "5: 1, 2" }
+        - { name: e5, shows: "1, 2" }
+        - { name: w6, shows: "6: 1, 2" }
+        - { name: e6, shows: "1, 2" }
 expectedFailures:
     js:
         ref: "#4500"
         reason: "a reference to a sort or shuffle inside a hidden group or case is hidden"
         fails:
-            - "after the load: shows"
+            - "after the load: w1 shows"
+            - "after the load: w2 shows"
+            - "after the load: w6 shows"
     cells:
         ref: "#2982, #4017"
         reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
         fails:
-            - "after the load: shows"
+            - "after the load: w2 shows"
+            - "after the load: e2 shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><sort name=\"n1\"><number>1</number><math>2</'
             - 'after the load: unexpected error doenet-w0104 at "$n2"'
             - 'after the load: unexpected error doenet-w0104 at "$n2[1]"'

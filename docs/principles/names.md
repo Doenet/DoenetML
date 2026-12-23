@@ -623,12 +623,16 @@ doenetML: |
     <list name="tl" type="math">(1, 2, 3) (4, 5, 6)</list>
     <list name="ml" type="math">(a, b) c</list>
     <mathInput name="k" prefill="1"/>
-    <p>$tl[1][2] $tl[2][3] $ml[1][1] $ml[2][1]</p>
-    <p><math>$ml[1][2]+1</math> <number>$tl[2][3]</number> $tl[2][$k]</p>
-    <p><list type="number">$tl[1][3] $tl[2][3]</list> <math extend="$tl[1][2]"/></p>
-    <p><mathInput name="mi" bindValueTo="$tl[2][2]"/> $tl</p>
+    <p name="p1">$tl[1][2] $tl[2][3] $ml[1][1] $ml[2][1]</p>
+    <p name="p2"><math>$ml[1][2]+1</math> <number>$tl[2][3]</number> $tl[2][$k]</p>
+    <p name="p3"><list type="number">$tl[1][3] $tl[2][3]</list> <math extend="$tl[1][2]"/></p>
+    <p name="p4"><mathInput name="mi" bindValueTo="$tl[2][2]"/> $tl</p>
 expect:
-    shows: "(1, 2, 3), (4, 5, 6) (a, b), c [1] 2 6 a ⟦⟧ b + 1 6 4 3, 6 2 [5] (1, 2, 3), (4, 5, 6)"
+    showsOf:
+        - { name: p1, shows: "2 6 a ⟦⟧" }
+        - { name: p2, shows: "b + 1 6 4" }
+        - { name: p3, shows: "3, 6 2" }
+        - { name: p4, shows: "[5] (1, 2, 3), (4, 5, 6)" }
     diagnostics:
         - { level: error, marks: "$ml[2][1]" }
 steps:
@@ -636,14 +640,22 @@ steps:
       name: k
       value: "3"
       expect:
-          shows: "(1, 2, 3), (4, 5, 6) (a, b), c [3] 2 6 a ⟦⟧ b + 1 6 6 3, 6 2 [5] (1, 2, 3), (4, 5, 6)"
+          showsOf:
+              - { name: p1, shows: "2 6 a ⟦⟧" }
+              - { name: p2, shows: "b + 1 6 6" }
+              - { name: p3, shows: "3, 6 2" }
+              - { name: p4, shows: "[5] (1, 2, 3), (4, 5, 6)" }
           diagnostics:
               - { level: error, marks: "$ml[2][1]" }
     - do: typeMath
       name: mi
       value: "9"
       expect:
-          shows: "(1, 2, 3), (4, 9, 6) (a, b), c [3] 2 6 a ⟦⟧ b + 1 6 6 3, 6 2 [9] (1, 2, 3), (4, 9, 6)"
+          showsOf:
+              - { name: p1, shows: "2 6 a ⟦⟧" }
+              - { name: p2, shows: "b + 1 6 6" }
+              - { name: p3, shows: "3, 6 2" }
+              - { name: p4, shows: "[9] (1, 2, 3), (4, 9, 6)" }
           diagnostics:
               - { level: error, marks: "$ml[2][1]" }
 expectedFailures:
@@ -651,24 +663,24 @@ expectedFailures:
         ref: "#2674"
         reason: "an index into the scalar entry is a warning with no box: ＿ in its place"
         fails:
-            - "after the load: shows"
+            - "after the load: p1 shows"
             - 'after the load: no error at "$ml[2][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$ml[2][1]"'
-            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): p1 shows"
             - 'after step 1 (typeMath): no error at "$ml[2][1]"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$ml[2][1]"'
-            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): p1 shows"
             - 'after step 2 (typeMath): no error at "$ml[2][1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$ml[2][1]"'
     cells:
         ref: "#3816, #3462"
         reason: "an index into a scalar entry gives the scalar, c, with no error, and the coordinate typed in is lost on reload"
         fails:
-            - "after the load: shows"
+            - "after the load: p1 shows"
             - 'after the load: no error at "$ml[2][1]"'
-            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): p1 shows"
             - 'after step 1 (typeMath): no error at "$ml[2][1]"'
-            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): p1 shows"
             - 'after step 2 (typeMath): no error at "$ml[2][1]"'
             - "after a save and reload: <document>"
             - "after a save and reload: it saves"
@@ -729,7 +741,8 @@ principle: [COPIES-1.13, COPIES-1.4]
 name: names in a copy of a list, of a copy and of an extend are reached through its name
 doenetML: |
     <mathInput name="mi" prefill="x"/>
-    <p>$c2.h</p>
+    <p>$c2.h $q3.h</p>
+    <list name="q" type="math"><math name="h">$mi</math></list><list name="q2" copy="$q"/><list name="q3" copy="$q2"/>
     <list name="l" type="math">$mi <math name="h" displayDigits="5">3.14159265</math></list>
     <list name="c" copy="$l"/>
     <list name="c2" copy="$c"/>
@@ -753,13 +766,13 @@ doenetML: |
     <repeatForSequence name="rp" length="2"><p name="d" copy="$P"/></repeatForSequence>
     <p>$rp[1].d.h $rp[2].d.h</p>
 expect:
-    shows: "[x] 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 1, NaN 1, NaN a, x a, x (1, 2) (1, 2) x, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 NaN x (1, 2) 3.1416 (1, 2) x, 3.1416 3.1416, x, 3.1416 3.1416 3.1416 3.1416 x x x x x"
+    shows: "[x] 3.1416 x x x x x, 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 x, 3.1416 1, NaN 1, NaN a, x a, x (1, 2) (1, 2) x, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 NaN x (1, 2) 3.1416 (1, 2) x, 3.1416 3.1416, x, 3.1416 3.1416 3.1416 3.1416 x x x x x"
 steps:
     - do: typeMath
       name: mi
       value: "2"
       expect:
-          shows: "[2] 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 1, 3 1, 3 a, 2 a, 2 (1, 2) (1, 2) 2, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 3 2 (1, 2) 3.1416 (1, 2) 2, 3.1416 3.1416, 2, 3.1416 3.1416 3.1416 3.1416 x x x x x"
+          shows: "[2] 3.1416 2 2 2 2 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 1, 3 1, 3 a, 2 a, 2 (1, 2) (1, 2) 2, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 3 2 (1, 2) 3.1416 (1, 2) 2, 3.1416 3.1416, 2, 3.1416 3.1416 3.1416 3.1416 x x x x x"
 expectedFailures:
     cells:
         ref: "#4437, #3015"
@@ -767,6 +780,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$c2.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$q3.h"'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$ce.h"'
@@ -779,6 +793,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$r[2].d.h"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c2.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q3.h"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ce.h"'
@@ -1237,11 +1252,13 @@ expect: { shows: "3, 4" }
 
 ```yaml case
 name: two list entries reading each other are a cycle
-doenetML: <list name="L"><number>$L[2]</number><number>$L[1]</number></list><p>a</p>
+doenetML: <list name="L"><number>$L[2]</number><number>$L[1]</number></list><list name="M"><math>$M[2]+1</math><math>$M[1]</math></list><p>a</p>
 expect:
     diagnostics:
         - { level: error, marks: "$L[2]", code: doenet-e0005 }
         - { level: error, marks: "$L[1]", code: doenet-e0005 }
+        - { level: error, marks: "$M[2]", code: doenet-e0005 }
+        - { level: error, marks: "$M[1]", code: doenet-e0005 }
 ```
 
 ```yaml case
@@ -1777,19 +1794,25 @@ expectedFailures:
 ```yaml case
 name: a point or a vector in a list may read a coordinate of an entry before it, and follows it
 doenetML: |
-    <p><list name="pl" type="point"><point>(1,2)</point><point>(<math>$pl[1].x</math>, 5)</point><point>($pl[2].y, $pl[1].y)</point></list></p>
-    <p><list name="vl" type="vector"><vector>(1,2)</vector><vector>(<math>$vl[1].x</math>, 5)</vector></list></p>
+    <p name="pp"><list name="pl" type="point"><point>(1,2)</point><point>(<math>$pl[1].x</math>, 5)</point><point>($pl[2].y, $pl[1].y)</point></list></p>
+    <p name="pv"><list name="vl" type="vector"><vector>(1,2)</vector><vector>(<math>$vl[1].x</math>, 5)</vector></list></p>
     <mathInput name="a" bindValueTo="$pl[1].x"/><mathInput name="b" bindValueTo="$vl[1].x"/>
-expect: { shows: "(1, 2), (1, 5), (5, 2) (1, 2), (1, 5) [1][1]" }
+expect:
+    shows: "(1, 2), (1, 5), (5, 2) (1, 2), (1, 5) [1][1]"
+    showsOf: [ { name: pp, shows: "(1, 2), (1, 5), (5, 2)" } ]
 steps:
     - do: typeMath
       name: a
       value: "4"
-      expect: { shows: "(4, 2), (4, 5), (5, 2) (1, 2), (1, 5) [4][1]" }
+      expect:
+          shows: "(4, 2), (4, 5), (5, 2) (1, 2), (1, 5) [4][1]"
+          showsOf: [ { name: pp, shows: "(4, 2), (4, 5), (5, 2)" } ]
     - do: typeMath
       name: b
       value: "4"
-      expect: { shows: "(4, 2), (4, 5), (5, 2) (4, 2), (4, 5) [4][4]" }
+      expect:
+          shows: "(4, 2), (4, 5), (5, 2) (4, 2), (4, 5) [4][4]"
+          showsOf: [ { name: pp, shows: "(4, 2), (4, 5), (5, 2)" } ]
 expectedFailures:
     cells:
         ref: "#3445"

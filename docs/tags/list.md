@@ -641,9 +641,10 @@ name: a math whose value is a list is one entry, counted once for maxNumber
 doenetML: |
     <convertSetToList name="m">{1,2,3,4,5}</convertSetToList>
     <p><numberList maxNumber="3" name="nl">$m 6 7 8</numberList> $nl.numItems</p>
-    <p><mathList maxNumber="3" name="ml">$m x y z</mathList> $ml.numItems $ml[1]</p>
+    <p><mathList maxNumber="3" name="ml">$m x y z</mathList> $ml.numItems $ml[1] $ml[2]</p>
+    <p><list type="math">$m</list></p>
 expect:
-    shows: "1, 2, 3, 4, 5 NaN, 6, 7 3 1, 2, 3, 4, 5, x, y 3 1, 2, 3, 4, 5"
+    shows: "1, 2, 3, 4, 5 NaN, 6, 7 3 1, 2, 3, 4, 5, x, y 3 1, 2, 3, 4, 5 x 1, 2, 3, 4, 5"
     diagnostics:
         - { level: warning, marks: <numberList maxNumber="3" name="nl">$m 6 7 8</numberList> }
         - { level: warning, marks: <mathList maxNumber="3" name="ml">$m x y z</mathList> }
@@ -811,6 +812,56 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
             - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a maxNumber from an input cuts a list of booleans, its extend and a reference to the extend, in a section and its extend, as it grows, shrinks and is blank
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <section name="s"><p><list name="l" type="boolean" maxNumber="$n">true true false true false false</list>|<list name="e" extend="$l"/>|$e</p></section>
+    <section extend="$s"/>
+expect:
+    shows: "[2] true, true|true, true|true, true true, true|true, true|true, true"
+steps:
+    - do: typeMath
+      name: n
+      value: ""
+      expect:
+          shows: "[] true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false"
+          diagnostics:
+              - { level: info, marks: maxNumber="$n" }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { shows: "[4] true, true, false, true|true, true, false, true|true, true, false, true true, true, false, true|true, true, false, true|true, true, false, true" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] true|true|true true|true|true" }
+expectedFailures:
+    js:
+        ref: "#4306"
+        reason: "with the input blank the list keeps every entry, but with no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#4284"
+        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"boolean\" maxNumber=\"$n\">true true false true false false</list>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
 ```
 
 ```yaml case
