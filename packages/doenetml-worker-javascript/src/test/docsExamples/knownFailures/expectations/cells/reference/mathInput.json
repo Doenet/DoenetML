@@ -7,10 +7,7 @@
     "reference/mathInput.mdx#3fe5105af5": {
         "ref": "#3630, #3557",
         "reason": "the box shows the prefill in text notation; a blank in a prefill is a warning",
-        "fails": [
-            "after the load: shows",
-            "unexpected warning cells-bad-math at \"<mathInput name=\\\"userInput\\\" prefill=\\\"x^() sin()\\\""
-        ]
+        "fails": ["after the load: shows"]
     },
     "reference/mathInput.mdx#4efac63c51": {
         "ref": "#2996",
@@ -18,8 +15,7 @@
         "fails": [
             "after the load: shows",
             "unexpected error cells-unknown-prop at \"$mi1.prefill",
-            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols",
-            "unexpected error cells-unknown-prop at \"$mi2.prefillLatex"
+            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols"
         ]
     },
     "reference/mathInput.mdx#554437ac89": {

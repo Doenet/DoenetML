@@ -78,7 +78,6 @@ expectedFailures:
         reason: "a repeat among the items is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<indexOf target=\"2\"><repeatForSequence length=\"3\" valueName=\"v\"><number>$v</number></repeatForSequence></indexOf>"'
 ```
 
 ```yaml case
