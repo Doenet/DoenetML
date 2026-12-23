@@ -174,4 +174,22 @@ spec! {
         expect { "a.value" = 50, "b.expr" = "x^2", "c.x" = "1", "c.y" = "2",
                  "d.numItems" = 0, "e.numItems" = 3 }
     }
+
+    // A typed tuple writing one value twice: the first write wins
+    // (INTERACTION-2.4), with no warning at load (#3163).
+    case "a typed tuple writing one value twice: the first write wins" {
+        doenet r#"<number name="a">1</number><math name="m">($a,$a)</math><mathInput name="mi">$m</mathInput>"#;
+        request { "mi.expr" = "(3,5)" }
+        expect { "a.value" = 3 }
+    }
+
+    // A typed tuple writes the entries that run backward; one through a
+    // power has no way back and is left (INTERACTION-2.4).
+    case "a typed tuple writes the entries that run backward" {
+        doenet r#"<number name="a">2</number><number name="b">3</number><math name="m">($a^2,$b)</math><mathInput name="mi">$m</mathInput>"#;
+        diagnostics["cells-request-meets-no-inverse", "cells-request-meets-no-inverse"]
+        request { "mi.expr" = "(5,6)" }
+        dropped(1)
+        expect { "a.value" = 2, "b.value" = 6 }
+    }
 }
