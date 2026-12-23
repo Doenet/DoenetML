@@ -88,6 +88,8 @@ component! {
     attributes {
         mode: Choice(MODES),
         weight: Value,
+        // The digits its credit shows where a reference reads it.
+        displayDigitsForCreditAchieved: Text,
         maxNumAttempts: Value,
         maxNumColumns: Value,
         handGraded: Flag(false),

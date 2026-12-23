@@ -865,6 +865,44 @@ fn a_numeric_inputs_copy_draws_nan_and_a_blank_math_a_blank() {
     assert_eq!(latex("m3"), "＿");
 }
 
+/// A choice input written in an `<m>` is its selected choices in the
+/// m's LaTeX, or a blank to fill while none is, as the current core
+/// writes one: not its choices (CORE-REQUESTS row 162).
+#[test]
+fn a_choice_input_in_an_m_is_its_selection_or_a_blank() {
+    let mut doc = load(
+        r#"<p><m name="m">y = <choiceInput inline name="ci"><choice>2</choice><choice>-2</choice></choiceInput> x + 1</m></p>"#,
+    )
+    .unwrap();
+    let latex = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, "m"))["latex"].clone()
+    };
+    assert_eq!(latex(&doc), "y = \\underline{\\hspace{2em}} x + 1");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    assert_eq!(latex(&doc), "y = -2 x + 1");
+}
+
+/// A math input's `rawRendererValue` is its `prefillLatex` as written
+/// until a value is entered, as its box shows it: `<m>` of it writes
+/// that LaTeX, not the value's (CORE-REQUESTS row 162).
+#[test]
+fn a_prefill_latex_is_the_raw_renderer_value_until_a_value_is_entered() {
+    let mut doc = load(
+        r#"<p><mathInput name="mi" prefillLatex="\binom{n}{ }"><shortDescription>d</shortDescription></mathInput></p>
+<p><text name="t">$mi.rawRendererValue</text></p>"#,
+    )
+    .unwrap();
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "\\binom{n}{ }");
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math("x").unwrap();
+    doc.act(mi, "updateImmediateValue", &[x]);
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(doc.rendered_text(t), "x");
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.
@@ -4046,4 +4084,39 @@ fn a_sections_credit_shows_its_digits() {
         })
         .collect();
     assert_eq!(texts, [Value::from("0.33"), Value::from("33")]);
+}
+
+/// An index after a conditional with an `<else>`, or after a select that
+/// picks one, reads into what it shows when every branch shows one
+/// component of types that join (#3163); a select of several still picks
+/// an item.
+#[test]
+fn an_index_after_a_choice_of_one_reads_into_what_it_shows() {
+    let text = |src: &str| {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells-")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p name="p">$cc[2]</p>"#
+        ),
+        "4"
+    );
+    let picked = text(
+        r#"<select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p name="p">$s[2]</p>"#,
+    );
+    assert!(picked == "2" || picked == "4", "{picked}");
+    assert_eq!(
+        text(
+            r#"<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p name="p">$s[2]</p>"#
+        ),
+        "(1, 2)"
+    );
 }

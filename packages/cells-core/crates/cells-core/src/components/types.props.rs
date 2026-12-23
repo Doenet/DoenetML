@@ -1153,6 +1153,8 @@ impl ComponentType {
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
                 ("equation", Is(Math)),
+                ("parMin", Is(Number)),
+                ("parMax", Is(Number)),
             ],
             Curve | EquilibriumCurve => &[
                 // 0, 1 or 2 for a function's graph, a parametric curve or a

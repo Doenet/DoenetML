@@ -51,6 +51,9 @@ component! {
         extrapolateForward: echo("false"),
         splineForm: echo_choice(&["centripetal", "uniform"]),
         showCoordsWhenDragging: echo("true"),
+        // Its parameter's range, as the current core gives it: the whole line.
+        parMin: computed(OpSpec::Copy, [(f64::NEG_INFINITY)]),
+        parMax: computed(OpSpec::Copy, [(f64::INFINITY)]),
     }
     combined_props {
         vertex: [vertexX, vertexY],
