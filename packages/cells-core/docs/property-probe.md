@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   405 | 6164 |    7% |
-| … attribute echo                                    |    78 |      |       |
+| properties missing                                  |   404 | 6164 |    7% |
+| … attribute echo                                    |    77 |      |       |
 | … computed                                          |   309 |      |       |
 | … meta                                              |     9 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   605 | 4863 |   12% |
+| attributes refused                                  |   590 | 4863 |   12% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -158,7 +158,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `lsq`                            |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `m`                              |          0/17 |    0 |     0 |    0 |        0 |          0/10 |
 | `match`                          |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
-| `matchesPattern`                 |          1/29 |    0 |     0 |    1 |        0 |         13/26 |
+| `matchesPattern`                 |          0/29 |    0 |     0 |    0 |        0 |          1/26 |
 | `matching`                       |          3/37 |    0 |     0 |    0 |        3 |          2/22 |
 | `math`                           |          0/50 |    0 |     0 |    0 |        0 |          1/29 |
 | `mathInput`                      |          7/53 |    0 |     0 |    5 |        2 |          0/33 |
@@ -265,7 +265,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `subsection`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `subsetOfReals`                  |          3/55 |    0 |     0 |    2 |        1 |          7/30 |
 | `subsetOfRealsInput`             |          1/17 |    0 |     0 |    0 |        1 |          0/11 |
-| `substitute`                     |          0/13 |    0 |     0 |    0 |        0 |          4/18 |
+| `substitute`                     |          0/13 |    0 |     0 |    0 |        0 |          1/18 |
 | `subsubsection`                  |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `sum`                            |          2/52 |    0 |     0 |    2 |        0 |          5/30 |
 | `summaryStatistics`              |          0/25 |    0 |     0 |    0 |        0 |          1/12 |

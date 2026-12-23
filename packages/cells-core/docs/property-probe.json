@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 78,
+            "attribute echo": 77,
             "computed": 309,
             "meta": 9,
             "style": 9
         },
-        "missing_properties": 405,
+        "missing_properties": 404,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 605,
+        "refused_attributes": 590,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -1397,25 +1397,9 @@
         },
         "matchesPattern": {
             "attributes": 26,
-            "missing": {
-                "attribute echo": ["excludeMatches"]
-            },
+            "missing": {},
             "properties": 29,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "matching": {
             "attributes": 22,
@@ -2452,12 +2436,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 13,
-            "refused": [
-                "disabled",
-                "matchWholeWord",
-                "matchCase",
-                "preserveCase"
-            ]
+            "refused": ["disabled"]
         },
         "subsubsection": {
             "attributes": 33,
