@@ -129,7 +129,10 @@ impl<'c> Builder<'c> {
                 let s = self.slot(m, pi);
                 let source = if as_math {
                     self.op_source(
-                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        OpSpec::Sym(SymKind::NumberAsMath {
+                            writes: false,
+                            symbolic: false,
+                        }),
                         &[entry],
                     )
                 } else {

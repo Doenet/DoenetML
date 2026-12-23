@@ -261,6 +261,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // CORE-REQUESTS row 168).
     if attrs.bindValueTo.is_none()
         && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
+        // One reference alone is a binding the record read (a list's is
+        // none), not an expression.
+        && !matches!(ctx.math_tokens(&nodes).ok(), Some((toks, _)) if matches!(toks[..], [Token::Cell(_)]))
         && let Some(id) = ctx.content_math(&nodes)
     {
         planned(
@@ -352,7 +355,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // its expression, or where it has none (a number, a `<math>`
         // lowered to one) its number as math.
         let number = Source::op(
-            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            }),
             vec![match ctx.with_prop(p, "value") {
                 Ok(v) => Arg::Ref(v, crate::compile::ir::Sel::Whole),
                 Err(_) => Arg::Ref(p, crate::compile::ir::Sel::Whole),
@@ -455,11 +461,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // the referent's math cell itself, so typing writes an expression
         // there. Bound to a number, it has none and stays numeric.
         let expr = match &value {
-            Source::Flow(Flow::Alias(_)) => {
-                ctx.operand_expr(&value).map_or_else(Wire::absent, |id| {
-                    Source::Flow(Flow::MathHandle(id, Post::None)).into()
-                })
-            }
+            // A point's coordinate is a math, so it takes an entry that
+            // is no number as that math, a symbolic number (ADR 0139,
+            // INTERACTION-1.1, #3441): the coordinate as math.
+            Source::Flow(Flow::Alias(arg)) if point_coordinate(ctx, arg) => Source::op(
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: true,
+                    symbolic: true,
+                }),
+                vec![*arg],
+            )
+            .into(),
+            Source::Flow(Flow::Alias(_)) => match ctx.operand_expr(&value) {
+                Some(id) => Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+                None => Wire::absent(),
+            },
             _ => Wire::absent(),
         };
         planned(&mut wiring, min_width, value.into(), expr, default_digits);
@@ -730,6 +746,22 @@ pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring
 /// value shows, round to 10 digits, as the current core's math input,
 /// where it writes no `displayDigits` or `displayDecimals` (#2996,
 /// #3630).
+/// Whether `arg` reads a coordinate of a `<point>` (`$P.x`, `$P.y`,
+/// `$P.z`).
+fn point_coordinate(ctx: &mut PlanCtx<'_, '_>, arg: &Arg) -> bool {
+    let Arg::Ref(p, _) = *arg else {
+        return false;
+    };
+    let coordinate = ctx
+        .ref_prop_name(p)
+        .is_some_and(|n| matches!(&*n, "x" | "y" | "z"));
+    coordinate
+        && ctx
+            .ref_of_elem(p)
+            .and_then(|q| ctx.reference_type(q).ok().flatten())
+            .is_some_and(|ty| ty == ComponentType::Point)
+}
+
 fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, default_digits: bool) {
     let at = Props::PORTS;
     // What a reference to its value shows too (#3630).
