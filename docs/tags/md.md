@@ -1,7 +1,7 @@
 # `<md>`
 
 What an `<md>` does: it typesets several aligned equations, one `<mrow>` per line, displayed. What
-each row holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.values`, `m.inputs`). An
+each row holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.answer`, `m.values`, `m.inputs`). An
 `<mdn>` is an `<md>` whose rows are numbered. This is a tag spec ([README](README.md)): each
 statement has an id from what it says, `md.rows` or `md.number`, and under it the cases that check
 it, run on the JavaScript core and the cells core.
@@ -14,13 +14,20 @@ by `\\` and each unnumbered row marked `\notag`.
 ### md.rows: an `<md>` draws its rows as aligned lines
 
 **Statement.** An `<md>` draws each `<mrow>` as a line, aligned at the `&` written in each, with no
-numbers. `$d.latex` is its LaTeX, and `$d.text` its text, the rows' texts joined by `\\` and a line
-break, a numbered row's number after it.
+numbers. `\amp` written in a row is the same as `&`: the row is aligned there, the LaTeX keeps it as
+written, and the text leaves it out, as it leaves out `&`. `$d.latex` is its LaTeX, and `$d.text`
+its text, the rows' texts joined by `\\` and a line break, a numbered row's number after it.
 
 ```yaml case
 name: an md draws its rows, aligned, with no numbers
 doenetML: <md name="d"><mrow>x &= 1</mrow><mrow>y &= 2</mrow></md><p>{$d.latex}</p>
 expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2 {\\notag x & = 1\\\\\\notag y & = 2}" }
+```
+
+```yaml case
+name: a row aligned with \amp is drawn as one aligned with &, and its text leaves both out
+doenetML: <md name="d"><mrow>q \amp = \sin(x)</mrow><mrow>y &= 2</mrow></md><p>{$d.latex}</p><p>{$d.text}</p>
+expect: { shows: "\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2 {\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2} {q = sin(x)\\\\\ny = 2}" }
 ```
 
 ```yaml case

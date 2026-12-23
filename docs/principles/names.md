@@ -149,6 +149,29 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-collect-type at "<collect componentType=\"Point\"'
 ```
 
+```yaml case
+name: a module copy's declared attribute in another case is applied with a warning, for one release
+doenetML: <setup><module name="m"><moduleAttributes><number name="goalx">1</number></moduleAttributes><p>[$goalx]</p></module></setup><module copy="$m" goalX="3"/>
+expect:
+    shows: "[3]"
+    diagnostics:
+        - { level: warning, marks: goalX="3", code: doenet-w0197 }
+expectedFailures:
+    js:
+        ref: "#4461"
+        reason: "the warning marks the `<moduleAttributes>`, not the attribute"
+        fails:
+            - 'after the load: no warning at "goalX=\"3\""'
+            - 'after the load: unexpected warning doenet-w0197 at "<moduleAttributes>'
+    cells:
+        ref: "#4462"
+        reason: "the attribute is refused, an error at the tag, and the default kept"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "goalX=\"3\""'
+            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" goalX=\"3\"/>"'
+```
+
 ### NAMES-2.2: a name made of several words is camelCase
 
 **Rule.** Every tag, attribute and property name made of several words is written in camelCase, as
@@ -1187,6 +1210,75 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$xmin"'
             - 'after the load: unexpected error doenet-e0055 at "<module name=\"g\"'
+```
+
+```yaml case
+name: an attribute on a module's definition that names its own attribute is an error, though one is written beside it
+doenetML: <setup><number name="xmin">-3</number></setup><module name="g" xmin="$xmin"><moduleAttributes><number name="xmin">1</number></moduleAttributes><p>$xmin</p></module><p>a</p>
+expect:
+    shows: 1 a
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0055 }
+expectedFailures:
+    js:
+        ref: "#3233"
+        reason: "the error marks the `<moduleAttributes>`, not the attribute"
+        fails:
+            - 'after the load: no error at "$xmin"'
+            - 'after the load: unexpected error doenet-e0055 at "<moduleAttributes><number'
+    cells:
+        ref: "#4463"
+        reason: "the module attribute is blank, not its own value"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an attribute on a module's definition sees what is written inside the module first
+doenetML: <number name="a">1</number><module name="g" xmin="$a"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><number name="a">5</number><p>[$xmin]</p></module>
+expect: { shows: "1 5 [5]" }
+```
+
+```yaml case
+name: a copy of a module copy resolves each copy's attributes where that copy is written
+doenetML: <setup><module name="g"><moduleAttributes><number name="xmin">-10</number><number name="xmax">10</number></moduleAttributes><p>[$xmin, $xmax]</p></module></setup><problem><setup><number name="xmin">-3</number><number name="xmax">5</number></setup><module copy="$g" xmin="$xmin" name="m2"/><module copy="$m2" xmax="$xmax"/><module copy="$m2" xmin="$xmax"/></problem>
+expect: { shows: "[-3, 10] [-3, 5] [5, 10]" }
+```
+
+```yaml case
+principle: REFERENCES-1.8
+name: an extend of a copy's attribute keeps the value its reference found where the copy is written
+doenetML: <setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module></setup><problem name="prob"><setup><number name="xmin">-6</number></setup><module copy="$g" xmin="$xmin" name="m2"/></problem><section><setup><number name="xmin">99</number></setup><number extend="$prob.m2.xmin"/></section>
+expect: { shows: "[-6] -6" }
+```
+
+```yaml case
+principle: NAMES-1.2
+name: a copy's attribute naming a name both the module's definition and a component beside it have is ambiguous
+doenetML: <setup><number name="xmin">-3</number></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p>
+expect:
+    shows: "[-10] [＿] ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+```
+
+```yaml case
+principle: NAMES-1.2
+name: a copy's attribute naming a name both the module's definition and a group, a sequence or a list beside it have is ambiguous
+doenetML: |
+    <section><setup><group name="xmin"><number>-3</number></group></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+    <section><setup><sequence name="xmin" from="-3" to="-3"/></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+    <section><setup><list type="math" name="xmin">-3</list></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+expect:
+    shows: "[-10] [＿] ⟦⟧ ⟦⟧ [-10] [＿] ⟦⟧ ⟦⟧ [-10] [＿] ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
 ```
 
 ### NAMES-1.6: content from another document is sealed
