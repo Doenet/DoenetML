@@ -183,6 +183,8 @@ pub(crate) fn refuse_warnings(
     let mut asked = Vec::new();
     let mut owner: Vec<(usize, usize, usize)> = Vec::new();
     let mut is_asked = vec![false; g.nodes.len()];
+    // Inputs on their value bound to a cell another component asked first.
+    let mut again: Vec<(GraphNode, usize, usize, usize)> = Vec::new();
     let cells = Cells::new(g, d);
     for (ci, comp) in g.comps.iter().enumerate() {
         let (ty, np) = (comp.component_type, comp.n_public as usize);
@@ -194,13 +196,50 @@ pub(crate) fn refuse_warnings(
         if disabled {
             continue;
         }
+        // An input on its value, bound to a cell another component asked
+        // first (a circle's radius, a graph's bound): asked again for the
+        // input, where a binding that can never write is warned (#3178).
+        // A point's coordinate is not: its cases take a held point's
+        // coordinate through an input without one (PROPERTIES-1.2).
         for pi in 0..np {
             let cell = d.cell_of(comp.base.offset(pi));
-            if !is_asked[cell.index()] && ty.is_interactive_prop(np, pi) {
+            if !ty.is_interactive_prop(np, pi) {
+                continue;
+            }
+            if !is_asked[cell.index()] {
                 is_asked[cell.index()] = true;
                 asked.push(cell);
                 owner.push((ci, pi, np));
+            } else if on_value(*comp, pi) {
+                again.push((cell, ci, pi, np));
             }
+        }
+    }
+    // Asked again for the input unless an input asked it first, or it is a
+    // point's coordinate, once a cell.
+    if !again.is_empty() {
+        let mut first: FxMap<GraphNode, (usize, usize)> = again
+            .iter()
+            .map(|&(cell, ..)| (cell, (usize::MAX, 0)))
+            .collect();
+        for (&cell, &(ci, pi, _)) in asked.iter().zip(&owner) {
+            if let Some(f) = first.get_mut(&cell)
+                && f.0 == usize::MAX
+            {
+                *f = (ci, pi);
+            }
+        }
+        for (cell, ci, pi, np) in again {
+            let Some(&(fc, fp)) = first.get(&cell) else {
+                continue;
+            };
+            if fc == usize::MAX || on_value(g.comps[fc], fp) || is_coordinate(g, (fc, fp)) {
+                continue;
+            }
+            asked.push(cell);
+            owner.push((ci, pi, np));
+            // Once a cell: the next input on it is the one asked now.
+            first.insert(cell, (ci, pi));
         }
     }
     // What an action that says when its write is dropped writes (an
@@ -227,11 +266,20 @@ pub(crate) fn refuse_warnings(
     // #3178). The analysis finds nothing there, as for an action's unused
     // slot, which is not asked.
     {
-        let found: crate::fx::HashSet<GraphNode> = findings.iter().map(|(c, _)| *c).collect();
-        let mut extra = Vec::new();
-        for (at, &cell) in asked[..n_reader_asked].iter().enumerate() {
+        // The findings come in the order of `asked`, at most one each, and
+        // a cell may be asked twice: walked beside it, with a finding
+        // added in its place where the rule below gives one.
+        let mut merged = Vec::with_capacity(findings.len());
+        let mut next = findings.into_iter().peekable();
+        for (at, &cell) in asked.iter().enumerate() {
+            if next.peek().is_some_and(|(c, _)| *c == cell) {
+                merged.extend(next.next());
+                continue;
+            }
+            if at >= n_reader_asked {
+                continue;
+            }
             let comp = g.comps[owner[at].0];
-            let ty = comp.component_type;
             // Bound by the author: a `bindValueTo`, or a reference as its
             // content.
             let bound = comp.elem.is_some_and(|(t, e)| {
@@ -244,22 +292,16 @@ pub(crate) fn refuse_warnings(
                             .any(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro))
             });
             if bound
-                && ty.response().is_some()
-                && !found.contains(&cell)
+                && on_value(comp, owner[at].1)
                 && cells.producer(cell).is_none()
                 && !cells.is_essential(cell)
                 && matches!(*cells.def(cell), Def::Const(Some(v)) if !v.is_nan())
                 && comp.elem.is_some_and(|(t, _)| t.index() != 0)
             {
-                extra.push((cell, Finding::Nowhere));
+                merged.push((cell, Finding::Nowhere));
             }
         }
-        if !extra.is_empty() {
-            let order: FxMap<GraphNode, usize> =
-                asked.iter().enumerate().map(|(i, &c)| (c, i)).collect();
-            findings.extend(extra);
-            findings.sort_by_key(|(c, _)| order[c]);
-        }
+        findings = merged;
     }
     // The findings come in the order of `asked`.
     let mut at = 0;
@@ -272,6 +314,8 @@ pub(crate) fn refuse_warnings(
         let comp = g.comps[ci];
         let ty = comp.component_type;
         let by_action = at >= n_reader_asked;
+        // A cell asked again (for an input) has its own finding next.
+        at += 1;
         // Held by its own `fixed` or `fixLocation`, written on it or on a
         // container around it: the author's choice.
         let own_hold = [0, 1].iter().any(|&k| {
@@ -358,7 +402,7 @@ pub(crate) fn refuse_warnings(
         });
         let finding = match finding {
             Finding::Unwritable { drops: false }
-                if ty.response().is_some()
+                if (ty.response().is_some() || binds(ty, pi))
                     && bound
                     && !on_index
                     && cells
@@ -385,7 +429,13 @@ pub(crate) fn refuse_warnings(
             let on_value = ty
                 .default_prop()
                 .is_some_and(|name| comp.prop_name(pi).as_deref() == Some(name));
-            if ty.response().is_none() || !(on_value || on_index) || own_hold || disabled {
+            // A type whose value aliases its binding (a slider), bound by
+            // the author: what it writes through any of its props.
+            let input = match ty.response() {
+                Some(_) => on_value || on_index,
+                None => bound && (0..comp.n_public as usize).any(|k| binds(ty, k)),
+            };
+            if !input || own_hold || disabled {
                 continue;
             }
         }
@@ -448,6 +498,33 @@ pub(crate) fn refuse_warnings(
         });
     }
     Ok(warnings)
+}
+
+/// Whether prop `pi` of `comp` is what an input binds: an input's value
+/// (its default prop), or a prop that aliases its binding (a slider's).
+fn on_value(comp: GraphComp, pi: usize) -> bool {
+    let ty = comp.component_type;
+    match ty.response() {
+        Some(_) => ty
+            .default_prop()
+            .is_some_and(|name| comp.prop_name(pi).as_deref() == Some(name)),
+        None => binds(ty, pi),
+    }
+}
+
+/// Whether `(ci, pi)`, a component and its prop, is a point's coordinate
+/// (`x`, `y`, `z`).
+fn is_coordinate(g: &TemplateGraph, (ci, pi): (usize, usize)) -> bool {
+    g.comps
+        .get(ci)
+        .is_some_and(|comp| matches!(comp.prop_name(pi).as_deref(), Some("x" | "y" | "z")))
+}
+
+/// Whether prop `pi` of type `ty` aliases what the author binds it to
+/// (a `bindValueTo`, or a reference as its content): an input's value, a
+/// slider's.
+fn binds(ty: crate::components::ComponentType, pi: usize) -> bool {
+    ty.prop_defs().get(pi).is_some_and(|d| d.bind.is_some())
 }
 
 /// Whether `def` computes one value from several with no way back to any:
