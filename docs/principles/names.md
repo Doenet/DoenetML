@@ -891,6 +891,24 @@ expect:
         - { level: error, marks: $xmin, code: doenet-e0105 }
 ```
 
+```yaml case
+principle: NAMES-1.2
+name: a copy's attribute naming a name both the module's definition and a group, a sequence or a list beside it have is ambiguous
+doenetML: |
+    <section><setup><group name="xmin"><number>-3</number></group></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+    <section><setup><sequence name="xmin" from="-3" to="-3"/></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+    <section><setup><list type="math" name="xmin">-3</list></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+expect:
+    shows: "[-10] [＿] ⟦⟧ ⟦⟧ [-10] [＿] ⟦⟧ ⟦⟧ [-10] [＿] ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+```
+
 ### NAMES-1.6: content from another document is sealed
 
 **Rule.** Names inside content loaded with `copy="doenet:…"` are invisible to the document, and the
