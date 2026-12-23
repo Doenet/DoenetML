@@ -1,14 +1,1 @@
-{
-    "reference/sort.mdx#ae40cf201b": {
-        "ref": "#4186",
-        "reason": "sortByComponent from an input is an error (cells-banned): an error box in place of the sort",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-banned at \"<sort sortByComponent",
-            "after step 1 (typeMath): shows",
-            "after step 1 (typeMath): unexpected error cells-banned at \"<sort sortByComponent",
-            "after step 2 (typeMath): shows",
-            "after step 2 (typeMath): unexpected error cells-banned at \"<sort sortByComponent"
-        ]
-    }
-}
+{}
