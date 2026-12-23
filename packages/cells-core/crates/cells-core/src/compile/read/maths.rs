@@ -209,6 +209,32 @@ impl SourceReader<'_> {
                 pieces.push(inlined);
                 continue;
             }
+            // A group of several written here, an extend of one
+            // (`<group extend="$n"/>`), is its content (PLACEMENT-1.1).
+            if self.dast.kind(m) == NodeKind::Element
+                && self.dast.str(m) == "group"
+                && let Some(x) = self
+                    .outlined(t)
+                    .elems
+                    .iter()
+                    .position(|el| el.node == m)
+                    .map(ElemId::from_index)
+            {
+                let p = ar.push_ref(RefPlan {
+                    hops: 0,
+                    steps: vec![Step::Elem(x)],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Spelled("<group>".into()),
+                    node: m,
+                });
+                if let Some((toks, read)) = self.group_content_tokens(ar, t, p) {
+                    ar.group_refs.extend(read.iter().copied());
+                    plans.extend(read);
+                    pieces.push(toks);
+                    continue;
+                }
+            }
             // An input stands for no value: an error at it, and the math
             // made as if it were not written (REFERENCES-1.11).
             if self.dast.kind(m) == NodeKind::Element
@@ -319,7 +345,8 @@ impl SourceReader<'_> {
         }
         let (gt, ge) = self.static_target(ar, t, p)?;
         let el = &self.outlined(gt).elems[ge.index()];
-        if !el.component_type.plays(Role::Group) || el.extend.is_some() {
+        // An extend of one holds its clones, read as the original's are.
+        if !el.component_type.plays(Role::Group) {
             return None;
         }
         let elems = el

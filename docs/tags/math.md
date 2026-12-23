@@ -125,11 +125,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3015"
-        reason: "an extend of a group in a math is a blank or nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -149,11 +144,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3015, #2957"
-        reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1390,15 +1380,6 @@ doenetML: |
     <setup><number name="a">2</number><number name="b">3</number><math name="x">x</math><matrix name="M"><row>1 2</row></matrix></setup>
     <p name="p"><sum name="s">$a $b</sum>|<sum name="t">$a $x</sum>|<sum name="u">$M[1][2] $b</sum></p><p name="q">$s.isNumber|$t.isNumber|$u.isNumber</p>
 expect: { showsOf: [{ name: p, shows: "5|2+x|5" }, { name: q, shows: "true|false|true" }] }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a sum has no isNumber property"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.isNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.isNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.isNumber"'
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows

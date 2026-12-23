@@ -1489,6 +1489,10 @@ pub struct Flags {
     /// Has a `numComponents` prop that `numValues` does not name (a
     /// matrix's): every other type with one reads `numValues` as it.
     pub no_num_values: bool,
+    /// A list it computes takes no write as a whole (a `<sort>`'s, a
+    /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
+    /// operand it shows: an `<updateValue>` of it whole can never act.
+    pub takes_no_whole_write: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.
@@ -1768,6 +1772,9 @@ pub enum AggOp {
     /// `<lorem>`'s words or sentences as they show in text, which a
     /// `<choice>` of one is (CORE-REQUESTS row 79).
     Texts,
+    /// The items' texts, separated by `0`: a spreadsheet's row of places'
+    /// texts, and its rows, as its formulas read them (#2970).
+    TextsWith(crate::program::texts::Sep),
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`

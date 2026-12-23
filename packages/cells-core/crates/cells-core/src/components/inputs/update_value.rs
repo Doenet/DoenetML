@@ -80,6 +80,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
     // over a value (its own pieces, a list input's), through that value,
     // any count.
+    // A list a `<sort>` or a `<shuffle>` computes takes no write whole
+    // (ACTIONS-1.4): it can never act (#4120).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Ok(Some(ty)) = ctx.reference_type(*p)
+        && ty.def().flags.takes_no_whole_write
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: a <{}>'s values take no change as a whole; change what it orders instead.",
+            ty.tag()
+        )));
+    }
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
             .operand_expr(source)
@@ -235,6 +246,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => false,
     };
     let target = match attrs.target {
+        // A point's coordinates are its expression's, `targetExpr`, which
+        // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no
+        // math, and its value is its first coordinate.
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if kind == Some(ValueKind::Point) => {
+            Wire::from(Source::coord(p, 0))
+        }
         Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
         target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
     };
@@ -430,7 +447,18 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
         (true, true) => at.targetExpr,
-        (true, false) => return Vec::new(),
+        // A point of one coordinate (`$Q.xs`, #2989) holds a number, no
+        // math: a number given is that coordinate.
+        (true, false) => match view.math(at.newValue) {
+            Some(math_expressions::Expr::Num(n))
+                if view
+                    .target()
+                    .is_some_and(|c| view.type_of(c) == ComponentType::Point) =>
+            {
+                return vec![view.request(at.target, n.to_f64())];
+            }
+            _ => return Vec::new(),
+        },
         // A number for a target that holds an expression (a math list's
         // entry, `$l[2]`, whose value is its expression): that number as
         // the expression (#3163).

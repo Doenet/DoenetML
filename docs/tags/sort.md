@@ -514,17 +514,6 @@ steps:
       name: B
       to: [20, 0]
       expect: { shows: "[graph: point, point, point] [graph: point, point, point] (9, 0), (20, 0), (100, 0) 9, 20, 100" }
-expectedFailures:
-    cells:
-        ref: "#4313"
-        reason: "an index into a sort of points isn't the point, so a property after it is refused (cells-path-too-deep), with #4175's infos"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$s['
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$s['
-            - 'after step 2 (drag): shows'
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$s['
 ```
 
 ```yaml case

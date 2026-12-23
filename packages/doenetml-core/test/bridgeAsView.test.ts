@@ -564,8 +564,10 @@ describe("missing values", () => {
     });
 
     it("sends a box made for a parser error with the children it keeps (ADR 0096)", async () => {
-        // `</grap` is no closing tag: the graph cannot show the parser's
-        // error, so it is a box, which keeps its point.
+        // `</grap` is no closing tag. The math shows the parser's error, so
+        // it is a box that keeps its children; a graph leaves out its
+        // children's errors (the current core's `leavesOutChildErrors`,
+        // CORE-REQUESTS row 61), so it is drawn with its point.
         const bridge = await load(
             `<p><math name="m">x+1</p>\n<graph name="g"><point name="P">(1,2)</point></grap\n`,
         );
@@ -574,9 +576,9 @@ describe("missing values", () => {
             (e: any) => e?.type === "error",
         ) as any[];
         const kept = errors.filter((e) => e.children !== undefined);
-        // The math and the graph, each with no message of its own; the
-        // parser's error nodes among their children say what is wrong.
-        expect(kept.map((e) => e.message)).toEqual(["", ""]);
+        // The math, with no message of its own; the parser's error node
+        // among its children says what is wrong.
+        expect(kept.map((e) => e.message)).toEqual([""]);
         const shown = kept.map((e) =>
             e.children.map((c: any) =>
                 typeof c === "string"
@@ -587,9 +589,13 @@ describe("missing values", () => {
             ),
         );
         expect(shown[0]).toEqual(["<error>", "x+1"]);
-        expect(shown[1].filter((c: string) => c !== "<error>")).toEqual([
-            "<point>",
-        ]);
+        const graphs = byName(root, "graph") as any[];
+        expect(graphs).toHaveLength(1);
+        expect(
+            graphs[0].children
+                .filter((c: any) => typeof c !== "string")
+                .map((c: any) => (root.elements[c.id] as any).name),
+        ).toContain("point");
         expect(
             errors
                 .filter((e) => e.children === undefined)

@@ -375,7 +375,10 @@ fn plan_and_check<T>(
                     errors.push(Diagnostic::error(Some(*mark), &f.error));
                     continue;
                 }
-                errors.push(Diagnostic::error(node, &f.error));
+                // A reader of a box reports nothing (DIAGNOSTICS-2.4).
+                if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
+                    errors.push(Diagnostic::error(node, &f.error));
+                }
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);
                 }
@@ -714,6 +717,15 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "credit" | "creditAchieved" => &["displayDigitsForCreditAchieved"],
                 "styleDescriptionWithNoun" => &["filled", "numSides"],
                 "styleDescription" | "fillStyleDescription" => &["filled"],
+                // A spreadsheet's evaluated cell reads its grid's texts,
+                // joined by row and by place (#2970).
+                p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[
+                    "evaluated",
+                    "evaluatedNumber",
+                    "packedTexts",
+                    "sheetTexts",
+                    "sheetRow",
+                ],
                 _ => &[],
             };
             for &part in std::iter::once(&part).chain(implied) {

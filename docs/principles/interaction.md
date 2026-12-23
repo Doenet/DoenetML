@@ -812,8 +812,7 @@ check an answer or set off an action. An author who wants to follow each keystro
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
 #3631 (the JavaScript core marks an input a change is written back to through a
 binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
-value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3599 (the cells core never sets a math input's `valueChanged` or
-`immediateValueChanged`); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
+value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
 core: an edit comes back when its value returns to what the edit was typed over, and is entered
 while its case is withheld or at a reload).
 
@@ -2508,12 +2507,6 @@ steps:
       name: P
       to: [7, 8]
       expect: { shows: "1 2 8 [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "the sum of two changeable values is written: a becomes 5"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3072,6 +3065,16 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the max or min of one value runs backward to it
+doenetML: |
+    <number name="a">3</number><math name="b">4</math><max name="x">$a</max><min name="y">$b</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+expect: { shows: "3 4 3 4 [3] [4]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "7 4 7 4 [7] [4]" } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "7 1 7 1 [7] [1]" } }
+```
+
+```yaml case
 name: an entry back through a math's formula lands on the math input it reads
 doenetML: <mathInput name="mi" prefill="5"/><math name="m">$mi+1</math><mathInput name="b" bindValueTo="$m"/>
 expect: { shows: "[5] 5+1 [5+1]" }
@@ -3309,14 +3312,6 @@ expectedFailures:
         reason: "no warning: the input snaps back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning, and typing writes a: a becomes 8"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
@@ -3559,6 +3554,39 @@ expectedFailures:
         reason: "no warning: the input snaps back silently"
         fails:
             - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+```
+
+```yaml case
+name: the max or min of several values takes no change, with a warning at the binding
+doenetML: |
+    <number name="a">3</number><number name="b">4</number><max name="x">$a 2</max><min name="y">$b 9</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+expect:
+    shows: "3 4 3 4 [3] [4]"
+    diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }]
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins

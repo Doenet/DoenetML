@@ -535,11 +535,9 @@ steps:
       expect: { shows: "[2] 2, 3, 4, 5 [3]" }
 expectedFailures:
     cells:
-        ref: "#3799"
-        reason: 'fixed="false" is ignored: the entry takes no write'
+        ref: "#3949"
+        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
             - "unexpected info doenet-i0054"
 ```
 
@@ -598,19 +596,9 @@ steps:
       expect: { shows: "[3] [5] 5, 6, 7 [5] [7] [3] 1, 2, 3 [2]" }
 expectedFailures:
     cells:
-        ref: "#3799"
-        reason: 'fixed="false" is ignored: no entry takes a write'
+        ref: "#3949"
+        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (typeMath): shows"
             - "unexpected info doenet-i0054"
 ```
 
@@ -640,11 +628,9 @@ steps:
       expect: { shows: "[10] [19] 1, 3, 5, 7, 9, 11, 13, 15, 17, 19 [3]" }
 expectedFailures:
     cells:
-        ref: "#3799"
-        reason: 'fixed="false" is ignored: the entry takes no write'
+        ref: "#3949"
+        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
             - "unexpected info doenet-i0054"
 ```
 
@@ -707,14 +693,9 @@ steps:
       expect: { shows: "[false] [1] 9, 2, 3, 4, 5, 6, 7 [9] [2]" }
 expectedFailures:
     cells:
-        ref: "#3799"
-        reason: 'fixed is ignored when it is false: the entries take no write'
+        ref: "#3949"
+        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (setBoolean): shows"
-            - "after step 12 (typeMath): shows"
             - "after the load: unexpected info doenet-i0054 at \"$s[1]\""
             - "after the load: unexpected info doenet-i0054 at \"$s[2]\""
             - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
@@ -749,7 +730,7 @@ expectedFailures:
 
 **Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a number or is below
 0 once rounded, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
-letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math`, is an error at
+letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math` (one in another case is applied, with a warning: TYPES-2.5), is an error at
 the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
 that reads a value that can change, such as an input, and is invalid while it holds what it holds
 (blank, or not a number), makes the sequence show nothing, with an info at the attribute

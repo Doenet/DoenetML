@@ -237,8 +237,8 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 out.ty = ComponentType::ItemList;
                 return Ok(out);
             }
-            // Any other tag of an object or of content (LISTS-2.8): a list of
-            // those components; its items must be of it.
+            // Any other tag of an object (LISTS-2.8): a list of those
+            // components; its items must be of it.
             None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
                 Some(ty) => {
                     if let Some(&other) = items
@@ -365,13 +365,12 @@ pub(crate) fn type_converting_entries(written: &str) -> Option<&'static str> {
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components
-/// (LISTS-2.8): an object or content, not an input, a composite or a value.
+/// (LISTS-2.8): an object, not an input, a composite or a value. A content
+/// tag's name is no type of list (`content` names them all): an error at
+/// `type` (#3163).
 fn holds_components_of(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
-    ty.response().is_none()
-        && ty
-            .typing()
-            .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
+    ty.response().is_none() && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
 
 /// The typed list whose entries are of type `entry`, or of a type it is

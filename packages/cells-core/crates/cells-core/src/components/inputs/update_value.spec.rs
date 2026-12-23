@@ -278,4 +278,19 @@ spec! {
         act("uv", "updateValue")
         expect { "l.expr" = "7, 8, 9", "l3.expr" = "7, 8, 9" }
     }
+
+    // A sort's values take no change as a whole: an updateValue of the
+    // sort can never act, an error at load (ACTIONS-1.4, #4120).
+    case "a sort takes no write as a whole, an error at load" {
+        doenet r#"<sort name="so">3 1 2</sort><updateValue name="uv" target="$so" newValue="5 6 7"/>"#;
+        diagnostics["cells-action-never-acts"]
+    }
+
+    // A sum of two changeable values doesn't run backward (ADR 0026,
+    // amended): an action on it can never act, an error at load.
+    case "a sum of two changeable values can't be an action's target" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/>"#;
+        diagnostics["cells-action-never-acts"]
+        expect { "m.value" = 3 }
+    }
 }

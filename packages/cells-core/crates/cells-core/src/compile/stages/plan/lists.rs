@@ -159,6 +159,15 @@ impl<'a> Planning<'a> {
                 Splice::Value
             };
         }
+        // A math's `list`, its entries: as many as it holds, when it holds
+        // them in cells of its own (`$g[1].list`, #3163).
+        if let Some(rp) = plan.prop
+            && plan.entries.is_empty()
+            && is_entries_list(Some(rp))
+            && let Some(n) = self.rd.held_entries(&self.ar, rt, x)
+        {
+            return Splice::Entries(n);
+        }
         // A slider's `items`, one per number written in it (slider.items).
         if let Some(rp) = plan.prop
             && rp.of == ty
@@ -576,6 +585,26 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from template `t`, names a `<group>`
+    /// holding several components (no list).
+    pub(super) fn names_group_of_several(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        matches!(
+            self.group_holds(rt, self.rd.referent_row(rt, x)),
+            Some(GroupItem::Several { collection: false })
+        )
+    }
+
     /// What the `<group>` reference `p`, planned from template `t`, names
     /// holds, when it names a group by its path alone (ADR 0076 §5,
     /// LISTS-2.11): `None` for anything else.
@@ -839,6 +868,24 @@ impl<'a> Planning<'a> {
                     }
                     out.push(GivenPoint::Tuple(self.piece_point(&toks, &spelled)?));
                 }
+                // A group of several is not one point: an error at the
+                // item, which is a missing point (LISTS-2.11).
+                ListPiece::Reference(p) | ListPiece::Element(p)
+                    if matches!(self.group_item(t, p), Some(GroupItem::Several { .. })) =>
+                {
+                    let plan = &self.ar.refs[p.index()];
+                    let node = match (&piece, plan.steps.last()) {
+                        (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                            let rt = self.rd.template_up(t, plan.hops);
+                            self.rd.referent_row(rt, x).node
+                        }
+                        _ => plan.node,
+                    };
+                    if node != NodeId::NONE {
+                        self.ar.error_at(node, &Error::ListOfLists);
+                    }
+                    out.push(GivenPoint::Ref(self.nothing_ref(p)));
+                }
                 ListPiece::Reference(p) | ListPiece::Element(p) => match self.splice(t, e, p) {
                     // An entry past a list's end: a missing point (ADR 0046).
                     Splice::Nothing => out.push(GivenPoint::Ref(p)),
@@ -1058,6 +1105,15 @@ impl<'a> Planning<'a> {
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
         // An entry of a wrapper of one is its component's (LISTS-2.4).
         let p = self.through_one(t, p).unwrap_or(p);
+        // An entry of a math's `list` is that entry of what it holds.
+        if is_entries_list(self.ar.refs[p.index()].prop) {
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.prop = None;
+            let whole = self.ar.push_ref(plan);
+            if let Ok(q) = self.rd.plan_entry(&mut self.ar, t, whole, k as i64) {
+                return q;
+            }
+        }
         let mut plan = self.ar.refs[p.index()].clone();
         // A `<functionIterates>`' entry `k` is entry `k` inside the list
         // its iterates (or them after its initial value) hold.
@@ -1266,4 +1322,13 @@ fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
         row.node
     };
     (d.kind(node) == NodeKind::Element).then(|| d.str(node))
+}
+
+/// Whether `prop` is a math's derived `list`, the list of its entries.
+fn is_entries_list(prop: Option<RefProp>) -> bool {
+    matches!(prop, Some(RefProp { sel: PropSel::Derived { op, .. }, .. })
+    if matches!(
+        crate::components::derived::DERIVED[op as usize].spec,
+        crate::program::OpSpec::Sym(SymKind::EntriesList)
+    ))
 }

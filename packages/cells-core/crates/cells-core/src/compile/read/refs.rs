@@ -381,6 +381,7 @@ impl<'a> SourceReader<'a> {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
                         one_each()
+                            .or_else(|| self.iface_stand_type(cid, &id))
                             .or_else(|| self.iface_join(cid, &id))
                             .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
@@ -1099,7 +1100,7 @@ impl<'a> SourceReader<'a> {
             )));
         }
         let mut prop = None;
-        let mut entries = Vec::new();
+        let mut entries: Vec<EntryIndex> = Vec::new();
         // Whether the prop is an entry a math holds (`$m[2]`), which a
         // further index reads inside.
         let mut held_entry = false;
@@ -1142,6 +1143,22 @@ impl<'a> SourceReader<'a> {
             }
             if i > 0 {
                 let name = d.strings.get(names[i]);
+                // `$s[k].x` of a sort of points: the point's coordinate
+                // (LISTS-2.3, #4313).
+                if let Some(RefProp {
+                    sel: PropSel::At(PropAt::List),
+                    ..
+                }) = prop
+                    && entries.last().is_some_and(|x| x.width == 2)
+                    && let Some(j) = point_coord(name)
+                    && i + 1 == parts.len()
+                {
+                    entries.push(EntryIndex {
+                        index: IndexPlan::constant(j),
+                        width: 1,
+                    });
+                    break;
+                }
                 // `$r[1].fixed`, `$s[1].numItems`: after an index, a name
                 // that names nothing there is a property of the item, when
                 // the item is one component (LISTS-2.3).
@@ -1236,7 +1253,9 @@ impl<'a> SourceReader<'a> {
                     && let Some(sheet) =
                         crate::components::containers::spreadsheet::placement::Sheet::of(sheet_ty)
                     && sheet_ty.prop_index(name).is_none()
-                    && let Some(address) = GridAddress::of(name)
+                    && let Some((address, evaluated)) = GridAddress::of(name)
+                        .map(|a| (a, false))
+                        .or_else(|| GridAddress::evaluated(name).map(|a| (a, true)))
                 {
                     let mut indices = Vec::new();
                     for expr in d.part_indices(part) {
@@ -1247,8 +1266,11 @@ impl<'a> SourceReader<'a> {
                     // A whole row, column, range or grid, where a copy
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
-                    let whole =
-                        placed.is_none() && ar.whole_grid && unindexed && i + 1 == parts.len();
+                    let whole = placed.is_none()
+                        && !evaluated
+                        && ar.whole_grid
+                        && unindexed
+                        && i + 1 == parts.len();
                     if placed.is_none() && !whole {
                         return Err(Error::Unsupported(format!(
                             "'${display}': a spreadsheet's whole row, column or range"
@@ -1320,6 +1342,34 @@ impl<'a> SourceReader<'a> {
                     steps.push(Step::Elem(item));
                     cur_t = cols;
                     at = At::Elem(item);
+                    // An evaluated cell (#2970): the place's text once its
+                    // formula is computed, its `text`, or that as a number.
+                    if evaluated {
+                        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+                        let field = match names.get(i + 1).map(|&n| d.strings.get(n).trim()) {
+                            None => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("text") => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("number") => "evaluatedNumber",
+                            Some(_) => {
+                                return Err(Error::Unsupported(format!(
+                                    "'${display}': an evaluated cell's property other than its text or number"
+                                )));
+                            }
+                        };
+                        if parts.len() > i + 2
+                            || parts
+                                .get(i + 1)
+                                .is_some_and(|&p| d.part_indices(p).next().is_some())
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': more after an evaluated cell's text or number"
+                            )));
+                        }
+                        prop = Some(RefProp::named(place_ty, field).ok_or_else(|| {
+                            Error::Internal("a spreadsheet's place has its evaluated text".into())
+                        })?);
+                        break;
+                    }
                     continue;
                 }
                 let choice_here = match at {
@@ -2217,11 +2267,22 @@ impl<'a> SourceReader<'a> {
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
                     && ek.list_width() == 1
                 {
-                    if prop.is_some() || i + 1 != parts.len() {
+                    // A sort or a shuffle of points holds points, two
+                    // cells an entry: `$s[k]` is the `k`-th point, and
+                    // `$s[k].x` its coordinate (LISTS-2.3, #4313).
+                    let points = prop.is_none() && self.orders_points(ar, cur_t, e);
+                    // `$s[k].x`: its coordinate, read by the name after it.
+                    let coord_next = points
+                        && i + 2 == parts.len()
+                        && names
+                            .get(i + 1)
+                            .is_some_and(|&n| point_coord(self.dast.strings.get(n)).is_some());
+                    if prop.is_some() || (i + 1 != parts.len() && !coord_next) {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                    entries.push(EntryIndex { index, width: 1 });
+                    let width = if points { 2 } else { 1 };
+                    entries.push(EntryIndex { index, width });
                     prop = Some(RefProp::of(ek, dsel));
                     continue;
                 }
@@ -3118,6 +3179,36 @@ impl<'a> SourceReader<'a> {
             })
     }
 
+    /// Whether element `e` of template `t` orders its operands (a `<sort>`,
+    /// a `<shuffle>`) and every one it is given is a point: a reference
+    /// naming one, or a point written in it. Its entries are then points,
+    /// two cells each (LISTS-2.3, #4313).
+    fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        if el.node == NodeId::NONE || el.component_type.resolve_prop("componentOrder").is_none() {
+            return false;
+        }
+        let d = self.dast;
+        let node = el.node;
+        let mut any = false;
+        for &n in d.children(node) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Macro => {
+                    let Ok(p) = self.plan_ref(ar, t, e, n) else {
+                        return false;
+                    };
+                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) {
+                        return false;
+                    }
+                    any = true;
+                }
+                _ => return false,
+            }
+        }
+        any
+    }
+
     /// An entry of the entries element `e` of template `t` holds, by
     /// `index`: the prop that is the named sequence `entries`, its index an
     /// entry step on it (as `$s.means[2]`, ADR 0086). A literal past them is
@@ -3292,6 +3383,75 @@ impl<'a> SourceReader<'a> {
 
     /// The one element template `t` holds at its top, when it holds
     /// exactly one component and that is an element.
+    /// The type interface name `id` of choice `cid` stands for in every
+    /// branch, as sealing makes the interface and the build its stand-in
+    /// (`stands_for`, `stand_type` there): a group of one is its one, a
+    /// choice that shows one component of one type is that type. None
+    /// when the branches differ (CORE-REQUESTS row 165).
+    fn iface_stand_type(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => Some(self.stand_type_of(b, x, 0)),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        types.iter().all(|&ty| ty == types[0]).then(|| types[0])
+    }
+
+    /// The type element `x` of template `t` stands for in a branch
+    /// interface ([`Self::iface_stand_type`]).
+    fn stand_type_of(&self, t: TemplateId, mut x: ElemId, depth: u32) -> ComponentType {
+        loop {
+            let el = &self.outlined(t).elems[x.index()];
+            if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+                break;
+            }
+            let mut one = None;
+            for c in &el.children {
+                match *c {
+                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                    Child::Elem(y)
+                        if self.outlined(t).elems[y.index()].component_type.tag() == "setup"
+                            || self.outlined(t).elems[y.index()].node == NodeId::NONE => {}
+                    Child::Elem(y) if one.is_none() => one = Some(y),
+                    _ => return el.component_type,
+                }
+            }
+            match one {
+                Some(y) => x = y,
+                None => return el.component_type,
+            }
+        }
+        let el = &self.outlined(t).elems[x.index()];
+        if let Body::Choice(cid) = el.body
+            && depth < 8
+        {
+            let def = self.choice(cid);
+            if def.reactive || def.num_to_select == Some(1) {
+                let mut ty = None;
+                let mut same = true;
+                for &b in &def.branches {
+                    let Some(y) = self.one_elem(b) else {
+                        same = false;
+                        break;
+                    };
+                    let this = self.stand_type_of(b, y, depth + 1);
+                    if *ty.get_or_insert(this) != this {
+                        same = false;
+                        break;
+                    }
+                }
+                if same && let Some(ty) = ty {
+                    return ty;
+                }
+            }
+        }
+        el.component_type
+    }
+
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
@@ -3916,6 +4076,16 @@ impl SourceReader<'_> {
 }
 
 impl GridAddress {
+    /// The address `name` spells after `evaluated` (`evaluatedCellB1`,
+    /// `evaluatedRows`), a place once its formula is computed (#2970); a
+    /// whole row, column or range is no evaluated cell yet.
+    fn evaluated(name: &str) -> Option<GridAddress> {
+        let rest = name
+            .get(9..)
+            .filter(|_| name[..9].eq_ignore_ascii_case("evaluated"))?;
+        GridAddress::of(rest)
+    }
+
     /// The address `name` spells, in any case; none for any other name.
     fn of(name: &str) -> Option<GridAddress> {
         let lower = name.to_ascii_lowercase();
@@ -4016,4 +4186,14 @@ fn letters_index(letters: &str) -> Option<i64> {
     Some(letters.bytes().fold(0i64, |n, b| {
         n * 26 + i64::from(b.to_ascii_lowercase() - b'a' + 1)
     }))
+}
+
+/// The coordinate a name after an index into points names: `x` the
+/// first, `y` the second (`x1`, `x2` alike).
+fn point_coord(name: &str) -> Option<i64> {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "x" | "x1" => Some(1),
+        "y" | "x2" => Some(2),
+        _ => None,
+    }
 }
