@@ -2551,7 +2551,7 @@ answer that makes its own input, it describes that input: `description.written`.
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
 through to the source's), #4249 (an answer's `<shortDescription>` and `<description>` go to no
-input written in it, with no warning), #4134 (on the cells core, a reference to a `<description>` written in an input is refused).
+input written in it, with no warning).
 
 **Cases.**
 
