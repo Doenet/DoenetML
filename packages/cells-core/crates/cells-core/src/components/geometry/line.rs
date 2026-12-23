@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::VecOp;
+use crate::program::{SymKind, VecOp};
 
 component! {
     /// `<line>`: its own two points are derived cells; slope,
@@ -51,6 +51,24 @@ component! {
         // false, or false on a container around it. Last, set by name
         // after the table's start is planned by position.
         draggable: by_planner { rendered, boolean },
+        // How its equation's numbers show (ADR 0058), and its equation as
+        // text and as LaTeX, rounded as they ask, derived (ADR 0127).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
         // The third coordinates of its points, a math tuple, in a shape in
         // space (ADR 0137); read by an index, never planned in the plane.
         zs: by_planner { unnamed },
@@ -145,7 +163,7 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
     let vx = wiring.hidden(ctx.symbol(&vx));
     let vy = wiring.hidden(ctx.symbol(&vy));
     Wire::computed(
-        OpSpec::Sym(crate::program::SymKind::LineEquation),
+        OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
         vec![at.x1, at.y1, at.x2, at.y2, vx, vy],
     )
 }
@@ -234,7 +252,14 @@ pub(super) fn plan_as(
     if let Some(equation) = equation {
         // Equation mode: coefficients are the state, points follow.
         let (vx, vy) = variables(&attrs);
-        let read = match ctx.equation_value(&equation, &vx, &vy)? {
+        let value = ctx.equation_value(&equation, &vx, &vy)?;
+        // The equation as written: the math value a reference names, else
+        // the text.
+        let written = match &value {
+            Some([eq, ..]) => eq.clone(),
+            None => Source::sym_expr(ctx.lenient_math(&equation)?, crate::program::Post::None),
+        };
+        let read = match value {
             // An equation that is a math value (`$mathInput`): its
             // coefficients read in the tick (ADR 0083).
             Some(sources) => {
@@ -274,7 +299,28 @@ pub(super) fn plan_as(
             OpSpec::Div,
             vec![at.coeffvar1, at.coeffvar2],
         ));
-        let equation = equation_of(ctx, &mut wiring, &attrs);
+        // From its coefficients, which keep the scale it was written in.
+        let (vx, vy) = variables(&attrs);
+        let vx = wiring.hidden(ctx.symbol(&vx));
+        let vy = wiring.hidden(ctx.symbol(&vy));
+        // As written while its coefficients are those it was written with
+        // (a reference's follow it), as the current core's is.
+        let [a0, b0, c0] = [a.clone(), b.clone(), c.clone()].map(|s| wiring.hidden(s));
+        let written = wiring.hidden(written);
+        let equation = Wire::computed(
+            OpSpec::Sym(SymKind::LineEquation { coeffs: true }),
+            vec![
+                at.coeffvar1,
+                at.coeffvar2,
+                at.coeff0,
+                vx,
+                vy,
+                written,
+                a0,
+                b0,
+                c0,
+            ],
+        );
         let xi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar1]));
         let yi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar2]));
         wiring.set_public(
@@ -300,6 +346,14 @@ pub(super) fn plan_as(
                 maskLabel: Wire::absent(),
                 numDimensions: Wire::absent(),
                 draggable: Wire::absent(),
+                displayDigits: Wire::absent(),
+                displayDecimals: Wire::absent(),
+                displaySmallAsZero: Wire::absent(),
+                padZeros: Wire::absent(),
+                avoidScientificNotation: Wire::absent(),
+                displayBlanks: Wire::absent(),
+                text: Wire::absent(),
+                latex: Wire::absent(),
                 zs: Wire::absent(),
             }
             .into_iter()
@@ -400,6 +454,14 @@ pub(super) fn plan_as(
             maskLabel: Wire::absent(),
             numDimensions: Wire::absent(),
             draggable: Wire::absent(),
+            displayDigits: Wire::absent(),
+            displayDecimals: Wire::absent(),
+            displaySmallAsZero: Wire::absent(),
+            padZeros: Wire::absent(),
+            avoidScientificNotation: Wire::absent(),
+            displayBlanks: Wire::absent(),
+            text: Wire::absent(),
+            latex: Wire::absent(),
             zs: Wire::absent(),
         }
         .into_iter()

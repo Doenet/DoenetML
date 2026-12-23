@@ -747,6 +747,29 @@ impl Reader<'_> {
             Some(_) => self.module_attr_scope(ar, t, e),
             None => scope,
         };
+        // An option of text alone, named whole, is a `<text>` of its own
+        // (`text_options_named_whole`): it reads the option's children.
+        let source = self.outlined(t).elems[e.index()].source;
+        if node == NodeId::NONE
+            && planned_as == ComponentType::Text
+            && source != NodeId::NONE
+            && self.dast.kind(source) == NodeKind::Element
+            && self.dast.str(source) == "option"
+        {
+            let children = self.parse_children(
+                ar,
+                t,
+                scope,
+                self.dast.children(source),
+                &planned_as.def().children,
+                planned_as.tag(),
+            )?;
+            return Ok(Record {
+                values: vec![AttrValue::Absent; planned_as.def().attributes.len()],
+                children,
+                tag: String::new(),
+            });
+        }
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
             // The hidden `<number>` of an expression index (CORE-REQUESTS
@@ -1752,7 +1775,15 @@ impl Reader<'_> {
             }),
             AttrKind::Points {
                 planar, spatial, ..
-            } => AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar, spatial)?),
+            } => {
+                use crate::compile::read::PointDims;
+                let dims = match (planar, spatial) {
+                    (_, true) => PointDims::Spatial,
+                    (true, false) => PointDims::Planar,
+                    (false, false) => PointDims::Any,
+                };
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
+            }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {
                 AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)

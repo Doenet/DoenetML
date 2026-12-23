@@ -297,11 +297,6 @@ expectedFailures:
         reason: "the vertex with a coordinate that isn't a number is given with both coordinates null"
         fails:
             - "after the load: renders pg: vertices"
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $pg.vertices[2] is"
 ```
 
 ### polygon.dimensions: vertices of different dimensions are padded with 0, with a warning

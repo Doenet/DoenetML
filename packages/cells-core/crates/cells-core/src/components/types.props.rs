@@ -688,7 +688,8 @@ impl ComponentType {
                 ("revealAll", Is(Boolean)),
                 ("hideFutureSections", Is(Boolean)),
             ],
-            Label | ShortDescription => &[("value", Is(Text))],
+            Label => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
+            ShortDescription => &[("value", Is(Text))],
             // markup-text group (ADR 0119).
             Annotation => &[
                 ("speech", Is(Text)),
@@ -709,7 +710,7 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
-            AxisLabel => &[("value", Is(Text))],
+            AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
                 ("math", Is(Math)),
@@ -1378,8 +1379,10 @@ impl ComponentType {
                 ("numCategories", Is(Integer)),
                 ("numTotal", Is(Integer)),
                 ("numDraws", Is(Integer)),
+                ("numInCategories", Is(Text)),
             ],
             SummaryStatistics => &[
+                ("statisticsToDisplay", Is(Text)),
                 ("stdev", Is(Number)),
                 ("stderr", Is(Number)),
                 ("minimum", Is(Number)),
@@ -1395,6 +1398,10 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("means", Is(Text)),
+                ("standardDeviations", Is(Text)),
+                ("variances", Is(Text)),
+                ("weights", Is(Text)),
                 ("from", Is(Number)),
                 ("to", Is(Number)),
                 ("step", Is(Number)),

@@ -60,6 +60,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) labeled_for: Option<crate::fx::HashSet<String>>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
+    /// The expressions written as a point's coordinates: one that is no
+    /// number is the symbolic number that shows it (#3441).
+    pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,

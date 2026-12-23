@@ -16,6 +16,8 @@
         "raised from 4440 to 4646 (4555 measured, +2%) on 2026-12-22 by the",
         "orchestrator's decision under the maintainer's 'performance",
         "secondary to parity' (#4057); revisit before 0.8.",
+        "Raised from 4646 to 4742 (4649 measured, +2%) on 2026-12-23 under",
+        "#4057's 'Budgets may rise' (CI on #4042 at 7d09aa79a).",
         "load_ms: a load of refs-10000 from its DAST on CI's runner, about",
         "1.5 times what the runner measured when it was set.",
         "tick_ms: a quarter of a 16 ms frame for the core's share of a tick",
@@ -25,7 +27,7 @@
         "the gate's own."
     ],
     "peak_heap_bytes_per_element": {
-        "refs-10000": 4646,
+        "refs-10000": 4742,
         "breadth-10000": 2590
     },
     "load_ms": {

@@ -57,6 +57,9 @@ const documents = [
  * Bézier controls, which the core folds into what owns them. */
 const NOT_PLACED = new Set([
     "_error",
+    // What a `<callAction actionName="addChildren">` adds to its target
+    // (ADR 0138): made by the action, never written.
+    "_addedChildren",
     "constrainTo",
     "constrainToGrid",
     "attractTo",

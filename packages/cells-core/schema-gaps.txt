@@ -46,8 +46,6 @@
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@feedbackText                     #2866
-*@for                              #2866
-*@forObject                        #2866
 *@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
 *@includeErrorInNumberExponents    #2866
@@ -55,14 +53,12 @@
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
-*@maskLabel                        #2866
 *@matchBlanks                      #2866
 *@matchByExactPositions            #2866
 *@matchCase                        #2866
 *@matchWholeWord                   #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
-*@numbers                          #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
@@ -75,7 +71,6 @@
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
-*@textType                         #2866
 *@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@updateWith                       #2866
@@ -126,7 +121,6 @@
 *.functionSymbols                  #2866
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
-*.hasLatex                         #2866
 *.hiddenControls                   #2866
 *.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
@@ -146,7 +140,6 @@
 *.numCurvatureChangePoints         #2866
 *.numDerivatives                   #2866
 *.numDimensionsForConstraints      #2866
-*.numInCategories                  #2866
 *.numListItems                     #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
@@ -161,20 +154,16 @@
 *.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.removedFunctionNames             #2866
-*.rendered                         #2866
 *.resetFunctionNames               #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
-*.standardDeviations               #2866
-*.statisticsToDisplay              #2866
 *.styleDescription                 #2866
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.valueToRecordOnSubmit            #2866
-*.weights                          #2866
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
@@ -458,8 +447,6 @@ interval.unordered                 #2866
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
-label.latex                        #2866
-label.text                         #2866
 lcm@assumptions                    #2866
 lcm@createIntervals                #2866
 lcm@createVectors                  #2866
@@ -468,8 +455,6 @@ lcm@functionSymbols                #2866
 lcm@parseScientificNotation        #2866
 lcm@splitSymbols                   #2866
 legend@applyStyleToLabel           #2866
-line.latex                         #2866
-line.text                          #2866
 line.variables                     #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
@@ -627,12 +612,8 @@ round@createVectors                #2866
 rq.text                            #2866
 rsq.text                           #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
-sampleRandomNumbers.means          #2866
-sampleRandomNumbers.variances      #2866
 searchSorted@asList                #2866
 searchSorted.numItems              #2866
-selectRandomNumbers.means          #2866
-selectRandomNumbers.variances      #2866
 series@x                           #2866
 series.x                           #2866
 setSmallToZero@assumptions         #2866

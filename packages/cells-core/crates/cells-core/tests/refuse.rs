@@ -140,3 +140,19 @@ fn a_point_at_a_lines_intercept_loads_quietly_and_stays() {
     assert_eq!(doc.value("line1", "yIntercept"), Some(2.0));
     assert_eq!(doc.value("p", "x"), Some(-4.0));
 }
+
+/// Two inputs bound to one fixed math, one by its content and one by its
+/// `bindValueTo`: a binding that can never write is warned at each (#3178).
+#[test]
+fn each_input_bound_to_a_fixed_math_is_warned() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<math name="f" fixed>1</math><mathInput name="mf">$f</mathInput><mathInput name="mg" bindValueTo="$f"/>"#,
+    )
+    .unwrap();
+    let warned = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-request-lands-nowhere")
+        .count();
+    assert_eq!(warned, 2, "{:?}", doc.diagnostics());
+}

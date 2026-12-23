@@ -31,7 +31,7 @@ component! {
         hide: display,
     }
     // Drawn as a button rather than a link (#3350).
-    presentation { createButton }
+    presentation { createButton, textType }
     attributes {
         to: Link,
     }

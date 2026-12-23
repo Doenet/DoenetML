@@ -76,6 +76,8 @@ export function readProperty(
                 return Number.isNaN(v) ? null : core.expr_text(cell);
         }
         if (type === "boolean") return Number.isNaN(v) ? null : v !== 0;
+        // A math that is no number, a point's coordinate `a` (#3441).
+        if (Number.isNaN(v)) return core.symbolic_text(cell) ?? v;
         return v;
     };
     return cells.length === 1 &&

@@ -1120,9 +1120,7 @@ impl<'a> SourceReader<'a> {
             let Ok(r) = self.walk_ref_upto(ar, t, scope, m, Some(names.len() - k)) else {
                 continue;
             };
-            if ar.refs[r.index()].prop.is_none() {
-                return None;
-            }
+            ar.refs[r.index()].prop?;
             let of_text = match self.ref_value_kind(ar, t, r)? {
                 // A point's coordinates are the tuple of them.
                 ValueKind::Math | ValueKind::Number | ValueKind::Point => false,
@@ -3917,6 +3915,26 @@ impl SourceReader<'_> {
         // of the values its referent records: its responses are the
         // referent's (ADR 0098).
         let row = &self.outlined(t).elems[e.index()];
+        // A copy of an answer (`copy`, or one in a copy or an extend of
+        // what holds it) records into its own clone of each value
+        // response its referent makes, which its own submit fills: the
+        // record it reads is that clone, not the referent's (#3705).
+        if made.is_empty()
+            && self.settled.answers_outlined
+            && !self.settled.value_responses.contains_key(&(t, e))
+            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
+            && r != e
+            && let Ok((x, sel)) = self.response_at(ar, t, r, (plural, submitted), field, display)
+            && x != r
+            && let Some(k) = self.elem_children(t, e).into_iter().find(|&k| {
+                let kid = &self.outlined(t).elems[k.index()];
+                kid.cloned
+                    && kid.node == NodeId::NONE
+                    && kid.extend.and_then(|p| self.plan_elem_target(ar, t, p)) == Some(x)
+            })
+        {
+            return Ok((k, sel));
+        }
         if made.is_empty()
             && self.settled.answers_outlined
             && row.cloned
