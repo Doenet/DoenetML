@@ -80,4 +80,14 @@ spec! {
                   <text name="at">$a.text</text><text name="it">$i.text</text>"#;
         expect { "at.value" = "false", "it.value" = "true" }
     }
+
+    // The compare attributes, which it compares nothing by: taken, and
+    // read back, changing nothing, as in the current core.
+    case "it takes the compare attributes, which change nothing" {
+        doenet r#"<and name="a" symbolicEquality allowedErrorInNumbers="0.1" matchBlanks><boolean>true</boolean><boolean>true</boolean></and>
+                  <isInteger name="i" numSignErrorsMatched="1">2</isInteger>
+                  <text name="at">$a.symbolicEquality $a.allowedErrorInNumbers $i.numSignErrorsMatched</text>"#;
+        diagnostics []
+        expect { "a.value" = 1, "i.value" = 1, "at.value" = "true 0.1 1" }
+    }
 }

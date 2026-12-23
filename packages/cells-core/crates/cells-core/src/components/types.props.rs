@@ -1665,6 +1665,9 @@ impl PropType {
         use super::is_a;
         use crate::compile::api::ValueKind as K;
         match self {
+            // What the core makes of an element the author named
+            // otherwise (`mathValue`) is of the kind of what it presents.
+            Is(t) if let super::TypeDecl::Presents(other) = t.type_decl() => Is(other).value_kind(),
             Is(t) if is_a(t, C::Text) => Some(K::Text),
             Is(t) if is_a(t, C::Boolean) => Some(K::Boolean),
             Is(t) if is_a(t, C::Point) || is_a(t, C::Vector) => Some(K::Point),

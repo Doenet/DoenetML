@@ -544,6 +544,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            compares_nothing: false,
             evaluated_numerically: false,
             joins_elements: false,
             shows_source: false,
@@ -894,6 +895,12 @@ impl ComponentDef {
     /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
     pub(super) const fn shows_rounded_digits(mut self) -> Self {
         self.flags.shows_rounded_digits = true;
+        self
+    }
+    /// It takes the compare attributes and compares nothing by them
+    /// ([`super::Flags::compares_nothing`]).
+    pub(super) const fn compares_nothing(mut self) -> Self {
+        self.flags.compares_nothing = true;
         self
     }
 
