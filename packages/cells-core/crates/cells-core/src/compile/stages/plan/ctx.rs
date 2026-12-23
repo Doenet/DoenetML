@@ -2532,6 +2532,21 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
+    /// A warning with code `code` at the element, whatever its code's
+    /// prefix: the current core's `doenet-i…` reported as a warning where
+    /// the DoenetML decides it (DIAGNOSTICS-2.2; an array written as a
+    /// point, #3327).
+    pub(crate) fn warn_decided(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::warning(code, Some(self.node()), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        self.p.ar.report(d);
+    }
+
     /// An info with code `code` about the element's attribute `attr`,
     /// decided at compile and present for good (DIAGNOSTICS-2.2, #3949):
     /// what a reader may enter there that the element can't use.

@@ -470,7 +470,7 @@ pub(super) fn warn_not_coordinates(
             ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
         }
         None => {
-            ctx.warn_listing(None, "doenet-i0053", &message, &args, Vec::new());
+            ctx.warn_decided("doenet-i0053", &message, &args);
         }
     }
 }
