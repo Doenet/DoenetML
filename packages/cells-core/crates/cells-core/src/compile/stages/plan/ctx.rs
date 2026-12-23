@@ -207,6 +207,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     latex,
                     boolean: false,
                     number: false,
+                    hide: false,
                 }),
             ),
             None => {
@@ -224,6 +225,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 latex,
                                 boolean: false,
                                 number: false,
+                                hide: false,
                             }),
                         ),
                         None => return,

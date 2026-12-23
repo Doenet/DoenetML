@@ -1626,24 +1626,15 @@ expectedFailures:
             - "after step 2 (reload): c shows"
     cells:
         ref: "#4378, #4477, #3837"
-        reason: "a property after an entry is refused, a copy of the blank entry is NaN, and a paragraph's text is unknown when it holds a repeat"
+        reason: "a property of the blank entry, and a copy of it, is NaN, and a paragraph's text is unknown when it holds a repeat"
         fails:
-            - "after the load: x shows"
-            - "after the load: c shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$a[1].text"'
-            - "after step 1 (typeMath): c shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l[2].latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$a[1].text"'
-            - "after step 2 (reload): c shows"
-            - 'after step 2 (reload): unexpected error cells-path-too-deep at "$l[2].latex"'
-            - 'after step 2 (reload): unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after step 2 (reload): unexpected error cells-path-too-deep at "$a[1].text"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"u\"'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"u\"'
-            - 'after step 2 (reload): unexpected warning cells-unsupported at "<p name=\"u\"'
+            - 'after the load: x shows'
+            - 'after the load: c shows'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"u\"><repeat for=\"$a\" valueName=\"e\">$e</repeat></p>"'
+            - 'after step 1 (typeMath): c shows'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"u\"><repeat for=\"$a\" valueName=\"e\">$e</repeat></p>"'
+            - 'after step 2 (reload): c shows'
+            - 'after step 2 (reload): unexpected warning cells-unsupported at "<p name=\"u\"><repeat for=\"$a\" valueName=\"e\">$e</repeat></p>"'
 ```
 
 ```yaml case
