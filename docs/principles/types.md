@@ -1034,6 +1034,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$a.currentResponses"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
+            - "after the load: unexpected error doenet-w0104 at \"$v\""
 ```
 
 ```yaml case

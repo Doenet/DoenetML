@@ -1508,8 +1508,6 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 3)''s child 1)''s child 1 is {"element":"number","props":{"clickTarget":false,"text":"0"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"4"},"children":[]}'
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case

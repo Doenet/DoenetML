@@ -637,21 +637,6 @@ steps:
       expect: { shows: "1, 3, 5 1, 3, 5 [1]" }
     - { do: typeMath, name: mi, value: "7", expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
     - { do: reload, expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
-expectedFailures:
-    cells:
-        ref: "#3859"
-        reason: "the change is dropped, with a warning at the input (cells-request-lands-nowhere)"
-        fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - 'after step 3 (load): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 5 (reload): shows"
-            - 'after step 5 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -820,16 +805,6 @@ steps:
               - { ref: $c1.submitted, value: false }
               - { ref: $c2.submitted, value: true }
               - { ref: $c3.submitted, value: false }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> among a choice input's choices is an error: the input has no choices"
-        fails:
-            - "after the load: $c1.submitted is"
-            - "after the load: $c2.submitted is"
-            - "after the load: $c3.submitted is"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"'
-            - 'after step 1 (choose): Error: "ci" does not resolve'
 ```
 
 ### SAVING-2.3: saved state is keyed by what is written, not by build order

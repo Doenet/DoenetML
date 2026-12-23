@@ -4976,7 +4976,6 @@ expectedFailures:
         ref: "#2982, #4017"
         reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
         fails:
-            - "after the load: w2 shows"
             - "after the load: e2 shows"
             - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
 ```

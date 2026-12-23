@@ -3,16 +3,8 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'math1' has no prop 'format'"
     },
-    "reference/math.mdx#30927d1c83": {
-        "ref": "#3163",
-        "reason": "cells-duplicate-name: duplicate name 'm1'"
-    },
     "reference/math.mdx#600a8b9fce": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'math1' has no prop 'vector'"
-    },
-    "reference/math.mdx#91e908aec8": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'math2' has no prop 'matrix'"
     }
 }

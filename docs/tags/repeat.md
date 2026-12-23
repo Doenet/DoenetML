@@ -1762,8 +1762,9 @@ expectedFailures:
         reason: "a repeat inside a when is refused: the answer is an error box, and submitting it throws"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer'
-            - "after step 2 (submit): Error"
+            - "after the load: unexpected error doenet-w0104 at \"$v\""
+            - "after step 1 (typeMath): unexpected error doenet-w0104 at \"$v\""
+            - "after step 2 (submit): shows"
+            - "after step 2 (submit): unexpected error doenet-w0104 at \"$v\""
 ```

@@ -2308,6 +2308,17 @@ steps:
       expect: { shows: "1 1, 4, 4" }
     - do: reload
       expect: { shows: "1 1, 4, 4" }
+expectedFailures:
+    cells:
+        ref: "#4176"
+        reason: "a list written beside other items of a typed list is refused (51f319010), so its updateValue's target is boxed"
+        fails:
+            - 'unexpected error cells-unsupported at "<list name=\"l\">$a <list name=\"l2\"/></list>"'
+            - 'unexpected error cells-boxed-referent at "<updateValue name=\"uv\" target=\"$l2\" newValue=\"$l2 4\"/>"'
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
+            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -2329,6 +2340,15 @@ expectedFailures:
             - "after the load: $m.numItems is"
             - "after step 2 (click): t shows"
             - "after step 3 (reload): t shows"
+            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"m\\\" type=\\\"text\\\">$a $b <list name=\\\"m2\\\" type=\\\"text\\\"/></list>\""
+            - "after the load: unexpected error cells-boxed-referent at \"<updateValue name=\\\"addT\\\" target=\\\"$m2\\\" newValue=\\\"$m2 z\\\"/>\""
+            - "after step 1 (click): t shows \"⟦⟧\", expected \"x, y, z\""
+            - "after step 1 (click): unexpected error cells-unsupported at \"<list name=\\\"m\\\" type=\\\"text\\\">$a $b <list name=\\\"m2\\\" type=\\\"text\\\"/></list>\""
+            - "after step 1 (click): unexpected error cells-boxed-referent at \"<updateValue name=\\\"addT\\\" target=\\\"$m2\\\" newValue=\\\"$m2 z\\\"/>\""
+            - "after step 2 (click): unexpected error cells-unsupported at \"<list name=\\\"m\\\" type=\\\"text\\\">$a $b <list name=\\\"m2\\\" type=\\\"text\\\"/></list>\""
+            - "after step 2 (click): unexpected error cells-boxed-referent at \"<updateValue name=\\\"addT\\\" target=\\\"$m2\\\" newValue=\\\"$m2 z\\\"/>\""
+            - "after step 3 (reload): unexpected error cells-unsupported at \"<list name=\\\"m\\\" type=\\\"text\\\">$a $b <list name=\\\"m2\\\" type=\\\"text\\\"/></list>\""
+            - "after step 3 (reload): unexpected error cells-boxed-referent at \"<updateValue name=\\\"addT\\\" target=\\\"$m2\\\" newValue=\\\"$m2 z\\\"/>\""
 ```
 
 ```yaml case
@@ -2351,6 +2371,15 @@ expectedFailures:
             - "after the load: $l.numItems is"
             - "after step 2 (click): u shows"
             - "after step 3 (reload): u shows"
+            - "after the load: unexpected error cells-unsupported at \"<list name=\\\"l\\\">$a $b <list name=\\\"l2\\\"/></list>\""
+            - "after the load: unexpected error cells-boxed-referent at \"<updateValue name=\\\"addU\\\" target=\\\"$l2\\\" newValue=\\\"$l2 z\\\"/>\""
+            - "after step 1 (click): u shows \"⟦⟧\", expected \"x, y, z\""
+            - "after step 1 (click): unexpected error cells-unsupported at \"<list name=\\\"l\\\">$a $b <list name=\\\"l2\\\"/></list>\""
+            - "after step 1 (click): unexpected error cells-boxed-referent at \"<updateValue name=\\\"addU\\\" target=\\\"$l2\\\" newValue=\\\"$l2 z\\\"/>\""
+            - "after step 2 (click): unexpected error cells-unsupported at \"<list name=\\\"l\\\">$a $b <list name=\\\"l2\\\"/></list>\""
+            - "after step 2 (click): unexpected error cells-boxed-referent at \"<updateValue name=\\\"addU\\\" target=\\\"$l2\\\" newValue=\\\"$l2 z\\\"/>\""
+            - "after step 3 (reload): unexpected error cells-unsupported at \"<list name=\\\"l\\\">$a $b <list name=\\\"l2\\\"/></list>\""
+            - "after step 3 (reload): unexpected error cells-boxed-referent at \"<updateValue name=\\\"addU\\\" target=\\\"$l2\\\" newValue=\\\"$l2 z\\\"/>\""
 ```
 
 ```yaml case

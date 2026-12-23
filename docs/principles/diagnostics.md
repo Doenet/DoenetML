@@ -2592,8 +2592,8 @@ expectedFailures:
         ref: "#4464"
         reason: "a letter as an index, after a property or into a list, is no error: cells-bad-index was given until 785cfa1e0 (row 134's index expressions)"
         fails:
-            - 'after the load: no error at "$P.xs[x]"'
             - 'after the load: no error at "$l[x]"'
+            - "after the load: unexpected error cells-bad-index at \"<p>$l[x]</p>\""
 ```
 
 ```yaml case

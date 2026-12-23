@@ -1933,8 +1933,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-banned at "$x[2]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$x[2]"'
+            - "after the load: unexpected error cells-banned at \"<p>$x[2]</p>\""
+            - "after step 1 (setBoolean): unexpected error cells-banned at \"<p>$x[2]</p>\""
 ```
 
 ```yaml case

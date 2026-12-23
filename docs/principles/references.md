@@ -2712,7 +2712,7 @@ expectedFailures:
         ref: "#4437, #3445"
         reason: "a name inside an extend of a list is an unknown property, and a list of vectors is unsupported"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-unknown-prop at "$e2.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$ne.n"'
             - 'after the load: unexpected error cells-unknown-prop at "$te.t"'
@@ -2721,10 +2721,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$pe.A"'
             - 'after the load: unexpected error cells-unknown-prop at "$ve.v"'
             - 'after the load: unexpected error cells-unknown-prop at "$tue.tu"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
-            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne.n"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$te.t"'
@@ -2733,10 +2731,8 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pe.A"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ve.v"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$tue.tu"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
-            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne.n"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$te.t"'
@@ -2745,8 +2741,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pe.A"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ve.v"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$tue.tu"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
 ```
 
@@ -2814,30 +2808,38 @@ expectedFailures:
         ref: "#4176, #4437"
         reason: "the sequence whose length an input gives is refused among the list's items, and a name inside an extend of a list is an unknown property"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-unknown-prop at "$re.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$m.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$ne2.n"'
             - 'after the load: unexpected error cells-unknown-prop at "$rp[2].re.h"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"ne\" extend=\"$nl\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"ne2\" extend=\"$ne\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"ne\" extend=\"$nl\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"ne2\" extend=\"$ne\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"ne\" extend=\"$nl\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"ne2\" extend=\"$ne\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list name=\"ne\" extend=\"$nl\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list name=\"ne2\" extend=\"$ne\"/>"'
 ```
 
 ```yaml case
@@ -2889,16 +2891,18 @@ expectedFailures:
         ref: "#3822, #4437"
         reason: "the repeat in the list is refused (cells-no-default-prop), and a name inside an extend of a list is an unknown property"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$e.r[2].k"'
             - 'after the load: unexpected error cells-path-too-deep at "$e.inner.j"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">'
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.r[2].k"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$e.inner.j"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
+            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
 ```
 
 ## Making another tag
