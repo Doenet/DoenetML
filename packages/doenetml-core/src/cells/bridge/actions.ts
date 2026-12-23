@@ -190,7 +190,7 @@ const changeVectorControlDirection: Resolver = (
 
 /** A whole-line drag, as the current core's moveLine: a line given by a
  * direction moves by its first point only. */
-const moveLine: Resolver = (t, c, { point1coords, point2coords }) => {
+const moveLine: Resolver = draggable((t, c, { point1coords, point2coords }) => {
     const p1: Point = [cellOf(t, c, "x1"), cellOf(t, c, "y1")];
     const p2: Point = [cellOf(t, c, "x2"), cellOf(t, c, "y2")];
     const direction = t.value(cellOf(t, c, "basedOnDirection")) === 1;
@@ -202,7 +202,7 @@ const moveLine: Resolver = (t, c, { point1coords, point2coords }) => {
                   [p2, point2coords],
               ],
     );
-};
+});
 
 /** A click that flips the 0/1 prop `prop` when the element's literal
  * `switchable` holds, as the current core's switchPoint and switchLine. */
@@ -225,6 +225,13 @@ function switchFlag(prop: string): Resolver {
 function allows(t: CellsTable, c: number, prop: string): boolean {
     const cell = t.cell(c, prop);
     return cell === undefined || t.value(cell) !== 0;
+}
+
+/** A drag of a shape with one flag (a line's, a ray's, a circle's, a
+ * curve's `draggable`, ADR 0070): nothing while the flag is false. */
+function draggable(resolver: Resolver): Resolver {
+    return (t, c, args) =>
+        allows(t, c, "draggable") ? resolver(t, c, args) : { kind: "none" };
 }
 
 /** A shape's drag, gated as the current core's move actions gate it: one
@@ -289,15 +296,13 @@ const DIVISION: Record<string, Resolver> = {
     }),
 };
 
-/** Whether math input `c` is bound to a number: its expression a
- * constant, and what is typed is requested on its value as a number. The
- * core API asks it too. */
+/** Whether math input `c` is bound to a number: its expression holds a
+ * number, and what is typed is requested on its value as a number. One
+ * bound to a math that is constant, a formula with nothing to change it,
+ * is not: its expression holds a math, and its edit is typed as any math
+ * input's (#3627). The core API asks it too. */
 export function boundToNumber(t: CellsTable, c: number): boolean {
-    const expr = cellOf(t, c, "expr");
-    return (
-        t.core.cell_holds(expr) !== "math" ||
-        t.core.cell_class(expr) === "constant"
-    );
+    return t.core.cell_holds(cellOf(t, c, "expr")) !== "math";
 }
 
 /**
@@ -464,8 +469,9 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     },
     // The center; the inverse carries the through points along.
     circle: {
-        moveCircle: (t, c, { center }) =>
+        moveCircle: draggable((t, c, { center }) =>
             movePoints([[[cellOf(t, c, "cx"), cellOf(t, c, "cy")], center]]),
+        ),
     },
     polygon: {
         movePolygon: polygonDrag((t, c, { pointCoords }) =>
@@ -483,13 +489,14 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // A ray's and a vector's drag asks for both points, the one not dragged
     // where it is, as the current core's moveRay and moveVector keep it.
     ray: {
-        moveRay: (t, c, { endpointcoords, throughcoords }) =>
+        moveRay: draggable((t, c, { endpointcoords, throughcoords }) =>
             moveBoth(
                 t,
                 c,
                 ["endpointX", "endpointY", endpointcoords],
                 ["throughX", "throughY", throughcoords],
             ),
+        ),
     },
     // What a drag may move (ADR 0070): both ends need `draggable`, one
     // its own flag, as the current core's moveVector.
@@ -730,14 +737,15 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // A curve's through point dragged (ADR 0049), as the current core's
     // moveThroughPoint; an equilibrium curve switches its flag too.
     // Its Bézier controls dragged and their directions changed (ADR 0091).
+    // Neither while its `draggable` is false (ADR 0070).
     curve: {
-        moveThroughPoint,
-        moveControlVector,
+        moveThroughPoint: draggable(moveThroughPoint),
+        moveControlVector: draggable(moveControlVector),
         changeVectorControlDirection,
     },
     equilibriumCurve: {
-        moveThroughPoint,
-        moveControlVector,
+        moveThroughPoint: draggable(moveThroughPoint),
+        moveControlVector: draggable(moveControlVector),
         changeVectorControlDirection,
         switchCurve: switchFlag("stable"),
     },

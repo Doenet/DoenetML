@@ -512,11 +512,24 @@ impl Document {
         {
             return true;
         }
+        // A copy's input is its referent's again (ADR 0056): the answer
+        // it copies decides.
         self.components.dast_node[input.index()] == crate::dast::NodeId::NONE
-            && self.parent(input).is_some_and(|a| {
-                self.loaded
-                    .list_answers
-                    .contains(&self.components.dast_node[a.index()])
+            && self.parent(input).is_some_and(|mut a| {
+                for _ in 0..16 {
+                    if self
+                        .loaded
+                        .list_answers
+                        .contains(&self.components.dast_node[a.index()])
+                    {
+                        return true;
+                    }
+                    match self.components.referent[a.index()] {
+                        r if r != CompIdx::NONE && r != a => a = r,
+                        _ => return false,
+                    }
+                }
+                false
             })
     }
 

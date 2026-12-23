@@ -1390,6 +1390,7 @@ impl<'a> Outlining<'a> {
                 None => self.scientific_answer,
             },
             ref_functions: self.ref_functions(el),
+            input_latex: None,
         };
         MathRead {
             opts: (!opts.is_default()).then_some(opts),

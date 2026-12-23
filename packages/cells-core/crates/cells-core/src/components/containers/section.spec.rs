@@ -593,4 +593,15 @@ spec! {
         doenet r#"<booleanInput name="b"><label>b</label></booleanInput><section aggregateScores="$b"/>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // Whether its heading bar shows credit: its own, else the nearest
+    // section's around it; what its check-work button says; an aside's
+    // own number.
+    case "a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber" {
+        doenet r#"<section name="s" completedColorRequiresCredit><problem name="p" isDistractor/><aside name="a"/><proof name="pr"/></section>
+                  <section name="t"><cascade name="c"/></section><div name="d" submitLabel="Go"/><introduction name="i"/>
+                  <text name="x">$s.completedColorRequiresCredit $p.completedColorRequiresCredit $a.completedColorRequiresCredit $pr.completedColorRequiresCredit $t.completedColorRequiresCredit $c.completedColorRequiresCredit|$d.submitLabel|$i.submitLabel|$a.submitLabel|$a.ownNumber</text>"#;
+        expect { "x.value" = "true true true true false false|Go|Check Work|Check Work|2" }
+        diagnostics []
+    }
 }

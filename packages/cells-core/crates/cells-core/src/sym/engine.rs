@@ -259,6 +259,7 @@ impl Engine {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
         }
+        let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
@@ -1012,15 +1013,21 @@ impl Engine {
     /// two, and the variance (a `population`'s, else a sample's) or its
     /// square root. The blank expression for none, or for `mod` of any
     /// other number. A sum, a product or a mean of entries that are all
-    /// numbers is that number (ADR 0095).
+    /// numbers is that number (ADR 0095), and so are the other reductions
+    /// of numbers; a sum of none is 0.
     pub fn reduce_entries(&mut self, h: Handle, op: Reduction, population: bool) -> Handle {
         let xs: Vec<Expr> = match Self::list_items(&self.exprs[h.index()]) {
             Some(xs) => xs.to_vec(),
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
+        // A sum of none is 0; another reduction of none the blank.
         if n == 0 {
-            return self.push(Expr::Blank);
+            return if op == Reduction::Sum {
+                self.num(0.0)
+            } else {
+                self.push(Expr::Blank)
+            };
         }
         // A sum, a product or a mean of numbers is a number (ADR 0095),
         // as the current core computes one over numbers.
@@ -1029,6 +1036,53 @@ impl Engine {
             Expr::Neg(x) => matches!(**x, Expr::Num(_)),
             _ => false,
         };
+        // So is a min, a max, a median, a variance or a standard deviation
+        // of numbers: the expression is `max(…)` only where an item has no
+        // numerical value (#4176).
+        if xs.iter().all(is_number)
+            && matches!(
+                op,
+                Reduction::Min
+                    | Reduction::Max
+                    | Reduction::Median
+                    | Reduction::Variance
+                    | Reduction::StandardDeviation
+            )
+        {
+            let mut vs: Vec<f64> = xs
+                .iter()
+                .map(|x| {
+                    let h = self.push(x.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            let m = n as f64;
+            let v = match op {
+                Reduction::Min => vs.iter().copied().fold(f64::INFINITY, f64::min),
+                Reduction::Max => vs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                Reduction::Median => {
+                    vs.sort_by(f64::total_cmp);
+                    if n % 2 == 1 {
+                        vs[n / 2]
+                    } else {
+                        (vs[n / 2 - 1] + vs[n / 2]) / 2.0
+                    }
+                }
+                _ => {
+                    let mean = vs.iter().sum::<f64>() / m;
+                    let ss: f64 = vs.iter().map(|v| (v - mean) * (v - mean)).sum();
+                    let var = ss / if population { m } else { m - 1.0 };
+                    if op == Reduction::StandardDeviation {
+                        var.sqrt()
+                    } else {
+                        var
+                    }
+                }
+            };
+            if !v.is_nan() {
+                return self.num(v);
+            }
+        }
         let numeric = matches!(op, Reduction::Sum | Reduction::Product | Reduction::Mean)
             && xs.iter().all(is_number);
         // A min or a max of entries that each have a numerical value is
@@ -1985,7 +2039,9 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
         Tree::Sym(s) => Expr::sym(s),
         // Checked to parse when it was written (`parse_tree`).
         Tree::Written(text) => parser
-            .convert(&super::workarounds::regroup_powers(text))
+            .convert(&super::workarounds::regroup_powers(
+                &super::parse_opts::as_read(text),
+            ))
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();

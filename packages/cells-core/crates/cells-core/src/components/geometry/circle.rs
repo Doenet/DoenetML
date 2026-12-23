@@ -34,6 +34,9 @@ component! {
         centerX: by_planner,
         centerY: by_planner,
         numThroughPoints: by_planner,
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it.
+        draggable: by_planner { rendered, boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
         // Its label as text (INHERITANCE-1.9): planned after its planner
@@ -76,7 +79,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, draggable }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).
@@ -85,6 +88,7 @@ component! {
         center: Point,
         radius: Scalar,
         through: Points(3),
+        draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -264,6 +268,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         centerX: center_x,
         centerY: center_y,
         numThroughPoints: Wire::constant(n as f64),
+        draggable: Wire::scalar(
+            ctx.draggable(attrs.draggable)?,
+            GivenId::Attr(attr::draggable, 0),
+        ),
     });
     wiring.set_list(through_points);
     Ok(wiring)

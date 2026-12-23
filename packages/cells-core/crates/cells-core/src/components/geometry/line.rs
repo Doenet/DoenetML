@@ -46,6 +46,10 @@ component! {
         maskLabel: echo("false"),
         // Its points' coordinates: two, as a line's are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it. Last, set by name
+        // after the table's start is planned by position.
+        draggable: by_planner { rendered, boolean },
     }
     list {
         names: [points, endpoints],
@@ -73,6 +77,7 @@ component! {
         perpendicularTo: Point,
         equation: Math,
         variables: Text,
+        draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -144,7 +149,11 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
 /// Plans a line from its equation, or its `through` points and a
 /// `slope`, `parallelTo` or `perpendicularTo`.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    plan_as(ctx, ComponentType::Line, [])
+    let draggable = Attrs::of(ctx.record()).draggable;
+    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
+    let mut wiring = plan_as(ctx, ComponentType::Line, [])?;
+    wiring.set_prop(Props::PORTS.draggable, draggable);
+    Ok(wiring)
 }
 
 /// Plans an element of `component_type`, whose table starts as a line's
@@ -269,6 +278,7 @@ pub(super) fn plan_as(
                 applyStyleToLabel: Wire::absent(),
                 maskLabel: Wire::absent(),
                 numDimensions: Wire::absent(),
+                draggable: Wire::absent(),
             }
             .into_iter()
             .enumerate()
@@ -367,6 +377,7 @@ pub(super) fn plan_as(
             applyStyleToLabel: Wire::absent(),
             maskLabel: Wire::absent(),
             numDimensions: Wire::absent(),
+            draggable: Wire::absent(),
         }
         .into_iter()
         .enumerate()

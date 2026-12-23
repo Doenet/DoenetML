@@ -1003,6 +1003,87 @@ fn the_references_a_repeat_in_consider_as_responses_makes_are_responses() {
     assert_eq!(doc.rendered_text(p), "2 2 2 2");
 }
 
+/// A copy of an answer that writes an award of its own is an answer of
+/// its own: the source's input, cloned, beside its own award (ADR 0056).
+#[test]
+fn an_answer_copy_with_an_award_of_its_own_grades_its_cloned_input() {
+    let mut doc = load(
+        r#"<answer name="s"><textInput name="ti"/><award>hi</award></answer><answer name="a" copy="$s"><award>yo</award></answer><p name="p">$s.creditAchieved $a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let kinds: Vec<_> = inputs(&doc, "a")
+        .iter()
+        .map(|&c| doc.component_type(c).tag())
+        .collect();
+    assert_eq!(kinds, ["textInput"]);
+    let input = inputs(&doc, "a")[0];
+    let id = doc.typed_text("yo");
+    doc.act(input, "updateImmediateValue", &[id]);
+    doc.act(input, "updateValue", &[]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "0 1");
+}
+
+/// A copy of a list answer makes a list input too (ANSWERS-1.8).
+#[test]
+fn a_copy_of_a_list_answer_takes_a_list() {
+    let mut doc =
+        load(r#"<answer name="a">1, 2</answer><answer name="b" copy="$a"/><p name="p">$b.creditAchieved</p>"#)
+            .unwrap();
+    let input = inputs(&doc, "b")[0];
+    let h = doc.parse_math_for(input, "1, 2").unwrap();
+    doc.act(input, "updateImmediateValue", &[h]);
+    doc.act(input, "updateValue", &[]);
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1");
+}
+
+/// A `<conditionalContent>` named by, or written in, a
+/// `<considerAsResponses>`, its cases one math each, is a math response of
+/// the case shown; cases of several types are an error at the conditional
+/// (`doenet-e0082`, CHOICES-1.5), not at the answer (#3680).
+#[test]
+fn a_conditional_in_consider_as_responses_is_a_response_of_the_case_shown() {
+    for src in [
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name="a"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p name="p"><text extend="$a.currentResponse"/></p>"#,
+        r#"<booleanInput name="b"/><answer name="a"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer><p name="p"><text extend="$a.currentResponse"/></p>"#,
+    ] {
+        let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "y", "{src}");
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+        assert_eq!(doc.rendered_text(p), "x", "{src}");
+    }
+    let doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/><answer name="a"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><text>y</text></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["doenet-e0082"]);
+}
+
 /// A reference to an answer in a copy of a section, a clone with no node
 /// of its own, is typed as the answer it was copied from: the compile
 /// followed no node there, and failed (#3705).

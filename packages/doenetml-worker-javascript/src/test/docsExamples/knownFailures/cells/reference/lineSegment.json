@@ -1,6 +1,1 @@
-{
-    "reference/lineSegment.mdx#8f90cf92e5": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'showCoordsWhenDragging' is not supported on <lineSegment> in this core: nothing reads it, so the tag is made without it"
-    }
-}
+{}
