@@ -330,4 +330,13 @@ spec! {
         act("ul", "updateValue")
         expect { "t.value" = 10 }
     }
+
+    // A target the DoenetML never shows, a conditionalContent whose
+    // conditions are all written false, can never act: an error at load
+    // (#4120, ACTIONS-1.6); one a value decides is no error.
+    case "a target never shown as written is an error at load" {
+        doenet r#"<conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/>
+                  <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
+        diagnostics["cells-action-never-acts"]
+    }
 }

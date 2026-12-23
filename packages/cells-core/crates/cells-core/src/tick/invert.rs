@@ -878,6 +878,16 @@ impl RequestEngine<'_> {
                         }
                     }
                 }
+                // A simplified math's expression (`SymKind::Normalize`):
+                // the value written, to the state it simplifies.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::Normalize { .. }) =>
+                {
+                    let inputs = self.program.operands_at(start, 1);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    produced.write(inputs[0], d);
+                    true
+                }
                 // math-operators group
                 // A `<substitute>`'s value: the replacement made the match
                 // again, written to its math, as the current core's

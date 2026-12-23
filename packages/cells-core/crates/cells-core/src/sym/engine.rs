@@ -2222,6 +2222,21 @@ fn rows_of(e: &Expr) -> Option<Vec<Expr>> {
     }
 }
 
+/// The entries of `e` read as a vector, as the current core's `vector`
+/// reads a math (`mathVectorMatrixStateVariables`): a list's, tuple's or
+/// vector's, a one-row or one-column matrix's, a vector transposed's
+/// (`(a, b)^T`, `(a, b)'`); anything else its one entry.
+pub(crate) fn vector_entries(e: &Expr) -> Vec<Expr> {
+    match grid_of(e) {
+        Grid::Matrix(m) if m.rows() == 1 || m.cols() == 1 => m.entries().to_vec(),
+        Grid::Column(xs) | Grid::Row(xs) => xs.to_vec(),
+        _ => match e {
+            Expr::Seq(me::expr::SeqKind::List, xs) => xs.clone(),
+            _ => vec![e.clone()],
+        },
+    }
+}
+
 /// A value as a matrix input reads it ([`Engine::matrix_size`]).
 enum Grid<'e> {
     Matrix(&'e me::Mat),

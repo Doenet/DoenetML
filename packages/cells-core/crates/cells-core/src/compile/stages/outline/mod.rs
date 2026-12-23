@@ -1295,6 +1295,20 @@ impl<'a> Outlining<'a> {
         for k in kids {
             if let Child::Elem(x) = *k {
                 self.outlined_mut(t).elems[x.index()].value = true;
+                // A group of one stands for it (LISTS-2.4): that one is
+                // read as a value too (#3668).
+                let el = &self.outlined(t).elems[x.index()];
+                if el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain) {
+                    let elems: Vec<Child> = el
+                        .children
+                        .iter()
+                        .filter(|c| !matches!(c, Child::Text(_)))
+                        .cloned()
+                        .collect();
+                    if let [Child::Elem(_)] = elems[..] {
+                        self.mark_values(t, &elems);
+                    }
+                }
             }
         }
     }

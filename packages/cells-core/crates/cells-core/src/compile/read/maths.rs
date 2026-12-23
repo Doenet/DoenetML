@@ -264,6 +264,9 @@ impl SourceReader<'_> {
                 }
                 _ => p,
             };
+            // A group of one reference stands for what it names
+            // (LISTS-2.4): `<group name="g">$s</group>`, `$g` (#3668).
+            let p = self.group_of_one_ref(ar, t, p).unwrap_or(p);
             // A repeat whose iterations each hold several is, in math, the
             // list of their products (ADR 0136).
             let products = self.read_products(ar, t, p);
@@ -1067,6 +1070,41 @@ impl SourceReader<'_> {
 impl SourceReader<'_> {
     /// Whether reference `p`, planned from template `t`, names a `<list>`
     /// written with nothing in it: no children, no `extend`.
+    /// What the group reference `p`, planned from `t`, names stands for
+    /// when it holds one reference and nothing else: that reference,
+    /// planned where it is written. Within one template only.
+    pub(in crate::compile) fn group_of_one_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.hops != 0 {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        if plan.steps.len() != 1 {
+            return None;
+        }
+        let el = &self.outlined(t).elems[x.index()];
+        if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+            return None;
+        }
+        let mut kids = el.children.iter().filter(|c| match c {
+            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let node = self.outlined(t).ref_children[id.index()].node;
+        let q = self.plan_ref(ar, t, x, node).ok()?;
+        (ar.refs[q.index()].hops == 0).then_some(q)
+    }
+
     /// Reference `p`, planned from `t`, naming a repeat bare whose
     /// iterations each hold several components, made to read its
     /// `products` (ADR 0136).

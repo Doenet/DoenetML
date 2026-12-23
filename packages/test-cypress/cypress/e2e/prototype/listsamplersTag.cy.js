@@ -3,7 +3,6 @@
  * The values are read from the page, as in the original.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
-import { knownFailure } from "./prototype";
 
 describe(
     "Prototype Sequence and sampler rendering",
@@ -68,28 +67,23 @@ describe(
             cy.get("#pl").should("have.text", "Letters: a, b.");
         });
 
-        knownFailure(
-            "#2934",
-            "the error for too many values to select has the cells core's wording (CORE-REQUESTS row 98)",
-            "a selection that cannot be made shows its error",
-            () => {
-                let doenetML = `
+        it("a selection that cannot be made shows its error", () => {
+            let doenetML = `
     <text name="a">a</text>
     <section><p name="p">Selected: <selectFromSequence from="1" to="3" numToSelect="5" />.</p></section>
     `;
 
-                cy.window().then(async (win) => {
-                    win.postMessage({ usePrototype: true, doenetML }, "*");
-                });
+            cy.window().then(async (win) => {
+                win.postMessage({ usePrototype: true, doenetML }, "*");
+            });
 
-                cy.get("#a").should("have.text", "a"); //wait for page to load
+            cy.get("#a").should("have.text", "a"); //wait for page to load
 
-                // the error is shown after the select, which shows nothing
-                cy.get("#p").should(
-                    "contain.text",
-                    "Selected: Error: Cannot select 5 values from a sequence of length 3.",
-                );
-            },
-        );
+            // the error is shown after the select, which shows nothing
+            cy.get("#p").should(
+                "contain.text",
+                "Selected: Error: Cannot select 5 values from a sequence of length 3.",
+            );
+        });
     },
 );
