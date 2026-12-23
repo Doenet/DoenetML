@@ -119,19 +119,14 @@ steps:
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
+        ref: "#4176"
+        reason: "a sequence of run-time length among a for's pieces is one iteration holding the sequence as a tuple, not an iteration per entry"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"0 $s $s10\"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop"
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop"
             - "after step 3 (typeMath): shows"
-            - "after step 3 (typeMath): unexpected error cells-no-default-prop"
             - "after step 4 (reload): shows"
-            - "after step 4 (reload): unexpected error cells-no-default-prop"
 ```
 
 ```yaml case
