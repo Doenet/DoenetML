@@ -124,7 +124,6 @@ tagSpecific/dragWholeObjectWritesDisagree.test.ts
 tagSpecific/dragWritesOneValueTwice.test.ts
 tagSpecific/editKeepsDimension.test.ts
 tagSpecific/endpoint.test.ts
-tagSpecific/evaluate.test.ts
 tagSpecific/expressionAttributes.test.ts
 tagSpecific/fixedFalseDrags.test.ts
 tagSpecific/fractioninput.test.ts
