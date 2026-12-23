@@ -897,6 +897,7 @@ impl ComponentType {
             IsBlank => &[("value", Is(Boolean))],
             IsNumber => &[("operand", Is(Math)), ("value", Is(Boolean))],
             IsBetween => &[
+                ("limits", Is(Text)),
                 ("operand", Is(Number)),
                 ("strict", Is(Boolean)),
                 ("value", Is(Boolean)),
