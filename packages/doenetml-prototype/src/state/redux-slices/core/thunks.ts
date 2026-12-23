@@ -10,6 +10,7 @@ import type {
 import type { LocaleData } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
+import { shareCompiledWasm } from "../../../cells-wasm";
 import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
 import { isStaleLoad, sendDiagnostics } from "../../instance";
@@ -113,6 +114,8 @@ export function leaveErrorState(
 export function createWrappedCoreWorker(): {
     worker: CoreWorker;
     terminate: () => void;
+    /** A worker of the document's own, not one shared with others. */
+    dedicated: boolean;
 } {
     const url = doenetGlobalConfig.doenetCellsWorkerUrl;
     if (!url) {
@@ -127,6 +130,7 @@ export function createWrappedCoreWorker(): {
     return {
         worker: Comlink.wrap<DoenetCoreWorker>(worker),
         terminate: () => worker.terminate(),
+        dedicated: true,
     };
 }
 
@@ -142,9 +146,18 @@ export const coreThunks = {
                 // There's already a worker loaded
                 return;
             }
-            const { worker, terminate } = createWrappedCoreWorker();
+            const { worker, terminate, dedicated } = createWrappedCoreWorker();
             instance.worker = worker;
             instance.terminate = terminate;
+            // A worker of the document's own takes the wasm the page compiled
+            // once for all its documents (about 9 MB a worker saved), before
+            // its core starts; on any failure it fetches its own.
+            if (dedicated) {
+                await shareCompiledWasm(
+                    worker,
+                    doenetGlobalConfig.doenetCellsWasmUrl,
+                );
+            }
         },
     ),
     /**
