@@ -568,7 +568,7 @@ impl Outlining<'_> {
             self.outlined_mut(t).elems[e.index()].extend = Some(p);
             let was = std::mem::replace(&mut self.no_branch_names, true);
             let own = self.outlined(t).elems[e.index()].node;
-            let was_own = std::mem::replace(&mut self.choice_own, Some(own));
+            let was_own = self.choice_own.replace(own);
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
             self.choice_own = was_own;
