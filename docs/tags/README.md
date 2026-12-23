@@ -528,6 +528,10 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a statistics table's drawn cells`: the text of each cell of the table a
   `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
   nothing for and `renders` describes only for what a graph draws.
+- `the whitespace between a container's children`: a space written between two children of a
+  container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
+  string between them; `shows` reads whitespace alike, space or none, and no `renders` field
+  describes such a container.
 
 ### The check
 

@@ -319,6 +319,8 @@ doenetML: |
     <video name="v2" youtube="tJ4ypc5L6uU"><shortDescription></shortDescription></video>
     <video name="v3" youtube="tJ4ypc5L6uU"><shortDescription>   </shortDescription></video>
     <video name="v4" youtube="tJ4ypc5L6uU"><shortDescription>A talk</shortDescription></video>
+    <image name="i5"/>
+    <video name="v5"/>
 expect:
     accessibility:
         - { level: 1, marks: "<graph", code: doenet-a0001 }
@@ -327,6 +329,8 @@ expect:
         - { level: 1, marks: "<image", code: doenet-a0001 }
         - { level: 1, marks: "<image", code: doenet-a0001 }
         - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<video", code: doenet-a0002 }
         - { level: 1, marks: "<video", code: doenet-a0002 }
         - { level: 1, marks: "<video", code: doenet-a0002 }
         - { level: 1, marks: "<video", code: doenet-a0002 }
@@ -405,9 +409,7 @@ expect:
 
 ```yaml case
 name: a label that is a reference whose value is blank at load is none
-doenetML: |
-    <textInput name="ti1"><label>$ti1</label></textInput>
-    <textInput name="ti2" prefill="my label"><label>$ti2</label></textInput>
+doenetML: <textInput name="ti1"><label>$ti1</label></textInput>
 expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
@@ -417,6 +419,13 @@ expectedFailures:
         reason: "a label holding a reference counts, whatever its value"
         fails:
             - 'after the load: no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: a label that is a reference whose value isn't blank at load names the input
+doenetML: <textInput name="ti2" prefill="my label"><label>$ti2</label></textInput>
+expect:
+    accessibility: []
 ```
 
 ```yaml case
