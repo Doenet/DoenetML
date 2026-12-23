@@ -4,6 +4,7 @@ import {
     randomDrawOnly,
     anonWrapperOnly,
     footnoteAriaOnly,
+    maskedDiffs,
 } from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
@@ -139,5 +140,23 @@ test("a footnote button's aria-expanded alone is accepted; other aria isn't", ()
             ]),
         ),
         false,
+    );
+});
+
+test("a span that only holds an error box is masked with the box; other spans aren't", () => {
+    const box = (c) => [
+        line("new", "span", c),
+        line("new", "div", c),
+        line("new", 'div ": invalid attribute"', c),
+        line("new", 'b "Error"', c),
+        line("new", "br", c),
+        line("new", 'em "Found on line 1."', c),
+    ];
+    assert.deepEqual(maskedDiffs(doc(box("sideBySide"))).dom, []);
+    assert.equal(
+        maskedDiffs(
+            doc([line("new", "span", "sideBySide"), line("new", 'p "x"', "p")]),
+        ).dom.length,
+        2,
     );
 });
