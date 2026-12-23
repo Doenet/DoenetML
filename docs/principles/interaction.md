@@ -413,18 +413,6 @@ steps:
           shows: "[4] [5] 5"
           references:
               - { ref: $b, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3602"
-        reason: "a prefill naming another input is unsupported: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $b is"
-            - "after step 1 (typeMath): $b.valueChanged is"
-            - "after step 2 (typeMath): Error"
 ```
 
 ```yaml case
@@ -582,13 +570,10 @@ expectedFailures:
             - "after step 2 (typeMath): $b is"
     cells:
         ref: "#3602"
-        reason: "a prefill naming another input is unsupported: errors, and no inputs"
+        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue; the prototype team's, #4042 comment 8002726692); the core ends it"
         fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"c\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): Error"
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $b is"
 ```
 
 ```yaml case
@@ -2919,7 +2904,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: points in a repeat that read each other, dragged, write the values they read
+name: points in a repeat that read each other, either one dragged, write the values they read
 doenetML: |
     <graph><repeatForSequence from="1" to="3" valueName="n" name="repeat"><point name="P1">($q $n^2, $P2.x)</point><point name="P2">($r $n, $P1.x)</point></repeatForSequence></graph>
     <p><math name="q">1</math> <math name="r">1</math></p>
@@ -2934,6 +2919,16 @@ steps:
               - { ref: "$repeat[2].P1", value: "(8, 6)" }
               - { ref: "$repeat[3].P1", value: "(18, 9)" }
               - { ref: "$repeat[1].P2", value: "(3, 2)" }
+    - do: drag
+      name: repeat[1].P2
+      to: [5, 7]
+      expect:
+          shows: "[graph] 7 5"
+          references:
+              - { ref: "$repeat[1].P2", value: "(5, 7)" }
+              - { ref: "$repeat[1].P1", value: "(7, 5)" }
+              - { ref: "$repeat[2].P1", value: "(28, 10)" }
+              - { ref: "$repeat[3].P2", value: "(15, 63)" }
 ```
 
 ```yaml case

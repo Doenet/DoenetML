@@ -2852,6 +2852,9 @@ impl<'a> Planning<'a> {
             .collect();
         for &n in d.attr_children(a) {
             match d.kind(n) {
+                // One a `<list>` in the when holds alone: the list is its
+                // response (#3668).
+                NodeKind::Macro if self.rd.response_as_list(n) => {}
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, form.e, n)?;
                     let named = self.rd.input_named(&self.ar, t, p);
@@ -3077,6 +3080,10 @@ impl<'a> Planning<'a> {
     /// point's the tuple of its coordinates), the submitted copy one of
     /// the same, and the copy's value.
     fn plan_value_response(&mut self, t: TemplateId, r: ElemId, p: RefId) -> Result<()> {
+        if let Some(items) = self.rd.entry_response(t, r) {
+            self.plan_entry_response(t, r, items);
+            return Ok(());
+        }
         let at = response::Props::PORTS;
         let props = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
@@ -3113,6 +3120,44 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[r.index()].props = props.into_vec();
         Ok(())
+    }
+
+    /// Response `r` for a list of texts marked isResponse, written as the
+    /// references `items` (#3668): its entries, live and as submitted (the
+    /// missing text until a submit), one cell each, and its `response` and
+    /// `submitted` the entries joined by commas, as the texts of several
+    /// choices are.
+    fn plan_entry_response(&mut self, t: TemplateId, r: ElemId, items: &[RefId]) {
+        let n = items.len();
+        let mut w = ElemWiring::with_list(Role::Response.ty(), n);
+        w.set_sequence(
+            "responseEntries",
+            items.iter().map(|&q| Source::reference(q).into()).collect(),
+        );
+        w.set_sequence(
+            "submittedEntries",
+            (0..n)
+                .map(|_| Source::Leaf(Leaf::missing_text()).into())
+                .collect(),
+        );
+        let join = OpSpec::Sym(SymKind::JoinWith {
+            n: n as u8,
+            kinds: 0,
+            sep: crate::program::texts::Sep::Commas,
+        });
+        let live = w.sequence_ports("responseEntries");
+        let submitted = w.sequence_ports("submittedEntries");
+        let at = response::Props::PORTS;
+        w.set_public_sources(response::Props {
+            response: Source::computed(join, live),
+            submitted: Source::computed(join, submitted),
+            value: Source::own(at.submitted),
+            creditAchieved: Source::absent(),
+        });
+        let (props, list) = w.finish();
+        let plan = &mut self.tables[t.index()].plans[r.index()];
+        plan.props = props;
+        plan.list = list;
     }
 
     /// Response `r` for the input plan `p` names: its live expression (or
