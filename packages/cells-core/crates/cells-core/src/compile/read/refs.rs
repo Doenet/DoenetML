@@ -727,10 +727,134 @@ impl<'a> SourceReader<'a> {
                 }
                 self.check_grid_address(ar, t, r, m);
                 self.check_coord_index(ar, t, r, m);
+                self.spatial_coord(ar, t, r, m);
                 Ok(r)
             }
             other => other,
         }
+    }
+
+    /// A point's third coordinate in a shape in space (`$pg.vertices[2][3]`,
+    /// `$l.points[$k].z`, ADR 0137): entry `k` of the shape's `zs`, the
+    /// tuple of its points' third coordinates, where the DoenetML writes
+    /// the shape with a point of three.
+    /// A point of such a shape read whole is refused, an error at the
+    /// reference: its points are two cells (ADR 0137).
+    fn spatial_coord(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) {
+        let plan = &ar.refs[r.index()];
+        let Some(rp) = plan.prop else {
+            return;
+        };
+        let Some(zs) = rp.of.prop_index("zs") else {
+            return;
+        };
+        let pair = |sel: PropSel| {
+            let parts = sel.parts();
+            rp.of
+                .table_point_positions()
+                .iter()
+                .position(|pair| parts.len() == 2 && pair[..] == parts[..])
+        };
+        // A point, or the points, read whole.
+        let whole = match (rp.sel, &plan.entries[..]) {
+            (PropSel::At(PropAt::Item(_) | PropAt::List) | PropSel::TableList, []) => true,
+            (PropSel::At(PropAt::List), [e]) => e.width == 2,
+            (sel @ PropSel::Parts { list: false, .. }, []) => pair(sel).is_some(),
+            _ => false,
+        };
+        let third = match plan.entries.split_last() {
+            Some((last, _)) => last.width == 1 && last.index.constant_value() == Some(3),
+            None => false,
+        };
+        if !whole && !third {
+            return;
+        }
+        // The shape, through elements alone.
+        let mut target = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => target = Some(*e),
+                _ => return,
+            }
+        }
+        let Some(e) = target else {
+            return;
+        };
+        if !self.written_spatial(self.template_up(t, plan.hops), e) {
+            return;
+        }
+        if whole {
+            ar.error_at(
+                m,
+                &Error::Unsupported(format!(
+                    "'${}' reads a point of a shape in three dimensions whole: read its coordinates by index",
+                    self.dast.macro_written(m)
+                )),
+            );
+            return;
+        }
+        let plan = &ar.refs[r.index()];
+        let rest = &plan.entries[..plan.entries.len() - 1];
+        let k = match (rp.sel, rest) {
+            (PropSel::At(PropAt::Item(k)), []) => IndexPlan::constant(k as i64),
+            (PropSel::At(PropAt::List), [e]) if e.width == 2 => e.index.clone(),
+            (sel @ PropSel::Parts { list: false, .. }, []) => match pair(sel) {
+                Some(k) => IndexPlan::constant(k as i64 + 1),
+                None => return,
+            },
+            _ => return,
+        };
+        let plan = &mut ar.refs[r.index()];
+        plan.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(zs))));
+        plan.entries = vec![EntryIndex {
+            index: k,
+            width: EntryIndex::IN_HANDLE,
+        }];
+    }
+
+    /// Whether element `e` of template `t` writes a point of three
+    /// coordinates in an attribute that keeps them (ADR 0137).
+    fn written_spatial(&self, t: TemplateId, e: ElemId) -> bool {
+        let d = self.dast;
+        let el = self.elem(t, e);
+        // An element no source writes (a copy's clone) writes no point.
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        el.component_type.def().attributes.iter().any(|decl| {
+            matches!(
+                decl.kind,
+                crate::components::AttrKind::Points { spatial: true, .. }
+            ) && d.attr_peek(el.node, decl.name).is_some_and(|a| {
+                let Ok(mt) = self.math_text(d.attr_children(a)) else {
+                    return false;
+                };
+                let toks = &mt.toks;
+                let (mut i, mut depth, mut start) = (0, 0i32, 0);
+                while i < toks.len() {
+                    match toks[i] {
+                        Token::LParen => {
+                            if depth == 0 {
+                                start = i;
+                            }
+                            depth += 1;
+                        }
+                        Token::RParen => {
+                            depth -= 1;
+                            if depth == 0
+                                && expr::tuple_entries(&toks[start..=i])
+                                    .is_some_and(|entries| entries.len() == 3)
+                            {
+                                return true;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                false
+            })
+        })
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)

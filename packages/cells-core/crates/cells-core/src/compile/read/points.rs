@@ -19,6 +19,7 @@ impl<'a> SourceReader<'a> {
         node: NodeId,
         a: AttrId,
         planar: bool,
+        spatial: bool,
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
         let mut dropped = false;
@@ -75,6 +76,14 @@ impl<'a> SourceReader<'a> {
                         }
                         _ => &entries[..],
                     };
+                    // In space, a third coordinate is kept (ADR 0137).
+                    if spatial && entries.len() == 3 {
+                        let [x, y] = self.point_from_entries(ar, &entries[..2], src)?;
+                        let z = self.parse_tokens(ar, &entries[2], src)?;
+                        let z = self.plan_from_expr(ar, z);
+                        out.push(GivenPoint::Tuple3([x, y, z]));
+                        continue;
+                    }
                     out.push(GivenPoint::Tuple(
                         self.point_from_entries(ar, entries, src)?,
                     ));
@@ -141,6 +150,32 @@ impl<'a> SourceReader<'a> {
                         reason: format!("unexpected {other:?} in a point list"),
                     });
                 }
+            }
+        }
+        // In space, a point of two beside one of three is given a third
+        // coordinate of 0, with one warning at the attribute (ADR 0137,
+        // #4072).
+        if out.iter().any(|p| matches!(p, GivenPoint::Tuple3(_))) {
+            let mut padded = false;
+            for p in &mut out {
+                if let GivenPoint::Tuple(xy) = p {
+                    let [x, y] =
+                        std::mem::replace(xy, [Source::constant(0.0), Source::constant(0.0)]);
+                    *p = GivenPoint::Tuple3([x, y, Source::constant(0.0)]);
+                    padded = true;
+                }
+            }
+            if padded {
+                let _ = ar.warn_at_attribute(
+                    node,
+                    d.attr_name(a),
+                    "cells-padded-coordinate",
+                    &format!(
+                        "a point of `{}` has two coordinates beside one of three: its third is 0",
+                        d.attr_name(a)
+                    ),
+                    Default::default(),
+                );
             }
         }
         if dropped {
