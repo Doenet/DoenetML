@@ -621,16 +621,12 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
             );
     });
 
-    knownFailure(
-        "#2934",
-        "the cells core refuses an image's attribution attributes (CORE-REQUESTS row 5)",
-        "does not link author-supplied URLs with unsafe schemes",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("does not link author-supplied URLs with unsafe schemes", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <image name="image" source="./Doenet_Logo_Frontpage.png"
         imageName="A Squirrel" authorName="Jane Doe"
         originalUrl="javascript:alert('xss')"
@@ -639,33 +635,28 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
         <shortDescription>An image</shortDescription>
     </image>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#image").should("be.visible");
-            cy.get(
-                "#image-container [data-test='Description Summary']",
-            ).click();
-
-            // the unsafe source and license URLs are not turned into links
-            cy.get("#image-attribution a[href^='javascript:']").should(
-                "not.exist",
+                },
+                "*",
             );
-            cy.get("#image-attribution")
-                .contains("A Squirrel")
-                .should("not.have.attr", "href");
-            cy.get("#image-attribution")
-                .contains("Custom License")
-                .should("not.have.attr", "href");
+        });
 
-            // a safe URL alongside them still links normally
-            cy.get("#image-attribution")
-                .contains("a", "Jane Doe")
-                .should("have.attr", "href", "https://example.com/jane");
-        },
-    );
+        cy.get("#image").should("be.visible");
+        cy.get("#image-container [data-test='Description Summary']").click();
+
+        // the unsafe source and license URLs are not turned into links
+        cy.get("#image-attribution a[href^='javascript:']").should("not.exist");
+        cy.get("#image-attribution")
+            .contains("A Squirrel")
+            .should("not.have.attr", "href");
+        cy.get("#image-attribution")
+            .contains("Custom License")
+            .should("not.have.attr", "href");
+
+        // a safe URL alongside them still links normally
+        cy.get("#image-attribution")
+            .contains("a", "Jane Doe")
+            .should("have.attr", "href", "https://example.com/jane");
+    });
 
     it("doenet: source resolves against the default media URL", () => {
         cy.window().then(async (win) => {
@@ -811,7 +802,7 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2920",
-        "an image's source can't be written with a reference (CORE-REQUESTS row 24)",
+        "an image's width reads ＿ when written as $width1%, and an image refuses anchor (CORE-REQUESTS row 72)",
         "updates the graph image when a doenet: source changes",
         () => {
             cy.window().then(async (win) => {

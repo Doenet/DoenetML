@@ -3,7 +3,6 @@
  * Inputs drawn inside typeset math, found by the same classes and ids.
  */
 import { cesc } from "@doenet/utils";
-import { knownFailure } from "./prototype";
 
 /**
  * Inputs drawn inside typeset math.
@@ -313,40 +312,35 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2934",
-            "the expression doesn't show $mi.immediateValue as the reader types into the field embedded in it (CORE-REQUESTS row 39)",
-            "the expression follows what the reader types, keystroke by keystroke",
-            () => {
-                // `$mi.immediateValue` changes with every keystroke, and the expression
-                // shows it as it changes, as it would anywhere else on the page —
-                // with the field moving over by the width of what it writes, since the
-                // author put the reference before it.
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("the expression follows what the reader types, keystroke by keystroke", () => {
+            // `$mi.immediateValue` changes with every keystroke, and the expression
+            // shows it as it changes, as it would anywhere else on the page —
+            // with the field moving over by the width of what it writes, since the
+            // author put the reference before it.
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p><m name="m">$mi.immediateValue = <mathInput name="mi" /></m></p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(`${cesc("#m")} [id*='_mathSlot_']`).should("exist");
+            cy.get(`${cesc("#m")} [id*='_mathSlot_']`).should("exist");
 
-                cy.get(`${cesc("#mi")} textarea`).type("7", { force: true });
-                cy.get(`${cesc("#m")} mjx-container`).should(($container) => {
-                    expect($container[0].textContent).to.contain("7");
-                });
-                cy.get(`${cesc("#mi")} textarea`).type("7", { force: true });
-                cy.get(`${cesc("#m")} mjx-container`).should(($container) => {
-                    expect($container[0].textContent).to.contain("77");
-                });
-                cy.get(`${cesc("#mi")} textarea`).should("be.focused");
-            },
-        );
+            cy.get(`${cesc("#mi")} textarea`).type("7", { force: true });
+            cy.get(`${cesc("#m")} mjx-container`).should(($container) => {
+                expect($container[0].textContent).to.contain("7");
+            });
+            cy.get(`${cesc("#mi")} textarea`).type("7", { force: true });
+            cy.get(`${cesc("#m")} mjx-container`).should(($container) => {
+                expect($container[0].textContent).to.contain("77");
+            });
+            cy.get(`${cesc("#mi")} textarea`).should("be.focused");
+        });
 
         it("the expression shows a committed value the reader entered", () => {
             // `$mi` is the *committed* value, so the LaTeX that shows it does not

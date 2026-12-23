@@ -12,7 +12,7 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3348",
-        "markup inside an input's or button's label keeps no ids (sent to H)",
+        "a matrixInput's label draws its markup without the author's ids (sent to H)",
         "markup in the labels of inputs, buttons, and sliders",
         () => {
             cy.window().then(async (win) => {
@@ -87,33 +87,28 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#ans label[id$='-input-label'] del#d1").should("exist");
     });
 
-    knownFailure(
-        "#3348",
-        "markup inside an input's or button's label keeps no ids (sent to H)",
-        "a label with a description, and labels that only have a string",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a label with a description, and labels that only have a string", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
   <p><booleanInput name="bi"><label><delete name="d1">Label</delete></label><description><p name="descP">Details</p></description></booleanInput></p>
   <p><booleanInput name="named" labelIsName /></p>
   <p><booleanInput name="copy" extend="$bi" /></p>
   `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#bi-label del#d1").should("have.text", "Label");
-            // the description is still shown as the description, not the label
-            cy.get("#bi-label").should("have.text", "Label");
+        cy.get("#bi-label del#d1").should("have.text", "Label");
+        // the description is still shown as the description, not the label
+        cy.get("#bi-label").should("have.text", "Label");
 
-            cy.get("#named-label").should("have.text", "named");
-            cy.get("#copy-label").should("have.text", "Label");
-        },
-    );
+        cy.get("#named-label").should("have.text", "named");
+        cy.get("#copy-label").should("have.text", "Label");
+    });
 
     it("markup in the label of a math input in a graph", () => {
         cy.window().then(async (win) => {
@@ -157,8 +152,8 @@ describe("Prototype Label Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("label#l2 ins#i1").should("have.text", "Name");
     });
     knownFailure(
-        "#3348",
-        "markup inside an input's or button's label keeps no ids (sent to H)",
+        "#2934",
+        "a copy of a label ($ti.label) keeps its text but not its markup (sent to L)",
         "markup in more labels, and in a reference to a label",
         () => {
             cy.window().then(async (win) => {
