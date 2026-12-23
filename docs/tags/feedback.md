@@ -712,17 +712,6 @@ steps:
     - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] Moo2 0 0" } }
     - { do: choose, name: ci2, text: dog, expect: {} }
     - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] 0 0.1" } }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> among the choices is an error, and there is no choice input"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans1\"><choiceInput name=\"ci1\"><choice '
-            - 'unexpected error cells-unsupported at "<answer name=\"ans2\"><choiceInput name=\"ci2\"><choice '
-            - 'after step 1 (choose) (variant 1): Error: "ci1" does not resolve: notFound'
-            - "after the load (variant 2): shows"
-            - 'after step 1 (choose) (variant 2): Error: "ci1" does not resolve: notFound'
 ```
 
 ## References and copies

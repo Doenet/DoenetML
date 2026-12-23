@@ -741,6 +741,8 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "credit" | "creditAchieved" => &["displayDigitsForCreditAchieved"],
                 "styleDescriptionWithNoun" => &["filled", "numSides"],
                 "styleDescription" | "fillStyleDescription" => &["filled"],
+                // A choice input's choices' maths are each choice's math.
+                "choiceMaths" => &["math"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
                 // joined by row and by place (#2970).
                 p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[

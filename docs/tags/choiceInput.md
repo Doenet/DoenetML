@@ -261,13 +261,6 @@ steps:
       name: cb
       text: cat
       expect: { shows: "[cat] [cat] [cat] cat|cat|true false true" }
-expectedFailures:
-    cells:
-        ref: "#3692"
-        reason: "the extends draw no choices: they show nothing chosen, and nothing can be chosen in them"
-        fails:
-            - "after step 1 (choose): shows"
-            - 'after step 2 (choose): Error: no choice of "cb" shows "cat": it shows []'
 ```
 
 ```yaml case
@@ -426,20 +419,6 @@ steps:
       name: cx
       text: e
       expect: { shows: "[e] [e] e|«order»|«order»" }
-expectedFailures:
-    cells:
-        ref: "#3692"
-        reason: "the extend draws no choices: it shows nothing chosen, and nothing can be chosen in it"
-        fails:
-            - "after step 1 (choose) (variant 1): shows"
-            - "after step 2 (reload) (variant 1): shows"
-            - 'after step 3 (choose) (variant 1): Error: no choice of "cx" shows "e": it shows []'
-            - "after step 1 (choose) (variant 2): shows"
-            - "after step 2 (reload) (variant 2): shows"
-            - 'after step 3 (choose) (variant 2): Error: no choice of "cx" shows "e": it shows []'
-            - "after step 1 (choose) (variant 3): shows"
-            - "after step 2 (reload) (variant 3): shows"
-            - 'after step 3 (choose) (variant 3): Error: no choice of "cx" shows "e": it shows []'
 ```
 
 ```yaml case
@@ -465,17 +444,6 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«j» «j» «j» false false false true false true" }, { name: q, shows: "true" }] }
     - do: reload
       expect: { showsOf: [{ name: p, shows: "«j» «j» «j» false false false true false true" }, { name: q, shows: "true" }] }
-expectedFailures:
-    cells:
-        ref: "#3692"
-        reason: "an extend draws no choices: its selectedIndex stays blank, and nothing can be chosen in it"
-        fails:
-            - "after step 1 (choose) (variant 1): p shows"
-            - 'after step 2 (choose) (variant 1): Error: no choice of "cy" shows "mouse": it shows []'
-            - "after step 1 (choose) (variant 2): p shows"
-            - 'after step 2 (choose) (variant 2): Error: no choice of "cy" shows "mouse": it shows []'
-            - "after step 1 (choose) (variant 3): p shows"
-            - 'after step 2 (choose) (variant 3): Error: no choice of "cy" shows "mouse": it shows []'
 ```
 
 ```yaml case
@@ -1089,10 +1057,10 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
     cells:
         ref: "#3770"
-        reason: "the click chooses nothing, with no info"
+        reason: "the click's info stays among the diagnostics through the steps after it: the bridge keeps every tick's warnings (the bridge's side)"
         fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 3 (click): shows"
+            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case

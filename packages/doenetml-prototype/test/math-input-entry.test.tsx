@@ -75,6 +75,7 @@ async function open(source: string) {
         },
         dispatch: (a: any) => {
             if (a?.type === "test/dispatchAction") {
+                sent.push(a.payload?.actionName);
                 const response = bridge.dispatch(a.payload);
                 store.dispatch(
                     _dastReducerActions.processElementUpdates(
@@ -118,6 +119,11 @@ const writeAndEnter = (latex: string) =>
         { type: "keystroke", command: "Enter" },
     ]);
 
+/** The actions the field has sent the core, by name. */
+const sent: string[] = [];
+beforeEach(() => {
+    sent.length = 0;
+});
 const settle = () =>
     act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
@@ -146,4 +152,25 @@ test("after an entry the core takes, the next keystrokes edit it (a backspace is
     );
     await settle();
     expect(container.querySelector("#t")!.textContent!.trim()).toBe("y");
+});
+
+test("a blur that changes nothing sends no entry, as DoenetViewer's core ignores one (row 145)", async () => {
+    await open(
+        `<mathInput name="mi" prefill="x+1"/><button name="b">b</button><p name="t">$mi.text</p>`,
+    );
+    const textarea = container.querySelector("textarea")!;
+    // Focused and left without typing: nothing is entered.
+    await act(async () => textarea.focus());
+    await act(async () => textarea.blur());
+    await settle();
+    expect(sent).not.toContain("updateValue");
+    // After an entry, focusing and leaving again sends nothing more.
+    await act(async () => writeAndEnter("y"));
+    await settle();
+    const entries = sent.filter((name) => name === "updateValue").length;
+    expect(entries).toBe(1);
+    await act(async () => textarea.focus());
+    await act(async () => textarea.blur());
+    await settle();
+    expect(sent.filter((name) => name === "updateValue").length).toBe(entries);
 });
