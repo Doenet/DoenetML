@@ -458,6 +458,20 @@ impl Outlining<'_> {
                 items.push(entry(x).unwrap_or(x));
             }
         }
+        // A repeat or a collect written in it makes as many items as it
+        // makes when built (#4176): a list of components, read as its
+        // values where a value is read (ADR 0041 decision 5).
+        let collection = el.children.iter().any(|c| {
+            matches!(c, Child::Elem(k)
+                if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))
+        });
+        if collection
+            && items
+                .iter()
+                .all(|&i| i.type_decl() == crate::components::TypeDecl::ByElement)
+        {
+            return settle(None, &items);
+        }
         settle(written.as_deref(), &items)
     }
 
