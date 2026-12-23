@@ -3118,9 +3118,10 @@ impl<'a> Planning<'a> {
             // A comparison (`$mi > 2`): the boolean it is, 1 or 0, as the
             // current core reads a credit (VALUES, "credit takes a
             // boolean").
+            // So is one of logic (`$t and not $f`, #3759).
             Some(c)
                 if d.attr_children(c).iter().any(|&n| {
-                    d.kind(n) == NodeKind::Text && d.str(n).contains(['<', '>', '=', '≠', '≤', '≥'])
+                    d.kind(n) == NodeKind::Text && super::ctx::reads_as_condition(d.str(n))
                 }) =>
             {
                 let nodes = d.attr_children(c).to_vec();

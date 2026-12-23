@@ -6568,17 +6568,6 @@ steps:
     - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 1" } }
     - { do: choose, name: ci, text: "no", expect: {} }
     - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a boolean credit is a type-mix warning, and a boolean expression NaN"
-        fails:
-            - 'unexpected warning doenet-w0203 at "$t"'
-            - 'unexpected warning doenet-w0203 at "$f"'
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
-            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -6613,13 +6602,6 @@ steps:
     - { do: typeText, name: b, value: meow, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[dog] [answer] [answer] 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a boolean expression as a credit is NaN on an award and 0 on a choice"
-        fails:
-            - "after step 4 (submit): shows"
-            - "after step 11 (submit): shows"
 ```
 
 ### answer.awards-credited: the answer's credit is the largest credit of its awards that hold, or the sum of `numAwardsCredited` of them
