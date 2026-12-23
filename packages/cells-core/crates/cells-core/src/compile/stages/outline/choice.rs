@@ -18,10 +18,17 @@ impl Outlining<'_> {
             .choice_prop()
             .is_some();
         let tag = d.str(el).to_string();
-        if d.attr(el, "extend").is_some() || d.attr(el, "copySource").is_some() {
+        let extends = d.extend_attr_count(el) > 0 && self.choice_own.is_none();
+        if d.attr(el, "copySource").is_some() || (!reactive && extends) {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its interface names instead"
             )));
+        }
+        // An extend or a copy of a reactive choice is its referent's
+        // DoenetML outlined again, once names resolve (#3767).
+        if extends {
+            self.choice_extends.push((t, e));
+            return Ok(());
         }
         // (condition attribute, body nodes, weight) per branch, and its key.
         let mut branches: Vec<(Option<AttrId>, Vec<NodeId>, f64)> = Vec::new();
@@ -53,11 +60,20 @@ impl Outlining<'_> {
             branches.push((d.attr(el, "rendered"), d.children(el).to_vec(), 1.0));
             branch_keys.push("body".into());
             keeps_blank.push(self.blank_receiver);
-        } else if reactive
-            && d.attr(el, "condition").is_some()
-            && !d.children(el).iter().any(|&n| is_branch(n))
-        {
-            branches.push((d.attr(el, "condition"), d.children(el).to_vec(), 1.0));
+        } else if reactive && !d.children(el).iter().any(|&n| is_branch(n)) {
+            // Its own condition and content, the one branch; with no
+            // condition, always shown (#3765). A copy or an extend rebuilt
+            // from it takes the condition it writes itself, and the
+            // children it writes after its referent's (#3767).
+            let own = self.choice_own.filter(|&o| d.kind(o) == NodeKind::Element);
+            let condition = own
+                .and_then(|o| d.attr(o, "condition"))
+                .or_else(|| d.attr(el, "condition"));
+            let mut body = d.children(el).to_vec();
+            if let Some(o) = own {
+                body.extend_from_slice(d.children(o));
+            }
+            branches.push((condition, body, 1.0));
             branch_keys.push("body".into());
             keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
         } else {
@@ -71,7 +87,17 @@ impl Outlining<'_> {
                     NodeKind::Text if d.str(n).trim().is_empty() => {}
                     NodeKind::Other => {}
                     NodeKind::Element if reactive && matches!(d.str(n), "case" | "else") => {
-                        branches.push((d.attr(n, "condition"), self.branch_body(n), 1.0));
+                        // A copy's own `condition` is that of the one case
+                        // its referent's `condition` is written as (#3767).
+                        let own_condition = self
+                            .choice_own
+                            .filter(|&o| d.kind(o) == NodeKind::Element)
+                            .and_then(|o| d.attr(o, "condition"))
+                            .filter(|_| {
+                                d.children(el).iter().filter(|&&k| is_branch(k)).count() == 1
+                            });
+                        let condition = own_condition.or_else(|| d.attr(n, "condition"));
+                        branches.push((condition, self.branch_body(n), 1.0));
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
                         written_in.push(Some(n));
@@ -206,7 +232,7 @@ impl Outlining<'_> {
         // one, are visible outside it, as a group's are (CHOICES-1.5);
         // a select that picks several keeps them private, as a repeat
         // does.
-        if reactive || num_to_select == Some(1) {
+        if (reactive || num_to_select == Some(1)) && !self.no_branch_names {
             self.register_branch_names(t, e, &templates);
         }
         let id = self.settled.choices.len();
@@ -359,6 +385,198 @@ impl Outlining<'_> {
                 d.children(*g).to_vec()
             }
             _ => d.children(n).to_vec(),
+        }
+    }
+}
+
+/// Outlining, extends and copies of a reactive choice (#3767).
+impl Outlining<'_> {
+    /// Rebuild each extend or copy of a reactive choice from its referent's
+    /// DoenetML: its cases outlined again, its own, registering no names
+    /// (its referent's are). Its referent first, where that is one too. One
+    /// whose referent is no reactive choice is refused, as before. Then a
+    /// bare `$ref` child naming a reactive choice, written or rebuilt, is
+    /// an extend of it there, rebuilt the same way.
+    pub(super) fn rebuild_choice_extends(&mut self) {
+        let pending = std::mem::take(&mut self.choice_extends);
+        let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
+        for &(t, e) in &pending {
+            self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
+        }
+        for (t, id) in std::mem::take(&mut self.work.macros) {
+            match self.choice_ref(t, id) {
+                Some((e, p)) => {
+                    self.replace_ref_child(t, id, e);
+                    self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
+                }
+                None => self.work.macros.push((t, id)),
+            }
+        }
+    }
+
+    /// The extend a bare `$ref` child `id` makes when it names a reactive
+    /// choice (no prop, no index): an element of the choice's type where
+    /// the reference stands, its node the reference's, with the plan.
+    fn choice_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(ElemId, RefId)> {
+        let site = self
+            .outlined(t)
+            .sites
+            .iter()
+            .any(|s| matches!(s.child, Child::Macro(k) if k == id));
+        let RefChild {
+            node: m,
+            owner,
+            has_index,
+        } = self.outlined(t).ref_children[id.index()];
+        if site || has_index || self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok();
+        let target = p.and_then(|p| {
+            let plan = &self.ar.refs[p.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+                return None;
+            }
+            let (rt, re) = self.rd().static_target(&self.ar, t, p)?;
+            let el = &self.outlined(rt).elems[re.index()];
+            let Body::Choice(cid) = el.body else {
+                return None;
+            };
+            // A `<group>` is looked through, never rebuilt.
+            (self.settled.choices[cid.index()].reactive && !el.component_type.plays(Role::Group))
+                .then_some((p, el.component_type))
+        });
+        let Some((p, component_type)) = target else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, m, component_type, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.outlined_mut(t).elems[e.index()].extend = Some(p);
+        self.work.to_plan.push((t, e));
+        Some((e, p))
+    }
+
+    /// Choice `e` of template `t` extending prop `p` (`<feedback
+    /// extend="$aw.feedback"/>`): one case with no condition, holding a
+    /// text that extends the prop, so it shows what the prop holds.
+    fn add_prop_choice(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let own = self.outlined(t).elems[e.index()].node;
+        let sub = self.push_template(Some((t, e)));
+        let x = self.add_synthetic(sub, Role::TextValue.ty(), StrId::NONE);
+        // The text is a template down from where the extend is written.
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.hops += 1;
+        let q = self.ar.push_ref(plan);
+        {
+            let el = &mut self.outlined_mut(sub).elems[x.index()];
+            el.extend = Some(q);
+            el.source = own;
+        }
+        self.work.to_plan.push((sub, x));
+        self.outlined_mut(sub).children = vec![Child::Elem(x)];
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.source = own;
+            el.extend = Some(p);
+        }
+        let id = self.settled.choices.len();
+        self.settled.choices.push(ChoiceDef {
+            at: (t, e),
+            reactive: true,
+            branches: vec![sub],
+            branch_keys: vec!["body".into()],
+            conditions: vec![None],
+            num_to_select: Some(1),
+            with_replacement: false,
+            weights: vec![1.0],
+            for_variants: Vec::new(),
+            iface: HashMap::default(),
+            used: Vec::new(),
+            used_at: HashMap::default(),
+            follows: None,
+            follow_pick: None,
+        });
+        self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
+        Ok(())
+    }
+
+    fn rebuild_choice_extend(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        given: Option<RefId>,
+        pending: &[(TemplateId, ElemId)],
+        done: &mut HashSet<(TemplateId, ElemId)>,
+        depth: u32,
+    ) {
+        if !done.insert((t, e)) || self.tables[t.index()].is_box(e) {
+            return;
+        }
+        let tag = self.outlined(t).elems[e.index()].component_type.tag();
+        let refused = || {
+            Error::Banned(format!(
+                "extend on a <{tag}>: reference its interface names instead"
+            ))
+        };
+        let r = (|| -> Result<()> {
+            let p = match given {
+                Some(p) => p,
+                None => self.plan_extend(t, e)?.ok_or_else(refused)?,
+            };
+            // An extend of a prop (`$aw.feedback`, an award's feedback
+            // text): one case, always, showing that text.
+            // Only an award's one `feedback`: what may be several (an
+            // answer's `feedbacks`) is refused.
+            if let Some(prop) = self.ar.refs[p.index()].prop {
+                if RefProp::named(prop.of, "feedback") != Some(prop) {
+                    return Err(refused());
+                }
+                return self.add_prop_choice(t, e, p);
+            }
+            let (rt, re) = self
+                .rd()
+                .static_target(&self.ar, t, p)
+                .ok_or_else(refused)?;
+            if pending.contains(&(rt, re)) && depth < 16 {
+                self.rebuild_choice_extend(rt, re, None, pending, done, depth + 1);
+            }
+            let referent = &self.outlined(rt).elems[re.index()];
+            let Body::Choice(cid) = referent.body else {
+                return Err(refused());
+            };
+            if !self.settled.choices[cid.index()].reactive {
+                return Err(refused());
+            }
+            // An extend of a feedback extending a prop (`$f1` of `<feedback
+            // name="f1" extend="$aw.feedback"/>`): an extend of that prop.
+            if let Some(q) = self.outlined(rt).elems[re.index()].extend
+                && self.ar.refs[q.index()].prop.is_some()
+            {
+                if rt != t {
+                    return Err(refused());
+                }
+                return self.add_prop_choice(t, e, q);
+            }
+            let source = self.source_node(rt, re);
+            self.outlined_mut(t).elems[e.index()].source = source;
+            self.outlined_mut(t).elems[e.index()].extend = Some(p);
+            let was = std::mem::replace(&mut self.no_branch_names, true);
+            let own = self.outlined(t).elems[e.index()].node;
+            let was_own = std::mem::replace(&mut self.choice_own, Some(own));
+            let r = self.add_choice(t, e, source);
+            self.no_branch_names = was;
+            self.choice_own = was_own;
+            r
+        })();
+        if let Err(error) = r {
+            self.boxes
+                .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
         }
     }
 }
