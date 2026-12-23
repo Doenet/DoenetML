@@ -1925,14 +1925,6 @@ doenetML: <textInput name="ti"><label><text name="t">Hello</text></label></textI
 expect: { showsOf: [{ name: p, shows: "Hello|Hello" }] }
 steps:
     - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "Bye|Bye" }] } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an input's label isn't a property to change"
-        fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case

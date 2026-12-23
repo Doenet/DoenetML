@@ -2530,7 +2530,7 @@ impl VecOp {
                 _ => Range::Top,
             },
             VecOp::Follow => match inputs.first().and_then(|r| r.as_point()) {
-                Some(f) if f == 0.0 => inputs[1],
+                Some(0.0) => inputs[1],
                 Some(f) if !f.is_nan() => inputs[2],
                 _ => Range::Top,
             },
@@ -2696,6 +2696,33 @@ impl VecOp {
         }
     }
 
+    /// The input output `k` is as it is, where it is one: a vector's tail,
+    /// which its pair passes on. Such an output keeps a symbolic number
+    /// (ADR 0139); every other is cleared of one.
+    #[inline]
+    pub fn passes(&self, k: usize) -> Option<usize> {
+        match *self {
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let (j, second) = (k % d, k >= d);
+                match (by, second) {
+                    (
+                        PairBy::Offset
+                        | PairBy::Corner
+                        | PairBy::Mirror
+                        | PairBy::CornerMirror
+                        | PairBy::Points,
+                        false,
+                    )
+                    | (PairBy::Back, true) => Some(j),
+                    (PairBy::Points, true) => Some(d + j),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
     /// Forward evaluation. `inp` holds the input values, `out` receives
     /// `n_out()` values; every output is missing when an input is and the
     /// operator is strict in it ([`VecOp::strict_in_missing`]).
@@ -2856,7 +2883,13 @@ impl VecOp {
             }
             VecOp::SegmentMeasures => {
                 let (dx, dy) = (inp[2] - inp[0], inp[3] - inp[1]);
-                out[0] = dy / dx;
+                // The blank where a coordinate isn't a number, as where one
+                // is blank (lineSegment.slope, #3441).
+                out[0] = if dx.is_nan() || dy.is_nan() {
+                    crate::program::MISSING
+                } else {
+                    dy / dx
+                };
                 out[1] = fmath::hypot(dx, dy);
             }
             VecOp::Attract => {

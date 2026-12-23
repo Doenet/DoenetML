@@ -5,7 +5,7 @@ a length of one from from to to is from: cells 18 · essential 1 · constant 11 
 excludes that are references: cells 21 · essential 1 · constant 16 · instrs 4 · components 8
 math in a parameter: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
 all four given is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-letters whose excludes follow a text (ADR 0074): cells 35 · essential 5 · constant 19 · instrs 11 · components 7
-letters whose excludes follow a text, as it changes (ADR 0074): cells 69 · essential 5 · constant 34 · instrs 30 · components 17
-letters whose parameters follow a value: cells 63 · essential 6 · constant 22 · instrs 29 · components 17
-math whose count follows a value through a `to` is refused (ADR 0074): cells 21 · essential 6 · constant 11 · instrs 4 · components 4
+letters whose excludes follow a text (ADR 0074): cells 36 · essential 6 · constant 19 · instrs 11 · components 7
+letters whose excludes follow a text, as it changes (ADR 0074): cells 70 · essential 6 · constant 34 · instrs 30 · components 17
+letters whose parameters follow a value: cells 64 · essential 7 · constant 22 · instrs 29 · components 17
+math whose count follows a value through a `to` is refused (ADR 0074): cells 22 · essential 7 · constant 11 · instrs 4 · components 4

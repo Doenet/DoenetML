@@ -874,7 +874,12 @@ impl<'a> Planning<'a> {
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
             // anything plans it (ADR 0034).
-            ElemShape::ByType(Some(_)) if component_type.def().flags.not_extendable => {
+            // A select outlined again from its referent's DoenetML, with
+            // its picks (ADR 0140), is planned as written.
+            ElemShape::ByType(Some(_))
+                if component_type.def().flags.not_extendable
+                    && !matches!(self.rd.own_row(t, e).body, Body::Choice(_)) =>
+            {
                 Err(Error::Banned(format!(
                     "extend on a <{}>: reference its interface names instead",
                     component_type.tag()
@@ -1408,9 +1413,10 @@ mod tests {
     }
 
     /// A type that cannot be extended (`flags: [not_extendable]`) is
-    /// refused before anything plans it.
+    /// refused before anything plans it, but a select is made again from
+    /// its referent's DoenetML, with its picks (ADR 0140).
     #[test]
-    fn an_extend_of_a_choice_is_refused() {
+    fn an_extend_of_a_select_is_made_again_with_its_picks() {
         let doc = load(document([
             el("select")
                 .name("s")
@@ -1419,7 +1425,7 @@ mod tests {
         ]))
         .unwrap();
         assert!(
-            doc.diagnostics()
+            !doc.diagnostics()
                 .iter()
                 .any(|d| d.message.contains("extend on a <select>")),
             "{:?}",

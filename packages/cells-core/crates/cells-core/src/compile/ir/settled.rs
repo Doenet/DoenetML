@@ -162,6 +162,10 @@ pub(in crate::compile) struct Settled {
     /// where it has no response else, one its whens read. Each with the
     /// reference that reads the live value.
     pub(in crate::compile) value_responses: HashMap<(TemplateId, ElemId), Vec<(RefId, ElemId)>>,
+    /// The references an award's `referencesAreResponses` names that a
+    /// `<list>` in its when holds alone (`<list>$r</list>`): the list is
+    /// the response, one value of its entries (#3668).
+    pub(in crate::compile) responses_as_lists: HashSet<NodeId>,
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
     pub(in crate::compile) value_reads: HashSet<WhenRef>,

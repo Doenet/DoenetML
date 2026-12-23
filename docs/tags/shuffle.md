@@ -244,15 +244,4 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] «c» 1, 2" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "the shuffle follows its count, but a sort of it, a capped list among a list operator's items, is refused for its arity (ADR 0129, amended: not done)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
 ```

@@ -4558,6 +4558,34 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
     let arg = r#"<argMax><sequence length="$n"/></argMax>|<argMin>4 <sequence length="$n" from="9"/></argMin>"#;
     assert_eq!(text("3", arg), "3|1");
     assert_eq!(text("0", arg), "0|1");
+    // A capped list among another's operands is its live entries.
+    assert_eq!(
+        text(
+            "3",
+            r#"<shuffle name="sh"><sequence length="$n"/></shuffle>|<sort>$sh</sort>"#
+        )
+        .split('|')
+        .nth(1),
+        Some("1, 2, 3")
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<sort name="s">9 <sequence length="$n"/></sort>|<cumulativeSum>$s</cumulativeSum>|<sort>$s 4</sort>|<list type="number">0 $s</list>"#
+        ),
+        "1, 2, 3, 9|1, 3, 6, 15|1, 2, 3, 4, 9|0, 1, 2, 3, 9"
+    );
+    // A capped list of a known count splices as its entries, past the
+    // cap too.
+    assert_eq!(
+        text(
+            "3",
+            r#"<cumulativeSum name="c">2 3</cumulativeSum><sequence name="d" from="1" to="40"/><searchSorted name="w" target="$d">$c</searchSorted><tally name="t" categories="1 2 3">$w</tally>|$t|<sum>$t</sum>"#
+        )
+        .rsplit_once('|')
+        .map(|(a, b)| format!("{}|{b}", a.rsplit('|').next().unwrap())),
+        Some("2, 3, 35|40".to_string())
+    );
 }
 
 /// A typed list holding, written last, a collection whose count a value
@@ -4600,5 +4628,62 @@ fn a_typed_list_with_a_sequence_whose_length_a_value_gives_follows_its_count() {
             r#"<list type="number">7 <repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence></list>"#
         ),
         "7, 1, 2, 3"
+    );
+}
+
+// An `<odeSystem>`'s solution has no formula: a function of it shows as the
+// current core's numerical function, `0`, and a number of its value shows
+// as the function's settings say (CORE-REQUESTS row 159).
+#[test]
+fn an_ode_solution_shows_as_the_current_core_shows_it() {
+    let doc = load(
+        r#"<number name="t">10</number>
+           <odeSystem name="ode" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+           <p><function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8"/></p>
+           <p><m name="m">f($t) = <number>$$f($t)</number></m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "f"))["latex"], "0");
+    assert_eq!(
+        props(element(&root, &v, &doc, "m"))["latex"],
+        "f(10) = 22026.46854132"
+    );
+}
+
+/// A button with no label written shows its `label` property, which an
+/// `updateValue` may change (#2984).
+#[test]
+fn a_button_shows_the_label_an_update_writes() {
+    let mut doc = load(r#"<updateValue name="uv" target="$uv.label" newValue="Hello!"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "");
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "Hello!");
+}
+
+#[test]
+fn a_sort_by_the_component_an_input_names_follows_it() {
+    let text = |i: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="i" prefill="{i}"/><p name="p"><sort sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sort>|<sortIndices sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sortIndices>|<sort sortByComponent="2.2"><point>(0,5)</point><point>(-2,6)</point></sort></p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text("1"),
+        "(-2, 6), (0, 5), (7, -3)|2, 1, 3|(0, 5), (-2, 6)"
+    );
+    assert_eq!(
+        text("2"),
+        "(7, -3), (0, 5), (-2, 6)|3, 1, 2|(0, 5), (-2, 6)"
     );
 }

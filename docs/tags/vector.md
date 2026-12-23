@@ -552,8 +552,8 @@ steps:
               - { level: warning, marks: '<vector name="u">{5,6}</vector>' }
 expectedFailures:
     cells:
-        ref: "ADR 0126, #3327"
-        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0126, decision 5; the maintainer's decision). The value is not covered by it: `$arr`, a math holding [5,6], is read as the coordinates (5, 6) and takes the drag (#3327)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision). The value is not covered by it: `$arr`, a math holding [5,6], is read as the coordinates (5, 6) and takes the drag (#3327)"
         fails:
             - "after the load: p shows"
             - 'after the load: no info at "<vector name=\"v\">$arr</vector>"'

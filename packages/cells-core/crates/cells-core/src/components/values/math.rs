@@ -77,6 +77,11 @@ component! {
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks, written]
         ) { text, derived },
+        // What a comparison as written reads of it (#3471): planned only
+        // where a document compares as written (`compile::read_names`).
+        asWritten: computed(OpSpec::Sym(SymKind::AsWritten), [written, expr, value]) {
+            private, derived
+        },
         // Its value as a number, as math, and whether it is a number as it
         // stands or evaluates to a real one: derived (#3646, ADR 0127).
         number: computed(OpSpec::Sym(SymKind::MathNumber), [expr, value]) {
@@ -391,7 +396,7 @@ fn with_entry_cells(
     );
     let mut wiring = ElemWiring::with_list(ty, n);
     let mut cells: Vec<Wire> = Vec::with_capacity(n);
-    for id in entries {
+    for (k, id) in entries.into_iter().enumerate() {
         cells.push(match ctx.plan_expr(id) {
             reference @ Source::Flow(Flow::Alias(_)) => reference.into(),
             Source::Leaf(_)
@@ -407,7 +412,11 @@ fn with_entry_cells(
             Source::Flow(Flow::Math(id))
                 if post != Post::None && !ctx.expr_is_numeric(id) && ctx.expr_reads_nothing(id) =>
             {
-                let held = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                // Saved and shared by the entry's place (#4325).
+                let held = wiring.hidden_wire(Wire::given_as(
+                    GivenId::Children(k as u32),
+                    Source::Flow(Flow::MathHandle(id, Post::None)),
+                ));
                 Wire::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![held])
             }
             Source::Flow(Flow::Math(id)) if post != Post::None && !ctx.expr_is_numeric(id) => {
@@ -524,10 +533,14 @@ fn planned_math(
                 && !ctx.expr_is_numeric(id)
                 && ctx.expr_reads_nothing(id)
             {
-                let held = wiring.hidden(Source::Flow(Flow::MathHandle(
-                    id,
-                    Post::None.with_shapes(shapes.0, shapes.1),
-                )));
+                // Saved and shared as what the children give (#4325).
+                let held = wiring.hidden_wire(Wire::given_as(
+                    GivenId::Children(0),
+                    Source::Flow(Flow::MathHandle(
+                        id,
+                        Post::None.with_shapes(shapes.0, shapes.1),
+                    )),
+                ));
                 wiring.set_planned([(
                     Props::PORTS.expr,
                     Wire::computed(

@@ -676,17 +676,16 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
     cells:
-        ref: "#3602"
-        reason: "a prefill naming another input or a computed math is unsupported: errors, and no inputs; a unit in a math input's content is a warning (#3639)"
+        ref: "#3602, #3639"
+        reason: "the prefill is followed, but its value is not read again with the input's removeStrings, so the unit stays (#3602); a unit in a math input's content is a warning (#3639)"
         fails:
             - "after the load: shows"
             - "after the load: p shows"
             - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"mi\" removeStrings=\"$\" prefill=\"$pf\"/>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"mh\" removeStrings=\"$\" prefill=\"$h\"/>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): Error"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1097,12 +1096,6 @@ steps:
     - { do: editMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "x" }] } }
     - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "2 x" }] } }
     - { do: typeMath, name: mi, value: "y+x", expect: { showsOf: [{ name: p, shows: "3 x + y" }] } }
-expectedFailures:
-    cells:
-        ref: "#4325"
-        reason: "the action runs at each edit, and three times at an entry"
-        fails:
-            - 'after a save and reload: <p>'
 ```
 
 ```yaml case
@@ -1938,14 +1931,6 @@ expect:
     shows: "1, 2 [] ＿"
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "an arity error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\">$l</mathInput>"'
 ```
 
 ## Properties
@@ -2226,11 +2211,6 @@ expectedFailures:
             - "after the load: renders b: minWidth"
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
-    cells:
-        ref: "#2995"
-        reason: "an error at a size is shown as an error box beside the input"
-        fails:
-            - "after the load: shows"
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -2248,6 +2228,7 @@ doenetML: |
     <mathInput name="mi"><label>Side <m>x</m></label></mathInput>
     <mathInput name="miS" labelPosition="start"><label>L</label></mathInput>
     <mathInput name="miE" labelPosition="End"><label>L</label></mathInput>
+    <mathInput name="mm"><label>Hello <math>a/b</math></label></mathInput>
     <p name="p">$mi.labelPosition $miS.labelPosition $miE.labelPosition</p>
 expect:
     showsOf:
@@ -2256,6 +2237,7 @@ expect:
         mi: { label: 'Side \(x\)', labelHasLatex: true, labelPosition: start }
         miS: { label: L, labelHasLatex: false, labelPosition: start }
         miE: { label: L, labelPosition: end }
+        mm: { label: 'Hello \(\frac{a}{b}\)', labelHasLatex: true, labelPosition: start }
 ```
 
 ```yaml case

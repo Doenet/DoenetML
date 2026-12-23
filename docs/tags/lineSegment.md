@@ -890,12 +890,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3441"
-        reason: "the slope from a coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

@@ -1,0 +1,10 @@
+{
+    "reference/circle.mdx#5bc83fa1c7": {
+        "ref": "#3636",
+        "reason": "labelIsName lowercases a camel-case name, where the words keep their case",
+        "fails": [
+            "after the load: renders circleA: label",
+            "after the load: renders circleB: label"
+        ]
+    }
+}
