@@ -11,65 +11,9 @@ use crate::document::{Child, CompIdx, Document};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{children_of_type, flag, is_tag, kept_child, prop_cell};
 
-/// A size as written: a number, and whether its unit is absolute.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Size {
-    size: f64,
-    is_absolute: bool,
-}
-
-impl Size {
-    fn json(self) -> Value {
-        json!({ "size": self.size, "isAbsolute": self.is_absolute })
-    }
-}
-
-/// Each unit's size in pixels, or in percent for `%` and `em`.
-fn unit(u: &str) -> f64 {
-    match u {
-        "em" => 100.0,
-        "in" | "inch" | "inches" => 96.0,
-        "pt" => 1.333_333_333_333,
-        "mm" | "millimeter" | "millimeters" => 3.779_529_6,
-        "cm" | "centimeter" | "centimeters" => 37.795_296,
-        _ => 1.0,
-    }
-}
-
-/// A size as written (`40%`, `2em`, `100px`, `100`), or none. Any unit but
-/// `%` and `em` is absolute.
-pub(crate) fn parse_size(text: &str) -> Option<Size> {
-    let t = text.trim();
-    let digits = t
-        .strip_prefix('-')
-        .map_or(t, |rest| rest)
-        .chars()
-        .take_while(|ch| ch.is_ascii_digit() || *ch == '.')
-        .count();
-    let start = usize::from(t.starts_with('-'));
-    if digits == 0 {
-        return None;
-    }
-    let number = &t[..start + digits];
-    let value: f64 = number.parse().ok()?;
-    if !value.is_finite() {
-        return None;
-    }
-    let u = t[start + digits..].trim();
-    Some(Size {
-        size: unit(u) * value,
-        is_absolute: !(u == "%" || u == "em"),
-    })
-}
-
-/// The sizes a list attribute writes, one per word.
-fn size_list(text: &str) -> Vec<Option<Size>> {
-    text.split_whitespace().map(parse_size).collect()
-}
-
-/// A size's number, or none for none or a non-finite one.
-fn size_number(size: Option<Size>) -> Option<f64> {
-    size.map(|s| s.size).filter(|s| s.is_finite())
+/// A size as the renderer reads it.
+fn size_json(s: Size) -> Value {
+    json!({ "size": s.size, "isAbsolute": s.is_absolute })
 }
 
 /// The component children of `c`, looked through those that stand as
@@ -104,7 +48,9 @@ fn parent_of_type(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
     None
 }
 
-use crate::components::containers::table_layout::{self, BORDERS, HALIGNS, VALIGNS};
+use crate::components::containers::table_layout::{
+    self, BORDERS, HALIGNS, Size, VALIGNS, fit_panels, parse_size,
+};
 
 /// What a side-by-side or an sbsGroup resolves to. Widths and margins are
 /// percents of the row.
@@ -118,107 +64,31 @@ pub(crate) struct PanelLayout {
     pub(crate) valigns: Vec<String>,
 }
 
-/// The panels' widths, margins and gap, from those given: what is left of
-/// 100% goes to the widths not given, else to the margins not given, else
-/// between the panels; more than 100% is scaled to fit.
-fn fit_panels(
-    n: usize,
-    specified_widths: &[Option<f64>],
-    specified_margins: &[Option<f64>],
-) -> (Vec<f64>, Vec<f64>, f64) {
-    let mut widths: Vec<Option<f64>> = specified_widths.iter().take(n).copied().collect();
-    widths.resize(n, None);
-    let mut margins = [
-        specified_margins.first().copied().flatten(),
-        specified_margins.get(1).copied().flatten(),
-    ];
-    let mut gap = 0.0;
-    let total_width: f64 = widths.iter().flatten().sum();
-    let widths_undefined = widths.iter().filter(|w| w.is_none()).count();
-    let total_margin: f64 = margins.iter().flatten().sum::<f64>() * n as f64;
-    let margins_undefined = margins.iter().filter(|m| m.is_none()).count();
-    let total = total_width + total_margin;
-    if total >= 100.0 {
-        let scale = 100.0 / total;
-        for w in &mut widths {
-            *w = Some(w.map_or(0.0, |w| w * scale));
-        }
-        for m in &mut margins {
-            *m = Some(m.map_or(0.0, |m| m * scale));
-        }
-    } else if widths_undefined > 0 {
-        let each = (100.0 - total) / widths_undefined as f64;
-        for w in &mut widths {
-            w.get_or_insert(each);
-        }
-        for m in &mut margins {
-            m.get_or_insert(0.0);
-        }
-    } else if margins_undefined > 0 {
-        let each = (100.0 - total) / (margins_undefined * n) as f64;
-        for m in &mut margins {
-            m.get_or_insert(each);
-        }
-    } else if n > 1 {
-        gap = (100.0 - total) / (n - 1) as f64;
-    } else if n == 1 {
-        margins[1] = Some(100.0 - (margins[0].unwrap_or(0.0) + widths[0].unwrap_or(0.0)));
-    }
-    (
-        widths.into_iter().map(|w| w.unwrap_or(0.0)).collect(),
-        margins.into_iter().map(|m| m.unwrap_or(0.0)).collect(),
-        gap,
-    )
-}
-
 /// The widths an element writes for `n` panels: `widths`, one each, the
 /// rest not given (`None` outside, unwritten); else `width`, the same for
 /// each; else none.
 fn written_widths(doc: &Document, c: CompIdx, n: usize) -> Vec<Option<Option<f64>>> {
-    if let Some(widths) = doc.attr_through(c, "widths") {
-        let sizes = size_list(&widths);
-        return (0..n)
-            .map(|i| sizes.get(i).map(|s| size_number(*s)))
-            .collect();
-    }
-    if let Some(width) = doc.attr_through(c, "width") {
-        let size = size_number(parse_size(&width));
-        return vec![Some(size); n];
-    }
-    vec![None; n]
+    table_layout::widths_written(
+        doc.attr_through(c, "widths").as_deref(),
+        doc.attr_through(c, "width").as_deref(),
+        n,
+    )
 }
 
 /// The two margins an element writes: one for both sides, or the first
 /// two; none when it writes no `margins`.
 fn written_margins(doc: &Document, c: CompIdx) -> Option<Vec<Option<f64>>> {
-    let margins = doc.attr_through(c, "margins")?;
-    let sizes = size_list(&margins);
-    Some(match sizes.as_slice() {
-        [] => vec![None, None],
-        [one] => vec![size_number(*one); 2],
-        [a, b, ..] => vec![size_number(*a), size_number(*b)],
-    })
+    table_layout::margins_written(doc.attr_through(c, "margins").as_deref())
 }
 
 /// The alignments an element writes for `n` panels, as `written_widths`;
 /// a value that is no alignment is `top`.
 fn written_valigns(doc: &Document, c: CompIdx, n: usize) -> Vec<Option<String>> {
-    let valid = |v: &str| {
-        let l = v.trim().to_lowercase();
-        if VALIGNS.contains(&l.as_str()) {
-            l
-        } else {
-            "top".into()
-        }
-    };
-    if let Some(valigns) = doc.attr_through(c, "valigns") {
-        let words: Vec<&str> = valigns.split_whitespace().collect();
-        return (0..n).map(|i| words.get(i).map(|w| valid(w))).collect();
-    }
-    if let Some(valign) = doc.attr_through(c, "valign") {
-        return vec![Some(valid(&valign)); n];
-    }
-    vec![None; n]
+    table_layout::valigns_written(
+        doc.attr_through(c, "valigns").as_deref(),
+        doc.attr_through(c, "valign").as_deref(),
+        n,
+    )
 }
 
 fn num_panels(doc: &Document, c: CompIdx) -> usize {
@@ -336,7 +206,7 @@ struct ColumnSpec {
 impl ColumnSpec {
     fn json(&self) -> Value {
         json!({
-            "width": self.width.map_or(Value::Null, Size::json),
+            "width": self.width.map_or(Value::Null, size_json),
             "halign": self.halign,
             "topBorder": self.top_border,
             "endBorder": self.end_border,
@@ -451,8 +321,8 @@ pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Va
         });
     let height = doc.attr_through(t, "height").and_then(|h| parse_size(&h));
     vec![
-        ("width", width.json()),
-        ("height", height.map_or(Value::Null, Size::json)),
+        ("width", size_json(width)),
+        ("height", height.map_or(Value::Null, size_json)),
         (
             "topBorder",
             tabular_setting(doc, Some(t), "topBorder", BORDERS)
@@ -879,7 +749,7 @@ pub(crate) fn spreadsheet_props(
             .and_then(|w| parse_size(&w))
             .filter(|w| w.size > 0.0)
         {
-            widths[col] = size.json();
+            widths[col] = size_json(size);
         }
     }
     // Its size and each place's text are the core's (ADR 0134): a place
@@ -990,15 +860,16 @@ pub(crate) fn spreadsheet_props(
         ),
         (
             "width",
-            doc.attr_through(s, "width")
-                .and_then(|w| parse_size(&w))
-                .unwrap_or(Size {
-                    size: 100.0,
-                    is_absolute: false,
-                })
-                .json(),
+            size_json(
+                doc.attr_through(s, "width")
+                    .and_then(|w| parse_size(&w))
+                    .unwrap_or(Size {
+                        size: 100.0,
+                        is_absolute: false,
+                    }),
+            ),
         ),
-        ("height", height.json()),
+        ("height", size_json(height)),
         ("fixedRowsTop", pinned(r, "fixedRowsTop").into()),
         ("fixedColumnsLeft", pinned(r, "fixedColumnsLeft").into()),
         ("columnHeaders", r.bool(s, "columnHeaders").into()),
