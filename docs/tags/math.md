@@ -1010,6 +1010,21 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: the assumptions property is the relation read, about the one symbol xy with splitSymbols false and about the product of x and y without
+principle: ATTRIBUTES-1.1
+doenetML: <setup><math name="a" splitSymbols="false" assumptions="xy > 0">xy</math><math name="b" assumptions="xy > 0">xy</math></setup><p>$a.assumptions|$b.assumptions</p>
+expect: { shows: "\\operatorname{xy} > 0|x y > 0" }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no assumptions property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.assumptions"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.assumptions"'
+```
+
 ## How it is shown
 
 ### math.rounding: numbers are shown rounded; the value isn't

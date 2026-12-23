@@ -483,14 +483,14 @@ name: a number that is a reference, and an extend of it, show the source's digit
 principle: REFERENCES-1.4
 doenetML: |
     <number name="n" displayDigits="5">5.123456</number> <number name="m">$n</number> <number extend="$m" name="m2"/> <mathInput name="mi" bindValueTo="$m2"/>
-    <p><number displayDecimals="1">$n</number>|<number>$n+1</number>|<number>2$n</number></p>
-expect: { shows: "5.1235 5.1235 5.1235 [5.123456] 5.1|6.12|10.25" }
+    <p><number displayDecimals="1">$n</number>|<number>$n+1</number>|<number>2$n</number>|<number displayDigits="2">$n</number></p>
+expect: { shows: "5.1235 5.1235 5.1235 [5.123456] 5.1|6.12|10.25|5.1" }
 steps:
     - do: typeMath
       name: mi
       value: "7.654321"
       expect:
-          shows: "7.6543 7.6543 7.6543 [7.654321] 7.7|8.65|15.31"
+          shows: "7.6543 7.6543 7.6543 [7.654321] 7.7|8.65|15.31|7.7"
           references: [{ ref: $n, value: 7.654321 }]
 ```
 

@@ -839,12 +839,12 @@ expectedFailures:
 name: a change through a chain, and a dragged point a chain reads, are kept through a reload
 principle: SAVING-2.1
 doenetML: |
-    <graph><line name="l" through="(7,8) (9,10)"/><point name="Q">(1,2)</point></graph><mathInput name="mi" bindValueTo="$l.points[1].xs[1]"/>
+    <graph><line name="l" through="(7,8) (9,10)"/><point name="Q">(1/2,2)</point></graph><mathInput name="mi" bindValueTo="$l.points[1].xs[1]"/><textInput name="ti" bindValueTo="$Q.x.latex"/>
     <p name="p">$l.points[1].coords|$Q.x.latex</p>
-expect: { showsOf: [{ name: p, shows: "(7, 8)|1" }] }
+expect: { showsOf: [{ name: p, shows: "(7, 8)|\\frac{1}{2}" }, { name: ti, shows: "[\\frac{1}{2}]" }] }
 steps:
-    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(3, 8)|1" }], renders: { l: { points: [[3, 8], [9, 10]] } } } }
-    - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(3, 8)|\\frac{1}{2}" }], renders: { l: { points: [[3, 8], [9, 10]] } } } }
+    - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }, { name: ti, shows: "[5]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
 expectedFailures:
     cells:
@@ -852,22 +852,24 @@ expectedFailures:
         reason: "a property after a property is cells-path-too-deep, so nothing takes the change"
         fails:
             - "after the load: p shows"
+            - "after the load: ti shows"
             - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): renders l: points"
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - "after step 2 (drag): p shows"
+            - "after step 2 (drag): ti shows"
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - "after step 3 (reload): p shows"
             - 'after step 3 (reload): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - 'after step 3 (reload): unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case
@@ -890,7 +892,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2852"
-        reason: "a step that names nothing is a warning or silent, and a blank"
+        reason: "a step that names nothing is a warning, and a blank"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$Q.x.bad"'
@@ -966,7 +968,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2852"
-        reason: "a property the entry lacks is a warning or silent, and a blank"
+        reason: "a property the entry lacks is a warning, and a blank"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$P.xs[$n].bad"'

@@ -1357,36 +1357,46 @@ name: a copy of a math's value keeps how the math was simplified and expanded wh
 doenetML: |
     <setup><math name="m" simplify="full" expand="false">(x+1)^2+x</math></setup>
     <updateValue name="u1" target="$m.expand" newValue="true" type="boolean"/><updateValue name="u2" target="$m.simplify" newValue="none" type="text"/><booleanInput name="show"/>
-    <p name="q">$m</p><p name="p"><conditionalContent condition="$show"><math copy="$m.value"/></conditionalContent></p>
-expect: { showsOf: [{ name: q, shows: "x + (x + 1)^{2}" }] }
+    <p name="q">$m</p><p name="p"><conditionalContent condition="$show"><math name="mc" copy="$m.value"/>|$mc.simplify|$mc.expand</conditionalContent></p><p name="s">$m.simplify</p>
+expect: { showsOf: [{ name: q, shows: "x + (x + 1)^{2}" }, { name: s, shows: full }] }
 steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: q, shows: "x^{2} + 3 x + 1" }] } }
-    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1" }] } }
-    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }] } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }, { name: s, shows: none }] } }
 expectedFailures:
     cells:
         ref: "#2987, #3477"
         reason: "simplify and expand are not properties, and a copy of a math's value as a math is unsupported"
         fails:
+            - "after the load: s shows"
             - 'after the load: unexpected error cells-unknown-prop at "$m.expand"'
             - 'after the load: unexpected error cells-unknown-prop at "$m.simplify"'
-            - 'after the load: unexpected error cells-unsupported at ""'
+            - 'after the load: unexpected error cells-unsupported at "$mc.simplify"'
+            - 'after the load: unexpected error cells-unknown-prop at "$mc.expand"'
+            - 'after the load: unexpected error cells-unknown-prop at ""'
             - "after step 1 (click): q shows"
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$m.expand"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$m.simplify"'
-            - 'after step 1 (click): unexpected error cells-unsupported at ""'
+            - 'after step 1 (click): unexpected error cells-unsupported at "$mc.simplify"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$mc.expand"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at ""'
             - "after step 2 (setBoolean): p shows"
             - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$m.expand"'
             - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$m.simplify"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at ""'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$mc.simplify"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$mc.expand"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at ""'
             - "after step 3 (click): p shows"
+            - "after step 3 (click): s shows"
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$m.expand"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$m.simplify"'
-            - 'after step 3 (click): unexpected error cells-unsupported at ""'
+            - 'after step 3 (click): unexpected error cells-unsupported at "$mc.simplify"'
+            - 'after step 3 (click): unexpected error cells-unknown-prop at "$mc.expand"'
+            - 'after step 3 (click): unexpected error cells-unknown-prop at ""'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag

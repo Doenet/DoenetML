@@ -3026,6 +3026,47 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a sum of maths passes an entry to its one changeable value, past a fixed math, a fixed input or a math reading only a fixed one, and a product with none takes no entry
+principle: [INHERITANCE-1.1, INTERACTION-1.1]
+doenetML: |
+    <mathInput name="a0" prefill="2"/> <math name="a" fixed>$a0</math>
+    <p name="p1"><mathInput name="r" fixed prefill="1"/> <math name="w">2</math> <math name="t">$r+$w</math> <mathInput name="it" bindValueTo="$t"/></p>
+    <p name="p2"><math name="h">$a</math> <math name="v">2</math> <math name="u">$h+$v</math> <mathInput name="iu" bindValueTo="$u"/></p>
+    <p><math name="pr">y$a</math> <mathInput name="ip" bindValueTo="$pr"/></p>
+    <p name="p4"><mathInput name="b" prefill="3"/> <math name="s">$a+$b</math> <mathInput name="is" bindValueTo="$s"/></p><p name="o">$a0 $a</p>
+expect:
+    showsOf: [{ name: p1, shows: "[1] 2 1+2 [1+2]" }, { name: p2, shows: "2 2 2+2 [2+2]" }, { name: pr, shows: "y 2" }, { name: p4, shows: "[3] 2+3 [2+3]" }, { name: o, shows: "2 2" }]
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="ip" bindValueTo="$pr"/>' }]
+steps:
+    - { do: typeMath, name: it, value: "10", expect: { showsOf: [{ name: p1, shows: "[1] 9 1+9 [1+9]" }], diagnostics: *d } }
+    - { do: typeMath, name: iu, value: "10", expect: { showsOf: [{ name: p2, shows: "2 8 2+8 [2+8]" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+    - { do: typeMath, name: ip, value: "10", expect: { showsOf: [{ name: pr, shows: "y 2" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+    - { do: typeMath, name: is, value: "10", expect: { showsOf: [{ name: p4, shows: "[8] 2+8 [2+8]" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+    cells:
+        ref: "#4353, #3178"
+        reason: "an entry back through a math that reads a math input, itself or through another math, changes nothing, and there is no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 1 (typeMath): p1 shows"
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 2 (typeMath): p2 shows"
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 4 (typeMath): p4 shows"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+```
+
+```yaml case
 name: a drag back through a product with a sequence's entry, or with an entry of a fixed list, changes the other factor
 principle: INHERITANCE-2.3
 doenetML: |

@@ -73,8 +73,7 @@ DIAGNOSTICS-2.7, CHOICES-1.5.
 
 **Status.** Known violations: #3235 (the JavaScript core's flat document names a missing tag by its
 type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`
-or a repeat's iteration lack their info), #4421 (the JavaScript core shows a missing point or vector
-in a paragraph as `(0, 0)` or `(1, 0)`).
+or a repeat's iteration lack their info).
 
 **Cases.**
 

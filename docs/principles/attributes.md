@@ -276,20 +276,21 @@ steps:
 ```yaml case
 name: a dragged anchor written as numbers is kept through a reload, and a copy made from the DoenetML keeps the anchor written, and can be dragged
 principle: COPIES-1.1
-doenetML: <graph><text name="t" anchor="(1,2)">a</text></graph><graph><text name="c" copy="$t"/></graph>
-expect: { renders: { t: { anchor: [1, 2] }, c: { anchor: [1, 2] } } }
+doenetML: <graph><text name="t" anchor="(1,2)">a</text><math name="m" anchor="(1,2)" draggable>x</math></graph><graph><text name="c" copy="$t"/></graph>
+expect: { renders: { t: { anchor: [1, 2] }, m: { anchor: [1, 2] }, c: { anchor: [1, 2] } } }
 steps:
+    - { do: drag, name: m, to: [4, -6], expect: { renders: { m: { anchor: [4, -6] }, t: { anchor: [1, 2] } } } }
     - { do: drag, name: t, to: [3, -5], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [1, 2] } } } }
-    - { do: reload, expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [1, 2] } } } }
+    - { do: reload, expect: { renders: { t: { anchor: [3, -5] }, m: { anchor: [4, -6] }, c: { anchor: [1, 2] } } } }
     - { do: drag, name: c, to: [6, 7], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [6, 7] } } } }
 expectedFailures:
     cells:
         ref: "#4420"
         reason: "the copy shares its source's anchor"
         fails:
-            - "after step 1 (drag): renders c: anchor"
-            - "after step 2 (reload): renders c: anchor"
-            - "after step 3 (drag): renders t: anchor"
+            - "after step 2 (drag): renders c: anchor"
+            - "after step 3 (reload): renders c: anchor"
+            - "after step 4 (drag): renders t: anchor"
 ```
 
 ```yaml case

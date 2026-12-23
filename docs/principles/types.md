@@ -306,8 +306,8 @@ doenetML: |
 expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "＿" }], diagnostics: [{ level: error, marks: '<point extend="$texts"/>' }, { level: info, marks: '<point extend="$maths"/>' }] }
 expectedFailures:
     js:
-        ref: "#4421"
-        reason: "the missing point shows (0, 0)"
+        ref: "#3235"
+        reason: "the flat document shows the missing <point> as (0, 0)"
         fails:
             - "after the load: p2 shows"
     cells:
@@ -326,15 +326,17 @@ name: a choice of words added to a copy of a choice input of maths makes the cop
 principle: COPIES-1.10
 doenetML: |
     <choiceInput name="ci"><choice><math>(1,2)</math></choice></choiceInput><choiceInput name="ci2" copy="$ci"><choice>dog</choice></choiceInput>
-    <p name="p2"><point extend="$ci2"/></p><p name="p3">$ci2.selectedValue</p>
-expect: { showsOf: [{ name: p2, shows: "⟦⟧" }], diagnostics: &d [{ level: error, marks: '<point extend="$ci2"/>' }] }
+    <p name="p1"><point extend="$ci"/></p><p name="p2"><point extend="$ci2"/></p><p name="p3">$ci2.selectedValue</p>
+expect: { showsOf: [{ name: p2, shows: "⟦⟧" }], diagnostics: &d [{ level: info, marks: '<point extend="$ci"/>' }, { level: error, marks: '<point extend="$ci2"/>' }] }
 steps:
     - { do: choose, name: ci2, index: 2, expect: { showsOf: [{ name: p3, shows: dog }], diagnostics: *d } }
 expectedFailures:
     cells:
-        ref: "#4426"
-        reason: "the choice written on the copy isn't added"
+        ref: "#4426, #3731"
+        reason: "the choice written on the copy isn't added, and a math choice input's value is a text"
         fails:
+            - 'after the load: no info at "<point extend=\"$ci\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
             - "after step 1 (choose): Error"
 ```
 
@@ -350,8 +352,18 @@ steps:
 ```yaml case
 name: choices that hold a lorem have text values
 doenetML: |
-    <choiceInput name="ci"><choice><lorem generateWords="3"/></choice><choice><lorem generateWords="3"/></choice></choiceInput><p name="p"><text extend="$ci.selectedValue" hide/></p><p name="q"><point extend="$ci.selectedValue"/></p>
-expect: { showsOf: [{ name: p, shows: "" }, { name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$ci.selectedValue"/>' }] }
+    <choiceInput name="ci"><choice><lorem generateWords="3"/></choice><choice><lorem generateWords="3"/></choice></choiceInput><p name="p"><text name="t" extend="$ci.selectedValue" hide/>$t.numWords</p><p name="q"><point extend="$ci.selectedValue"/></p>
+expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: &d [{ level: error, marks: '<point extend="$ci.selectedValue"/>' }] }
+steps:
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "3" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#2988"
+        reason: "a text has no numWords property"
+        fails:
+            - 'after the load: unexpected error cells-unknown-prop at "$t.numWords"'
+            - "after step 1 (choose): p shows"
+            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$t.numWords"'
 ```
 
 ```yaml case
@@ -392,8 +404,8 @@ doenetML: |
 expect: { showsOf: [{ name: p1, shows: "1, 2|1, 2|7, 8" }, { name: p2, shows: "⟦⟧" }, { name: p3, shows: "1" }, { name: p4, shows: "＿" }], diagnostics: [{ level: error, marks: '<point extend="$numbers.categories[1]"/>' }, { level: info, marks: '<point extend="$empty.categories[1]"/>' }] }
 expectedFailures:
     js:
-        ref: "#4421"
-        reason: "the missing point shows (0, 0)"
+        ref: "#3235"
+        reason: "the flat document shows the missing <point> as (0, 0)"
         fails:
             - "after the load: p4 shows"
     cells:

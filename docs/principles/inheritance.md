@@ -741,15 +741,17 @@ name: fixLocation holds a point's coordinates and a line's equation against an e
 principle: INHERITANCE-1.2
 doenetML: |
     <graph><point name="P" fixLocation>(1,2)</point><line name="l" fixLocation>y=2x+1</line><line name="k">y=2x+1</line></graph>
-    <p><math name="hP">$P</math> <mathInput name="iP">$hP</mathInput></p>
+    <p><math name="hP">$P</math> <mathInput name="iP">$hP</mathInput></p> <p><math name="hx">$P.x</math> <mathInput name="ix">$hx</mathInput></p>
     <p><math name="hl">$l</math> <mathInput name="il">$hl</mathInput></p> <p><math name="hk">$k</math> <mathInput name="ik">$hk</mathInput></p>
 expect:
-    showsOf: [{ name: hP, shows: "(1,2)" }, { name: hl, shows: "y=2x+1" }]
+    showsOf: [{ name: hP, shows: "(1,2)" }, { name: hx, shows: "1" }, { name: hl, shows: "y=2x+1" }]
     diagnostics: &d
         - { level: warning, marks: '<mathInput name="iP">$hP</mathInput>' }
+        - { level: warning, marks: '<mathInput name="ix">$hx</mathInput>' }
         - { level: warning, marks: '<mathInput name="il">$hl</mathInput>' }
 steps:
     - { do: typeMath, name: iP, value: "(7,8)", expect: { showsOf: [{ name: hP, shows: "(1,2)" }], renders: { P: { coords: [1, 2] } }, diagnostics: *d } }
+    - { do: typeMath, name: ix, value: "7", expect: { showsOf: [{ name: hx, shows: "1" }], renders: { P: { coords: [1, 2] } }, diagnostics: *d } }
     - { do: typeMath, name: il, value: "y=3x+5", expect: { showsOf: [{ name: hl, shows: "y=2x+1" }], diagnostics: *d } }
     - { do: typeMath, name: ik, value: "y=3x+5", expect: { showsOf: [{ name: hk, shows: "y=3x+5" }], diagnostics: *d } }
 expectedFailures:
@@ -758,36 +760,52 @@ expectedFailures:
         reason: "no warning at a binding that can never write"
         fails:
             - 'after the load: no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
     cells:
         ref: "#4166, #3178"
         reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
         fails:
             - "after the load: hl shows"
             - 'after the load: no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - "after step 2 (typeMath): hl shows"
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - "after step 3 (typeMath): hk shows"
+            - "after step 3 (typeMath): hl shows"
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
+            - "after step 4 (typeMath): hk shows"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
+            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
+            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
 ```
 
 ```yaml case
@@ -4767,12 +4785,13 @@ name: a change to an attribute of an extend written fixed="false" is refused by 
 principle: ATTRIBUTES-2.4
 doenetML: |
     <p name="p"><text name="t" fixed hide="false">a</text><text extend="$t" name="c" fixed="false"/></p>
-    <graph name="g" fixed xMin="-4"/><graph extend="$g" name="h" fixed="false"/><text name="free" hide="false">b</text>
+    <graph name="g" fixed xMin="-4"/><graph extend="$g" name="h" fixed="false"/><p name="q">c<text name="free" hide="false">b</text></p>
     <updateValue name="u1" target="$c.hide" newValue="true" type="boolean"/><updateValue name="u2" target="$h.xMin" newValue="-8" type="number"/><updateValue name="u3" target="$free.hide" newValue="true" type="boolean"/>
 expect: { showsOf: [{ name: p, shows: aa }], renders: { g: { xMin: -4 }, h: { xMin: -4 } } }
 steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: aa }] } }
     - { do: click, name: u2, expect: { renders: { g: { xMin: -4 }, h: { xMin: -4 } } } }
+    - { do: click, name: u3, expect: { showsOf: [{ name: q, shows: c }] } }
 expectedFailures:
     cells:
         ref: "#3204"
@@ -4780,6 +4799,7 @@ expectedFailures:
         fails:
             - "after step 1 (click): p shows"
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
