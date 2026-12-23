@@ -389,7 +389,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// A text-valued join of `n` inputs with `sep` between them (ADR 0058).
-fn join_with(n: usize, sep: Sep) -> OpSpec {
+pub(super) fn join_with(n: usize, sep: Sep) -> OpSpec {
     OpSpec::Sym(SymKind::JoinWith {
         n: crate::limits::byte(n),
         kinds: 0,
@@ -492,7 +492,7 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word
 
 /// A title from a host's `template` (`crate::words`): its text as given,
 /// `word` for the name and the section's number for the number, joined.
-fn from_template(
+pub(super) fn from_template(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     template: &str,

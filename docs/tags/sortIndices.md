@@ -34,12 +34,6 @@ expect:
     references:
         - { ref: "$si[1]", value: 2 }
         - { ref: $si.numItems, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "numItems of a sortIndices is a blank"
-        fails:
-            - "after the load: $si.numItems is"
 ```
 
 ```yaml case

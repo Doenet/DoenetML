@@ -41,7 +41,7 @@ component! {
     /// submitted. `creditAchievedIfSubmit` is the credit the matches earn;
     /// `credit` what the last submit took of it (0 when hand graded).
     tags: ["matching"],
-    flags: [container, worked],
+    flags: [container, worked, hides_authored_order],
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     child_types { response: MatchResponse }
     submit: Copies(creditAchievedIfSubmit, credit),
