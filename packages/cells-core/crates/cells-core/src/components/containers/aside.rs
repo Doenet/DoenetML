@@ -73,6 +73,8 @@ component! {
         submitLabelNoCorrectness,
     }
     attributes {
+        // Its heading's depth, as written (aside.depth); the view reads it.
+        level: Text,
         includeParentNumber: LiteralFlag,
         // Which words its untitled heading shows (ADR 0058), as a
         // section's: the view composes the heading from them too.
