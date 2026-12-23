@@ -767,14 +767,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the updateValue is a button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1430,15 +1422,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-    cells:
-        ref: "#4120, #3462"
-        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223); and the list entry written is lost at the save-and-reload round trip"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"u2\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
 ```
 
 ### repeat.literal-per-iteration: a literal in the template is each iteration's own
@@ -1605,14 +1588,6 @@ steps:
                 }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding to a generated value: the input snaps back silently"
         fails:

@@ -60,6 +60,12 @@ impl<'c> Builder<'c> {
                 if let ([one], 0) = (targets.as_slice(), j) {
                     return Ok(*one);
                 }
+                // A reference naming nothing at the load (an entry of an
+                // empty list): each coordinate the blank (#3444).
+                let missing = self.missing_slot();
+                if targets.is_empty() || targets == [missing] {
+                    return Ok(missing);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
