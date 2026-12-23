@@ -345,7 +345,6 @@ curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
 derivative.text                    #2866
-derivative.variables               #2866
 electronConfiguration@anchor       #2866
 electronConfiguration@assumptions  #2866
 electronConfiguration@createIntervals #2866
@@ -398,7 +397,6 @@ fractionInput.text                 #2866
 function@applyStyleToLabel         #2866
 function.latex                     #2866
 function.text                      #2866
-function.variables                 #2866
 functionIterates@asList            #2866
 functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866
@@ -519,16 +517,8 @@ pretzel@showCorrectness            #2866
 product@assumptions                #2866
 product@createIntervals            #2866
 product@createVectors              #2866
-rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
-rectangle@allowTranslation         #2866
-rectangle@minShrink                #2866
-rectangle@preserveSimilarity       #2866
-rectangle@rigid                    #2866
-rectangle@rotateAround             #2866
-rectangle@rotationCenter           #2866
-rectangle@rotationVertex           #2866
 ref.text                           #2866
 regionHalfPlane@applyStyleToLabel  #2866
 regularPolygon@allowDilation       #2866

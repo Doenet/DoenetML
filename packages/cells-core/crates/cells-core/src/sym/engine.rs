@@ -1303,6 +1303,21 @@ impl Engine {
         self.push(e)
     }
 
+    /// A function's domains, four numbers per variable (`lo`, `hi`, and
+    /// whether each end is closed, 1): the list of their intervals, one
+    /// per variable. An endpoint that is no number is the blank.
+    pub fn domains(&mut self, vs: &[f64]) -> Handle {
+        let end = |v: f64| if v.is_nan() { Expr::Blank } else { number(v) };
+        let items: Vec<Expr> = vs
+            .chunks_exact(4)
+            .map(|d| Expr::Interval {
+                endpoints: Box::new((end(d[0]), end(d[1]))),
+                closed: (d[2] == 1.0, d[3] == 1.0),
+            })
+            .collect();
+        self.push(Expr::Seq(me::expr::SeqKind::List, items))
+    }
+
     /// The list of the expressions `hs`, in order, each of those `lists`
     /// marks (bit `i` for `hs[i]`) a list value whose items join (ADR 0041
     /// decision 5's `mergeMathLists`), none for a blank one, an empty
