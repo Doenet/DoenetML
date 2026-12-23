@@ -639,21 +639,14 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '1|2|2|20' }, { name: k, shows: '2|2|1' }, { name: m, shows: '3|3|3|(3, 4)|3|3|2|3' }] }
 expectedFailures:
     cells:
-        ref: "#4544, #4546, #4378, #3445, #2989"
-        reason: "an index after an entry of a list of points is a blank, a value property after one is refused, and a list of vectors or of points of one coordinate is unsupported"
+        ref: "#4544, #4546, #3445, #2989"
+        reason: "an index after an entry of a list of points is a blank, a list of vectors or of points of one coordinate is unsupported, and an index into a repeat's item is not indexable"
         fails:
             - 'after the load: p shows'
             - 'after the load: k shows'
-            - 'after the load: m shows'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[$two].value[$two]"'
-            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[$one]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$vl[2].value[1]"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\" type=\"point\">(1) (2)</list>"'
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
 ```
 
 ```yaml case
@@ -796,27 +789,6 @@ steps:
     - { do: typeMath, name: w2, value: '8', expect: {} }
     - { do: typeMath, name: w3, value: '6', expect: {} }
     - { do: typeMath, name: w4, value: '8', expect: { showsOf: [{ name: p, shows: '(1, 9), (8, 4)|((1, 2), (6, 4)), 5|(1,2), (8,4)' }] } }
-expectedFailures:
-    cells:
-        ref: "#4378, #4544, #3462"
-        reason: "a value property after an entry is refused, and the changed entry is lost at a reload"
-        fails:
-            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
 ```
 
 ```yaml case
