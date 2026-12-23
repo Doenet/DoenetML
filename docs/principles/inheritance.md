@@ -1182,8 +1182,9 @@ acts. Every other change is refused, whether a reader makes it or an action woul
 - the other interactive widgets: `<ref>` links, `<solution>` toggles, the paginator, the
   spreadsheet, and Parsons, matching and card-sort widgets;
 - containers: any tag whose content can hold an input or a button (`<div>`, `<p>`, `<span>`,
-  `<li>`, `<section>`, `<problem>`, `<group>`, …), which pass it to what is inside them
-  (INHERITANCE-1.5).
+  `<li>`, `<section>`, `<problem>`, `<group>`, and `<m>`, `<me>` and `<md>`, which hold inputs,
+  `m.inputs`, …), which pass it to what is inside them (INHERITANCE-1.5): an `<md>`'s to the inputs
+  in its rows.
 
 On any other tag, a graphical object included, it is an attribute the tag doesn't have: an error
 at the attribute (DIAGNOSTICS-2.8). `fixed`, `fixLocation` and `draggable` are what hold a
@@ -1417,6 +1418,43 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disabled><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer>"'
             - "after step 4 (submit): shows"
             - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disabled><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer>"'
+```
+
+```yaml case
+name: an input in a disabled m, me or md takes no typing
+principle: INHERITANCE-1.5
+doenetML: <m disabled>x = <mathInput name="mi"/></m><me disabled>y = <mathInput name="mie"/></me><md disabled><mrow>z &= <mathInput name="mr"/></mrow></md><m>w = <mathInput name="free"/></m>
+expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
+    - { do: typeMath, name: mie, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
+    - { do: typeMath, name: mr, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = ＿" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "x = ＿y = ＿\\notag z & = ＿w = 5" } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <m>, <me> or <md>: an error at each, and the inputs take typing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<m disabled>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<me disabled>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<md disabled>'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<m disabled>'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<me disabled>'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<md disabled>'
 ```
 
 ```yaml case

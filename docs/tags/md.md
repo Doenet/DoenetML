@@ -14,8 +14,9 @@ by `\\` and each unnumbered row marked `\notag`.
 ### md.rows: an `<md>` draws its rows as aligned lines
 
 **Statement.** An `<md>` draws each `<mrow>` as a line, aligned at the `&` written in each, with no
-numbers. `$d.latex` is its LaTeX, and `$d.text` its text, the rows' texts joined by `\\` and a line
-break, a numbered row's number after it.
+numbers. `\amp` written in a row is the same as `&`: the row is aligned there, the LaTeX keeps it as
+written, and the text leaves it out, as it leaves out `&`. `$d.latex` is its LaTeX, and `$d.text`
+its text, the rows' texts joined by `\\` and a line break, a numbered row's number after it.
 
 ```yaml case
 name: an md draws its rows, aligned, with no numbers
@@ -28,6 +29,20 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$d.latex"'
+```
+
+```yaml case
+name: a row aligned with \amp is drawn as one aligned with &, and its text leaves both out
+doenetML: <md name="d"><mrow>q \amp = \sin(x)</mrow><mrow>y &= 2</mrow></md><p>{$d.latex}</p><p>{$d.text}</p>
+expect: { shows: "\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2 {\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2} {q = sin(x)\\\\\ny = 2}" }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an md has no latex or text property: an error box at each reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$d.latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.text"'
 ```
 
 ```yaml case
