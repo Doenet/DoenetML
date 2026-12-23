@@ -1,20 +1,20 @@
 {
     "summary": {
         "attribute_errors": 56,
-        "attributes": 4847,
+        "attributes": 4863,
         "deferred": ["doenetML (#4057)"],
-        "deferred_properties": 268,
+        "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 95,
-            "computed": 629,
-            "meta": 60,
+            "attribute echo": 89,
+            "computed": 609,
+            "meta": 61,
             "style": 29
         },
-        "missing_properties": 813,
-        "probed_tags": 268,
-        "properties": 6151,
-        "property_errors": 15,
-        "refused_attributes": 910,
+        "missing_properties": 788,
+        "probed_tags": 269,
+        "properties": 6164,
+        "property_errors": 18,
+        "refused_attributes": 867,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -29,7 +29,7 @@
             "constraintUnion",
             "controlVectors"
         ],
-        "unprobed_tags": ["updateValue"],
+        "unprobed_tags": [],
         "unreachable_properties": 106
     },
     "tags": {
@@ -43,8 +43,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -62,9 +60,7 @@
         },
         "alert": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -245,9 +241,7 @@
         },
         "attr": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -300,8 +294,6 @@
             "properties": 37,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "perpendicularTo",
                 "parallelTo",
                 "variables"
@@ -371,9 +363,7 @@
         },
         "c": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -453,8 +443,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -470,9 +458,7 @@
         },
         "cellBlock": {
             "attributes": 8,
-            "missing": {
-                "attribute echo": ["rowNum", "colNum"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -687,11 +673,8 @@
             "properties": 46,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "verticesDraggable",
                 "vertices",
-                "showCoordsWhenDragging",
                 "rigid",
                 "preserveSimilarity",
                 "rotationHandleVertices",
@@ -721,9 +704,7 @@
         },
         "column": {
             "attributes": 11,
-            "missing": {
-                "attribute echo": ["colNum", "hAlign", "topBorder", "endBorder"]
-            },
+            "missing": {},
             "properties": 12,
             "refused": []
         },
@@ -739,7 +720,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "considerAsResponses": {
             "attributes": 6,
@@ -910,7 +891,6 @@
                 "periodic",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "showCoordsWhenDragging",
                 "nearestPointAsCurve"
             ]
         },
@@ -924,9 +904,7 @@
         },
         "delete": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1047,9 +1025,7 @@
         },
         "em": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1069,10 +1045,7 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "z",
-                "showCoordsWhenDragging",
                 "addControls",
                 "hideOffGraphIndicator",
                 "controlOrder"
@@ -1107,14 +1080,11 @@
             ],
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "draggable",
                 "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "showCoordsWhenDragging",
                 "nearestPointAsCurve"
             ]
         },
@@ -1125,12 +1095,7 @@
                 "meta": ["draggable"]
             },
             "properties": 38,
-            "refused": [
-                "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
-                "draggable"
-            ]
+            "refused": ["disabled", "draggable"]
         },
         "equilibriumPoint": {
             "attributes": 30,
@@ -1148,10 +1113,7 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "z",
-                "showCoordsWhenDragging",
                 "addControls",
                 "hideOffGraphIndicator",
                 "controlOrder"
@@ -1289,8 +1251,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1506,9 +1466,7 @@
         },
         "insert": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1763,12 +1721,7 @@
             "attributes": 28,
             "missing": {},
             "properties": 30,
-            "refused": [
-                "disabled",
-                "addControls",
-                "showCoordsWhenDragging",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "list": {
             "attributes": 19,
@@ -2274,8 +2227,6 @@
             "properties": 37,
             "refused": [
                 "disabled",
-                "applyStyleToLabel",
-                "maskLabel",
                 "draggable",
                 "flipFunction",
                 "numDiscretizationPoints",
@@ -2284,7 +2235,6 @@
                 "extrapolateBackward",
                 "extrapolateForward",
                 "splineForm",
-                "showCoordsWhenDragging",
                 "nearestPointAsCurve"
             ]
         },
@@ -2447,7 +2397,6 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
                 "controlOrder"
@@ -2457,11 +2406,7 @@
             "attributes": 32,
             "missing": {},
             "properties": 33,
-            "refused": [
-                "disabled",
-                "showCoordsWhenDragging",
-                "rotationHandleVertices"
-            ]
+            "refused": ["disabled", "rotationHandleVertices"]
         },
         "pre": {
             "attributes": 6,
@@ -2544,9 +2489,7 @@
         },
         "q": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -2578,7 +2521,6 @@
             "properties": 42,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rigid",
                 "preserveSimilarity",
                 "rotationHandleVertices",
@@ -2610,7 +2552,7 @@
             "attributes": 15,
             "missing": {},
             "properties": 15,
-            "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
+            "refused": ["disabled"]
         },
         "regionBetweenCurves": {
             "attribute_errors": [
@@ -2620,7 +2562,7 @@
             "attributes": 15,
             "missing": {},
             "properties": 16,
-            "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
+            "refused": ["disabled"]
         },
         "regionHalfPlane": {
             "attributes": 13,
@@ -2640,7 +2582,6 @@
             "properties": 45,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rigid",
                 "rotationHandleVertices",
                 "rotateAround",
@@ -2659,13 +2600,13 @@
             "attributes": 9,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "repeatForSequence": {
             "attributes": 15,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "rightHandSide": {
             "attributes": 28,
@@ -2697,8 +2638,6 @@
             "properties": 52,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2860,8 +2799,6 @@
             "properties": 51,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2913,8 +2850,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2980,28 +2915,22 @@
             "attributes": 16,
             "missing": {
                 "attribute echo": ["hiddenColumns", "hiddenRows"],
-                "computed": [
-                    "evaluatedCells",
-                    "evaluatedRows",
-                    "evaluatedColumns",
-                    "pointsInCells",
-                    "pointsInRows",
-                    "pointsInColumns"
-                ]
+                "computed": ["pointsInCells", "pointsInRows", "pointsInColumns"]
             },
             "properties": 28,
             "property_errors": [
                 "cells: cells-unsupported",
                 "rows: cells-unsupported",
-                "columns: cells-unsupported"
+                "columns: cells-unsupported",
+                "evaluatedCells: cells-unsupported",
+                "evaluatedRows: cells-unsupported",
+                "evaluatedColumns: cells-unsupported"
             ],
             "refused": []
         },
         "sq": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3193,25 +3122,19 @@
         },
         "tag": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "tagc": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "tage": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3233,16 +3156,13 @@
         },
         "term": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "text": {
             "attributes": 12,
             "missing": {
-                "computed": ["words", "characters", "list"],
                 "meta": ["draggable"]
             },
             "properties": 25,
@@ -3251,14 +3171,7 @@
         "textInput": {
             "attributes": 17,
             "missing": {
-                "computed": [
-                    "shortDescription",
-                    "focused",
-                    "anchor",
-                    "words",
-                    "characters",
-                    "list"
-                ],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 30,
@@ -3288,7 +3201,6 @@
             "properties": 40,
             "refused": [
                 "disabled",
-                "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
                 "controlOrder"
@@ -3312,9 +3224,13 @@
             "refused": []
         },
         "updateValue": {
-            "unprobed": [
-                "cells-action-never-acts: this <updateValue> can never act: it has no target. Write the value it changes as its target."
-            ]
+            "attributes": 16,
+            "missing": {
+                "computed": ["anchor"],
+                "meta": ["draggable"]
+            },
+            "properties": 13,
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "variance": {
             "attributes": 31,
@@ -3353,7 +3269,6 @@
                 "disabled",
                 "addControls",
                 "displayWithAngleBrackets",
-                "showCoordsWhenDragging",
                 "controlOrder"
             ]
         },

@@ -1025,14 +1025,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the updateValue is a button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case

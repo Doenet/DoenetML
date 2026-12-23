@@ -806,7 +806,11 @@ pub(crate) mod evaluate {
                         domains: None,
                         symbolic: None,
                         post: None,
-                        kind: (!attrs.forceNumeric).then_some(expr_port),
+                        // A type evaluated numerically (a piecewise function) is
+                        // a number at its input, unless forced symbolic.
+                        kind: (!attrs.forceNumeric
+                            && !ty.is_some_and(|ty| ty.def().flags.evaluated_numerically))
+                        .then_some(expr_port),
                     },
                 )
             }

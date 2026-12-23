@@ -70,10 +70,10 @@ component! {
     }
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     constrain_target { polygon: true, vertices: 4 }
     attributes {
-        vertices: Points,
+        vertices: PlanarPoints,
         center: Point,
         width: Scalar,
         height: Scalar,

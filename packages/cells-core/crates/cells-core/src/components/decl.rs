@@ -254,6 +254,9 @@ pub enum AttrKind {
     Points {
         /// The most points the list may hold.
         max: Option<usize>,
+        /// Points in the plane: one of three coordinates loses its third,
+        /// with a warning at the attribute (a rectangle's corners, #2989).
+        planar: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source
@@ -562,6 +565,10 @@ pub enum Role {
     /// A list of texts written as a whole (#4107): what it holds a text a
     /// write replaces, its items that text's.
     WrittenTexts,
+    /// What a `$ref` child naming a text's `characters`, `words` or `list`
+    /// shows as (#2988): its pieces, one text each, as many as the text
+    /// holds, a count that rebuilds when it changes (ADR 0032).
+    TextPieces,
     /// As [`Role::WrittenTexts`], of booleans.
     WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
@@ -658,6 +665,7 @@ impl Role {
         Role::BooleanValues,
         Role::CappedNumberValues,
         Role::WrittenTexts,
+        Role::TextPieces,
         Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
@@ -1465,6 +1473,11 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
+    /// What it makes reads its `disabled`, as what is in a container
+    /// reads the container's (INHERITANCE-1.4): a repeat's iterations, a
+    /// conditional content's case, as the current core's replacements
+    /// read their composite's. It has `disabled` (ADR 0122).
+    pub passes_disabled: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,
@@ -1539,6 +1552,11 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// An evaluation of it at an input (`$$f(2)`, `<evaluate>`) is a
+    /// number, never its formula with the input put in: a
+    /// `<piecewiseFunction>`, evaluated numerically as the current core's
+    /// (`symbolic` false).
+    pub evaluated_numerically: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
@@ -1772,6 +1790,9 @@ pub enum AggOp {
     /// `<lorem>`'s words or sentences as they show in text, which a
     /// `<choice>` of one is (CORE-REQUESTS row 79).
     Texts,
+    /// The items' texts, separated by `0`: a spreadsheet's row of places'
+    /// texts, and its rows, as its formulas read them (#2970).
+    TextsWith(crate::program::texts::Sep),
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`

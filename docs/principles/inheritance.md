@@ -4508,13 +4508,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
 ```
 
 ```yaml case
@@ -4925,8 +4918,8 @@ expectedFailures:
             - "after the load: w2 shows"
             - "after the load: w6 shows"
     cells:
-        ref: "#2982, #4017"
-        reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
+        ref: "#4017"
+        reason: "an index after the name of a conditionalContent's case is refused"
         fails:
             - "after the load: e2 shows"
             - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'

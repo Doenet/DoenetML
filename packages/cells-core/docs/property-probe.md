@@ -6,24 +6,20 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
-| tags probed                                         |   268 |  269 |       |
-| properties missing                                  |   813 | 6151 |   13% |
-| … attribute echo                                    |    95 |      |       |
-| … computed                                          |   629 |      |       |
-| … meta                                              |    60 |      |       |
+| tags probed                                         |   269 |  269 |       |
+| properties missing                                  |   788 | 6164 |   13% |
+| … attribute echo                                    |    89 |      |       |
+| … computed                                          |   609 |      |       |
+| … meta                                              |    61 |      |       |
 | … style                                             |    29 |      |       |
-| properties deferred, not probed: `doenetML` (#4057) |   268 |      |       |
-| attributes refused                                  |   910 | 4847 |   19% |
-| property references failing otherwise               |    15 |      |       |
+| properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
+| attributes refused                                  |   867 | 4863 |   18% |
+| property references failing otherwise               |    18 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
 Attributes not tried: `name`, `extend`, `copy`, `copyWithState` (every tag's naming and copying). Tags of the schema the cells core does not have: 3.
-
-## Tags not probed
-
-- `updateValue`: cells-action-never-acts: this <updateValue> can never act: it has no target. Write the value it changes as its target.
 
 ## By tag
 
@@ -31,9 +27,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 
 | tag                              | props missing | meta | style | echo | computed | attrs refused |
 | -------------------------------- | ------------: | ---: | ----: | ---: | -------: | ------------: |
-| `abs`                            |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
+| `abs`                            |          6/50 |    1 |     0 |    2 |        3 |          6/28 |
 | `activity`                       |          1/33 |    0 |     1 |    0 |        0 |          1/34 |
-| `alert`                          |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `alert`                          |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `and`                            |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
 | `angle`                          |          0/25 |    0 |     0 |    0 |        0 |          1/26 |
 | `animateFromSequence`            |          0/14 |    0 |     0 |    0 |        0 |          0/17 |
@@ -45,12 +41,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `argMin`                         |         22/49 |    1 |     0 |    2 |       19 |         13/29 |
 | `aside`                          |          3/33 |    0 |     1 |    0 |        2 |          0/34 |
 | `atom`                           |          0/36 |    0 |     0 |    0 |        0 |          1/13 |
-| `attr`                           |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `attr`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           1/8 |
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          6/25 |
-| `bestFitLine`                    |          6/37 |    1 |     0 |    0 |        5 |          6/22 |
+| `bestFitLine`                    |          6/37 |    1 |     0 |    0 |        5 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
@@ -58,7 +54,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `boolean`                        |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
 | `booleanInput`                   |          4/20 |    1 |     0 |    0 |        3 |          3/15 |
 | `br`                             |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
-| `c`                              |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `c`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `callAction`                     |          2/13 |    1 |     0 |    0 |        1 |          4/18 |
 | `caption`                        |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `card`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
@@ -66,21 +62,21 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cascade`                        |          1/11 |    0 |     1 |    0 |        0 |          0/16 |
 | `cascadeMessage`                 |          1/20 |    0 |     0 |    0 |        1 |          0/15 |
 | `case`                           |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
-| `ceil`                           |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
+| `ceil`                           |          6/50 |    1 |     0 |    2 |        3 |          6/28 |
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
-| `cellBlock`                      |           2/9 |    0 |     0 |    2 |        0 |           0/8 |
+| `cellBlock`                      |           0/9 |    0 |     0 |    0 |        0 |           0/8 |
 | `chart`                          |         18/38 |    0 |     0 |    0 |       18 |         20/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          4/29 |    0 |     0 |    0 |        4 |          0/17 |
 | `circle`                         |          3/43 |    0 |     0 |    0 |        3 |         13/38 |
 | `clampFunction`                  |         30/54 |    0 |     2 |    0 |       28 |         20/35 |
 | `clampNumber`                    |         21/52 |    1 |     0 |    2 |       18 |         12/30 |
-| `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         17/40 |
+| `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         14/40 |
 | `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
 | `collect`                        |           0/6 |    0 |     0 |    0 |        0 |           0/3 |
-| `column`                         |          4/12 |    0 |     0 |    4 |        0 |          0/11 |
+| `column`                         |          0/12 |    0 |     0 |    0 |        0 |          0/11 |
 | `conclusion`                     |          1/19 |    0 |     0 |    0 |        1 |          0/15 |
-| `conditionalContent`             |           0/7 |    0 |     0 |    0 |        0 |           1/7 |
+| `conditionalContent`             |           0/7 |    0 |     0 |    0 |        0 |           0/7 |
 | `considerAsResponses`            |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
 | `constrainTo`                    |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `constrainToGraph`               |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
@@ -95,9 +91,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cumulativeMin`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeProduct`              |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeSum`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
-| `curve`                          |         12/47 |    1 |     0 |    0 |       11 |          8/34 |
+| `curve`                          |         12/47 |    1 |     0 |    0 |       11 |          7/34 |
 | `definition`                     |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
-| `delete`                         |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `derivative`                     |         17/54 |    0 |     2 |    0 |       15 |          5/35 |
 | `description`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `differences`                    |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
@@ -107,11 +103,11 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `eigenDecomposition`             |          0/15 |    0 |     0 |    0 |        0 |          1/11 |
 | `electronConfiguration`          |         18/50 |    1 |     0 |    2 |       15 |         11/28 |
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
-| `em`                             |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `endpoint`                       |          7/40 |    0 |     0 |    0 |        7 |          8/30 |
-| `equilibriumCurve`               |         12/49 |    1 |     0 |    0 |       11 |         10/35 |
-| `equilibriumLine`                |          4/38 |    1 |     0 |    0 |        3 |          4/26 |
-| `equilibriumPoint`               |          7/40 |    0 |     0 |    0 |        7 |          8/30 |
+| `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
+| `endpoint`                       |          7/40 |    0 |     0 |    0 |        7 |          5/30 |
+| `equilibriumCurve`               |         12/49 |    1 |     0 |    0 |       11 |          7/35 |
+| `equilibriumLine`                |          4/38 |    1 |     0 |    0 |        3 |          2/26 |
+| `equilibriumPoint`               |          7/40 |    0 |     0 |    0 |        7 |          5/30 |
 | `evaluate`                       |         20/53 |    1 |     0 |    2 |       17 |         10/32 |
 | `example`                        |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `exercise`                       |          1/33 |    0 |     1 |    0 |        0 |          1/34 |
@@ -121,7 +117,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `feedback`                       |           0/6 |    0 |     0 |    0 |        0 |           1/6 |
 | `feedbackDefinition`             |           0/7 |    0 |     0 |    0 |        0 |           1/8 |
 | `figure`                         |          1/10 |    0 |     0 |    0 |        1 |           0/8 |
-| `floor`                          |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
+| `floor`                          |          6/50 |    1 |     0 |    2 |        3 |          6/28 |
 | `footnote`                       |           1/9 |    0 |     0 |    0 |        1 |           0/6 |
 | `fractionInput`                  |          8/31 |    0 |     0 |    3 |        5 |          5/23 |
 | `function`                       |         13/52 |    0 |     0 |    0 |       13 |          3/33 |
@@ -137,7 +133,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `image`                          |          2/30 |    0 |     0 |    0 |        2 |          3/28 |
 | `implies`                        |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
 | `indexOf`                        |          1/13 |    0 |     0 |    0 |        1 |          2/14 |
-| `insert`                         |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `insert`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `intComma`                       |         11/25 |    1 |     0 |    0 |       10 |          2/11 |
 | `integer`                        |          5/24 |    1 |     0 |    0 |        4 |          4/19 |
 | `intersection`                   |           0/3 |    0 |     0 |    0 |        0 |           1/7 |
@@ -155,7 +151,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `legend`                         |          1/15 |    0 |     0 |    0 |        1 |          2/13 |
 | `li`                             |          1/20 |    0 |     0 |    0 |        1 |          0/15 |
 | `line`                           |          4/36 |    1 |     0 |    0 |        3 |          2/25 |
-| `lineSegment`                    |          0/30 |    0 |     0 |    0 |        0 |          4/28 |
+| `lineSegment`                    |          0/30 |    0 |     0 |    0 |        0 |          3/28 |
 | `list`                           |           0/8 |    0 |     0 |    0 |        0 |          5/19 |
 | `lorem`                          |           0/7 |    0 |     0 |    0 |        0 |          1/13 |
 | `lq`                             |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -197,7 +193,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `page`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `paginator`                      |           0/9 |    0 |     0 |    0 |        0 |           0/7 |
 | `paginatorControls`              |          4/11 |    0 |     0 |    0 |        4 |          0/10 |
-| `parabola`                       |          2/37 |    1 |     0 |    0 |        1 |         13/30 |
+| `parabola`                       |          2/37 |    1 |     0 |    0 |        1 |         10/30 |
 | `paragraphs`                     |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `parsons`                        |          3/27 |    0 |     0 |    0 |        3 |          1/13 |
 | `part`                           |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
@@ -207,8 +203,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |          7/27 |    1 |     0 |    0 |        6 |          2/13 |
 | `point`                          |          4/38 |    0 |     0 |    0 |        4 |          4/29 |
-| `polygon`                        |          0/40 |    0 |     0 |    0 |        0 |          5/38 |
-| `polyline`                       |          0/33 |    0 |     0 |    0 |        0 |          3/32 |
+| `polygon`                        |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
+| `polyline`                       |          0/33 |    0 |     0 |    0 |        0 |          2/32 |
 | `pre`                            |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `premise`                        |           0/8 |    0 |     0 |    0 |        0 |           0/7 |
 | `pretzel`                        |          4/28 |    0 |     1 |    0 |        3 |          6/18 |
@@ -216,19 +212,19 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `problems`                       |          1/33 |    0 |     1 |    0 |        0 |          0/34 |
 | `product`                        |          6/52 |    1 |     0 |    2 |        3 |         10/30 |
 | `proof`                          |          2/30 |    0 |     1 |    0 |        1 |          0/32 |
-| `q`                              |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `q`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `question`                       |          1/33 |    0 |     1 |    0 |        0 |          1/34 |
 | `ray`                            |          1/25 |    1 |     0 |    0 |        0 |          2/22 |
-| `rectangle`                      |          2/42 |    0 |     0 |    0 |        2 |         15/41 |
+| `rectangle`                      |          2/42 |    0 |     0 |    0 |        2 |         14/41 |
 | `ref`                            |          1/11 |    0 |     0 |    0 |        1 |           1/9 |
-| `regionBetweenCurveXAxis`        |          0/15 |    0 |     0 |    0 |        0 |          3/15 |
-| `regionBetweenCurves`            |          0/16 |    0 |     0 |    0 |        0 |          3/15 |
+| `regionBetweenCurveXAxis`        |          0/15 |    0 |     0 |    0 |        0 |          1/15 |
+| `regionBetweenCurves`            |          0/16 |    0 |     0 |    0 |        0 |          1/15 |
 | `regionHalfPlane`                |          0/15 |    0 |     0 |    0 |        0 |          3/13 |
-| `regularPolygon`                 |          2/45 |    0 |     0 |    0 |        2 |         14/47 |
-| `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           1/9 |
-| `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          1/15 |
+| `regularPolygon`                 |          2/45 |    0 |     0 |    0 |        2 |         13/47 |
+| `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           0/9 |
+| `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          0/15 |
 | `rightHandSide`                  |         12/50 |    1 |     0 |    2 |        9 |          1/28 |
-| `round`                          |          8/52 |    1 |     0 |    2 |        5 |          8/30 |
+| `round`                          |          8/52 |    1 |     0 |    2 |        5 |          6/30 |
 | `row`                            |          0/13 |    0 |     0 |    0 |        0 |          0/12 |
 | `rq`                             |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `rsq`                            |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -244,12 +240,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `selectRandomNumbers`            |          4/32 |    0 |     0 |    0 |        4 |          1/32 |
 | `sequence`                       |          0/13 |    0 |     0 |    0 |        0 |          1/18 |
 | `series`                         |          3/17 |    0 |     0 |    0 |        3 |           2/8 |
-| `setSmallToZero`                 |          6/51 |    1 |     0 |    2 |        3 |          8/29 |
+| `setSmallToZero`                 |          6/51 |    1 |     0 |    2 |        3 |          6/29 |
 | `setup`                          |           0/3 |    0 |     0 |    0 |        0 |           0/6 |
 | `shortDescription`               |           1/9 |    0 |     0 |    0 |        1 |           0/6 |
 | `shuffle`                        |           0/8 |    0 |     0 |    0 |        0 |           1/8 |
 | `sideBySide`                     |          5/12 |    0 |     0 |    0 |        5 |          0/11 |
-| `sign`                           |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
+| `sign`                           |          6/50 |    1 |     0 |    2 |        3 |          6/28 |
 | `slider`                         |          2/26 |    0 |     0 |    0 |        2 |          2/24 |
 | `slopeField`                     |          0/16 |    0 |     0 |    0 |        0 |          1/16 |
 | `solution`                       |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
@@ -258,8 +254,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `sortIndices`                    |          0/13 |    0 |     0 |    0 |        0 |          1/16 |
 | `span`                           |          1/19 |    0 |     0 |    0 |        1 |          0/15 |
 | `split`                          |           0/3 |    0 |     0 |    0 |        0 |           1/9 |
-| `spreadsheet`                    |          8/28 |    0 |     0 |    2 |        6 |          0/16 |
-| `sq`                             |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `spreadsheet`                    |          5/28 |    0 |     0 |    2 |        3 |          0/16 |
+| `sq`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `stack`                          |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `standardDeviation`              |          6/53 |    1 |     0 |    2 |        3 |         10/31 |
 | `statement`                      |          1/19 |    0 |     0 |    0 |        1 |          0/15 |
@@ -275,22 +271,23 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `summaryStatistics`              |          1/25 |    0 |     0 |    0 |        1 |          1/12 |
 | `table`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
 | `tabular`                        |          0/16 |    0 |     0 |    0 |        0 |          0/14 |
-| `tag`                            |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `tagc`                           |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `tage`                           |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
+| `tag`                            |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
+| `tagc`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
+| `tage`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `tally`                          |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `task`                           |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
-| `term`                           |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `text`                           |          4/25 |    1 |     0 |    0 |        3 |          1/12 |
-| `textInput`                      |          7/30 |    1 |     0 |    0 |        6 |          3/17 |
+| `term`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
+| `text`                           |          1/25 |    1 |     0 |    0 |        0 |          1/12 |
+| `textInput`                      |          4/30 |    1 |     0 |    0 |        3 |          3/17 |
 | `theorem`                        |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `title`                          |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
-| `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          5/38 |
+| `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
 | `triggerSet`                     |          2/12 |    1 |     0 |    0 |        1 |          3/14 |
 | `ul`                             |          1/19 |    0 |     0 |    0 |        1 |          0/17 |
+| `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/16 |
 | `variance`                       |          6/53 |    1 |     0 |    2 |        3 |         10/31 |
 | `variantControl`                 |           0/7 |    0 |     0 |    0 |        0 |          1/12 |
-| `vector`                         |          1/40 |    0 |     0 |    0 |        1 |          5/32 |
+| `vector`                         |          1/40 |    0 |     0 |    0 |        1 |          4/32 |
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
 | `when`                           |          1/24 |    0 |     0 |    0 |        1 |          4/19 |

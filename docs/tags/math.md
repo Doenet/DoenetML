@@ -721,12 +721,6 @@ expect:
 name: the entries of a plain tuple are simplified as a full simplify and normalizeOrder say
 doenetML: <p><math simplify>(1+1, x+x)</math>|<math simplify="normalizeOrder">(1+1, x+x)</math></p>
 expect: { shows: "(2, 2 x)|(1 + 1, x + x)" }
-expectedFailures:
-    cells:
-        ref: "#4326"
-        reason: "a full simplify leaves x + x, and normalizeOrder adds 1 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.expand: `expand` multiplies out

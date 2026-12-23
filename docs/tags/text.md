@@ -228,18 +228,6 @@ expect:
         - { ref: $g.numCharacters, value: 2 }
         - { ref: "$g.characters[1]", value: 👍🏽 }
         - { ref: "$g.characters[2]", value: a }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text has no characters property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.characters"'
-            - "after the load: $t.characters[1] is"
-            - "after the load: $t.characters[6] is"
-            - "after the load: $t.characters[11] is"
-            - "after the load: $g.characters[1] is"
-            - "after the load: $g.characters[2] is"
 ```
 
 ### text.words: `numWords` and `words` are the words spaces separate
@@ -260,16 +248,6 @@ expect:
         - { ref: "$t.words[1]", value: Hello }
         - { ref: "$t.words[2]", value: there }
         - { ref: "$t.words[3]", value: now }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text has no words property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.words"'
-            - "after the load: $t.words[1] is"
-            - "after the load: $t.words[2] is"
-            - "after the load: $t.words[3] is"
 ```
 
 ```yaml case
@@ -288,14 +266,6 @@ expectedFailures:
         reason: "an empty text has one word: numWords is 1"
         fails:
             - "after the load: $e.numWords is"
-    cells:
-        ref: "#2988"
-        reason: "a text has no words property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.words"'
-            - "after the load: $t.words[1] is"
-            - "after the load: $t.words[2] is"
 ```
 
 ### text.list: `numListItems` and `list` are the items commas separate
@@ -328,14 +298,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no list property"
+        reason: "a typed list splicing a structure's items (LISTS-2.5 decision 9): $t.list in a <list> is read as one item"
         fails:
-            - "after the load: shows"
-            - "after the load: $t.list[1] is"
-            - "after the load: $t.list[2] is"
             - "after the load: $l.numItems is"
             - "after the load: $l[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.list"'
 ```
 
 ```yaml case
@@ -380,22 +346,6 @@ expectedFailures:
             - "after the load: $i.numListItems is"
             - "after the load: $i.list[1] is"
             - "after the load: $i.list[2] is"
-    cells:
-        ref: "#2988"
-        reason: "a text has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.list"'
-            - "after the load: $b.list[1] is"
-            - "after the load: $b.list[2] is"
-            - "after the load: $n.list[1] is"
-            - "after the load: $n.list[2] is"
-            - "after the load: $n.list[3] is"
-            - "after the load: $s.list[1] is"
-            - "after the load: $s.list[2] is"
-            - "after the load: $o.list[1] is"
-            - "after the load: $i.list[1] is"
-            - "after the load: $i.list[2] is"
 ```
 
 ```yaml case
@@ -416,20 +366,6 @@ expect:
         - { ref: $a.numListItems, value: 3 }
         - { ref: "$a.list[2]", value: "" }
         - { ref: "$a.list[3]", value: b }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.list"'
-            - "after the load: $u.list[1] is"
-            - "after the load: $u.list[2] is"
-            - "after the load: $w.list[1] is"
-            - "after the load: $w.list[2] is"
-            - "after the load: $w.list[3] is"
-            - "after the load: $a.list[2] is"
-            - "after the load: $a.list[3] is"
 ```
 
 ## In a graph

@@ -213,4 +213,34 @@ spec! {
                   <spreadsheet><row extend="$s.rangeA1B2"/><row extend="$r.row1"/></spreadsheet>"#;
         diagnostics ["cells-unsupported", "cells-unsupported", "cells-unsupported"]
     }
+
+    // A formula is computed over the grid's texts (#2970): an evaluated
+    // cell is its result, its error code, or the text as it is; `cells`
+    // keep the formula as written.
+    case "formulas, their errors, and the cells that aren't formulas" {
+        doenet r#"<spreadsheet name="s" minNumRows="1" minNumColumns="1">
+                    <row><cell>2</cell><cell>3</cell><cell>= A1 + B1</cell><cell>=A1/0</cell><cell>=SUM(A1:B1)</cell><cell>x</cell><cell>=A1*F1</cell><cell>=FOO(1)</cell><cell>=A1+</cell></row>
+                  </spreadsheet>
+                  <text name="x">$s.evaluatedCellC1 $s.evaluatedCellD1 $s.evaluatedCells[1][5] $s.evaluatedCellF1 $s.evaluatedCellG1 $s.evaluatedCellH1 $s.evaluatedCellI1 $s.evaluatedCellA1</text>
+                  <text name="c">$s.cellC1</text>"#;
+        expect { "x.value" = "5 #DIV/0! 5 x #VALUE! #NAME? #ERROR! 2", "c.value" = "= A1 + B1" }
+        diagnostics []
+    }
+
+    case "results reached by row and by column, as text and as a number" {
+        doenet r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>2</cell><cell>=A1*3</cell><cell rowNum="2" colNum="1">=B1+1</cell></spreadsheet>
+                  <text name="x">$s.evaluatedRows[1][2].text $s.evaluatedColumns[1][2].text $s.evaluatedRow1[2] $s.evaluatedColumnA[2]</text>
+                  <number name="n">$s.evaluatedCellB1.number</number>"#;
+        expect { "x.value" = "6 7 6 7", "n.value" = 6 }
+        diagnostics []
+    }
+
+    // The rows and columns hidden, read back as lists (PROPERTIES-2.1).
+    case "the rows and columns hidden, read back" {
+        doenet r#"<spreadsheet name="s" hiddenRows="2 4" hiddenColumns="1"/><spreadsheet name="t"/>
+                  <number name="a">$s.hiddenRows[1]</number><number name="b">$s.hiddenRows[2]</number>
+                  <number name="c">$s.hiddenColumns[1]</number><text name="d">[$t.hiddenRows]</text>"#;
+        expect { "a.value" = 2, "b.value" = 4, "c.value" = 1, "d.value" = "[]" }
+        diagnostics []
+    }
 }

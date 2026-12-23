@@ -80,12 +80,6 @@ means its content.
 name: a repeat in brackets is a tuple of its items
 doenetML: <math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>
 expect: { shows: "(2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <repeat> in a math is the list of its items: in brackets, not yet a tuple"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -376,11 +370,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused"
-        fails:
-            - 'after the load: shows'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -516,9 +505,8 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #4313 (on the cells core an index into a sort of points is a
-number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
-of the drag moves the neighbor).
+**Status.** Known violations: #4314 (both cores: once one drag of a sorted point passes its
+neighbor, the rest of the drag moves the neighbor).
 
 **Cases.**
 
@@ -804,12 +792,10 @@ expectedFailures:
     fails:
       - "after step 1 (drag): shows"
   cells:
-    ref: "#4313"
-    reason: "an index into a sort of points is a number, so the extend is an error (cells-arity-mismatch), with #4175's infos, and the drag step refuses a path on what is in error"
+    ref: "#4314"
+    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" extend=\"$s[1]\"/>"'
-      - "after step 1 (drag): Error: a drag passes through a path only for a point, not a <_error>"
+      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3984,13 +3970,6 @@ expect:
 name: a function given a list takes its items as arguments
 doenetML: <setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>
 expect: { shows: "1, 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a list"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify>$$f($l)</math>"'
 ```
 
 ```yaml case
@@ -4000,14 +3979,6 @@ expect:
     shows: 1 2 ＿
     diagnostics:
         - { level: warning, marks: $g, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a group"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($g)</math>"'
 ```
 
 ```yaml case
@@ -5059,7 +5030,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3796"
-        reason: "a repeat inside a math is refused"
+        reason: "a repeat whose iterations each hold several components is refused where a value is read (cells-no-default-prop); parked: a derived `products` prop (each iteration's product, read only by math leaves) would give it, while a sort of the same repeat stays an error"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "$r"'

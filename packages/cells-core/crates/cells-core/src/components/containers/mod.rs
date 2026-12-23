@@ -510,6 +510,11 @@ containers! {
     /// through, so its rows are the spreadsheet's.
     cell_block: ["cellBlock"] {
         structure: Transparent,
+        props {
+            // Where it lands, read back as written (ADR 0124).
+            rowNum: echo(""),
+            colNum: echo(""),
+        }
         presentation { rowNum, colNum }
     };
 }

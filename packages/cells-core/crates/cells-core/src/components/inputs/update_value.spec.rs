@@ -285,4 +285,23 @@ spec! {
         doenet r#"<sort name="so">3 1 2</sort><updateValue name="uv" target="$so" newValue="5 6 7"/>"#;
         diagnostics["cells-action-never-acts"]
     }
+
+    // A sum of two changeable values doesn't run backward (ADR 0026,
+    // amended): an action on it can never act, an error at load.
+    case "a sum of two changeable values can't be an action's target" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/>"#;
+        diagnostics["cells-action-never-acts"]
+        expect { "m.value" = 3 }
+    }
+
+    // A newValue that would change a point's or a vector's dimension,
+    // both written, can never act: an error at load (INTERACTION-1.6,
+    // #4120); one of the same dimension acts.
+    case "a newValue of another dimension than the target's written one is an error at load" {
+        doenet r#"<point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/><updateValue name="ok" target="$P" newValue="(4,5)"/>
+                  <vector name="w" tail="(1,1)">(1,2)</vector><updateValue name="head" target="$w.head" newValue="(4,5,6)"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        act("ok", "updateValue")
+        expect { "P.x" = 4, "P.y" = 5 }
+    }
 }

@@ -175,14 +175,6 @@ expect:
         - { ref: "$s.hiddenRows[1]", value: 2 }
         - { ref: "$s.hiddenRows[2]", value: 4 }
         - { ref: "$s.hiddenColumns[1]", value: 1 }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "hiddenRows and hiddenColumns are presentation the renderer reads as written, not properties"
-        fails:
-            - "after the load: $s.hiddenRows[1] is"
-            - "after the load: $s.hiddenRows[2] is"
-            - "after the load: $s.hiddenColumns[1] is"
 ```
 
 ```yaml case
@@ -827,20 +819,6 @@ expect:
     shows: "5 #DIV/0! 5 x #VALUE! #NAME? #ERROR! 2"
     references:
         - { ref: $s.cellC1.text, value: "= A1 + B1" }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet has no evaluatedCells: formulas are drawn as written and not computed (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellC1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellD1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCells[1][5]\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellF1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellG1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellH1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellI1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellA1\""
 ```
 
 ```yaml case
@@ -869,12 +847,6 @@ expectedFailures:
         reason: "a result's text is a number, so its number is NaN"
         fails:
             - "after the load: $s.evaluatedCellB1.number is"
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has no evaluatedCells: formulas are not computed"
-        fails:
-            - "after the load: $s.evaluatedCellB1.text is"
-            - "after the load: $s.evaluatedCellB1.number is"
 ```
 
 ```yaml case
@@ -887,15 +859,6 @@ expect:
         - { ref: "$s.evaluatedColumns[1][2].text", value: "7" }
         - { ref: "$s.evaluatedRow1[2].text", value: "6" }
         - { ref: "$s.evaluatedColumnA[2].text", value: "7" }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet has no evaluatedCells: formulas are not computed"
-        fails:
-            - "after the load: $s.evaluatedRows[1][2].text is"
-            - "after the load: $s.evaluatedColumns[1][2].text is"
-            - "after the load: $s.evaluatedRow1[2].text is"
-            - "after the load: $s.evaluatedColumnA[2].text is"
 ```
 
 ### spreadsheet.points-in-cells: `pointsInCells` reads each cell as a point
@@ -925,17 +888,10 @@ expect:
         - { ref: "$s.pointsInColumn1[2]", value: "(3,4)" }
 expectedFailures:
     cells:
-        ref: "#2970"
-        reason: "a spreadsheet has no pointsInCells (cells-unknown-prop), and the graph draws a number"
+        ref: "#3163"
+        reason: "a cell that is no point is a point with no coordinates, which shows as `( ＿, ＿ )`, not `＿`"
         fails:
             - "after the load: shows"
-            - "after the load: $s.pointsInCellA1 is"
-            - "after the load: $s.pointsInCells[2][1] is"
-            - "after the load: $s.pointsInRows[1][1] is"
-            - "after the load: $s.pointsInColumns[1][2] is"
-            - "after the load: $s.pointsInColumn1[2] is"
-            - "after the load: unexpected error cells-unknown-prop at \"$s.pointsInCellA1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.pointsInCellB1\""
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text
@@ -958,17 +914,6 @@ expect:
         - { ref: $s.cellA1.text, value: hello }
         - { ref: $s.cellB1.text, value: "5" }
         - { ref: $s.cellC1.text, value: "true" }
-expectedFailures:
-    cells:
-        ref: "#4032, #3367"
-        reason: "a reference in a spreadsheet cell's prefill is refused (cells-unsupported, 118d492c9)"
-        fails:
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.cellC1.text is"
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ```yaml case
@@ -1012,32 +957,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#4032"
-        reason: "a reference in a spreadsheet cell's prefill is refused (cells-unsupported, 118d492c9)"
+        reason: "a math prefill is written as its expression prints (x^2, REFERENCES-2.2), not as the math's text (x²)"
         fails:
             - "after the load: renders s: rows[1][1] is"
-            - "after the load: renders s: rows[1][2] is"
-            - "after the load: renders s: rows[1][3] is"
-            - "after the load: renders s: rows[1][4] is"
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$m1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$t1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$n1\\\"/>\""
-            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ## What the reader types
@@ -1529,15 +1451,12 @@ expectedFailures:
             - "after step 1 (typeText): $t.evaluatedCellB2.text is"
             - 'after step 1 (typeText): unexpected error doenet-e0057 at "<spreadsheet name=\"t\" extend=\"$s\">'
     cells:
-        ref: "#3367, #2970, #4026"
-        reason: "an extend that writes rows of its own has a grid of its own, whose cells the source's don't reach; and formulas are not computed (no evaluatedCells)"
+        ref: "#4026"
+        reason: "an extend that writes rows of its own has a grid of its own, so a shared cell's formula computes over the extend's grid, not the source's"
         fails:
             - "after the load: renders t: rows[1][2] is"
-            - "after the load: $s.evaluatedCellB1.text is"
             - "after the load: $t.evaluatedCellB1.text is"
-            - "after the load: $t.evaluatedCellB2.text is"
             - "after step 1 (typeText): $t.evaluatedCellB1.text is"
-            - "after step 1 (typeText): $t.evaluatedCellB2.text is"
 ```
 
 ```yaml case
@@ -1576,12 +1495,6 @@ expectedFailures:
             - "after the load: $u.cellA2.text is"
             - "after the load: $u.evaluatedCellB2.text is"
             - "after step 1 (typeText): $u.cellA1.text is"
-            - "after step 1 (typeText): $u.evaluatedCellB2.text is"
-    cells:
-        ref: "#3367, #2970, #4026"
-        reason: "formulas are not computed (no evaluatedCells)"
-        fails:
-            - "after the load: $u.evaluatedCellB2.text is"
             - "after step 1 (typeText): $u.evaluatedCellB2.text is"
 ```
 

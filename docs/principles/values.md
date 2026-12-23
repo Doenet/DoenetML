@@ -436,8 +436,8 @@ doenetML: <setup><list name="l"><math displayDigits="2">1.23456</math><math disp
 expect: { shows: "1.2, 1.2346, 1.23, 1.235, 1.235, 1.235" }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
+        ref: "#3810"
+        reason: "each value shows the default digits, 1.23: the list entry's settings and the template's displayDigits are lost"
         fails:
             - "after the load: shows"
 ```
@@ -878,13 +878,6 @@ expect:
 name: a conditionalContent with no case shown shows nothing by reference
 doenetML: <boolean name="b">false</boolean><conditionalContent name="cc"><case condition="$b">hi</case></conditionalContent><p>[$cc]</p>
 expect: { shows: "false []" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a whole <conditionalContent> is an error: not allowed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
 ```yaml case
@@ -2804,14 +2797,6 @@ expect:
         - { level: warning, marks: '<vector name="l" x="3" y="4">(5,6)</vector>' }
         - { level: warning, marks: '<vector name="n" x="1" y="2">⟨5,6⟩</vector>' }
         - { level: warning, marks: '<vector name="o" displacement="(1,2)" xs="3 4">(5,6)</vector>' }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point whose content is a math of one coordinate, beside an x, is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<point name=\"g\" x=\"1\"><math>5</math></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"g\"'
 ```
 
 ```yaml case
@@ -2820,13 +2805,6 @@ doenetML: |
     <graph><point name="a" x="3" y="4">(5,6,7)</point><point name="b" x="3" z="5">(5,6,7)</point><point name="c" coords="(5,6)" x="3"/><point name="d" x="3" y="4"><point>(5,6,7)</point></point><point name="e" x="1">(1,2)+(3,4)</point><point name="f" x="1"><math>(5,6)</math></point><point name="g" x="1">⟨5,6⟩</point><point name="h" y="1">5</point><point name="i" xs="3 4" x="5"/><vector name="j" y="1">5</vector></graph>
     <p name="p">$a|$b|$c|$d|$e|$f|$g|$h|$i|$j</p>
 expect: { showsOf: [{ name: p, shows: "(3,4,7)|(3,6,5)|(3,6)|(3,4,7)|(1,6)|(1,6)|(1,6)|(5,1)|(5,4)|(5,1)" }] }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "the third coordinate of a point's content is left out, with a warning, when x and y are written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"d\"'
 ```
 
 ```yaml case
