@@ -296,8 +296,10 @@ fn census() {
     // radius is the reader's to write (the graph controls' radius field,
     // CORE-REQUESTS row 30), so a written radius is state, not a constant
     // folded away: `circles.doenet`'s radii and what they compute, 36
-    // more, 8 of them live, and the live cap to 250.
-    assert!(golden[0] <= 250 && golden[1] == 516, "{golden:?}");
+    // more, 8 of them live, and the live cap to 250. A collect's `values`,
+    // the list of its items' values a bare reference reads (CORE-REQUESTS
+    // 126): 1 more, dead.
+    assert!(golden[0] <= 250 && golden[1] == 517, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

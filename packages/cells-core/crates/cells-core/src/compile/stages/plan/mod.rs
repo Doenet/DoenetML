@@ -1006,6 +1006,12 @@ impl<'a> Planning<'a> {
         if let Some(pi) = own_type.prop_index("hide") {
             props[pi] = self.collect_hide(t, e);
         }
+        if let Some(pi) = own_type.prop_index("values") {
+            props[pi] = Source::aggregate(crate::components::Aggregate {
+                op: AggOp::Values { first: None },
+                over: crate::components::Collection::Gathered,
+            });
+        }
         if let Some(pi) = own_type.prop_index("maxNumber") {
             props[pi] = Source::constant(self.collect_max(node)?);
         }
