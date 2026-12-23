@@ -1702,37 +1702,50 @@ impl<'a> Planning<'a> {
     /// own, that one is shown.
     fn warn_answer_label(&mut self, t: TemplateId, e: ElemId, el: NodeId, inputs: &[ElemId]) {
         let d = self.rd.dast;
-        let label_of = |n: NodeId| {
-            d.children(n)
-                .iter()
-                .copied()
-                .find(|&c| d.kind(c) == crate::dast::NodeKind::Element && d.str(c) == "label")
-        };
-        let Some(label) = label_of(el) else {
-            return;
-        };
         let written: Vec<NodeId> = inputs
             .iter()
             .map(|&k| self.rd.owned_row(t, e, k).written())
             .filter(|&n| n != NodeId::NONE)
             .collect();
-        let message = match written.as_slice() {
-            [one] if label_of(*one).is_some() => format!(
-                "The `<{}>` in this `<answer>` has a `<label>` of its own, so the answer's `<label>` is not shown. Remove one of the two labels.",
-                d.str(*one)
-            ),
-            [] | [_] => return,
-            several => format!(
-                "This `<answer>` has {} inputs, so its `<label>` labels none of them; it is shown only beside the answer's own check-work button, if it has one. Give each input a `<label>` of its own.",
-                several.len()
-            ),
-        };
-        let mut args = std::collections::BTreeMap::new();
-        args.insert("numInputs", written.len().to_string());
-        if let [one] = written.as_slice() {
-            args.insert("input", d.str(*one).to_string());
+        // Its `<shortDescription>` and `<description>` name and describe
+        // its one input the same way, with the same warning (#4249).
+        for element in ["label", "shortDescription", "description"] {
+            let child_of = |n: NodeId| {
+                d.children(n)
+                    .iter()
+                    .copied()
+                    .find(|&c| d.kind(c) == crate::dast::NodeKind::Element && d.str(c) == element)
+            };
+            let Some(given) = child_of(el) else {
+                continue;
+            };
+            let message = match (written.as_slice(), element) {
+                ([one], "label") if child_of(*one).is_some() => format!(
+                    "The `<{}>` in this `<answer>` has a `<label>` of its own, so the answer's `<label>` is not shown. Remove one of the two labels.",
+                    d.str(*one)
+                ),
+                ([one], _) if child_of(*one).is_some() => format!(
+                    "The `<{}>` in this `<answer>` has a `<{element}>` of its own, so the answer's `<{element}>` is not used for it. Remove one of the two.",
+                    d.str(*one)
+                ),
+                ([] | [_], _) => continue,
+                (several, "label") => format!(
+                    "This `<answer>` has {} inputs, so its `<label>` labels none of them; it is shown only beside the answer's own check-work button, if it has one. Give each input a `<label>` of its own.",
+                    several.len()
+                ),
+                (several, _) => format!(
+                    "This `<answer>` has {} inputs, so its `<{element}>` is used for none of them. Give each input a `<{element}>` of its own.",
+                    several.len()
+                ),
+            };
+            let mut args = std::collections::BTreeMap::new();
+            args.insert("element", element.to_string());
+            args.insert("numInputs", written.len().to_string());
+            if let [one] = written.as_slice() {
+                args.insert("input", d.str(*one).to_string());
+            }
+            self.ar.warn_with(given, "doenet-w0209", &message, args);
         }
-        self.ar.warn_with(label, "doenet-w0209", &message, args);
     }
 
     /// An answer's `weight` (1 when omitted), its references looked up from

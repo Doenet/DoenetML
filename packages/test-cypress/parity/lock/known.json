@@ -12,10 +12,6 @@
             "origin": "docs/reference/textInput.mdx:195",
             "known": [
                 {
-                    "diff": "dom:textInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -119,12 +115,7 @@
         },
         "lock-30f5a15fb6": {
             "origin": "cypress/tagSpecific/image.cy.js:832",
-            "known": [
-                {
-                    "diff": "dom:image",
-                    "issue": 2920
-                }
-            ]
+            "known": []
         },
         "lock-35b80c39f5": {
             "origin": "cypress/tagSpecific/mathinput.cy.js:232",
@@ -140,33 +131,7 @@
         },
         "lock-469731a48b": {
             "origin": "tags/mathInput.md:1588",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 2996,
-                    "note": "mathInput value given 2 cells by its reference"
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-477ba17dc5": {
             "origin": "docs/reference/answer.mdx:303",

@@ -747,6 +747,15 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
             .iter()
             .skip(1)
             .all(|&s| cells.constant(cells.d.cell_of(s)).is_some()),
+        // A list joined from constants alone, a `<sequence>`'s values, which
+        // a list input bound to it can never write (INTERACTION-1.7,
+        // #3178).
+        // A `fixed="false"` sequence's entries are given values: no
+        // warning (INTERACTION-1.7).
+        GraphOp::Spec(OpSpec::Sym(SymKind::ListJoin { .. })) => op
+            .inputs()
+            .iter()
+            .all(|&s| matches!(*cells.def(cells.d.cell_of(s)), Def::Const(Some(_)))),
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
         GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,

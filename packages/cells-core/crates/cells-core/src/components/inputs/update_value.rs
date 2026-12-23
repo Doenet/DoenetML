@@ -36,6 +36,11 @@ component! {
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
         simplify: echo_choice(crate::components::values::math::SIMPLIFY),
+        // Where it sits in a graph, as a text's (#4110).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     attributes {
         target: Value,

@@ -657,34 +657,46 @@ impl<'a> SourceReader<'a> {
 
     /// The component `name` names in what element `e` of template `t`
     /// extends, where `e` is a copy of a value that holds no components of
-    /// its own (not a container copy, whose children are clones) and the
-    /// original is in the same template.
+    /// its own (not a container copy, whose children are clones): through
+    /// a copy of a copy too, to the first that holds it, in whichever
+    /// template that is (#4437); for a clone of one (in a copy of a
+    /// paragraph holding it), through its original.
     fn extended_child_named(
         &self,
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         name: StrId,
-    ) -> Result<Option<ElemId>> {
-        let el = self.elem(t, e);
-        if el.cloned || !el.children.is_empty() {
-            return Ok(None);
+    ) -> Result<Option<(TemplateId, ElemId)>> {
+        let (mut t, mut e) = (t, e);
+        // Each hop is to another element: a chain no longer than the
+        // elements of every template, and a cycle is refused elsewhere.
+        for _ in 0..self.settled.templates.len().max(1) * 64 {
+            if !self.elem(t, e).children.is_empty() {
+                return Ok(None);
+            }
+            let Some((ot, oe)) = self.extended_original(ar, t, e)? else {
+                return Ok(None);
+            };
+            if let Some(child) = self.child_named(ot, oe, name)? {
+                return Ok(Some((ot, child)));
+            }
+            (t, e) = (ot, oe);
         }
-        match self.extended_original(ar, t, e)? {
-            Some(oe) => self.child_named(t, oe, name),
-            None => Ok(None),
-        }
+        Ok(None)
     }
 
-    /// What element `e` of template `t` extends, where that is in the
-    /// same template and is not `e`.
-    fn extended_original(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Result<Option<ElemId>> {
+    /// What element `e` of template `t` extends (a clone, its original),
+    /// as its template and element, where that is not `e`.
+    fn extended_original(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Result<Option<(TemplateId, ElemId)>> {
         let el = self.elem(t, e);
         let original = match el.extend {
-            Some(p) => self
-                .static_target(ar, t, p)
-                .filter(|&(ot, _)| ot == t)
-                .map(|(_, oe)| oe),
+            Some(p) => self.static_target(ar, t, p),
             // Not wired yet (outlining plans references before it wires
             // extends): the name the attribute is written with.
             None => {
@@ -703,11 +715,23 @@ impl<'a> SourceReader<'a> {
                     0
                 };
                 self.lookup_in_doc(t, el.name_scope, d.macro_path(m)[0], doc)?
-                    .filter(|&(hops, _)| hops == 0)
-                    .map(|(_, oe)| oe)
+                    .map(|(hops, oe)| (self.template_up(t, hops), oe))
             }
         };
-        Ok(original.filter(|&oe| oe != e))
+        Ok(original.filter(|&o| o != (t, e)))
+    }
+
+    /// How many templates up from `t` template `up` is, when it is `t` or
+    /// one `t` is nested in.
+    fn hops_to(&self, mut t: TemplateId, up: TemplateId) -> Option<u32> {
+        let mut hops = 0;
+        loop {
+            if t == up {
+                return Some(hops);
+            }
+            t = self.outlined(t).parent?.0;
+            hops += 1;
+        }
     }
 
     /// The `<label>` child of what element `e` of template `t` extends,
@@ -731,7 +755,10 @@ impl<'a> SourceReader<'a> {
             {
                 return None;
             }
-            let oe = self.extended_original(ar, t, e).ok()??;
+            let (ot, oe) = self.extended_original(ar, t, e).ok()??;
+            if ot != t {
+                return None;
+            }
             if let Some(child) = self.prop_child(t, oe, "label") {
                 return Some(child);
             }
@@ -811,6 +838,7 @@ impl<'a> SourceReader<'a> {
                 }
                 self.check_grid_address(ar, t, r, m);
                 self.check_coord_index(ar, t, r, m);
+                self.check_point_index(ar, t, r, m);
                 self.spatial_coord(ar, t, r, m);
                 Ok(r)
             }
@@ -1960,13 +1988,32 @@ impl<'a> SourceReader<'a> {
                         // component of that name in what it extends, in
                         // the same template, whose value the copy shows
                         // (#3163).
+                        // Through a copy of a copy, and from an iteration to
+                        // an original outside it, whose component is the
+                        // same in every iteration: the reference starts
+                        // there (#4437). Not after an index, which may name
+                        // an iteration that isn't there: the component is
+                        // then missing, not the original's.
                         At::Elem(e)
-                            if let Some(child) = (!after_iface)
+                            if let Some((ct, child)) = (!after_iface)
                                 .then(|| self.extended_child_named(ar, cur_t, e, names[i]))
                                 .transpose()?
-                                .flatten() =>
+                                .flatten()
+                                .filter(|&(ct, _)| {
+                                    ct == cur_t
+                                        || (entries.is_empty()
+                                            && prop.is_none()
+                                            && steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                                            && self.hops_to(t, ct).is_some())
+                                }) =>
                         {
-                            steps.push(Step::Elem(child));
+                            if ct == cur_t {
+                                steps.push(Step::Elem(child));
+                            } else {
+                                hops = self.hops_to(t, ct).expect("filtered");
+                                steps = vec![Step::Elem(child)];
+                                cur_t = ct;
+                            }
                             at = At::Elem(child);
                         }
                         // `$P.label` of a type with no `label` prop: its
@@ -2844,6 +2891,21 @@ impl<'a> SourceReader<'a> {
                         if ip.is_dynamic() {
                             return Err(Error::DynamicIndex(display.to_string()));
                         }
+                        // A select of one pick is what it shows, so a name
+                        // after an index into it reads into the pick
+                        // (CHOICES-1.5): every option must hold one
+                        // component, all of one type (row 177).
+                        let def = self.choice(cid);
+                        if def.num_to_select == Some(1)
+                            && def.follows.is_none()
+                            && i + 1 < parts.len()
+                            && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                                && self.branches_type(&def.branches).is_some())
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' reads into the pick of a select of one, so every option must hold one component, all of one type: name the content and use $s.name"
+                            )));
+                        }
                         steps.push(Step::Item(Collection::Picks, ip));
                         at = At::SelectPick(cid);
                     }
@@ -2992,7 +3054,7 @@ impl<'a> SourceReader<'a> {
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
         if prop.is_none() {
-            self.iface_stand_in(&steps)?;
+            self.iface_stand_in(&steps, ar.case_copy)?;
         }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
@@ -3896,7 +3958,7 @@ impl<'a> SourceReader<'a> {
     /// A path ending at an interface name is read through a stand-in of
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
-    fn iface_stand_in(&self, steps: &[Step]) -> Result<()> {
+    fn iface_stand_in(&self, steps: &[Step], case_copy: bool) -> Result<()> {
         if let Some(Step::Iface(cid, id)) = steps.last()
             && !id.is_empty()
             && let Some(ty) = self.iface_join(*cid, id)
@@ -3904,9 +3966,9 @@ impl<'a> SourceReader<'a> {
             // copied, is sealing's to decide.
             && !ty.plays(crate::components::Role::Group)
             && !self.iface_is_choice(*cid, id)
-            // A container is copied case by case by outlining (#3840);
-            // read whole anywhere else, sealing refuses it.
-            && !ty.container()
+            // A container a copy or extend reads is copied case by case
+            // by outlining (#3840); read whole anywhere else, refused here.
+            && !(case_copy && ty.container())
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -4615,10 +4677,38 @@ impl SourceReader<'_> {
             return None;
         }
         let children = d.children(node);
-        if children.is_empty() || children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+        // A vector of no content: its literal pieces, when they agree.
+        if children.is_empty() {
+            let pieces = ["tail", "head", "displacement"];
+            if !["tail", "head"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+            {
+                return None;
+            }
+            let mut dims = None;
+            for name in pieces {
+                let Some(a) = d.attr_peek(node, name) else {
+                    continue;
+                };
+                let n = self.literal_tuple_len(d.attr_children(a))?;
+                if dims.is_some_and(|m| m != n) {
+                    return None;
+                }
+                dims = Some(n);
+            }
+            return dims;
+        }
+        self.literal_tuple_len(children)
+    }
+
+    /// The entries of the literal tuple `nodes` write, text alone with no
+    /// reference in it.
+    fn literal_tuple_len(&self, nodes: &[NodeId]) -> Option<usize> {
+        if nodes.is_empty() || nodes.iter().any(|&c| self.dast.kind(c) != NodeKind::Text) {
             return None;
         }
-        let mt = self.math_text(children).ok()?;
+        let mt = self.math_text(nodes).ok()?;
         if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
             return None;
         }
@@ -4667,6 +4757,80 @@ impl SourceReader<'_> {
                 ar.error_at(m, &Error::BadIndex(written));
             }
         }
+    }
+
+    /// A literal index past the points a shape's DoenetML fixes
+    /// (`$pg.vertices[4]` of a polygon of three written vertices, or
+    /// `$l.points[3]` of a line's two) names nothing in any state: an
+    /// error where it is written (DIAGNOSTICS-2.7, #3075).
+    fn check_point_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
+        let plan = &ar.refs[p.index()];
+        let Some(rp) = plan.prop else {
+            return;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return;
+        }
+        // The entry the index names: an item of the type's list
+        // (`vertices[4]`), or the first entry into a list of the table's
+        // points (`points[3]`).
+        let k = match rp.sel {
+            PropSel::At(PropAt::Item(k) | PropAt::Coord(k, _)) if plan.entries.is_empty() => k,
+            PropSel::Parts { .. } => match plan.entries.first() {
+                Some(x) if table_points(rp, x.width.into()).is_some() => {
+                    match x.index.constant_value() {
+                        Some(k) if k >= 1 => k as usize,
+                        _ => return,
+                    }
+                }
+                _ => return,
+            },
+            _ => return,
+        };
+        // The element the names end at (the steps are all elements).
+        let Some(&Step::Elem(re)) = plan.steps.last() else {
+            return;
+        };
+        let rt = self.template_up(t, plan.hops);
+        if self.elem(rt, re).component_type != rp.of {
+            return;
+        }
+        let fixed = match rp.sel {
+            PropSel::Parts { .. } => table_points(rp, 2),
+            _ => self.written_points(rt, re),
+        };
+        if fixed.is_some_and(|n| k > n) {
+            let written = self.dast.macro_written(m);
+            if written.contains('[') {
+                ar.error_at(m, &Error::BadIndex(written));
+            }
+        }
+    }
+
+    /// The count of points element `e` of template `t` holds as its
+    /// DoenetML fixes them: the literal points of the attribute that gives
+    /// them, up to its type's most; `None` when the source doesn't fix it
+    /// (a reference among them, an extend), or the type makes points of
+    /// its own (a triangle's defaults, a rectangle's corners).
+    fn written_points(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let el = self.elem(t, e);
+        let (d, node) = (self.dast, el.node);
+        if !["polygon", "polyline", "circle"].contains(&el.component_type.tag())
+            || node == NodeId::NONE
+            || ["extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let (attribute, max) = el.component_type.given_from()?;
+        let a = d.attr_peek(node, attribute.name())?;
+        let nodes = d.attr_children(a);
+        if nodes.is_empty() || nodes.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return None;
+        }
+        let n = self.count_points_in_attr(node, attribute.name()).ok()?;
+        Some(max.map_or(n, |max| n.min(max)))
     }
 
     fn check_grid_address(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
@@ -5031,4 +5195,17 @@ fn index_through(ty: ComponentType) -> Option<&'static str> {
         return Some("cells");
     }
     (ty.prop_index("solutions").is_some()).then_some("solutions")
+}
+
+/// How many points the list `rp` names has, when they are its type's
+/// table props (a line's `points`, two): the parts of them all, read an
+/// entry `width` wide.
+fn table_points(rp: RefProp, width: usize) -> Option<usize> {
+    let crate::components::ListPoints::Table(points) = rp.of.list()?.points else {
+        return None;
+    };
+    let PropSel::Parts { len, list, .. } = rp.sel else {
+        return None;
+    };
+    (!list && width == 2 && len as usize == 2 * points.len()).then_some(points.len())
 }

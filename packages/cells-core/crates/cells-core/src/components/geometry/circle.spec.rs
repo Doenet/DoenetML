@@ -268,30 +268,31 @@ spec! {
         expect { "x3.value" = crate::program::MISSING }
     }
 
-    // A circle its attributes over-determine has no center or radius, and
-    // says why, with the current core's warning (ADR 0016: no silent NaN).
+    // A circle given more through points than it can use is made from
+    // those it can, the first ones, and says the rest are ignored, with the
+    // current core's code, at `through` (#4167).
     case "center, radius and a through point: over-determined" {
         doenet r#"<graph><circle name="c" center="(0,0)" radius="1" through="(3,0)"/></graph>"#;
         diagnostics["doenet-w0029"]
-        expect { "c.cx" = f64::NAN, "c.cy" = f64::NAN, "c.radius" = f64::NAN }
+        expect { "c.cx" = 0, "c.cy" = 0, "c.radius" = 1 }
     }
 
     case "four through points: over-determined" {
         doenet r#"<graph><circle name="c" through="(0,0) (1,0) (0,1) (1,1)"/></graph>"#;
         diagnostics["doenet-w0028"]
-        expect { "c.cx" = f64::NAN, "c.cy" = f64::NAN, "c.radius" = f64::NAN }
+        expect { "c.cx" = 0.5, "c.cy" = 0.5, "c.radius" = std::f64::consts::FRAC_1_SQRT_2 }
     }
 
     case "a center and two through points: over-determined" {
         doenet r#"<graph><circle name="c" center="(0,0)" through="(1,0) (0,1)"/></graph>"#;
         diagnostics["doenet-w0030"]
-        expect { "c.cx" = f64::NAN, "c.radius" = f64::NAN }
+        expect { "c.cx" = 0, "c.radius" = 1 }
     }
 
     case "a radius and three through points: over-determined" {
         doenet r#"<graph><circle name="c" radius="2" through="(1,0) (0,1) (-1,0)"/></graph>"#;
         diagnostics["doenet-w0032"]
-        expect { "c.cx" = f64::NAN, "c.radius" = f64::NAN }
+        expect { "c.radius" = 2 }
     }
 
     case "a center that is not a point" {
@@ -306,6 +307,6 @@ spec! {
                     <circle name="d" extend="$c" radius="2"/>
                   </graph>"#;
         diagnostics["doenet-w0029", "doenet-w0029"]
-        expect { "d.radius" = f64::NAN }
+        expect { "d.radius" = 2 }
     }
 }
