@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 97,
-            "computed": 983,
-            "meta": 64,
+            "computed": 977,
+            "meta": 61,
             "style": 41
         },
-        "missing_properties": 1185,
+        "missing_properties": 1176,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
@@ -636,8 +636,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": ["hideOffGraphIndicator", "parMax", "parMin"],
-                "meta": ["draggable"]
+                "computed": ["hideOffGraphIndicator", "parMax", "parMin"]
             },
             "properties": 43,
             "refused": [
@@ -1678,8 +1677,7 @@
         "image": {
             "attributes": 28,
             "missing": {
-                "computed": ["licenseNames", "licenseUrls"],
-                "meta": ["draggable"]
+                "computed": ["licenseNames", "licenseUrls"]
             },
             "properties": 30,
             "refused": ["disabled", "asFileName", "mimeType"]
@@ -1925,8 +1923,7 @@
         "label": {
             "attributes": 13,
             "missing": {
-                "computed": ["hasLatex", "text", "latex"],
-                "meta": ["draggable"]
+                "computed": ["hasLatex", "text", "latex"]
             },
             "properties": 19,
             "refused": []
@@ -2813,7 +2810,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
+                "computed": ["numSides"]
             },
             "properties": 40,
             "refused": [
@@ -2826,9 +2823,7 @@
         },
         "polyline": {
             "attributes": 32,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 33,
             "refused": [
                 "disabled",
@@ -3848,7 +3843,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
+                "computed": ["numSides"]
             },
             "properties": 40,
             "refused": [

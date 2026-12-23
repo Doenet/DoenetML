@@ -415,7 +415,6 @@ circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866
 circle@splineTension               #2866
-circle.draggable                   #2866
 circle.parMax                      #2866
 circle.parMin                      #2866
 clampFunction@applyStyleToLabel    #2866
@@ -711,7 +710,6 @@ gcd.y                              #2866
 hasSameFactoring.text              #2866
 hint.title                         #2866
 iff.text                           #2866
-image.draggable                    #2866
 implies.text                       #2866
 indexOf@asList                     #2866
 indexOf.avoidScientificNotation    #2866
@@ -759,7 +757,6 @@ isBetween.text                     #2866
 isBlank.text                       #2866
 isInteger.text                     #2866
 isNumber.text                      #2866
-label.draggable                    #2866
 label.latex                        #2866
 label.text                         #2866
 latex.draggable                    #2866
