@@ -116,14 +116,6 @@ expect: { shows: "11, 22, 33, 44 b2, b3 11, 22, 33, 44 b2, b3" }
 steps:
     - { do: click, name: "r[1].v", expect: { shows: "11, 99, 33, 44 b2, b3 11, 99, 33, 44 b2, b3" } }
     - { do: click, name: "r[2].v", expect: { shows: "11, 99, 99, 44 b2, b3 11, 99, 99, 44 b2, b3" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to an <updateValue> is cells-uncopyable-type, so the item can't be shown or clicked"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$v"'
-            - 'after step 1 (click): Error: "r[1].v" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -137,14 +129,6 @@ expect: { shows: "11, 22, 33, 44 b2, b3 11, 22, 33, 44 b2, b3" }
 steps:
     - { do: click, name: "r[1].i", expect: { shows: "11, 99, 33, 44 b2, b3 11, 99, 33, 44 b2, b3" } }
     - { do: click, name: "r[2].i", expect: { shows: "11, 99, 99, 44 b2, b3 11, 99, 99, 44 b2, b3" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to an <updateValue> is cells-uncopyable-type, so the item can't be shown or clicked"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$i"'
-            - 'after step 1 (click): Error: "r[1].i" does not resolve: notFound'
 ```
 
 ```yaml case
