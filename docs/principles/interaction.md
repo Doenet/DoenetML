@@ -3145,6 +3145,16 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
 ```
 
+```yaml case
+name: the max or min of one value runs backward to it
+doenetML: |
+    <number name="a">3</number><math name="b">4</math><max name="x">$a</max><min name="y">$b</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+expect: { shows: "3 4 3 4 [3] [4]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "7 4 7 4 [7] [4]" } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "7 1 7 1 [7] [1]" } }
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -3540,6 +3550,39 @@ expectedFailures:
         fails:
             - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
             - 'unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"ci\">$c</booleanInput>"'
+```
+
+```yaml case
+name: the max or min of several values takes no change, with a warning at the binding
+doenetML: |
+    <number name="a">3</number><number name="b">4</number><max name="x">$a 2</max><min name="y">$b 9</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+expect:
+    shows: "3 4 3 4 [3] [4]"
+    diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }]
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins

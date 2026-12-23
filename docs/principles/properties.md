@@ -140,6 +140,23 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
 ```
 
+```yaml case
+name: a list made from a property's values isn't hidden with its point, and is fixed when the point is
+principle: [LISTS-2.3, INHERITANCE-1.6]
+doenetML: |
+    <graph><point name="P" hide>(1,2)</point><point name="Q" fixed>(3,4)</point></graph><p name="r"><list extend="$P.xs" name="l"/> | <list extend="$Q.xs" name="m"/></p><p name="s">$l.hide $l.fixed $m.hide $m.fixed</p>
+expect: { showsOf: [{ name: r, shows: "1, 2 | 3, 4" }, { name: s, shows: "false false false true" }] }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no `xs`"
+        fails:
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs"'
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that

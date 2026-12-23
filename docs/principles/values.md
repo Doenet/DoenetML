@@ -2423,7 +2423,8 @@ warning, suggesting a tuple: DIAGNOSTICS-2.2 says when it is an info.
 **Related.** VALUES-2.3, INTERACTION-1.4.
 
 **Status.** Known violations: #3210 (a point whose content is a blank list entry, beside `x`, is
-one-dimensional in the JavaScript core).
+one-dimensional in the JavaScript core), #4569 and #4570 (attributes are lost beside an invalid tag
+in the content: a vector's in the JavaScript core, `x` and `y` in the cells core).
 
 **Cases.**
 
@@ -2717,6 +2718,31 @@ expectedFailures:
             - 'after step 5 (drag): no warning at "<vector name=\"A\" x=\"3\" y=\"4\">(5,6)</vector>"'
             - "after step 6 (drag): p shows"
             - 'after step 6 (drag): no warning at "<vector name=\"A\" x=\"3\" y=\"4\">(5,6)</vector>"'
+```
+
+```yaml case
+name: a vector or a point whose attributes give every coordinate keeps them beside an invalid tag in its content
+principle: [DIAGNOSTICS-2.5]
+doenetML: |
+    <graph><vector name="b" displacement="(3,4)"><bogusA/></vector><vector name="e" x="3" y="4"><bogusB/></vector><point name="P" x="3" y="4"><bogusC/></point></graph><p name="p">$b $e $P</p>
+expect:
+    showsOf: [{ name: p, shows: "(3, 4) (3, 4) (3, 4)" }]
+    diagnostics: [{ level: error, marks: <bogusA/> }, { level: error, marks: <bogusB/> }, { level: error, marks: <bogusC/> }]
+expectedFailures:
+    js:
+        ref: "#4569"
+        reason: "the vectors are blanks"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4570"
+        reason: "the point and the vector given `x` and `y` are blanks, each with an error of its own instead of the invalid tag's"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<bogusB/>"'
+            - 'after the load: no error at "<bogusC/>"'
+            - 'after the load: unexpected error cells-bad-math at "<vector name=\"e\"'
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\"'
 ```
 
 ---

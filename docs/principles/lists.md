@@ -5545,7 +5545,7 @@ steps:
     - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#4568"
         reason: "a bare reference to an entry of a list of points at an index from an input is refused"
         fails:
             - "after the load: shows"
