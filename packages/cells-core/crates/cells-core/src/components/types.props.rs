@@ -390,6 +390,10 @@ impl ComponentType {
                 C::Number
             }));
         }
+        // A derived prop (ADR 0127) holds what its operator makes.
+        if let Some(t) = crate::components::derived::derived_type(self, name) {
+            return Some(Is(t));
+        }
         common(name)
     }
 
