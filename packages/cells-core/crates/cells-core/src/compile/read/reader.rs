@@ -116,6 +116,9 @@ pub(in crate::compile) struct Arenas {
     /// A walk's result as walked, kept when a pass changes it in place
     /// (`ref_mut`).
     walked_before: HashMap<RefId, RefPlan>,
+    /// The references being walked, outermost first: a walk that reaches
+    /// one of them again (`<list name="l">$l[1]</list>`, #4579) is a cycle.
+    pub(in crate::compile) walking: Vec<WalkKey>,
 }
 
 impl Arenas {
