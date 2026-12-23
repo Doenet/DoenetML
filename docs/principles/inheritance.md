@@ -5120,12 +5120,10 @@ doenetML: |
 expect: { shows: "a [] [] [] [] [] [] [] [] [] [] [] []" }
 expectedFailures:
     cells:
-        ref: "#2982, #3897, #3015"
-        reason: "hide isn't supported on <group>, so it and what is made from it are drawn; $sel and the texts made from it show the hidden pick; $rep and $cc are refused"
+        ref: "#3897, #3015"
+        reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"grp\" hide><text>g1</text></group>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$rep"'
             - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
@@ -5142,10 +5140,9 @@ expect: { shows: "a 11 12 b [] [] [] [] [] [] [] [] [] [] []" }
 expectedFailures:
     cells:
         ref: "#2982, #3015"
-        reason: "hide isn't supported on a list of points, a <substitute> or a <samplePrimeNumbers>, and a hidden <sort> and <shuffle> are drawn; each is drawn and so is the reference to it; $col is refused"
+        reason: "hide isn't supported on a <substitute> or a <samplePrimeNumbers>, and a hidden <sort> and <shuffle> are drawn; each is drawn, and so is the reference to it; $col is refused (cells-uncopyable-type)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list type=\"point\" name=\"pl\" hide>(1,2) (3,4)</list>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<substitute name=\"sub\" match=\"x\" replacement=\"y\" hide>'
             - 'after the load: unexpected error cells-unsupported-attribute at "<samplePrimeNumbers name=\"spn\" hide/>"'
             - 'after the load: unexpected error cells-uncopyable-type at "$col"'
@@ -5166,17 +5163,6 @@ doenetML: |
     <p>[<group extend="$grp" hide="false"/>] [<list extend="$nl" hide="false"/>] [<text extend="$sel" hide="false"/>] [<text copy="$sel" hide="false"/>]</p>
     <p>[$inner] [$holdsRef] [$ext]</p>
 expect: { shows: "b [y] [gp1] [3, 4] [sp1] [gs1] [g1] [1, 2] [s1] [s1] [b] [] []" }
-expectedFailures:
-    cells:
-        ref: "#2982, #3893"
-        reason: "hide isn't supported on <group>, so the hidden groups and $holdsRef, $ext are drawn; a <text> made from a select with hide written on it is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"grp\" hide><text>g1</text></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><text>a</text></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$grp\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$sel\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<text copy=\"$sel\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -5190,14 +5176,13 @@ doenetML: |
     <group name="grp" hide><point name="P">(1,2)</point></group>
     <p>[$sel.t1] [$sel.t2] [$rep[1]] [$rep[2].v] [$nl[1]] [$srt[1]]</p>
     <p>[$grp.P] [$P.x] [$nl.numItems]</p>
-expect: { shows: "[a] [b] [r1] [2] [1] [1] [(1, 2)] [1] [2]" }
+expect: { shows: "[a] [b] [r1] [2] [1] [1] [( 1, 2 )] [1] [2]" }
 expectedFailures:
     cells:
         ref: "#2982"
-        reason: "hide isn't supported on <group>: the group is drawn, with an error box"
+        reason: "a hidden <sort> is drawn, with no diagnostic"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"grp\" hide><point name=\"P\">(1,2)</point>'
 ```
 
 ```yaml case
@@ -5224,22 +5209,14 @@ steps:
       expect: { shows: "[false] s1 s2 s1 s1 s1 s1 [s1] [s1] [] [s1] [s1] [s1] [w] [t] [s1]" }
 expectedFailures:
     cells:
-        ref: "#3893, #2982"
-        reason: "a <group> made from a select, and a <text> made from one with attributes, are refused, so $x2.tin is unknown; hide isn't supported on <group>"
+        ref: "#3893"
+        reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<text name=\"e2\" extend=\"$sel\" hide/>"'
-            - 'after the load: unexpected error cells-unsupported at "<text name=\"e3\" extend=\"$selh\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"G\" hide><text name=\"u\">u</text></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"gh\" hide><text name=\"t\">t</text></group>"'
             - 'after the load: unexpected error cells-unknown-prop at "$x2.tin"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<text name=\"e2\" extend=\"$sel\" hide/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<text name=\"e3\" extend=\"$selh\" hide=\"false\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group name=\"G\" hide><text name=\"u\">u</text></group>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group name=\"gh\" hide><text name=\"t\">t</text></group>"'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$x2.tin"'
 ```
 
@@ -5280,17 +5257,6 @@ steps:
       name: h
       value: true
       expect: { shows: "[true] [] []" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>: the group and $grp are drawn whatever h is, with an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"grp\" hide=\"$h\"><text>g1</text></group>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group name=\"grp\" hide=\"$h\"><text>g1</text></group>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<group name=\"grp\" hide=\"$h\"><text>g1</text></group>"'
 ```
 
 ```yaml case
@@ -5303,12 +5269,10 @@ doenetML: |
 expect: { shows: "[true] [] [], [] [] [] [[] []]" }
 expectedFailures:
     cells:
-        ref: "#2982, #3015, #4586"
-        reason: "hide isn't supported on <group>, so the groups are drawn; a bare reference to a group is refused, and so is one to an iteration of several"
+        ref: "#3015, #4586"
+        reason: "a bare reference to a group is refused (cells-uncopyable-type), and so is one to an iteration of several (cells-ambiguous-iteration)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"outer\" hide><text>o</text></group>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a$v</text></group>"'
             - 'after the load: unexpected error cells-uncopyable-type at "$outer"'
             - 'after the load: unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'

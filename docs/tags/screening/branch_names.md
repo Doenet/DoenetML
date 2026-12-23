@@ -22,10 +22,11 @@ decided at load, bare or on a tag; the same after a name, an index or a property
 paragraph's `text` and the codes and messages of the diagnostics; the cases read what the document
 shows and each diagnostic's level and place, and quote what DIAGNOSTICS-2.3 asks a message to name.
 A message's other words are the code's. Each test's document is the case's, with a boolean input
-first, its several documents as the case's `load` steps. A tag made from a reference in error is a
-blank, with the error box after it (DIAGNOSTICS-2.7); the JavaScript core marks such an error at
-the tag and draws only the box (#3886, #2674), and the cells core reports most of these errors at
-the conditional (#3838, #3840) and doesn't find a branch's name bare (#4017). Where a test pins a
+first, its several documents as the case's `load` steps; where both cores fail the part made on a
+tag, that part is a `load` step of its own, so the rest is checked on both. A tag made from a
+reference in error is a blank, with the error box after it (DIAGNOSTICS-2.7); the JavaScript core
+marks such an error at the tag and draws only the box (#3886, #2674), and the cells core draws only
+the box too (#4594). A value the document leaves to chance, a select's pick, is written `«a»`. Where a test pins a
 warning for a reference the DoenetML proves can never give anything, it is reversed on purpose:
 DIAGNOSTICS-2.7 makes it an error, which the case checks and the JavaScript core fails.
 

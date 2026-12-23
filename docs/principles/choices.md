@@ -2749,57 +2749,63 @@ expect:
 ```yaml case
 principle: DIAGNOSTICS-2.6
 name: a name a branch lacks is an error, bare and on a tag, whatever case is shown and after a reload
-doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>hi</text></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>hi</text></else></conditionalContent><p>$cc.x</p>
 expect:
-    shows: "[false] hi⟦⟧＿⟦⟧"
+    shows: "[false] hi ⟦⟧"
     diagnostics:
-        - { level: error, marks: $cc.x, code: doenet-e0093 }
         - { level: error, marks: $cc.x, code: doenet-e0093 }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
-          shows: "[true] 1⟦⟧＿⟦⟧"
+          shows: "[true] 1 ⟦⟧"
           diagnostics:
-              - { level: error, marks: $cc.x, code: doenet-e0093 }
               - { level: error, marks: $cc.x, code: doenet-e0093 }
     - do: reload
       expect:
-          shows: "[true] 1⟦⟧＿⟦⟧"
+          shows: "[true] 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0093 }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>hi</text></else></conditionalContent><math extend="$cc.x"/>
+      expect:
+          shows: "[false] hi ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0093 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1 ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0093 }
+    - do: reload
+      expect:
+          shows: "[true] 1 ＿ ⟦⟧"
+          diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0093 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): no error at "$cc.x"'
-            - 'after step 2 (reload): unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc.x"'
+            - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
+            - 'after step 4 (setBoolean): shows'
+            - 'after step 4 (setBoolean): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): no error at "$cc.x"'
+            - 'after step 5 (reload): unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
     cells:
-        ref: "#3838"
-        reason: "the name the else lacks is an error at the <conditionalContent>, which shows an error box"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): no error at "$cc.x"'
-            - 'after step 2 (reload): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 4 (setBoolean): shows'
+            - 'after step 5 (reload): shows'
 ```
 
 ```yaml case
@@ -2807,7 +2813,7 @@ principle: DIAGNOSTICS-2.6
 name: an index after a conditional whose case holds several is an error, bare and on a tag, decided at load
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent><p>$cc[1]</p><math extend="$cc[1]"/>
 expect:
-    shows: "[false] 3⟦⟧＿⟦⟧"
+    shows: "[false] 3 ⟦⟧ ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: "$cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$cc[1]", code: doenet-e0095 }
@@ -2816,13 +2822,13 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true] 12⟦⟧＿⟦⟧"
+          shows: "[true] 1 2 ⟦⟧ ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
     - do: reload
       expect:
-          shows: "[true] 12⟦⟧＿⟦⟧"
+          shows: "[true] 1 2 ⟦⟧ ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
@@ -2846,7 +2852,7 @@ expectedFailures:
 name: an index after a conditional whose cases hold different types is an error, bare and on a tag
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><text>hi</text></else></conditionalContent><p>$cc[2]</p><math extend="$cc[2]"/>
 expect:
-    shows: "[false] hi⟦⟧＿⟦⟧"
+    shows: "[false] hi ⟦⟧ ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: "$cc[2]", code: doenet-e0095 }
         - { level: error, marks: "$cc[2]", code: doenet-e0095 }
@@ -2870,7 +2876,7 @@ variants:
     - 4
 doenetML: <select name="s"><option><math>(1,2)</math></option><option><math>3</math><math>4</math></option></select><p>$s[1]</p>
 expect:
-    shows: «a»⟦e0095⟧
+    shows: "«a» ⟦e0095⟧"
     diagnostics:
         - { level: error, marks: "$s[1]", code: doenet-e0095 }
 ```
@@ -2884,48 +2890,46 @@ doenetML: |
     <conditionalContent name="outer"><case condition="true"><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent></case><else><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent></else></conditionalContent>
     <repeat name="r" for="1 2"><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent></repeat>
     <select name="t"><option><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent></option><option><conditionalContent name="cc"><case condition="$b"><text>a</text></case><else><text>b</text></else></conditionalContent></option></select>
-    <p>$s.cc[1]</p><p>$s2[2].cc[1]</p><p>$outer.cc[1]</p><p>$r[1].cc[1]</p><math extend="$s.cc[1]"/><p>$t.cc[1]</p>
+    <p>$s.cc[1]</p><p>$s2[2].cc[1]</p><p>$outer.cc[1]</p><p>$r[1].cc[1]</p><p>$t.cc[1]</p>
 expect:
-    shows: "[false] 3 3, 3 3 3, 3 b ⟦⟧⟦⟧⟦⟧⟦⟧＿⟦⟧⟦⟧"
+    shows: "[false] 3 3, 3 3 3, 3 «a» ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
     diagnostics:
         - { level: error, marks: "$s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$s2[2].cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$outer.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$r[1].cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$t.cc[1]", code: doenet-e0095 }
-        - { level: error, marks: "$s.cc[1]", code: doenet-e0095 }
+steps:
+    - do: load
+      doenetML: <booleanInput name="b"/><select name="s"><option><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent></option><option><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent></option></select><math extend="$s.cc[1]"/>
+      expect:
+          shows: "[false] 3 ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$s.cc[1]", code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s.cc[1]"'
-            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$s.cc[1]\"/>"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$s.cc[1]"'
+            - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$s.cc[1]\"/>"'
     cells:
         ref: "#3894"
         reason: "the math made from $s.cc[1] is refused (cells-banned), with no error at the reference"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s.cc[1]"'
-            - 'after the load: unexpected error cells-banned at "<math extend=\"$s.cc[1]\"/>"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$s.cc[1]"'
+            - 'after step 1 (load): unexpected error cells-banned at "<math extend=\"$s.cc[1]\"/>"'
 ```
 
 ```yaml case
 name: an index after a conditional named in an option copied into each option is decided from it
-doenetML: <booleanInput name="b"/><option name="o"><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>(3,4)</math></else></conditionalContent></option><select name="s"><option copy="$o"/><option copy="$o"/></select><p>$s.cc[1]</p>
+doenetML: <booleanInput name="b"/><setup><option name="o"><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>(3,4)</math></else></conditionalContent></option></setup><select name="s"><option copy="$o"/><option copy="$o"/></select><p>$s.cc[1]</p>
 expect:
-    shows: "[false] ( 3, 4 )⟦e0095⟧"
+    shows: "[false] ( 3, 4 ) ⟦e0095⟧"
     diagnostics:
         - { level: error, marks: "$s.cc[1]", code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> outside a <select> is an unknown tag, and <option copy> is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0002 at "<option name=\"o\"><conditionalContent name=\"cc\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<option copy=\"$o\"/>"'
 ```
 
 ```yaml case
@@ -2941,7 +2945,7 @@ doenetML: |
     <conditionalContent name="ok"><case condition="$b"><select name="s"><option><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent></option><option><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent></option></select></case><else><select name="s"><option><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent></option><option><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent></option></select></else></conditionalContent>
     <p>$outer.s.cc[1]</p><p>$m2.s.cc[1]</p><p>$r[1].s.cc[1]</p><p>$t[2].s.cc[1]</p><p>$outer2.cc[1]</p><p>|$ok.s.cc[1]|</p><p>|<math extend="$ok.s.cc[1]"/>|</p>
 expect:
-    shows: "[false] ( 3, 4 ) ( 3, 4 ) ( 3, 4 ) ( 3, 4 ), ( 3, 4 ) ( 3, 4 ), ( 3, 4 ) ( 3, 4 ) ( 3, 4 ) ⟦e0095⟧⟦e0095⟧⟦e0095⟧⟦e0095⟧⟦e0095⟧|3||3|"
+    shows: "[false] ( 3, 4 ) ( 3, 4 ) ( 3, 4 ) ( 3, 4 ), ( 3, 4 ) ( 3, 4 ), ( 3, 4 ) ( 3, 4 ) ( 3, 4 ) ⟦e0095⟧ ⟦e0095⟧ ⟦e0095⟧ ⟦e0095⟧ ⟦e0095⟧ | 3 | | 3 |"
     diagnostics:
         - { level: error, marks: "$outer.s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$m2.s.cc[1]", code: doenet-e0095 }
@@ -2950,10 +2954,11 @@ expect:
         - { level: error, marks: "$outer2.cc[1]", code: doenet-e0095 }
 expectedFailures:
     cells:
-        ref: "#3894"
-        reason: "$ok.s.cc[1], through a select's pick, is an unknown property"
+        ref: "#3894, #3893"
+        reason: "$ok.s.cc[1], through a select's pick, is an unknown property; an extend of a <module> holding a select is refused (cells-uncopyable-type), an error box"
         fails:
             - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<module name=\"m2\" extend=\"$m\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$ok.s.cc[1]"'
 ```
 
@@ -2961,7 +2966,7 @@ expectedFailures:
 name: an index after a conditional whose else is written with copy is decided at load
 doenetML: <conditionalContent name="c0"><case condition="false"><math>1</math></case><else name="e"><math>1</math><math>2</math></else></conditionalContent><conditionalContent name="c1"><case condition="false"><math>1</math></case><else name="e2"><math>(5,6)</math></else></conditionalContent><conditionalContent name="cc"><case condition="false"><math>3</math></case><else copy="$e"/></conditionalContent><conditionalContent name="cc2"><case condition="false"><math>3</math></case><else copy="$e2"/></conditionalContent><p>$cc[1]</p><p>|$cc2[1]|</p><p>|<math extend="$cc2[1]"/>|</p>
 expect:
-    shows: 12( 5, 6 )12( 5, 6 )⟦e0095⟧|5||5|
+    shows: "1 2 ( 5, 6 ) 1 2 ( 5, 6 ) ⟦e0095⟧ | 5 | | 5 |"
     diagnostics:
         - { level: error, marks: "$cc[1]", code: doenet-e0095 }
 expectedFailures:
@@ -2980,26 +2985,26 @@ principle: NAMES-1.7
 name: a case or option that copies one it is in is a cycle, an error, and the rest loads
 doenetML: <conditionalContent name="outer"><case name="k" condition="true"><conditionalContent><case condition="true"><conditionalContent name="cc"><case condition="true"><math>1</math></case></conditionalContent></case><case copy="$k"/></conditionalContent></case></conditionalContent><p>$outer.cc[1]</p>
 expect:
-    shows: ⟦e0005⟧＿
+    shows: "⟦e0005⟧ ＿"
     diagnostics:
         - { level: error, marks: $k, code: doenet-e0005 }
 steps:
     - do: load
       doenetML: <select name="outer"><option name="k"><select><option><conditionalContent name="cc"><case condition="true"><math>1</math></case></conditionalContent></option><option copy="$k"/></select></option></select><p>$outer.cc[1]</p>
       expect:
-          shows: ⟦e0005⟧＿
+          shows: "⟦e0005⟧ ＿"
           diagnostics:
               - { level: error, marks: $k, code: doenet-e0005 }
     - do: load
       doenetML: <conditionalContent name="outer"><case condition="false"><math>1</math></case><else name="e"><math>3</math><conditionalContent><case condition="false"><math>4</math></case><else copy="$e"/></conditionalContent></else></conditionalContent><math extend="$outer"/>
       expect:
-          shows: 3⟦e0005⟧3
+          shows: "3 ⟦e0005⟧ 3"
           diagnostics:
               - { level: error, marks: $e, code: doenet-e0005 }
     - do: load
       doenetML: <select name="outer"><option name="k"><math>1</math><select><option><math>2</math></option><option copy="$k"/></select></option><option><math>5</math></option></select><math extend="$outer"/>
       expect:
-          shows: "55"
+          shows: "5 5"
           diagnostics:
               - { level: error, marks: $k, code: doenet-e0005 }
 expectedFailures:
@@ -3016,25 +3021,15 @@ expectedFailures:
             - 'after step 3 (load): no error at "$k"'
             - 'after step 3 (load): unexpected error doenet-e0005 at "<option copy=\"$k\"/>"'
     cells:
-        ref: "#3836, #3900"
-        reason: "copy on a <case>, an <else> or an <option> is not read, so there is no cycle"
+        ref: "#3836, #3894, #4595"
+        reason: "copy on a <case> is not read, so there is no cycle, and the index after $outer.cc is refused (cells-banned); an <option copy> of the option holding it, through a nested select, stops the core"
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$k"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$k\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$outer.cc[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$k"'
-            - 'after step 1 (load): unexpected error cells-unsupported-attribute at "<option copy=\"$k\"/>"'
-            - 'after step 1 (load): unexpected error doenet-w0104 at "$outer.cc[1]"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$e"'
-            - 'after step 2 (load): unexpected error cells-unsupported-attribute at "<else copy=\"$e\"/>"'
-            - 'after step 2 (load): unexpected error doenet-e0065 at "<math extend=\"$outer\"/>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$k"'
-            - 'after step 3 (load): unexpected error cells-unsupported-attribute at "<option copy=\"$k\"/>"'
-            - 'after step 3 (load): unexpected error cells-unsupported at "<math extend=\"$outer\"/>"'
+            - 'after the load: unexpected error cells-banned at "$outer.cc[1]"'
+            - 'after step 1 (load): RuntimeError: unreachable: The cells core stopped: memory access out of bounds. Load the document again, from its last saved state.'
+            - 'after a save and reload: Error: This headless core has been terminated.'
 ```
 
 ```yaml case
@@ -3056,17 +3051,23 @@ principle:
     - DIAGNOSTICS-2.5
     - NAMES-1.3
 name: a reference through a selection inside a selection, each in a section, loads
-doenetML: <select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p><group name="cc"><math>x</math></group></section></option></select></section></option></select><p>|$s2.s1.cc|</p><p>|$s2.s1.s.s0.cc|</p><p>|$s2.s1.cc[2]|</p><p>|$s2.s1.s.s0.cc[2]|</p>
-expect:
-    shows: ax|x||x||⟦⟧||⟦⟧|
-    diagnostics:
-        - { level: error, marks: "$s2.s1.cc[2]" }
-        - { level: error, marks: "$s2.s1.s.s0.cc[2]" }
+doenetML: <select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p><group name="cc"><math>x</math></group></section></option></select></section></option></select><p>|$s2.s1.cc|</p><p>|$s2.s1.s.s0.cc|</p>
+expect: { shows: "a x | x | | x |" }
 steps:
     - do: load
-      doenetML: <select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p><conditionalContent name="cc"><case condition="true"><math>x</math></case></conditionalContent></section></option></select></section></option></select><p>|$s2.s1.cc|</p><p>|$s2.s1.s.s0.cc|</p><p>|$s2.s1.cc[2]|</p><p>|$s2.s1.s.s0.cc[2]|</p>
+      doenetML: <select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p><conditionalContent name="cc"><case condition="true"><math>x</math></case></conditionalContent></section></option></select></section></option></select><p>|$s2.s1.cc|</p><p>|$s2.s1.s.s0.cc|</p>
+      expect: { shows: "a x | x | | x |" }
+    - do: load
+      doenetML: <select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p><group name="cc"><math>x</math></group></section></option></select></section></option></select><p>|$s2.s1.cc[2]|</p><p>|$s2.s1.s.s0.cc[2]|</p>
       expect:
-          shows: ax|x||x||⟦⟧||⟦⟧|
+          shows: "a x | ⟦⟧ | | ⟦⟧ |"
+          diagnostics:
+              - { level: error, marks: "$s2.s1.cc[2]" }
+              - { level: error, marks: "$s2.s1.s.s0.cc[2]" }
+    - do: load
+      doenetML: <select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p><conditionalContent name="cc"><case condition="true"><math>x</math></case></conditionalContent></section></option></select></section></option></select><p>|$s2.s1.cc[2]|</p><p>|$s2.s1.s.s0.cc[2]|</p>
+      expect:
+          shows: "a x | ⟦⟧ | | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: "$s2.s1.cc[2]" }
               - { level: error, marks: "$s2.s1.s.s0.cc[2]" }
@@ -3075,26 +3076,24 @@ expectedFailures:
         ref: "#2674"
         reason: "an index past the one math is an info (w0100) and a blank, not an error"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s2.s1.cc[2]"'
-            - 'after the load: no error at "$s2.s1.s.s0.cc[2]"'
-            - 'after the load: unexpected info doenet-w0100 at "$s2.s1.cc[2]"'
-            - 'after the load: unexpected info doenet-w0100 at "$s2.s1.s.s0.cc[2]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s2.s1.cc[2]"'
-            - 'after step 1 (load): no error at "$s2.s1.s.s0.cc[2]"'
-            - 'after step 1 (load): unexpected info doenet-w0100 at "$s2.s1.cc[2]"'
-            - 'after step 1 (load): unexpected info doenet-w0100 at "$s2.s1.s.s0.cc[2]"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$s2.s1.cc[2]"'
+            - 'after step 2 (load): no error at "$s2.s1.s.s0.cc[2]"'
+            - 'after step 2 (load): unexpected info doenet-w0100 at "$s2.s1.cc[2]"'
+            - 'after step 2 (load): unexpected info doenet-w0100 at "$s2.s1.s.s0.cc[2]"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$s2.s1.cc[2]"'
+            - 'after step 3 (load): no error at "$s2.s1.s.s0.cc[2]"'
+            - 'after step 3 (load): unexpected info doenet-w0100 at "$s2.s1.cc[2]"'
+            - 'after step 3 (load): unexpected info doenet-w0100 at "$s2.s1.s.s0.cc[2]"'
     cells:
-        ref: "#3894"
-        reason: "a path through a select's pick into a section is refused (cells-unknown-prop, cells-path-too-deep)"
+        ref: "#3840"
+        reason: "a <select> inside a section in an option is refused (cells-unsupported, a <select> in a branch interface): an error box, and every reference through it is a blank, with no error at the indices past the end"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$s2.s1.cc"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s2.s1.s.s0.cc"'
+            - 'after the load: unexpected error cells-unsupported at "<select name=\"s2\"><option><section name=\"s1\">'
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$s2.s1.cc"'
-            - 'after step 1 (load): unexpected error cells-path-too-deep at "$s2.s1.s.s0.cc"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "<select name=\"s2\"><option><section name=\"s1\">'
 ```
 
 ```yaml case
@@ -3102,7 +3101,7 @@ principle: REFERENCES-1.9
 name: a repeat of maths and a select of several maths named alike are read alike, through a reload
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p>$cc.x</p><p>$cc.x[2]</p><p><list name="ml" extend="$cc.x"/></p><math extend="$cc.x[2]"/><repeat name="r" extend="$cc.x"/>
 expect:
-    shows: "[false] 3, 33, 333, 33⟦e0071⟧"
+    shows: "[false] 3, 3 3, 3 3 3, 3 3 ⟦e0071⟧"
     diagnostics:
         - { level: error, marks: <repeat name="r" extend="$cc.x"/>, code: doenet-e0071 }
 steps:
@@ -3110,52 +3109,47 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true] 1, 21, 221, 22⟦e0071⟧"
+          shows: "[true] 1, 2 1, 2 2 1, 2 2 ⟦e0071⟧"
           diagnostics:
               - { level: error, marks: <repeat name="r" extend="$cc.x"/>, code: doenet-e0071 }
     - do: reload
       expect:
-          shows: "[true] 1, 21, 221, 22⟦e0071⟧"
+          shows: "[true] 1, 2 1, 2 2 1, 2 2 ⟦e0071⟧"
           diagnostics:
               - { level: error, marks: <repeat name="r" extend="$cc.x"/>, code: doenet-e0071 }
 expectedFailures:
     cells:
-        ref: "#3840"
-        reason: "a <repeat> and a <select> named in the branches are refused, an error at the <conditionalContent>"
+        ref: "#3840, #3894"
+        reason: "a <repeat> and a <select> of one name are e0094 (compared by tag), and the index after $cc.x is refused (cells-banned)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x[2]\"/>"'
+            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
+            - 'after the load: unexpected error cells-banned at "$cc.x[2]"'
+            - 'after the load: unexpected error cells-banned at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x[2]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "$cc.x[2]"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<math extend=\"$cc.x[2]\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 2 (reload): unexpected error cells-banned at "$cc.x[2]"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<math extend=\"$cc.x[2]\"/>"'
 ```
 
 ```yaml case
 name: a repeat of maths and a select of several texts differ
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p>$cc.x</p>
 expect:
-    shows: "[false] b, a⟦e0094⟧"
+    shows: "[false] «a», «b» ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "the error is at the <conditionalContent>, not at the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
 ```
 
 ```yaml case
 name: collections of one tag and different item types differ, while numItems works
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p><p>$cc.x.numItems</p>
 expect:
-    shows: "[false] t1, t2⟦e0094⟧⟦e0094⟧2"
+    shows: "[false] t1, t2 ⟦e0094⟧ ⟦e0094⟧ 2"
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
         - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
@@ -3164,14 +3158,14 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true] 1, 2⟦e0094⟧⟦e0094⟧2"
+          shows: "[true] 1, 2 ⟦e0094⟧ ⟦e0094⟧ 2"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><select name="x" numToSelect="2"><option><math>a</math></option><option><math>b</math></option></select></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p><p>$cc.x.numItems</p>
       expect:
-          shows: "[false] b, a⟦e0094⟧⟦e0094⟧2"
+          shows: "[false] «a», «b» ⟦e0094⟧ ⟦e0094⟧ 2"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
@@ -3179,23 +3173,19 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true] a, b⟦e0094⟧⟦e0094⟧2"
+          shows: "[true] «c», «d» ⟦e0094⟧ ⟦e0094⟧ 2"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "a <repeat> or a <select> named in the branches is refused, an error at the <conditionalContent>"
+        reason: "a <repeat> or a <select> named in the branches is refused (cells-unsupported, in a branch interface): $cc.x.numItems is an error box, and with selects the conditional is"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: no error at "$cc.x[1]"'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
+            - 'after the load: unexpected error cells-unsupported at "$cc.x.numItems"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): no error at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "$cc.x.numItems"'
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$cc.x"'
             - 'after step 2 (load): no error at "$cc.x[1]"'
@@ -3209,224 +3199,228 @@ expectedFailures:
 ```yaml case
 principle: DIAGNOSTICS-2.7
 name: of collections of different item types, a property of an item differs, and one the collection lacks is an error
-doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat></else></conditionalContent><p>$cc.x[1].value</p><math extend="$cc.x[1].value"/><p>$cc.x.value</p><p>$cc.x.numItems</p>
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat></else></conditionalContent><p>$cc.x[1].value</p><p>$cc.x.numItems</p>
 expect:
-    shows: "[false] t1, t2⟦⟧＿⟦⟧⟦⟧2"
+    shows: "[false] t1, t2 ⟦⟧ 2"
     diagnostics:
-        - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
-        - { level: error, marks: $cc.x.value }
         - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
 steps:
     - do: load
-      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p>$cc.x[1].value</p><math extend="$cc.x[1].value"/><p>$cc.x.value</p><p>$cc.x.numItems</p>
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p>$cc.x[1].value</p><p>$cc.x.numItems</p>
       expect:
-          shows: "[false] b, a⟦⟧＿⟦⟧⟦⟧2"
+          shows: "[false] «a», «b» ⟦⟧ 2"
+          diagnostics:
+              - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat></else></conditionalContent><math extend="$cc.x[1].value"/><p>$cc.x.value</p>
+      expect:
+          shows: "[false] t1, t2 ＿ ⟦⟧ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
               - { level: error, marks: $cc.x.value }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><math extend="$cc.x[1].value"/><p>$cc.x.value</p>
+      expect:
+          shows: "[false] «c», «d» ＿ ⟦⟧ ⟦⟧"
+          diagnostics:
               - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
+              - { level: error, marks: $cc.x.value }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error on the tag is marked at the tag, and $cc.x.value is a warning (w0200) and a blank, not an error"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x.value"'
-            - 'after the load: no error at "$cc.x[1].value"'
-            - 'after the load: unexpected warning doenet-w0200 at "$cc.x.value"'
-            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x[1].value\"/>"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc.x.value"'
-            - 'after step 1 (load): no error at "$cc.x[1].value"'
-            - 'after step 1 (load): unexpected warning doenet-w0200 at "$cc.x.value"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x[1].value\"/>"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$cc.x[1].value"'
+            - 'after step 2 (load): no error at "$cc.x.value"'
+            - 'after step 2 (load): unexpected warning doenet-w0200 at "$cc.x.value"'
+            - 'after step 2 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x[1].value\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc.x[1].value"'
+            - 'after step 3 (load): no error at "$cc.x.value"'
+            - 'after step 3 (load): unexpected warning doenet-w0200 at "$cc.x.value"'
+            - 'after step 3 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x[1].value\"/>"'
     cells:
-        ref: "#3840"
-        reason: "the names in the branches are refused, an error at the <conditionalContent>"
+        ref: "#3840, #3894"
+        reason: "the index after $cc.x is refused (cells-banned), $cc.x.numItems is refused (a <repeat> in a branch interface), and a repeat and a select of one name are e0094"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$cc.x[1].value"'
-            - 'after the load: no error at "$cc.x.value"'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x[1].value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "$cc.x.numItems"'
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc.x[1].value"'
-            - 'after step 1 (load): no error at "$cc.x.value"'
-            - 'after step 1 (load): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (load): unexpected error cells-boxed-referent at "<math extend=\"$cc.x[1].value\"/>"'
+            - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$cc.x[1].value"'
+            - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc.x[1].value"'
+            - 'after step 3 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
 ```
 
 ```yaml case
 name: a property only some branches' tags have is an error, though numItems works
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><number>$v</number></repeat></case><else><selectFromSequence name="x" from="3" to="4" numToSelect="2"/></else></conditionalContent><p>$cc.x.numItems</p><p>$cc.x.displayDigits</p>
 expect:
-    shows: "[false] 3, 42⟦e0093⟧"
+    shows: "[false] «a», «b»2 ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $cc.x.displayDigits, code: doenet-e0093 }
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "the error is at the <conditionalContent>, not at the reference"
+        reason: "a <repeat> and a <selectFromSequence> of one name are e0094, so $cc.x.numItems is an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$cc.x.displayDigits"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
+            - 'after the load: unexpected error doenet-e0094 at "$cc.x.numItems"'
 ```
 
 ```yaml case
 name: a name of different types is an error through an iteration and through a copy, bare and on a tag
-doenetML: <booleanInput name="b"/><repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><text name="r">t</text></else></conditionalContent></repeat><p>$outer[1].cc.r</p><p><math extend="$outer[1].cc.r"/></p>
+doenetML: <booleanInput name="b"/><repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><text name="r">t</text></else></conditionalContent></repeat><p>$outer[1].cc.r</p>
 expect:
-    shows: "[false] t⟦⟧＿⟦⟧"
+    shows: "[false] t ⟦⟧"
     diagnostics:
-        - { level: error, marks: "$outer[1].cc.r", code: doenet-e0094 }
         - { level: error, marks: "$outer[1].cc.r", code: doenet-e0094 }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
-          shows: "[true] 1⟦⟧＿⟦⟧"
+          shows: "[true] 1 ⟦⟧"
           diagnostics:
-              - { level: error, marks: "$outer[1].cc.r", code: doenet-e0094 }
               - { level: error, marks: "$outer[1].cc.r", code: doenet-e0094 }
     - do: load
-      doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><text name="r">t</text></else></conditionalContent></section><section name="sec2" copy="$sec"/><p>$sec2.cc.r</p><p><math extend="$sec2.cc.r"/></p>
+      doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><text name="r">t</text></else></conditionalContent></section><section name="sec2" copy="$sec"/><p>$sec2.cc.r</p>
       expect:
-          shows: "[false] tt⟦⟧＿⟦⟧"
+          shows: "[false] t t ⟦⟧"
           diagnostics:
-              - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
               - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
     - do: setBoolean
       name: b
       value: true
       expect:
-          shows: "[true] 11⟦⟧＿⟦⟧"
+          shows: "[true] 1 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
+    - do: load
+      doenetML: <booleanInput name="b"/><repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><text name="r">t</text></else></conditionalContent></repeat><p><math extend="$outer[1].cc.r"/></p>
+      expect:
+          shows: "[false] t ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$outer[1].cc.r", code: doenet-e0094 }
+    - do: load
+      doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><text name="r">t</text></else></conditionalContent></section><section name="sec2" copy="$sec"/><p><math extend="$sec2.cc.r"/></p>
+      expect:
+          shows: "[false] t t ＿ ⟦⟧"
+          diagnostics:
               - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$outer[1].cc.r"'
-            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$outer[1].cc.r\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$outer[1].cc.r"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "<math extend=\"$outer[1].cc.r\"/>"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$sec2.cc.r"'
-            - 'after step 2 (load): unexpected error doenet-e0094 at "<math extend=\"$sec2.cc.r\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): no error at "$sec2.cc.r"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0094 at "<math extend=\"$sec2.cc.r\"/>"'
+            - 'after step 4 (load): shows'
+            - 'after step 4 (load): no error at "$outer[1].cc.r"'
+            - 'after step 4 (load): unexpected error doenet-e0094 at "<math extend=\"$outer[1].cc.r\"/>"'
+            - 'after step 5 (load): shows'
+            - 'after step 5 (load): no error at "$sec2.cc.r"'
+            - 'after step 5 (load): unexpected error doenet-e0094 at "<math extend=\"$sec2.cc.r\"/>"'
     cells:
-        ref: "#3840, #3839"
-        reason: "the error is at the <conditionalContent> in the iteration, and the copied section's conditional shows nothing"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$outer[1].cc.r"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$outer[1].cc.r\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$outer[1].cc.r"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$outer[1].cc.r\"/>"'
-            - 'after step 2 (load): shows'
-            - 'after step 3 (setBoolean): shows'
+            - 'after step 4 (load): shows'
+            - 'after step 5 (load): shows'
 ```
 
 ```yaml case
 name: a name a branch lacks is an error through an iteration and through a copy, on a tag too
-doenetML: <booleanInput name="b"/><repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="q">2</math></else></conditionalContent></repeat><p>$outer[1].cc.r</p><p><math extend="$outer[1].cc.r"/></p>
+doenetML: <booleanInput name="b"/><repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="q">2</math></else></conditionalContent></repeat><p>$outer[1].cc.r</p>
 expect:
-    shows: "[false] 2⟦⟧＿⟦⟧"
+    shows: "[false] 2 ⟦⟧"
     diagnostics:
-        - { level: error, marks: "$outer[1].cc.r", code: doenet-e0093 }
         - { level: error, marks: "$outer[1].cc.r", code: doenet-e0093 }
 steps:
     - do: load
-      doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="q">2</math></else></conditionalContent></section><section name="sec2" copy="$sec"/><p>$sec2.cc.r</p><p><math extend="$sec2.cc.r"/></p>
+      doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="q">2</math></else></conditionalContent></section><section name="sec2" copy="$sec"/><p>$sec2.cc.r</p>
       expect:
-          shows: "[false] 22⟦⟧＿⟦⟧"
+          shows: "[false] 2 2 ⟦⟧"
           diagnostics:
               - { level: error, marks: $sec2.cc.r, code: doenet-e0093 }
+    - do: load
+      doenetML: <booleanInput name="b"/><repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="q">2</math></else></conditionalContent></repeat><p><math extend="$outer[1].cc.r"/></p>
+      expect:
+          shows: "[false] 2 ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$outer[1].cc.r", code: doenet-e0093 }
+    - do: load
+      doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="q">2</math></else></conditionalContent></section><section name="sec2" copy="$sec"/><p><math extend="$sec2.cc.r"/></p>
+      expect:
+          shows: "[false] 2 2 ＿ ⟦⟧"
+          diagnostics:
               - { level: error, marks: $sec2.cc.r, code: doenet-e0093 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$outer[1].cc.r"'
-            - 'after the load: unexpected error doenet-e0093 at "<math extend=\"$outer[1].cc.r\"/>"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$sec2.cc.r"'
-            - 'after step 1 (load): unexpected error doenet-e0093 at "<math extend=\"$sec2.cc.r\"/>"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$outer[1].cc.r"'
+            - 'after step 2 (load): unexpected error doenet-e0093 at "<math extend=\"$outer[1].cc.r\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$sec2.cc.r"'
+            - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$sec2.cc.r\"/>"'
     cells:
-        ref: "#3838, #3839"
-        reason: "the error is at the <conditionalContent> in the iteration, and the copied section's conditional shows nothing"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$outer[1].cc.r"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$outer[1].cc.r\"/>"'
-            - 'after step 1 (load): shows'
+            - 'after step 2 (load): shows'
+            - 'after step 3 (load): shows'
 ```
 
 ```yaml case
 name: a name every case declares with one type is visible through an iteration and through a copy, bare and on a tag
 doenetML: <booleanInput name="b"/><repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="r">2</math></else></conditionalContent></repeat><p>$outer[1].cc.r</p><p><math extend="$outer[1].cc.r"/></p>
-expect: { shows: "[false] 222" }
+expect: { shows: "[false] 2 2 2" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 111" }
+      expect: { shows: "[true] 1 1 1" }
     - do: load
       doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><math name="r">2</math></else></conditionalContent></section><section name="sec2" copy="$sec"/><p>$sec2.cc.r</p><p><math extend="$sec2.cc.r"/></p>
-      expect: { shows: "[false] 2222" }
+      expect: { shows: "[false] 2 2 2 2" }
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 1111" }
-expectedFailures:
-    cells:
-        ref: "#3839"
-        reason: "the copied section's conditional shows nothing, and $sec2.cc.r is an unknown property"
-        fails:
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-unknown-prop at "$sec2.cc.r"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$sec2.cc.r"'
+      expect: { shows: "[true] 1 1 1 1" }
 ```
 
 ```yaml case
 name: a name some option of a one-pick select lacks is an error through an iteration, bare and on a tag
-doenetML: <repeat name="outer" for="1" valueName="v"><select name="s"><option><math name="r">1</math></option><option><math name="q">2</math></option></select></repeat><p>$outer[1].s.r</p><p><math extend="$outer[1].s.r"/></p>
+doenetML: <repeat name="outer" for="1" valueName="v"><select name="s"><option><math name="r">1</math></option><option><math name="q">2</math></option></select></repeat><p>$outer[1].s.r</p>
 expect:
-    shows: 2⟦⟧＿⟦⟧
+    shows: "«a» ⟦⟧"
     diagnostics:
         - { level: error, marks: "$outer[1].s.r", code: doenet-e0093 }
-        - { level: error, marks: "$outer[1].s.r", code: doenet-e0093 }
+steps:
+    - do: load
+      doenetML: <repeat name="outer" for="1" valueName="v"><select name="s"><option><math name="r">1</math></option><option><math name="q">2</math></option></select></repeat><p><math extend="$outer[1].s.r"/></p>
+      expect:
+          shows: "«b» ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$outer[1].s.r", code: doenet-e0093 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$outer[1].s.r"'
-            - 'after the load: unexpected error doenet-e0093 at "<math extend=\"$outer[1].s.r\"/>"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$outer[1].s.r"'
+            - 'after step 1 (load): unexpected error doenet-e0093 at "<math extend=\"$outer[1].s.r\"/>"'
     cells:
-        ref: "#3838"
-        reason: "the error is at the <select> in the iteration, not at the reference"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$outer[1].s.r"'
-            - 'after the load: unexpected error cells-not-in-interface at "<select name=\"s\"><option><math name=\"r\">1</math>'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$outer[1].s.r\"/>"'
+            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -3442,17 +3436,6 @@ steps:
       name: b
       value: false
       expect: { shows: "[false] 2 [2] [2] [2 + 1]" }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "$x is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -3464,17 +3447,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] ( 1, 2 ) [1] [2]" }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "$P.x and $P.y are unknown references"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$P.x"'
-            - 'after the load: unexpected error doenet-w0104 at "$P.y"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$P.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$P.y"'
 ```
 
 ```yaml case
@@ -3501,20 +3473,6 @@ steps:
       name: b
       value: false
       expect: { shows: "[false] [＿] [＿]" }
-expectedFailures:
-    cells:
-        ref: "#3838, #4017"
-        reason: "with no else, the name is an error at the <conditionalContent>, and $x is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -3522,16 +3480,9 @@ principle: NAMES-1.2
 name: a name beside the conditional makes the bare name ambiguous, and the name through the conditional still works
 doenetML: <booleanInput name="b"/><math name="x">9</math><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>[$x][$cc.x]</p>
 expect:
-    shows: "[false] 92 [⟦e0105⟧] [2]"
+    shows: "[false] 9 2 [⟦e0105⟧] [2]"
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0105 }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "the names in the branches aren't visible bare, so $x is the x beside the conditional, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$x"'
 ```
 
 ```yaml case
@@ -3551,17 +3502,6 @@ steps:
           diagnostics:
               - { level: error, marks: $x, code: doenet-e0094 }
               - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "the error is at the <conditionalContent>, not at $cc.x"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
 ```
 
 ```yaml case
@@ -3581,17 +3521,6 @@ steps:
           diagnostics:
               - { level: error, marks: $x, code: doenet-e0093 }
               - { level: error, marks: $cc.x, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3838"
-        reason: "the error is at the <conditionalContent>, not at $cc.x"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
 ```
 
 ```yaml case
@@ -3604,18 +3533,18 @@ expect:
         - { level: error, marks: $x, quotes: ["$x", "<conditionalContent>"], code: doenet-e0093 }
 expectedFailures:
     cells:
-        ref: "#4017"
-        reason: "$x is an unknown reference, whose message doesn't name the conditional"
+        ref: "#3045"
+        reason: "e0093 is at $x, but its message quotes 'x', not $x"
         fails:
             - 'after the load: no error at "$x"'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected error doenet-e0093 at "$x"'
 ```
 
 ```yaml case
 name: on a tag, a name of different types is an error at the reference, bare and through the conditional
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">t</text></else></conditionalContent><p><math extend="$cc.x"/><math extend="$x"/></p>
 expect:
-    shows: "[false] t＿⟦⟧＿⟦⟧"
+    shows: "[false] t ＿ ⟦⟧ ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
         - { level: error, marks: $x, code: doenet-e0094 }
@@ -3630,20 +3559,17 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$x\"/>"'
     cells:
-        ref: "#3840"
-        reason: "the error is at the <conditionalContent>, and the tag made from $cc.x is boxed"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
 name: on a tag, a name the else lacks is an error at the reference
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="y">2</math></else></conditionalContent><p><math extend="$cc.x"/></p>
 expect:
-    shows: "[false] 2＿⟦⟧"
+    shows: "[false] 2 ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0093 }
 expectedFailures:
@@ -3655,38 +3581,22 @@ expectedFailures:
             - 'after the load: no error at "$cc.x"'
             - 'after the load: unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
     cells:
-        ref: "#3838"
-        reason: "the error is at the <conditionalContent>, and the tag made from $cc.x is boxed"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
 principle: REFERENCES-1.1
 name: on a tag, with no else, a name is a blank while no case is shown
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case></conditionalContent><p><math extend="$cc.x"/><math extend="$x"/></p>
-expect: { shows: "[false] ＿＿" }
+expect: { shows: "[false] ＿ ＿" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 111" }
-expectedFailures:
-    cells:
-        ref: "#3838, #4017"
-        reason: "with no else, the name is an error at the <conditionalContent>, and $x is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
+      expect: { shows: "[true] 1 1 1" }
 ```
 
 ```yaml case
@@ -3732,36 +3642,20 @@ expectedFailures:
             - 'after step 4 (load): shows'
             - 'after step 6 (setBoolean): shows'
     cells:
-        ref: "#3838, #4017"
-        reason: "with no else, the name is an error at the <conditionalContent>, and $x and $s.x are unknown references"
+        ref: "#4600, #4017"
+        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after the load: unexpected error cells-boxed-referent at "<number extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.x\"/>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.x\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.x\"/>"'
             - 'after step 4 (load): shows'
-            - 'after step 4 (load): unexpected error doenet-w0104 at "$s.x"'
+            - 'after step 4 (load): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 4 (load): unexpected error doenet-w0104 at "$x"'
             - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$s.x"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$x"'
             - 'after step 6 (setBoolean): shows'
-            - 'after step 6 (setBoolean): unexpected error doenet-w0104 at "$s.x"'
+            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 6 (setBoolean): unexpected error doenet-w0104 at "$x"'
             - 'after step 7 (setBoolean): shows'
-            - 'after step 7 (setBoolean): unexpected error doenet-w0104 at "$s.x"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 7 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
@@ -3785,38 +3679,23 @@ steps:
       expect: { shows: "[true] 1 [1] [1] [2]" }
 expectedFailures:
     cells:
-        ref: "#4017"
-        reason: "$x is an unknown reference"
+        ref: "#4601"
+        reason: "the copy follows the case shown"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
             - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
 principle: REFERENCES-2.2
 name: on a tag of a related type, a name every case declares is made from the case shown
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p><math extend="$x"/>, <number extend="$cc.x"/></p>
-expect: { shows: "[false] 22, 2" }
+expect: { shows: "[false] 2 2, 2" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 11, 1" }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "$x is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
+      expect: { shows: "[true] 1 1, 1" }
 ```
 
 ```yaml case
@@ -3842,7 +3721,7 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><select name="s"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><p>[<group extend="$x"/>][<group extend="$s.x"/>]</p>
       expect:
-          shows: "[false] t [⟦e0094⟧] [⟦e0094⟧]"
+          shows: "[false] «a» [⟦e0094⟧] [⟦e0094⟧]"
           diagnostics:
               - { level: error, marks: $x, code: doenet-e0094 }
               - { level: error, marks: $s.x, code: doenet-e0094 }
@@ -3866,21 +3745,23 @@ expectedFailures:
             - 'after step 2 (load): unexpected error doenet-e0094 at "<group extend=\"$x\"/>"'
             - 'after step 2 (load): unexpected error doenet-e0094 at "<group extend=\"$s.x\"/>"'
     cells:
-        ref: "#3840"
-        reason: "the error is at the <conditionalContent> or the <select>, and the group made from it is boxed"
+        ref: "#4596, #3894"
+        reason: "a <group> made from the name is refused (cells-uncopyable-type) at the group, not e0094 at the reference"
         fails:
-            - 'after the load: shows'
+            - 'after the load: no error at "$x"'
             - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group copy=\"$x\"/>"'
+            - 'after step 1 (setBoolean): no error at "$x"'
             - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
-            - 'after step 2 (load): shows'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group copy=\"$x\"/>"'
+            - 'after step 2 (load): no error at "$x"'
             - 'after step 2 (load): no error at "$s.x"'
-            - 'after step 2 (load): unexpected error cells-not-in-interface at "<select name=\"s\"><option><math name=\"x\">1</math>'
-            - 'after step 2 (load): unexpected error cells-boxed-referent at "<group extend=\"$s.x\"/>"'
+            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
+            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group extend=\"$s.x\"/>"'
 ```
 
 ```yaml case
@@ -3901,13 +3782,13 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0093 at "<group extend=\"$x\"/>"'
             - 'after the load: unexpected error doenet-e0093 at "<group extend=\"$cc.x\"/>"'
     cells:
-        ref: "#3838"
-        reason: "the error is at the <conditionalContent>, and the group made from it is boxed"
+        ref: "#4596"
+        reason: "a <group> made from the name is refused (cells-uncopyable-type) at the group, not e0093 at the reference"
         fails:
-            - 'after the load: shows'
+            - 'after the load: no error at "$x"'
             - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -3922,17 +3803,17 @@ steps:
       expect: { shows: "[true] 1 [1] [1] [1]" }
 expectedFailures:
     cells:
-        ref: "#3840, #4017"
-        reason: "a <group> named in the branches is refused, an error at the <conditionalContent>; $x is an unknown reference"
+        ref: "#4596, #4597"
+        reason: "a <group> made from the name is refused (cells-uncopyable-type), and a <list> made from a group of one math is e0065"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
 ```
 
 ```yaml case
@@ -3954,29 +3835,21 @@ steps:
       expect: { shows: "[true] 1 [1] [1] [1] [1]" }
 expectedFailures:
     cells:
-        ref: "#3840, #4017"
-        reason: "a <group> named in the branches is refused, an error at the <conditionalContent>; $x is an unknown reference"
+        ref: "#4596"
+        reason: "a <group> made from the name is refused (cells-uncopyable-type): error boxes"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
             - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<group extend=\"$cc.x\"/>"'
-            - 'after step 3 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
 ```
 
 ```yaml case
@@ -3994,6 +3867,13 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$x"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$x\"/>"'
+    cells:
+        ref: "#4597"
+        reason: "a <list> made from a math is e0065 at the list, with a warning w0213 at $x, not e0094 at $x"
+        fails:
+            - 'after the load: no error at "$x"'
+            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "$x"'
 ```
 
 ```yaml case
@@ -4012,21 +3892,15 @@ steps:
       expect: { shows: "[false] x, y [x, y] [x, y] [x, y] [x] [y^{2}]" }
 expectedFailures:
     cells:
-        ref: "#4017, #3894"
-        reason: "$x is an unknown reference, and an index after a name in the branches is refused (cells-banned)"
+        ref: "#4603, #3894"
+        reason: "a list made from $x or $cc.x, and $cc.x[1], show numbers in place of the entries; the index after $x is refused (cells-banned)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after the load: unexpected error cells-banned at "$cc.x[1]"'
-            - 'after the load: unexpected error doenet-w0104 at "$x[2]"'
+            - 'after the load: unexpected error cells-banned at "<math>$x[2]^2</math>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x[2]"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "$cc.x[1]"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x[2]"'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
 ```
 
 ```yaml case
@@ -4040,15 +3914,15 @@ steps:
       expect: { shows: "[true] 1 [1] [1]" }
 expectedFailures:
     cells:
-        ref: "#3838, #4017"
-        reason: "the nested conditional with no name is an error at the outer <conditionalContent>, and $x is an unknown reference"
+        ref: "#4598"
+        reason: "the x a nested conditional declares in every branch isn't counted: $x and $cc.x are e0093, error boxes"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected error doenet-e0093 at "$x"'
+            - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$x"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -4074,24 +3948,24 @@ steps:
       expect: { shows: "[true] [true] 1 [1] [1]" }
 expectedFailures:
     cells:
-        ref: "#3838, #4017"
-        reason: "the nested conditional is an error at the outer <conditionalContent>, and $x is an unknown reference"
+        ref: "#4598"
+        reason: "the x a nested conditional declares in every branch isn't counted: $x and $cc.x are e0093, error boxes"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected error doenet-e0093 at "$x"'
+            - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$x"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0093 at "$x"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
             - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$x"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
             - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0093 at "$x"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -4111,47 +3985,26 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><select name="s"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><p>[$x][$s.x]</p>
       expect:
-          shows: "[false] t [⟦e0094⟧] [⟦e0094⟧]"
+          shows: "[false] «a» [⟦e0094⟧] [⟦e0094⟧]"
           diagnostics:
               - { level: error, marks: $x, code: doenet-e0094 }
               - { level: error, marks: $s.x, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#4017, #3840"
-        reason: "$x is an unknown reference; with different types, the error is at the <select>, not at $s.x"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s.x"'
-            - 'after step 1 (load): unexpected error cells-not-in-interface at "<select name=\"s\"><option><math name=\"x\">1</math>'
 ```
 
 ```yaml case
 name: a name after a one-pick select, or after an index into the picks of a select of several, that an option lacks is an error
 doenetML: <booleanInput name="b"/><select name="s"><option><math name="x">1</math></option><option><math name="y">2</math></option></select><p>[$s.x]</p>
 expect:
-    shows: "[false] 2 [⟦e0093⟧]"
+    shows: "[false] «a» [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $s.x, code: doenet-e0093 }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="y">2</math></option></select><p>[$s[1].x]</p>
       expect:
-          shows: "[false] 1, 2 [⟦e0093⟧]"
+          shows: "[false] «b», «c» [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: "$s[1].x", code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3838"
-        reason: "the error is at the <select>, not at the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<select name=\"s\"><option><math name=\"x\">1</math>'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s[1].x"'
-            - 'after step 1 (load): unexpected error cells-not-in-interface at "<select name=\"s\" numToSelect=\"2\"><option>'
 ```
 
 ```yaml case
@@ -4159,7 +4012,7 @@ principle: CHOICES-1.8
 name: a name after a one-pick select, or after an index into its picks, is an error when options declare different types, after an extend of it too
 doenetML: <booleanInput name="b"/><select name="s"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><p>[$s.x][$s2[1].x]</p>
 expect:
-    shows: "[false] tt [⟦e0094⟧] [⟦e0095⟧]"
+    shows: "[false] «a» «a» [⟦e0094⟧] [⟦e0095⟧]"
     diagnostics:
         - { level: error, marks: $s.x, code: doenet-e0094 }
         - { level: error, marks: "$s2[1].x", code: doenet-e0095 }
@@ -4167,22 +4020,18 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><p>[$s[1].x][$s2[1].x]</p>
       expect:
-          shows: "[false] 1, t1, t [⟦e0094⟧] [⟦e0094⟧]"
+          shows: "[false] «b», «c» «b», «c» [⟦e0094⟧] [⟦e0094⟧]"
           diagnostics:
               - { level: error, marks: "$s[1].x", code: doenet-e0094 }
               - { level: error, marks: "$s2[1].x", code: doenet-e0094 }
 expectedFailures:
     cells:
-        ref: "#3840, #3893"
-        reason: "the error is at the <select>, not at the reference, and an extend of a <select> is refused"
+        ref: "#3893"
+        reason: "an extend of a <select> is refused (cells-banned): an error box in place of its pick"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$s.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<select name=\"s\"><option><math name=\"x\">1</math>'
             - 'after the load: unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s[1].x"'
-            - 'after step 1 (load): unexpected error cells-not-in-interface at "<select name=\"s\" numToSelect=\"2\"><option>'
             - 'after step 1 (load): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
 ```
 
@@ -4196,14 +4045,14 @@ expect: { shows: "[false] 1, 1 [1] [1] 1" }
 name: on a tag, a name after an index into a select's picks is an error when an option lacks it or types differ
 doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="y">2</math></option></select><p><math extend="$s[1].x"/></p>
 expect:
-    shows: "[false] 1, 2＿⟦⟧"
+    shows: "[false] «a», «b» ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: "$s[1].x", code: doenet-e0093 }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><p><math extend="$s[1].x"/></p>
       expect:
-          shows: "[false] 1, t＿⟦⟧"
+          shows: "[false] «c», «d» ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$s[1].x", code: doenet-e0094 }
 expectedFailures:
@@ -4218,17 +4067,11 @@ expectedFailures:
             - 'after step 1 (load): no error at "$s[1].x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$s[1].x\"/>"'
     cells:
-        ref: "#3838"
-        reason: "the error is at the <select>, and the tag is boxed"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$s[1].x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<select name=\"s\" numToSelect=\"2\"><option>'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$s[1].x\"/>"'
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s[1].x"'
-            - 'after step 1 (load): unexpected error cells-not-in-interface at "<select name=\"s\" numToSelect=\"2\"><option>'
-            - 'after step 1 (load): unexpected error cells-boxed-referent at "<math extend=\"$s[1].x\"/>"'
 ```
 
 ```yaml case
@@ -4243,7 +4086,7 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">t</text></else></conditionalContent><p><math extend="$cc.x"/></p>
       expect:
-          shows: "[false] t＿⟦⟧"
+          shows: "[false] t ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
     - do: load
@@ -4268,16 +4111,10 @@ expectedFailures:
             - 'after step 1 (load): no error at "$cc.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x\"/>"'
     cells:
-        ref: "#3840"
-        reason: "the error is at the <conditionalContent>, not at the reference, and the tag is boxed"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc.x"'
-            - 'after step 1 (load): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (load): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -4300,14 +4137,14 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="h"><math name="x">1</math></group></case><else><group name="h"><math name="y">2</math></group></else></conditionalContent><p>[$h.x]<math extend="$h.x"/></p>
       expect:
-          shows: "[false] 2 [⟦⟧] ＿⟦⟧"
+          shows: "[false] 2 [⟦⟧] ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: $h.x, code: doenet-e0093 }
               - { level: error, marks: $h.x, code: doenet-e0093 }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><select name="t"><option><math name="x">1</math></option><option><text name="x">a</text></option></select></case><else><select name="t"><option><math name="x">1</math></option><option><math name="x">2</math></option></select></else></conditionalContent><p>[$t.x]</p>
       expect:
-          shows: "[false] 2 [⟦e0094⟧]"
+          shows: "[false] «a» [⟦e0094⟧]"
           diagnostics:
               - { level: error, marks: $t.x, code: doenet-e0094 }
     - do: load
@@ -4326,68 +4163,39 @@ expectedFailures:
             - 'after step 2 (load): no error at "$h.x"'
             - 'after step 2 (load): unexpected error doenet-e0093 at "<math extend=\"$h.x\"/>"'
     cells:
-        ref: "#3840, #4017"
-        reason: "the error is at the <conditionalContent>, not at the reference, and $h.x is an unknown reference"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.h.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc.h.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 4 (load): shows'
-            - 'after step 4 (load): unexpected error doenet-w0104 at "$h.x"'
-            - 'after step 4 (load): unexpected error doenet-w0104 at "$h.x.value"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$h.x"'
-            - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$h.x.value"'
+            - 'after step 2 (load): shows'
 ```
 
 ```yaml case
 name: a name after a name is held to the rule through a nested conditional
 doenetML: <booleanInput name="b"/><math name="x">9</math><conditionalContent name="cc"><case condition="$b"><point name="P">(1,2)</point></case><else><conditionalContent><case condition="true"><point name="P">(5,6)</point></case><else><point name="P">(3,4)</point></else></conditionalContent></else></conditionalContent><p>[$P.x]</p>
-expect: { shows: "[false] 9( 5, 6 ) [5]" }
+expect: { shows: "[false] 9 ( 5, 6 ) [5]" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 9( 1, 2 ) [1]" }
+      expect: { shows: "[true] 9 ( 1, 2 ) [1]" }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="h"><math name="x">1</math></group></case><else><conditionalContent><case condition="true"><group name="h"><math name="y">1</math></group></case><else><group name="h"><math name="y">2</math></group></else></conditionalContent></else></conditionalContent><p>[$h.x]</p>
       expect:
           shows: "[false] 1 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $h.x, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "$P.x is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$P.x"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$P.x"'
 ```
 
 ```yaml case
 principle: NAMES-1.3
 name: a property after a name in the branches is the property, though a component has the property's name
 doenetML: <booleanInput name="b"/><math name="value">7</math><conditionalContent name="cc"><case condition="$b"><math name="h">1</math></case><else><math name="h">2</math></else></conditionalContent><p>[$h.value]</p>
-expect: { shows: "[false] 72 [2]" }
+expect: { shows: "[false] 7 2 [2]" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 71 [1]" }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "$h.value is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$h.value"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$h.value"'
+      expect: { shows: "[true] 7 1 [1]" }
 ```
 
 ```yaml case
@@ -4395,19 +4203,23 @@ principle:
     - DIAGNOSTICS-2.7
     - CHOICES-1.8
 name: a property after a conditional is its case's, and one no case has is an error
-doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p>[$cc.value][$cc.notThere]</p>
-expect:
-    shows: "[false] 2 [2] [⟦⟧]"
-    diagnostics:
-        - { level: error, marks: $cc.notThere }
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p>[$cc.value]</p>
+expect: { shows: "[false] 2 [2]" }
+steps:
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p>[$cc.notThere]</p>
+      expect:
+          shows: "[false] 2 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: $cc.notThere }
 expectedFailures:
     js:
         ref: "#2674"
         reason: "$cc.notThere is a warning (w0104) and a blank, not an error"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.notThere"'
-            - 'after the load: unexpected warning doenet-w0104 at "$cc.notThere"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$cc.notThere"'
+            - 'after step 1 (load): unexpected warning doenet-w0104 at "$cc.notThere"'
     cells:
         ref: "#4514"
         reason: "$cc.value is an unknown reference"
@@ -4421,7 +4233,7 @@ principle: DIAGNOSTICS-2.3
 name: a branch lacking a name nearer the start is reported, though another lacks one after it
 doenetML: <booleanInput name="b"/><math name="y">5</math><conditionalContent name="cc"><case condition="$b"><group name="h"><group name="x"><math name="z">1</math></group></group></case><else><group name="h"><math name="w">3</math></group></else></conditionalContent><p>[$h.x.y]</p>
 expect:
-    shows: "[false] 53 [⟦e0093⟧]"
+    shows: "[false] 5 3 [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $h.x.y, quotes: ["$h.x.y", "<else>"], code: doenet-e0093 }
 steps:
@@ -4429,18 +4241,18 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true] 51 [⟦e0093⟧]"
+          shows: "[true] 5 1 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $h.x.y, quotes: ["$h.x.y", "<else>"], code: doenet-e0093 }
 expectedFailures:
     cells:
-        ref: "#4017"
-        reason: "$h.x.y is an unknown reference, whose message doesn't name the else"
+        ref: "#4602"
+        reason: "$h.x.y is cells-unknown-prop (x has no prop y), not e0093 naming the else that lacks x"
         fails:
             - 'after the load: no error at "$h.x.y"'
-            - 'after the load: unexpected error doenet-w0104 at "$h.x.y"'
+            - 'after the load: unexpected error cells-unknown-prop at "$h.x.y"'
             - 'after step 1 (setBoolean): no error at "$h.x.y"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$h.x.y"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$h.x.y"'
 ```
 
 ```yaml case
@@ -4455,7 +4267,7 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true] 12 [⟦e0093⟧]"
+          shows: "[true] 1 2 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0093 }
 ```
@@ -4464,38 +4276,28 @@ steps:
 name: an else written with copy is held to the rule as an else
 doenetML: <booleanInput name="b"/><conditionalContent name="c0"><case condition="false"><math>1</math></case><else name="e"><math>2</math></else></conditionalContent><conditionalContent name="cc"><case condition="true"><math name="x">3</math></case><else copy="$e"/></conditionalContent><p>[$cc.x]</p>
 expect:
-    shows: "[false] 23 [⟦e0093⟧]"
+    shows: "[false] 2 3 [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0093 }
 expectedFailures:
     cells:
-        ref: "#3838, #3836"
-        reason: "the error is at the <conditionalContent>; copy on an <else> is not read"
+        ref: "#3836"
+        reason: "copy on an <else> is not read (cells-unsupported-attribute): an error box after it"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"true\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<else copy=\"$e\"/>"'
 ```
 
 ```yaml case
 principle: NAMES-1.3
 name: a property after a name in the branches, one of them an extend, is the property
 doenetML: <booleanInput name="b"/><math name="m">7</math><text name="value">v</text><conditionalContent name="cc"><case condition="$b"><math name="h" extend="$m"/></case><else><math name="h">2</math></else></conditionalContent><p>[$h.value]</p>
-expect: { shows: "[false] 7v2 [2]" }
+expect: { shows: "[false] 7 v 2 [2]" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 7v7 [7]" }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "$h.value is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$h.value"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$h.value"'
+      expect: { shows: "[true] 7 v 7 [7]" }
 ```
 
 ```yaml case
@@ -4503,7 +4305,7 @@ principle: COPIES-1.1
 name: a copy of a select is held to the rule with the options it adds
 doenetML: <booleanInput name="b"/><select name="s"><option><math name="x">1</math></option></select><select name="t" copy="$s"><option><text name="x">t</text></option></select><p>[$t[1].x][$t.x]</p>
 expect:
-    shows: "[false] 11 [⟦e0095⟧] [⟦e0094⟧]"
+    shows: "[false] 1 «a» [⟦e0095⟧] [⟦e0094⟧]"
     diagnostics:
         - { level: error, marks: "$t[1].x", code: doenet-e0095 }
         - { level: error, marks: $t.x, code: doenet-e0094 }
@@ -4512,7 +4314,6 @@ expectedFailures:
         ref: "#3893"
         reason: "a copy of a <select> is refused (cells-banned): an error box"
         fails:
-            - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<select name=\"t\" copy=\"$s\"><option><text name=\"x\">'
 ```
 
@@ -4520,14 +4321,7 @@ expectedFailures:
 principle: NAMES-1.4
 name: on a tag, a name private to a repeat in a branch does not count
 doenetML: <booleanInput name="b"/><select name="s"><option><math name="x">1</math><repeat for="1 2" valueName="v"><text name="x">a</text></repeat></option><option><math name="x">1</math></option></select><p><math extend="$s.x"/><math extend="$x"/></p>
-expect: { shows: "[false] 111" }
-expectedFailures:
-    cells:
-        ref: "#4017"
-        reason: "$x is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
+expect: { shows: "[false] «a» 1 1" }
 ```
 
 ```yaml case
@@ -4551,7 +4345,7 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>[$s[1].x.nonexistent]</p>
       expect:
-          shows: "[false] 1, 2 [⟦⟧]"
+          shows: "[false] «a», «b» [⟦⟧]"
           diagnostics:
               - { level: error, marks: "$s[1].x.nonexistent" }
 expectedFailures:
@@ -4577,21 +4371,21 @@ expectedFailures:
 ```yaml case
 name: on a tag, a name a nested case without an else holds can be absent, whatever follows it
 doenetML: <booleanInput name="b"/><math name="x">5</math><conditionalContent><case condition="$b"><conditionalContent><case condition="$b"><point name="P">(1,2)</point></case></conditionalContent></case><else><point name="P">(3,4)</point></else></conditionalContent><p><number extend="$P.x"/></p>
-expect: { shows: "[false] 5( 3, 4 )3" }
+expect: { shows: "[false] 5 ( 3, 4 ) 3" }
 expectedFailures:
     cells:
-        ref: "#4017"
-        reason: "$P.x is an unknown reference"
+        ref: "#4598"
+        reason: "$P.x is cells-unknown-prop (the nested <conditionalContent> has no prop x): a blank and an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$P.x"'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.x"'
 ```
 
 ```yaml case
 name: on a tag, a select copied in each case is held to the rule in each
 doenetML: <booleanInput name="b"/><select name="s"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><conditionalContent><case condition="$b"><select name="t" copy="$s"/></case><else><select name="t" copy="$s"/></else></conditionalContent><p><math extend="$t.x"/></p>
 expect:
-    shows: "[false] t1＿⟦⟧"
+    shows: "[false] «a» «b» ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: $t.x, code: doenet-e0094 }
 expectedFailures:
@@ -4606,7 +4400,6 @@ expectedFailures:
         ref: "#3893"
         reason: "a copy of a <select> is refused (cells-banned)"
         fails:
-            - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<select name=\"t\" copy=\"$s\"/>"'
 ```
 
@@ -4614,14 +4407,14 @@ expectedFailures:
 name: a name after a select in each case is held to the rule, bare and on a tag
 doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><select name="h"><option><math name="x">1</math></option><option><text name="x">t</text></option></select></case><else><select name="h"><option><math name="x">2</math></option><option><text name="x">u</text></option></select></else></conditionalContent><p>[$h.x]</p>
 expect:
-    shows: "[false] u [⟦e0094⟧]"
+    shows: "[false] «a» [⟦e0094⟧]"
     diagnostics:
         - { level: error, marks: $h.x, code: doenet-e0094 }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><select name="h"><option><math name="x">1</math></option><option><text name="x">t</text></option></select></case><else><select name="h"><option><math name="x">2</math></option><option><text name="x">u</text></option></select></else></conditionalContent><p><math extend="$h.x"/></p>
       expect:
-          shows: "[false] u＿⟦⟧"
+          shows: "[false] «b» ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: $h.x, code: doenet-e0094 }
 expectedFailures:
@@ -4639,7 +4432,7 @@ principle: DIAGNOSTICS-2.7
 name: on a tag, an index past what a select of several picks is an error, before the name after it
 doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p><math extend="$s[3].x"/></p>
 expect:
-    shows: "[false] 1, 2＿⟦⟧"
+    shows: "[false] «a», «b» ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: "$s[3].x" }
 expectedFailures:
@@ -4663,7 +4456,7 @@ principle: DIAGNOSTICS-2.7
 name: on a tag, an index past what a select of several picks is an error, before an option lacking the name after it
 doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="y">2</math></option></select><p><math extend="$s[3].x"/></p>
 expect:
-    shows: "[false] 1, 2＿⟦⟧"
+    shows: "[false] «a», «b» ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: "$s[3].x" }
 expectedFailures:
@@ -4675,13 +4468,10 @@ expectedFailures:
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
     cells:
-        ref: "#3838"
-        reason: "the name an option lacks is an error at the <select>, and the tag is boxed"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$s[3].x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<select name=\"s\" numToSelect=\"2\"><option>'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$s[3].x\"/>"'
 ```
 
 ```yaml case
@@ -4689,19 +4479,19 @@ principle: DIAGNOSTICS-2.7
 name: on a tag, an index between names past what each select picks is an error, and one within is found
 doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><select name="h" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">3</math></option></select></case><else><select name="h" numToSelect="2"><option><math name="x">2</math></option><option><math name="x">4</math></option></select></else></conditionalContent><p><math extend="$h[3].x"/></p>
 expect:
-    shows: "[false] 4, 2＿⟦⟧"
+    shows: "[false] «a», «b» ＿ ⟦⟧"
     diagnostics:
         - { level: error, marks: "$h[3].x" }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><select name="h" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">3</math></option></select></case><else><select name="h" numToSelect="3"><option><math name="x">6</math></option><option><math name="x">2</math></option><option><math name="x">4</math></option></select></else></conditionalContent><p><math extend="$h[4].x"/></p>
       expect:
-          shows: "[false] 4, 6, 2＿⟦⟧"
+          shows: "[false] «c», «d», «e» ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$h[4].x" }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><select name="h" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">3</math></option></select></case><else><select name="h" numToSelect="2"><option><math name="x">2</math></option><option><math name="x">4</math></option></select></else></conditionalContent><p><math extend="$h[2].x"/></p>
-      expect: { shows: "[false] 4, 22" }
+      expect: { shows: "[false] «f», «g» «g»" }
 expectedFailures:
     js:
         ref: "#3906, #3886"
@@ -4714,25 +4504,31 @@ expectedFailures:
             - 'after step 1 (load): no error at "$h[4].x"'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "<math extend=\"$h[4].x\"/>"'
     cells:
-        ref: "#3075, #4017"
-        reason: "a blank with no error at the reference, and $h[2].x is an unknown reference"
+        ref: "#3894"
+        reason: "the index after the name in the branches is refused (cells-banned) at the tag, not an error at the reference, and the one within is an error box too"
         fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$h[3].x"'
+            - 'after the load: unexpected error cells-banned at "<math extend=\"$h[3].x\"/>"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$h[4].x"'
+            - 'after step 1 (load): unexpected error cells-banned at "<math extend=\"$h[4].x\"/>"'
             - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error doenet-w0104 at "$h[2].x"'
+            - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$h[2].x\"/>"'
 ```
 
 ```yaml case
 name: a property after a name of different types is an error, bare and on a tag, though a component has the property's name
 doenetML: <booleanInput name="b"/><text name="value">v</text><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">2</text></else></conditionalContent><p>[$x.value]</p>
 expect:
-    shows: "[false] v2 [⟦e0094⟧]"
+    shows: "[false] v 2 [⟦e0094⟧]"
     diagnostics:
         - { level: error, marks: $x.value, code: doenet-e0094 }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><text name="value">v</text><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">2</text></else></conditionalContent><p><text extend="$x.value"/></p>
       expect:
-          shows: "[false] v2＿⟦⟧"
+          shows: "[false] v2 ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: $x.value, code: doenet-e0094 }
     - do: load
@@ -4744,12 +4540,12 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">2</text></else></conditionalContent><p><text extend="$x.value"/></p>
       expect:
-          shows: "[false] 2＿⟦⟧"
+          shows: "[false] 2 ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: $x.value, code: doenet-e0094 }
     - do: load
       doenetML: <booleanInput name="b"/><text name="value">v</text><conditionalContent><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>[$x.value]</p>
-      expect: { shows: "[false] v2 [2]" }
+      expect: { shows: "[false] v 2 [2]" }
 expectedFailures:
     js:
         ref: "#3886, #2674"
@@ -4762,37 +4558,37 @@ expectedFailures:
             - 'after step 3 (load): no error at "$x.value"'
             - 'after step 3 (load): unexpected error doenet-e0094 at "<text extend=\"$x.value\"/>"'
     cells:
-        ref: "#4017"
-        reason: "$x.value is an unknown reference"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after step 4 (load): shows'
-            - 'after step 4 (load): unexpected error doenet-w0104 at "$x.value"'
+            - 'after step 1 (load): shows'
+            - 'after step 3 (load): shows'
 ```
 
 ```yaml case
 name: a name that is a number in one case and a math in another is one type, the math, bare, on a tag and by property
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">2.5</number></case><else><math name="x">y</math></else></conditionalContent><p>[$cc.x]|[$x]|<math extend="$cc.x"/>|<number extend="$x"/>|[$x.value]|<math>2$cc.x</math></p>
-expect: { shows: "[false] y [y]|[y]|y|NaN|[y]|2 y" }
+expect: { shows: "[false] y [y] | [y] | y | NaN | [y] | 2 y" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 2.5 [2.5]|[2.5]|2.5|2.5|[2.5]|2 2.5" }
+      expect: { shows: "[true] 2.5 [2.5] | [2.5] | 2.5 | 2.5 | [2.5] | 2 2.5" }
     - do: setBoolean
       name: b
       value: false
-      expect: { shows: "[false] y [y]|[y]|y|NaN|[y]|2 y" }
+      expect: { shows: "[false] y [y] | [y] | y | NaN | [y] | 2 y" }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">y</math></case><else><number name="x">2.5</number></else></conditionalContent><p>[$cc.x]|[$x]|<math extend="$cc.x"/>|<number extend="$x"/>|[$x.value]|<math>2$cc.x</math></p>
-      expect: { shows: "[false] 2.5 [2.5]|[2.5]|2.5|2.5|[2.5]|2 2.5" }
+      expect: { shows: "[false] 2.5 [2.5] | [2.5] | 2.5 | 2.5 | [2.5] | 2 2.5" }
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] y [y]|[y]|y|NaN|[y]|2 y" }
+      expect: { shows: "[true] y [y] | [y] | y | NaN | [y] | 2 y" }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case><else><text name="x">a</text></else></conditionalContent><p>[$cc.x]<number extend="$cc.x"/></p>
       expect:
-          shows: "[false] a [⟦⟧] ＿⟦⟧"
+          shows: "[false] a [⟦⟧] ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: $cc.x, code: doenet-e0094 }
@@ -4805,108 +4601,59 @@ expectedFailures:
             - 'after step 5 (load): no error at "$cc.x"'
             - 'after step 5 (load): unexpected error doenet-e0094 at "<number extend=\"$cc.x\"/>"'
     cells:
-        ref: "#3840, #4017"
-        reason: "a <number> and a <math> of one name are refused, an error at the <conditionalContent>; $x is an unknown reference"
+        ref: "#4594"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (load): unexpected error doenet-w0104 at "$x"'
-            - 'after step 3 (load): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after step 3 (load): unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$x.value"'
             - 'after step 5 (load): shows'
-            - 'after step 5 (load): no error at "$cc.x"'
-            - 'after step 5 (load): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 5 (load): unexpected error cells-boxed-referent at "<number extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
 principle: LISTS-2.5
 name: a name that is an integer in one case and a number in another is one type, its property too
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><else><number name="x">2.5</number></else></conditionalContent><p><number extend="$x"/>|<number extend="$x.value"/>|<number extend="$cc.x.value"/>|[$x.value]|<math extend="$x.value"/>|<math extend="$x"/></p>
-expect: { shows: "[false] 2.52.5|2.5|2.5|[2.5]|2.5|2.5" }
+expect: { shows: "[false] 2.5 2.5 | 2.5 | 2.5 | [2.5] | 2.5 | 2.5" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 11|1|1|[1]|1|1" }
+      expect: { shows: "[true] 1 1 | 1 | 1 | [1] | 1 | 1" }
     - do: setBoolean
       name: b
       value: false
-      expect: { shows: "[false] 2.52.5|2.5|2.5|[2.5]|2.5|2.5" }
+      expect: { shows: "[false] 2.5 2.5 | 2.5 | 2.5 | [2.5] | 2.5 | 2.5" }
     - do: load
       doenetML: <booleanInput name="b"/><text name="value">v</text><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><else><number name="x">2.5</number></else></conditionalContent><p><number extend="$x"/>|<number extend="$x.value"/>|<number extend="$cc.x.value"/>|[$x.value]|<math extend="$x.value"/>|<math extend="$x"/></p>
-      expect: { shows: "[false] v2.52.5|2.5|2.5|[2.5]|2.5|2.5" }
+      expect: { shows: "[false] v 2.5 2.5 | 2.5 | 2.5 | [2.5] | 2.5 | 2.5" }
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] v11|1|1|[1]|1|1" }
+      expect: { shows: "[true] v 1 1 | 1 | 1 | [1] | 1 | 1" }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><case condition="true"><number name="x">2.5</number></case></conditionalContent><p><number extend="$x.value"/></p>
-      expect: { shows: "[false] 2.52.5" }
+      expect: { shows: "[false] 2.5 2.5" }
 expectedFailures:
     cells:
-        ref: "#3840, #4017"
-        reason: "an <integer> and a <number> of one name are refused, an error at the <conditionalContent>; $x is an unknown reference"
+        ref: "#4599"
+        reason: "a property after the name is NaN while the number is shown and a blank while the integer is"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - 'after the load: unexpected error doenet-w0104 at "$x.value"'
-            - 'after the load: unexpected error cells-boxed-referent at "<number extend=\"$cc.x.value\"/>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.x.value\"/>"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.x.value\"/>"'
             - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (load): unexpected error doenet-w0104 at "$x"'
-            - 'after step 3 (load): unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 3 (load): unexpected error cells-boxed-referent at "<number extend=\"$cc.x.value\"/>"'
             - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$x.value"'
-            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<number extend=\"$cc.x.value\"/>"'
             - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error doenet-w0104 at "$x.value"'
 ```
 
 ```yaml case
 principle: NAMES-1.3
 name: a name after a tag made from a select is its property; after a group made from it, a name in the options
 doenetML: <booleanInput name="b"/><text name="value">v</text><select name="s"><option><math>2</math></option><option><math>2</math></option></select><math name="m" extend="$s"/><p>[$m.value]</p>
-expect: { shows: "[false] v22 [2]" }
+expect: { shows: "[false] v 2 2 [2]" }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><text name="value">v</text><select name="s"><option><math>2</math></option><option><math>2</math></option></select><group name="m" extend="$s"/><p>[$m.value]</p>
       expect:
-          shows: "[false] v22 [⟦e0093⟧]"
+          shows: "[false] v 2 2 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $m.value, code: doenet-e0093 }
 expectedFailures:
@@ -4926,6 +4673,13 @@ expect:
     shows: "[false] 2 [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#3860"
+        reason: "numToSelect=\"01\" is read as a literal 1, so the select's x counts and $x is the shown one, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$x"'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
@@ -5196,22 +4950,31 @@ expectedFailures:
 ```yaml case
 principle: DIAGNOSTICS-2.7
 name: an index after a conditional reaches into the case shown, on a tag too, through a reload; past the end the DoenetML fixes it is an error
-doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><p>$cc[1]</p><p>$cc[2]</p><p>|$cc[3]|</p><math extend="$cc[2]"/>
-expect:
-    shows: "[false] ( 3, 4 )34|⟦⟧|4"
-    diagnostics:
-        - { level: error, marks: "$cc[3]" }
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><p>$cc[1]</p><p>$cc[2]</p><math extend="$cc[2]"/>
+expect: { shows: "[false] ( 3, 4 ) 3 4 4" }
 steps:
     - do: setBoolean
       name: b
       value: true
+      expect: { shows: "[true] ( 1, 2 ) 1 2 2" }
+    - do: reload
+      expect: { shows: "[true] ( 1, 2 ) 1 2 2" }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><p>|$cc[3]|</p>
       expect:
-          shows: "[true] ( 1, 2 )12|⟦⟧|2"
+          shows: "[false] ( 3, 4 ) | ⟦⟧ |"
+          diagnostics:
+              - { level: error, marks: "$cc[3]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] ( 1, 2 ) | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: "$cc[3]" }
     - do: reload
       expect:
-          shows: "[true] ( 1, 2 )12|⟦⟧|2"
+          shows: "[true] ( 1, 2 ) | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: "$cc[3]" }
 expectedFailures:
@@ -5219,12 +4982,12 @@ expectedFailures:
         ref: "#2674"
         reason: "$cc[3], past the two coordinates every case writes, is a blank with no diagnostic"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc[3]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc[3]"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): no error at "$cc[3]"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc[3]"'
+            - 'after step 4 (setBoolean): shows'
+            - 'after step 4 (setBoolean): no error at "$cc[3]"'
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): no error at "$cc[3]"'
     cells:
         ref: "#4584"
         reason: "an index after a <conditionalContent> is refused (cells-not-indexable): error boxes"
@@ -5258,7 +5021,7 @@ expectedFailures:
 principle: LISTS-1.3
 name: a select of several is indexed by pick and has numItems
 doenetML: <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><p>|$s[1]$s[2]|</p><p>$s.numItems</p>
-expect: { shows: "1, 2|12|2" }
+expect: { shows: "«a», «b» | «a» «b» | 2" }
 expectedFailures:
     cells:
         ref: "#3852"
@@ -5272,7 +5035,7 @@ expectedFailures:
 principle: LISTS-2.4
 name: an index after a group holding a reference to a conditional or a one-pick select reaches into what it shows
 doenetML: <conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>(3,4)</math></option></select><group name="g">$cc</group><group name="h">$s</group><p>$g[1] $g[2] $h[1] $h[2]</p>
-expect: { shows: "( 1, 2 ) ( 3, 4 ) ( 1, 2 ) ( 3, 4 )1 2 3 4" }
+expect: { shows: "( 1, 2 ) ( 3, 4 ) ( 1, 2 ) ( 3, 4 ) 1 2 3 4" }
 expectedFailures:
     cells:
         ref: "#3015, #4584"
@@ -5291,7 +5054,7 @@ principle: REFERENCES-1.9
 name: an index after a conditional whose case holds a repeat is an iteration, and a repeat cannot be made from it
 doenetML: <conditionalContent name="cc"><case condition="true"><repeat for="5 6" valueName="v"><math>$v</math></repeat></case></conditionalContent><p>$cc[2]</p><repeat name="e" extend="$cc[1]"/>
 expect:
-    shows: 5, 66⟦e0071⟧
+    shows: "5, 6 6 ⟦e0071⟧"
     diagnostics:
         - { level: error, marks: '<repeat name="e" extend="$cc[1]"/>', code: doenet-e0071 }
 expectedFailures:
@@ -5308,7 +5071,7 @@ principle: REFERENCES-2.2
 name: a list in a case is indexed by its entries, and a math cannot be made from the conditional
 doenetML: <conditionalContent name="cc"><case condition="true"><list>1 2</list></case></conditionalContent><math extend="$cc"/><math extend="$cc[2]"/>
 expect:
-    shows: 1, 2⟦e0064⟧2
+    shows: "1, 2 ⟦e0064⟧ 2"
     diagnostics:
         - { level: error, marks: <math extend="$cc"/>, code: doenet-e0064 }
 expectedFailures:
@@ -5327,7 +5090,7 @@ principle:
 name: a boolean made from an index after a conditional of maths is an error decided at load, kept after a change and a reload
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><boolean extend="$cc[1]"/>
 expect:
-    shows: "[false] ( 3, 4 )⟦e0065⟧"
+    shows: "[false] ( 3, 4 ) ⟦e0065⟧"
     diagnostics:
         - { level: error, marks: '<boolean extend="$cc[1]"/>', code: doenet-e0065 }
 steps:
@@ -5335,12 +5098,12 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true] ( 1, 2 )⟦e0065⟧"
+          shows: "[true] ( 1, 2 ) ⟦e0065⟧"
           diagnostics:
               - { level: error, marks: '<boolean extend="$cc[1]"/>', code: doenet-e0065 }
     - do: reload
       expect:
-          shows: "[true] ( 1, 2 )⟦e0065⟧"
+          shows: "[true] ( 1, 2 ) ⟦e0065⟧"
           diagnostics:
               - { level: error, marks: '<boolean extend="$cc[1]"/>', code: doenet-e0065 }
 expectedFailures:
@@ -5366,14 +5129,14 @@ principle:
 name: "a one-pick chooser of values stands for its value: an index after it and its numItems are errors; one picking several is a collection"
 doenetML: <selectFromSequence name="s" from="5" to="5"/><p>$s</p><p>|$s[1]|</p><p>|$s.numItems|</p>
 expect:
-    shows: 55|⟦⟧||⟦⟧|
+    shows: "55 | ⟦⟧ | | ⟦⟧ |"
     diagnostics:
         - { level: error, marks: "$s[1]" }
         - { level: error, marks: $s.numItems }
 steps:
     - do: load
       doenetML: <selectFromSequence name="s" from="5" to="6" numToSelect="2"/><p>$s[1]</p><p>$s.numItems</p>
-      expect: { shows: "5, 652" }
+      expect: { shows: "«a», «b» «a» 2" }
 expectedFailures:
     js:
         ref: "#2674"
@@ -5397,7 +5160,7 @@ principle: DIAGNOSTICS-2.7
 name: a conditional and a one-pick select have no numItems
 doenetML: <conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>3</math></option></select><p>|$cc.numItems|</p><p>|$s.numItems|</p>
 expect:
-    shows: ( 1, 2 )3|⟦⟧||⟦⟧|
+    shows: "( 1, 2 ) 3 | ⟦⟧ | | ⟦⟧ |"
     diagnostics:
         - { level: error, marks: $cc.numItems }
         - { level: error, marks: $s.numItems }
@@ -5419,18 +5182,18 @@ principle:
     - LISTS-1.3
 name: a copy of a select picks as many as its own numToSelect says, else as many as its source
 doenetML: <select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><selectFromSequence name="q" from="1" to="5"/><selectFromSequence name="q2" copy="$q" numToSelect="3"/><p>$s2.numItems</p><p>$q2.numItems</p><p>$q2[2]</p>
-expect: { shows: "21, 211, 3, 4233" }
+expect: { shows: "«a» «b», «c» «d» «e», «f», «g» 2 3 «f»" }
 steps:
     - do: load
       doenetML: <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="1"/><p>|$s2.numItems|</p>
       expect:
-          shows: 1, 21|⟦⟧|
+          shows: "«h», «i» «j» | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: $s2.numItems }
     - do: load
       doenetML: <select name="s"><option><math>1</math></option></select><select name="s2" copy="$s"/><p>|$s2.numItems|</p>
       expect:
-          shows: 11|⟦⟧|
+          shows: "11 | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: $s2.numItems }
 expectedFailures:
@@ -5451,7 +5214,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"2\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$s2.numItems"'
-            - 'after step 1 (load): shows'
             - 'after step 1 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
             - 'after step 2 (load): shows'
             - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
@@ -5462,26 +5224,36 @@ principle:
     - REFERENCES-1.9
     - COPIES-1.1
 name: an extend or a copy of a select that picks one picks one, and has no numItems, through a reload
-doenetML: <select name="s"><option><point>(1,2)</point></option></select><select name="s2" extend="$s"/><select name="s3" copy="$s2"/><p>$s2</p><p>$s2[1]</p><p>$s2[2]</p><p>$s3[1]</p><p>|$s2.numItems|</p>
-expect:
-    shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
-    diagnostics:
-        - { level: error, marks: $s2.numItems }
+doenetML: <select name="s"><option><point>(1,2)</point></option></select><select name="s2" extend="$s"/><select name="s3" copy="$s2"/><p>$s2</p><p>$s2[1]</p><p>$s2[2]</p><p>$s3[1]</p>
+expect: { shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) 1 2 1" }
 steps:
     - do: reload
+      expect: { shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) 1 2 1" }
+    - do: load
+      doenetML: <select name="s"><option><point>(1,2)</point></option></select><select name="s2" copy="$s"/><select name="s3" copy="$s2"/><p>$s2</p><p>$s2[1]</p><p>$s2[2]</p><p>$s3[1]</p>
+      expect: { shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) 1 2 1" }
+    - do: reload
+      expect: { shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) 1 2 1" }
+    - do: load
+      doenetML: <select name="s"><option><point>(1,2)</point></option></select><select name="s2" extend="$s"/><select name="s3" copy="$s2"/><p>|$s2.numItems|</p>
       expect:
-          shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
+          shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) | ⟦⟧ |"
+          diagnostics:
+              - { level: error, marks: $s2.numItems }
+    - do: reload
+      expect:
+          shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: $s2.numItems }
     - do: load
-      doenetML: <select name="s"><option><point>(1,2)</point></option></select><select name="s2" copy="$s"/><select name="s3" copy="$s2"/><p>$s2</p><p>$s2[1]</p><p>$s2[2]</p><p>$s3[1]</p><p>|$s2.numItems|</p>
+      doenetML: <select name="s"><option><point>(1,2)</point></option></select><select name="s2" copy="$s"/><select name="s3" copy="$s2"/><p>|$s2.numItems|</p>
       expect:
-          shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
+          shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: $s2.numItems }
     - do: reload
       expect:
-          shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
+          shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) | ⟦⟧ |"
           diagnostics:
               - { level: error, marks: $s2.numItems }
 expectedFailures:
@@ -5489,18 +5261,18 @@ expectedFailures:
         ref: "#2674"
         reason: "$s2.numItems is a warning (w0104) and a blank, not an error"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s2.numItems"'
-            - 'after the load: unexpected warning doenet-w0104 at "$s2.numItems"'
-            - 'after step 1 (reload): shows'
-            - 'after step 1 (reload): no error at "$s2.numItems"'
-            - 'after step 1 (reload): unexpected warning doenet-w0104 at "$s2.numItems"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$s2.numItems"'
-            - 'after step 2 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
-            - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): no error at "$s2.numItems"'
-            - 'after step 3 (reload): unexpected warning doenet-w0104 at "$s2.numItems"'
+            - 'after step 4 (load): shows'
+            - 'after step 4 (load): no error at "$s2.numItems"'
+            - 'after step 4 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): no error at "$s2.numItems"'
+            - 'after step 5 (reload): unexpected warning doenet-w0104 at "$s2.numItems"'
+            - 'after step 6 (load): shows'
+            - 'after step 6 (load): no error at "$s2.numItems"'
+            - 'after step 6 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
+            - 'after step 7 (reload): shows'
+            - 'after step 7 (reload): no error at "$s2.numItems"'
+            - 'after step 7 (reload): unexpected warning doenet-w0104 at "$s2.numItems"'
     cells:
         ref: "#3893, #4584"
         reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable"
@@ -5529,6 +5301,18 @@ expectedFailures:
             - 'after step 3 (reload): unexpected error cells-not-indexable at "$s2[1]"'
             - 'after step 3 (reload): unexpected error cells-not-indexable at "$s2[2]"'
             - 'after step 3 (reload): unexpected error cells-not-indexable at "$s3[1]"'
+            - 'after step 4 (load): shows'
+            - 'after step 4 (load): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
+            - 'after step 4 (load): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
+            - 'after step 5 (reload): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
+            - 'after step 6 (load): shows'
+            - 'after step 6 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
+            - 'after step 6 (load): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
+            - 'after step 7 (reload): shows'
+            - 'after step 7 (reload): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
+            - 'after step 7 (reload): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
 ```
 
 ```yaml case
@@ -5537,29 +5321,33 @@ principle:
     - COPIES-1.1
     - NAMES-1.3
 name: "an extend or a copy of a one-pick chooser of values stands for its value: an index after it is an error"
-doenetML: <selectFromSequence name="a" from="5" to="5"/><selectFromSequence name="a2" extend="$a"/><selectFromSequence name="a3" copy="$a"/><p>$a2 $a3</p><p>|$a2[1]|$a3[1]|</p>
-expect:
-    shows: 5555 5|⟦⟧|⟦⟧|
-    diagnostics:
-        - { level: error, marks: "$a2[1]" }
-        - { level: error, marks: "$a3[1]" }
+doenetML: <selectFromSequence name="a" from="5" to="5"/><selectFromSequence name="a2" extend="$a"/><selectFromSequence name="a3" copy="$a"/><p>$a2 $a3</p>
+expect: { shows: "5 5 5 5 5" }
+steps:
+    - do: load
+      doenetML: <selectFromSequence name="a" from="5" to="5"/><selectFromSequence name="a2" extend="$a"/><selectFromSequence name="a3" copy="$a"/><p>|$a2[1]|$a3[1]|</p>
+      expect:
+          shows: "5 5 5 | ⟦⟧ | ⟦⟧ |"
+          diagnostics:
+              - { level: error, marks: "$a2[1]" }
+              - { level: error, marks: "$a3[1]" }
 expectedFailures:
     js:
         ref: "#2674"
         reason: "warnings (w0100) and blanks, not errors"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$a2[1]"'
-            - 'after the load: no error at "$a3[1]"'
-            - 'after the load: unexpected warning doenet-w0100 at "$a2[1]"'
-            - 'after the load: unexpected warning doenet-w0100 at "$a3[1]"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$a2[1]"'
+            - 'after step 1 (load): no error at "$a3[1]"'
+            - 'after step 1 (load): unexpected warning doenet-w0100 at "$a2[1]"'
+            - 'after step 1 (load): unexpected warning doenet-w0100 at "$a3[1]"'
     cells:
         ref: "#4547"
         reason: "an index after the number is the number itself, with no diagnostic"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$a2[1]"'
-            - 'after the load: no error at "$a3[1]"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$a2[1]"'
+            - 'after step 1 (load): no error at "$a3[1]"'
 ```
 
 ```yaml case
@@ -5568,21 +5356,27 @@ principle:
     - REFERENCES-1.9
     - COPIES-1.1
 name: an index after an extend or a copy of a select is decided at load from its source's options
-doenetML: <select name="s"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" extend="$s"/><select name="s3" copy="$s"/><p>$s2[1]</p><math extend="$s2[1]"/><p>$s3[1]</p>
+doenetML: <select name="s"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" extend="$s"/><select name="s3" copy="$s"/><p>$s2[1]</p><p>$s3[1]</p>
 expect:
-    shows: hihi( 1, 2 )⟦e0095⟧＿⟦⟧⟦e0095⟧
+    shows: "«a» «a» «b» ⟦e0095⟧ ⟦e0095⟧"
     diagnostics:
         - { level: error, marks: "$s2[1]", code: doenet-e0095 }
         - { level: error, marks: "$s3[1]", code: doenet-e0095 }
-        - { level: error, marks: "$s2[1]", code: doenet-e0095 }
+steps:
+    - do: load
+      doenetML: <select name="s"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" extend="$s"/><math extend="$s2[1]"/>
+      expect:
+          shows: "«c» «c» ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$s2[1]", code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s2[1]"'
-            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$s2[1]\"/>"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$s2[1]"'
+            - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$s2[1]\"/>"'
     cells:
         ref: "#3893, #4584"
         reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable"
@@ -5590,6 +5384,8 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
             - 'after the load: unexpected error cells-banned at "<select name=\"s3\" copy=\"$s\"/>"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error cells-banned at "<select name=\"s2\" extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -5599,7 +5395,7 @@ principle:
 name: a name some option lacks, or of different types, after an extend of a select, is named after the extend
 doenetML: <select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><p>$s2.x</p><p>$s2.y</p>
 expect:
-    shows: tt⟦e0094⟧⟦e0093⟧
+    shows: "«a» «a» ⟦e0094⟧ ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $s2.x, quotes: ["$s2.x", "`s2`"], code: doenet-e0094 }
         - { level: error, marks: $s2.y, quotes: ["$s2.y", "`s2`"], code: doenet-e0093 }
@@ -5623,7 +5419,7 @@ principle:
 name: through a group holding a select or its extend, the message names the select or the extend
 doenetML: <select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><group name="g">$s</group><group name="h"><group extend="$s2"/></group><p>$g.x</p><p>$g.y</p><p>$h.x</p>
 expect:
-    shows: tttt⟦e0094⟧⟦e0093⟧⟦e0094⟧
+    shows: "«a» «a» «a» «a» ⟦e0094⟧ ⟦e0093⟧ ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $g.x, quotes: ["$g.x", "`s`"], code: doenet-e0094 }
         - { level: error, marks: $g.y, quotes: ["$g.y", "`s`"], code: doenet-e0093 }
@@ -5651,7 +5447,7 @@ principle:
     - LISTS-1.3
 name: a copy of a copy picking several is a collection
 doenetML: <select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><select name="s3" copy="$s2"/><p>$s3.numItems</p><p>|$s3[2]|</p>
-expect: { shows: "21, 21, 22|2|" }
+expect: { shows: "«a» «b», «c» «d», «e» 2 | «e» |" }
 expectedFailures:
     cells:
         ref: "#3893"
