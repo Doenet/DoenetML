@@ -2895,12 +2895,6 @@ steps:
       name: i
       value: "y"
       expect: { shows: "y +y [+y]" }
-expectedFailures:
-    cells:
-        ref: "#3476"
-        reason: "a unary plus doesn't run backward"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3060,12 +3054,6 @@ doenetML: <mathInput name="mi" prefill="5"/><math name="m">$mi+1</math><mathInpu
 expect: { shows: "[5] 5+1 [5+1]" }
 steps:
     - { do: typeMath, name: b, value: "10", expect: { shows: "[9] 9+1 [9+1]" } }
-expectedFailures:
-    cells:
-        ref: "#4353"
-        reason: "the entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3124,13 +3112,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
-    cells:
-        ref: "#4353, #3178"
-        reason: "an entry back through a math that reads a math input, itself or through another math, changes nothing, and there is no warning at the binding that can never write"
-        fails:
-            - "after step 1 (typeMath): p1 shows"
-            - "after step 2 (typeMath): p2 shows"
-            - "after step 4 (typeMath): p4 shows"
 ```
 
 ```yaml case
