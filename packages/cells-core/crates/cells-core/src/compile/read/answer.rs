@@ -351,15 +351,27 @@ impl SourceReader<'_> {
     /// multi-letter symbols whole; one written with a reference is
     /// refused.
     pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
+        self.math_read_over(&[el])
+    }
+
+    /// [`Self::answer_math_read`] over `els`, nearest first: each setting
+    /// as the first that writes it says (an award's content, the award's,
+    /// then its answer's).
+    pub(in crate::compile) fn math_read_over(&self, els: &[NodeId]) -> Result<Option<MathRead>> {
+        let writes = |name: &str| {
+            els.iter()
+                .copied()
+                .find(|&el| self.dast.attr_peek(el, name).is_some())
+        };
         // A literal flag, else refused (only a literal is modelled).
         let flag = |name: &str, on_when: fn(&str) -> bool| -> Result<bool> {
-            let Some(a) = self.dast.attr(el, name) else {
+            let Some(a) = writes(name).and_then(|el| self.dast.attr(el, name)) else {
                 return Ok(false);
             };
             match self.attr_text(a) {
                 Some(text) => Ok(on_when(text.trim())),
                 None => Err(Error::Unsupported(format!(
-                    "<answer {name}> written with a reference: only a literal is modelled"
+                    "{name} on an answer or an award written with a reference: only a literal is modelled"
                 ))),
             }
         };
@@ -367,9 +379,8 @@ impl SourceReader<'_> {
         // `parseScientificNotation` (#2986): `2E3` is 2000. One written
         // with a reference is left unread, an error at the answer, and its
         // math read without it.
-        let literal = self
-            .dast
-            .attr_peek(el, "parseScientificNotation")
+        let literal = writes("parseScientificNotation")
+            .and_then(|el| self.dast.attr_peek(el, "parseScientificNotation"))
             .is_some_and(|a| self.attr_text(a).is_some());
         let scientific = literal
             && flag("parseScientificNotation", |t| {
@@ -510,13 +521,8 @@ impl SourceReader<'_> {
             // The math library's periodic-set comparison takes no minimum
             // number of matches (#3411).
             "nPeriodicSetMatchesRequired",
-            "splitSymbols",
         ];
         for &name in OUT_OF_SCOPE {
-            // An answer's literal `splitSymbols` (ADR 0098).
-            if tag == "answer" && name == "splitSymbols" {
-                continue;
-            }
             if self.dast.attr(el, name).is_some() {
                 return Err(Error::Unsupported(format!("<{tag} {name}>")));
             }

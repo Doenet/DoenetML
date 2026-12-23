@@ -444,7 +444,7 @@ impl<'a> Planning<'a> {
         let correct = if text_nodes.is_empty() {
             Source::absent()
         } else {
-            let id = self.answer_math(t, scope, el, &text_nodes)?;
+            let id = self.answer_math(t, scope, &[el], &text_nodes)?;
             Source::sym_expr(id, Post::None)
         };
         let mut submitted = Source::Leaf(Leaf::given_math(None));
@@ -2573,7 +2573,10 @@ impl<'a> Planning<'a> {
                 self.plan_condition_content(t, form.e, &form.nodes, compare, &mut wiring)?
             }
             None => {
-                let id = self.answer_math(t, form.e, answer_el, &form.nodes)?;
+                // Read as the award says, else its answer (ADR 0098).
+                let mut els = form.attr_els();
+                els.push(answer_el);
+                let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                 let mut compare = compare;
                 compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
@@ -3219,19 +3222,20 @@ impl<'a> Planning<'a> {
         Ok(ti)
     }
 
-    /// The math text `nodes` of answer `el` (its content or an award's),
-    /// planned from `scope`, read as the answer's literal `splitSymbols`
-    /// says (ADR 0098).
+    /// The math text `nodes` of an answer (its content or an award's),
+    /// planned from `scope`, read as the literal `splitSymbols` and
+    /// `parseScientificNotation` of `els` say, nearest first: an award's,
+    /// then its answer's (ADR 0098).
     fn answer_math(
         &mut self,
         t: TemplateId,
         scope: ElemId,
-        el: NodeId,
+        els: &[NodeId],
         nodes: &[NodeId],
     ) -> Result<ExprId> {
         // Content holding an element is that element's value, which reads
         // the answer's options itself (`scientific_answer`, #2986).
-        let read = self.rd.answer_math_read(el)?.filter(|_| {
+        let read = self.rd.math_read_over(els)?.filter(|_| {
             !nodes
                 .iter()
                 .any(|&n| self.rd.dast.kind(n) == crate::dast::NodeKind::Element)

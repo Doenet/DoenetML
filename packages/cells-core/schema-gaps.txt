@@ -320,8 +320,6 @@ attractToGrid.dx                   #2866
 attractToGrid.dy                   #2866
 attractToGrid.xOffset              #2866
 attractToGrid.yOffset              #2866
-award@parseScientificNotation      #2866
-award@splitSymbols                 #2866
 bestFitLine@applyStyleToLabel      #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
