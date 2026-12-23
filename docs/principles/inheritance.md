@@ -1737,6 +1737,19 @@ expect: { shows: "d f g h i x" }
 ```
 
 ```yaml case
+name: what is in a hidden list is hidden, and still computed
+doenetML: <ol hide><li><p name="p">a</p></li></ol><p>b $p.hidden</p>
+expect: { shows: "b true" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a <p> has no hidden property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.hidden"'
+```
+
+```yaml case
 name: the text of a hidden text, math or number is its text
 doenetML: |
     <text name="t" hide>a</text><math name="m" hide>x+1</math><number name="n" hide>3</number>
