@@ -423,14 +423,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3611"
-        reason: "a text input has no text or prefill property"
+        reason: "a text input has no text property"
         fails:
             - "after the load: $ti.text is"
-            - "after the load: $ti.prefill is"
             - "after the load: $e.text is"
-            - "after the load: $e.prefill is"
             - "after step 1 (typeText): $ti.text is"
-            - "after step 1 (typeText): $ti.prefill is"
 ```
 
 ```yaml case

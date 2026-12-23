@@ -2774,9 +2774,9 @@ impl Planning<'_> {
                 Some(_) => self.rd.attr_flag(node, "showCorrectness"),
                 None if hand_graded => false,
                 None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
-                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => {
-                        self.rd.attr_flag(giver.row.node, "showCorrectness")
-                    }
+                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
+                        .rd
+                        .attr_flag(giver.case.unwrap_or(giver.row.node), "showCorrectness"),
                     _ => true,
                 },
             };
