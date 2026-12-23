@@ -14,9 +14,5 @@
     "reference/math.mdx#91e908aec8": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'math2' has no prop 'matrix'"
-    },
-    "reference/math.mdx#fdff569cf3": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'math2' has no prop 'matrixSize'"
     }
 }

@@ -169,7 +169,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "goalX=\"3\""'
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" goalX=\"3\"/>"'
+            - "after the load: unexpected error doenet-e0004 at \"goalX=\\\"3\\\"\""
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
@@ -587,7 +587,6 @@ expectedFailures:
             - 'after the load: no error at "$l[2][1]"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders Q: coords"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -657,12 +656,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
-    cells:
-        ref: "#3462"
-        reason: "the changed entry is lost on a reload"
-        fails:
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<document> (the document''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
 ```
 
 ```yaml case

@@ -634,8 +634,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\"$10\"'
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mj\" prefill=\"10%\"'
 ```
 
 ```yaml case
@@ -1489,9 +1487,7 @@ expectedFailures:
         reason: "a prefill naming a computed math is unsupported; format and prefillLatex are unsupported (#2996)"
         fails:
             - "after the load: $u1 is"
-            - "after the load: $u4 is"
             - 'unexpected error cells-unsupported at "<mathInput name=\"u1\" prefill=\"$u\"/>"'
-            - 'unexpected error cells-bad-math at "<mathInput name=\"u4\"'
 ```
 
 ```yaml case
@@ -1529,12 +1525,6 @@ doenetML: <mathInput name="mi" prefill=" / "/><p name="p">$mi</p>
 expect:
     showsOf:
         - { name: p, shows: '\frac{＿}{＿}' }
-expectedFailures:
-    cells:
-        ref: "#3557"
-        reason: "a blank in a prefill is a warning"
-        fails:
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\" / \"/>"'
 ```
 
 ```yaml case

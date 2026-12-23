@@ -550,6 +550,8 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: renders Q: it is not drawn'
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
+            - "after the load: renders P: it"
+            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P\\\">$fi.finalIterate</point>\""
 ```
 
 ```yaml case

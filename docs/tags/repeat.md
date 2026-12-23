@@ -869,8 +869,6 @@ expectedFailures:
         reason: "$r is cells-uncopyable-type, and <sum>$r</sum>, <max>$r</max> are cells-no-default-prop: error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum>$r</sum>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<max>$r</max>"'
 ```
 
 ```yaml case
@@ -891,7 +889,6 @@ expectedFailures:
         reason: "<sort>$r</sort> is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$r</sort>"'
 ```
 
 ### repeat.iteration-stands-for: an iteration holding one component stands for it
@@ -1143,16 +1140,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[1].P" does not resolve'
-    cells:
-        ref: "#3818, #3462"
-        reason: "$ns[$i] of an untyped list reads entry i-1 (0, then 1), and the entry the drag wrote is lost on reload"
-        fails:
-            - "after the load: renders r[1].P: coords"
-            - "after the load: renders r[2].P: coords"
-            - "after step 1 (drag): renders r[1].P: coords"
-            - "after step 1 (drag): renders r[2].P: coords"
-            - "after step 2 (reload): renders r[1].P: coords"
-            - "after step 2 (reload): renders r[2].P: coords"
 ```
 
 ```yaml case
@@ -1214,17 +1201,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
-    cells:
-        ref: "#3815"
-        reason: "$x[2] and $x[1] of the value read the wrong coordinates, so the drag writes (3, 7) into the second entry"
-        fails:
-            - "after the load: renders r[1].P: coords"
-            - "after the load: renders r[2].P: coords"
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): renders r[1].P: coords"
-            - "after step 1 (drag): renders r[2].P: coords"
-            - "after step 1 (drag): renders r[3].P: coords"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -1297,12 +1273,10 @@ expectedFailures:
         ref: "#3815"
         reason: "an index into the number item reads (＿, 1), and a drag writes over the item, 3 becoming 8; the tuple item reads (2, 3)"
         fails:
-            - "after the load: renders r[1].P: coords"
             - "after the load: renders r[2].P: coords"
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 2 (drag): shows"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case

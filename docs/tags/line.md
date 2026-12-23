@@ -864,7 +864,6 @@ expectedFailures:
         reason: "numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
         fails:
             - "after the load: pv shows"
-            - "after the load: $l.numDimensions is"
             - "after the load: $l.coeff0 is"
             - "after the load: $l.coeffVar1 is"
             - "after the load: $l.coeffVar2 is"

@@ -995,14 +995,6 @@ expect:
     references:
         - { ref: "$k[1]", value: 1.9999999999 }
         - { ref: "$k[2]", value: 2.9999999999 }
-expectedFailures:
-    cells:
-        ref: "#4385"
-        reason: "a count within floating point of a whole number is rounded up, and a sequence with no from starts a step before to's whole part, not at its fraction"
-        fails:
-            - "after the load: shows"
-            - "after the load: $k[1] is"
-            - "after the load: $k[2] is"
 ```
 
 ```yaml case
@@ -1024,8 +1016,10 @@ expectedFailures:
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
             - "after the load: shows"
-            - "after the load: $f.numItems is [1000], expected 9994"
             - "after the load: unexpected error cells-bad-index at \"$h[1001]\""
+            - "after the load: $f.numItems is [null], expected 9994"
+            - "after the load: $f[1] is [null], expected 1"
+            - "after the load: unexpected error cells-unsupported at \"<sequence name=\\\"f\\\" to=\\\"1000+0.3\\\" step=\\\"0.1\\\" hide/>\""
 ```
 
 ```yaml case

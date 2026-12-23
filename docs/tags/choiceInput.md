@@ -103,12 +103,6 @@ steps:
       expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
     - do: reload
       expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
-expectedFailures:
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank, and selectedValues and selectedIndices a blank (#3691); inline is not a property (#2995), nor are shuffleOrder and preserveLastChoice (#3690)"
-        fails:
-            - "after the load: shows"
 ```
 
 ### choiceInput.select-multiple: with `selectMultiple` the reader chooses several
@@ -226,7 +220,6 @@ expectedFailures:
         ref: "#3692"
         reason: "the extend draws no choices, so nothing can be chosen in it; inline is not a property (#2995); nothing chosen is an empty text (#3722)"
         fails:
-            - "after the load: shows"
             - "after step 1 (choose): shows"
             - 'after step 2 (choose): Error: no choice of "cb" shows "cat": it shows []'
 ```
@@ -294,13 +287,6 @@ steps:
       name: s
       text: mouse
       expect: { shows: "[none of the above] [mouse] none of the above|4|mouse|3" }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "an input whose choices a shuffle or a sort orders shows its value, chosen nothing, as empty text, not the blank"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
 ```
 
 ```yaml case
@@ -375,15 +361,12 @@ expectedFailures:
         ref: "#3690"
         reason: "the choices are drawn in written order but chosen by the shuffled one; choiceTexts, shuffleOrder and preserveLastChoice are not properties (#2995); the extend draws no choices (#3692)"
         fails:
-            - "after the load (variant 1): shows"
             - "after step 1 (choose) (variant 1): shows"
             - "after step 2 (reload) (variant 1): shows"
             - 'after step 3 (choose) (variant 1): Error: no choice of "cx" shows "e": it shows []'
-            - "after the load (variant 2): shows"
             - "after step 1 (choose) (variant 2): shows"
             - "after step 2 (reload) (variant 2): shows"
             - 'after step 3 (choose) (variant 2): Error: no choice of "cx" shows "e": it shows []'
-            - "after the load (variant 3): shows"
             - "after step 1 (choose) (variant 3): shows"
             - "after step 2 (reload) (variant 3): shows"
             - 'after step 3 (choose) (variant 3): Error: no choice of "cx" shows "e": it shows []'
@@ -731,12 +714,6 @@ steps:
       expect: { shows: "[Monkey] [  monKey   ] Monkey" }
     - do: reload
       expect: { shows: "[Monkey] [  monKey   ] Monkey" }
-expectedFailures:
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, $ci is an empty text, not a blank"
-        fails:
-            - "after step 3 (typeText): shows"
 ```
 
 ```yaml case
@@ -984,10 +961,7 @@ expectedFailures:
         ref: "#3770"
         reason: "the click chooses nothing, with no info; with nothing chosen $ci is an empty text (#3722)"
         fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
             - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 2 (typeText): shows"
             - "after step 3 (click): shows"
 ```
 
@@ -1267,11 +1241,8 @@ expectedFailures:
         reason: "math is not a property of a choice; the math in a choice's text is written in plain notation (#3582)"
         fails:
             - "after the load: shows"
-            - "after the load: $c2.math is"
             - "after the load: $c3.math is"
-            - 'after the load: unexpected error cells-unknown-prop at "$c1.math"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c1.math"'
 ```
 
 ```yaml case
@@ -1312,7 +1283,6 @@ expectedFailures:
         ref: "#3723"
         reason: "a choice holding an <m> has no value, and its text is the LaTeX; a math in a choice's text is written in plain notation (#3582)"
         fails:
-            - "after the load: shows"
             - "after step 1 (choose): shows"
             - "after step 2 (choose): shows"
 ```

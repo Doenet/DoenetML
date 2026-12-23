@@ -609,8 +609,6 @@ expectedFailures:
         ref: "#3015, #3847"
         reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): Error"
 ```
 
@@ -645,18 +643,15 @@ expectedFailures:
         reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
-            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after the load: unexpected error doenet-e0065 at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<group name=\\\"al1b\\\" extend=\\\"$al1\\\"/>\""
+            - "after step 1 (typeMath): unexpected error doenet-e0065 at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<group name=\\\"al1b\\\" extend=\\\"$al1\\\"/>\""
+            - "after step 2 (typeMath): unexpected error doenet-e0065 at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<group name=\\\"al1b\\\" extend=\\\"$al1\\\"/>\""
 ```
 
 ```yaml case
@@ -678,6 +673,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $poly.vertices[3] is"
+            - "after the load: unexpected error cells-arity-mismatch at \"<polygon name=\\\"poly\\\" vertices=\\\"$c\\\"/>\""
 ```
 
 ```yaml case
@@ -718,11 +714,13 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$cm"'
             - 'after the load: unexpected warning doenet-w0203 at "$ct"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$cm"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "$cm"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "$ct"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$cm"'
+            - "after the load: unexpected error cells-no-default-prop at \"<list>$ct kiwi</list>\""
+            - "after the load: unexpected error cells-no-default-prop at \"<list>$cb true</list>\""
+            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list>$ct kiwi</list>\""
+            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list>$cb true</list>\""
 ```
 
 ```yaml case
@@ -1025,11 +1023,7 @@ expectedFailures:
         ref: "#3984, #3005, #3436"
         reason: "a list of targets gives an indexOf or a searchSorted one place, so neither can be indexed, and an iterate picked by an index shows as a tuple"
         fails:
-            - "after the load: p4 shows"
-            - "after the load: p5 shows"
             - "after the load: p12 shows"
-            - 'after the load: unexpected error cells-not-indexable at "$io[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$ss[2]"'
 ```
 
 ```yaml case
@@ -2131,7 +2125,6 @@ expectedFailures:
         reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
             - 'after the load: unexpected error cells-banned at "$cc"'
             - 'after the load: unexpected error cells-unknown-prop at "$gr.numItems"'
             - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
@@ -2683,8 +2676,6 @@ expectedFailures:
         reason: "NaN, and the warning for the written boolean marks the sum"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<sum><number>1</number> <boolean>true</boolean></sum>"'
 ```
 
 ```yaml case
@@ -2799,11 +2790,9 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh2\">'
             - 'after step 1 (load): shows'
             - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
-            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
             - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sh2\">'
 ```
 
@@ -2871,6 +2860,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"t\">$g $h</sort>"'
             - 'after the load: no error at "<sort>$w</sort>" quoting'
             - 'after the load: unexpected error cells-no-default-prop at "<sort>$w</sort>"'
+            - "after the load: shows"
+            - 'after the load: no error at "<sort name=\"s\">'
 ```
 
 ```yaml case
@@ -3127,14 +3118,6 @@ doenetML: |
     <choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput><slider name="sl" initialValue="3"/><slider name="st" type="text"><text>x</text></slider><choiceInput name="ci"><choice>x</choice></choiceInput><setup><number name="n">1</number></setup>
     <p name="p1"><sort>$c1<number>9</number></sort></p><p name="p2"><sort>$sl<number>2</number></sort></p><p name="p3"><shuffle>$st<text>x</text></shuffle></p><p name="p4"><repeat for="$ci $n" valueName="v">$v</repeat></p>
 expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "2, 3" }, { name: p3, shows: "x, x" }, { name: p4, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<sort>$c1<number>9</number></sort>' }, { level: error, marks: 'for="$ci $n"' }] }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "a slider's type is an unsupported attribute, so the shuffle has a number beside a text"
-        fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
-            - 'after the load: unexpected error doenet-e0076 at "<shuffle>$st<text>x</text></shuffle>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -4037,8 +4020,6 @@ expectedFailures:
         reason: "an index into the list reaches the <math> written in it, which has no list property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case
@@ -4393,9 +4374,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math simplify>($r)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$r</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$r</math>"'
 ```
 
 ```yaml case
@@ -5223,9 +5201,9 @@ expectedFailures:
         reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
             - 'after the load: no error at "$c.styleNumber"'
+            - "after the load: unexpected warning doenet-w0203 at \"$ct\""
+            - "after the load: unexpected warning doenet-w0203 at \"$ct2\""
 ```
 
 ```yaml case

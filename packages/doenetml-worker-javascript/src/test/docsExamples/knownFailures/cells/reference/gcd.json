@@ -1,6 +1,0 @@
-{
-    "reference/gcd.mdx#d6d9f69e55": {
-        "ref": "#3163",
-        "reason": "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value"
-    }
-}

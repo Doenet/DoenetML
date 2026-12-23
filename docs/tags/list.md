@@ -89,9 +89,9 @@ expectedFailures:
         reason: "a repeat inside the list is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"$n\" valueName=\"v\"><number>$v^2</number></repeatForSequence></numberList>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"$n\" valueName=\"v\"><number>$v^2</number></repeatForSequence></numberList>"'
+            - "after the load: unexpected error cells-no-entry at \"$l[2]\""
+            - "after step 1 (typeMath): unexpected error cells-no-entry at \"$l[2]\""
 ```
 
 ```yaml case

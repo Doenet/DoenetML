@@ -530,12 +530,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[1].P" does not resolve'
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-    cells:
-        ref: "#3818, #3178"
-        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1); no warning at the binding"
-        fails:
-            - "after the load: renders r[1].P: coords"
-            - "after step 1 (drag): renders r[1].P: coords"
 ```
 
 ```yaml case
@@ -774,29 +768,24 @@ expectedFailures:
         reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
         fails:
             - "after the load: hl shows"
-            - 'after the load: no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 3 (typeMath): hl shows"
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 4 (typeMath): hk shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
@@ -825,7 +814,6 @@ expectedFailures:
         fails:
             - "after the load: hm shows"
             - "after the load: hm2 shows"
-            - "after the load: renders t: movable"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 1 (typeMath): ht shows"
@@ -1637,23 +1625,6 @@ steps:
           shows: "Two Three 1 [a] Sol"
           renders:
               sol: { open: true }
-expectedFailures:
-    cells:
-        ref: "#4367"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "\n'
-            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h1: open"
-            - "after step 1 (open): renders h2: open"
-            - "after step 1 (open): renders h3: open"
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "\n'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case
@@ -1967,13 +1938,6 @@ expect: { shows: "d f g h i x" }
 name: what is in a hidden list is hidden, and still computed
 doenetML: <ol hide><li><p name="p">a</p></li></ol><p>b $p.hidden</p>
 expect: { shows: "b true" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a <p> has no hidden property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.hidden"'
 ```
 
 ```yaml case
@@ -2824,76 +2788,6 @@ steps:
               - { ref: $d.textColor, value: red }
               - { ref: $d.backgroundColor, value: blue }
               - { ref: $d.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $b.textColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after the load: $c.textStyleDescription is"
-            - "after the load: $e0.textColor is"
-            - "after the load: $e0.backgroundColor is"
-            - "after the load: $e0.textStyleDescription is"
-            - "after the load: $d0.textColor is"
-            - "after the load: $d0.backgroundColor is"
-            - "after the load: $d0.textStyleDescription is"
-            - "after the load: $e2.textColor is"
-            - "after the load: $e2.backgroundColor is"
-            - "after the load: $e2.textStyleDescription is"
-            - "after the load: $d2.textColor is"
-            - "after the load: $d2.backgroundColor is"
-            - "after the load: $d2.textStyleDescription is"
-            - "after the load: $e.textColor is"
-            - "after the load: $e.backgroundColor is"
-            - "after the load: $e.textStyleDescription is"
-            - "after the load: $d.textColor is"
-            - "after the load: $d.backgroundColor is"
-            - "after the load: $d.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $c.textColor is"
-            - "after step 1 (typeMath): $e0.textColor is"
-            - "after step 1 (typeMath): $e0.backgroundColor is"
-            - "after step 1 (typeMath): $e0.textStyleDescription is"
-            - "after step 1 (typeMath): $d0.textColor is"
-            - "after step 1 (typeMath): $d0.backgroundColor is"
-            - "after step 1 (typeMath): $d0.textStyleDescription is"
-            - "after step 1 (typeMath): $e2.textColor is"
-            - "after step 1 (typeMath): $e2.backgroundColor is"
-            - "after step 1 (typeMath): $e2.textStyleDescription is"
-            - "after step 1 (typeMath): $d2.textColor is"
-            - "after step 1 (typeMath): $d2.backgroundColor is"
-            - "after step 1 (typeMath): $d2.textStyleDescription is"
-            - "after step 1 (typeMath): $e.textColor is"
-            - "after step 1 (typeMath): $e.backgroundColor is"
-            - "after step 1 (typeMath): $e.textStyleDescription is"
-            - "after step 1 (typeMath): $d.textColor is"
-            - "after step 1 (typeMath): $d.backgroundColor is"
-            - "after step 1 (typeMath): $d.textStyleDescription is"
-            - "after step 2 (typeMath): $c.textColor is"
-            - "after step 2 (typeMath): $c.backgroundColor is"
-            - "after step 2 (typeMath): $c.textStyleDescription is"
-            - "after step 2 (typeMath): $e0.textColor is"
-            - "after step 2 (typeMath): $e0.backgroundColor is"
-            - "after step 2 (typeMath): $e0.textStyleDescription is"
-            - "after step 2 (typeMath): $d0.textColor is"
-            - "after step 2 (typeMath): $d0.backgroundColor is"
-            - "after step 2 (typeMath): $d0.textStyleDescription is"
-            - "after step 2 (typeMath): $e2.textColor is"
-            - "after step 2 (typeMath): $e2.backgroundColor is"
-            - "after step 2 (typeMath): $e2.textStyleDescription is"
-            - "after step 2 (typeMath): $d2.textColor is"
-            - "after step 2 (typeMath): $d2.backgroundColor is"
-            - "after step 2 (typeMath): $d2.textStyleDescription is"
-            - "after step 2 (typeMath): $e.textColor is"
-            - "after step 2 (typeMath): $e.backgroundColor is"
-            - "after step 2 (typeMath): $e.textStyleDescription is"
-            - "after step 2 (typeMath): $d.textColor is"
-            - "after step 2 (typeMath): $d.backgroundColor is"
-            - "after step 2 (typeMath): $d.textStyleDescription is"
 ```
 
 ```yaml case
@@ -4073,13 +3967,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "3, 2 [graph] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163, #3462"
-        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4); and the entry it wrote is lost on reload"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case

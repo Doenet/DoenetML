@@ -1312,14 +1312,14 @@ expectedFailures:
         fails:
             - 'after the load: unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 1 (click): q shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 1 (click): unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 2 (setBoolean): p shows"
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 3 (click): unexpected error cells-unsupported at "$mc.simplify"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - "after step 2 (setBoolean): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag

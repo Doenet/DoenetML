@@ -304,15 +304,11 @@ expectedFailures:
         ref: "#3444, #3367"
         reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $coords.text is"
             - "after step 1 (typeMath): $ss.cellA1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
             - "after step 2 (reload): shows"
             - "after step 2 (reload): $coords.text is"
-            - 'after step 2 (reload): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 
 ```yaml case

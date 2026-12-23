@@ -1,12 +1,4 @@
 {
-    "reference/text.mdx#d6efe512f6": {
-        "ref": "#3579",
-        "reason": "a text's anchor has no value",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$a.anchor\""
-        ]
-    },
     "reference/text.mdx#f39e5921cc": {
         "ref": "#3579",
         "reason": "a text's draggable has no value",

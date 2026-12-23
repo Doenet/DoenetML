@@ -415,7 +415,6 @@ expectedFailures:
         reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
 ```
 
 ```yaml case
@@ -985,9 +984,6 @@ expectedFailures:
         ref: "#4447"
         reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"cu\"'
             - "after step 1 (choose): Error"
 ```
 

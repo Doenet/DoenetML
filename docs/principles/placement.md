@@ -103,7 +103,6 @@ expectedFailures:
         reason: "a <repeat> in a typed <list> is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"number\"><repeat for=\"1'
 ```
 
 ```yaml case

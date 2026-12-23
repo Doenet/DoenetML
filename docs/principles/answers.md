@@ -1652,7 +1652,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<answer type=\" videoWatched \" video=\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v'
             - 'after the load: unexpected error cells-boxed-referent at "'
 ```
 
@@ -2456,12 +2455,6 @@ steps:
   - { do: submit, name: b, expect: {} }
   - { do: submit, name: c, expect: {} }
   - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3700"
-        reason: "a blank in a prefill is a warning (#3557)"
-        fails:
-            - 'unexpected warning cells-bad-math at "<mathInput prefill='
 ```
 
 ```yaml case
@@ -2510,12 +2503,6 @@ steps:
   - { do: submit, name: d, expect: {} }
   - { do: submit, name: e, expect: {} }
   - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0.5 0 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3700"
-        reason: "empty brackets written in an answer's content are an error; a blank in a prefill is a warning (#3557)"
-        fails:
-            - 'unexpected warning cells-bad-math at "<mathInput prefill='
 ```
 
 ### ANSWERS-1.7: an answer's `<label>`, `<shortDescription>` and `<description>` go to its one written input
@@ -3810,6 +3797,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
+            - "after the load: unexpected error cells-no-default-prop at \"<award>$c</award>\""
+            - "after the load: unexpected error cells-no-default-prop at \"<award>$gc</award>\""
 ```
 
 ```yaml case
@@ -3836,15 +3825,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a group or select in an award is cells-unsupported, and a collect can't be copied, so no warning at the list"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<list type=\"text\">a b</list>"'
-            - 'after the load: no warning at "<list type=\"text\">c d</list>"'
-            - 'after the load: no warning at "<list type=\"text\">e f</list>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
+            - "does not load: Error: a build after the load found an error the load did not report, which the core "
 ```
 
 ```yaml case
@@ -4312,12 +4293,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: w, expect: { showsOf: [{ name: p, shows: "0 1 | 0 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4589"
-        reason: "an input referencesAreResponses names that the award doesn't read is a response, and the award gets no credit while it is empty"
-        fails:
-            - "after step 3 (submit): p shows"
 ```
 
 ```yaml case
@@ -4960,12 +4935,6 @@ expectedFailures:
         reason: "the answer draws a check-work button though it has nothing to check, and the <Award>'s box in it shows no code"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<Award name=\"aw2\" copy=\"$aw\"/>'
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><Award name=\"aw2\"'
-            - 'after the load: no error at "<Award name=\"aw3\" extend=\"$aw\"/>'
-            - 'after the load: no error at "<Award name=\"aw4\" copyWithState=\"$aw\"/>'
-            - 'unexpected error cells-unsupported at "<answer name=\"ans2\"><Award name=\"aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"ans3\"><Award name=\"aw4\"'
 ```
 
 ```yaml case

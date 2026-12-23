@@ -347,13 +347,6 @@ steps:
 name: a hide that is one reference to a sibling's hidden follows it, in a list item
 doenetML: <ol><li><p name="a" hide="$b.hidden">a</p><p name="b" hide>b</p><p>c</p></li></ol>
 expect: { shows: "c" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a <p> has no hidden property, so the hide is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$b.hidden"'
 ```
 
 ```yaml case

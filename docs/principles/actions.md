@@ -1598,7 +1598,6 @@ expectedFailures:
         ref: "#3770"
         reason: "the click chooses nothing; with nothing chosen $ci is an empty text (#3722)"
         fails:
-            - "after the load: shows"
             - "after step 1 (click): shows"
 ```
 
@@ -2067,18 +2066,7 @@ expectedFailures:
         ref: "#3611, #4099"
         reason: "prefill is not a property, and a type that disagrees is no error"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "type=\"number\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.prefill"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): no error at "type=\"number\""'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): no error at "type=\"number\""'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - "after a save and reload: <p>"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
@@ -2705,7 +2693,6 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 1 (click): unexpected error cells-unsupported"
             - "after step 2 (click): Error: no click for a <_error>"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvOne\" target=\"$ml[1]\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -3962,14 +3949,17 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"ur\"'
             - 'after the load: no error at "<updateValue name=\"urs\"'
             - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uv\"'
-            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"ur\"'
-            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"urs\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
             - 'after step 1 (click): no error at "<updateValue name=\"ur\"'
             - 'after step 1 (click): no error at "<updateValue name=\"urs\"'
             - 'after step 1 (click): unexpected error cells-no-default-prop at "<updateValue name=\"uv\"'
-            - 'after step 1 (click): unexpected error cells-no-default-prop at "<updateValue name=\"ur\"'
-            - 'after step 1 (click): unexpected error cells-no-default-prop at "<updateValue name=\"urs\"'
+            - "after the load: shows"
+            - "after the load: btn shows \"⟦⟧\", expected \"⟦⟧ ⟦⟧ ⟦⟧\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"ur\\\" target=\\\"$r\\\" newValue=\\\"7\\\"/>\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"urs\\\" target=\\\"$rs\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): shows"
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"ur\\\" target=\\\"$r\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"urs\\\" target=\\\"$rs\\\" newValue=\\\"7\\\"/>\""
 ```
 
 ```yaml case

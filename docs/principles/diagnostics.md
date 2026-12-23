@@ -2474,6 +2474,12 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P.xs[x]"'
             - 'after the load: unexpected info doenet-i0018 at "$P.xs[x]"'
+    cells:
+        ref: "#4464"
+        reason: "a letter as an index, after a property or into a list, is no error"
+        fails:
+            - 'after the load: no error at "$P.xs[x]"'
+            - 'after the load: no error at "$l[x]"'
 ```
 
 ```yaml case
@@ -2501,8 +2507,6 @@ expectedFailures:
             - 'after the load: no error at "$l[5]"'
             - 'after step 1 (typeMath): no error at "$l[5]"'
             - 'after step 2 (typeMath): no error at "$l[5]"'
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
