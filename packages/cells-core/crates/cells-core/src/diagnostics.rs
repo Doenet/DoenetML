@@ -234,7 +234,7 @@ impl Error {
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
             Error::AttributeIgnored { attr, .. } => Some(attr),
-            Error::ChoiceNotConstant { attr, .. } => Some(attr),
+            Error::ChoiceNotConstant(c) => Some(&c.attr),
             Error::UnsupportedAttribute { attr, .. }
             | Error::UndeclaredModuleAttribute { attr } => Some(attr),
             _ => None,
