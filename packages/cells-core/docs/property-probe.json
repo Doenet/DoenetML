@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 53,
-            "computed": 237,
+            "attribute echo": 51,
+            "computed": 206,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 305,
+        "missing_properties": 272,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 536,
+        "refused_attributes": 534,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -445,20 +445,10 @@
                     "variables",
                     "latex",
                     "text",
-                    "numMinima",
-                    "minima",
                     "minimumLocations",
                     "minimumValues",
-                    "globalMinimum",
-                    "globalInfimum",
-                    "numMaxima",
-                    "maxima",
                     "maximumLocations",
                     "maximumValues",
-                    "globalMaximum",
-                    "globalSupremum",
-                    "numExtrema",
-                    "extrema",
                     "extremumLocations",
                     "extremumValues"
                 ],
@@ -469,7 +459,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "xScale",
                 "yScale",
                 "numInputs",
                 "numOutputs",
@@ -742,10 +731,6 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
-                    "text",
                     "minimumLocations",
                     "minimumValues",
                     "maximumLocations",
@@ -1009,9 +994,7 @@
         },
         "fractionInput": {
             "attributes": 23,
-            "missing": {
-                "attribute echo": ["functionSymbols"]
-            },
+            "missing": {},
             "properties": 31,
             "refused": []
         },
@@ -1020,10 +1003,6 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
-                    "text",
                     "minimumLocations",
                     "minimumValues",
                     "maximumLocations",
@@ -1371,7 +1350,6 @@
         "matrixInput": {
             "attributes": 26,
             "missing": {
-                "attribute echo": ["functionSymbols"],
                 "computed": ["columns", "rows"]
             },
             "properties": 34,
@@ -1683,9 +1661,6 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
                     "text",
                     "minimumLocations",
                     "minimumValues",
@@ -2494,20 +2469,10 @@
                     "variables",
                     "latex",
                     "text",
-                    "numMinima",
-                    "minima",
                     "minimumLocations",
                     "minimumValues",
-                    "globalMinimum",
-                    "globalInfimum",
-                    "numMaxima",
-                    "maxima",
                     "maximumLocations",
                     "maximumValues",
-                    "globalMaximum",
-                    "globalSupremum",
-                    "numExtrema",
-                    "extrema",
                     "extremumLocations",
                     "extremumValues"
                 ],
@@ -2518,7 +2483,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "xScale",
                 "yScale",
                 "numInputs",
                 "numOutputs",
