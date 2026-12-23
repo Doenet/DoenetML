@@ -1161,7 +1161,7 @@ impl<'a> Outlining<'a> {
                     None => return Err(Error::BadCollect),
                 };
                 ComponentType::from_tag(text.trim())
-                    .filter(|k| k.copyable())
+                    .filter(|k| k.copyable() || k.def().flags.gathered_whole)
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
             }
             Some(Settle::ListByEntry(settle)) => {
