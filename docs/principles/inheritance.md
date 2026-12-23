@@ -809,11 +809,11 @@ expectedFailures:
         reason: "draggable on a <graph> is an unsupported attribute: an error box, and P drags"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
             - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
             - "after step 2 (drag): shows"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -880,9 +880,9 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders l: movable"
             - "after step 1 (drag): renders l: points"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -1347,12 +1347,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "disabled"'
-    cells:
-        ref: "#3212"
-        reason: "an error, but at the whole tag, as cells marks an unsupported attribute (ADR 0021, #3075)"
-        fails:
-            - 'after the load: no error at "disabled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\" disabled>(1,2)</point'
 ```
 
 ```yaml case
@@ -2710,17 +2704,6 @@ expect:
         - { level: error, marks: markerOpacity="0.2" }
         - { level: error, marks: lineColor="green" }
         - { level: error, marks: lineOpacity="0.1" }
-expectedFailures:
-    cells:
-        ref: "#3080"
-        reason: "the errors mark the whole tag (cells-unsupported-attribute)"
-        fails:
-            - 'after the load: no error at "markerColor=\"green\""'
-            - 'after the load: no error at "markerOpacity=\"0.2\""'
-            - 'after the load: no error at "lineColor=\"green\""'
-            - 'after the load: no error at "lineOpacity=\"0.1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\" lineColor=\"'
 ```
 
 ```yaml case
@@ -5265,9 +5248,9 @@ expectedFailures:
         ref: "#2984"
         reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
         fails:
-            - 'after step 1 (click): shows'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
-            - 'after step 2 (reload): shows'
+            - "after step 1 (click): shows"
+            - "after step 2 (reload): shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
 ```
 
 ```yaml case

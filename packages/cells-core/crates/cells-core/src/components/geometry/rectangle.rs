@@ -92,6 +92,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let vertices = attrs.vertices;
+    // What the DoenetML shows is ignored, a warning at it (DIAGNOSTICS-2.8,
+    // #4071): beside two corners, the center and the size; beside a
+    // corner and the center, the size; corners past the second.
+    let ignored: &[(&str, bool)] = match (vertices.len(), attrs.center.is_some()) {
+        (2.., _) => &[
+            ("center", attrs.center.is_some()),
+            ("width", attrs.width.is_some()),
+            ("height", attrs.height.is_some()),
+        ],
+        (1, true) => &[
+            ("width", attrs.width.is_some()),
+            ("height", attrs.height.is_some()),
+        ],
+        _ => &[],
+    };
+    for &(name, _) in ignored.iter().filter(|(_, on)| *on) {
+        ctx.warn_at_attribute(
+            name,
+            "cells-ignored-attribute",
+            &format!("{name} is ignored: the corners and center written place the rectangle"),
+            &[("attribute", name.to_string())],
+        );
+    }
+    if vertices.len() > 2 {
+        ctx.warn_at_attribute(
+            "vertices",
+            "cells-ignored-attribute",
+            "only the first two vertices are used: they are the rectangle's opposite corners",
+            &[("attribute", "vertices".to_string())],
+        );
+    }
     let center = attrs.center.map(PointAttr::point).transpose()?;
     let mut wiring = ElemWiring::with_list(ComponentType::Rectangle, 4);
     let size = |wiring: &mut ElemWiring| -> [Port; 2] {

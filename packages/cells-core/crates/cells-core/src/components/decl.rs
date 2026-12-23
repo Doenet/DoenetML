@@ -277,7 +277,7 @@ pub enum AttrKind {
         default: bool,
     },
     /// A literal number, `default` when absent; text that is no number is
-    /// `default` too, with a warning (`cells-invalid-attribute-value`).
+    /// `default` too, with an error at the attribute (`cells-bad-number`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
@@ -304,13 +304,13 @@ pub enum AttrKind {
     /// Literal text, none when it holds a reference.
     Text,
     /// Literal text among `choices`, trimmed and lower-cased; text that
-    /// is none of them is the first, with a warning
-    /// (`cells-invalid-attribute-value`). None when absent.
+    /// is none of them is none, as if the attribute were not written, with
+    /// an error at the attribute (`cells-bad-keyword`). None when absent.
     Choice(&'static [&'static str]),
     /// A literal length as the current core's `<componentSize>` reads it:
     /// a number and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]).
-    /// Text that is no length is none, with a warning
-    /// (`cells-invalid-attribute-value`).
+    /// Text that is no length is none, with an error at the attribute
+    /// (`cells-bad-size`).
     Length,
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).

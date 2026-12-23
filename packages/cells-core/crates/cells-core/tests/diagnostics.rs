@@ -413,7 +413,7 @@ fn independent_errors_plan_once() {
 /// reference to them reads as undefined.
 #[test]
 fn what_is_under_a_box_is_not_built() {
-    let src = r#"<graph name="g" xMin="1+"><point name="A" x="2+"/></graph>
+    let src = r#"<text name="sz">small</text><graph name="g" size="$sz"><point name="A" x="2+"/></graph>
         <repeatForSequence name="r" length="3+"><number name="x">4+</number></repeatForSequence>
         <number name="n">$A.x</number><number name="m">$r[1].x</number><number name="k">5</number>"#;
     let doc = load(src).unwrap();
@@ -421,7 +421,7 @@ fn what_is_under_a_box_is_not_built() {
     assert_eq!(errs.len(), 2, "{errs:?}");
     assert!(
         errs.iter()
-            .all(|e| e.message.contains("1+") || e.message.contains("3+")),
+            .all(|e| e.message.contains("size") || e.message.contains("3+")),
         "{errs:?}"
     );
     assert!(doc.value("n", "value").unwrap().is_nan());
@@ -493,9 +493,9 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
     for (src, plans_wanted, cause) in [
         // Fails while planning.
         (
-            r#"<graph name="C" extend="$X"/><graph name="A" xMin="1+"><graph name="X"><point name="p" x="1"/></graph></graph><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
+            r#"<graph name="C" extend="$X"/><graph name="A" size="$sz"><graph name="X"><point name="p" x="1"/></graph></graph><text name="sz">small</text><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
-            "1+",
+            "size",
         ),
         // Fails while outlining, as a container copy of a select (an
         // extend that names nothing no longer fails, ADR 0073; a repeat, a
@@ -596,7 +596,8 @@ fn an_unread_attribute_boxes_nothing_and_plans_once() {
 /// what is under it, plan the same whichever is planned first.
 #[test]
 fn what_reads_a_box_made_while_planning_does_not_depend_on_order() {
-    let g = r#"<graph name="g" xMin="1+"><point name="A" x="1"/></graph>"#;
+    let g =
+        r#"<text name="sz">small</text><graph name="g" size="$sz"><point name="A" x="1"/></graph>"#;
     let n = r#"<number name="n">$g.A.x</number>"#;
     let q = r#"<point name="Q" extend="$g.A"/>"#;
     let k = r#"<number name="k">5</number>"#;
@@ -607,11 +608,7 @@ fn what_reads_a_box_made_while_planning_does_not_depend_on_order() {
         assert_eq!(doc.value("k", "value"), Some(5.0), "{src}");
         let mut codes: Vec<_> = errors(doc.diagnostics()).iter().map(|d| d.code).collect();
         codes.sort();
-        assert_eq!(
-            codes,
-            ["cells-bad-attribute-value", "cells-boxed-referent"],
-            "{src}"
-        );
+        assert_eq!(codes, ["cells-boxed-referent", "doenet-e0090"], "{src}");
         assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()), "{src}");
         let count = errors(doc.diagnostics()).len();
         assert_eq!(*seen.get_or_insert(count), count);
@@ -639,10 +636,10 @@ fn error_codes_and_plans(src: &str) -> (Vec<&'static str>, usize) {
 /// and a reference from outside to what is in it is a reference to a box.
 #[test]
 fn what_sits_in_a_boxed_graph_is_boxed_with_it() {
-    let src = r#"<graph name="g" xMin="1+"><parabola name="p"/></graph>
+    let src = r#"<text name="sz">small</text><graph name="g" size="$sz"><parabola name="p"/></graph>
             <number name="n" extend="$p.vertex.x"/><number name="k">5</number>"#;
     let (codes, plans) = error_codes_and_plans(src);
-    assert_eq!(codes, ["cells-bad-attribute-value", "cells-boxed-referent"]);
+    assert_eq!(codes, ["cells-boxed-referent", "doenet-e0090"]);
     assert_eq!(plans, 1);
     let doc = load(src).unwrap();
     assert_eq!(doc.value("k", "value"), Some(5.0));

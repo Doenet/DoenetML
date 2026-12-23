@@ -17,7 +17,7 @@ variables that are not two are x and y: cells 27 · essential 7 · constant 16 �
 an equation over a number: cells 28 · essential 7 · constant 16 · instrs 2 · components 4
 a nonlinear equation is not a line: cells 24 · essential 4 · constant 20 · instrs 0 · components 3
 an equation without one '=' is refused: cells 19 · essential 4 · constant 15 · instrs 0 · components 3
-more than two points are refused: cells 19 · essential 4 · constant 15 · instrs 0 · components 3
+points past the second are ignored, with a warning at through: cells 24 · essential 8 · constant 16 · instrs 0 · components 3
 a bare copy shares the line: cells 24 · essential 8 · constant 16 · instrs 0 · components 4
 a copy of an equation line takes its equation: cells 34 · essential 10 · constant 16 · instrs 2 · components 4
 a copy given points is a two-point line: cells 31 · essential 11 · constant 16 · instrs 1 · components 4
