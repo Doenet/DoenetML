@@ -166,6 +166,44 @@ impl<'c> Builder<'c> {
         w
     }
 
+    /// What member `m` of a branch interface stands for, as [`Self::picked`]
+    /// made it: a one-pick select's pick, followed down, or the stand-in
+    /// already made for a conditional; else `m`.
+    fn picked_now(&self, mut m: CompIdx) -> CompIdx {
+        for _ in 0..64 {
+            if let Some(&w) = self.shown_stand_ins.get(&m) {
+                return w;
+            }
+            let Some(&i) = self.comp_choice.get(&m) else {
+                return m;
+            };
+            let inst = &self.choice_insts[i];
+            let c = self.compiled.plans;
+            let def = &c.choices[inst.cid.index()];
+            if def.reactive || def.num_to_select != Some(1) || inst.scopes.len() != 1 {
+                return m;
+            }
+            let s = inst.scopes[0];
+            let ones: Vec<ElemId> = c.templates[def.branches[inst.branch_of[0]].index()]
+                .children
+                .iter()
+                .filter_map(|c| match c {
+                    &Child::Elem(y) => Some(y),
+                    _ => None,
+                })
+                .collect();
+            let [y] = ones[..] else {
+                return m;
+            };
+            let next = self.scope_comps[s.index()][y.index()];
+            if next == CompIdx::NONE {
+                return m;
+            }
+            m = next;
+        }
+        m
+    }
+
     /// A component standing for `members`, of their type, with as many
     /// props as the most any of them has: a list as long as the longest,
     /// the shorter ones missing past their end.
@@ -369,10 +407,11 @@ impl<'c> Builder<'c> {
                     .position(|&x| x == s)
                     .expect("a pick of this select");
                 let s = inst.scopes[j];
-                (
-                    Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
-                    s,
-                )
+                // What the name stands for in that pick, as the interface's
+                // stand-in has it (`picked`): a one-pick select is what it
+                // picked (CORE-REQUESTS row 71).
+                let m = self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()];
+                (Resolved::Comp(self.picked_now(m)), s)
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];
