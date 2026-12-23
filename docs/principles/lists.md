@@ -4541,12 +4541,6 @@ expect:
     shows: "(1, 2) (1, 2) 2"
     diagnostics:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "an entry of a list of points reads no styleNumber: blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
