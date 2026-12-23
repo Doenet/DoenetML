@@ -2598,13 +2598,6 @@ steps:
               P2: { coords: [1, 2] }
               Q2: { coords: [3, 4] }
               M2: { coords: [2, 3] }
-expectedFailures:
-    cells:
-        ref: "#3374"
-        reason: "the drag is passed back to the point that is only draggable=\"false\""
-        fails:
-            - "after step 2 (drag): renders P2: coords"
-            - "after step 2 (drag): renders M2: coords"
 ```
 
 ```yaml case

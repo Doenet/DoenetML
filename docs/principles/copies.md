@@ -1229,17 +1229,6 @@ expect: { shows: "[1][false] false, true | (1, 5), [2, 3] | (1, 2), (3, 4) | (1,
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { shows: "[7][false] false, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[7][true] true, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">, an error box in its place and its copy shows nothing'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
 ```
 
 ```yaml case
@@ -1980,13 +1969,6 @@ expect: { shows: "1, 2 1, 2, 3" }
 name: a condition written on a copy of a conditionalContent applies
 doenetML: <conditionalContent name="cc" condition="true"><p>shown</p></conditionalContent><conditionalContent copy="$cc" condition="false"/>
 expect: { shows: shown }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a conditionalContent is banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$cc\"'
 ```
 
 ```yaml case

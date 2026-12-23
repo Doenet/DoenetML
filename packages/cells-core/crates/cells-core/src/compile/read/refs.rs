@@ -1881,6 +1881,7 @@ impl<'a> SourceReader<'a> {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
                                     crate::components::derived::indexed_in_handle(op)
+                                        || crate::components::derived::pieces_split(op).is_some()
                                 }
                                 _ => false,
                             };
@@ -2481,7 +2482,9 @@ impl<'a> SourceReader<'a> {
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
-        self.iface_stand_in(&steps)?;
+        if prop.is_none() {
+            self.iface_stand_in(&steps)?;
+        }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,
@@ -2638,6 +2641,7 @@ impl<'a> SourceReader<'a> {
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);
         }
+        let raw = expr;
         let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
@@ -2691,7 +2695,31 @@ impl<'a> SourceReader<'a> {
         if names_nothing(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(0));
         }
+        // An index written as a letter (`$l[x]`) names nothing: an error at
+        // the reference, which is a blank (DIAGNOSTICS-2.7).
+        let text: String = chars().collect();
+        if !text.trim().is_empty()
+            && text.trim().chars().all(|c| c.is_alphabetic())
+            && let Some(m) = self.macro_indexed_by(raw)
+        {
+            ar.error_at(m, &Error::BadIndex(d.macro_written(m)));
+            return Ok(IndexPlan::constant(0));
+        }
         Err(Error::BadIndex(display.to_string()))
+    }
+
+    /// The reference whose index is the nodes `expr`, as the DAST holds
+    /// them. Only to place an error: it searches the document.
+    fn macro_indexed_by(&self, expr: &[NodeId]) -> Option<NodeId> {
+        let d = self.dast;
+        NodeId::below(d.len()).find(|&m| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_parts(m).any(|part| {
+                    d.part_indices(part).any(|ix| {
+                        std::ptr::eq(ix.as_ptr(), expr.as_ptr()) && ix.len() == expr.len()
+                    })
+                })
+        })
     }
 
     /// An index expression: a sum of literal integers and iteration
@@ -3143,7 +3171,7 @@ impl<'a> SourceReader<'a> {
     /// a math that holds its entries, whose content is literal text read
     /// as one value with no comma, no bracket that opens a value with
     /// entries and no reference, so no value it takes has coordinates.
-    fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
         let el = self.elem(t, e);
         if el.node == NodeId::NONE
             || el.cloned
@@ -3562,6 +3590,20 @@ impl SourceReader<'_> {
             .answer_responses
             .get(&(t, e))
             .map_or(&[], Vec::as_slice);
+        // An extend, the same answer again (REFERENCES-1.9), records none
+        // of the values its referent records: its responses are the
+        // referent's (ADR 0098).
+        let row = &self.outlined(t).elems[e.index()];
+        if made.is_empty()
+            && self.settled.answers_outlined
+            && row.cloned
+            && row.copy == crate::dast::CopyKind::Extend
+            && !self.settled.value_responses.contains_key(&(t, e))
+            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
+            && r != e
+        {
+            return self.response_at(ar, t, r, (plural, submitted), field, display);
+        }
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
             // A list response, the whole list (ANSWERS-1.2, ADR 0077,

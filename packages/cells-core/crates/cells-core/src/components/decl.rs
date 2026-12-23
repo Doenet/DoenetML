@@ -254,6 +254,9 @@ pub enum AttrKind {
     Points {
         /// The most points the list may hold.
         max: Option<usize>,
+        /// Points in the plane: one of three coordinates loses its third,
+        /// with a warning at the attribute (a rectangle's corners, #2989).
+        planar: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source
@@ -562,6 +565,10 @@ pub enum Role {
     /// A list of texts written as a whole (#4107): what it holds a text a
     /// write replaces, its items that text's.
     WrittenTexts,
+    /// What a `$ref` child naming a text's `characters`, `words` or `list`
+    /// shows as (#2988): its pieces, one text each, as many as the text
+    /// holds, a count that rebuilds when it changes (ADR 0032).
+    TextPieces,
     /// As [`Role::WrittenTexts`], of booleans.
     WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
@@ -658,6 +665,7 @@ impl Role {
         Role::BooleanValues,
         Role::CappedNumberValues,
         Role::WrittenTexts,
+        Role::TextPieces,
         Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,

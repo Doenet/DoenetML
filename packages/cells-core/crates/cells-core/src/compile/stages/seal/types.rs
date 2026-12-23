@@ -549,8 +549,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
                     let chooses = matches!(**spec, OpSpec::Vec(VecOp::Choose { .. }));
-                    // A value shown as it is holds what it reads.
-                    let shown = matches!(**spec, OpSpec::Shown);
+                    // A value shown as it is holds what it reads; a value
+                    // else a fallback, what both hold (a spreadsheet's cell
+                    // typed over from a prefill of references).
+                    let shown = matches!(**spec, OpSpec::Shown | OpSpec::NanTo);
                     let mut branches = PortType::Num;
                     for (i, a) in args.iter().enumerate() {
                         let ty = self.arg_type(t, e, pi, *a, check)?;

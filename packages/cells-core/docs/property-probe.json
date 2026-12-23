@@ -1,20 +1,20 @@
 {
     "summary": {
         "attribute_errors": 56,
-        "attributes": 4847,
+        "attributes": 4863,
         "deferred": ["doenetML (#4057)"],
-        "deferred_properties": 268,
+        "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 95,
-            "computed": 629,
-            "meta": 60,
+            "computed": 621,
+            "meta": 61,
             "style": 29
         },
-        "missing_properties": 813,
-        "probed_tags": 268,
-        "properties": 6151,
-        "property_errors": 15,
-        "refused_attributes": 879,
+        "missing_properties": 806,
+        "probed_tags": 269,
+        "properties": 6164,
+        "property_errors": 18,
+        "refused_attributes": 870,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -29,7 +29,7 @@
             "constraintUnion",
             "controlVectors"
         ],
-        "unprobed_tags": ["updateValue"],
+        "unprobed_tags": [],
         "unreachable_properties": 106
     },
     "tags": {
@@ -43,8 +43,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -451,8 +449,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1269,8 +1265,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2662,8 +2656,6 @@
             "properties": 52,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2825,8 +2817,6 @@
             "properties": 51,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2878,8 +2868,6 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "simplify",
-                "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2945,20 +2933,16 @@
             "attributes": 16,
             "missing": {
                 "attribute echo": ["hiddenColumns", "hiddenRows"],
-                "computed": [
-                    "evaluatedCells",
-                    "evaluatedRows",
-                    "evaluatedColumns",
-                    "pointsInCells",
-                    "pointsInRows",
-                    "pointsInColumns"
-                ]
+                "computed": ["pointsInCells", "pointsInRows", "pointsInColumns"]
             },
             "properties": 28,
             "property_errors": [
                 "cells: cells-unsupported",
                 "rows: cells-unsupported",
-                "columns: cells-unsupported"
+                "columns: cells-unsupported",
+                "evaluatedCells: cells-unsupported",
+                "evaluatedRows: cells-unsupported",
+                "evaluatedColumns: cells-unsupported"
             ],
             "refused": []
         },
@@ -3207,7 +3191,6 @@
         "text": {
             "attributes": 12,
             "missing": {
-                "computed": ["words", "characters", "list"],
                 "meta": ["draggable"]
             },
             "properties": 25,
@@ -3216,14 +3199,7 @@
         "textInput": {
             "attributes": 17,
             "missing": {
-                "computed": [
-                    "shortDescription",
-                    "focused",
-                    "anchor",
-                    "words",
-                    "characters",
-                    "list"
-                ],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 30,
@@ -3276,9 +3252,13 @@
             "refused": []
         },
         "updateValue": {
-            "unprobed": [
-                "cells-action-never-acts: this <updateValue> can never act: it has no target. Write the value it changes as its target."
-            ]
+            "attributes": 16,
+            "missing": {
+                "computed": ["anchor"],
+                "meta": ["draggable"]
+            },
+            "properties": 13,
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "variance": {
             "attributes": 31,

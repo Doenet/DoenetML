@@ -209,9 +209,8 @@ fn a_cell_holding_a_list_of_texts_draws_them() {
 /// current core's: a tabular's empty cell holds the text they show, and
 /// its math and number are read from it. A reference in a layout
 /// attribute boxes the cell, and a reference to it reads the missing
-/// value (it tripped a debug assertion). In a spreadsheet, whose cells
-/// are typed over from their prefill, a prefill that follows references
-/// is refused.
+/// value (it tripped a debug assertion). A spreadsheet's are below
+/// ([`a_prefill_from_a_reference_is_followed_until_typed_over`]).
 #[test]
 fn a_cells_prefill_may_hold_references() {
     let doc = load(
@@ -231,18 +230,6 @@ fn a_cells_prefill_may_hold_references() {
     )
     .unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "cells-banned"));
-
-    let doc = load(
-        r#"<number name="k">3</number><spreadsheet><row><cell name="c" prefill="$k"/></row></spreadsheet>"#,
-    )
-    .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported"),
-        "{:?}",
-        doc.diagnostics()
-    );
 }
 
 /// What is typed into a copied range lands on the source's places, a
@@ -282,4 +269,29 @@ fn a_formulas_result_follows_what_is_typed() {
     assert_eq!(text(&doc, "x", "value"), "15 10");
     assert_eq!(type_at(&mut doc, "s", 0, 0, "y"), 0);
     assert_eq!(text(&doc, "x", "value"), "#VALUE! #VALUE!");
+}
+
+const PREFILLED: &str = r#"<text name="t1">hello</text><number name="n1">5</number><boolean name="b1">true</boolean><math name="m1">x^2</math>
+<spreadsheet name="s" minNumRows="2" minNumColumns="4"><row><cell prefill="$t1"/><cell prefill="$n1"/><cell prefill="$b1"/><cell prefill="$m1"/></row></spreadsheet>
+<textInput name="ti" bindValueTo="$t1"/>
+<text name="x">$s.cellA1 $s.cellB1 $s.cellC1 $s.cellD1</text>
+<text name="y">$t1 $n1 $b1</text>"#;
+
+#[test]
+fn a_prefill_from_a_reference_is_followed_until_typed_over() {
+    let mut doc = load(PREFILLED).unwrap();
+    assert_eq!(text(&doc, "x", "value"), "hello 5 true x^2");
+    assert_eq!(type_at(&mut doc, "s", 0, 1, "ab"), 0);
+    assert_eq!(text(&doc, "x", "value"), "hello ab true x^2");
+    // What it references is as it was.
+    assert_eq!(text(&doc, "y", "value"), "hello 5 true");
+    // Typed over, a cell no longer follows its prefill; one not typed
+    // over does.
+    assert_eq!(type_at(&mut doc, "s", 0, 0, ""), 0);
+    assert_eq!(text(&doc, "x", "value"), " ab true x^2");
+    // A reload keeps what was typed (SAVING-2.1).
+    let saved = doc.save_state();
+    let mut fresh = load(PREFILLED).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(text(&fresh, "x", "value"), " ab true x^2");
 }

@@ -151,3 +151,28 @@ fn a_function_given_a_list_takes_its_entries() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "3");
 }
+
+/// A select that picks one, written in a math, is its pick read there
+/// (PLACEMENT-1.1).
+#[test]
+fn a_pick_in_a_math_is_part_of_its_expression() {
+    let doc = load(
+        r#"<math name="m">1 + <select><option><math>2</math></option><option><math>2</math></option></select></math>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "1 + 2");
+}
+
+/// A group of several given to a function of several variables is a
+/// type mismatch: the blank, with a warning at it (LISTS-1.7).
+#[test]
+fn a_group_of_several_given_to_a_function_is_a_mismatch() {
+    let doc = load(
+        r#"<group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math name="m">$$f($g)</math>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-w0203"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "＿");
+}

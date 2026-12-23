@@ -46,7 +46,9 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;
     let mut wiring = ElemWiring::of(ComponentType::Boolean);
-    if let Some(tag) = &children.element {
+    // A group written in it, or an extend of one, is its content, a
+    // condition (PLACEMENT-1.1).
+    if let Some(tag) = children.element.as_ref().filter(|t| *t != "group") {
         // A value alone that is not true or false is a type mix (VALUES-1.4), reported, and false (VALUES-1.3).
         let lone = ctx.lone_element(&children.nodes);
         let kind = match lone.as_deref() {
@@ -95,6 +97,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // A reference to a number, a math or a text is not true or false
         // (VALUES-1.4): a type mix, suggesting the comparison, and
         // false (VALUES-1.3).
+        // A group of several is its content, a condition (PLACEMENT-1.1).
+        (None, ChildValue::Reference(p)) if ctx.group_of_several(p) => {
+            Wire::own(ctx.condition(&children.nodes, &mut wiring)?)
+        }
         (None, ChildValue::Reference(p)) => match ctx.ref_kind(p) {
             Some(
                 kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
