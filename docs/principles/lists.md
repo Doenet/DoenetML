@@ -4381,8 +4381,8 @@ expectedFailures:
             - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#4235, #4192"
-        reason: "a sum and a count of an empty list are NaN, and the sum has no warning; a text holding the empty list of texts is a blank, ＿ (no issue filed yet)"
+        ref: "#4235, #4192, #4563"
+        reason: "a sum and a count of an empty list are NaN, and the sum has no warning; a text holding the empty list of texts is a blank, ＿ (#4563)"
         fails:
             - "after the load: s shows"
             - "after the load: t shows"
