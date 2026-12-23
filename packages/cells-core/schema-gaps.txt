@@ -107,7 +107,6 @@
 *.buffer                           #2866
 *.caption                          #2866
 *.characters                       #2866
-*.choiceMaths                      #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866
 *.completedColorRequiresCredit     #2866
@@ -145,9 +144,7 @@
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
 *.hasLatex                         #2866
-*.hiddenColumns                    #2866
 *.hiddenControls                   #2866
-*.hiddenRows                       #2866
 *.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
 *.isNumber                         #2866
