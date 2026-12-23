@@ -11,6 +11,10 @@ import type { LocaleData } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
 import { shareCompiledWasm } from "../../../cells-wasm";
+import {
+    createCoreWorkerHandle,
+    type CoreWorkerHandle,
+} from "../../core-worker-pool";
 import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
 import { isStaleLoad, sendDiagnostics } from "../../instance";
@@ -107,31 +111,13 @@ export function leaveErrorState(
 }
 
 /**
- * Create the cells core's worker (`cells-worker.js`), wrapped in Comlink for
- * a nice async API, and a function that ends its thread. The prototype
- * viewer runs only the cells core.
+ * Start the document's cells core (`cells-worker.js`), wrapped in Comlink
+ * for a nice async API, and a function that ends it: on a worker of its
+ * own, or one shared with other documents (`../../core-worker-pool`). The
+ * prototype viewer runs only the cells core.
  */
-export function createWrappedCoreWorker(): {
-    worker: CoreWorker;
-    terminate: () => void;
-    /** A worker of the document's own, not one shared with others. */
-    dedicated: boolean;
-} {
-    const url = doenetGlobalConfig.doenetCellsWorkerUrl;
-    if (!url) {
-        throw Error(
-            "The prototype viewer needs the cells core's worker (cells-worker.js), which this build does not provide",
-        );
-    }
-    const worker = new Worker(url, {
-        type: "classic",
-    });
-
-    return {
-        worker: Comlink.wrap<DoenetCoreWorker>(worker),
-        terminate: () => worker.terminate(),
-        dedicated: true,
-    };
+export function createWrappedCoreWorker(): CoreWorkerHandle {
+    return createCoreWorkerHandle();
 }
 
 export const coreThunks = {
