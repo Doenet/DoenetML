@@ -4914,16 +4914,6 @@ expect:
               code: doenet-w0203,
           }
         - { level: warning, marks: <m>x</m>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<atom>` is an unsupported tag, and a `<line>` or an `<m>` in a `<boolean>` is cells-unsupported, so the list refuses them: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<atom symbol=\"H\"/>"'
-            - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
-            - 'after the load: no warning at "<m>x</m>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\"><atom'
 ```
 
 ```yaml case
@@ -4936,16 +4926,6 @@ expect:
         - { level: warning, marks: $A, code: doenet-w0203 }
         - { level: warning, marks: $k, code: doenet-w0203 }
         - { level: warning, marks: $mm, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<atom>` is an unsupported tag, and `$k` has no default prop: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$A"'
-            - 'after the load: no warning at "$k"'
-            - 'after the load: no warning at "$mm"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"boolean\">$A $k $mm'
 ```
 
 ```yaml case
