@@ -38,6 +38,26 @@ pub use types::{
     accepted_attributes, prop_names, schema,
 };
 
+/// The attributes a comparison by `=` is made under, as the current core's
+/// `<boolean>` declares them: read where something compares
+/// (`compare_attrs`), and accepted where nothing does, changing nothing
+/// there as in the current core ([`Flags::compares_nothing`], a
+/// `<boolean>` of no comparison).
+pub const COMPARE_ATTRS: &[&str] = &[
+    "symbolicEquality",
+    "expandOnCompare",
+    "simplifyOnCompare",
+    "unorderedCompare",
+    "matchByExactPositions",
+    "allowedErrorInNumbers",
+    "includeErrorInNumberExponents",
+    "allowedErrorIsAbsolute",
+    "numSignErrorsMatched",
+    "numPeriodicSetMatchesRequired",
+    "caseInsensitiveMatch",
+    "matchBlanks",
+];
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -2435,7 +2455,9 @@ mod tests {
         // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
         // `ref_prop_name`: a text's pieces take their split from the prop
         // their reference reads, `$t.words` (#2988).
-        const PLAN_CTX_METHODS: usize = 142;
+        // `compares_nothing`: a `<boolean>` of no comparison takes the
+        // compare attributes, which change nothing there.
+        const PLAN_CTX_METHODS: usize = 143;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

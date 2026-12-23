@@ -1544,6 +1544,12 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// It compares nothing by the compare attributes (`symbolicEquality`,
+    /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
+    /// the current core's boolean operators do (an `<and>`, an
+    /// `<isInteger>`): they change nothing, so they are accepted, not
+    /// refused as unread.
+    pub compares_nothing: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).

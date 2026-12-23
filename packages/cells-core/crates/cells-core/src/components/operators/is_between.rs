@@ -11,7 +11,7 @@ component! {
     /// children lie between the two limits (either order), strictly when
     /// `strict` holds; false without both limits.
     tags: ["isBetween"],
-    flags: [copyable],
+    flags: [copyable, compares_nothing],
     value: Boolean,
     props {
         operand: by_planner,

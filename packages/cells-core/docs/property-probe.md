@@ -13,7 +13,7 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 | … meta                                              |    61 |      |       |
 | … style                                             |    29 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   870 | 4863 |   18% |
+| attributes refused                                  |   735 | 4863 |   15% |
 | property references failing otherwise               |    18 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -30,12 +30,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `abs`                            |          6/50 |    1 |     0 |    2 |        3 |          6/28 |
 | `activity`                       |          1/33 |    0 |     1 |    0 |        0 |          1/34 |
 | `alert`                          |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `and`                            |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `and`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `angle`                          |          0/25 |    0 |     0 |    0 |        0 |          1/26 |
 | `animateFromSequence`            |          0/14 |    0 |     0 |    0 |        0 |          0/17 |
 | `annotation`                     |          0/11 |    0 |     0 |    0 |        0 |          0/11 |
 | `annotations`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
-| `answer`                         |          1/59 |    0 |     0 |    1 |        0 |          8/46 |
+| `answer`                         |          1/59 |    0 |     0 |    1 |        0 |          7/46 |
 | `anyOrder`                       |           0/3 |    0 |     0 |    0 |        0 |           2/8 |
 | `argMax`                         |         22/49 |    1 |     0 |    2 |       19 |         13/29 |
 | `argMin`                         |         22/49 |    1 |     0 |    2 |       19 |         13/29 |
@@ -45,13 +45,13 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           1/8 |
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
-| `award`                          |          3/33 |    0 |     0 |    1 |        2 |          6/25 |
+| `award`                          |          3/33 |    0 |     0 |    1 |        2 |          5/25 |
 | `bestFitLine`                    |          6/37 |    1 |     0 |    0 |        5 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
 | `blockQuote`                     |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
-| `boolean`                        |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `boolean`                        |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `booleanInput`                   |          4/20 |    1 |     0 |    0 |        3 |          3/15 |
 | `br`                             |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
 | `c`                              |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
@@ -129,9 +129,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `hasSameFactoring`               |          0/21 |    0 |     0 |    0 |        0 |         13/22 |
 | `hint`                           |           1/9 |    0 |     0 |    0 |        1 |           0/6 |
 | `hr`                             |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
-| `iff`                            |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `iff`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `image`                          |          2/30 |    0 |     0 |    0 |        2 |          3/28 |
-| `implies`                        |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `implies`                        |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `indexOf`                        |          1/13 |    0 |     0 |    0 |        1 |          2/14 |
 | `insert`                         |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
 | `intComma`                       |         11/25 |    1 |     0 |    0 |       10 |          2/11 |
@@ -141,10 +141,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `introduction`                   |          1/19 |    0 |     0 |    0 |        1 |          0/15 |
 | `ion`                            |          0/21 |    0 |     0 |    0 |        0 |           1/9 |
 | `ionicCompound`                  |          0/13 |    0 |     0 |    0 |        0 |           4/9 |
-| `isBetween`                      |          1/23 |    0 |     0 |    1 |        0 |         13/20 |
-| `isBlank`                        |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
-| `isInteger`                      |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
-| `isNumber`                       |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `isBetween`                      |          1/23 |    0 |     0 |    1 |        0 |          1/20 |
+| `isBlank`                        |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
+| `isInteger`                      |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
+| `isNumber`                       |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `label`                          |          3/19 |    0 |     0 |    0 |        3 |          0/13 |
 | `latex`                          |         13/26 |    1 |     0 |    0 |       12 |          1/11 |
 | `lcm`                            |          6/52 |    1 |     0 |    2 |        3 |         10/30 |
@@ -179,14 +179,14 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `mrow`                           |          3/18 |    1 |     0 |    0 |        2 |          3/11 |
 | `nbsp`                           |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `ndash`                          |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
-| `not`                            |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `not`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `note`                           |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `number`                         |          2/24 |    1 |     0 |    0 |        1 |          1/19 |
 | `objectives`                     |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `odeSystem`                      |          1/33 |    0 |     0 |    0 |        1 |          2/20 |
 | `ol`                             |          1/19 |    0 |     0 |    0 |        1 |          0/17 |
 | `option`                         |           1/9 |    0 |     0 |    1 |        0 |           2/8 |
-| `or`                             |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `or`                             |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `orbitalDiagram`                 |           0/8 |    0 |     0 |    0 |        0 |           1/7 |
 | `orbitalDiagramInput`            |          0/14 |    0 |     0 |    0 |        0 |           0/9 |
 | `p`                              |          1/20 |    0 |     0 |    0 |        1 |          0/15 |
@@ -290,9 +290,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `vector`                         |          1/40 |    0 |     0 |    0 |        1 |          4/32 |
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
-| `when`                           |          1/24 |    0 |     0 |    0 |        1 |          4/19 |
+| `when`                           |          1/24 |    0 |     0 |    0 |        1 |          3/19 |
 | `wrapFunctionPeriodic`           |         30/54 |    0 |     2 |    0 |       28 |         20/35 |
 | `wrapNumberPeriodic`             |         21/52 |    1 |     0 |    2 |       18 |         12/30 |
 | `xLabel`                         |          4/19 |    1 |     0 |    0 |        3 |          6/13 |
-| `xor`                            |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
+| `xor`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `yLabel`                         |          4/19 |    1 |     0 |    0 |        3 |          6/13 |

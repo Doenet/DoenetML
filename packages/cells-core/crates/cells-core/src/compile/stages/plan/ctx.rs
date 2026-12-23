@@ -1800,6 +1800,20 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
+    /// The element's compare attributes ([`crate::components::COMPARE_ATTRS`])
+    /// read where its content compares nothing (a `<boolean>` that is a
+    /// literal or a reference): they change nothing there, as in the
+    /// current core.
+    pub(crate) fn compares_nothing(&self) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        for name in crate::components::COMPARE_ATTRS {
+            self.p.rd.dast.attr(node, name);
+        }
+    }
+
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
         let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
