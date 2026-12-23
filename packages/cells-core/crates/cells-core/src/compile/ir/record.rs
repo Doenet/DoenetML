@@ -1611,6 +1611,17 @@ impl Reader<'_> {
                 {
                     v = Source::constant(x);
                 }
+                // One reference naming a list (`x="$l"`): a list is not one
+                // value, so it is the blank, with a warning at the
+                // reference, as in math text (LISTS-1.7, CORE-REQUESTS row
+                // 12).
+                if let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = v
+                    && let Some(m) = self.single_macro(a)
+                    && self.names_a_list(ar, t, p)
+                {
+                    let display = d.macro_display(m);
+                    v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));
+                }
                 AttrValue::Scalar(v)
             }
             AttrKind::Value => {
