@@ -44,6 +44,14 @@ pub struct PointRequest {
     pub values: [f64; 2],
 }
 
+/// Whether point request `p` asks for the point where it is.
+fn at_rest(cells: &[f64], p: &PointRequest) -> bool {
+    p.cells
+        .iter()
+        .zip(p.values)
+        .all(|(c, v)| cells.get(c.index()).is_some_and(|&now| now == v))
+}
+
 /// Tolerance for "this point landed where it was asked to".
 const REALIZED_TOL: f64 = 1e-6;
 
@@ -328,6 +336,17 @@ impl RequestEngine<'_> {
                 &mut realized,
             );
             if inv.conflicting {
+                // A point held where it is is kept only where it can be:
+                // the points moved without it (a vector whose tail reads
+                // its own displacement, #3369).
+                let moved: Vec<PointRequest> = pts
+                    .iter()
+                    .copied()
+                    .filter(|p| !at_rest(self.cells, p))
+                    .collect();
+                if !moved.is_empty() && moved.len() < pts.len() {
+                    return self.push_group(moved, origin, top);
+                }
                 self.inversion.dropped.push(origin);
                 return;
             }
@@ -354,7 +373,9 @@ impl RequestEngine<'_> {
                 && sx.is_finite()
                 && sy.is_finite()
             {
-                for p in &mut pts {
+                // A point asked where it is (the end a drag of the other
+                // holds, #3369) stays: the shift carries the points moved.
+                for p in pts.iter_mut().filter(|p| !at_rest(self.cells, p)) {
                     p.values[0] += sx;
                     p.values[1] += sy;
                 }

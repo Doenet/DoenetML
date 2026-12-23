@@ -1916,37 +1916,6 @@ steps:
               g0.v5: { tail: [3, 7], head: [4, 9] }
               g0.v6: { tail: [8, -7], head: [9, -5] }
               g1.v6: { tail: [8, -7], head: [9, -5] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector not written with both ends keeps the displacement, not the other end"
-        fails:
-            - 'after step 1 (drag): renders g0.v0: head is'
-            - 'after step 1 (drag): renders g0.v3: head is'
-            - 'after step 1 (drag): renders g1.v0: head is'
-            - 'after step 8 (drag): renders g0.v0: head is'
-            - 'after step 8 (drag): renders g0.v3: head is'
-            - 'after step 8 (drag): renders g1.v3: head is'
-            - 'after step 9 (drag): renders g0.v0: head is'
-            - 'after step 9 (drag): renders g0.v3: head is'
-            - 'after step 9 (drag): renders g0.v4: head is'
-            - 'after step 9 (drag): renders g1.v4: head is'
-            - 'after step 10 (drag): renders g0.v0: head is'
-            - 'after step 10 (drag): renders g0.v3: head is'
-            - 'after step 11 (drag): renders g0.v0: head is'
-            - 'after step 11 (drag): renders g0.v3: head is'
-            - 'after step 12 (drag): renders g0.v0: head is'
-            - 'after step 12 (drag): renders g0.v3: head is'
-            - 'after step 12 (drag): renders g0.v5: head is'
-            - 'after step 12 (drag): renders g0.v6: tail is'
-            - 'after step 12 (drag): renders g1.v5: head is'
-            - 'after step 13 (drag): renders g0.v0: head is'
-            - 'after step 13 (drag): renders g0.v3: head is'
-            - 'after step 14 (drag): renders g0.v0: head is'
-            - 'after step 14 (drag): renders g0.v3: head is'
-            - 'after step 14 (drag): renders g0.v5: head is'
-            - 'after step 14 (drag): renders g0.v6: tail is'
-            - 'after step 14 (drag): renders g1.v6: tail is'
 ```
 
 ```yaml case
