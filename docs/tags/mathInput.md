@@ -1571,12 +1571,6 @@ expect:
 name: prefillLatex may be a reference to a math or an <m>
 doenetML: <math name="u" format="latex" hide>A \cup B</math><m name="um" hide>A \cup B</m><mathInput name="a" prefillLatex="$u"/><mathInput name="b" prefillLatex="$um"/><p name="p">$a|$b</p>
 expect: { shows: '[A \cup B] [A \cup B] A \cup B|A \cup B' }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "the box shows the value's LaTeX, not the LaTeX the named element writes: the view reads prefillLatex only as literal text"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1621,12 +1615,6 @@ expect: { showsOf: [{ name: mj, shows: "[y_{_{3}}]" }, { name: p, shows: "y_{3}"
 name: a prefillLatex that is an <m> that can't be read is a blank, and the box shows its LaTeX
 doenetML: <setup><m name="h">\frac{a}{b} \hat{f}(x)</m></setup><mathInput name="mi" prefillLatex="$h"/><p name="p">$mi</p>
 expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, shows: ＿ }] }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "the box shows a blank, not the <m>'s LaTeX: the view reads prefillLatex only as literal text"
-        fails:
-            - "after the load: mi shows"
 ```
 
 ## Bound to a value

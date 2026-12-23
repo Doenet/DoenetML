@@ -536,6 +536,10 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::MathInput,
     ComponentType::TextInput,
     ComponentType::BooleanInput,
+    // A button placed at an anchor in a graph (#4110).
+    ComponentType::UpdateValue,
+    ComponentType::CallAction,
+    ComponentType::TriggerSet,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
     ComponentType::ClampNumber,
@@ -666,7 +670,10 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: &[ComponentType::Number],
         name: "math",
-        spec: OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+        spec: OpSpec::Sym(SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        }),
         args: &["value"],
         echo: None,
         up: None,

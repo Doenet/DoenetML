@@ -851,16 +851,12 @@ expectedFailures:
             - "after the load: hm2 shows"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - "after step 1 (typeMath): ht shows"
-            - "after step 1 (typeMath): renders t: text"
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 2 (typeMath): hm shows"
             - "after step 2 (typeMath): renders m: text"
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - "after step 3 (typeMath): ht2 shows"
-            - "after step 3 (typeMath): renders t2: text"
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 4 (typeMath): hm2 shows"
@@ -2412,8 +2408,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "styleNumber=\"$n\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$uv.styleNumber"'
 ```
 
 ```yaml case
@@ -2461,23 +2455,8 @@ expectedFailures:
         ref: "#2983, #4307, #4227"
         reason: "styleNumber isn't a property and there is no info (#2983); a styleNumber from a reference stays as it was loaded (#4307); no text color is sent for a text (#4227)"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"$n\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders c: style.lineColor"
-            - "after step 1 (typeMath): renders t: textColor"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$t.styleNumber"'
 ```
 
 ```yaml case
@@ -2555,11 +2534,8 @@ expectedFailures:
         ref: "#4227, #2983"
         reason: "no text color is sent for a function drawn as text (#4227); styleNumber isn't a property, and there is no info at styleNumber outside a graph (#2983)"
         fails:
-            - "after the load: renders b: textColor"
             - "after the load: renders gr: textColor"
-            - "after the load: $f.styleNumber is"
-            - "after the load: $g.styleNumber is"
-            - 'after the load: no info at "styleNumber=\"2\""'
+            - "after the load: renders e: textColor"
 ```
 
 ```yaml case
@@ -3659,16 +3635,8 @@ expectedFailures:
         ref: "#4227, #2983"
         reason: "no text color is sent for a <text>, or a <function> or a <point> drawn as text (#4227); no info at a styleNumber outside a graph (#2983)"
         fails:
-            - "after the load: renders t: textColor"
-            - "after the load: renders t: textColorDarkMode"
-            - "after the load: renders f: textColor"
             - "after the load: renders P: textColor"
-            - 'after the load: no info at "styleNumber=\"5\""'
-            - "after step 1 (typeMath): renders t: textColor"
-            - "after step 1 (typeMath): renders t: textColorDarkMode"
-            - "after step 1 (typeMath): renders f: textColor"
             - "after step 1 (typeMath): renders P: textColor"
-            - 'after step 1 (typeMath): no info at "styleNumber=\"5\""'
 ```
 
 ```yaml case
@@ -5030,7 +4998,6 @@ expectedFailures:
         reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
 ```yaml case
@@ -5104,11 +5071,6 @@ expectedFailures:
         reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$x2.tin"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$x2.tin"'
 ```
 
 ```yaml case
@@ -6134,20 +6096,6 @@ steps:
     - { do: typeText, name: tb, value: N, expect: { showsOf: [{ name: p, shows: "N N C D C" }], renders: { A: { label: N }, B: { label: N } } } }
     - { do: typeText, name: th, value: P, expect: { showsOf: [{ name: p, shows: "N N P D P" }], renders: { C: { label: P }, H: { label: P } } } }
     - { do: typeText, name: td, value: Q, expect: { showsOf: [{ name: p, shows: "N N P Q P" }], renders: { D: { label: Q } } } }
-expectedFailures:
-    cells:
-        ref: "#2984, #3398"
-        reason: "an extend's label isn't a property, and a label drawn doesn't follow a change"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
-            - "after step 1 (typeText): renders A: label"
-            - "after step 1 (typeText): renders B: label"
-            - "after step 2 (typeText): p shows"
-            - "after step 2 (typeText): renders C: label"
-            - "after step 2 (typeText): renders H: label"
-            - "after step 3 (typeText): p shows"
-            - "after step 3 (typeText): renders D: label"
 ```
 
 ```yaml case
@@ -6157,12 +6105,6 @@ doenetML: <setup><label name="l">A</label></setup><graph><point name="P"><label 
 expect: { showsOf: [{ name: p, shows: "A A" }], renders: { P: { label: A } } }
 steps:
     - { do: typeText, name: ti, value: B, expect: { showsOf: [{ name: p, shows: "B B" }], renders: { P: { label: B } } } }
-expectedFailures:
-    cells:
-        ref: "#3398"
-        reason: "the label drawn doesn't follow the change"
-        fails:
-            - "after step 1 (typeText): renders P: label"
 ```
 
 ```yaml case
@@ -6171,13 +6113,6 @@ doenetML: <textInput name="n" prefill="A"/><textInput name="ti"><label>T <q>$n</
 expect: { showsOf: [{ name: p, shows: "T “A”" }, { name: q, shows: Own }] }
 steps:
     - { do: typeText, name: n, value: C, expect: { showsOf: [{ name: p, shows: "T “C”" }, { name: q, shows: Own }] } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an extend's label isn't a property"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
 ```
 
 ```yaml case

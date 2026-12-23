@@ -66,7 +66,6 @@
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
-*@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
@@ -141,8 +140,6 @@
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
-*.prefillDenominator               #2866
-*.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.removedFunctionNames             #2866
 *.resetFunctionNames               #2866
@@ -153,7 +150,6 @@
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
-*.valueToRecordOnSubmit            #2866
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
@@ -214,10 +210,6 @@ bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
 bestFitLine.text                   #2866
 bestFitLine.variables              #2866
-callAction@anchor                  #2866
-callAction@draggable               #2866
-callAction@positionFromAnchor      #2866
-callAction.draggable               #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
@@ -574,14 +566,6 @@ sum@assumptions                    #2866
 sum@createIntervals                #2866
 sum@createVectors                  #2866
 tally.numItems                     #2866
-triggerSet@anchor                  #2866
-triggerSet@draggable               #2866
-triggerSet@positionFromAnchor      #2866
-triggerSet.draggable               #2866
-updateValue@anchor                 #2866
-updateValue@draggable              #2866
-updateValue@positionFromAnchor     #2866
-updateValue.draggable              #2866
 variance@assumptions               #2866
 variance@createIntervals           #2866
 variance@createVectors             #2866

@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 76,
-            "computed": 262,
+            "attribute echo": 74,
+            "computed": 261,
             "meta": 9,
             "style": 9
         },
-        "missing_properties": 356,
+        "missing_properties": 353,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 571,
+        "refused_attributes": 569,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -408,9 +408,7 @@
         "choiceInput": {
             "attribute_errors": ["bindValueTo: cells-bad-attribute-value"],
             "attributes": 17,
-            "missing": {
-                "computed": ["valueToRecordOnSubmit"]
-            },
+            "missing": {},
             "properties": 29,
             "refused": []
         },
@@ -1035,11 +1033,7 @@
         "fractionInput": {
             "attributes": 23,
             "missing": {
-                "attribute echo": [
-                    "prefillNumerator",
-                    "prefillDenominator",
-                    "functionSymbols"
-                ],
+                "attribute echo": ["functionSymbols"],
                 "computed": ["immediateValue", "text"]
             },
             "properties": 31,
@@ -1047,8 +1041,7 @@
                 "format",
                 "functionSymbols",
                 "splitSymbols",
-                "parseScientificNotation",
-                "unionFromU"
+                "parseScientificNotation"
             ]
         },
         "function": {
@@ -1420,8 +1413,7 @@
             "refused": [
                 "functionSymbols",
                 "splitSymbols",
-                "parseScientificNotation",
-                "unionFromU"
+                "parseScientificNotation"
             ]
         },
         "max": {

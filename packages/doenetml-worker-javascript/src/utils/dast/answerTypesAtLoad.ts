@@ -148,6 +148,41 @@ export function decideAnswerTypesAtLoad({
     });
     const { namesList } = collections;
 
+    // A `forAnswer` naming a component that isn't an `<answer>`: the input
+    // is for no answer, a warning at the attribute (#3686).
+    for (const component of allComponents(serializedComponents)) {
+        const attribute: any = attributeOf(component, "forAnswer");
+        if (attribute?.type !== "references") {
+            continue;
+        }
+        for (const reference of attribute.references ?? []) {
+            const ref: any =
+                typeof reference === "object" && reference?.extending
+                    ? unwrapSource(reference.extending)
+                    : undefined;
+            if (
+                !ref ||
+                ref.nodeIdx < 0 ||
+                (ref.unresolvedPath ?? []).length > 0
+            ) {
+                continue;
+            }
+            const target = referents.componentsByIdx.get(ref.nodeIdx);
+            if (!target || target.componentType === "answer") {
+                continue;
+            }
+            diagnostics.push({
+                ...codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0270",
+                    args: { componentType: target.componentType },
+                }),
+                position: attribute.position ?? component.position,
+                sourceDoc: component.sourceDoc,
+            });
+        }
+    }
+
     function inherits(componentType: string, base: string) {
         return componentInfoObjects.isInheritedComponentType({
             inheritedComponentType: componentType,
@@ -433,13 +468,6 @@ export function decideAnswerTypesAtLoad({
     function labelTheAnswersInput(answer: SerializedComponent) {
         const found: ReturnType<typeof codedDiagnostic>[] = [];
         const children = answer.children ?? [];
-        const label = children.find(
-            (child): child is SerializedComponent =>
-                typeof child === "object" && isTag(child, "label"),
-        );
-        if (label === undefined) {
-            return found;
-        }
         const inputs = children.filter(
             (child): child is SerializedComponent =>
                 typeof child === "object" && isTag(child, "_input"),
@@ -447,31 +475,46 @@ export function decideAnswerTypesAtLoad({
         if (inputs.length === 0) {
             return found;
         }
-        if (inputs.length === 1) {
-            const input = inputs[0];
-            const ownLabel = (input.children ?? []).some(
-                (child) => typeof child === "object" && isTag(child, "label"),
+        // Its `<shortDescription>` and `<description>` name and describe
+        // its one input the same way, with the same warning (#4249).
+        for (const element of ["label", "shortDescription", "description"]) {
+            const given = children.find(
+                (child): child is SerializedComponent =>
+                    typeof child === "object" && isTag(child, element),
             );
-            if (!ownLabel) {
-                input.doenetAttributes = {
-                    ...input.doenetAttributes,
-                    labelFromAnswer: true,
-                };
-                return found;
+            if (given === undefined) {
+                continue;
             }
+            if (inputs.length === 1) {
+                const input = inputs[0];
+                const own = (input.children ?? []).some(
+                    (child) =>
+                        typeof child === "object" && isTag(child, element),
+                );
+                if (!own) {
+                    if (element === "label") {
+                        input.doenetAttributes = {
+                            ...input.doenetAttributes,
+                            labelFromAnswer: true,
+                        };
+                    }
+                    continue;
+                }
+            }
+            found.push({
+                ...codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0209",
+                    args: {
+                        element,
+                        numInputs: inputs.length,
+                        input: tagOfComponent(inputs[0]) ?? "",
+                    },
+                }),
+                position: given.position ?? answer.position,
+                sourceDoc: given.sourceDoc ?? answer.sourceDoc,
+            });
         }
-        found.push({
-            ...codedDiagnostic({
-                type: "warning",
-                code: "doenet-w0209",
-                args: {
-                    numInputs: inputs.length,
-                    input: tagOfComponent(inputs[0]) ?? "",
-                },
-            }),
-            position: label.position ?? answer.position,
-            sourceDoc: label.sourceDoc ?? answer.sourceDoc,
-        });
         return found;
     }
 

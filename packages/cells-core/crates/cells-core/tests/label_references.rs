@@ -281,3 +281,40 @@ fn a_label_holding_a_text_takes_a_change_in_that_text() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(plain(&doc, "p"), "Bye|Bye");
 }
+
+/// The reader types `s` into text input `name` and enters it.
+fn type_text(doc: &mut Document, name: &str, s: &str) {
+    let c = doc.resolve_path(name).unwrap();
+    let id = doc.typed_text(s);
+    doc.act(c, "updateImmediateValue", &[id]);
+    doc.act(c, "updateValue", &[]);
+}
+
+/// An extend's label is its source's `<label>`, which an input bound to
+/// it changes; one that writes `labelIsName` or a label of its own
+/// changes alone (INHERITANCE-1.9, INTERACTION-1.2, #2984).
+#[test]
+fn an_input_bound_to_an_extends_label_changes_the_sources() {
+    let mut doc = load(
+        r#"<graph><point name="A"><label>A</label></point><point name="B" extend="$A"/><point name="C" extend="$A" labelIsName/><point name="D" extend="$A"><label>D</label></point><point name="H" extend="$C"/></graph>
+           <textInput name="tb">$B.label</textInput><textInput name="th">$H.label</textInput><textInput name="td">$D.label</textInput><p name="p">$A.label $B.label $C.label $D.label $H.label</p>"#,
+    )
+    .unwrap();
+    assert_eq!(plain(&doc, "p"), "A A C D C");
+    type_text(&mut doc, "tb", "N");
+    assert_eq!(plain(&doc, "p"), "N N C D C");
+    type_text(&mut doc, "th", "P");
+    assert_eq!(plain(&doc, "p"), "N N P D P");
+    type_text(&mut doc, "td", "Q");
+    assert_eq!(plain(&doc, "p"), "N N P Q P");
+}
+
+/// An extend of a property has no label of its source's object.
+#[test]
+fn an_extend_of_a_property_has_no_label() {
+    let doc = load(
+        r#"<graph><vector name="v" head="(3,4)"><label>V</label></vector><point extend="$v.head" name="H"/></graph><p name="p">[$H.label]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(plain(&doc, "p"), "[]");
+}

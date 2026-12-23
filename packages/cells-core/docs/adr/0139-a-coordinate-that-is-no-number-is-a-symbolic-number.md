@@ -53,9 +53,25 @@ every document.
    API's `readProperties` (`symbolic_text`) show a symbolic number as the
    math it stands for, rounded by the value's display settings where it
    has them.
-5. **`differs`** tells two symbolic numbers apart by their handles, so a
+5. **Arithmetic on coordinates makes math (phase 2).** Where the
+   current core computes a coordinate from coordinates as math, the
+   program does too, in a cold path beside the numbers: a pair's ends
+   (`VecOp::Pair`: a vector's head, its tail plus its displacement)
+   where an input is a symbolic number are made by the engine,
+   `math_expressions::simplify`d as the current core's `.simplify()`,
+   and stored, a new symbolic number of a new expression, never an
+   input's bits. The engine keeps one handle per distinct expression,
+   so repeated values reuse theirs: a long run of changes over the same
+   values doesn't grow it, and each new value is one expression, never
+   reclaimed (`tests/symbolic_growth.rs`). Arithmetic a `<number>` computes
+   stays NaN, as the current core's `<number>` of a math is.
+   A pair run backward (a drag of a vector) leaves a symbolic coordinate
+   as it is: a symbolic number asked for counts as not asked, and an
+   input left as it is doesn't block the others' writes, so a vector
+   `(1,2,a)` dragged by two coordinates keeps its third (INTERACTION-1.6).
+6. **`differs`** tells two symbolic numbers apart by their handles, so a
    coordinate that changes from `a` to `b` propagates.
-6. **Saved state.** A JSON number cannot hold a NaN's payload, and a
+7. **Saved state.** A JSON number cannot hold a NaN's payload, and a
    handle means nothing after a reload. A symbolic number in a touched
    cell is saved as the math it stands for, under its own kind `"s"`
    (its text, or its tree where text can't say it, as a math is saved),
