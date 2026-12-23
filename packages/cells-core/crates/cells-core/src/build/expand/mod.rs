@@ -1744,18 +1744,27 @@ impl<'c> Builder<'c> {
                     },
                     None => self.value_type(targets[0]),
                 };
+                // A number its type declares a math (a circle's radius, a
+                // list operator's entry) shows as a math of it, as the
+                // current core makes one (CORE-REQUESTS row 117).
+                let as_math = held == ValueType::Number && prop.of.declares_math(prop.sel);
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
-                    None if held == ValueType::Math => Role::MathValue.ty(),
+                    None if held == ValueType::Math || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
                 };
                 let value = component_type.scalar_prop().expect("a value");
                 self.components.component_type[idx.index()] = component_type;
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
-                self.set_source(s, BuiltSource::Alias(targets[0]));
+                let source = if as_math && component_type == Role::MathValue.ty() {
+                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[targets[0]])
+                } else {
+                    BuiltSource::Alias(targets[0])
+                };
+                self.set_source(s, source);
                 // An answer's credit shows the digits the answer asks
                 // (`displayDigitsForCreditAchieved`, #3760).
                 if let Some((answer, digits)) = credit_digits
