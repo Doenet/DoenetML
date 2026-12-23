@@ -2165,8 +2165,8 @@ steps:
     - { do: drag, name: P, to: [3.2, 1], expect: { showsOf: [{ name: p, shows: "false, false, true, false" }], renders: { P: { coords: [3, 0] } } } }
 expectedFailures:
     cells:
-        ref: "#3380"
-        reason: "a repeat in a constrainTo is refused, and the point is an error; a point written in a comparison is refused too"
+        ref: "#3380, #4556"
+        reason: "a repeat in a constrainTo is refused, and the point is an error; a comparison with a point written in it is refused too"
         fails:
             - "after the load: p shows"
             - "after the load: renders P: it is"

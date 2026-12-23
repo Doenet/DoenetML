@@ -46,7 +46,7 @@ REFERENCES-1.3, ATTRIBUTES-1.2.
 
 **Status.** Known violations: #3254 (the JavaScript core leaves a vector out of a `<text>`, with a
 warning), #4449 (the cells core refuses a circle's center or a line's point in a point's
-expression).
+expression), #4556 (the cells core refuses a comparison of a point with another point).
 
 **Cases.**
 
@@ -493,7 +493,6 @@ steps:
           shows: "7.6543 7.6543 7.6543 [7.654321] 7.7|8.65|15.31|7.7"
           references: [{ ref: $n, value: 7.654321 }]
 ```
-
 
 ```yaml case
 name: a number among a sum's items is shown with the sum's digits beside a blank, whatever made the blank
@@ -1387,7 +1386,8 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
 extend="$P.z"/>`), #4448 (the JavaScript core gives an empty text for the value of a text choice no
-longer shown).
+longer shown), #4555 (the cells core gives an empty text for an award's `feedbackText` not written,
+and `NaN` for an image's `aspectRatio`).
 
 **Cases.**
 
@@ -1520,7 +1520,7 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿|false|false|true" }, { name: q, shows: "＿|7" }] }
 expectedFailures:
     cells:
-        ref: "#2993, #3002"
+        ref: "#4555"
         reason: "an award's feedbackText not written is an empty text, not a blank, and an image's aspectRatio not written makes a sum NaN"
         fails:
             - "after the load: p shows"

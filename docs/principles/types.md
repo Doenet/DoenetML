@@ -265,7 +265,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a tag that can't be made from a property is an error at load in a case never shown, and a property has its type through a group and a number
+name: a tag that can't be made from a property is an error at load in a case not shown yet, and a property has its type through a group and a number
 doenetML: |
     <booleanInput name="b"/><setup><number name="n">3</number><point name="P">(1,2)</point><group name="g">$P.x</group></setup><conditionalContent><case condition="$b"><point extend="$n.value"/></case></conditionalContent>
     <p name="p"><math extend="$g"/>|<number extend="$P.x"/></p>
@@ -834,7 +834,7 @@ doenetML: |
     </repeatForSequence>
     <p name="p1">$r[1].n.submittedResponse|$r[1].m.submittedResponse|$r[1].g.a.submittedResponse|$r[1].s.a.submittedResponse|$r[1].s2.a.submittedResponse|$r[1].k.submittedResponse</p>
     <p name="p2">$r[2].n.submittedResponse|$r[2].m.submittedResponse|$r[2].g.a.submittedResponse|$r[2].s.a.submittedResponse|$r[2].s2.a.submittedResponse|$r[2].k.submittedResponse</p>
-    <p name="c">$r[1].n.creditAchieved $r[1].m.creditAchieved $r[1].w.creditAchieved|$r[2].n.creditAchieved $r[2].m.creditAchieved $r[2].w.creditAchieved $r[2].k.creditAchieved</p><p name="n">$r[1].w.numSubmittedResponses $r[2].w.numSubmittedResponses</p><p name="o">$r[1].o.creditAchieved $r[1].o.numSubmittedResponses|$r[2].o.creditAchieved $r[2].o.numSubmittedResponses</p>
+    <p name="c">$r[1].n.creditAchieved $r[1].m.creditAchieved $r[1].w.creditAchieved|$r[2].n.creditAchieved $r[2].m.creditAchieved $r[2].w.creditAchieved $r[2].k.creditAchieved</p><p name="n">$r[1].w.numSubmittedResponses $r[2].w.numSubmittedResponses</p><p name="o">$r[1].o.creditAchieved $r[1].o.numSubmittedResponses|$r[2].o.creditAchieved $r[2].o.numSubmittedResponses</p><p name="u">$r[1].o.submittedResponses|$r[2].o.submittedResponses</p>
 expect: {}
 steps:
     - { do: submit, name: "r[1].n", expect: {} }
@@ -850,7 +850,7 @@ steps:
     - { do: submit, name: "r[2].s.a", expect: {} }
     - { do: submit, name: "r[2].s2.a", expect: {} }
     - { do: submit, name: "r[1].o", expect: {} }
-    - { do: submit, name: "r[2].o", expect: { showsOf: [{ name: o, shows: "1 2|0 2" }] } }
+    - { do: submit, name: "r[2].o", expect: { showsOf: [{ name: o, shows: "1 2|0 2" }, { name: u, shows: "b, b|b, ＿" }] } }
     - { do: submit, name: "r[1].k", expect: {} }
     - do: submit
       name: r[2].k
@@ -945,6 +945,7 @@ expectedFailures:
             - 'after step 13 (submit): unexpected error cells-unknown-prop at "$r[1].o.numSubmittedResponses"'
             - 'after step 13 (submit): unexpected error cells-unknown-prop at "$r[2].o.numSubmittedResponses"'
             - "after step 14 (submit): o shows"
+            - "after step 14 (submit): u shows"
             - 'after step 14 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
             - 'after step 14 (submit): unexpected error cells-unsupported at "<answer name=\"k\"'
             - 'after step 14 (submit): unexpected error cells-unknown-prop at "$r[1].w.numSubmittedResponses"'
@@ -955,7 +956,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an award comparing two entries of a list at a repeat's value records both and credits them when equal, one past the end missing
+name: an award comparing two entries of a list at a repeat's index records both and credits them when equal, one past the end missing
 principle: [ANSWERS-2.1, VALUES-1.3]
 doenetML: |
     <setup><list name="l" type="number">1 2 2</list></setup>
@@ -1006,8 +1007,8 @@ expectedFailures:
         fails:
             - "after step 6 (submit): s shows"
     cells:
-        ref: "#4447, #3688, #4338"
-        reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit"
+        ref: "#4447, #3688, #4338, #4555"
+        reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$t.submittedResponse\"/>"'

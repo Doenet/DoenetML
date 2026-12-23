@@ -1017,7 +1017,7 @@ doenetML: <setup><math name="a" splitSymbols="false" assumptions="xy > 0">xy</ma
 expect: { shows: "\\operatorname{xy} > 0|x y > 0" }
 expectedFailures:
     cells:
-        ref: "#2987"
+        ref: "#4554"
         reason: "a math has no assumptions property"
         fails:
             - "after the load: shows"

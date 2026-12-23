@@ -1308,7 +1308,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy of a tag made from a property keeps the display settings the tag showed, taken, by default, or of a copied list's entry, as they change
+name: a copy of a tag made from a property keeps the display settings the tag showed, taken from the source or its default, as the source changes
 principle: [PROPERTIES-1.1, COPIES-2.1]
 doenetML: |
     <mathInput name="k" prefill="4"/><mathInput name="mi" prefill="1.23456789"/>
@@ -1365,7 +1365,7 @@ steps:
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }, { name: s, shows: none }] } }
 expectedFailures:
     cells:
-        ref: "#2987, #3477"
+        ref: "#4554, #3477"
         reason: "simplify and expand are not properties, and a copy of a math's value as a math is unsupported"
         fails:
             - "after the load: s shows"

@@ -814,31 +814,46 @@ expectedFailures:
 ```
 
 ```yaml case
-name: fixLocation holds where a text or an m is drawn, not what it says, so an entry through a math reading it changes it
+name: fixLocation holds where a text or an m is drawn, not what it says, so an entry through a math reading it changes it, as it does without fixLocation
 principle: INHERITANCE-1.2
 doenetML: |
-    <graph><text name="t" fixLocation>a</text><m name="m" fixLocation>x</m></graph>
+    <graph><text name="t" fixLocation>a</text><m name="m" fixLocation>x</m><text name="t2">a</text><m name="m2">x</m></graph>
     <p><math name="ht">$t</math> <mathInput name="it">$ht</mathInput></p> <p><math name="hm">$m</math> <mathInput name="im">$hm</mathInput></p>
+    <p><math name="ht2">$t2</math> <mathInput name="it2">$ht2</mathInput></p> <p><math name="hm2">$m2</math> <mathInput name="im2">$hm2</mathInput></p>
 expect:
-    showsOf: [{ name: ht, shows: "a" }, { name: hm, shows: "x" }]
+    showsOf: [{ name: ht, shows: "a" }, { name: hm, shows: "x" }, { name: ht2, shows: "a" }, { name: hm2, shows: "x" }]
     renders: { t: { text: a, movable: false } }
 steps:
     - { do: typeMath, name: it, value: b, expect: { showsOf: [{ name: ht, shows: "b" }], renders: { t: { text: b } } } }
     - { do: typeMath, name: im, value: y, expect: { showsOf: [{ name: hm, shows: "y" }], renders: { m: { text: y } } } }
+    - { do: typeMath, name: it2, value: b, expect: { showsOf: [{ name: ht2, shows: "b" }], renders: { t2: { text: b } } } }
+    - { do: typeMath, name: im2, value: y, expect: { showsOf: [{ name: hm2, shows: "y" }], renders: { m2: { text: y } } } }
 expectedFailures:
     cells:
         ref: "#4267, #4452, #4237"
         reason: "an m has no value where a math reads it, an entry back through a math to a text changes nothing, and a text with fixLocation is drawn as movable"
         fails:
             - "after the load: hm shows"
+            - "after the load: hm2 shows"
             - "after the load: renders t: movable"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 1 (typeMath): ht shows"
             - "after step 1 (typeMath): renders t: text"
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 2 (typeMath): hm shows"
             - "after step 2 (typeMath): renders m: text"
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
+            - "after step 3 (typeMath): ht2 shows"
+            - "after step 3 (typeMath): renders t2: text"
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
+            - "after step 4 (typeMath): hm2 shows"
+            - "after step 4 (typeMath): renders m2: text"
+            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
+            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
 ```
 
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it
