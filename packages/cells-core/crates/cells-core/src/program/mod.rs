@@ -188,7 +188,7 @@ impl Program {
 
 /// The cells a `fixed` holds, and the flag cells that hold each.
 #[derive(Debug, Clone, Default)]
-pub struct Holds(std::collections::HashMap<CellIdx, Vec<CellIdx>>);
+pub struct Holds(crate::fx::HashMap<CellIdx, Vec<CellIdx>>);
 
 impl Holds {
     /// Hold `cell` while `flag` is set.

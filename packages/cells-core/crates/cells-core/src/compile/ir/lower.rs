@@ -9,8 +9,8 @@
 //! (a relation, logic, a call to another function) is
 //! [`Expr::Written`], symbolic, which the engine reads from the text.
 
+use crate::fx::HashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use math_expressions as me;
 use me::{MathConst, TextToAst};
@@ -31,7 +31,7 @@ thread_local! {
     /// elements write the same text over other references and numbers
     /// (`$c3 + 3`, `$c4 + 4`), parsed once.
     static PARSED: RefCell<HashMap<String, Result<me::Expr, String>>> =
-        RefCell::new(HashMap::new());
+        RefCell::new(HashMap::default());
 }
 
 thread_local! {

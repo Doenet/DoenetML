@@ -255,7 +255,7 @@ impl SourceReader<'_> {
             }
         }
         found.sort();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         found
             .into_iter()
             .filter(|&(_, id)| seen.insert(id))

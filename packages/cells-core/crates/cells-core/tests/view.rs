@@ -2762,6 +2762,29 @@ fn a_hidden_choice_is_sent_hidden() {
     );
 }
 
+/// A copy of a label that holds markup (`$ti.label`) is drawn as a label
+/// with the label's children, its markup kept (CORE-REQUESTS row 118).
+#[test]
+fn a_copy_of_a_label_keeps_its_markup() {
+    let doc = load(
+        r#"<textInput name="ti"><label>T <delete>A</delete></label></textInput><p name="pCopy">$ti.label</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "pCopy") else {
+        panic!("pCopy is drawn");
+    };
+    let FlatDastContent::Element(copy) = &children[0] else {
+        panic!("pCopy holds an element");
+    };
+    let FlatDastElement::Element { name, children, .. } = &root.elements[&copy.id] else {
+        panic!("the copy is drawn");
+    };
+    assert_eq!(name, "label");
+    assert!(children.iter().any(|k| matches!(k, FlatDastContent::Element(e)
+        if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]

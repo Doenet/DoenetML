@@ -8,7 +8,8 @@
 //! The compile has no math engine; the signature makes one of its own, for
 //! what a math value or a symbolic template hashes as: its text.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::define::Defined;
@@ -87,10 +88,10 @@ impl<'a, 'c> Signer<'a, 'c> {
             rename,
             engine: Engine::new(),
             types,
-            seeded: HashMap::new(),
+            seeded: HashMap::default(),
             hashes: vec![None; n],
-            named: HashMap::new(),
-            picks: HashMap::new(),
+            named: HashMap::default(),
+            picks: HashMap::default(),
         };
         // Seeds read the types the nodes declare, before an operator's
         // output is typed by what it makes.
@@ -228,7 +229,7 @@ impl<'a, 'c> Signer<'a, 'c> {
             .iter()
             .map(|(_, seeds, _)| self.essential_leaves(seeds.iter().map(|s| s.1)))
             .collect();
-        let mut reached: HashMap<GraphNode, u32> = HashMap::new();
+        let mut reached: HashMap<GraphNode, u32> = HashMap::default();
         for leaves in &closures {
             for &l in leaves {
                 *reached.entry(l).or_default() += 1;
@@ -420,7 +421,7 @@ impl<'a, 'c> Signer<'a, 'c> {
     /// The essential cells the closure of `seeds` reads.
     fn essential_leaves(&self, seeds: impl Iterator<Item = GraphNode>) -> BTreeSet<GraphNode> {
         let mut leaves = BTreeSet::new();
-        let mut seen: HashSet<GraphNode> = HashSet::new();
+        let mut seen: HashSet<GraphNode> = HashSet::default();
         let mut stack: Vec<GraphNode> = seeds.collect();
         while let Some(cell) = stack.pop() {
             if !seen.insert(cell) {
@@ -437,7 +438,7 @@ impl<'a, 'c> Signer<'a, 'c> {
     /// The essential cells an operator in the closure of `seeds` reads.
     fn read_by_ops(&self, seeds: impl Iterator<Item = GraphNode>) -> BTreeSet<GraphNode> {
         let mut read = BTreeSet::new();
-        let mut seen: HashSet<GraphNode> = HashSet::new();
+        let mut seen: HashSet<GraphNode> = HashSet::default();
         let mut stack: Vec<GraphNode> = seeds.collect();
         while let Some(cell) = stack.pop() {
             if !seen.insert(cell) {

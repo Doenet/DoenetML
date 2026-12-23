@@ -2,7 +2,7 @@
 //! the columnar component layer that names cells for references and the
 //! renderer.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 

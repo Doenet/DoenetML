@@ -663,7 +663,7 @@ impl ComponentType {
 
     /// The type a tag in the source makes, if any; internal types have none.
     pub fn from_tag(tag: &str) -> Option<Self> {
-        static BY_TAG: std::sync::OnceLock<std::collections::HashMap<&'static str, ComponentType>> =
+        static BY_TAG: std::sync::OnceLock<crate::fx::HashMap<&'static str, ComponentType>> =
             std::sync::OnceLock::new();
         let by_tag = BY_TAG.get_or_init(|| {
             ComponentType::ALL

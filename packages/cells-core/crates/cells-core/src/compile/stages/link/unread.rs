@@ -34,7 +34,7 @@ impl Linking<'_, '_> {
         if unread.is_empty() {
             return found;
         }
-        let mut at: HashMap<NodeId, (TemplateId, ElemId)> = HashMap::new();
+        let mut at: HashMap<NodeId, (TemplateId, ElemId)> = HashMap::default();
         for ti in 0..self.tables.len() {
             for (ei, el) in self
                 .rd
