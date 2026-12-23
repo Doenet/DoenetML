@@ -670,6 +670,16 @@ impl<'a> SourceReader<'a> {
         if el.cloned || !el.children.is_empty() {
             return Ok(None);
         }
+        match self.extended_original(ar, t, e)? {
+            Some(oe) => self.child_named(t, oe, name),
+            None => Ok(None),
+        }
+    }
+
+    /// What element `e` of template `t` extends, where that is in the
+    /// same template and is not `e`.
+    fn extended_original(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Result<Option<ElemId>> {
+        let el = self.elem(t, e);
         let original = match el.extend {
             Some(p) => self
                 .static_target(ar, t, p)
@@ -697,10 +707,37 @@ impl<'a> SourceReader<'a> {
                     .map(|(_, oe)| oe)
             }
         };
-        match original {
-            Some(oe) if oe != e => self.child_named(t, oe, name),
-            _ => Ok(None),
+        Ok(original.filter(|&oe| oe != e))
+    }
+
+    /// The `<label>` child of what element `e` of template `t` extends,
+    /// where `e` writes no label of its own (no `<label>` child, no
+    /// `label`, no `labelIsName`) and the source is in the same template:
+    /// an extend's label is its source's (INHERITANCE-1.9), through an
+    /// extend of an extend.
+    fn extended_label_child(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let d = self.dast;
+        let mut e = e;
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            if el.cloned
+                || el.node == NodeId::NONE
+                || d.attr_peek(el.node, "label").is_some()
+                || d.attr_peek(el.node, "labelIsName").is_some()
+                || self.prop_child(t, e, "label").is_some()
+                // An extend of a prop (`extend="$v.head"`) has no label
+                // of its source's.
+                || el.extend.is_some_and(|p| ar.refs[p.index()].prop.is_some())
+            {
+                return None;
+            }
+            let oe = self.extended_original(ar, t, e).ok()??;
+            if let Some(child) = self.prop_child(t, oe, "label") {
+                return Some(child);
+            }
+            e = oe;
         }
+        None
     }
 
     /// What `name` names of element `e` of template `t` when it names its
@@ -1939,6 +1976,18 @@ impl<'a> SourceReader<'a> {
                         At::Elem(e)
                             if let Some(child) = (!after_iface)
                                 .then(|| self.prop_child(cur_t, e, name))
+                                .flatten() =>
+                        {
+                            steps.push(Step::Elem(child));
+                            at = At::Elem(child);
+                        }
+                        // `$B.label` of an extend that writes no label of
+                        // its own: its source's `<label>` child, which
+                        // keeps its markup and takes a change
+                        // (INHERITANCE-1.9, #2984).
+                        At::Elem(e)
+                            if let Some(child) = (!after_iface && name == "label")
+                                .then(|| self.extended_label_child(ar, cur_t, e))
                                 .flatten() =>
                         {
                             steps.push(Step::Elem(child));
