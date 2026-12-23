@@ -112,6 +112,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("inline", Is(C::Boolean)),
     ("isLatex", Is(C::Boolean)),
     ("labelIsName", Is(C::Boolean)),
+    ("styleNumber", Is(C::Integer)),
     ("layout", Is(C::Text)),
     ("legend", Is(C::Boolean)),
     ("legendPosition", Is(C::Text)),
@@ -752,7 +753,6 @@ impl ComponentType {
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
-                ("styleNumber", Is(Integer)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),
                 ("median", Is(Number)),
@@ -1248,6 +1248,9 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("from", Is(Number)),
+                ("to", Is(Number)),
+                ("step", Is(Number)),
                 ("logMean", Is(Number)),
                 ("logStandardDeviation", Is(Number)),
                 ("logVariance", Is(Number)),

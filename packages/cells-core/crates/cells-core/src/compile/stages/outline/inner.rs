@@ -15,6 +15,25 @@ impl Outlining<'_> {
     /// not write, in the order the walk made the elements. A clone has none
     /// of its own: its props alias its original's.
     pub(super) fn add_inner_inputs(&mut self) {
+        self.add_inner_inputs_of(|_| true);
+    }
+
+    /// Add the grid of each spreadsheet not written as an extend, before
+    /// extends are planned: an extend may name a place of it
+    /// (`<cell extend="$s.cells[$i][2]"/>`, ADR 0133), and a grid reads
+    /// nothing an extend settles. The rest wait for `add_inner_inputs`,
+    /// which adds none twice.
+    pub(super) fn add_sheet_grids(&mut self) {
+        self.add_inner_inputs_of(|el| {
+            el.extend.is_none()
+                && crate::components::containers::spreadsheet::placement::Sheet::of(
+                    el.component_type,
+                )
+                .is_some()
+        });
+    }
+
+    fn add_inner_inputs_of(&mut self, which: impl Fn(&Elem) -> bool) {
         let owners: Vec<(TemplateId, ElemId)> = self
             .work
             .to_plan
@@ -22,7 +41,8 @@ impl Outlining<'_> {
             .copied()
             .filter(|&(t, e)| {
                 let el = &self.outlined(t).elems[e.index()];
-                !el.component_type.inner().is_empty()
+                which(el)
+                    && !el.component_type.inner().is_empty()
                     && !el.cloned
                     && el.node != NodeId::NONE
                     // A linked extend that writes no element of its own is

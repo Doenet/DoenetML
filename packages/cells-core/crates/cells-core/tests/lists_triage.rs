@@ -52,12 +52,13 @@ fn a_collect_gathers_at_most_its_max_number() {
         r#"<group name="g"><number>1</number><number>2</number><number>3</number></group>
            <p name="p1"><collect name="c" componentType="number" from="$g" maxNumber="2"/></p>
            <p name="p2"><collect name="c2" componentType="number" from="$g"/></p>
-           <p name="p3">[$c.maxNumber] [$c2.maxNumber] [$c.count]</p>"#,
+           <p name="p3">[$c.numItems] [$c2.numItems]</p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p1"), "1, 2");
     assert_eq!(text(&doc, "p2"), "1, 2, 3");
-    assert_eq!(text(&doc, "p3"), "[2] [NaN] [2]");
+    // Its `maxNumber` is an attribute, not a property (LISTS-2.3).
+    assert_eq!(text(&doc, "p3"), "[2] [3]");
 }
 
 #[test]

@@ -17,7 +17,6 @@
  * copies").
  */
 import me from "math-expressions";
-import { cesc } from "@doenet/utils";
 
 import { knownFailure, loadPrototype, setRunnerFlag } from "./prototype";
 
