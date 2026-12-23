@@ -397,7 +397,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .map(|&p| {
                 wiring.hidden(Source::computed(
-                    OpSpec::Sym(SymKind::NumberAsMath),
+                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
                     vec![p],
                 ))
             })

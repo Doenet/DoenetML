@@ -184,6 +184,7 @@ component_types! {
     LineSegment => geometry::segment::DEFINITION,
     Polygon => geometry::polygon::DEFINITION,
     PointList => geometry::point_list::DEFINITION,
+    VectorList => geometry::vector_list::DEFINITION,
     NumberList => values::number_list::DEFINITION,
     TextList => values::text_list::DEFINITION,
     BooleanList => values::boolean_list::DEFINITION,
@@ -1003,6 +1004,11 @@ impl ComponentType {
         else {
             return None;
         };
+        // A list of vectors' entries are vectors, each a displacement
+        // (row 70).
+        if self == ComponentType::VectorList {
+            return Some(ComponentType::Vector);
+        }
         (!self.given_coords()?.is_empty()).then(|| shape::entry_row_type(entry))
     }
 
@@ -1872,6 +1878,8 @@ impl ComponentType {
     /// extends, made when built ([`ExtendValue::List`]): a `<pointList>`.
     pub fn holds_list_points(self) -> bool {
         matches!(self.def().extend_value, Some(ExtendValue::List))
+            // A list of vectors' entries, by their displacements (row 70).
+            || self == ComponentType::VectorList
     }
 
     /// What the type is to scoring, if anything ([`Scored`]).

@@ -465,14 +465,10 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.attr", "aria-label", "Move Battle of Gettysburg");
     });
 
-    knownFailure(
-        "#3349",
-        "ids inside the items count up in the order written (m:2:1), so the markup gives away which items were written together (CORE-REQUESTS row 104)",
-        "the markup does not give away which items were written together",
-        () => {
-            // Shuffled, unnamed items with markup inside, so every element has
-            // an id.
-            const doenetML = `
+    it("the markup does not give away which items were written together", () => {
+        // Shuffled, unnamed items with markup inside, so every element has
+        // an id.
+        const doenetML = `
 <matching name="m">
     <label>Match</label>
     <match><premise><p>one <m>x</m></p></premise><response><p>uno</p></response></match>
@@ -481,66 +477,65 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
     <match><premise><p>four</p></premise><response><p>cuatro</p></response></match>
 </matching>
 `;
-            for (const requestedVariantIndex of [1, 2, 3]) {
-                cy.window().then((win) => {
-                    win.postMessage(
-                        { usePrototype: true, doenetML, requestedVariantIndex },
-                        "*",
-                    );
-                });
-                cy.get(`${root} [data-test="matching-premise"]`).should(
-                    "have.length",
-                    4,
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            cy.window().then((win) => {
+                win.postMessage(
+                    { usePrototype: true, doenetML, requestedVariantIndex },
+                    "*",
                 );
-                cy.get(root).should(($m) => {
-                    const el = $m[0];
-                    // items are numbered by where they are shown
-                    const slots = (selector, attribute) =>
-                        [...el.querySelectorAll(selector)].map((li) =>
-                            li.getAttribute(attribute),
-                        );
-                    expect(
-                        slots(
-                            '[data-test="matching-premise"]',
-                            "data-premise-slot",
-                        ),
-                    ).eqls(["1", "2", "3", "4"]);
-                    expect(
-                        slots(
-                            '[data-test="matching-response"]',
-                            "data-response-slot",
-                        ),
-                    ).eqls(["1", "2", "3", "4"]);
-                    expect(
-                        el.querySelectorAll(
-                            "[data-premise-index], [data-response-index], [data-chip-premise]",
-                        ).length,
-                    ).eq(0);
-                    // every select lists the responses as shown, A to D
-                    for (const select of el.querySelectorAll("select")) {
-                        expect([...select.options].map((o) => o.value)).eqls([
-                            "",
-                            "1",
-                            "2",
-                            "3",
-                            "4",
-                        ]);
-                    }
-                    // ids inside the items are random, not counting up in
-                    // document order
-                    const ids = [
-                        ...el.querySelectorAll(".matching-card-content [id]"),
-                    ].map((e) => e.id);
-                    expect(ids.length).to.be.greaterThan(8);
-                    for (const id of ids) {
-                        expect(id).not.to.match(/_id_\d+$/);
-                        expect(id).to.match(/_oid_[0-9a-f]{12}$/);
-                    }
-                });
-                cy.reload();
-            }
-        },
-    );
+            });
+            cy.get(`${root} [data-test="matching-premise"]`).should(
+                "have.length",
+                4,
+            );
+            cy.get(root).should(($m) => {
+                const el = $m[0];
+                // items are numbered by where they are shown
+                const slots = (selector, attribute) =>
+                    [...el.querySelectorAll(selector)].map((li) =>
+                        li.getAttribute(attribute),
+                    );
+                expect(
+                    slots(
+                        '[data-test="matching-premise"]',
+                        "data-premise-slot",
+                    ),
+                ).eqls(["1", "2", "3", "4"]);
+                expect(
+                    slots(
+                        '[data-test="matching-response"]',
+                        "data-response-slot",
+                    ),
+                ).eqls(["1", "2", "3", "4"]);
+                expect(
+                    el.querySelectorAll(
+                        "[data-premise-index], [data-response-index], [data-chip-premise]",
+                    ).length,
+                ).eq(0);
+                // every select lists the responses as shown, A to D
+                for (const select of el.querySelectorAll("select")) {
+                    expect([...select.options].map((o) => o.value)).eqls([
+                        "",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                    ]);
+                }
+                // ids inside the items are random, not counting up in
+                // document order
+                const ids = [
+                    ...el.querySelectorAll(".matching-card-content [id]"),
+                ].map((e) => e.id);
+                expect(ids.length).to.be.greaterThan(8);
+                for (const id of ids) {
+                    expect(id).not.to.match(/_id_\d+$/);
+                    expect(id).to.match(/_oid_[0-9a-f]{12}$/);
+                }
+            });
+            cy.reload();
+        }
+    });
 
     it("a match with no text is named by its letter; the placed list names its match", () => {
         post(`

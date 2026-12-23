@@ -412,7 +412,6 @@ booleanInput@anchor                #2866
 booleanInput@draggable             #2866
 booleanInput@positionFromAnchor    #2866
 booleanInput.draggable             #2866
-booleanInput.text                  #2866
 c.text                             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
@@ -1036,7 +1035,6 @@ matrix.draggable                   #2866
 matrix.latex                       #2866
 matrix.numDimensions               #2866
 matrix.padZeros                    #2866
-matrix.rows                        #2866
 matrix.text                        #2866
 matrix.unordered                   #2866
 matrix.x                           #2866
@@ -1581,7 +1579,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-textInput.text                     #2866
 triangle.avoidScientificNotation   #2866
 triangle.displayDecimals           #2866
 triangle.displayDigits             #2866

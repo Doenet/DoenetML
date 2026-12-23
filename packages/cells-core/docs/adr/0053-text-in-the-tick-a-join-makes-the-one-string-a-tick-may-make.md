@@ -118,6 +118,9 @@ concatenation in view.
    **reordered** (`testing::round_trip::Class::Reordered`: the value asked
    shows at an entry of a list with a `componentOrder` that is not drawn),
    not unstable. Dropping it (the decision of 2026-11-23) is withdrawn.
+   A `<number>` among maths (a list of maths beside it) is its number as
+   math, `SymKind::NumberAsMath`, whose inverse writes the number the
+   expression written evaluates to, and drops one that evaluates to none.
    A multi-select `<choiceInput>`'s order is not a `<sort>`'s: its
    `selectedIndices` are a `VecOp::Sort` of the choices' ranks, which
    has no inverse, so a request on them still writes nothing. The order is public as a **second named sequence** over the

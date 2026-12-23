@@ -330,8 +330,13 @@ pub mod choice {
         );
         let mut rank = Wire::constant(0.0);
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
-            (Some(Some(_)), Some(_)) if multiple => {
-                rank = Wire::param(param::SELECTED_RANK, 0.0);
+            (Some(Some(_)), Some(k)) if multiple => {
+                // A `preSelect` choice starts chosen (choiceInput.preselect,
+                // #3693), ranked by its place among those written so.
+                let start = ctx
+                    .parent_record()
+                    .map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
+                rank = Wire::param(param::SELECTED_RANK, start);
                 Wire::from(Source::op(
                     OpSpec::Lt,
                     vec![Arg::Const(0.0), Arg::Own(Props::PORTS.selectedRank)],

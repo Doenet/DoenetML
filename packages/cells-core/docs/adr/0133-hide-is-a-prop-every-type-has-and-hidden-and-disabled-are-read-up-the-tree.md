@@ -35,6 +35,9 @@ bytes per port and element at the load's peak); `refs-10000` is within
    not given. So every tag takes `hide`, reads it back, and the view
    leaves out what it hides with what is inside (`hidden_by_hide`), with
    no code of the tag's. A case a reactive choice makes has it, not given.
+   A type only its owner reads (a point's constraint) takes `hide` as it
+   takes `fixed` and `fixLocation` (ADR 0087): accepted, holding nothing,
+   as nothing draws it.
 2. **`isResponse` is an echo of every type** (ADR 0124, ADR 0127): what
    the element writes, else its extend's referent's, else `false`, made
    where a reference reads it, with no port. A derived row with no type
@@ -94,6 +97,13 @@ bytes per port and element at the load's peak); `refs-10000` is within
   (LISTS-1.5).
 
 ## Left
+
+- `hide` on a `<case>` or `<else>`, which is no element of its own: it
+  should hide the branch's content, as a container's `hide` does; it is
+  refused (schema-gaps lists `case.hide`).
+- `hide` on a curve's `<bezierControls>` and `<controlVectors>`, which
+  hides those controls (`hiddenControls`): refused until the curve reads
+  it, not accepted and dropped.
 
 - `hidden` of an element a chosen reference reaches (`$r[$n].x.hidden`)
   reads its own `hide` only; its ancestors are the iteration's, which the

@@ -525,13 +525,10 @@ expectedFailures:
             - 'after the load (variant 3): no warning at "preSelect"'
     cells:
         ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute, and so is preSelect (#3693); choiceTexts is not a property"
+        reason: "which preSelect is ignored follows the order drawn at the load, and diagnostics are the compile stage's: no warning"
         fails:
-            - "after the load (variant 1): shows"
             - 'after the load (variant 1): no warning at "preSelect"'
-            - "after the load (variant 2): shows"
             - 'after the load (variant 2): no warning at "preSelect"'
-            - "after the load (variant 3): shows"
             - 'after the load (variant 3): no warning at "preSelect"'
 ```
 
@@ -581,11 +578,9 @@ expectedFailures:
             - 'no info at "preselectChoice=\"$n\"'
     cells:
         ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute: an error box, and no info"
+        reason: "diagnostics are the compile stage's, and what a value that can change names is known only at the load: no info"
         fails:
-            - "after the load: shows"
             - 'no info at "preselectChoice=\"$n\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"e\" preselectChoice=\"$n\"><choice>cat</choice><choice>dog</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -633,11 +628,6 @@ expectedFailures:
     js:
         ref: "#3725"
         reason: "only the first preSelect choice starts chosen"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3693"
-        reason: "preSelect is an unsupported attribute: nothing starts chosen"
         fails:
             - "after the load: shows"
 ```
@@ -881,13 +871,6 @@ expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at the binding: choosing snaps back silently"
-        fails:
-            - 'after the load: no warning at "bindValueTo=\"$t\""'
-            - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
-            - 'after step 2 (choose): no warning at "bindValueTo=\"$t\""'
-    cells:
-        ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing, and takes the choice"
         fails:
             - 'after the load: no warning at "bindValueTo=\"$t\""'
             - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
