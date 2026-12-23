@@ -2335,13 +2335,6 @@ steps:
               - { name: n, shows: "3|7|4|NaN" }
               - { name: g, shows: "3|2|4" }
               - { name: t, shows: "hi|3|none|3|x 3 y" }
-expectedFailures:
-    cells:
-        ref: "#4491"
-        reason: "valueOnBlank isn't used by a math or an integer of a response"
-        fails:
-            - "after the load: g shows"
-            - "after step 2 (typeMath): g shows"
 ```
 
 ```yaml case
