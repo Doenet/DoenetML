@@ -90,6 +90,10 @@ component! {
     // Its style overrides (ADR 0084), over its style's.
     presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [tailX, tailY, headX, headY], shape: Segment }
+    // One end dragged alone holds the other where it is, as the current
+    // core's `moveVector` does, so the displacement follows (#3369); a
+    // write through a reference to one end keeps the displacement.
+    drag { anchors { tail: [head], head: [tail] } }
     attributes {
         tail: Point,
         head: Point,

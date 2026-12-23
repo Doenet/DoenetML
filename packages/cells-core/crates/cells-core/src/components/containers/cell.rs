@@ -49,6 +49,7 @@ component! {
 
 /// Its props from its content, or from `prefill` when it holds none.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    crate::components::containers::spreadsheet::check_places(ctx, &["rowNum", "colNum"]);
     let mut wiring = ElemWiring::of(ctx.component_type());
     let content = ctx.content_nodes();
     // Text a reader may type over (spreadsheet.reader-edits): a literal

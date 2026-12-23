@@ -87,10 +87,9 @@ expect: { shows: "(1, 2, 3)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a <repeat> inside a math is cells-unsupported: an error box"
+        reason: "a <repeat> in a math is the list of its items: in brackets, not yet a tuple"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>(<repeat for=\"1 2 3\"'
 ```
 
 ```yaml case
@@ -99,11 +98,11 @@ doenetML: <list type="number"><repeat for="1 2" valueName="v"><number>$v</number
 expect: { shows: "1, 2, 5" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <repeat> in a typed <list> is cells-no-default-prop: an error box"
+        ref: "#4176"
+        reason: "a <repeat> beside other items of a typed <list> is refused: its count is known only when built"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"number\"><repeat for=\"1'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"number\"><repeat for=\"1'
 ```
 
 ```yaml case
