@@ -2,9 +2,6 @@
     "reference/line.mdx#7b474498e0": {
         "ref": "#2999",
         "reason": "variables is an unknown property",
-        "fails": [
-            "after the load: $line1.variables is",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.variables\""
-        ]
+        "fails": ["after the load: $line1.variables is"]
     }
 }

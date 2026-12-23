@@ -30,6 +30,11 @@ component! {
         // `$t.text` is its value, as a `<text>`'s.
         text: value,
     }
+    attributes {
+        // Whether its text is LaTeX, as its `math` reads it, as a
+        // `<text>`'s.
+        isLatex: Bool(false),
+    }
     children: Value,
     planner: Plan(plan),
 }
@@ -46,8 +51,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(held) => Wire::computed(OpSpec::Sym(SymKind::MathOperator), vec![held]),
         None => Wire::absent(),
     };
-    let (math, number) =
-        crate::components::values::text::math_of_text(ctx, &mut wiring, Props::PORTS.value);
+    let (math, number) = crate::components::values::text::math_of_text(
+        ctx,
+        &mut wiring,
+        Props::PORTS.value,
+        attrs.isLatex,
+    );
     wiring.set_planned(Planned {
         value,
         math,

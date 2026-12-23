@@ -88,15 +88,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// A text operator's `math` and `number`, from its value at `value` (a
-/// `<pluralize>`'s, an `<extractMathOperator>`'s), as a `<text>`'s: its
-/// text read as math, and that math's number, NaN where it has none.
-/// Each made only where read (ADR 0127).
+/// `<pluralize>`'s, an `<extractMathOperator>`'s, a `<latex>`'s), as a
+/// `<text>`'s: its text read as math, as LaTeX when `is_latex`, and that
+/// math's number, NaN where it has none. Each made only where read (ADR
+/// 0127).
 pub(crate) fn math_of_text(
     ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     value: Port,
+    is_latex: bool,
 ) -> (Wire, Wire) {
-    let as_math = || Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![value]);
+    let read = if is_latex {
+        SymKind::LatexAsMath
+    } else {
+        SymKind::TextAsMath
+    };
+    let as_math = || Source::computed(OpSpec::Sym(read), vec![value]);
     let math = match ctx.reads_prop("math") {
         true => as_math().into(),
         false => Wire::absent(),
@@ -279,11 +286,41 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         let commas = !ctx.referent_without_commas(p);
         return super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas);
     }
+    if let Some(refused) = unjoined_list(ctx, p) {
+        return refused;
+    }
     match ctx.entry_kind(&ListEntry::Ref(p)) {
         Some(kind) => shown(ctx, wiring, p, kind),
         None => valueless(ctx, p),
     }
     .unwrap_or_else(|| Source::reference(p))
+}
+
+/// A reference to a list of several cells a text can't be formed from
+/// here, a list of objects (`$rect.vertices`) or of a point's coordinates
+/// (`$p.xs`), which have no entries to join: the blank, with a warning
+/// where it would read all of them as one value and
+/// fail to load (`cells-arity-mismatch`).
+fn unjoined_list(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    let objects = ctx
+        .ref_of_elem(p)
+        .and_then(|e| ctx.reference_type(e).ok().flatten())
+        .zip(ctx.ref_prop_name(p))
+        .and_then(|(ty, name)| ty.prop_type(&name))
+        .is_some_and(|t| {
+            matches!(
+                t,
+                crate::components::PropType::ListOf(ComponentType::Point | ComponentType::Vector)
+            )
+        });
+    if !objects && !ctx.ref_list_parts(p) {
+        return None;
+    }
+    ctx.warn(
+        "cells-unsupported",
+        "the text of a list of points or of coordinates is not known here: it is blank",
+    );
+    Some(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))))
 }
 
 /// The text of the entries of the capped list `p` names, `entries`, those

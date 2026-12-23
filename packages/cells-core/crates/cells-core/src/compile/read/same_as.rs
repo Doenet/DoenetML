@@ -252,7 +252,19 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
             inputs_in(rd, t, &el.children, &mut types);
             // And the inputs outside it that name it (`forAnswer`, ADR
             // 0094).
+            // A choice input among them types it no more than one written
+            // in it does: its response is the text of the choice chosen,
+            // read only by a `<when>` (#3879).
             for &(_, p) in rd.for_answer(t, e) {
+                let choice = rd.static_target(ar, t, p).is_some_and(|(at, x)| {
+                    matches!(
+                        rd.outlined(at).elems[x.index()].component_type.response(),
+                        Some(crate::components::ResponseKind::Index(_))
+                    )
+                });
+                if choice {
+                    continue;
+                }
                 if let Typed::Is(PropType::Is(x)) = rd.ref_type(ar, t, p) {
                     types.push(input_value(x).unwrap_or(x));
                 }

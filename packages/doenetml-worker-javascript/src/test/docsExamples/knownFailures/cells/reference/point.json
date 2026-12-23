@@ -1,6 +1,0 @@
-{
-    "reference/point.mdx#4136b31943": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'p' has no prop 'latex'"
-    }
-}

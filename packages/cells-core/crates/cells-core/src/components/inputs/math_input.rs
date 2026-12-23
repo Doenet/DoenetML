@@ -84,12 +84,12 @@ component! {
         avoidScientificNotation: display,
         displayBlanks: display,
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
@@ -477,7 +477,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 vec![*arg],
             )
             .into(),
-            Source::Flow(Flow::Alias(_)) => match ctx.operand_expr(&value) {
+            Source::Flow(Flow::Alias(arg)) => match ctx.operand_expr(&value) {
+                // A `<math simplify>` lowered to numbers (ADR 0005), whose
+                // expression is its number: that number as math, which an
+                // entry writes as its number, an exact one kept beside it
+                // (ADR 0141, INTERACTION-1.3). One not simplified shows its
+                // formula and writes through its leaves (row 77).
+                Some(id)
+                    if ctx.expr_is_numeric(id)
+                        && matches!(*arg, Arg::Ref(p, _)
+                            if ctx.reference_type(p).ok().flatten() == Some(ComponentType::Math)
+                                && ctx.ref_written_text(p, "simplify").is_some_and(|t| !t.eq_ignore_ascii_case("false") && !t.eq_ignore_ascii_case("none"))
+                                // One number, not a tuple of them or a math of
+                                // symbols.
+                                && ctx.ref_content_one_number(p)) =>
+                {
+                    Source::op(
+                        OpSpec::Sym(SymKind::NumberAsMath {
+                            writes: true,
+                            symbolic: false,
+                        }),
+                        vec![*arg],
+                    )
+                    .into()
+                }
                 Some(id) => Source::Flow(Flow::MathHandle(id, Post::None)).into(),
                 None => Wire::absent(),
             },
@@ -874,6 +897,7 @@ fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, bla
         OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
         }),
         vec![
             at.expr,

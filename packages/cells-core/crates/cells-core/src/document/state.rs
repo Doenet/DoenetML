@@ -123,6 +123,15 @@ impl Document {
                         .saved_form(crate::sym::Handle::new(h), &mut scratch),
                 ),
                 _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
+                // A number with the exact number a reader typed beside it
+                // (ADR 0141): both.
+                ValueType::Number if let Some(&h) = self.exact.get(&cell) => (
+                    "x",
+                    json!({
+                        "n": v,
+                        "m": self.math.engine.saved_form(crate::sym::Handle::new(h), &mut scratch),
+                    }),
+                ),
                 // A string id in a number cell, as its text.
                 _ if as_text => ("t", json!(self.text_value(cell))),
                 ValueType::Number => ("n", json!(v)),
@@ -207,6 +216,8 @@ impl Document {
         let keys = self.loaded.keys.clone();
         let by_text = keys.by_text();
         let mut bases = Vec::new();
+        // Exact numbers restored beside their numbers (ADR 0141).
+        let mut exact: Vec<(CellIdx, u32)> = Vec::new();
         for e in entries {
             let bad = || Error::Unsupported(format!("malformed saved state entry {e}"));
             let path = e.get(0).and_then(Value::as_array).ok_or_else(bad)?;
@@ -215,7 +226,7 @@ impl Document {
             let kind = e.get(3).and_then(Value::as_str).ok_or_else(bad)?;
             let raw = e.get(4).ok_or_else(bad)?;
             let ty = match kind {
-                "n" | "e" | "s" => ValueType::Number,
+                "n" | "e" | "s" | "x" => ValueType::Number,
                 "t" => ValueType::Text,
                 "m" => ValueType::Math,
                 _ => return Err(bad()),
@@ -281,6 +292,25 @@ impl Document {
                 }
                 _ if raw.is_null() => f64::NAN,
                 // A symbolic number, from the math it stands for.
+                // A number with its exact form beside it (ADR 0141).
+                _ if kind == "x" => {
+                    let m = raw.get("m").ok_or_else(bad)?;
+                    let h = match m.get("tree") {
+                        Some(tree) => self
+                            .math
+                            .engine
+                            .from_saved_tree(tree)
+                            .map_err(Error::Unsupported)?
+                            .to_value(),
+                        None => self
+                            .parse_saved_math(m.as_str().ok_or_else(bad)?)
+                            .map_err(Error::Unsupported)?,
+                    };
+                    if let Some(cell) = live {
+                        exact.push((cell, crate::sym::Handle::from_value(h).get()));
+                    }
+                    raw.get("n").and_then(Value::as_f64).unwrap_or(f64::NAN)
+                }
                 _ if kind == "s" => {
                     let h = match raw.get("tree") {
                         Some(tree) => self
@@ -345,7 +375,11 @@ impl Document {
                 }
             }
         }
+        for (cell, h) in exact {
+            self.built.exact.insert(cell, h);
+        }
         self.recompute();
+        let _ = self.carry_exact();
         if !self.structure_settled() {
             self.rebuild()?;
         }

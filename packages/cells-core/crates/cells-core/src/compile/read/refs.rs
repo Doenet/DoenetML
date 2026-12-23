@@ -363,7 +363,12 @@ impl<'a> SourceReader<'a> {
                     };
                     ty = Some(component_type);
                 }
-                Step::Item(Collection::ListPoints, _) => ty = Some(Role::ListPoint.ty()),
+                Step::Item(Collection::ListPoints, _) => {
+                    ty = Some(match cur {
+                        Some(c) => list_row_type(self.outlined(t).elems[c.index()].component_type),
+                        None => Role::ListPoint.ty(),
+                    })
+                }
                 Step::Item(Collection::Items, _) => {
                     ty = cur.and_then(|c| self.item_type(t, c));
                 }
@@ -1206,6 +1211,50 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What an entry of a `<sort>` or `<shuffle>` of bare literals with no
+    /// written `type` reads (`$s[2].text` of `<sort>3 1 2</sort>`, #4378):
+    /// a math, as such an operator reads its text, a number where every
+    /// piece is one, which a property after it reads alike. None for any
+    /// other reference: an operand from a reference or an element is
+    /// typed where it is planned.
+    fn literal_entry_kind(&self, ar: &Arenas, t: TemplateId, r: RefId) -> Option<ValueKind> {
+        let plan = &ar.refs[r.index()];
+        if plan.entries.len() != 1
+            || !matches!(
+                plan.prop,
+                Some(RefProp {
+                    sel: PropSel::At(PropAt::List),
+                    ..
+                })
+            )
+        {
+            return None;
+        }
+        let Some(&Step::Elem(e)) = plan.steps.last() else {
+            return None;
+        };
+        let el = &self.outlined(self.template_up(t, plan.hops)).elems[e.index()];
+        let bare = el.component_type.reads_literals_as_math()
+            && self.written_text_only(el)
+            && self.dast.attr_peek(el.node, "type").is_none()
+            && !self.dast.children(el.node).is_empty();
+        bare.then_some(ValueKind::Math)
+    }
+
+    /// Whether element row `el` is written in the source with nothing but
+    /// text as its content (or none, a `<sequence>`): no element, no
+    /// reference, and no copy or extend of another.
+    fn written_text_only(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        el.extend.is_none()
+            && !el.cloned
+            && el.node != NodeId::NONE
+            && el.source == NodeId::NONE
+            && d.children(el.node)
+                .iter()
+                .all(|&c| matches!(d.kind(c), NodeKind::Text))
+    }
+
     /// A path too deep that ends on `hide` or `hidden` after an entry of a
     /// list of values (`$s[1].hide`, `$ml[1].hidden`, #4378) the list
     /// made from its own text: such an entry has no `hide` attribute, so
@@ -1257,11 +1306,7 @@ impl<'a> SourceReader<'a> {
         // `<mathList>1 2</mathList>`, `<sort>2 1</sort>`): an entry from
         // a component or a reference keeps that one's hide, which this
         // doesn't read.
-        let el = &self.outlined(rt).elems[e.index()];
-        if el.extend.is_some()
-            || el.cloned
-            || !el.children.iter().all(|c| matches!(c, Child::Text(_)))
-        {
+        if !self.written_text_only(&self.outlined(rt).elems[e.index()]) {
             return None;
         }
         let list = self.elem(rt, e).component_type;
@@ -1320,7 +1365,9 @@ impl<'a> SourceReader<'a> {
             if bare && k != names.len() - 1 {
                 return None;
             }
-            let kind = self.ref_value_kind(ar, t, r)?;
+            let kind = self
+                .ref_value_kind(ar, t, r)
+                .or_else(|| self.literal_entry_kind(ar, t, r))?;
             if bare {
                 // A point named directly: its default prop, its coordinates.
                 if kind != ValueKind::Point {
@@ -2147,19 +2194,33 @@ impl<'a> SourceReader<'a> {
                             }
                             let component_type =
                                 self.outlined(cur_t).elems[e.index()].component_type;
+                            // `$vl[k].displacement`: an entry of a list of
+                            // vectors is its displacement, so the name reads,
+                            // and writes, the entry itself (#4378).
+                            if component_type.entry_itself() == Some(name)
+                                && matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::ListPoints, _))
+                                )
+                                && d.part_indices(part).next().is_none()
+                            {
+                                continue;
+                            }
                             let component_type = match self.outlined(cur_t).elems[e.index()].body {
                                 // After `$c[k]` the component is a collected copy.
                                 Body::Collect {
                                     component_type: ck, ..
                                 } if steps.len() > 1 => ck,
                                 // After `$pl[k]` the component is the list's row
-                                // for that entry (ADR 0041, decision 4).
+                                // for that entry (ADR 0041, decision 4): a
+                                // vector list's a vector (`$vl[k].displacement`,
+                                // #4378).
                                 _ if matches!(
                                     steps.last(),
                                     Some(Step::Item(Collection::ListPoints, _))
                                 ) =>
                                 {
-                                    Role::ListPoint.ty()
+                                    list_row_type(component_type)
                                 }
                                 // After `$l[$k]` of a list of components, one
                                 // of its items, all of one type.
@@ -5307,4 +5368,14 @@ fn table_points(rp: RefProp, width: usize) -> Option<usize> {
         return None;
     };
     (!list && width == 2 && len as usize == 2 * points.len()).then_some(points.len())
+}
+
+/// The type of the row a list of points holds for an entry
+/// (`Step::Item(Collection::ListPoints, _)`, ADR 0041, decision 4): a
+/// vector for a list of vectors, as the build makes it, else a point.
+pub(in crate::compile) fn list_row_type(
+    list: crate::components::ComponentType,
+) -> crate::components::ComponentType {
+    list.points_row_type()
+        .unwrap_or_else(|| Role::ListPoint.ty())
 }

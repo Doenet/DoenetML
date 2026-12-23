@@ -3276,12 +3276,6 @@ expect: {}
 steps:
     - { do: typeMath, name: a, value: "1, 2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a chooser of several in an answer adds a plain input"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -3348,12 +3342,6 @@ expect:
     diagnostics:
         - { level: error, marks: $h }
         - { level: error, marks: $g }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "groups that reference each other in a cycle aren't reported as a cycle"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3383,8 +3371,8 @@ steps:
     - { do: typeMath, name: b, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a"><award><math>1,2</math></award></answer>' }, { level: info, marks: '<answer name="b"><award>$m</award></answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a math with a comma in an award isn't e0098"
+        ref: "#4727"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 boxes the error in an answer's award after the answer and the setup's error at the setup"
         fails:
             - "after the load: shows"
             - "after step 4 (submit): shows"

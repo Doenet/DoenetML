@@ -74,3 +74,28 @@ fn a_value_written_as_the_whole_content_gives_its_display_settings() {
         );
     }
 }
+
+/// A math read where a number is, an `<integer>`'s content or a repeat's
+/// `length`, is the number it evaluates to, never its handle read as a
+/// number: a math input's `immediateValue` and an answer's
+/// `submittedResponse` that are no number are NaN (CORE-REQUESTS row 184).
+#[test]
+fn a_math_read_where_a_number_is_is_its_number_not_its_handle() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="ai"/>1</answer>
+        <p name="g"><integer>$a.submittedResponse</integer>|<integer>$ai.immediateValue</integer></p>
+        <p name="r">[<repeatForSequence length="$ai.immediateValue">x</repeatForSequence>]</p>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    for typed in ["2x^2/3", "b", "c"] {
+        common::type_into(&mut doc, "ai", typed);
+        doc.submit(a);
+        assert_eq!(text(&doc, "g"), "NaN|NaN", "{typed}");
+        assert_eq!(text(&doc, "r"), "[]", "{typed}");
+    }
+    common::type_into(&mut doc, "ai", "2.6");
+    doc.submit(a);
+    assert_eq!(text(&doc, "g"), "3|3");
+    assert_eq!(text(&doc, "r"), "[xx]");
+}
