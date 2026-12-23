@@ -105,16 +105,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 3 0", diagnostics: [{ level: warning, marks: isresPoNse }] } }
     - { do: drag, name: P, to: [8, 9], expect: { diagnostics: [{ level: warning, marks: isresPoNse }] } }
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 8 1", diagnostics: [{ level: warning, marks: isresPoNse }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse is refused, so every reference is a response"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$P.x\" isresPoNse />"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -1015,7 +1005,6 @@ expectedFailures:
         reason: "a label with the point in an <m> is empty, and a label written from coords shows (2, 3) as text, not as math"
         fails:
             - "after the load: renders viaM: label"
-            - "after the load: renders ref: label"
 ```
 
 ```yaml case
@@ -1126,7 +1115,7 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-choice-domain at "<select numToSelect=\"$s.sectionNumber\">'
+            - "after the load: unexpected error cells-value-does-not-fit at \"<select numToSelect=\\\"$s.sectionNumber\\\"><option><section/"
 ```
 
 ```yaml case
@@ -1184,7 +1173,8 @@ expectedFailures:
         reason: "a reference to a group is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
+            - "after the load: showsOf p: it does not resolve (notFound)"
+            - "after the load: unexpected error doenet-e0005 at \"<section name=\\\"s\\\"><p name=\\\"p\\\">hi</p></section>\""
 ```
 
 ```yaml case
@@ -1224,8 +1214,8 @@ expectedFailures:
         reason: "a collect of sections is refused, and so is a repeat's count that is a section's number, a text"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$r\" componentType=\"section\"/>"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
+            - "after the load: unexpected error cells-bad-collect-type at \"componentType=\\\"section\\\"\""
 ```
 
 ```yaml case
@@ -1284,7 +1274,6 @@ expectedFailures:
         reason: "a repeat over two references is refused"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s.ownNumber $s.ownNumber\" valueName=\"v\">'
 ```
 
 ```yaml case

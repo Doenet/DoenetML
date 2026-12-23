@@ -33,6 +33,8 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     combined_props {
         endpoint: [endpointX, endpointY],

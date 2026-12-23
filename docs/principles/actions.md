@@ -2376,13 +2376,12 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
 expectedFailures:
     cells:
-        ref: "#4332"
-        reason: "the list is a list of two types, an error at load, so the updateValue is an error box"
+        ref: "#4107"
+        reason: "the list reads the list written in it as one entry, its text as written, not the entries it holds"
         fails:
             - "after the load: $l.numItems is"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"addU\"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 2 (click): u shows"
+            - "after step 3 (reload): u shows"
 ```
 
 ```yaml case
@@ -2969,6 +2968,10 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uo\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uls\"'
+            - "after the load: no error at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uf\\\" target=\\\"$f\\\" newValue=\\\"7 8\\\"/>\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uo\\\" target=\\\"$outer\\\" newValue=\\\"8 9\\\"/>\""
 ```
 
 ```yaml case
@@ -3382,15 +3385,9 @@ expectedFailures:
         ref: "#3445"
         reason: 'unsupported: a <list type="vector">, so the point list set from one is blank and the other target is in error'
         fails:
-            - "after the load: v shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
-            - "after step 1 (click): v shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
-            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
-            - "after step 2 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$pl\\\" newValue=\\\"$vl0\\\"/>\""
+            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$vl\\\" newValue=\\\"$ml\\\"/>\""
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -3525,32 +3522,32 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
-            - 'after the load: unexpected error cells-path-too-deep at "$vl[1].displacement"'
-            - 'after the load: unexpected error cells-path-too-deep at "$vl[2].displacement"'
             - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
             - "after step 1 (click): v shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
-            - 'after step 1 (click): unexpected error cells-path-too-deep at "$vl[1].displacement"'
-            - 'after step 1 (click): unexpected error cells-path-too-deep at "$vl[2].displacement"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\" target=\"$vl[1].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 1 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
             - "after step 2 (click): v shows"
             - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
-            - 'after step 2 (click): unexpected error cells-path-too-deep at "$vl[1].displacement"'
-            - 'after step 2 (click): unexpected error cells-path-too-deep at "$vl[2].displacement"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\" target=\"$vl[1].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
             - "after step 3 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
+            - "after the load: unexpected error cells-unknown-prop at \"$vl[1].displacement\""
+            - "after the load: unexpected error cells-unknown-prop at \"$vl[2].displacement\""
+            - "after step 1 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$vl[1].displacement\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$vl[2].displacement\""
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
+            - "after step 2 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
+            - "after step 2 (click): unexpected error cells-unknown-prop at \"$vl[1].displacement\""
+            - "after step 2 (click): unexpected error cells-unknown-prop at \"$vl[2].displacement\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
 ```
 
 ```yaml case
@@ -3579,12 +3576,12 @@ expectedFailures:
         reason: 'unsupported: a <list type="vector">; a point has two coordinates, so the piece 2 is (2, ＿)'
         fails:
             - "after the load: v shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
             - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
             - "after step 1 (click): v shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
             - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
             - "after step 2 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) 2</list>\""
+            - "after step 1 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) 2</list>\""
 ```
 
 ```yaml case

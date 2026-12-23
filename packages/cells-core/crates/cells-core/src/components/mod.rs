@@ -2379,6 +2379,8 @@ mod tests {
         // constraint, one per iteration (#3380).
         // `choice_runs`: the choices a choice input's `<shuffle>` or
         // `<sort>` orders, which the outline makes its own (#3694).
+        // `math_read_with` reads a math input's prefill as a `<math>`'s
+        // own text, with the input's reading options (#2996).
         // `child_literal_text`: a card's text as written, for a card
         // sort's warning that one text is in two piles (`doenet-w0248`).
         // `shows_correctness` is gone: a matching and a card sort take
@@ -2388,7 +2390,7 @@ mod tests {
         // `reads_as`: what a bare reference to the element reads as, where
         // its type says nothing (a letters `<selectFromSequence>` that picks
         // one, a text: CORE-REQUESTS row 71).
-        const PLAN_CTX_METHODS: usize = 128;
+        const PLAN_CTX_METHODS: usize = 129;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

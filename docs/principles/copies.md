@@ -914,14 +914,6 @@ steps:
 name: a label with a for in a copied group labels the copied input
 doenetML: <setup><group name="g"><label for="$ti">M</label><textInput name="ti"/></group></setup><group copy="$g"/>
 expect: { shows: "M []", accessibility: [] }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ti\">M</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
 ```
 
 ```yaml case
@@ -1258,13 +1250,6 @@ doenetML: <textInput name="ti" prefill="x"><label>T <em>$ti</em></label></textIn
 expect: { showsOf: [{ name: p, shows: T x }] }
 steps:
     - { do: typeText, name: ti, value: "y", expect: { showsOf: [{ name: p, shows: T y }] } }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "a label in a paragraph is not drawn"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
 ```
 
 ```yaml case
@@ -1419,10 +1404,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label copy=\"$l\" for=\"$ti\"/>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+            - "after the load: no accessibility level 1 at \"<mathInput\""
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
