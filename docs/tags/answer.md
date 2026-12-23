@@ -6545,6 +6545,11 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
     - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
     - { do: reload, expect: { shows: "[false] [5] no" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
 ```

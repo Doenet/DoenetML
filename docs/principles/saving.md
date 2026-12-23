@@ -131,6 +131,31 @@ steps:
 ```
 
 ```yaml case
+principle: VALUES-1.2
+name: a property read from outside a case withheld at a reload is a blank, and the case comes back with what was typed in it
+doenetML: <booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent><p name="o">$cc.mi.value</p>
+expect: { shows: "[true] [] ＿" }
+steps:
+    - { do: typeMath, name: cc.mi, value: x, expect: { shows: "[true] [x] x" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] ＿" } }
+    - { do: reload, expect: { shows: "[false] ＿" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [x] x" } }
+expectedFailures:
+    js:
+        ref: "#4497"
+        reason: "after the reload, the property of the input in the withheld case shows nothing, not a blank"
+        fails:
+            - "after step 3 (reload): shows"
+    cells:
+        ref: "#3838"
+        reason: "a name in a <conditionalContent> with no <else> is an error at the conditional: $cc.mi.value reads nothing, and cc.mi doesn't resolve"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after step 1 (typeMath): Error: "cc.mi" does not resolve'
+```
+
+```yaml case
 name: a case shown again follows what changed while it was withheld
 doenetML: |
     <mathInput name="mi" prefill="1" /><booleanInput name="b" />
@@ -198,6 +223,18 @@ doenetML: |
 expect: { shows: "[true] []" }
 steps:
     - { do: typeMath, name: cc.mi, value: "5", expect: { shows: "[false]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [7]" } }
+    # the second action triggered by what the first wrote, with an else
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <conditionalContent name="cc"><case condition="$b">
+            <mathInput name="mi"/>
+            <updateValue triggerWhen="$mi = 5" target="$mi" newValue="7"/>
+            <updateValue triggerWhen="$mi = 7" target="$b" newValue="false" type="boolean"/>
+          </case><else>no</else></conditionalContent>
+      expect: { shows: "[true] []" }
+    - { do: typeMath, name: cc.mi, value: "5", expect: { shows: "[false] no" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [7]" } }
 ```
 
@@ -954,6 +991,8 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [hello] hello" } }
+    - { do: reload, expect: { shows: "[false] [hello] hello" } }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -964,6 +1003,10 @@ expectedFailures:
             - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
+            - "after step 3 (setBoolean): shows"
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
+            - "after step 4 (reload): shows"
+            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
 ```
 
 ```yaml case
@@ -1283,6 +1326,8 @@ steps:
       expect:
           shows: "[4] [graph] 1"
           references: [{ ref: $mi, value: 4 }]
+    - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [graph] 1" } }
+    - { do: reload, expect: { shows: "[4] [graph] 1" } }
 expectedFailures:
     cells:
         ref: "#2982, #4325"
@@ -1295,8 +1340,10 @@ expectedFailures:
             - "after step 2 (drag): shows"
             - "after step 2 (drag): $mi is"
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after a save and reload: <document> (the document's child 1)'s child 6 is"
-            - "after a save and reload: it saves"
+            - "after step 3 (drag): shows"
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - "after step 4 (reload): shows"
+            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load

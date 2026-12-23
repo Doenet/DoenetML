@@ -1346,6 +1346,24 @@ steps:
     - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
     - { do: reload, expect: { shows: "[false] [4] no 4" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # with an else, without a reload: the value changes to the edit itself
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # with an else: the value changes while shown, then comes back while the case is withheld
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] no 8" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] no 8" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: reload, expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
 expectedFailures:
     cells:
         ref: "#3460, #4434"
@@ -1365,6 +1383,14 @@ expectedFailures:
             - "after step 27 (setBoolean): shows"
             - "after step 29 (editMath): shows"
             - "after step 33 (editMath): shows"
+            - "after step 39 (editMath): shows"
+            - "after step 42 (typeMath): shows"
+            - "after step 43 (setBoolean): shows"
+            - "after step 44 (editMath): shows"
+            - "after step 49 (editMath): shows"
+            - "after step 52 (typeMath): shows"
+            - "after step 53 (reload): shows"
+            - "after step 54 (setBoolean): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit

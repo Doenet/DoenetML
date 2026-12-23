@@ -443,7 +443,7 @@ steps:
       expect: { shows: "[5] [true] [5]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4433"
         reason: "a copyWithState shown later starts from the source's prefill, not the reader's value"
         fails:
             - "after step 2 (setBoolean): shows"
