@@ -2299,6 +2299,41 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
 ```
 
+```yaml case
+name: the names of a list that extends another are reached through an extend of a paragraph, a group, a conditional, a select or a module holding it, and a change through one reaches the source
+doenetML: |
+    <mathInput name="mi" prefill="x" />
+    <p>$Pe.Q.h $Pe2.Q.h</p>
+    <list type="math" name="m"><math name="h">$mi</math> 3</list>
+    <p name="P"><list name="Q" extend="$m" /></p>
+    <p name="Pe" extend="$P" />
+    <p name="Pe2" extend="$Pe" />
+    <p>$Pe.Q | $Pe2.Q</p>
+    <mathInput name="me" bindValueTo="$Pe2.Q.h" />
+    <p>$g2.Q.h $cc2.Q.h $s.Q.h $s2.Q.h $M2.Q.h</p>
+    <group name="g2" extend="$g" />
+    <group name="g"><list name="Q" extend="$m" /></group>
+    <conditionalContent name="cc"><case condition="true"><list name="Q" extend="$m" /></case></conditionalContent>
+    <conditionalContent name="cc2" extend="$cc" />
+    <select name="s"><option><list name="Q" extend="$m" /></option></select>
+    <select name="s2" extend="$s" />
+    <module name="M"><list name="Q" extend="$m" /></module>
+    <module name="M2" extend="$M" />
+expect: { shows: "[x]\nx x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3 | x, 3\n[x]\nx x x x x\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3\nx, 3" }
+steps:
+    - { do: typeMath, name: me, value: "y", expect: { shows: "[y]\ny y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3 | y, 3\n[y]\ny y y y y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3" } }
+expectedFailures:
+    cells:
+        ref: "#4437, #3893"
+        reason: "a name inside an extend of a list is an unknown property (#4437), and an extend of a conditional or a select is refused (cells-banned, #3893)"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unknown-prop"
+            - "after the load: unexpected error cells-path-too-deep"
+            - "after the load: unexpected error cells-banned"
+            - "after step 1 (typeMath)"
+```
+
 ## Making another tag
 
 ### REFERENCES-2.2: a different tag is allowed only between related types; any other pair is an error

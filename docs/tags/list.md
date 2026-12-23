@@ -23,8 +23,9 @@ written in it, or the values an operator, a sampler or a repeat makes; its entri
 index, a computed one included, in a formula; `displayDecimals` and the other display settings reach
 its entries, and an entry's own win (LISTS-1.5); a `<math>` with a comma among its items is an error
 there, and the list shows the rest (LISTS-1.7, LISTS-2.1); a `<conditionalContent>` among its items
-stands for the case it shows (CHOICES-1.8), but one whose case shows several components is one item
-that isn't of the list's type, an error at load at the `<conditionalContent>`: the item shows `＿`
+stands for the case it shows (CHOICES-1.8), but one whose case shows several components (or text the
+list would split), like a repeat whose iterations each make several, is one item that isn't of the
+list's type, an error at load at the `<conditionalContent>` or the repeat: the item shows `＿`
 and the box follows the list (LISTS-2.5, LISTS-2.11). Written instead around whole lists, a
 `<conditionalContent>` shows the list of the case it shows. `copy` and `copyWithState` copy a typed
 list as they copy a list. LISTS's Tier 3 keeps two differences until the converter (#2457):
@@ -133,6 +134,29 @@ expect:
     diagnostics:
         - { level: warning, marks: <numberList name="l"><selectFromSequence numToSelect="3" length="100"/></numberList> }
         - { level: warning, marks: <numberList name="w" copyWithState="$l"/> }
+```
+
+```yaml case
+name: a typed list tag reads a group's components as its items, and a piece beside an interval as an interval
+doenetML: |
+    <p><intervalList>(1,2) <interval>[3,4)</interval></intervalList></p>
+    <p><intervalList>(1,2) <group>[3,4]</group></intervalList></p>
+    <p><numberList>5 <group>6 7</group> 8</numberList></p>
+    <p><booleanList>true <group>false true</group></booleanList></p>
+expect:
+    shows: "(1, 2), [3, 4)\n(1, 2), [3, 4]\n5, 6, 7, 8\ntrue, false, true"
+    diagnostics:
+        - { level: warning, marks: "<intervalList>(1,2) <interval>[3,4)</interval></intervalList>", code: doenet-w0267 }
+        - { level: warning, marks: "<intervalList>(1,2) <group>[3,4]</group></intervalList>", code: doenet-w0267 }
+        - { level: warning, marks: "<numberList>5 <group>6 7</group> 8</numberList>", code: doenet-w0267 }
+        - { level: warning, marks: "<booleanList>true <group>false true</group></booleanList>", code: doenet-w0267 }
+expectedFailures:
+    cells:
+        ref: "#4443"
+        reason: "a group among a list's pieces is an error at the list (cells-no-default-prop)"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-no-default-prop"
 ```
 
 ```yaml case
@@ -635,7 +659,9 @@ written in a list is cut to its own `maxNumber` before it is joined. `maxNumber`
 value that can change, such as an input: the list follows it, keeping more entries or fewer, and so
 does an extend of it and what reads it (`numItems`). While that value isn't a number, as when the
 input is blank, the list keeps every entry, with an info at `maxNumber` (DIAGNOSTICS-2.8: the
-attribute is read as not written).
+attribute is read as not written). A `maxNumber` that isn't a whole number keeps the whole number of
+entries at or below it, and one below 1 keeps none. Whether a `maxNumber` written negative or
+fractional is also a warning is open.
 
 ```yaml case
 name: maxNumber keeps the first entries, and a list written in it is joined with those it keeps
@@ -831,4 +857,11 @@ expectedFailures:
             - 'after the load: no warning at "maxNumber=\"\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$e\" maxNumber=\"\"/>"'
             - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$l\" maxNumber=\"\"/>"'
+```
+
+```yaml case
+name: a maxNumber below 1 keeps no entries, and one that isn't whole keeps the whole number below it
+doenetML: |
+    <setup><list name="nl" type="number" maxNumber="-1">1 2 3</list><list name="nz" type="number" maxNumber="0.5">1 2 3</list><list name="nlf" type="number" maxNumber="2.5">1 2 3 4</list><list name="tlf" type="text" maxNumber="1.2">a b c</list></setup><p>[$nl] [$nz] $nl.numItems $nz.numItems; $nlf; $tlf; $nlf.numItems $tlf.numItems</p>
+expect: { shows: "[] [] 0 0; 1, 2; a; 2 1" }
 ```

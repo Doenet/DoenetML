@@ -3649,6 +3649,12 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 
 - **A list in a math**, outside brackets, is a type mismatch: a blank in its place, with a warning
   at the reference, whatever its count. In brackets it is its items (LISTS-2.9).
+- **A list where one value is read** elsewhere is the same mismatch, whatever its count, a list of
+  one included (LISTS-1.3): in a `<number>`, as an attribute that takes one value, or as an index,
+  it is a blank, with a warning at the reference (the attribute is then read as not written, and the
+  index reads nothing); as a `<boolean>`'s whole content it is `false`, with a warning, as for
+  anything that isn't a boolean (LISTS-2.8). A comparison (`$l = $m`), `elementof` and an attribute
+  that takes a list read the list as a list.
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`),
   takes its items as its arguments. An entry, a property of one value, a math, a tuple and a
   wrapper of one are each one argument. A `<group>` of several is not a value: given to a function
@@ -3680,7 +3686,7 @@ with special cases in every list, operator and answer.
 
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #2747 (a list where one value is read, a list input bound to a
+**Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to a
 math), #2764 (`list` on an extend or copy of an input).
 
 **Cases.**
@@ -3842,6 +3848,34 @@ expect:
         - { level: error, marks: '<math>$a, 2</math>', quotes: ["<list>$a, 2</list>"], code: doenet-e0098 }
         - { level: error, marks: '<math format="latex">\frac{1}{2}, 3</math>', code: doenet-e0098 }
         - { level: error, marks: '<math>1,000</math>', code: doenet-e0098 }
+```
+
+```yaml case
+name: a list of one where one value is read is a blank, with a warning, and false as a boolean's content
+doenetML: |
+    <setup><list name="one" type="number">7</list><list name="oneM" type="math">x</list><list name="oneT" type="text">hello</list><list name="oneB" type="boolean">true</list><list name="nl" type="number">1 2 3 4 5 6 7 8</list></setup><p><math>2 $one</math>; <number>$one + 1</number>; <math>$oneM^2</math>; <text>$oneT there</text>; <boolean>$oneB</boolean>; <math displayDigits="$one">1.23456789</math>; $nl[$one]</p>
+expect:
+    shows: "2 ＿; ＿; ＿^{2}; hello there; false; 1.23456789; ＿"
+    diagnostics:
+        - { level: warning, marks: $one }
+        - { level: warning, marks: $one }
+        - { level: warning, marks: $oneM }
+        - { level: warning, marks: $oneB }
+        - { level: warning, marks: $one }
+        - { level: warning, marks: $one }
+expectedFailures:
+    js:
+        ref: "#2747"
+        reason: "a number from it is NaN, and a boolean, an attribute and an index read it as its entry, with no warning"
+        fails:
+            - "after the load: shows"
+            - "after the load: no warning"
+    cells:
+        ref: "#4458"
+        reason: "a number, a boolean, an attribute and an index read it as its entry, with no warning"
+        fails:
+            - "after the load: shows"
+            - "after the load: no warning"
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
@@ -4905,9 +4939,10 @@ the item. The item shows `＿`, and the error box follows the list (DIAGNOSTICS-
   value type, `point`, `vector` or `interval`: LISTS-2.8). Read as one entry or as several, its
   meaning would change once a group is kept whole. In a list with no `type`, or with
   `type="content"`, a group of several stays one content item. A `<conditionalContent>` whose
-  case shows several components, as an item of a list whose `type` converts its entries, is an
-  error too: it is one item (LISTS-2.5), and the way to write it is a `<conditionalContent>`
-  around whole lists.
+  case shows several components, or text the list would split into several entries, and a repeat
+  whose iterations each make several, as an item of a list whose `type` converts its entries, are
+  errors too: each is one item (LISTS-2.5, LISTS-1.1), and the way to write it is a
+  `<conditionalContent>` around whole lists, or a repeat of one component.
 
 The message says lists of lists aren't supported yet, and to write the list, or the values,
 without the `<group>`.
@@ -5313,6 +5348,58 @@ expectedFailures:
             - 'after the load (variant 1): unexpected error cells-no-default-prop at "<shuffle name=\"s\">$l</shuffle>"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected error cells-no-default-prop at "<shuffle name=\"s\">$l</shuffle>"'
+```
+
+```yaml case
+name: text a list would split, in a conditional's case, or a repeat whose iterations each make several, among a typed list's items is an error at it
+doenetML: |
+    <booleanInput name="b"/>
+    <p><list name="nl" type="number">1 <conditionalContent><case condition="$b">2 3</case></conditionalContent> 4</list></p>
+    <p><list name="tl" type="text">p <conditionalContent><case condition="$b">c</case><else>c</else></conditionalContent> d</list></p>
+    <p><list name="tr" type="text">x <repeat for="u v" valueName="w"><text>$w</text> q</repeat> y</list></p>
+    <textInput name="tt" bindValueTo="$tl[2]"/>
+expect:
+    shows: "[false]\n1, ＿, 4⟦⟧\np, c, d\nx, ＿, y⟦⟧\n[c]"
+    diagnostics:
+        - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
+        - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
+steps:
+    - do: typeText
+      name: tt
+      value: "X"
+      expect:
+          shows: "[false]\n1, ＿, 4⟦⟧\np, X, d\nx, ＿, y⟦⟧\n[X]"
+          diagnostics:
+                - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
+                - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true]\n1, ＿, 4⟦⟧\np, X, d\nx, ＿, y⟦⟧\n[X]"
+          diagnostics:
+                - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
+                - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
+expectedFailures:
+    js:
+        ref: "#4305"
+        reason: "the case's text and the repeat's iterations are spread into entries, with no error"
+        fails:
+            - "after the load: shows"
+            - "after the load: no error"
+            - "after step 1 (typeText): shows"
+            - "after step 1 (typeText): no error"
+            - "after step 2 (setBoolean): shows"
+            - "after step 2 (setBoolean): no error"
+    cells:
+        ref: "#4273, #3822"
+        reason: "a conditional and a repeat among a list's items are each an error at the list (cells-no-default-prop), and typing fails"
+        fails:
+            - "after the load: shows"
+            - "after the load: no error"
+            - "after the load: unexpected error cells-no-default-prop"
+            - "after the load: unexpected error cells-value-does-not-fit"
+            - "after step 1 (typeText)"
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry
