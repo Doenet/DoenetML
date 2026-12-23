@@ -4481,6 +4481,215 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an anchor, a position and the settings that hold an image, from inputs, and an anchor and draggable changed by inputs bound to them
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
+doenetML: |
+    <graph>
+        <image name="t" anchor="$a" positionFromAnchor="$pos" draggable="$d" fixed="$f" fixLocation="$fl" source="x.png" decorative/>
+        <image name="u" source="x.png" decorative/>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="d" prefill="true"/><booleanInput name="f"/><booleanInput name="fl"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><booleanInput name="bd" bindValueTo="$u.draggable"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
+        u: { anchor: [0, 0], movable: true }
+steps:
+    - do: drag
+      name: t
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: a, shows: "[(-2, 3)]" }]
+          renders:
+              t: { anchor: [-2, 3] }
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: drag
+      name: u
+      to: [4, 5]
+      expect:
+          showsOf: [{ name: ba, shows: "[(4, 5)]" }]
+          renders:
+              u: { anchor: [4, 5] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: setBoolean
+      name: d
+      value: false
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: f
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [0, 0] }
+expectedFailures:
+    cells:
+        ref: "#4253"
+        reason: "an image takes no anchor, positionFromAnchor or draggable, and has none to read"
+        fails:
+            - "renders t: it is drawn as an image"
+            - "renders u: it is drawn as an image"
+            - 'unexpected error cells-unsupported-attribute at "<image name=\"t\"'
+            - 'unexpected error cells-unknown-prop at "$u.'
+            - 'after step 1 (drag): a shows'
+            - 'after step 3 (drag): ba shows'
+```
+
+```yaml case
+name: an image held by fixLocation or fixed follows the input its anchor is written from, and refuses one bound to it
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <image name="t" anchor="$a" positionFromAnchor="$pos" fixLocation="$fl" fixed="$f" source="x.png" decorative/>
+        <image name="u" anchor="(5,5)" positionFromAnchor="left" fixLocation="$fl" fixed="$f" source="x.png" decorative/>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="fl" prefill="true"/><booleanInput name="f"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/><booleanInput name="bdis" bindValueTo="$u.disabled"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
+        u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+steps:
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [5, 5] }
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: left }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              u: { movable: true }
+    - do: typeText
+      name: bpos
+      value: top
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: typeMath
+      name: ba
+      value: "(2,2)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: setBoolean
+      name: bdis
+      value: true
+      expect:
+          references: [{ ref: $u.disabled, value: false }]
+    - do: typeMath
+      name: a
+      value: "(0,1)"
+      expect:
+          renders:
+              t: { anchor: [0, 1] }
+expectedFailures:
+    cells:
+        ref: "#4253"
+        reason: "an image takes no anchor, positionFromAnchor, fixLocation or fixed, and has none to read"
+        fails:
+            - "renders t: it is drawn as an image"
+            - "renders u: it is drawn as an image"
+            - 'unexpected error cells-unsupported-attribute at "<image name=\"t\"'
+            - 'unexpected error cells-unsupported-attribute at "<image name=\"u\"'
+            - 'unexpected error cells-unknown-prop at "$u.'
+            - "$u.disabled is"
+```
+
+```yaml case
 name: a positionFromAnchor written that isn't a position is an error, and the text is centered
 principle: DIAGNOSTICS-2.8
 doenetML: <graph><text name="t" anchor="(3,4)" positionFromAnchor="bogus">a</text></graph>
