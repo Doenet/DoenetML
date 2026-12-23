@@ -1349,7 +1349,7 @@ impl SymKind {
     /// where it was lowered to one (#2987), so a write to the math reaches
     /// it along one path (ADR 0026).
     pub fn reads_fallback(self) -> bool {
-        matches!(self, SymKind::EntriesList)
+        matches!(self, SymKind::EntriesList | SymKind::EntriesVector)
     }
 
     /// The input positions its inverse may write: `Evaluate`'s expression,
@@ -1363,7 +1363,7 @@ impl SymKind {
             } => 1,
             SymKind::Entry | SymKind::ListItem | SymKind::ListAtMost { .. } => 1,
             // A math's entries as a list write its expression (#2987).
-            SymKind::EntriesList => 1,
+            SymKind::EntriesList | SymKind::EntriesVector => 1,
             SymKind::MatrixSize {
                 remembers: true, ..
             } => 0b11,

@@ -442,7 +442,6 @@ impl ComponentType {
             InlineMath => &[("math", Is(Math))],
             P
             | Error
-            | Hint
             | Setup
             | LooseOption
             | StyleDefinition
@@ -710,6 +709,7 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            Hint => &[("title", Is(Text))],
             // Its layout as resolved, in percent of the row (#3001).
             SideBySide => &[
                 ("widths", ListOf(Number)),
