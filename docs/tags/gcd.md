@@ -11,7 +11,7 @@ What it shares with the other list operators is the principles': its items are f
 
 ### gcd.value: the greatest common divisor of whole numbers, never negative
 
-**Statement.** A gcd of whole numbers is their greatest common divisor, a positive number whatever
+**Statement.** A gcd of whole numbers is their greatest common divisor, never negative, whatever
 their signs. An item with no numerical value gives `gcd(…)` of the items as written.
 
 ```yaml case

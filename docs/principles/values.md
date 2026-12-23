@@ -4601,8 +4601,9 @@ Three attributes change that, and `isNumber` follows the result (math.number):
 - `forceSymbolic` keeps the result an expression of the items, unsimplified, even when they are
   numbers: `3 + 17 + 1`, `min(3, 17, 1)`, `mod(17, 3)`.
 - `simplify` simplifies the result as a `<math>`'s `simplify` does: the items `x x+y x+y+z` sum to
-  `3 x + 2 y + z`, exact items give the number (`forceSymbolic simplify` too), and what a math
-  can't simplify stays (`min(x, x + y, x + y + z)`, `2 sqrt(19)`).
+  `3 x + 2 y + z`; exact items give the value as that leaves it (`forceSymbolic simplify` too),
+  `21` for a sum but `152/3` for a population variance and `2 sqrt(19)` for a standard deviation;
+  and what a math can't simplify stays (`min(x, x + y, x + y + z)`).
 - `forceNumeric` gives a number: exact items are evaluated, and an item with no numerical value
   makes it `NaN`.
 

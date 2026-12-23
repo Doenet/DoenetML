@@ -15,6 +15,7 @@ to each entry (LISTS-1.9); a change back through it writes the wrapped value (IN
 the distance from `lowerValue` to `upperValue`, so that it lies from `lowerValue`, included, up to
 `upperValue`, not included; the bounds are `0` and `1` when not written. A value with no numerical
 value is `NaN`.
+The result is a number, so `isNumber` is `true`, except for `NaN` (math.number).
 
 ```yaml case
 name: with the bounds 0 and 1

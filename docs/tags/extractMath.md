@@ -14,9 +14,9 @@ check it, run on the JavaScript core and the cells core.
   to an argument);
 - `operand`: the operand `operandNumber` names, counting from 1 (for a function applied to an
   argument, the whole application);
-- `recursiveOperands`: the operands of the math, and of each of them that is built with the same
-  operator, down to the parts that aren't, as a list, in order (the operands of `a+b/c` are `a`,
-  `b` and `c`); a function applied to an argument is one operand;
+- `recursiveOperands`: the operands of the math, and of each of them that is built with an
+  operator, whichever, down to the parts that aren't, as a list, in order (the operands of `a+b/c`
+  are `a`, `b` and `c`); a function applied to an argument is one operand;
 - `function`: the function of a function applied to an argument;
 - `functionArgument`: its argument `argumentNumber` names, or, without one, all of them, a tuple
   of several.
@@ -58,7 +58,7 @@ steps:
 ```
 
 ```yaml case
-name: all operands, down through the same operator
+name: all operands, down through every operator
 doenetML: <p><extractMath type="recursiveOperands">a+b/c</extractMath>|<extractMath type="recursiveOperands">f(x)</extractMath>|<extractMath type="recursiveOperands">f(x)+a (g(y+z) + bc)/(d+e)</extractMath></p>
 expect: { shows: "a, b, c|f(x)|f(x), a, g(y + z), b, c, d, e" }
 ```

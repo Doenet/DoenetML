@@ -14,6 +14,7 @@ to each entry (LISTS-1.9); a change back through it writes the clamped value (IN
 **Statement.** A clampNumber is its content's value when it lies between `lowerValue` and
 `upperValue`, and otherwise the nearer of them; the bounds are `0` and `1` when not written. An
 infinite value is clamped like any other, to a bound. A value with no numerical value is `NaN`.
+The result is a number, so `isNumber` is `true`, except for `NaN` (math.number).
 
 ```yaml case
 name: with the bounds 0 and 1
