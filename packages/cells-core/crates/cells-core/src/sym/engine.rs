@@ -403,6 +403,9 @@ impl Engine {
                 Expr::Blank
             } else if math {
                 self.exprs[Handle::from_value(v).index()].clone()
+            } else if let Some(h) = crate::program::symbolic_handle(v) {
+                // A coordinate that is no number is its math (ADR 0139).
+                self.exprs[h as usize].clone()
             } else {
                 number(v)
             };

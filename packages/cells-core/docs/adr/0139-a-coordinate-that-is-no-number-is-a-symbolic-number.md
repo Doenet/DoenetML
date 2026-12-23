@@ -52,12 +52,18 @@ every document.
 4. **Shown as its math.** The view, the document's text and the core
    API's `readProperties` (`symbolic_text`) show a symbolic number as the
    math it stands for, rounded by the value's display settings where it
-   has them.
+   has them. A math that reads one (`<math>$w.x</math>`, a cell leaf
+   the engine fills) takes that math. A `<number>` written with one,
+   `<number>$P.x</number>`, and a reference to such a number show NaN,
+   as the current core evaluates it; only what a reference makes of the
+   coordinate itself (`$P.x`) shows the math
+   (`Document::number_shown_math`, `tests/symbolic_math.rs`).
 5. **Arithmetic on coordinates makes math (phase 2).** Where the
    current core computes a coordinate from coordinates as math, the
    program does too, in a cold path beside the numbers: a pair's ends
-   (`VecOp::Pair`: a vector's head, its tail plus its displacement)
-   where an input is a symbolic number are made by the engine,
+   (`VecOp::Pair`: a vector's head, its tail plus its displacement), and
+   a difference of coordinates (`Op::SubCoord`: a vector's or a ray's
+   displacement from its two ends), where an input is a symbolic number are made by the engine,
    `math_expressions::simplify`d as the current core's `.simplify()`,
    and stored, a new symbolic number of a new expression, never an
    input's bits. The engine keeps one handle per distinct expression,
