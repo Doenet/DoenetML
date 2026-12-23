@@ -386,6 +386,24 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // A matrix's rows and columns (CORE-REQUESTS row 73): `$A.rows[1]`
+    // a matrix of one row, `$A.columns[2][2]` an entry ([`matrix_line`]).
+    Derived {
+        of: &[ComponentType::Matrix],
+        name: "rows",
+        spec: OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+        args: &["expr"],
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: &[ComponentType::Matrix],
+        name: "columns",
+        spec: OpSpec::Sym(SymKind::MatrixLines { cols: true }),
+        args: &["expr"],
+        echo: None,
+        up: None,
+    },
     Derived {
         of: &[ComponentType::MathInput],
         name: "matrixSize",
@@ -582,6 +600,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::Function,
             ComponentType::Legend,
             ComponentType::Matching,
+            ComponentType::CardSort,
             ComponentType::WrapFunctionPeriodic,
         ],
         "labelIsName",
@@ -634,9 +653,13 @@ pub(crate) const DERIVED: &[Derived] = &[
     ),
     echo(&[ComponentType::Legend], "boxed", "false"),
     echo(&[ComponentType::Legend], "displayClosedSwatches", "false"),
-    echo(&[ComponentType::Matching], "disableAfterCorrect", "false"),
     echo(
-        &[ComponentType::Matching],
+        &[ComponentType::Matching, ComponentType::CardSort],
+        "disableAfterCorrect",
+        "false",
+    ),
+    echo(
+        &[ComponentType::Matching, ComponentType::CardSort],
         "displayDigitsForResponses",
         "10",
     ),
@@ -799,5 +822,15 @@ pub(crate) fn holds(op: u8) -> u8 {
         OpSpec::Sym(kind) if kind.makes_text() => 2,
         OpSpec::Sym(kind) if kind.makes_math() => 1,
         _ => 0,
+    }
+}
+
+/// Whether derived prop `op` is a matrix's rows (`Some(false)`) or columns
+/// (`Some(true)`), whose two indices name an entry of the matrix itself:
+/// `$A.rows[i][j]` is `$A[i][j]`, `$A.columns[j][i]` is it too.
+pub(crate) fn matrix_line(op: u8) -> Option<bool> {
+    match DERIVED[op as usize].spec {
+        OpSpec::Sym(SymKind::MatrixLines { cols }) => Some(cols),
+        _ => None,
     }
 }

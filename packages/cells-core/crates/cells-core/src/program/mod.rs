@@ -883,6 +883,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => v(0),
             };
         }
+        SymKind::MatrixLines { cols } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.matrix_lines(h, cols).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::MatrixSizeList => {
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();

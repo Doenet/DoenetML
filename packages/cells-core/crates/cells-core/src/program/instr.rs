@@ -704,6 +704,14 @@ pub enum SymKind {
     /// as [`SymKind::AsMatrix`] reads it: a math input's `matrixSize`
     /// (#2996). One-way.
     MatrixSizeList,
+    /// Input 0 a math read as [`SymKind::AsMatrix`] reads it: the list of
+    /// its rows, each a matrix of one row, or with `cols` of its columns,
+    /// each a matrix of one column: a matrix's `rows` and `columns`
+    /// (CORE-REQUESTS row 73). One-way.
+    MatrixLines {
+        /// Its columns, not its rows.
+        cols: bool,
+    },
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1332,6 +1340,7 @@ impl SymKind {
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1540,6 +1549,7 @@ impl OpSpec {
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
                 | SymKind::Eigen,
             ) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
@@ -1868,6 +1878,7 @@ mod arity {
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
+            OpSpec::Sym(SymKind::MatrixLines { cols: false }),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -2075,13 +2086,14 @@ mod arity {
                     SymKind::TextListEquals { .. } => 106,
                     SymKind::SizeText { .. } => 107,
                     SymKind::SequenceTerm => 108,
+                    SymKind::MatrixLines { .. } => 138,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 138;
+    const N_TAGS: usize = 139;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

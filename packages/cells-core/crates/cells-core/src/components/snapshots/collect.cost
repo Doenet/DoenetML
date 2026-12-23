@@ -7,3 +7,5 @@ its count is counted, not state: a request on it is dropped: cells 39 · essenti
 an index into it reads the collected component: cells 10 · essential 0 · constant 10 · instrs 0 · components 8
 paragraphs are gathered with what they hold: cells 26 · essential 1 · constant 25 · instrs 0 · components 12
 an answer in a gathered paragraph counts once: cells 80 · essential 23 · constant 24 · instrs 29 · components 11
+a name inside a gathered paragraph, by any index: cells 30 · essential 6 · constant 19 · instrs 5 · components 15
+a name of different types in the gathered items is refused: cells 14 · essential 0 · constant 14 · instrs 0 · components 12

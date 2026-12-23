@@ -119,6 +119,35 @@ impl<'c> Builder<'c> {
                 }
             }
             Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
+            // A name in a gathered item: in its original, the element of
+            // that name planning found for the original's element.
+            Step::Named(map) => {
+                let Resolved::Comp(mut o) = cur else {
+                    return Ok(Resolved::Missing);
+                };
+                while o != CompIdx::NONE && self.comp_instance[o.index()].is_none() {
+                    o = self.components.referent(o).unwrap_or(CompIdx::NONE);
+                }
+                if o == CompIdx::NONE {
+                    return Ok(Resolved::Missing);
+                }
+                let inst = self.instances[self.comp_instance[o.index()].index()];
+                let Some(&(_, _, child)) = map
+                    .iter()
+                    .find(|&&(t, e, _)| t == inst.template && e == inst.elem)
+                else {
+                    return Ok(Resolved::Missing);
+                };
+                let s = self.components.scope[o.index()];
+                match self.scope_comps[s.index()][child.index()] {
+                    c if c == CompIdx::NONE
+                        || self.components.component_type[c.index()].plays(Role::Refused) =>
+                    {
+                        Resolved::Missing
+                    }
+                    c => Resolved::Comp(c),
+                }
+            }
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),
@@ -495,6 +524,18 @@ impl<'c> Builder<'c> {
                     None => return Ok(vec![self.missing_slot()]),
                 }
             }
+            // A matrix's rows or columns with two indices: the entry of the
+            // matrix itself they name.
+            let entries = self.compiled.plans.refs[plan.index()].entries.clone();
+            if let Some(cols) = crate::components::derived::matrix_line(op)
+                && let [a, b] = &entries[..]
+            {
+                let mut slots = vec![inputs[0]];
+                for entry in if cols { [b, a] } else { [a, b] } {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
+            }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let slot = self.op_slot(spec, &inputs, scope);
             let held = match crate::components::derived::holds(op) {
@@ -505,6 +546,13 @@ impl<'c> Builder<'c> {
             self.derived.insert(slot, held);
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
+            }
+            if crate::components::derived::matrix_line(op).is_some() {
+                let mut slots = vec![slot];
+                for entry in &entries {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
             }
             return Ok(vec![slot]);
         }

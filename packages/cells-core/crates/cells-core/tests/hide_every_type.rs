@@ -148,3 +148,16 @@ fn a_hide_bound_to_a_polygons_hidden_follows_it() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p"), "true true");
 }
+
+/// A point's constraint takes `hide` and holds nothing by it: nothing
+/// draws a constraint, and the point it constrains is shown (ADR 0133).
+#[test]
+fn a_constraint_takes_hide_and_hides_nothing() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><point name="P">(1.2,2)<constrainToGrid hide/></point><point name="Q">(1,2)<attractTo hide><point>(1,2)</point></attractTo></point></graph>
+           <p name="p">$P.hidden $P.x</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "false 1");
+}
