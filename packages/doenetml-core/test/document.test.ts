@@ -353,9 +353,10 @@ describe("property requests", () => {
         );
         expect(names(element(doc, mi).data.writable)).toContain("value");
         // A math's value is computed from what is written; only where it
-        // is drawn in a graph, its anchor, takes a request, as on the
-        // JavaScript core.
-        expect(names(element(doc, m).data.writable)).toEqual(["anchor"]);
+        // is drawn in a graph does its anchor take a request. Here it is
+        // in none: its anchor is a constant nothing draws or drags (ADR
+        // 0019), as a text's out of a graph.
+        expect(names(element(doc, m).data.writable)).toEqual([]);
         const result = doc.request([
             { component: mi, prop: "value", value: "x+1" },
             { component: ti, prop: "value", value: "hello" },

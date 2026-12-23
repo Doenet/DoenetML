@@ -55,6 +55,11 @@ impl<'c> Builder<'c> {
                     // A coordinate is a number.
                     return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
                 }
+                // The one coordinate of a point of one dimension (`$Q.xs`,
+                // #2989) is its first.
+                if let ([one], 0) = (targets.as_slice(), j) {
+                    return Ok(*one);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),

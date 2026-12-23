@@ -779,11 +779,94 @@ fn attr_text(c: CompiledRef<'_>, node: NodeId, name: &str) -> String {
     d.attr_children(a)
         .iter()
         .map(|&n| match d.kind(n) {
-            crate::dast::NodeKind::Macro => format!("${}", d.macro_display(n)),
+            crate::dast::NodeKind::Macro => format!("${}", d.macro_written(n)),
             _ => d.str(n).to_string(),
         })
         .collect::<String>()
         .trim()
+        .to_string()
+}
+
+/// Parameter `attr` of a load-time choice of `tag` at `node`, node `n`,
+/// with no bound: one that reads a value a reader may change is not
+/// constant, `doenet-e0070` (CHOICES-2.3); else the load can't analyse
+/// it, `doenet-e0074`.
+fn unbounded(
+    k: &Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    tag: &str,
+    node: NodeId,
+    attr: &str,
+    n: GraphNode,
+) -> Error {
+    if k.changeable(n).is_some() {
+        not_constant(k, c, tag, node, attr, n)
+    } else {
+        not_analysable(c, node, tag, attr)
+    }
+}
+
+/// Parameter `attr` of a load-time choice of `tag` at `node`, whose range
+/// the load can't analyse: `doenet-e0074` at the attribute where written,
+/// quoting the part it can't analyse (CHOICES-2.6, #3163).
+fn not_analysable(c: CompiledRef<'_>, node: NodeId, tag: &str, attr: &str) -> Error {
+    let text = attr_text(c, node, attr);
+    let error = Error::ChoiceNotAnalysable {
+        tag: tag.into(),
+        attr: attr.into(),
+        part: unanalysable_part(&text),
+    };
+    let written = !node.is_none() && c.dast.attr(node, attr).is_some();
+    if written { error.at_attr(attr) } else { error }
+}
+
+/// The term of a parameter written as `text` that the load can't analyse:
+/// the first term, between `+` and `-` outside brackets, that holds an
+/// operator or a function a range doesn't follow (`$a^2` of `$a^2+5`);
+/// the whole text when none does.
+fn unanalysable_part(text: &str) -> String {
+    const FOLLOWED: [&str; 6] = ["min", "max", "abs", "floor", "ceil", "round"];
+    let mut terms = Vec::new();
+    let (mut depth, mut start) = (0i32, 0usize);
+    for (i, ch) in text.char_indices() {
+        match ch {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            '+' | '-' if depth == 0 && !text[..i].trim().is_empty() => {
+                terms.push(&text[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    terms.push(&text[start..]);
+    let opaque = |term: &str| {
+        if term.contains('^') {
+            return true;
+        }
+        // A function applied (a name before a bracket) that isn't followed.
+        let bytes = term.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i].is_ascii_alphabetic() && (i == 0 || bytes[i - 1] != b'$') {
+                let s = i;
+                while i < bytes.len() && bytes[i].is_ascii_alphanumeric() {
+                    i += 1;
+                }
+                if term[i..].starts_with('(') && !FOLLOWED.contains(&&term[s..i]) {
+                    return true;
+                }
+            } else {
+                i += 1;
+            }
+        }
+        false
+    };
+    terms
+        .into_iter()
+        .map(str::trim)
+        .find(|t| opaque(t))
+        .unwrap_or(text.trim())
         .to_string()
 }
 
@@ -800,6 +883,20 @@ fn constant_param(
     if k.is_constant(n) {
         return Ok(());
     }
+    Err(not_constant(k, c, tag, node, attr, n))
+}
+
+/// The error of node `n`, a parameter `attr` of a load-time choice of
+/// `tag` at `node`, that reads a value that may change: at the attribute
+/// where written.
+fn not_constant(
+    k: &Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    tag: &str,
+    node: NodeId,
+    attr: &str,
+    n: GraphNode,
+) -> Error {
     let changeable = k.changeable(n);
     // A sampler draws again when resampled.
     let sampler =
@@ -815,7 +912,7 @@ fn constant_param(
     }));
     // Marked at the attribute, when the element writes it.
     let written = !node.is_none() && c.dast.attr(node, attr).is_some();
-    Err(if written { error.at_attr(attr) } else { error })
+    if written { error.at_attr(attr) } else { error }
 }
 
 /// The first reference in attribute `name` of the element at `node`, as
@@ -1042,6 +1139,11 @@ fn check_sequence(
         reason,
     };
     if names.len() == 2 {
+        for (i, (name, r)) in names.iter().zip([r[0], r[1]]).enumerate() {
+            if r == Range::Top {
+                return Err(unbounded(k, c, tag, node, name, ports[1 + i]));
+            }
+        }
         return check_primes(c, node, need, r[0], r[1], &r[2..], domain);
     }
     let (from, step, to, excludes) = (r[0], r[1], r[2], &r[3..]);
@@ -1050,12 +1152,9 @@ fn check_sequence(
     } else {
         "nothing".to_string()
     };
-    for (name, r) in names.iter().zip([from, step, to]) {
+    for (i, (name, r)) in names.iter().zip([from, step, to]).enumerate() {
         if r == Range::Top {
-            return Err(domain(format!(
-                "its {name} (\"{}\") cannot be bounded, so it cannot be known to make a sequence",
-                attr_text(c, node, name)
-            )));
+            return Err(unbounded(k, c, tag, node, name, ports[1 + i]));
         }
     }
     if excludes.contains(&Range::Top) {

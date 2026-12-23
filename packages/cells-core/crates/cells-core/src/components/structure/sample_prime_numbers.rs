@@ -37,6 +37,7 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
+        live: numItems,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -62,15 +63,17 @@ fn resample(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate:
 
 /// Its list: `numSamples` primes, with replacement ([`plan_primes`]).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
-    let n = draw_count("numSamples", attrs.numSamples)?;
+    let mut attrs = Attrs::of(ctx.record());
+    // A count read from a value is a capped list's live length (ADR 0129).
+    let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
+    let (n, live) = super::select_random_numbers::picks(ctx, "numSamples", n)?;
     let range = (attrs.from, attrs.to, attrs.exclude);
     let on = DrawOn {
         attrs: &[attr::from, attr::to, attr::exclude, attr::numSamples],
         children: false,
         resample: Some(Props::PORTS.resampleCount),
     };
-    let mut wiring = plan_primes(ctx, n, range, true, Order::Unsorted, Vec::new(), on, None)?;
+    let mut wiring = plan_primes(ctx, n, range, true, Order::Unsorted, Vec::new(), on, live)?;
     wiring.set_planned(Planned {
         resampleCount: Wire::param(param::RESAMPLES, 0.0),
     });

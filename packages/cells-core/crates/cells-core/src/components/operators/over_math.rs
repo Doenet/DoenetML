@@ -189,18 +189,53 @@ fn one_input(
     }
     let source = match children.value {
         ChildValue::Blank => return Ok((Wire::absent(), Wire::absent())),
+        // Text read as a `<math>`'s own text is, with the element's
+        // `format`, `splitSymbols`, `functionSymbols` and
+        // `parseScientificNotation` (the current core's operators are
+        // maths). Text that does not parse so is read as it is unwritten,
+        // which says why.
+        ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
+            match reading(ctx).map(|opts| ctx.math_read_with(&children.nodes, opts)) {
+                Some(Ok(id)) => Source::math(id),
+                _ => ctx.value_of(children)?,
+            }
+        }
         _ => ctx.value_of(children)?,
     };
     let expr = match post {
         Some(post) => {
-            let id = ctx
-                .operand_expr(&source)
-                .map(|id| ctx.operator_expr(&[id], |texts| texts[0].clone()));
+            // Spelled as its operand, so read as the operand is.
+            let id = ctx.operand_expr(&source).map(|operand| {
+                let id = ctx.operator_expr(&[operand], |texts| texts[0].clone());
+                ctx.read_as_operand(id, operand);
+                id
+            });
             Kind::ByOperands.expr(id, post)
         }
         None => Wire::absent(),
     };
     Ok((Wire::scalar(source, GivenId::Children(0)), expr))
+}
+
+/// How an operator over math reads its text, from the literal attributes
+/// a `<math>` reads it by (`Outline::math_read`); none when it writes none
+/// of them, read then as any value is.
+fn reading(ctx: &PlanCtx<'_, '_>) -> Option<crate::sym::ParseOpts> {
+    let text = |name: &str| ctx.written_attr_text(name);
+    let opts = crate::sym::ParseOpts {
+        latex: text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+        no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
+        function_symbols: text("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect()
+        }),
+        scientific: text("parseScientificNotation")
+            .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+        ..Default::default()
+    };
+    (!opts.is_default()).then_some(opts)
 }
 
 /// The wiring of a one-input operator over math whose public ports
