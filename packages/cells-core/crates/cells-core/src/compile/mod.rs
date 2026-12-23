@@ -701,6 +701,26 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
         read.push(name);
     }
+    // What math reads of a repeat whose iterations each hold several
+    // (ADR 0136): read as `values` is, where a collection writes more
+    // than one element in its template.
+    let several = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            is_collection(n)
+                && dast
+                    .children(n)
+                    .iter()
+                    .filter(|&&c| dast.kind(c) == crate::dast::NodeKind::Element)
+                    .count()
+                    > 1
+        });
+    if values_read
+        && several
+        && let Some(&name) = all.iter().find(|&&a| a == "products")
+    {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;

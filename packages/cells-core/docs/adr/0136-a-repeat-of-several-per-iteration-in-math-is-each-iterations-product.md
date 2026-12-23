@@ -1,6 +1,6 @@
 # A repeat of several per iteration, read in math, is each iteration's product
 
-Status: proposed 2026-12-23 (#3796). Builds on ADR 0041 (decision 5: a
+Status: implemented 2026-12-23 (#3796: `AggOp::Products`, `SymKind::ListOfProducts`, `SourceReader::read_products`). Builds on ADR 0041 (decision 5: a
 sequence read where a value is expected) and ADR 0127 (a derived prop is
 planned only where the document reads it).
 
@@ -33,9 +33,9 @@ so one `values` aggregate cannot serve both.
 ## Decision
 
 A collection of iterations gets a second derived aggregate, `products`
-(`AggOp::Values { per_iteration: Product }` over `Iterations`): one entry
+(`AggOp::Products` over `Iterations`): one entry
 per iteration, the product of the values its components hold, built by
-`SymKind::ListOfMath { per }` with `per` the components a stamped
+`SymKind::ListOfProducts { per }` with `per` the components a stamped
 iteration holds (the engine's `reduce_entries(Product)` of each chunk).
 
 - It is derived (ADR 0127): planned only in a document whose math reads a
@@ -64,7 +64,7 @@ iteration holds (the engine's `reduce_entries(Product)` of each chunk).
 - The live census grows by one derived aggregate per repeat-like type
   that iterates (`repeat`, `repeatForSequence`); nothing grows where it
   is not read.
-- `SymKind::ListOfMath` takes a `per` (1 today); its tag is unchanged.
+- A one-way operator, `SymKind::ListOfProducts { per }`, reads `ListOfMath`'s pairs; `ListOfMath` is unchanged.
 
 ## Left
 

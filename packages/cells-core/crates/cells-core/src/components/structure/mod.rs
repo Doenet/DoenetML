@@ -78,6 +78,9 @@ pub(crate) mod repeat_for_sequence {
             // The list of its iterations' values: what a bare reference to
             // it reads where a value is read (ADR 0041 decision 5, #3822).
             values: aggregate(Values { first: None }, Iterations) { unnamed, derived },
+            // Where each iteration holds several, the list of their
+            // products: what a math reads of it (ADR 0136).
+            products: aggregate(Products, Iterations) { unnamed, derived },
         }
         presentation { asList }
         // `type="number"`, or one the attribute does not allow, is numbers,

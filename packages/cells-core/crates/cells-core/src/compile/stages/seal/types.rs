@@ -479,7 +479,9 @@ impl<'s, 'a> Types<'s, 'a> {
                 // list of iterations' values.
                 Flow::Aggregate(crate::components::Aggregate {
                     op:
-                        crate::components::AggOp::Grid { .. } | crate::components::AggOp::Values { .. },
+                        crate::components::AggOp::Grid { .. }
+                        | crate::components::AggOp::Values { .. }
+                        | crate::components::AggOp::Products,
                     ..
                 }) => PortType::Math,
                 // A spreadsheet's place's text (ADR 0134).
@@ -773,6 +775,9 @@ impl<'s, 'a> Types<'s, 'a> {
                             op: crate::components::AggOp::Values { first: None },
                             over: crate::components::Collection::Gathered
                                 | crate::components::Collection::Iterations,
+                        }) | crate::components::PropFrom::Aggregate(crate::components::Aggregate {
+                            op: crate::components::AggOp::Products,
+                            over: crate::components::Collection::Iterations,
                         })
                     )
                 })
