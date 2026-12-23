@@ -16,6 +16,7 @@ import type { KnownFailure } from "./knownFailures/knownFailure";
 import { JS_KNOWN_FAILURES } from "./knownFailures/js";
 import { CELLS_KNOWN_FAILURES } from "./knownFailures/cells";
 import { EXPECTATION_KNOWN_FAILURES } from "./knownFailures/expectations";
+import { ROUND_TRIP_KNOWN_FAILURES } from "./knownFailures/roundTrip";
 import { parse as parseYaml } from "yaml";
 import {
     DOCS_EXPECTATION_FENCE_INFO,
@@ -633,6 +634,52 @@ export async function loadDocsExampleOnCells(example: DocsExample) {
     }
 }
 
+/**
+ * The save and reload of a docs example the cells core is known to fail
+ * (exit criterion 4): loaded, its properties read as its check reads them,
+ * whatever it shows or reports, then saved, reloaded and compared
+ * (`roundTrip`). The differences, one per line; `undefined` when it doesn't
+ * load or draw, so there is nothing to save. Its known failure's verdict is
+ * its own test's: this one reports only what a reload changes.
+ */
+export async function roundTripDocsExampleOnCells(
+    example: DocsExample,
+): Promise<string[] | undefined> {
+    const name = exampleName(example);
+    const made = await headlessFactory("cells");
+    let core: HeadlessCore;
+    try {
+        core = await made.create({ doenetML: example.source });
+    } catch {
+        return undefined;
+    }
+    try {
+        try {
+            await core.getFlatDast();
+        } catch {
+            return undefined;
+        }
+        try {
+            await readAllProperties(core, name);
+        } catch {
+            // What a property reports is the known failure's; the state
+            // saved is what reading left, as on the example's own check.
+        }
+        const savedState = await core.serializeState();
+        const before = await core.getFlatDast();
+        await core.terminate();
+        core = await made.create({ doenetML: example.source, savedState });
+        return await roundTrip(
+            core,
+            before,
+            savedState,
+            "after a save and reload",
+        );
+    } finally {
+        await core.terminate();
+    }
+}
+
 /** The group of an unexpected error: its code and its message, with what
  * it quotes (names, values) replaced by `…`. */
 function errorGroup(error: DiagnosticRecord) {
@@ -763,6 +810,26 @@ function itExpectation(core: CoreName, example: DocsExample) {
  * fails, on the JavaScript core; on the cells core it is reported as an
  * unexpected pass instead (`../principles/markerDrift.ts`).
  */
+/** The test of a cells known failure's save and reload: it reloads the
+ * same, unless `ROUND_TRIP_KNOWN_FAILURES` lists it, when it must not. */
+function itRoundTrip(example: DocsExample, key: string) {
+    it(`${exampleName(example)} (#${exampleHash(example)}): a save and reload`, async () => {
+        const differences = await roundTripDocsExampleOnCells(example);
+        const listed = ROUND_TRIP_KNOWN_FAILURES[key];
+        if (listed) {
+            expect(
+                differences?.length ?? 0,
+                `expected a save and reload to change it (${listed.ref}: ${listed.reason}), but it reloads the same: remove "${key}" from knownFailures/roundTrip.ts`,
+            ).toBeGreaterThan(0);
+        } else {
+            expect(
+                (differences ?? []).join("\n"),
+                `The docs example at ${exampleName(example)} is not the same after a save and reload on the cells core`,
+            ).toBe("");
+        }
+    });
+}
+
 export function describeDocsExamples(title: string, examples: DocsExample[]) {
     describe(`${title} @docsExamples`, () => {
         it("finds examples", () => {
@@ -781,6 +848,11 @@ export function describeDocsExamples(title: string, examples: DocsExample[]) {
                     const expected = KNOWN_FAILURES[core][key];
                     if (example.expectation) {
                         itExpectation(core, example);
+                    }
+                    // A known failure's save and reload, run all the same
+                    // and checked apart (exit criterion 4).
+                    if (core === "cells" && expected) {
+                        itRoundTrip(example, key);
                     }
                     it(`${exampleName(example)} (#${exampleHash(example)})`, async () => {
                         let failure: unknown = undefined;

@@ -56,6 +56,11 @@ component! {
     }
     // A point constrained to a line is projected onto it.
     // Its style overrides (ADR 0084), over its style's.
+    alternate_names {
+        // As the current core spells them.
+        coeffVar1: coeffvar1,
+        coeffVar2: coeffvar2,
+    }
     presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     // A whole drag of a line given by a point and a slope or direction
@@ -323,8 +328,9 @@ pub(super) fn plan_as(
         let [x2, y2] = Wire::point_or_default(through.get(1), attr::through, 1, second_default);
         [x1, y1, x2, y2, Wire::constant(0.0)]
     };
-    // slope, intercepts and coefficients from the two points:
-    // a = y2 - y1, b = x1 - x2, c = -(a x1 + b y1). The slope is the
+    // slope, intercepts and coefficients from the two points, as the
+    // current core gives them: a = y1 - y2, b = x2 - x1,
+    // c = -(a x1 + b y1) = x1 y2 - x2 y1. The slope is the
     // points' ratio even for a slope-based line, as in the current core
     // (NaN when the points coincide).
     let dy = wiring.hidden(Source::computed(OpSpec::Sub, vec![at.y2, at.y1]));
@@ -350,8 +356,8 @@ pub(super) fn plan_as(
             // could not land where it asks (CORE-REQUESTS row 35).
             xIntercept: Wire::computed(OpSpec::Shown, vec![xi]),
             yIntercept: Wire::computed(OpSpec::Shown, vec![yi]),
-            coeffvar1: Wire::own(dy),
-            coeffvar2: Wire::computed(OpSpec::Sub, vec![at.x1, at.x2]),
+            coeffvar1: Wire::computed(OpSpec::Sub, vec![at.y1, at.y2]),
+            coeffvar2: Wire::own(dx),
             coeff0: Wire::computed(OpSpec::Negate, vec![sum]),
             basedOnDirection: based_on_direction,
             equation,

@@ -339,6 +339,11 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "slider",
                 Contract {
                     props: Some(inputs::slider_props),
+                    // Its numbers or texts are its items, which it draws
+                    // as its ticks, not as children (slider.items).
+                    exclude_child: Some(|doc, k| {
+                        is_tag(doc, k, "number") || is_tag(doc, k, "text")
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -607,8 +612,7 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
 
 /// A division's heading level, which DoenetViewer draws as
 /// `h{level + 1}`: its written `level` when above zero (section.depth:
-/// "level sets the depth", though the cells core still refuses the
-/// attribute, #2994), else one deeper than its nearest sectioning
+/// "level sets the depth"), else one deeper than its nearest sectioning
 /// ancestor's, else 1. An aside, objectives, proof or paragraphs too
 /// (aside.depth, #4149), where the current core fixes it at 3 or 4 (#4152).
 fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {

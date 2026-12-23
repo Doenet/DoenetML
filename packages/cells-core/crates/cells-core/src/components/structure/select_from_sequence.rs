@@ -42,6 +42,12 @@ component! {
         numItems: list_len { rendered },
         value: by_planner,
         hide: by_planner { rendered },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [values, selectedValues, numbers],

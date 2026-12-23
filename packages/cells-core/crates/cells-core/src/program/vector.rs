@@ -35,7 +35,8 @@
 //! | `Wrap`                   | (x, lo, hi) → x wrapped into [lo, hi) | projection: the requested value wrapped, written to x                | x                 |
 //! | `Pair{by, dim}`          | (P, Q) → (A, B), by [`PairBy`]        | each coordinate apart: a point and an offset keep the offset unless  | P, Q              |
 //! |                          |                                       | the far point is asked; a midpoint and an offset move both ends; two |                   |
-//! |                          |                                       | points (`Mirror`, `Points`) are written as one point group           |                   |
+//! |                          |                                       | points (`Mirror`, `Points`) are written as one point group; corners  |                   |
+//! |                          |                                       | (`Corner`, `CornerMirror`) keep the end not asked                    |                   |
 //! | `Extent`                 | (a, b) → the distance from a to b     | both ends about their midpoint, the order kept, a negative size 0    | a, b              |
 //! | `Span`                   | (lo, hi) → hi − lo                    | both ends about their midpoint; refused for a size not finite and    | lo, hi            |
 //! |                          |                                       | positive                                                             |                   |
@@ -166,6 +167,15 @@ pub enum PairBy {
     /// `A = P`, `B = Q`: two given points (a rectangle's opposite
     /// corners), which a request moves as one point group.
     Points,
+    /// [`PairBy::Offset`] whose ends are corners (a rectangle's corner
+    /// and size): a request on one end alone keeps the other, the offset
+    /// following, as the current core's rectangle holds the opposite
+    /// corner (#3369); on both, the offset is kept.
+    Corner,
+    /// [`PairBy::Mirror`] whose ends are corners (a rectangle's corner
+    /// and center): a request on one end alone keeps the other, the
+    /// midpoint following (#3369).
+    CornerMirror,
 }
 
 /// Which of the two angles at a vertex a [`VecOp::AngleAt`] gives, as
@@ -2462,7 +2472,14 @@ impl VecOp {
                 let (j, b) = (k % d, k >= d);
                 let (p, q) = (1u64 << j, 1u64 << (d + j));
                 match (by, b) {
-                    (PairBy::Offset | PairBy::Mirror | PairBy::Points, false) => p,
+                    (
+                        PairBy::Offset
+                        | PairBy::Mirror
+                        | PairBy::Points
+                        | PairBy::Corner
+                        | PairBy::CornerMirror,
+                        false,
+                    ) => p,
                     (PairBy::Back, true) => p,
                     (PairBy::Points, true) => q,
                     _ => p | q,
@@ -3297,6 +3314,9 @@ impl VecOp {
                         PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
                         PairBy::Center => ((a + b) / 2.0, b - a),
                         PairBy::Points => (a, b),
+                        // `want` of an end not asked is where it is.
+                        PairBy::Corner => (a, b - a),
+                        PairBy::CornerMirror => (a, (a + b) / 2.0),
                     };
                     next[j] = np;
                     next[d + j] = nq;
@@ -3306,7 +3326,8 @@ impl VecOp {
                     // against a constrained one keeps the other's place
                     // relative to it, as the current core's movePolygon
                     // does; a point and an offset move apart.
-                    let together = matches!(by, PairBy::Mirror | PairBy::Points);
+                    let together =
+                        matches!(by, PairBy::Mirror | PairBy::Points | PairBy::CornerMirror);
                     let [a, b, c, d4, ..] = next;
                     return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
@@ -3491,9 +3512,9 @@ fn write_points(
 /// One coordinate of a [`VecOp::Pair`]'s two outputs from its inputs'.
 fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
     match by {
-        PairBy::Offset => (p, p + q),
+        PairBy::Offset | PairBy::Corner => (p, p + q),
         PairBy::Back => (p - q, p),
-        PairBy::Mirror => (p, 2.0 * q - p),
+        PairBy::Mirror | PairBy::CornerMirror => (p, 2.0 * q - p),
         PairBy::Center => (p - q / 2.0, p + q / 2.0),
         PairBy::Points => (p, q),
     }
@@ -4430,6 +4451,14 @@ mod writes {
             },
             VecOp::Pair {
                 by: PairBy::Points,
+                dim: 2,
+            },
+            VecOp::Pair {
+                by: PairBy::Corner,
+                dim: 1,
+            },
+            VecOp::Pair {
+                by: PairBy::CornerMirror,
                 dim: 2,
             },
             VecOp::Extent,
