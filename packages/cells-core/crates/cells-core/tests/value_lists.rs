@@ -246,3 +246,16 @@ fn an_equation_written_in_a_math_list_is_that_equation() {
         assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{typed}");
     }
 }
+
+/// An entry of a named sequence its type declares a list of booleans is
+/// a boolean where it is named alone, `true` or `false`, as it is inside
+/// a `<boolean>` or a `<text>`.
+#[test]
+fn an_entry_of_a_boolean_sequence_shows_as_a_boolean() {
+    let doc = load(
+        r#"<function name="f">3x(1-x)</function><graph><cobwebPolyline name="cw" function="$f" numPoints="3" initialPoint="(0.5,0)"/></graph>
+        <p name="p">$cw.correctVertices[1]|<text>$cw.correctVertices[1]</text></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "false|false");
+}

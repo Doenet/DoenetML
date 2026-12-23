@@ -4041,12 +4041,6 @@ steps:
     - { do: typeMath, name: mi2, value: "x+y", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[z] [x + y] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
-        fails:
-            - 'after step 14 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'
 ```
 
 ```yaml case

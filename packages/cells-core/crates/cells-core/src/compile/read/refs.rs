@@ -1516,16 +1516,20 @@ impl<'a> SourceReader<'a> {
                         let entry_seq = self
                             .settled
                             .entry_responses
-                            .contains_key(&(cur_t, x))
-                            .then(|| {
-                                let name = if record.1 {
-                                    "submittedEntries"
-                                } else {
-                                    "responseEntries"
+                            .get(&(cur_t, x))
+                            .and_then(|items| {
+                                // Of booleans, the boolean entries.
+                                let booleans = items.first().is_some_and(|&q| {
+                                    self.ref_value_kind(ar, cur_t, q) == Some(ValueKind::Boolean)
+                                });
+                                let name = match (booleans, record.1) {
+                                    (false, true) => "submittedEntries",
+                                    (false, false) => "responseEntries",
+                                    (true, true) => "submittedFlags",
+                                    (true, false) => "responseFlags",
                                 };
                                 x_ty.shape().sequence_position(name)
                             })
-                            .flatten()
                             .or(several_seq);
                         // A text has no entries, and an entry's entry is
                         // none: an error at the reference (NAMES-1.3).

@@ -1533,3 +1533,26 @@ fn an_index_into_a_several_choice_response_is_the_chosen_text() {
     doc.submit(a);
     assert_eq!(common::text(&doc, "s"), "z");
 }
+
+/// A `<list type="boolean" isResponse>` of references in a when is one
+/// response holding its entries as booleans: `$a.submittedResponse[k]`
+/// is entry k as submitted, `true` or `false`, kept through a save and a
+/// restore (#3668).
+#[test]
+fn a_boolean_list_marked_is_response_is_one_response_of_booleans() {
+    let src = r#"<booleanInput name="b1"/><booleanInput name="b2"/>
+        <answer name="a"><award matchPartial matchByExactPositions><when><list type="boolean" isResponse>$b1 $b2</list> = <list type="boolean">false true</list></when></award></answer>
+        <p name="p">$a.numSubmittedResponses|$a.submittedResponse[2]|$a.submittedResponse|$a.creditAchieved</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(common::text(&doc, "p"), "0|＿|＿, ＿|0");
+    common::set(&mut doc, "b2", "value", 1.0);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "p"), "1|true|false, true|1");
+    // What was submitted is kept: the inputs change, the record doesn't.
+    common::set(&mut doc, "b2", "value", 0.0);
+    let state = doc.save_state();
+    let mut again = load(src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(common::text(&again, "p"), "1|true|false, true|1");
+}
