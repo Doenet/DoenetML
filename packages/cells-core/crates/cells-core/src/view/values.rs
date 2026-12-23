@@ -374,6 +374,11 @@ impl Reader<'_> {
             if self.cell(cell).is_nan() {
                 return BLANK.into();
             }
+            // A solution of an `<odeSystem>` has no formula: it shows as
+            // the current core's numerical function, `0` (row 159).
+            if doc.is_ode_solution(cell) {
+                return "0".into();
+            }
             let display = self.display(c);
             return doc.display_latex(cell, &display);
         }

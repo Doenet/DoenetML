@@ -149,8 +149,10 @@ fn census() {
     // here, and its four literal heading cells, now text a reader may type
     // over, one each; its spreadsheet's `fixed`, which `onChange` reads,
     // one. Its ten math inputs' typed LaTeX (CORE-REQUESTS row 92), one
-    // each, here and below.
-    assert_eq!(sir.0, 2787, "sir.doenet as Context counted it");
+    // each, here and below. A conditional's or a feedback's `choice`, which
+    // a feedback's `updateWith` press writes (FEEDBACK update-with): its
+    // ten, one each.
+    assert_eq!(sir.0, 2797, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
@@ -166,6 +168,7 @@ fn census() {
     // `sir.doenet`'s three legend labels count two each.
     // A spreadsheet's places and its literal cells, which a reader types
     // into (ADR 0134): `sir.doenet`'s 808 places and four heading cells.
-    // Its ten math inputs' typed LaTeX (CORE-REQUESTS row 92).
-    assert!(sir.1 > 0 && sir.1 <= 890, "sir.doenet: {sir:?}");
+    // Its ten math inputs' typed LaTeX (CORE-REQUESTS row 92). Its
+    // conditionals' `choice`, which a feedback's `updateWith` writes.
+    assert!(sir.1 > 0 && sir.1 <= 893, "sir.doenet: {sir:?}");
 }

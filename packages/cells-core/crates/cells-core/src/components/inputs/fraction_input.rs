@@ -42,7 +42,12 @@ component! {
         minComponentWidth: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: echo_choice(&["start", "end"]),
+        // Its label as text (INHERITANCE-1.9; `plan_label`).
+        label: display { text },
         labelIsName: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -63,7 +68,8 @@ component! {
         bindValueTo: Ref,
         minComponentWidth: Number(0.0),
     }
-    params { VALUE_CHANGED }
+    actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+    params { VALUE_CHANGED, FOCUSED }
     inner {
         numerator: FractionInputPart,
         denominator: FractionInputPart,
@@ -130,6 +136,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![ports.expr]).into(),
         expr: expr.into(),
         numerator: num.port(at.expr).into(),

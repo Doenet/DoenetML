@@ -55,4 +55,13 @@ spec! {
         expect { "t.value" = "true false true false" }
         diagnostics []
     }
+
+    // An axis label's text as LaTeX, as a label's (#2866).
+    case "an axis label's latex" {
+        doenet r#"<label name="a">t <m>x</m></label>
+                  <graph decorative><xLabel name="x">t <m>x</m></xLabel><yLabel name="y">y</yLabel></graph>
+                  <text name="t">$a.latex|$x.latex|$y.latex</text>"#;
+        expect { "t.value" = "t x|t x|y" }
+        diagnostics []
+    }
 }

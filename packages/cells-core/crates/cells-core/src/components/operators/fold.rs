@@ -66,6 +66,13 @@ component! {
         unordered: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,
+        // How its text operands are read, as the current core's operand
+        // `<math>`s take them from it (`over_math::operand_reading`); its
+        // `format` they don't take, so it changes nothing.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
         // Done to its value after the operator, as a `<math>`'s: a
         // simplify one of its levels (ADR 0095).
         simplify: Text,
@@ -131,12 +138,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Fold::Count => Spelled::Never,
     };
     let attrs = Attrs::of(ctx.record());
-    let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     let post = over_math::simplify_post(simplify, attrs.expand);
+    let read = over_math::operand_reading(ctx);
     // One reference to a math value: its entries are the operands,
     // reduced inside the value (ADR 0063).
     let mut one_value = over_math::one_value(ctx, &pieces, false);
@@ -207,6 +215,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             _ => {
                 let id =
                     ctx.operator_expr(&args, |texts| spelled.of(texts).expect("a type over math"));
+                if let Some(opts) = read {
+                    ctx.read_as(id, opts);
+                }
                 kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
             }
         }

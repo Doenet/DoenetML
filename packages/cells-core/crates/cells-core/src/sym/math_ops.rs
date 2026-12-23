@@ -119,6 +119,19 @@ pub(crate) fn entries_vector(engine: &mut Engine, h: Handle) -> Handle {
     engine.store(e)
 }
 
+/// `h` with its entries as a vector those of `d`, the inverse of
+/// [`entries_vector`]: a tuple's or a list's entries (an entry written
+/// through an index), anything else one entry. None
+/// for another count of entries.
+pub(crate) fn with_entries_vector(engine: &mut Engine, h: Handle, d: Handle) -> Option<Handle> {
+    let items = match engine.expr(d) {
+        Expr::Seq(SeqKind::Tuple | SeqKind::List, xs) => xs.clone(),
+        x => vec![x.clone()],
+    };
+    let e = crate::sym::engine::with_vector_entries(engine.expr(h), items)?;
+    Some(engine.store(e))
+}
+
 /// `h`, a list of more than one entry made the tuple of its entries; any
 /// other value as it is (LISTS-2.9: a list alone in parentheses).
 pub(crate) fn list_as_tuple(engine: &mut Engine, h: Handle) -> Handle {

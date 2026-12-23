@@ -1,20 +1,20 @@
-list is its entries as a list: cells 41 · essential 12 · constant 14 · instrs 15 · components 8
-numRows and numColumns read its value as a matrix: cells 23 · essential 6 · constant 11 · instrs 6 · components 4
-a prefill is read with the input's options: cells 42 · essential 18 · constant 12 · instrs 12 · components 4
-an index on its matrix is a row: cells 26 · essential 6 · constant 13 · instrs 7 · components 3
-a prefillLatex naming an element reads its LaTeX: cells 34 · essential 12 · constant 14 · instrs 8 · components 5
-matrix and matrixSize read its value as a matrix: cells 32 · essential 6 · constant 14 · instrs 12 · components 6
-text and latex are the value, rounded by the input's settings: cells 35 · essential 12 · constant 12 · instrs 11 · components 6
-unbound: what is typed, its value the number it is: cells 24 · essential 6 · constant 12 · instrs 6 · components 4
-a numeric prefill is its value: cells 21 · essential 6 · constant 11 · instrs 4 · components 3
-a prefill reference seeds it without binding it: cells 24 · essential 6 · constant 14 · instrs 4 · components 7
-bound to a number it stays numeric: cells 29 · essential 12 · constant 11 · instrs 6 · components 8
-a reference child binds it as bindValueTo does: cells 20 · essential 6 · constant 11 · instrs 3 · components 4
-bound to a math list's entry, typing writes an expression there: cells 32 · essential 12 · constant 14 · instrs 6 · components 8
-bound to a symbolic math, it shows and writes its expression: cells 41 · essential 17 · constant 12 · instrs 12 · components 9
-bound to a point, typing a pair writes its coordinates: cells 63 · essential 25 · constant 23 · instrs 15 · components 8
-splitSymbols written with a reference is an error at it: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
-reading settings, prefillLatex and entries: cells 61 · essential 30 · constant 11 · instrs 20 · components 6
-prefillLatex reads back as written: cells 34 · essential 12 · constant 14 · instrs 8 · components 7
-a typed tuple writing one value twice: the first write wins: cells 22 · essential 6 · constant 11 · instrs 5 · components 4
-a typed tuple writes the entries that run backward: cells 24 · essential 6 · constant 13 · instrs 5 · components 5
+list is its entries as a list: cells 43 · essential 14 · constant 14 · instrs 15 · components 8
+numRows and numColumns read its value as a matrix: cells 24 · essential 7 · constant 11 · instrs 6 · components 4
+a prefill is read with the input's options: cells 45 · essential 21 · constant 12 · instrs 12 · components 4
+an index on its matrix is a row: cells 27 · essential 7 · constant 13 · instrs 7 · components 3
+a prefillLatex naming an element reads its LaTeX: cells 36 · essential 14 · constant 14 · instrs 8 · components 5
+matrix and matrixSize read its value as a matrix: cells 33 · essential 7 · constant 14 · instrs 12 · components 6
+text and latex are the value, rounded by the input's settings: cells 37 · essential 14 · constant 12 · instrs 11 · components 6
+unbound: what is typed, its value the number it is: cells 25 · essential 7 · constant 12 · instrs 6 · components 4
+a numeric prefill is its value: cells 22 · essential 7 · constant 11 · instrs 4 · components 3
+a prefill reference seeds it without binding it: cells 29 · essential 8 · constant 16 · instrs 5 · components 7
+bound to a number it stays numeric: cells 31 · essential 14 · constant 11 · instrs 6 · components 8
+a reference child binds it as bindValueTo does: cells 21 · essential 7 · constant 11 · instrs 3 · components 4
+bound to a math list's entry, typing writes an expression there: cells 34 · essential 14 · constant 14 · instrs 6 · components 8
+bound to a symbolic math, it shows and writes its expression: cells 44 · essential 20 · constant 12 · instrs 12 · components 9
+bound to a point, typing a pair writes its coordinates: cells 66 · essential 28 · constant 23 · instrs 15 · components 8
+splitSymbols written with a reference is an error at it: cells 11 · essential 3 · constant 8 · instrs 0 · components 3
+reading settings, prefillLatex and entries: cells 66 · essential 35 · constant 11 · instrs 20 · components 6
+prefillLatex reads back as written: cells 36 · essential 14 · constant 14 · instrs 8 · components 7
+a typed tuple writing one value twice: the first write wins: cells 23 · essential 7 · constant 11 · instrs 5 · components 4
+a typed tuple writes the entries that run backward: cells 25 · essential 7 · constant 13 · instrs 5 · components 5

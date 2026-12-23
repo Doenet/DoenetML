@@ -2241,7 +2241,7 @@ impl<'c> Builder<'c> {
             };
             if self.components.component_type[e.index()] == component_type {
                 out.push(e);
-            } else {
+            } else if self.components.component_type[e.index()].collected_through() {
                 self.collect_descendants(e, component_type, out);
             }
         }
@@ -2510,13 +2510,6 @@ impl<'c> Builder<'c> {
                         }
                     }
                 }
-                Leaf::Scope(ScopeConst::Seed(p)) => {
-                    let from = self
-                        .resolve_one(*p, inst.scope)
-                        .map_err(|e| resolve::arity_error_for(e, component_type, pi))?;
-                    self.seeds.push((s, from));
-                    BuiltSource::Given(f64::NAN)
-                }
                 // A copy with state's seed (ADR 0056).
                 Leaf::Scope(ScopeConst::SeedOf(arg)) => {
                     let from = self.arg_slot(*arg, comp, inst.scope, component_type, pi)?;
@@ -2589,6 +2582,7 @@ impl<'c> Builder<'c> {
                         // compares only through the planned `Eq` of own slots.
                         if let Arg::Ref(p, _) = a
                             && self.value_type(slot) == ValueType::Text
+                            && !matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
                         {
                             return Err(Error::Unsupported(format!(
                                 "a text value (${}) used as a number",
