@@ -85,6 +85,10 @@ pub(crate) trait Graph {
     /// references, `($a, $a)`, INTERACTION-2.4): the cell read twice is
     /// one path through it.
     fn first_wins(&self, node: Self::Node) -> bool;
+    /// Whether symbolic node `node` reads only its input's shape, the
+    /// count of its entries (`numDimensions`, a gate on it, #2989): no
+    /// entry an inverse writes changes it, so it is no path for a value.
+    fn shape_only(&self, node: Self::Node) -> bool;
     fn is_essential(&self, cell: Self::Cell) -> bool;
     /// Whether a constant flag holds `cell`, so no request reaches it and
     /// its inverse writes nothing.
@@ -188,6 +192,13 @@ impl Graph for ProgramGraph<'_> {
                     | super::SymKind::ListOf { .. }
                     | super::SymKind::LiveList { .. }
             )
+        )
+    }
+
+    fn shape_only(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if self.syms[s.index()].kind == super::SymKind::Count
         )
     }
 
@@ -654,7 +665,11 @@ impl<G: Graph> Walker<'_, G> {
             // A cell an entry-by-entry node reads again is one path.
             let first_wins = graph.first_wins(node);
             let mut read_once: Vec<G::Cell> = Vec::new();
+            let shape_only = graph.shape_only(node);
             for (c, &k) in graph.inputs(node).zip(&counts) {
+                if shape_only {
+                    continue;
+                }
                 if first_wins {
                     if read_once.contains(&c) {
                         continue;
