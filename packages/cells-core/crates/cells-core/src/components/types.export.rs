@@ -214,6 +214,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ),
     ("image", &["displayMode", "horizontalAlign"]),
     ("video", &["displayMode", "horizontalAlign"]),
+    // Its mode, a setting read in the tick (ADR 0089).
+    ("animateFromSequence", &["animationMode"]),
     ("parsons", &["horizontalAlign"]),
     // Its `animationMode`, a setting read in the tick (ADR 0089).
     ("animateFromSequence", &["animationMode"]),

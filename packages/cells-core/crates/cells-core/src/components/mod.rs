@@ -380,6 +380,8 @@ component_types! {
     OverValueMathList => values::over_value::math_list::DEFINITION,
     /// A `<numberList>` over a math value (ADR 0063).
     OverValueNumberList => values::over_value::number_list::DEFINITION,
+    OverValueTextList => values::over_text::text_list::DEFINITION,
+    OverValueBooleanList => values::over_text::boolean_list::DEFINITION,
     /// A `<pointList>` over a math value (ADR 0063).
     OverValuePointList => values::over_value::point_list::DEFINITION,
     /// `<summaryStatistics>`: statistics of the finite values of its
@@ -911,6 +913,26 @@ impl ComponentType {
                 Some(Role::BooleanValue)
             }
             _ => None,
+        }
+    }
+
+    /// Whether the type declares the prop at `sel` a math (ADR 0076 §7):
+    /// one the current core makes a math of where a reference names it,
+    /// whatever cell holds it (a circle's radius, a list operator's
+    /// entry; CORE-REQUESTS row 117). Asked only where a reference shows
+    /// one value, so a list prop there is one of its entries.
+    pub fn declares_math(self, sel: PropSel) -> bool {
+        if matches!(sel, PropSel::Derived { .. }) {
+            return false;
+        }
+        match self.prop_type(&self.sel_name(sel)) {
+            Some(PropType::Is(ComponentType::Math)) => true,
+            // One entry of a list of maths, where a reference names the
+            // list with an index (`$total[4]`).
+            Some(PropType::ListOf(ComponentType::Math)) => {
+                matches!(sel, PropSel::At(PropAt::List) | PropSel::TableList)
+            }
+            _ => false,
         }
     }
 
@@ -2251,7 +2273,10 @@ mod tests {
         // `referent_without_commas`: a text of a list written
         // `displayWithCommas="false"` joins its items with nothing between
         // them (LISTS-1.1, #4311).
-        const PLAN_CTX_METHODS: usize = 118;
+        // `enclosing_attr` reads the `boxAll` a section's cascade writes,
+        // and `extends` says a section takes its `boxed` from its referent
+        // (#107, `SectioningComponent`'s `boxed`).
+        const PLAN_CTX_METHODS: usize = 120;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

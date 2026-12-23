@@ -51,6 +51,10 @@ pub(crate) struct Echo {
     /// The keywords a keyword attribute takes (`written=value`), the first
     /// its default.
     pub(crate) choices: Option<&'static [&'static str]>,
+    /// An integer: what is written, rounded as `Math.round` rounds, 0
+    /// where that is no number (`valueOnNaN="0"`, as the current core's
+    /// `layer`).
+    pub(crate) integer: bool,
 }
 
 impl Echo {
@@ -74,9 +78,23 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
         echo: Some(Echo {
             default,
             choices: None,
+            integer: false,
         }),
         up: None,
     }
+}
+
+/// The row of an integer echo ([`Echo::integer`]) of `of` named `name`.
+const fn echo_integer(
+    of: &'static [ComponentType],
+    name: &'static str,
+    default: &'static str,
+) -> Derived {
+    let mut row = echo(of, name, default);
+    if let Some(echo) = row.echo.as_mut() {
+        echo.integer = true;
+    }
+    row
 }
 
 /// The row of a keyword echo of `of` named `name`.
@@ -93,6 +111,7 @@ const fn echo_choice(
         echo: Some(Echo {
             default: super::define::choice_value(choices[0]),
             choices: Some(choices),
+            integer: false,
         }),
         up: None,
     }
@@ -180,6 +199,97 @@ const FUNCTIONS: &[ComponentType] = &[
 ];
 
 /// Every derived prop.
+/// The graphical objects (`GraphicalComponent.js`), whose `layer` is an
+/// integer, 0 where it is no number.
+const LAYERED_GRAPHICAL: &[ComponentType] = &[
+    ComponentType::Angle,
+    ComponentType::BestFitLine,
+    ComponentType::Circle,
+    ComponentType::CobwebPolyline,
+    ComponentType::Curve,
+    ComponentType::Endpoint,
+    ComponentType::EquilibriumCurve,
+    ComponentType::EquilibriumLine,
+    ComponentType::EquilibriumPoint,
+    ComponentType::Line,
+    ComponentType::LineSegment,
+    ComponentType::Parabola,
+    ComponentType::Pegboard,
+    ComponentType::Point,
+    ComponentType::Polygon,
+    ComponentType::PolygonOverIterations,
+    ComponentType::Polyline,
+    ComponentType::PolylineOverIterations,
+    ComponentType::Ray,
+    ComponentType::Rectangle,
+    ComponentType::RegionBetweenCurveXAxis,
+    ComponentType::RegionBetweenCurves,
+    ComponentType::RegionHalfPlane,
+    ComponentType::RegularPolygon,
+    ComponentType::SlopeField,
+    ComponentType::StickyGroup,
+    ComponentType::Triangle,
+    ComponentType::Vector,
+    ComponentType::VectorField,
+];
+/// The math, number and text values, labels and images and functions that
+/// a graph may show, whose `layer` is a number.
+const LAYERED_VALUES: &[ComponentType] = &[
+    ComponentType::Abs,
+    ComponentType::ArgMax,
+    ComponentType::ArgMin,
+    ComponentType::Ceil,
+    ComponentType::ClampFunction,
+    ComponentType::ClampNumber,
+    ComponentType::ConvertSetToList,
+    ComponentType::Coords,
+    ComponentType::Count,
+    ComponentType::Derivative,
+    ComponentType::ElectronConfiguration,
+    ComponentType::Evaluate,
+    ComponentType::ExtractMath,
+    ComponentType::ExtractMathOperator,
+    ComponentType::Floor,
+    ComponentType::Function,
+    ComponentType::Gcd,
+    ComponentType::Image,
+    ComponentType::IntComma,
+    ComponentType::Integer,
+    ComponentType::Interval,
+    ComponentType::Label,
+    ComponentType::Latex,
+    ComponentType::Lcm,
+    ComponentType::InlineMath,
+    ComponentType::Math,
+    ComponentType::Matrix,
+    ComponentType::Max,
+    ComponentType::DisplayMath,
+    ComponentType::NumberedDisplayMath,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::NumberedEquation,
+    ComponentType::Min,
+    ComponentType::Mod,
+    ComponentType::MathRow,
+    ComponentType::Number,
+    ComponentType::PeriodicSet,
+    ComponentType::PiecewiseFunction,
+    ComponentType::Pluralize,
+    ComponentType::Product,
+    ComponentType::RightHandSide,
+    ComponentType::Round,
+    ComponentType::SetSmallToZero,
+    ComponentType::Sign,
+    ComponentType::StandardDeviation,
+    ComponentType::SubsetOfReals,
+    ComponentType::Sum,
+    ComponentType::Text,
+    ComponentType::Variance,
+    ComponentType::WrapFunctionPeriodic,
+    ComponentType::WrapNumberPeriodic,
+    ComponentType::AxisLabel,
+];
+
 pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: &[ComponentType::Number],
@@ -556,6 +666,12 @@ pub(crate) const DERIVED: &[Derived] = &[
         "prefill",
         "",
     ),
+    // The layer it is drawn on, 0 by default (a legend's 1): a graphical
+    // object's an integer, 0 where what is written is no number; a value's
+    // a number. The view keeps sending the attribute as written.
+    echo_integer(LAYERED_GRAPHICAL, "layer", "0"),
+    echo_integer(&[ComponentType::Legend], "layer", "1"),
+    echo(LAYERED_VALUES, "layer", "0"),
     // Whether it is a response, as written (ADR 0133): what an award
     // reads where it is written in one (ANSWERS), and read back on every
     // type, as the current core's `isResponse`.
@@ -567,6 +683,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: Some(Echo {
             default: "false",
             choices: None,
+            integer: false,
         }),
         up: None,
     },
