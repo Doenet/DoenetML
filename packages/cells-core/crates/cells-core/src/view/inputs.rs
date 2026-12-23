@@ -239,10 +239,7 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     // Why the LaTeX typed did not parse, shown in its preview
     // (CORE-REQUESTS row 37).
-    let error = typing
-        .as_ref()
-        .filter(|t| t.handle.is_nan())
-        .and_then(|t| t.error.clone());
+    let error = typing.as_ref().and_then(|t| t.error.clone());
     // With nothing being typed, the LaTeX typed last, which the input
     // saves, while its value is still the edit it was typed as: after a
     // reload too, the field as the student typed it (CORE-REQUESTS row
@@ -283,6 +280,18 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     out.insert("showPreview".into(), preview.into());
     if preview {
+        // A `prefillLatex` shown as written is read for one too, as what
+        // is typed is.
+        let error = error.or_else(|| {
+            prefill_latex
+                .as_deref()
+                .and_then(|l| r.doc.math_latex_error_for(c, l))
+        });
+        // What it shows for an input that does not parse is the blank its
+        // value is, not the LaTeX written, as the current core's.
+        if error.is_some() && prefill_latex.is_some() {
+            out.insert("immediateValueLatex".into(), "\u{ff3f}".into());
+        }
         out.insert(
             "errorMessageRawRenderer".into(),
             error.map_or(Value::Null, Value::from),
@@ -656,7 +665,9 @@ pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     }
 }
 
-/// The last `<label>` whose `forObject` names `c`.
+/// The last `<label>` whose `forObject` names `c`, outside a legend: one
+/// in a `<legend>` labels its entry there, not the object (as the current
+/// core's legend alone reads `forObject`).
 pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     let at = crate::components::containers::label::FOR_OBJECT;
     // The links are few: read them, not every component.
@@ -665,7 +676,20 @@ pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         .iter()
         .filter(|&&(k, a, t)| t == c && a == at && is_tag(doc, k, "label"))
         .map(|&(k, _, _)| k)
+        .filter(|&k| !in_legend(doc, k))
         .last()
+}
+
+/// Whether `c` is written in a `<legend>`.
+fn in_legend(doc: &Document, c: CompIdx) -> bool {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if is_tag(doc, at, "legend") {
+            return true;
+        }
+        p = doc.parent(at);
+    }
+    false
 }
 
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -779,6 +803,10 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                     format!("\\({}\\)", r.md_latex(k))
                 } else if is_tag(doc, k, "math") {
                     format!("\\({}\\)", r.math_latex(k))
+                } else if is_tag(doc, k, "point") {
+                    // Its coordinates as math (`$p.coords`), as the current
+                    // core's label typesets them.
+                    format!("\\({}\\)", super::graph::point_latex(r, k))
                 } else if is_tag(doc, k, "mathValue")
                     && let Some(cell) = prop_cell(doc, k, "value")
                     && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)

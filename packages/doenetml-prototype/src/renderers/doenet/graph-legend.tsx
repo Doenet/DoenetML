@@ -56,7 +56,22 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
     const position = (props.position ?? "upperright").toLowerCase();
     const boxed = props.boxed === true;
     const layer = 10 * (props.layer ?? 0);
-    const key = JSON.stringify([elements, position, boxed, layer, darkMode]);
+    // What its rows are built from; a label's text alone is given to the
+    // text object already showing the old one (below), so MathJax typesets
+    // the new label in place, as DoenetViewer's legend does.
+    const key = JSON.stringify([
+        elements.map((e) => ({
+            ...e,
+            label: e.label ? { hasLatex: e.label.hasLatex } : null,
+        })),
+        position,
+        boxed,
+        layer,
+        darkMode,
+    ]);
+    const labelsKey = JSON.stringify(elements.map((e) => e.label?.value));
+    const latestElements = React.useRef(elements);
+    latestElements.current = elements;
 
     const drawn = React.useRef<{ rows: Row[]; box: JSG.Polygon | null }>({
         rows: [],
@@ -97,7 +112,7 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
               ) as JSG.Polygon)
             : null;
         let anyLatex = false;
-        const rows: Row[] = elements.map((element) => {
+        const rows: Row[] = latestElements.current.map((element) => {
             const kind = element.swatchType ?? "line";
             const swatch = makeSwatch(board, element, kind, darkMode, layer);
             let label: JSG.Text | null = null;
@@ -148,6 +163,18 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
         // `key` holds everything it is drawn from.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [board, key]);
+
+    // A label whose text changed, in the text object that showed it.
+    const shownLabels = React.useRef(labelsKey);
+    React.useEffect(() => {
+        if (shownLabels.current === labelsKey) return;
+        shownLabels.current = labelsKey;
+        const rows = drawn.current.rows;
+        latestElements.current.forEach((element, i) => {
+            const label = rows[i]?.label;
+            if (label && element.label) label.setText(element.label.value);
+        });
+    }, [labelsKey]);
 
     // Laid out on each render: after a pan or a zoom (above).
     React.useEffect(() => {

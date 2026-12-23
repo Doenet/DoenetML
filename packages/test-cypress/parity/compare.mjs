@@ -287,6 +287,10 @@ const ALIASES = new Map([
     // view sends them as a math and a text, drawn with the same markup
     ["ion", "math"],
     ["latex", "text"],
+    // the cells core sends a `<cardSort>` as a matching whose cards are its
+    // premises, drawn with the markup DoenetViewer's card sort draws
+    ["cardSort", "matching"],
+    ["card", "premise"],
 ]);
 export function canonicalComp(comp) {
     return ALIASES.get(comp) ?? comp;

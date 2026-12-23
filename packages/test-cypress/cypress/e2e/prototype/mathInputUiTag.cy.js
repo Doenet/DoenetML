@@ -400,12 +400,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
     });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "inherits preview from answer showPreview",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("inherits preview from answer showPreview", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p>
       <answer showPreview>
         <mathInput name="mi" />
@@ -414,16 +410,13 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <p><textInput name="ti" /></p>
         `);
 
-            cy.get("#mi textarea").type("x", { force: true });
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            shouldContainMathText("#mi-preview", "x");
+        cy.get("#mi textarea").type("x", { force: true });
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        shouldContainMathText("#mi-preview", "x");
 
-            cy.get("#ti_input").focus();
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
-        },
-    );
+        cy.get("#ti_input").focus();
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
+    });
 
     it("does not show preview when showPreview is not set", () => {
         postDoenetMLWithMathJaxPrimed(`
@@ -798,64 +791,52 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "preview shows parse error message: start with invalid symbol",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("preview shows parse error message: start with invalid symbol", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p name="piv">$mi.immediateValue</p>
     `);
 
-            cy.get("#mi textarea").type("@", { force: true });
+        cy.get("#mi textarea").type("@", { force: true });
 
-            cy.get("#piv").should("contain.text", "\uff3f");
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            cy.get("#mi-preview .MathJax").should("not.exist");
-            cy.get("#mi-preview").should("contain.text", "Invalid symbol '@'");
-        },
-    );
+        cy.get("#piv").should("contain.text", "\uff3f");
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi-preview .MathJax").should("not.exist");
+        cy.get("#mi-preview").should("contain.text", "Invalid symbol '@'");
+    });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview, and sends what is typed only when it is entered",
-        "preview shows parse error message: change to including invalid symbol",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("preview shows parse error message: change to including invalid symbol", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p name="piv">$mi.immediateValue</p>
     `);
 
-            cy.get("#mi textarea").type("x", { force: true });
-            cy.get("#piv").should("contain.text", "x");
-            cy.get("#mi textarea").type("@", { force: true });
+        cy.get("#mi textarea").type("x", { force: true });
+        // As typed, then as MathJax draws it.
+        cy.get("#piv")
+            .invoke("text")
+            .should("match", /x|\u{1d465}/u);
+        cy.get("#mi textarea").type("@", { force: true });
 
-            cy.get("#piv").should("contain.text", "\uff3f");
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            cy.get("#mi-preview .MathJax").should("not.exist");
-            cy.get("#mi-preview").should("contain.text", "Invalid symbol '@'");
-        },
-    );
+        cy.get("#piv").should("contain.text", "\uff3f");
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi-preview .MathJax").should("not.exist");
+        cy.get("#mi-preview").should("contain.text", "Invalid symbol '@'");
+    });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "preview shows parse error message from prefillLatex",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("preview shows parse error message from prefillLatex", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview prefillLatex="s@g" /></p>
     <p name="piv">$mi.immediateValue</p>
     `);
 
-            cy.get("#mi textarea").focus();
+        cy.get("#mi textarea").focus();
 
-            cy.get("#piv").should("contain.text", "\uff3f");
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            cy.get("#mi-preview .MathJax").should("not.exist");
-            cy.get("#mi-preview").should("contain.text", "Invalid symbol '@'");
-        },
-    );
+        cy.get("#piv").should("contain.text", "\uff3f");
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        cy.get("#mi-preview .MathJax").should("not.exist");
+        cy.get("#mi-preview").should("contain.text", "Invalid symbol '@'");
+    });
 
     it("virtual keyboard types into the focused math input without taking focus from it", () => {
         // The tray used to blur the input on every press and the input used to

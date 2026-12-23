@@ -1,20 +1,20 @@
 {
     "summary": {
-        "attribute_errors": 19,
+        "attribute_errors": 56,
         "attributes": 4865,
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 104,
-            "computed": 1366,
+            "computed": 1363,
             "meta": 64,
             "style": 293
         },
-        "missing_properties": 1827,
+        "missing_properties": 1824,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1111,
+        "refused_attributes": 1101,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -128,6 +128,10 @@
             ]
         },
         "angle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 26,
             "missing": {
                 "computed": [
@@ -361,21 +365,21 @@
             "attributes": 8,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "attractToConstraint": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "attractToGrid": {
             "attributes": 16,
             "missing": {},
             "properties": 17,
-            "refused": ["hide", "disabled", "dz", "zOffset", "zThreshold"],
+            "refused": ["disabled", "dz", "zOffset", "zThreshold"],
             "unnamed": true
         },
         "award": {
@@ -495,7 +499,7 @@
         "booleanInput": {
             "attributes": 15,
             "missing": {
-                "computed": ["shortDescription", "focused", "anchor", "text"],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 20,
@@ -762,6 +766,10 @@
             "refused": []
         },
         "circle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 38,
             "missing": {
                 "computed": [
@@ -1039,35 +1047,35 @@
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constrainToGraph": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constrainToGrid": {
             "attributes": 12,
             "missing": {},
             "properties": 13,
-            "refused": ["hide", "disabled", "dz", "zOffset"],
+            "refused": ["disabled", "dz", "zOffset"],
             "unnamed": true
         },
         "constrainToInterior": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constraintUnion": {
             "attributes": 6,
             "missing": {},
             "properties": 7,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "controlVectors": {
@@ -1222,6 +1230,10 @@
             "refused": ["disabled"]
         },
         "curve": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 34,
             "missing": {
                 "computed": [
@@ -1471,6 +1483,10 @@
             ]
         },
         "equilibriumCurve": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 35,
             "missing": {
                 "computed": [
@@ -1942,6 +1958,7 @@
             "refused": []
         },
         "graph": {
+            "attribute_errors": ["grid: cells-bad-keyword"],
             "attributes": 41,
             "missing": {
                 "attribute echo": ["xTickScaleFactor", "yTickScaleFactor"],
@@ -2416,12 +2433,7 @@
                 "computed": ["label"]
             },
             "properties": 15,
-            "refused": [
-                "applyStyleToLabel",
-                "maskLabel",
-                "boxed",
-                "displayClosedSwatches"
-            ]
+            "refused": ["applyStyleToLabel", "maskLabel"]
         },
         "li": {
             "attributes": 15,
@@ -2692,7 +2704,6 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "text",
-                    "matrix",
                     "columns",
                     "rows"
                 ]
@@ -3416,6 +3427,10 @@
             ]
         },
         "polygon": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 38,
             "missing": {
                 "computed": [
@@ -3646,6 +3661,10 @@
             "refused": ["disabled", "maskLabel", "draggable"]
         },
         "rectangle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 41,
             "missing": {
                 "computed": [
@@ -3696,6 +3715,10 @@
             "refused": ["textType"]
         },
         "regionBetweenCurveXAxis": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
@@ -3705,6 +3728,10 @@
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regionBetweenCurves": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
@@ -3722,6 +3749,10 @@
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regularPolygon": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 47,
             "missing": {
                 "computed": [
@@ -4373,6 +4404,24 @@
             "refused": ["applyStyleToLabel", "maskLabel", "angleThreshold"]
         },
         "styleDefinition": {
+            "attribute_errors": [
+                "lineColor: cells-bad-style-value",
+                "lineColorDarkMode: cells-bad-style-value",
+                "lineOpacity: cells-bad-style-value",
+                "markerColor: cells-bad-style-value",
+                "markerColorDarkMode: cells-bad-style-value",
+                "markerOpacity: cells-bad-style-value",
+                "fillColor: cells-bad-style-value",
+                "fillColorDarkMode: cells-bad-style-value",
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value",
+                "textColor: cells-bad-style-value",
+                "textColorDarkMode: cells-bad-style-value",
+                "highContrastColor: cells-bad-style-value",
+                "highContrastColorDarkMode: cells-bad-style-value",
+                "backgroundColor: cells-bad-style-value",
+                "backgroundColorDarkMode: cells-bad-style-value"
+            ],
             "attributes": 44,
             "missing": {},
             "properties": 6,
@@ -4617,7 +4666,6 @@
                     "shortDescription",
                     "focused",
                     "anchor",
-                    "text",
                     "words",
                     "characters",
                     "list"
@@ -4644,6 +4692,10 @@
             "refused": []
         },
         "triangle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 38,
             "missing": {
                 "computed": [

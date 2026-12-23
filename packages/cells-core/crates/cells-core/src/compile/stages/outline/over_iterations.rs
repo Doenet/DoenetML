@@ -20,14 +20,14 @@ impl Outlining<'_> {
     /// shape (ADR 0032).
     pub(super) fn settle_over_iterations(&mut self) {
         let pending: Vec<_> = std::mem::take(&mut self.over_iterations);
-        let mut done: HashMap<(TemplateId, ElemId), bool> = HashMap::new();
+        let mut done: HashMap<(TemplateId, ElemId), bool> = HashMap::default();
         for &(t, e) in &pending {
             self.settle_over_iteration(t, e, &mut done);
         }
         // A clone of one is one too, keyed by the copy it is in (the
         // build's `repeat_node`): a copy holding two of them is refused,
         // as their iterations would share that key.
-        let mut copies: HashMap<(TemplateId, ElemId), usize> = HashMap::new();
+        let mut copies: HashMap<(TemplateId, ElemId), usize> = HashMap::default();
         loop {
             let mut changed = false;
             for t in 0..self.settled.templates.len() {

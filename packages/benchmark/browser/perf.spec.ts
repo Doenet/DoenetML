@@ -317,18 +317,32 @@ const KEY_ROUNDS = 3;
  */
 async function typeKeys(
     page: Page,
-    input: { target: string; keys: string[]; field?: string },
+    input: { target: string; keys: string[]; field?: string; open?: string },
 ) {
     const id = input.target.replace(/\[(\d+)\]/g, ":$1");
     const fieldId = input.field ?? `${id}_input`;
     // A field in a closed `<details>` (a collapsible section or aside)
     // takes no focus: open it, as a reader would, before timing a key.
+    // A field in a closed aside that draws its contents only once opened
+    // is not on the page at all: the key names the aside (`open`, its
+    // title), whose toggle both viewers draw as a collapsed button.
     const opened = await page.evaluate(
-        ({ id, fieldId }) => {
+        ({ id, fieldId, open }) => {
+            let n = 0;
+            if (open) {
+                for (const b of document.querySelectorAll<HTMLElement>(
+                    'button[aria-expanded="false"]',
+                )) {
+                    // "<title> (click to open)" in both viewers.
+                    if (b.textContent?.trim().startsWith(open)) {
+                        b.click();
+                        n++;
+                    }
+                }
+            }
             const field =
                 document.getElementById(fieldId) ??
                 document.getElementById(id)?.querySelector("textarea, input");
-            let n = 0;
             for (let e = field?.parentElement; e; e = e.parentElement) {
                 if (e instanceof HTMLDetailsElement && !e.open) {
                     e.querySelector<HTMLElement>(":scope > summary")?.click();
@@ -337,7 +351,7 @@ async function typeKeys(
             }
             return n;
         },
-        { id, fieldId },
+        { id, fieldId, open: input.open },
     );
     if (opened) await page.waitForTimeout(KEY_QUIET_MS);
     const found = await page.evaluate(
@@ -508,15 +522,19 @@ for (const m of FIXTURES) {
                 // paths become ids with `[i]` as `:i`). A target drawn in a
                 // graph (`"in_graph": true`) has no element of its own in the
                 // JS viewer, which waits for the board instead (`inGraph`).
+                // A fixture whose first target is not drawn at load (inside
+                // a closed aside) names an element that is (`load_wait`).
                 const waitFor =
-                    first.action === "none"
-                        ? {}
-                        : first.action === "movePoint"
-                          ? { board: true }
-                          : {
-                                id: first.target.replace(/\[(\d+)\]/g, ":$1"),
-                                inGraph: m.in_graph === true,
-                            };
+                    typeof m.load_wait === "string"
+                        ? { id: m.load_wait }
+                        : first.action === "none"
+                          ? {}
+                          : first.action === "movePoint"
+                            ? { board: true }
+                            : {
+                                  id: first.target.replace(/\[(\d+)\]/g, ":$1"),
+                                  inGraph: m.in_graph === true,
+                              };
                 record.load_ms = await deadline(
                     page.evaluate(
                         ({ text, waitFor }) =>
