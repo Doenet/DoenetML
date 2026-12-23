@@ -330,7 +330,11 @@ impl<'c> Stamp<'c> {
                 // A number its type declares a math shows as a math of
                 // it, as the build makes it (CORE-REQUESTS row 117).
                 let as_math = held == Some(PortType::Num) && prop.of.declares_math(prop.sel);
+                // A text or LaTeX after the prop is a text, whatever the
+                // prop shows as (a boolean entry's `text`, #4378).
+                let then = self.c.plans.refs[p.index()].then;
                 let component_type = match prop.of.shows_as(prop.sel) {
+                    _ if let Some(then) = then => then.role().ty(),
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
                     None if held == Some(PortType::Text) => Role::TextValue.ty(),
@@ -624,7 +628,7 @@ impl<'c> Stamp<'c> {
         for k in self.children(c) {
             if self.component_type(k) == component_type {
                 out.push(k);
-            } else {
+            } else if self.component_type(k).collected_through() {
                 self.descendants(k, component_type, out);
             }
         }

@@ -2963,18 +2963,18 @@ fn a_copy_of_a_label_keeps_its_markup() {
         if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
 }
 
-/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
-/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
+/// as one; an extend of it is linked to the entry and stays empty (REFERENCES-1.1's
 /// exception, CORE-REQUESTS row 141).
 #[test]
 fn a_bare_selected_value_before_a_choice_is_the_blank() {
-    let doc = load(
+    let mut doc = load(
         r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
     )
     .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let text_in = |name: &str| {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
             panic!("{name} is drawn");
         };
         let id = children
@@ -2984,10 +2984,21 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
                 FlatDastContent::Text(_) => None,
             })
             .unwrap();
-        props(&root.elements[&id])["value"].clone()
+        props(&root.elements[&id]).clone()
     };
-    assert_eq!(text_in("p"), "＿");
-    assert_eq!(text_in("q"), "");
+    // The blank is flagged, to be drawn as one; an empty value is not.
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    // Once a choice is made the flag is sent false, since an update merges props.
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "b");
+    assert_eq!(p["blank"], false);
 }
 
 /// `inline` on an answer of choices draws the choice input it makes
@@ -4558,6 +4569,34 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
     let arg = r#"<argMax><sequence length="$n"/></argMax>|<argMin>4 <sequence length="$n" from="9"/></argMin>"#;
     assert_eq!(text("3", arg), "3|1");
     assert_eq!(text("0", arg), "0|1");
+    // A capped list among another's operands is its live entries.
+    assert_eq!(
+        text(
+            "3",
+            r#"<shuffle name="sh"><sequence length="$n"/></shuffle>|<sort>$sh</sort>"#
+        )
+        .split('|')
+        .nth(1),
+        Some("1, 2, 3")
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<sort name="s">9 <sequence length="$n"/></sort>|<cumulativeSum>$s</cumulativeSum>|<sort>$s 4</sort>|<list type="number">0 $s</list>"#
+        ),
+        "1, 2, 3, 9|1, 3, 6, 15|1, 2, 3, 4, 9|0, 1, 2, 3, 9"
+    );
+    // A capped list of a known count splices as its entries, past the
+    // cap too.
+    assert_eq!(
+        text(
+            "3",
+            r#"<cumulativeSum name="c">2 3</cumulativeSum><sequence name="d" from="1" to="40"/><searchSorted name="w" target="$d">$c</searchSorted><tally name="t" categories="1 2 3">$w</tally>|$t|<sum>$t</sum>"#
+        )
+        .rsplit_once('|')
+        .map(|(a, b)| format!("{}|{b}", a.rsplit('|').next().unwrap())),
+        Some("2, 3, 35|40".to_string())
+    );
 }
 
 /// A typed list holding, written last, a collection whose count a value
@@ -4600,5 +4639,97 @@ fn a_typed_list_with_a_sequence_whose_length_a_value_gives_follows_its_count() {
             r#"<list type="number">7 <repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence></list>"#
         ),
         "7, 1, 2, 3"
+    );
+}
+
+// An `<odeSystem>`'s solution has no formula: a function of it shows as the
+// current core's numerical function, `0`, and a number of its value shows
+// as the function's settings say (CORE-REQUESTS row 159).
+#[test]
+fn an_ode_solution_shows_as_the_current_core_shows_it() {
+    let doc = load(
+        r#"<number name="t">10</number>
+           <odeSystem name="ode" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+           <p><function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8"/></p>
+           <p><m name="m">f($t) = <number>$$f($t)</number></m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "f"))["latex"], "0");
+    assert_eq!(
+        props(element(&root, &v, &doc, "m"))["latex"],
+        "f(10) = 22026.46854132"
+    );
+}
+
+/// A button with no label written shows its `label` property, which an
+/// `updateValue` may change (#2984).
+#[test]
+fn a_button_shows_the_label_an_update_writes() {
+    let mut doc = load(r#"<updateValue name="uv" target="$uv.label" newValue="Hello!"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "");
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "Hello!");
+}
+
+#[test]
+fn a_sort_by_the_component_an_input_names_follows_it() {
+    let text = |i: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="i" prefill="{i}"/><p name="p"><sort sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sort>|<sortIndices sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sortIndices>|<sort sortByComponent="2.2"><point>(0,5)</point><point>(-2,6)</point></sort></p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text("1"),
+        "(-2, 6), (0, 5), (7, -3)|2, 1, 3|(0, 5), (-2, 6)"
+    );
+    assert_eq!(
+        text("2"),
+        "(7, -3), (0, 5), (-2, 6)|3, 1, 2|(0, 5), (-2, 6)"
+    );
+}
+
+#[test]
+fn a_property_after_a_list_entry_is_the_entrys() {
+    let text = |body: &str| {
+        let doc = load(&format!(r#"<p name="p">{body}</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-w0267" || d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    // A boolean entry's text is `true` or `false`, a text.
+    assert_eq!(
+        text(
+            r#"<list name="bl" type="boolean">true false</list>|$bl[1].text|$bl[2].text|<text>$bl[1].text</text>|$bl[2].value"#
+        ),
+        "true, false|true|false|true|false"
+    );
+    // A number's number is itself; a math's is its number, as a math.
+    assert_eq!(
+        text(
+            r#"<sequence name="q" length="3"/>|$q[2].number|<mathList name="l">x 2/4</mathList>|$l[1].number|$l[2].number"#
+        ),
+        "1, 2, 3|2|x, 2/4|NaN|0.5"
+    );
+    assert_eq!(
+        text(
+            r#"<sequence name="s" length="3" from="1.23456" step="1.23456"/><cumulativeSum name="c">$s</cumulativeSum>|$c[2].value|$c[2].text|$c[2].latex|$c[2].number"#
+        ),
+        "1.23, 2.47, 3.71.23, 3.7, 7.41|3.7|3.7|3.7|3.7"
     );
 }

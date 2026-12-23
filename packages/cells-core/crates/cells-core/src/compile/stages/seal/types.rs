@@ -456,12 +456,6 @@ impl<'s, 'a> Types<'s, 'a> {
                 Leaf::GivenText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,
                 Leaf::Scope(ScopeConst::IterIndex | ScopeConst::Draw) => PortType::Num,
-                Leaf::Scope(ScopeConst::Seed(p)) => {
-                    if check {
-                        self.one_cell(t, e, *p, ArityOf::Prop(pi))?;
-                    }
-                    PortType::Math
-                }
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
                     if check {
                         self.one_cell(t, e, *p, ArityOf::Prop(pi))?;
@@ -550,7 +544,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text());
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
-                    let chooses = matches!(**spec, OpSpec::Vec(VecOp::Choose { .. }));
+                    // A follow too: its source and what was written
+                    // (ADR 0012, amended).
+                    let chooses =
+                        matches!(**spec, OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow));
                     // A value shown as it is holds what it reads; a value
                     // else a fallback, what both hold (a spreadsheet's cell
                     // typed over from a prefill of references).
@@ -997,9 +994,13 @@ impl<'s, 'a> Types<'s, 'a> {
         let mut cells = self.port_cells(t, e, p, check)?;
         // A math's text or LaTeX after its prop (#4417): one text, no port
         // of the table.
-        if self.seal.ar.refs[p.index()].then.is_some() {
+        if let Some(then) = self.seal.ar.refs[p.index()].then {
             if !cells.types.is_empty() {
-                cells.types = vec![PortType::Text];
+                cells.types = vec![if then.number {
+                    PortType::Math
+                } else {
+                    PortType::Text
+                }];
             }
             cells.at.clear();
             cells.shape = None;
@@ -1518,9 +1519,10 @@ impl<'s, 'a> Types<'s, 'a> {
                                 out.extend(items);
                             }
                         }
-                        Body::Plain => {
+                        Body::Plain if row.component_type.collected_through() => {
                             self.gather(t, Some(k), component_type, in_repeat, out, varies, seen);
                         }
+                        Body::Plain => {}
                     }
                 }
                 // A `$ref` child is a copy of what it names when that is a

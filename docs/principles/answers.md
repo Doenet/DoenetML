@@ -418,26 +418,6 @@ expectedFailures:
             - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
-    cells:
-        ref: "#3686"
-        reason: "no warning at a forAnswer naming what isn't an answer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 4 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 5 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 6 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 7 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 8 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 9 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 10 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
-            - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
@@ -947,17 +927,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$t.currentResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-    cells:
-        ref: "#4551"
-        reason: "an index after the one response is refused"
-        fails:
-            - 'after the load: t1 shows'
-            - 'after the load: no error at "$t.submittedResponse[1]'
-            - 'after the load: no error at "$t.currentResponse[1]'
-            - 'after step 1 (typeMath): no error at "$t.submittedResponse[1]'
-            - 'after step 1 (typeMath): no error at "$t.currentResponse[1]'
-            - 'after step 2 (submit): no error at "$t.submittedResponse[1]'
-            - 'after step 2 (submit): no error at "$t.currentResponse[1]'
 ```
 
 ```yaml case
@@ -991,20 +960,6 @@ expectedFailures:
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
             - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]"'
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-    cells:
-        ref: "#4551"
-        reason: "an index after the one response is refused"
-        fails:
-            - 'after step 1 (choose): c shows'
-            - 'after step 2 (submit): c shows'
-            - 'after step 2 (submit): s shows'
-            - 'after step 3 (reload): c shows'
-            - 'after step 3 (reload): s shows'
-            - 'after the load: e shows'
-            - 'after the load: no error at "$a.submittedResponse[2][1]'
-            - 'after step 1 (choose): no error at "$a.submittedResponse[2][1]'
-            - 'after step 2 (submit): no error at "$a.submittedResponse[2][1]'
-            - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]'
 ```
 
 ```yaml case
@@ -4066,12 +4021,6 @@ steps:
     - { do: typeMath, name: mi2, value: "x+y", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[z] [x + y] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
-        fails:
-            - 'after step 14 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'
 ```
 
 ```yaml case

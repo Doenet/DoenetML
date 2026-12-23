@@ -6,6 +6,7 @@ import {
     footnoteAriaOnly,
     maskedDiffs,
     asideDepthOnly,
+    aggregate,
 } from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
@@ -235,4 +236,30 @@ test("an aside heading's caret offset follows its font size; another element's d
         ),
         false,
     );
+});
+
+test("a document with no visible difference isn't ranked, though its DOM differs", () => {
+    const page = {
+        bodyFont: "f",
+        mathCount: 0,
+        unrenderedMath: false,
+        height: 100,
+    };
+    const full = (origin, visible) => ({
+        key: origin,
+        origin,
+        random: false,
+        visible,
+        visibleAligned: visible,
+        textSame: true,
+        dom: [line("old", "img[src=a.png]", "image")],
+        styles: [],
+        pixel: { comps: {} },
+        errors: { js: [], prototype: [] },
+        page: { js: page, prototype: page },
+    });
+    const a = aggregate([full("hidden", false), full("shown", true)]);
+    const image = a.ranked.find((c) => c.name === "image");
+    assert.equal(image.docs, 1);
+    assert.equal(image.example, "shown");
 });

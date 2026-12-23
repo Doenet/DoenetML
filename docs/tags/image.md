@@ -103,9 +103,8 @@ expectedFailures:
             - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
             - "after the load: unexpected info doenet-i0021"
     cells:
-        ref: "#3002"
-        reason: "a code that isn't a license code is dropped, with no error, and an image has no licenseNames property"
+        ref: "#4669"
+        reason: "the case expects no box, but DIAGNOSTICS-1.2 shows every error's box, here after the image (a spec contradiction, as #4669)"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
 ```

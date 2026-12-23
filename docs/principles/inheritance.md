@@ -719,6 +719,48 @@ steps:
 ```
 
 ```yaml case
+name: fixLocation holds a math in a graph where it is drawn, and its value still changes through an input bound to an extend
+principle: [INHERITANCE-1.2, REFERENCES-1.5]
+doenetML: |
+    <graph><math name="m" fixLocation anchor="(1,2)" draggable>x</math><math name="free" anchor="(3,3)">f</math></graph>
+    <math name="m2" extend="$m"/>
+    <mathInput name="mi" bindValueTo="$m2"/>
+expect:
+    shows: "[graph: math, math] x [x]"
+    renders:
+        m: { anchor: [1, 2], text: x, movable: false }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: m
+      to: [5, 6]
+      expect:
+          renders:
+              m: { anchor: [1, 2] }
+    - do: drag
+      name: free
+      to: [5, 6]
+      expect:
+          renders:
+              free: { anchor: [5, 6] }
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect:
+          shows: "[graph: math, math] y [y]"
+          renders:
+              m: { anchor: [1, 2], text: y }
+expectedFailures:
+    cells:
+        ref: "#4237"
+        reason: "fixLocation isn't sent, so the math is drawn movable, and a drag moves it"
+        fails:
+            - "after the load: renders m: movable"
+            - "after step 1 (drag): renders m: anchor"
+            - "after step 3 (typeMath): renders m: anchor"
+```
+
+```yaml case
 name: fixLocation holds a point's coordinates and a line's equation against an entry through a math reading the whole object
 principle: INHERITANCE-1.2
 doenetML: |
@@ -3484,8 +3526,8 @@ expectedFailures:
             - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
     cells:
-        ref: "#4227"
-        reason: "the section is sent its style, but it is drawn as a division, whose renderer reads none: its heading, words and list items are in the page's color"
+        ref: "#4227 (#4042 comment 8003857821)"
+        reason: "the core sends the section its style, but names it `division`, which textStyles.ts reads as a renderer that reads no style: the element name and the renderer map are the prototype team's to agree"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
@@ -5001,15 +5043,6 @@ doenetML: |
     <p>[$nl] [$pl] [$cs] [$srt] [$shf] [$col] [$int] [$sub] [$spn]</p>
     <p>[<list extend="$nl"/>] [<sort extend="$srt"/>]</p>
 expect: { shows: "a 11 12 b [] [] [] [] [] [] [] [] [] [] []" }
-expectedFailures:
-    cells:
-        ref: "#2982, #3015"
-        reason: "hide isn't supported on a <substitute> or a <samplePrimeNumbers>, and a hidden <sort> and <shuffle> are drawn; each is drawn, and so is the reference to it; $col is refused (cells-uncopyable-type)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<substitute name=\"sub\" match=\"x\" replacement=\"y\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<samplePrimeNumbers name=\"spn\" hide/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
 ```
 
 ```yaml case
@@ -5041,12 +5074,6 @@ doenetML: |
     <p>[$sel.t1] [$sel.t2] [$rep[1]] [$rep[2].v] [$nl[1]] [$srt[1]]</p>
     <p>[$grp.P] [$P.x] [$nl.numItems]</p>
 expect: { shows: "[a] [b] [r1] [2] [1] [1] [( 1, 2 )] [1] [2]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a hidden <sort> is drawn, with no diagnostic"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5093,15 +5120,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[y]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <answer>: the answer is drawn, with an error box, and $a shows it again"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
-            - 'after step 1 (submit): shows'
-            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
 ```
 
 ```yaml case
@@ -5962,13 +5980,6 @@ expectedFailures:
             - "after the load: $ABCdef.label is"
             - "after the load: $aBC.label is"
             - "after the load: $x2Go.label is"
-    cells:
-        ref: "#2984"
-        reason: "a run of capitals, and a digit, aren't split as the current core splits them"
-        fails:
-            - "after the load: $ABCdef.label is"
-            - "after the load: $aBC.label is"
-            - "after the load: $x2Go.label is"
 ```
 
 ```yaml case
@@ -6078,14 +6089,6 @@ expect: { shows: "" }
 steps:
     - { do: click, name: uv, expect: { shows: "Hello!" } }
     - { do: reload, expect: { shows: "Hello!" } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
 ```
 
 ```yaml case

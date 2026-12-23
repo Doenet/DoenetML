@@ -1,4 +1,4 @@
-a numeric math is its number, and a request through it lands on what it reads: cells 26 · essential 6 · constant 13 · instrs 7 · components 6
+a numeric math is its number, and a request through it lands on what it reads: cells 27 · essential 7 · constant 13 · instrs 7 · components 6
 an extend of a product or a sum takes its own simplify: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 the minus sign is a minus: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 a lone -0 is kept as written, and is 0: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
@@ -17,13 +17,13 @@ format=latex reads LaTeX: cells 12 · essential 0 · constant 12 · instrs 0 · 
 LaTeX holding a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 symbols split unless splitSymbols is false: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 functionSymbols are applied: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
-a reading attribute bound to a reference is refused: cells 10 · essential 2 · constant 8 · instrs 0 · components 4
+a reading attribute bound to a reference is refused: cells 11 · essential 3 · constant 8 · instrs 0 · components 4
 text the compile does not read is the engine's: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 an evaluation in math is the function's formula at its input: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 an evaluation in math follows its input and the numbers its formula reads: cells 15 · essential 2 · constant 8 · instrs 5 · components 7
 a math holding one reference to an unordered math is unordered: cells 21 · essential 0 · constant 21 · instrs 0 · components 10
-a tuple's entries are read by index and follow what they read: cells 27 · essential 6 · constant 12 · instrs 9 · components 9
-display settings are values: cells 30 · essential 8 · constant 18 · instrs 4 · components 8
+a tuple's entries are read by index and follow what they read: cells 28 · essential 7 · constant 12 · instrs 9 · components 9
+display settings are values: cells 32 · essential 10 · constant 18 · instrs 4 · components 8
 constant math text is kept as written, its value the number: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
 simplify takes the current core's levels short of full: cells 17 · essential 0 · constant 17 · instrs 0 · components 6
 a simplify keyword the math does not take is an error, and the math is made without it: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
@@ -38,14 +38,14 @@ a copy of a list whose count only a build knows: cells 30 · essential 2 · cons
 a point in each iteration, and a collected point: cells 36 · essential 6 · constant 24 · instrs 6 · components 15
 a list of texts in a math is refused: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a tuple holds its entries: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
-a value written to a simplified math shows simplified: cells 35 · essential 12 · constant 13 · instrs 10 · components 7
-a simplified tuple simplifies its entries: cells 37 · essential 7 · constant 22 · instrs 8 · components 8
+a value written to a simplified math shows simplified: cells 37 · essential 14 · constant 13 · instrs 10 · components 7
+a simplified tuple simplifies its entries: cells 38 · essential 8 · constant 22 · instrs 8 · components 8
 an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5
-a tuple writes each entry it changes: cells 49 · essential 21 · constant 13 · instrs 15 · components 12
-an index or an entry's name is that entry: cells 39 · essential 7 · constant 24 · instrs 8 · components 14
+a tuple writes each entry it changes: cells 52 · essential 24 · constant 13 · instrs 15 · components 12
+an index or an entry's name is that entry: cells 40 · essential 8 · constant 24 · instrs 8 · components 14
 a literal index past its entries names none: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 a point's coordinates from a math are its entries, which a drag writes: cells 45 · essential 12 · constant 25 · instrs 4 · components 12
-valueOnBlank: cells 36 · essential 6 · constant 15 · instrs 15 · components 9
+valueOnBlank: cells 37 · essential 7 · constant 15 · instrs 15 · components 9
 its shape reads back as a list and a matrix: cells 35 · essential 0 · constant 35 · instrs 0 · components 14
 an m in a math or a list of maths is its math: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
 a math's vector, x, assumptions, functionSymbols and draggable: cells 47 · essential 0 · constant 47 · instrs 0 · components 12

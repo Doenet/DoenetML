@@ -392,6 +392,11 @@ pub enum SymKind {
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
     /// NaN where it has none; a math lowered to numbers its value.
     MathNumber,
+    /// Inputs (written, expression, value): a math as written, what a
+    /// comparison as written reads (`symbolicEquality`, #3471): its text
+    /// as written where it is lowered to numbers (`-$n` as `-(-5)`), else
+    /// its expression, else its value as a number.
+    AsWritten,
     /// Inputs (expression, value): whether a math is a number as it
     /// stands (`isNumber`), or, `numeric`, whether it evaluates to a real
     /// number (`isNumeric`; #3646), 1 or 0. A math lowered to numbers is
@@ -575,6 +580,14 @@ pub enum SymKind {
     /// per variable (ADR 0081).
     Pack {
         /// How many inputs.
+        n: u8,
+    },
+    /// A function's domain as the current core's `domain` reads: for each
+    /// of its `n` variables, four inputs (the endpoints, ±∞ for none, and
+    /// whether each end is closed, 1, or open, 0) as one interval: the
+    /// list of them (ADR 0049, 0081).
+    Domains {
+        /// How many variables.
         n: u8,
     },
     /// The tuple of its `n` inputs, each a number or a math cell: a
@@ -1349,7 +1362,7 @@ impl SymKind {
     /// where it was lowered to one (#2987), so a write to the math reaches
     /// it along one path (ADR 0026).
     pub fn reads_fallback(self) -> bool {
-        matches!(self, SymKind::EntriesList)
+        matches!(self, SymKind::EntriesList | SymKind::EntriesVector)
     }
 
     /// The input positions its inverse may write: `Evaluate`'s expression,
@@ -1363,7 +1376,7 @@ impl SymKind {
             } => 1,
             SymKind::Entry | SymKind::ListItem | SymKind::ListAtMost { .. } => 1,
             // A math's entries as a list write its expression (#2987).
-            SymKind::EntriesList => 1,
+            SymKind::EntriesList | SymKind::EntriesVector => 1,
             SymKind::MatrixSize {
                 remembers: true, ..
             } => 0b11,
@@ -1520,6 +1533,7 @@ impl SymKind {
                 | SymKind::LineEquation { .. }
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
+                | SymKind::AsWritten
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
@@ -1533,6 +1547,7 @@ impl SymKind {
                 | SymKind::SequenceTermsLeft { count: false, .. }
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
+                | SymKind::Domains { .. }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
@@ -1694,6 +1709,7 @@ impl OpSpec {
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
+            OpSpec::Sym(SymKind::AsWritten) => 3,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
                     9
@@ -1763,6 +1779,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
+            OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(
                 SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
             ) => *n as usize,
@@ -1915,6 +1932,7 @@ mod arity {
             OpSpec::Vec(VecOp::ProjectLine),
             OpSpec::Vec(VecOp::First { n: 3 }),
             OpSpec::Vec(VecOp::Choose { n: 3 }),
+            OpSpec::Vec(VecOp::Follow),
             OpSpec::Vec(VecOp::WeightedMean { n: 3 }),
             OpSpec::Vec(VecOp::Clamp),
             OpSpec::Vec(VecOp::Centroid { n: 3 }),
@@ -2096,6 +2114,7 @@ mod arity {
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
             OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
+            OpSpec::Sym(SymKind::AsWritten),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
             OpSpec::Sym(SymKind::MaskList),
             OpSpec::Sym(SymKind::Letters),
@@ -2115,6 +2134,7 @@ mod arity {
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
+            OpSpec::Sym(SymKind::Domains { n: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
@@ -2206,6 +2226,7 @@ mod arity {
                 VecOp::ProjectLine => 8,
                 VecOp::First { .. } => 9,
                 VecOp::Choose { .. } => 10,
+                VecOp::Follow => 150,
                 VecOp::WeightedMean { .. } => 11,
                 VecOp::Clamp => 12,
                 VecOp::Centroid { .. } => 13,
@@ -2295,6 +2316,7 @@ mod arity {
                     // 48 would be vector tag 76 (Constrain).
                     SymKind::SubstituteFunction { .. } => 49,
                     SymKind::Pack { .. } => 50,
+                    SymKind::Domains { .. } => 124,
                     // 51 would be vector tag 79 (Span).
                     SymKind::TallyDistinct { .. } => 52,
                     SymKind::LineCoeffs => 53,
@@ -2365,13 +2387,14 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
+                    SymKind::AsWritten => 123,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 150;
+    const N_TAGS: usize = 153;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

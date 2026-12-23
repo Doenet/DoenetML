@@ -84,8 +84,8 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
     cells:
-        ref: "#4235"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
         fails:
             - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
 ```

@@ -281,9 +281,35 @@ fn a_value_typed_into_an_item_of_a_maths_list_goes_to_the_math() {
             r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[3]"><label>i</label></mathInput>"#,
             "(3, 4)",
         ),
+        // An item past the first, as the template graph takes it.
+        (
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[2]"><label>i</label></mathInput>"#,
+            "(3, 9)",
+        ),
+        (
+            r#"<math name="g">(a,b)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[2]"><label>i</label></mathInput>"#,
+            "(a, 9)",
+        ),
     ] {
         let mut doc = load(src).unwrap();
         type_into(&mut doc, "mi", "9");
+        assert_eq!(text(&doc, "p"), shows, "{src}");
+    }
+}
+
+/// What is typed into a math's `vector`, or an entry of it, goes to the
+/// math, its shape kept, as into its `list` (#2987).
+#[test]
+fn a_value_typed_into_a_maths_vector_goes_to_the_math() {
+    for (bind, typed, shows) in [
+        ("$g.vector", "(9,8)", "(9, 8)"),
+        ("$g.vector[1]", "9", "(9, 4)"),
+    ] {
+        let src = format!(
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="{bind}"><label>i</label></mathInput>"#
+        );
+        let mut doc = load(&src).unwrap();
+        type_into(&mut doc, "mi", typed);
         assert_eq!(text(&doc, "p"), shows, "{src}");
     }
 }

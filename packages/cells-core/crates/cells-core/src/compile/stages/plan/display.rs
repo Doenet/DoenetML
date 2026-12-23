@@ -400,7 +400,7 @@ impl Planning<'_> {
         for &n in d.children(node) {
             match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
-                NodeKind::Macro if sole.is_none() => sole = Some(n),
+                NodeKind::Macro | NodeKind::Element if sole.is_none() => sole = Some(n),
                 NodeKind::Other => {}
                 _ => return Ok(None),
             }
@@ -408,7 +408,15 @@ impl Planning<'_> {
         let Some(m) = sole else {
             return Ok(None);
         };
-        self.ref_setting(t, scope, m, name)
+        match d.kind(m) {
+            // A value of a function, `<number>$$f(t)</number>`: as the
+            // function says, as the `<evaluate>` it is shows (row 159).
+            NodeKind::Element if d.attr(m, "function").is_some() => {
+                self.function_setting(t, scope, m, name)
+            }
+            NodeKind::Element => Ok(None),
+            _ => self.ref_setting(t, scope, m, name),
+        }
     }
 
     /// Setting `name` of the function the element at `node` names (an

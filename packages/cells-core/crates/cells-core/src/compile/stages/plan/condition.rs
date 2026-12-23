@@ -154,7 +154,7 @@ impl<'a> Planning<'a> {
         }
         let (toks, src) = self.condition_tokens(t, e, nodes)?;
         let kinds = self.ref_kinds(t, &toks);
-        self.plan_condition_tokens(wiring, &toks, src, Compare::default(), kinds)
+        self.plan_condition_tokens(t, wiring, &toks, src, Compare::default(), kinds)
     }
 
     /// `math_tokens` for a condition, where a boolean may be read.
@@ -628,6 +628,7 @@ impl<'a> Planning<'a> {
         let (unordered, unordered_by_value) = self.unordered_refs(c.t, &toks);
         let kinds = self.ref_kinds(c.t, &toks);
         let mut p = CondParser {
+            t: c.t,
             toks: &toks,
             pos: 0,
             dast: self.rd.dast,
@@ -735,6 +736,7 @@ impl<'a> Planning<'a> {
     /// how expressions compare.
     pub(super) fn plan_condition_tokens(
         &mut self,
+        t: TemplateId,
         wiring: &mut ElemWiring,
         toks: &[Token],
         src: MathSrc<'_>,
@@ -742,6 +744,7 @@ impl<'a> Planning<'a> {
         kinds: Vec<RefKind>,
     ) -> Result<Port> {
         let mut p = CondParser {
+            t,
             toks,
             pos: 0,
             dast: self.rd.dast,
@@ -778,6 +781,7 @@ impl<'a> Planning<'a> {
                 let (unordered, unordered_by_value) = self.unordered_refs(t, &toks);
                 let kinds = self.ref_kinds(t, &toks);
                 let mut p = CondParser {
+                    t,
                     toks: &toks,
                     pos: 0,
                     dast: self.rd.dast,
@@ -1031,6 +1035,29 @@ impl<'a> Planning<'a> {
         Ok(sym)
     }
 
+    /// A reference to `p`'s math as written (`asWritten`, #3471) where
+    /// `p` names, itself, a type that has one (a `<math>`), no prop or
+    /// entry of it; else `p`.
+    fn as_written(&mut self, t: TemplateId, p: RefId) -> RefId {
+        let r = &self.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return p;
+        }
+        let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, p) else {
+            return p;
+        };
+        // A private prop, which no reference names: read by position.
+        let Some(at) = ty.prop_at("asWritten") else {
+            return p;
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(crate::compile::RefProp::of(
+            ty,
+            crate::components::PropSel::At(at),
+        ));
+        self.ar.push_ref(plan)
+    }
+
     /// A symbolic math source from the engine's spelling of an operand
     /// (each `$ref` written `cellN<plan>`), as a hidden port of `wiring`.
     pub(super) fn sym_operand(&mut self, wiring: &mut ElemWiring, sym: String, post: Post) -> Port {
@@ -1045,6 +1072,8 @@ impl<'a> Planning<'a> {
 /// Recursive descent over a condition's tokens. Operands are math, planned
 /// as hidden ports of the element.
 struct CondParser<'t> {
+    /// The template the condition is planned in.
+    t: TemplateId,
     toks: &'t [Token],
     pos: usize,
     dast: &'t Dast,
@@ -1550,8 +1579,13 @@ impl<'t> CondParser<'t> {
         // comparison is numeric, with an expression evaluated first. Two
         // numbers with an allowed error are compared in the engine too,
         // which allows it (`boolean.allowed-error`, #3535).
+        // As written (`symbolicEquality`), always: `2 + 3 = 5` is false,
+        // and a reference is its math as written (#3471).
         let in_engine = equality
-            && (a.numeric.is_none() || b.numeric.is_none() || self.compare.allowed_error > 0.0);
+            && (a.numeric.is_none()
+                || b.numeric.is_none()
+                || self.compare.allowed_error > 0.0
+                || self.compare.syntactic);
         let (a, b) = if in_engine {
             let post = self.compare.post;
             (
@@ -1746,7 +1780,22 @@ impl<'t> CondParser<'t> {
         a: &Operand,
         post: Post,
     ) -> Port {
-        cp.sym_operand(wiring, render_tokens(&self.toks[a.span.clone()]), post)
+        let toks = &self.toks[a.span.clone()];
+        let text = if self.compare.syntactic {
+            // Compared as written, a reference to a math reads it as
+            // written (#3471).
+            let written: Vec<Token> = toks
+                .iter()
+                .map(|tok| match tok {
+                    Token::Cell(p) => Token::Cell(cp.as_written(self.t, *p)),
+                    tok => tok.clone(),
+                })
+                .collect();
+            render_tokens(&written)
+        } else {
+            render_tokens(toks)
+        };
+        cp.sym_operand(wiring, text, post)
     }
 
     /// The tag holding the condition, when operand `a`, standing alone

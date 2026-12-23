@@ -508,16 +508,6 @@ steps:
           expect: { shows: "[1] 1, [4] 4" },
       }
     - { do: reload, expect: { shows: "[1] 1, [4] 4" } }
-expectedFailures:
-    cells:
-        ref: "#3819"
-        reason: "the value from literal text is fixed: the typed 4 snaps back to 2"
-        fails:
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (reload): shows'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
 ```
 
 ```yaml case
@@ -1594,6 +1584,14 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding from outside the repeat to a generated value: the refuse analysis can't tell an iteration (`$r[2]`) from one past the end (`$r[3]`), so it warns at neither; the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -1713,15 +1711,4 @@ expect: { shows: "[] [answer] 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "[x] [answer] 0" } }
     - { do: submit, name: a, expect: { shows: "[x] [answer] 2" } }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "a repeat inside a when is refused: the answer is an error box, and submitting it throws"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
-            - 'after step 2 (submit): shows'
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```
