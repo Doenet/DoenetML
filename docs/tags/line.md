@@ -247,14 +247,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2999"
-        reason: "variables and the intercepts are unknown properties: an error box for each"
+        reason: "the variables read as one math list, not a list of two"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
             - "after the load: $l.variables is"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables[2]"'
 ```
 
 ### line.parallel-perpendicular: `parallelTo` and `perpendicularTo` give the direction
@@ -808,13 +803,6 @@ expect:
         - { ref: $l.coeff0, value: -1 }
         - { ref: $l.coeffVar1, value: -3 }
         - { ref: $l.coeffVar2, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2999, #4102"
-        reason: "numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
-        fails:
-            - "after the load: pv shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
 ```
 
 ```yaml case
