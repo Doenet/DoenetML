@@ -146,13 +146,6 @@ expectedFailures:
         reason: "after the reload, the property of the input in the withheld case shows nothing, not a blank"
         fails:
             - "after step 3 (reload): shows"
-    cells:
-        ref: "#3838"
-        reason: "a name in a <conditionalContent> with no <else> is an error at the conditional: $cc.mi.value reads nothing, and cc.mi doesn't resolve"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after step 1 (typeMath): Error: "cc.mi" does not resolve'
 ```
 
 ```yaml case
@@ -276,22 +269,28 @@ steps:
               - { ref: $cc.ans.numSubmissions, value: 2 }
 expectedFailures:
     cells:
-        ref: "#3838"
-        reason: "a name in a <conditionalContent> with no <else> is an error at the conditional: $cc.ans reads nothing, and cc.mj doesn't resolve"
+        ref: "#3840"
+        reason: "an <answer> in a branch interface is refused, an error at the reference: o is an error box, and $cc.ans reads nothing"
         fails:
             - "after the load: o shows"
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after the load: unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
             - "after step 1 (submit): o shows"
             - "after step 1 (submit): $cc.ans.creditAchieved is"
             - "after step 1 (submit): $cc.ans.numSubmissions is"
-            - 'after step 1 (submit): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after step 1 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 2 (setBoolean): o shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
             - "after step 3 (setBoolean): o shows"
-            - 'after step 3 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
             - "after step 4 (submit): o shows"
             - "after step 4 (submit): $cc.ans.numSubmissions is"
-            - 'after step 4 (submit): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after step 5 (typeMath): Error: "cc.mj" does not resolve'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 5 (typeMath): o shows"
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
+            - "after step 6 (submit): o shows"
+            - "after step 6 (submit): $cc.ans.creditAchieved is"
+            - "after step 6 (submit): $cc.ans.numSubmissions is"
+            - 'after step 6 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
 ```
 
 ### SAVING-2.1: a reload restores exactly what the reader saw
@@ -641,18 +640,18 @@ steps:
 expectedFailures:
     cells:
         ref: "#3859"
-        reason: "the change is dropped, with an info at the input (cells-request-meets-no-inverse)"
+        reason: "the change is dropped, with a warning at the input (cells-request-lands-nowhere)"
         fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
             - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\"'
-            - 'after step 3 (load): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\"'
+            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+            - 'after step 3 (load): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\"'
+            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
             - "after step 5 (reload): shows"
-            - 'after step 5 (reload): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\"'
+            - 'after step 5 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -717,13 +716,6 @@ steps:
       name: mi
       value: y
       expect: { shows: "[y] [y] y" }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "a math input's valueChanged is 1, not true"
-        fails:
-            - "after step 2 (reload): $mi.valueChanged is"
-            - "after step 2 (reload): $mi2.valueChanged is"
 ```
 
 ```yaml case
@@ -766,15 +758,6 @@ steps:
           references:
               - { ref: $ti.valueChanged, value: true }
               - { ref: $ti2.valueChanged, value: true }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "a text input's valueChanged is 1, not true"
-        fails:
-            - "after step 1 (typeText): $ti.valueChanged is"
-            - "after step 1 (typeText): $ti2.valueChanged is"
-            - "after step 2 (reload): $ti.valueChanged is"
-            - "after step 2 (reload): $ti2.valueChanged is"
 ```
 
 ```yaml case
@@ -1038,11 +1021,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4433, #3627"
-        reason: "the copy starts from the source's prefill, and is empty after the reload; the source's box shows its value while the edit is typed"
+        reason: "the copy starts from the source's prefill; the source's box shows its value while the edit is typed"
         fails:
             - "after step 1 (editMath): shows"
             - "after step 2 (drag): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -1220,16 +1202,10 @@ steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] 4", references: [{ ref: $mi.disabled, value: true }] } }
 expectedFailures:
     cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <mathInput>: an error, and the edit is never entered"
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 1 (editMath): shows"
-            - 'after step 1 (editMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after step 2 (editMath): shows"
-            - "after step 2 (editMath): $mi.disabled is"
-            - 'after step 2 (editMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -1251,17 +1227,13 @@ steps:
           references: [{ ref: $mi.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2982, #4433"
-        reason: "disabled isn't supported on <mathInput>: an error; the copy starts from the prefill"
+        ref: "#3627, #4433"
+        reason: "the box shows the value while an edit is typed; the copy starts from the prefill, so mi isn't disabled until a reload, and the reload disables it"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 1 (editMath): shows"
-            - 'after step 1 (editMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 2 (drag): shows"
             - "after step 2 (drag): $mi.disabled is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after a save and reload: <document> (the document's child 1)'s child 6 is"
+            - "after a save and reload: <document> (the document's child 1)'s child 1 is"
             - "after a save and reload: it saves"
 ```
 
@@ -1279,19 +1251,10 @@ steps:
     - { do: drag, name: P, to: [0, 0], expect: { shows: "[graph] [true] [4] 4" } }
 expectedFailures:
     cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <mathInput>: an error box beside the input"
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"w\"'
             - "after step 1 (editMath): shows"
-            - 'after step 1 (editMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"w\"'
-            - "after step 2 (drag): shows"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"w\"'
-            - "after step 3 (setBoolean): shows"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<mathInput name=\"w\"'
-            - "after step 4 (drag): shows"
-            - 'after step 4 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"w\"'
 ```
 
 ```yaml case
@@ -1316,20 +1279,10 @@ steps:
     - { do: reload, expect: { shows: "[4] [graph] 1" } }
 expectedFailures:
     cells:
-        ref: "#2982, #4325"
-        reason: "disabled isn't supported on <mathInput>, so the edit isn't entered; the chained action runs at the edit, and again at the reload's entry"
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 1 (editMath): shows"
-            - 'after step 1 (editMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): $mi is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after step 3 (drag): shows"
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after step 4 (reload): shows"
-            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load
