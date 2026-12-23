@@ -26,11 +26,15 @@ component! {
     /// `excludeMatches` is none; a math holding a blank matches only with
     /// `matchExpressionWithBlanks`.
     tags: ["matchesPattern"],
-    flags: [copyable],
+    // A boolean whose value is the match, so the compare attributes it
+    // takes as a `<boolean>` compare nothing, as in the current core.
+    flags: [copyable, compares_nothing],
     value: Boolean,
     props {
         value: by_planner { boolean, rendered },
         patternMatches: by_planner { expr_when: patternMatches },
+        // The matches it excludes, as written, one math value, a list.
+        excludeMatches: by_planner { expr_when: excludeMatches },
         numMatches: computed(OpSpec::Sym(SymKind::ListCount), [patternMatches]),
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
@@ -102,6 +106,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .filter_map(|entry| ctx.entry_math(&entry))
         .map(|id| Source::sym_expr(id, Post::None).into())
         .collect();
+    let none_excluded = excluded.is_empty();
     let excluded = list_of(&mut wiring, excluded, "excluded matches")?;
     let head = wiring.hidden(Source::computed(
         OpSpec::Sym(SymKind::MatchPattern { opts }),
@@ -110,6 +115,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         value: Source::Flow(Flow::VecOut(head, byte(1))).into(),
         patternMatches: Wire::own(head),
+        // None written is an empty list, not no value.
+        excludeMatches: if none_excluded {
+            Wire::computed(OpSpec::Sym(SymKind::ListOf { n: 0, kinds: 0 }), vec![])
+        } else {
+            Wire::own(excluded)
+        },
     });
     Ok(wiring)
 }

@@ -419,6 +419,12 @@ pub(crate) fn refuse_warnings(
                         owner[at].0
                     },
                 )
+                // A reader in an iteration. One outside, bound through an
+                // entry, may name past the repeat's end (`$r[3].x` of a
+                // repeat of two, values.md), which the analysis can't tell
+                // from an iteration there (`$r[2]`).
+                && (at >= n_reader_asked
+                    || g.comps[owner[at].0].elem.is_some_and(|(t, _)| t.index() != 0))
             {
                 *finding = Finding::Nowhere;
             }

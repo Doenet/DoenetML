@@ -17,7 +17,7 @@ impl Op {
     /// Whether the operator gives an input back as it is, so a symbolic
     /// number it passes on stays one (#3441).
     #[inline(always)]
-    fn keeps_symbolic(&self) -> bool {
+    pub fn keeps_symbolic(&self) -> bool {
         matches!(
             self,
             Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..)
@@ -686,9 +686,13 @@ impl Op {
             gather(cells, operands, &mut inp);
             v.eval(&inp[..n_in], out);
         }
-        // An operator's value is never a symbolic number (#3441).
-        for x in out.iter_mut() {
-            *x = unsymbolic(*x);
+        // An operator's value is no symbolic number but an input it
+        // passes on as it is (ADR 0139).
+        for (k, x) in out.iter_mut().enumerate() {
+            *x = match v.passes(k) {
+                Some(i) => cells[operands[i].index()],
+                None => unsymbolic(*x),
+            };
         }
     }
 

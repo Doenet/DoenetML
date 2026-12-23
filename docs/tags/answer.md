@@ -664,13 +664,6 @@ steps:
     - { do: typeText, name: ti1, value: there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[there] [] [answer] [answer] 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
-        fails:
-            - "after step 7 (submit): $a.numSubmittedResponses is"
-            - "after step 7 (submit): $a.submittedResponse[2] is"
 ```
 
 ### answer.added-input: an answer with no input adds one of its type
@@ -4274,14 +4267,6 @@ steps:
   - { do: typeMath, name: n, value: "3", expect: {} }
   - { do: drag, name: "r[3].P", to: [-4, 7.6], expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.6666666666666666 } ] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -4322,11 +4307,14 @@ expectedFailures:
             - "after step 11 (submit): shows"
     cells:
         ref: "#3668"
-        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected error cells-list-of-lists at "$r"'
+            - "after step 3 (submit): shows"
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): $a.creditAchieved is"
+            - "after step 11 (submit): shows"
 ```
 
 ```yaml case
@@ -4364,11 +4352,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected error cells-list-of-lists at "$r"'
+            - "after step 3 (submit): shows"
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): $a.creditAchieved is"
+            - "after step 11 (submit): shows"
+            - "after step 13 (submit): $a.creditAchieved is"
 ```
 
 ```yaml case
@@ -5297,13 +5289,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
+        reason: "each iteration is a response, but the when compares the iterations' submitted values, whose `$mi` evaluates blank, so the credit is 0"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
@@ -5614,9 +5602,7 @@ expectedFailures:
         ref: "#3681"
         reason: "a response field of an input in a case names nothing, an e0101 naming the path twice"
         fails:
-            - "after step 1 (submit): p shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.ml"'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cl"'
+            - 'after step 1 (submit): p shows'
 ```
 
 ```yaml case
@@ -8507,22 +8493,32 @@ name: the settings that apply are properties, and what was written isn't
 doenetML: |
     <answer name="a" colorCorrectness="false" showCorrectness="false">x</answer>
     <p><text extend="$a.colorCorrectness"/> <text extend="$a.showCorrectness"/></p>
-    <p><text extend="$a.colorCorrectnessPreliminary"/> <text extend="$a.showCorrectnessPreliminary"/></p>
 expect:
-    shows: "[answer] false false ⟦⟧ ⟦⟧"
-    diagnostics:
-        - { level: error, marks: <text extend="$a.colorCorrectnessPreliminary"/> }
-        - { level: error, marks: <text extend="$a.showCorrectnessPreliminary"/> }
+    shows: "[answer] false false"
+steps:
+    - do: load
+      doenetML: |
+          <answer name="a" colorCorrectness="false" showCorrectness="false">x</answer>
+          <p><text extend="$a.colorCorrectnessPreliminary"/> <text extend="$a.showCorrectnessPreliminary"/></p>
+      expect:
+          shows: "[answer] ＿ ⟦⟧ ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: <text extend="$a.colorCorrectnessPreliminary"/> }
+              - { level: error, marks: <text extend="$a.showCorrectnessPreliminary"/> }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the unknown property is an error at the reference in the extend, not at the extend"
+    js:
+        ref: "#2674"
+        reason: "a box in place of each text, not the text as `＿` with its box after it"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
-            - 'after the load: no error at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.showCorrectnessPreliminary"'
+            - "after step 1 (load): shows"
+    cells:
+        ref: "#3075, #3886"
+        reason: "the case disagrees with REFERENCES-1.2's case (diagnostics.md), which marks the reference in an extend, and with a tag whose reference names nothing being made with a blank before its box: cells does both"
+        fails:
+            - 'after step 1 (load): no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
+            - 'after step 1 (load): no error at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'
+            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
+            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.showCorrectnessPreliminary"'
 ```
 
 ```yaml case

@@ -87,9 +87,8 @@ const PREFILLS: &[Findings] = &[
         "prefill-computed",
         r#"<number name="x">1</number><number name="n">$x + 1</number>
         <mathInput name="mi" prefill="$n"/>"#,
-        &[
-            "unsupported: prefill=\"$n.value\": a prefill reference must name a value that is not computed",
-        ],
+        // Followed since ADR 0012's amendment, not refused.
+        &[],
     ),
     (
         "prefill-counted",

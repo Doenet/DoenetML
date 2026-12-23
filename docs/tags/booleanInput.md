@@ -138,12 +138,6 @@ steps:
               - { ref: $x.valueChanged, value: true }
               - { ref: $y.valueChanged, value: false }
               - { ref: $z.valueChanged, value: false }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets it"
-        fails:
-            - "after step 1 (setBoolean): $x.valueChanged is"
 ```
 
 ```yaml case

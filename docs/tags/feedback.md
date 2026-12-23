@@ -159,23 +159,6 @@ steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "[x] [answer] You typed y! 0" } }
     - { do: reload, expect: { shows: "[x] [answer] You typed y! 0" } }
     - { do: submit, name: ans, expect: { shows: "[x] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3766"
-        reason: "updateWith is refused, so the feedback follows its condition live"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (reload): shows"
-            - "after step 5 (submit): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -187,15 +170,6 @@ doenetML: |
 expect: { shows: "[answer] end" }
 steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Checked end" } }
-expectedFailures:
-    cells:
-        ref: "#3766"
-        reason: "updateWith is refused, so the feedback follows its condition live"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (submit): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -223,27 +197,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[x] [y] true true [answer] 1" } }
     - { do: typeMath, name: m2, value: "", expect: { shows: "[x] [] true false [answer] d1 1" } }
     - { do: submit, name: ans, expect: { shows: "[x] [] true false [answer] u1 d1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3766"
-        reason: "updateWith is refused, so the feedback follows its condition live"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (submit): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (submit): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (submit): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (submit): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -260,23 +213,6 @@ steps:
     - { do: reload, expect: { shows: "[x] x! You typed something! end" } }
     - { do: editMath, name: mi, value: y, expect: { shows: "[y] x! You typed something! end" } }
     - { do: typeMath, name: mi, value: y, expect: { shows: "[y] You typed something! end" } }
-expectedFailures:
-    cells:
-        ref: "#3766, #3765"
-        reason: "updateWith is refused, and a feedback with no condition too"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (editMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (reload): shows"
-            - "after step 4 (editMath): shows"
-            - "after step 5 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
-            - 'after step 1 (editMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
-            - 'after step 3 (reload): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
-            - 'after step 4 (editMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
 ```
 
 ### feedback.host-flag: the host's `showFeedback` flag set false hides every feedback
@@ -321,19 +257,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[y] [answer] 0" } }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[x] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3766"
-        reason: "updateWith is refused, so the feedback follows its condition live"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -1139,7 +1062,10 @@ expect:
     diagnostics:
         - { level: warning, marks: 'feedbackCodes="lostpiBAD goodJob"' }
 steps:
-    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { diagnostics: [{ level: warning, marks: 'feedbackCodes="lostpiBAD goodJob"' }] }
     - do: submit
       name: ans
       expect:
@@ -1152,12 +1078,8 @@ expectedFailures:
         reason: "a code naming no text gets no warning"
         fails:
             - 'after the load: no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
+            - 'after step 1 (typeMath): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
             - 'after step 2 (submit): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
-    cells:
-        ref: "#3769"
-        reason: "the warning at feedbackCodes is there after step 1 too, where the case lists no diagnostics"
-        fails:
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"lostpiBAD goodJob\""'
 ```
 
 ```yaml case
@@ -1177,6 +1099,7 @@ expectedFailures:
         fails:
             - 'no warning at "feedbackCodes=\"noSuchCode\""'
 ```
+
 
 ### feedback.choice-feedback: a submitted choice's `feedbackText` and codes are the answer's feedback
 

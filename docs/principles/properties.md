@@ -421,10 +421,8 @@ expectedFailures:
         ref: "#2989, #4469"
         reason: "a point has no xs property, and a math no functionSymbols property; the list extending xs shows nothing"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.functionSymbols"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.functionSymbols"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
 ```
 
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
@@ -557,12 +555,11 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
 expectedFailures:
     cells:
-        ref: "#2987, #2989"
-        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5, and a point has no latex property"
+        ref: "#2987"
+        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.latex"'
 ```
 
 ```yaml case

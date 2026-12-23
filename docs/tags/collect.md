@@ -84,12 +84,6 @@ doenetML: |
     <div name="d"><setup><point>(1,2)</point></setup><point>(3,4)</point></div><p><collect from="$d" componentType="point"/></p>
 expect:
     shows: "(3, 4) (3, 4)"
-expectedFailures:
-    cells:
-        ref: "#3873"
-        reason: "the collect gathers the point inside the setup too"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -760,6 +754,26 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<collect from=\"$g\"/>" quoting ["componentType"]'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
+```
+
+```yaml case
+name: a collect with no componentType written in a list is an error at the collect, and nothing more at the list
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <group name="g"><math>1</math></group>
+    <p>[<list>  <collect from="$g"/></list>]</p>
+expect:
+    shows: "1 [⟦e0252⟧]"
+    diagnostics:
+        - { level: error, marks: <collect from="$g"/>, code: doenet-w0252 }
+expectedFailures:
+    js:
+        ref: "#3872"
+        reason: "a collect with no componentType is a warning (w0252), not an error, and shows no box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<collect from=\"$g\"/>"'
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 

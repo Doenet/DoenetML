@@ -99,6 +99,7 @@ impl Dast {
         }
         dast.check_strings().map_err(bad)?;
         dast.check_tree().map_err(bad)?;
+        dast.hide_empty_values(crate::components::attr_takes_one_value);
         Ok(dast)
     }
 
@@ -226,7 +227,14 @@ impl Dast {
             out.push(0);
         }
         u32s(&mut out, StrId::u32s(&self.str_));
-        for v in [&self.a_start, &self.a_count, &self.c_start, &self.c_count] {
+        // An attribute written empty is written where it stands, past its
+        // element's others (`Dast::hide_empty_values`), which loading hides
+        // again.
+        let mut a_count = self.a_count.clone();
+        for &(n, _) in self.emptied() {
+            a_count[n.index()] += 1;
+        }
+        for v in [&self.a_start, &a_count, &self.c_start, &self.c_count] {
             u32s(&mut out, v.iter().copied());
         }
         u32s(&mut out, StrId::u32s(&self.attr_name));

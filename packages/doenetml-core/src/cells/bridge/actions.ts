@@ -411,25 +411,21 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     choiceInput: {
-        // Of an input that selects several, the core's action sets each
-        // choice's flag (ADR 0077, amended) and marks it changed.
-        updateSelectedIndices: (t, c, { selectedIndices }) =>
-            t.value(cellOf(t, c, "selectMultiple")) === 1
-                ? {
+        // The core's action sets the choice, or each choice's flag of an
+        // input that selects several (ADR 0077, amended), refuses a
+        // disabled choice, and marks it changed. The choice it has, chosen
+        // again, is no change and fires nothing (#3726).
+        updateSelectedIndices: (t, c, { selectedIndices }) => {
+            const places = (selectedIndices as unknown[]).map(Number);
+            return chosenAgain(t, c, places)
+                ? { kind: "none" }
+                : {
                       kind: "act",
                       component: c,
                       action: "updateSelectedIndices",
-                      args: (selectedIndices as unknown[]).map(Number),
-                  }
-                : {
-                      kind: "request",
-                      pairs: [
-                          [
-                              cellOf(t, c, "selectedIndex"),
-                              selectedIndices[0] ?? 0,
-                          ],
-                      ],
-                  },
+                      args: places,
+                  };
+        },
     },
     line: { moveLine },
     // A whole-segment drag sends both endpoints; an endpoint's drag, one.
@@ -634,15 +630,10 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 t._typedLatex.delete(c);
                 if (!boundToNumber(t, c)) {
                     // The box keeps what was typed once it is entered
-                    // (mathInput.box, #3630): the view shows it while the
-                    // input holds what it was entered as, and the value's
-                    // own LaTeX once anything else changes it.
-                    t.core.view_type_latex(
-                        c,
-                        typed?.latex,
-                        typed?.handle ?? NaN,
-                        typed?.handle ?? NaN,
-                    );
+                    // (mathInput.box, #3630), its numbers rounded, as the
+                    // core saved it with the edit (CORE-REQUESTS row 92):
+                    // the view stops drawing it as being typed.
+                    t.core.view_type_latex(c, undefined, NaN, NaN);
                     return { kind: "act", component: c, action: "updateValue" };
                 }
                 t.core.view_type_latex(c, undefined, NaN, NaN);
@@ -1275,6 +1266,11 @@ const ANCHOR_MOVES = new Set([
     "moveMath",
     "moveNumber",
     "moveImage",
+    // A label's, an input's and a button's, by the names their renderers
+    // send (`label.tsx`, the inputs', the buttons').
+    "moveLabel",
+    "moveInput",
+    "moveButton",
 ]);
 
 function moveAnchor(
@@ -1313,16 +1309,34 @@ export function resolveRendererAction(
     return withValueChanged(table, component, resolver(table, component, args));
 }
 
+/** Whether `places` (from 1, as shown) are the one choice that choice
+ * input `c` has already, chosen again. */
+export function chosenAgain(
+    table: CellsTable,
+    c: number,
+    places: number[],
+): boolean {
+    return (
+        table.value(cellOf(table, c, "selectMultiple")) !== 1 &&
+        places.length === 1 &&
+        places[0] === table.value(cellOf(table, c, "selectedIndex"))
+    );
+}
+
 /** A student's write to an input marks it changed (ADR 0094): the
  * `valueChanged` of the input written, or of the input that owns the box
  * written (a matrix input's, a fraction input's), is requested 1 along
- * with the value. */
+ * with the value. An entry of the value it has already is no change, and
+ * leaves it as it was (#3612). */
 export function withValueChanged(
     table: CellsTable,
     component: number,
     effect: Effect,
 ): Effect {
     if (effect.kind !== "request") return effect;
+    if (effect.pairs.every(([cell, v]) => Object.is(table.value(cell), v))) {
+        return effect;
+    }
     for (
         let c: number | null = component, up = 0;
         c !== null && up < 3;

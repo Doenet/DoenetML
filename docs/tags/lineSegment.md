@@ -218,15 +218,6 @@ expect:
         - { ref: $s.numDimensions, value: 3 }
         - { ref: $s.length, value: 3 }
         - { ref: "$s.endpoints[2][3]", value: 5 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a third coordinate is refused: an error at the whole tag, and the segment isn't made"
-        fails:
-            - "after the load: $s.numDimensions is"
-            - "after the load: $s.length is"
-            - "after the load: $s.endpoints[2][3] is"
-            - 'after the load: unexpected error cells-bad-math at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -244,14 +235,6 @@ expectedFailures:
         reason: "padded with no warning"
         fails:
             - 'after the load: no warning at "endpoints='
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the segment isn't made"
-        fails:
-            - "after the load: $s.numDimensions is"
-            - "after the load: $s.endpoints[1][3] is"
-            - 'after the load: no warning at "endpoints='
-            - 'after the load: unexpected error cells-bad-math at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -269,7 +252,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a third coordinate is refused: an error at each point, and the segment has no endpoints"
+        reason: "a segment whose points are references to points of three, or placed by a midpoint, keeps two coordinates"
         fails:
             - "after the load: $s.numDimensions is"
             - "after the load: $s.endpoints[1] is"
@@ -904,12 +887,6 @@ expectedFailures:
     js:
         ref: "#4407"
         reason: "the slope is NaN, not a blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3441"
-        reason: "the slope from a coordinate that isn't a number is NaN"
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"

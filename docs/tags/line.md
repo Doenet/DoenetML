@@ -247,14 +247,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2999"
-        reason: "variables and the intercepts are unknown properties: an error box for each"
+        reason: "the variables read as one math list, not a list of two"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
             - "after the load: $l.variables is"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables[2]"'
 ```
 
 ### line.parallel-perpendicular: `parallelTo` and `perpendicularTo` give the direction
@@ -446,14 +441,6 @@ expect:
     references:
         - { ref: $l.numDimensions, value: 3 }
         - { ref: "$l.points[2][3]", value: 6 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a third coordinate is refused: an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: $l.numDimensions is"
-            - "after the load: $l.points[2][3] is"
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -471,14 +458,6 @@ expectedFailures:
         reason: "padded with no warning"
         fails:
             - 'after the load: no warning at "through=\"(1,2) (4,5,6)\""'
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: $l.numDimensions is"
-            - "after the load: $l.points[1][3] is"
-            - 'after the load: no warning at "through=\"(1,2) (4,5,6)\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"l\"'
 ```
 
 ### line.not-a-line: an equation that isn't a line is a blank line, with a warning
@@ -646,15 +625,6 @@ expectedFailures:
             - "after the load: renders m: points"
             - 'after the load: no warning at "slope=\"\""'
             - 'after the load: no warning at "equation=\"\""'
-    cells:
-        ref: "#4169, #4170"
-        reason: "the empty slope is a blank, so the second point is blank, with no warning; the empty equation is an error at the whole tag, and that line isn't made"
-        fails:
-            - "after the load: renders l: points"
-            - "after the load: renders m: it is not drawn"
-            - 'after the load: no warning at "slope=\"\""'
-            - 'after the load: no warning at "equation=\"\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
 ```
 
 ```yaml case
@@ -833,13 +803,6 @@ expect:
         - { ref: $l.coeff0, value: -1 }
         - { ref: $l.coeffVar1, value: -3 }
         - { ref: $l.coeffVar2, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2999, #4102"
-        reason: "numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
-        fails:
-            - "after the load: pv shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
 ```
 
 ```yaml case

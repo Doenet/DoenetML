@@ -552,16 +552,13 @@ steps:
               - { level: warning, marks: '<vector name="u">{5,6}</vector>' }
 expectedFailures:
     cells:
-        ref: "#3327, #3371"
-        reason: "an array from a math, `$arr`, is read as the coordinates (5, 6), with no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision). The value is not covered by it: `$arr`, a math holding [5,6], is read as the coordinates (5, 6) and takes the drag (#3327)"
         fails:
             - "after the load: p shows"
-            - "after the load: no info at"
-            - "after the load: no warning at"
-            - 'after step 1 (drag): p shows "[ 5, 7 ]; ( 5, 7 ) ( 5, 6 ) ( 5, 6 )", expected "[5,6]; ＿ ＿ ＿"'
-            - "after step 1 (drag): no info at \"<vector name=\\\"v\\\">$arr</vector>\""
-            - "after step 1 (drag): no warning at \"<vector name=\\\"w\\\">[5,6)</vector>\""
-            - "after step 1 (drag): no warning at \"<vector name=\\\"u\\\">{5,6}</vector>\""
+            - 'after the load: no info at "<vector name=\"v\">$arr</vector>"'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): no info at "<vector name=\"v\">$arr</vector>"'
 ```
 
 ```yaml case

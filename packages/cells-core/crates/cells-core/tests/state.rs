@@ -596,3 +596,74 @@ fn a_capped_list_write_comes_back() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(shown(&fresh), "7");
 }
+
+// A coordinate that is no number is saved as the math it stands for, and
+// comes back a symbolic number (ADR 0139), not the plain NaN.
+#[test]
+fn a_coordinate_that_is_no_number_comes_back_as_its_math() {
+    let src = r#"<graph><point name="p">(1,2)</point></graph><p name="t">$p $p.x</p>"#;
+    let mut doc = load(src).unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    let h = doc.parse_math_for(p, "b+1").unwrap();
+    let cell = doc.cell("p", "x").unwrap();
+    doc.request(&[Request {
+        cell,
+        value: cells_core::program::symbolic(h as u32),
+    }]);
+    let saved = doc.save_state();
+    let state: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(
+        state["state"],
+        serde_json::json!([[[], "p", "x", "s", "b + 1"]])
+    );
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let text = |d: &Document| d.rendered_text(d.resolve_path("t").unwrap());
+    assert_eq!(text(&fresh), "(b + 1, 2) b + 1");
+    assert_eq!(text(&fresh), text(&doc));
+}
+
+// A value written to a simplified math of text alone is its state (#4325),
+// saved and restored: after a reload it shows what was written, simplified,
+// and not its text (#4042 7998769036); a tuple's entries too.
+#[test]
+fn a_value_written_to_a_simplified_math_comes_back() {
+    let src = r#"<mathInput name="mi"/><p name="p"><math simplify name="x">x</math> <math name="c" extend="$x"/> <math name="t" simplify>(x, y)</math></p>
+<updateValue triggerWith="$mi" target="$x" newValue="$x+$mi"/>
+<updateValue triggerWith="$mi" target="$t" newValue="(x+x, $mi)"/>"#;
+    let mut doc = load(src).unwrap();
+    type_into(&mut doc, "mi", "2x");
+    type_into(&mut doc, "mi", "y");
+    let shown = |doc: &Document| ["x", "c", "t"].map(|n| common::text(doc, n));
+    assert_eq!(shown(&doc), ["3 x + y", "3 x + y", "(2 x, y)"]);
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(shown(&fresh), shown(&doc));
+}
+
+// An extend that writes settings of its own shares its source's edit as it
+// shares the edit's base (CORE-REQUESTS row 112): typed into last and not
+// entered, the edit is entered at the reload, and none typed in another
+// input before it comes back in its place.
+#[test]
+fn an_edit_typed_into_an_extend_with_its_own_settings_comes_back() {
+    let src = r#"<textInput name="a" expanded/><textInput name="x" extend="$a"/>
+<textInput name="z" extend="$a" width="60%"/><p name="p">$a</p>"#;
+    let edit = |doc: &mut Document, name: &str, s: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        let id = doc.typed_text(s);
+        doc.act(c, "updateImmediateValue", &[id]);
+    };
+    let enter = |doc: &mut Document, name: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "updateValue", &[]);
+    };
+    let mut doc = load(src).unwrap();
+    edit(&mut doc, "x", "x+1\n");
+    enter(&mut doc, "x");
+    edit(&mut doc, "x", "x+1\nx+1");
+    edit(&mut doc, "z", "x+1\nx+1\nx+1\n");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(common::text(&fresh, "p"), "x+1\nx+1\nx+1\n");
+}
