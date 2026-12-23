@@ -86,12 +86,13 @@ expect: { shows: "3 1 (1,3), (2,1), (3,5)" }
 ```yaml case
 name: a list of each type gives values of its type
 doenetML: |
-    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="bl" type="boolean">true false</list></setup>
+    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="tn" type="number">1 2 3</list><list name="bl" type="boolean">true false</list></setup>
     <p><repeat valueName="v" for="$ml"><math simplify>2$v</math></repeat></p>
     <p><repeat valueName="v" for="$nl"><number>$v + 1</number></repeat></p>
+    <p><repeat valueName="v" for="$tn"><number>$v + 1</number></repeat></p>
     <p><repeat valueName="v" for="$tl"><text>Hello $v!</text></repeat></p>
     <p><repeat valueName="v" for="$bl"><boolean>not $v</boolean></repeat></p>
-expect: { shows: "2x, 2y 2, 3 Hello dog!, Hello cat! false, true" }
+expect: { shows: "2x, 2y 2, 3 2, 3, 4 Hello dog!, Hello cat! false, true" }
 ```
 
 ```yaml case
