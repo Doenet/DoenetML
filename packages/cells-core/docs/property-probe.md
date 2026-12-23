@@ -6,24 +6,20 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
-| tags probed                                         |   268 |  269 |       |
-| properties missing                                  |   804 | 6151 |   13% |
+| tags probed                                         |   269 |  269 |       |
+| properties missing                                  |   806 | 6164 |   13% |
 | … attribute echo                                    |    95 |      |       |
-| … computed                                          |   620 |      |       |
-| … meta                                              |    60 |      |       |
+| … computed                                          |   621 |      |       |
+| … meta                                              |    61 |      |       |
 | … style                                             |    29 |      |       |
-| properties deferred, not probed: `doenetML` (#4057) |   268 |      |       |
-| attributes refused                                  |   867 | 4847 |   18% |
+| properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
+| attributes refused                                  |   870 | 4863 |   18% |
 | property references failing otherwise               |    18 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
 Attributes not tried: `name`, `extend`, `copy`, `copyWithState` (every tag's naming and copying). Tags of the schema the cells core does not have: 3.
-
-## Tags not probed
-
-- `updateValue`: cells-action-never-acts: this <updateValue> can never act: it has no target. Write the value it changes as its target.
 
 ## By tag
 
@@ -288,6 +284,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
 | `triggerSet`                     |          2/12 |    1 |     0 |    0 |        1 |          3/14 |
 | `ul`                             |          1/19 |    0 |     0 |    0 |        1 |          0/17 |
+| `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/16 |
 | `variance`                       |          6/53 |    1 |     0 |    2 |        3 |         10/31 |
 | `variantControl`                 |           0/7 |    0 |     0 |    0 |        0 |          1/12 |
 | `vector`                         |          1/40 |    0 |     0 |    0 |        1 |          4/32 |
