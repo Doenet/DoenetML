@@ -51,6 +51,7 @@ steps:
     - { do: typeMath, name: n, value: "37", expect: { showsOf: [{ name: p, shows: "true|true|true|true|false|false|true|false" }] } }
     - { do: typeMath, name: n, value: "37.1", expect: { showsOf: [{ name: p, shows: "false|false|false|false|false|false|true|false" }] } }
     - { do: typeMath, name: n, value: "42/3", expect: { showsOf: [{ name: p, shows: "true|true|true|true|true|true|true|false" }] } }
+    - { do: typeMath, name: n, value: "-39.6/3.3", expect: { showsOf: [{ name: p, shows: "true|true|true|true|true|true|true|false" }] } }
     - { do: typeMath, name: n, value: "x", expect: { showsOf: [{ name: p, shows: "false|false|false|false|false|false|true|false" }] } }
     - { do: typeMath, name: n, value: "\\sqrt{4}", expect: { showsOf: [{ name: p, shows: "true|true|true|true|true|true|true|false" }] } }
     - { do: typeMath, name: n, value: "2\\sin(\\pi/4)^2", expect: { showsOf: [{ name: p, shows: "true|true|true|true|false|false|true|false" }] } }

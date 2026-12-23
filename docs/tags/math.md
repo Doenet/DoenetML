@@ -563,12 +563,98 @@ expect:
         - { ref: $variance1s.isNumber, value: false }
         - { ref: $std1.isNumber, value: false }
         - { ref: $std1s.isNumber, value: false }
+        - { ref: $sum1.isNumber, value: false }
+        - { ref: $sum1s.isNumber, value: true }
+        - { ref: $sum2.isNumber, value: false }
+        - { ref: $sum2s.isNumber, value: true }
+        - { ref: $sum3.isNumber, value: false }
+        - { ref: $sum3s.isNumber, value: true }
+        - { ref: $sum4.isNumber, value: false }
+        - { ref: $sum4s.isNumber, value: true }
+        - { ref: $sum5.isNumber, value: false }
+        - { ref: $sum5s.isNumber, value: true }
+        - { ref: $prod1.isNumber, value: false }
+        - { ref: $prod1s.isNumber, value: true }
+        - { ref: $prod2.isNumber, value: false }
+        - { ref: $prod2s.isNumber, value: true }
+        - { ref: $prod3.isNumber, value: false }
+        - { ref: $prod3s.isNumber, value: true }
+        - { ref: $prod4.isNumber, value: false }
+        - { ref: $prod4s.isNumber, value: true }
+        - { ref: $prod5.isNumber, value: false }
+        - { ref: $prod5s.isNumber, value: true }
+        - { ref: $mean1.isNumber, value: false }
+        - { ref: $mean1s.isNumber, value: true }
+        - { ref: $mean2.isNumber, value: false }
+        - { ref: $mean2s.isNumber, value: true }
+        - { ref: $mean3.isNumber, value: false }
+        - { ref: $mean3s.isNumber, value: true }
+        - { ref: $mean4.isNumber, value: false }
+        - { ref: $mean4s.isNumber, value: true }
+        - { ref: $mean5.isNumber, value: false }
+        - { ref: $mean5s.isNumber, value: true }
+        - { ref: $count1.isNumber, value: false }
+        - { ref: $count1s.isNumber, value: true }
+        - { ref: $count2.isNumber, value: false }
+        - { ref: $count2s.isNumber, value: true }
+        - { ref: $count3.isNumber, value: false }
+        - { ref: $count3s.isNumber, value: true }
+        - { ref: $count4.isNumber, value: false }
+        - { ref: $count4s.isNumber, value: true }
+        - { ref: $count5.isNumber, value: false }
+        - { ref: $count5s.isNumber, value: true }
+        - { ref: $min1.isNumber, value: false }
+        - { ref: $min1s.isNumber, value: true }
+        - { ref: $min2.isNumber, value: false }
+        - { ref: $min2s.isNumber, value: true }
+        - { ref: $min3.isNumber, value: false }
+        - { ref: $min3s.isNumber, value: true }
+        - { ref: $min4.isNumber, value: false }
+        - { ref: $min4s.isNumber, value: true }
+        - { ref: $min5.isNumber, value: false }
+        - { ref: $min5s.isNumber, value: true }
+        - { ref: $max1.isNumber, value: false }
+        - { ref: $max1s.isNumber, value: true }
+        - { ref: $max2.isNumber, value: false }
+        - { ref: $max2s.isNumber, value: true }
+        - { ref: $max3.isNumber, value: false }
+        - { ref: $max3s.isNumber, value: true }
+        - { ref: $max4.isNumber, value: false }
+        - { ref: $max4s.isNumber, value: true }
+        - { ref: $max5.isNumber, value: false }
+        - { ref: $max5s.isNumber, value: true }
+        - { ref: $variance2.isNumber, value: false }
+        - { ref: $variance2s.isNumber, value: true }
+        - { ref: $variance3.isNumber, value: false }
+        - { ref: $variance3s.isNumber, value: false }
+        - { ref: $variance4.isNumber, value: false }
+        - { ref: $variance4s.isNumber, value: true }
+        - { ref: $variance5.isNumber, value: false }
+        - { ref: $variance5s.isNumber, value: false }
+        - { ref: $std2.isNumber, value: false }
+        - { ref: $std2s.isNumber, value: true }
+        - { ref: $std3.isNumber, value: false }
+        - { ref: $std3s.isNumber, value: false }
+        - { ref: $std4.isNumber, value: false }
+        - { ref: $std4s.isNumber, value: true }
+        - { ref: $std5.isNumber, value: false }
+        - { ref: $std5s.isNumber, value: false }
+        - { ref: $mod1.isNumber, value: false }
+        - { ref: $mod1s.isNumber, value: true }
+        - { ref: $mod2.isNumber, value: false }
+        - { ref: $mod2s.isNumber, value: true }
 expectedFailures:
     cells:
-        ref: "#4740"
-        reason: "min and max of numbers written inside side by side are a blank, with a warning that they don't take 1 argument"
+        ref: "#4740, #NEW-minisnum-cells"
+        reason: "min and max of numbers written inside side by side are a blank, with a warning that they don't take 1 argument, and a computed min or max of numbers inside or references isn't a number"
         fails:
             - "after the load: shows"
+            - "after the load: $min2s.isNumber is"
+            - "after the load: $min3s.isNumber is"
+            - "after the load: $min4s.isNumber is"
+            - "after the load: $max2s.isNumber is"
+            - "after the load: $max3s.isNumber is"
+            - "after the load: $max4s.isNumber is"
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3\">min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3s\" simplify>min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3\">max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
