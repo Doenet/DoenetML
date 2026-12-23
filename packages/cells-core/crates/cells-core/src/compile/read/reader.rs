@@ -81,6 +81,10 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// Whether the math being planned is a copied award's `<when>`, read
+    /// under the copy (ADR 0130): a plain `<math>` written in it is its
+    /// content there, so its references are the copy's answer's.
+    pub(in crate::compile) copied_when: bool,
     /// Whether a spreadsheet's whole row, column, range or grid may be
     /// named, ending the reference at its grid: only where a copy reads
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).

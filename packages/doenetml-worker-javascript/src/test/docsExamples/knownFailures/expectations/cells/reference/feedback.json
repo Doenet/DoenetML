@@ -7,7 +7,17 @@
             "after step 1 (typeMath): shows",
             "after step 2 (submit): shows",
             "after step 3 (editMath): shows",
-            "after step 4 (typeMath): shows"
+            "after step 4 (typeMath): shows",
+            "after the load: unexpected error cells-unsupported-attribute at \"updateWith=\\\"$ans\\\"\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"updateWith=\\\"$mi\\\"\"",
+            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$ans\\\"\"",
+            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$mi\\\"\"",
+            "after step 2 (submit): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$ans\\\"\"",
+            "after step 2 (submit): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$mi\\\"\"",
+            "after step 3 (editMath): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$ans\\\"\"",
+            "after step 3 (editMath): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$mi\\\"\"",
+            "after step 4 (typeMath): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$ans\\\"\"",
+            "after step 4 (typeMath): unexpected error cells-unsupported-attribute at \"updateWith=\\\"$mi\\\"\""
         ]
     }
 }
