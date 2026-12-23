@@ -100,7 +100,7 @@ component! {
         labelIsName: echo("false"),
         // Whether the reader's focus is in it: written by its
         // `focusChanged`, never saved (`Document::save_state`).
-        focused: by_planner { interactive, boolean },
+        focused: by_planner { written_by_action, boolean },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -176,9 +176,9 @@ component! {
 /// list is not (LISTS-1.7): it is bound to a blank instead, an input of its
 /// own, with a warning that suggests `list` (doenet-w0203, as the current
 /// core's `mathInputBoundToList`).
-fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) {
+fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
     if matches!(attrs.list, Some(Some(true))) {
-        return;
+        return false;
     }
     let bound = attrs
         .bindValueTo
@@ -187,10 +187,13 @@ fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) {
             _ => None,
         });
     let Some(p) = bound else {
-        return;
+        return false;
     };
-    if ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List) {
-        return;
+    // A list of one, as a select of one is, is that one value.
+    if ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List)
+        || ctx.static_entries(p) == Some(1)
+    {
+        return false;
     }
     let source = ctx.ref_shown(p);
     let message = format!(
@@ -203,6 +206,7 @@ fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) {
         attrs.children.value = ChildValue::Blank;
         attrs.children.references = 0;
     }
+    true
 }
 
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
@@ -218,7 +222,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && ctx.written_attr_nodes("displayDecimals").is_none();
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
-    unbind_from_list(ctx, &mut attrs);
+    let unbound = unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
@@ -260,6 +264,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // reads, a sum's one changeable term taking the entry (INTERACTION-1.3,
     // CORE-REQUESTS row 168).
     if attrs.bindValueTo.is_none()
+        && !unbound
         && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
         && let Some(id) = ctx.content_math(&nodes)
     {

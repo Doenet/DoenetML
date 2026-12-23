@@ -2613,7 +2613,9 @@ mod tests {
         // as written or as an operator it is written in says.
         // `path_hides`: the `hide` of each element on a sort or shuffle
         // operand's path, which hides its entry (#2982).
-        const PLAN_CTX_METHODS: usize = 161;
+        // `static_entries`: how many entries a reference names, so a select
+        // of one binds a plain math input (row 167).
+        const PLAN_CTX_METHODS: usize = 162;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
