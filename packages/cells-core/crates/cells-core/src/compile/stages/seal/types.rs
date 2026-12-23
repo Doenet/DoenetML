@@ -595,16 +595,6 @@ impl<'s, 'a> Types<'s, 'a> {
                             LegacyCheck::TextAsNumber(self.seal.ar.ref_display(self.seal.dast, *p)),
                         ));
                     }
-                    // A math aliased into the value a `<number>` shows (a
-                    // point's coordinate that holds an untyped list's entry)
-                    // is the number it evaluates to, as the link wires it:
-                    // never its handle read as a number.
-                    if ty == PortType::Math
-                        && matches!(arg, Arg::Ref(..))
-                        && self.number_value(t, e, pi)
-                    {
-                        return Ok(PortType::Num);
-                    }
                     ty
                 }
             },
@@ -706,18 +696,6 @@ impl<'s, 'a> Types<'s, 'a> {
             self.row(t, e).component_type.text_kind(),
             Some(TextKind::Number(p) | TextKind::Grouped(p) | TextKind::Boolean(p)) if p == pi
         )
-    }
-
-    /// Whether port `pi` of element `e` of template `t` is the value its
-    /// type shows as a number (a `<number>`'s): a math it aliases is
-    /// evaluated there.
-    fn number_value(&self, t: TemplateId, e: ElemId, pi: usize) -> bool {
-        e != ElemId::NONE
-            && self.seal.view(t).plan(e).extend.is_none()
-            && matches!(
-                self.row(t, e).component_type.text_kind(),
-                Some(crate::components::TextKind::Number(p)) if p == pi
-            )
     }
 
     /// Whether the handle of a `<math>` of template `t` with expression
