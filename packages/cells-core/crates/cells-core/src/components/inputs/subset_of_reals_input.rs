@@ -52,6 +52,8 @@ component! {
         xMax: by_planner { rendered, read_by_action },
         dx: by_planner { rendered, read_by_action },
         // Attributes read back as the current core shows them (ADR 0124).
+        // Its label as text (INHERITANCE-1.9; `plan_label`).
+        label: display { text },
         labelIsName: echo("false"),
         format: echo_choice(&["text", "latex"]),
     }

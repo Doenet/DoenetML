@@ -101,4 +101,13 @@ spec! {
         expect { "t.value" = "Creative Commons Attribution, MIT License|https://creativecommons.org/licenses/by/3.0/, https://opensource.org/license/mit|Mine|[]|f.png" }
         diagnostics []
     }
+
+    // A code that is no license's: an error at `licenseCodes`, read as
+    // not written (#3002).
+    case "a code that is no license is an error, and the image has none" {
+        doenet r#"<image name="i" source="a.png" licenseCodes="CC-BY bogus"><shortDescription>d</shortDescription></image>
+                  <text name="t">[$i.licenseNames]</text>"#;
+        expect { "t.value" = "[]" }
+        diagnostics ["cells-bad-keyword"]
+    }
 }
