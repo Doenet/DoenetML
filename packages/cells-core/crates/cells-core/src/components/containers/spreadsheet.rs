@@ -145,7 +145,7 @@ pub(crate) mod place {
         props {
             text: aggregate(PlaceText, PlacedCells) { interactive, text },
             math: by_planner,
-            number: by_planner,
+            number: by_planner { derived },
             typed: by_planner { private, text },
             // What it shows once its formula is computed, and that read
             // as a number (`spreadsheet.evaluated-cells`): planned only

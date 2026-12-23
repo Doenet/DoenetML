@@ -1814,6 +1814,9 @@ doenetML: |
         <point name="P">(3,4)<constrainToAngles>$a</constrainToAngles></point>
         <point name="N">(3,4)<constrainToAngles center="($a,0)">0</constrainToAngles></point>
         <point name="M">(3,0.1)<attractToAngles center="($a,0)">0</attractToAngles></point>
+        <point name="L">(3,4)<constrainToAngles>t</constrainToAngles></point>
+        <point name="C">(3,4)<constrainToAngles center="(a,0)">0</constrainToAngles></point>
+        <point name="D">(3,0.1)<attractToAngles center="(a,0)">0</attractToAngles></point>
     </graph>
     <point name="T" x="3" y="4" z="2"><constrainToAngles>0</constrainToAngles></point>
     <mathInput name="a" prefill="t"/>
@@ -1822,13 +1825,20 @@ expect:
         P: { coords: [3, 4] }
         N: { coords: [3, 4] }
         M: { coords: [3, 0.1] }
+        L: { coords: [3, 4] }
+        C: { coords: [3, 4] }
+        D: { coords: [3, 0.1] }
     references:
         - { ref: $P.constraintUsed, value: false }
         - { ref: $N.constraintUsed, value: false }
         - { ref: $M.constraintUsed, value: false }
+        - { ref: $L.constraintUsed, value: false }
+        - { ref: $C.constraintUsed, value: false }
+        - { ref: $D.constraintUsed, value: false }
         - { ref: $T, value: "(3,4,2)" }
     diagnostics:
         - { level: info, marks: <constrainToAngles>$a</constrainToAngles> }
+        - { level: warning, marks: <constrainToAngles>t</constrainToAngles>, code: doenet-w0222 }
 steps:
     - do: typeMath
       name: a
@@ -1841,7 +1851,10 @@ steps:
               - { ref: $P.constraintUsed, value: true }
               - { ref: $N.constraintUsed, value: true }
               - { ref: $M.constraintUsed, value: true }
+              - { ref: $C.constraintUsed, value: false }
               - { ref: $T, value: "(3,4,2)" }
+          diagnostics:
+              - { level: warning, marks: <constrainToAngles>t</constrainToAngles>, code: doenet-w0222 }
 expectedFailures:
     js:
         ref: "#2747"
@@ -1850,10 +1863,12 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962"
-        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change"
+        ref: "#2962, #4612"
+        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change; no warning for an angle written as a symbol"
         fails:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
+            - 'after the load: no warning at "<constrainToAngles>t</constrainToAngles>"'
+            - 'after step 1 (typeMath): no warning at "<constrainToAngles>t</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -2482,6 +2497,7 @@ doenetML: |
     <graph>
         <point name="A">(3,4)<attractToAngles>0</attractToAngles></point>
         <point name="B">(3,4)<attractToAngles threshold="5">0</attractToAngles></point>
+        <point name="E">(3,3)<attractToAngles>0, pi/2</attractToAngles></point>
     </graph>
 expect:
     renders:
@@ -2504,6 +2520,18 @@ steps:
       expect:
           renders:
               A: { coords: [5, 0.4] }
+    - do: drag
+      name: E
+      to: [0.1, 4]
+      expect:
+          renders:
+              E: { coords: [0, 4.001249804748511] }
+    - do: drag
+      name: E
+      to: [5, 0.2]
+      expect:
+          renders:
+              E: { coords: [5.0039984012787215, 0] }
 ```
 
 ```yaml case

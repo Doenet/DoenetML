@@ -353,10 +353,17 @@ fn check_scc(
         comp_of_node(g, *at).map(|(k, _)| k),
         node_label(c, g, *at),
     );
-    let (marks, boxes) = loop_references(c, g, members, failure.node);
+    let (marks, mut boxes) = loop_references(c, g, members, failure.node);
     if !marks.is_empty()
         && let Error::Cycle(label) = &failure.error
     {
+        // Boxed at the first element a mark is written on, the others
+        // with it, unless the one it names is among them.
+        if !failure.node.is_some_and(|n| boxes.contains(&n)) {
+            failure.node = Some(boxes.remove(0));
+        } else {
+            boxes.retain(|&n| Some(n) != failure.node);
+        }
         failure.error = Error::CycleAt {
             label: label.clone(),
             marks,
@@ -445,7 +452,17 @@ fn loop_references(
     // Whether element `x` is a declared module attribute.
     let declared =
         |(t, x): (TemplateId, ElemId)| declared_nodes.contains_key(&tpls[t.index()].row(x).node);
+    // The nodes of the elements the templates have rows for: an element
+    // child of a member that has none is written sugar it was made from
+    // (a conditional content's `condition`, read as a `<case>`'s), whose
+    // attributes are written on the member.
+    let rows: crate::fx::HashSet<NodeId> = tpls
+        .iter()
+        .flat_map(|tpl| tpl.view().rows().map(|r| r.node))
+        .collect();
     let mut marks: Vec<(bool, NodeId)> = Vec::new();
+    // The member elements each mark is written on.
+    let mut holders: Vec<(bool, NodeId)> = Vec::new();
     let mut boxes = Vec::new();
     for &(t, e) in &elems {
         let node = tpls[t.index()].row(e).node;
@@ -473,6 +490,12 @@ fn loop_references(
             .flat_map(|a| d.attr_children(a).iter().copied())
             .chain(d.children(node).iter().copied())
             .chain(given)
+            .chain(
+                d.children(node)
+                    .iter()
+                    .filter(|&&k| d.kind(k) == crate::dast::NodeKind::Element && !rows.contains(&k))
+                    .flat_map(|&k| d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied())),
+            )
             .collect();
         for m in written {
             if d.kind(m) != crate::dast::NodeKind::Macro {
@@ -483,15 +506,26 @@ fn loop_references(
                 && elems.binary_search(&x).is_ok()
             {
                 marks.push((declared(x), m));
+                holders.push((declared(x), node));
             }
         }
     }
     if marks.iter().any(|&(d, _)| !d) {
         marks.retain(|&(d, _)| !d);
+        holders.retain(|&(d, _)| !d);
     }
     let mut marks: Vec<NodeId> = marks.into_iter().map(|(_, m)| m).collect();
     marks.sort_unstable_by_key(|m| order.get(m).copied().unwrap_or(usize::MAX));
     marks.dedup();
+    // Where the loop is marked, what the marks are written on is boxed,
+    // and the rest renders (NAMES-1.7, DIAGNOSTICS-2.5): a section whose
+    // number a case's condition reads is shown, the case boxed.
+    if !marks.is_empty() {
+        let mut holders: Vec<NodeId> = holders.into_iter().map(|(_, n)| n).collect();
+        holders.sort_unstable_by_key(|n| order.get(n).copied().unwrap_or(usize::MAX));
+        holders.dedup();
+        return (marks, holders);
+    }
     (marks, boxes)
 }
 
