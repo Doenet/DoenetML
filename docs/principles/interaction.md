@@ -4228,7 +4228,8 @@ steps:
 **Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`,
 `<wrapNumberPeriodic>`, `<abs>`, a slider's `step`) runs backward by writing to its source the
 value it shows: what was entered, snapped. A slider does this whether it is dragged or its value is
-written by another input bound to the same value. An author who wants the raw entry reads it from the input.
+written by another input bound to the same value. An author who wants the raw entry reads it from
+the input.
 
 **Examples.**
 | Written | Result |
