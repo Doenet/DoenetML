@@ -610,6 +610,54 @@ impl<'a> Planning<'a> {
         plan.list = list;
     }
 
+    /// Every prop of element `e` its type declares a number and plans
+    /// from an attribute, written as one reference to a list's entry that
+    /// may hold math (`upperValue="$l[1]"`): the number that cell holds,
+    /// its expression evaluated ([`Flow::ValueOf`], picked by the type
+    /// pass), through a hidden port, as a point's coordinate is
+    /// (`PlanCtx::entry_number`). A cell that holds math holds a handle,
+    /// which is no number: read as one, it was a silent wrong value. A
+    /// request inverts through it to the entry. An attribute a planner
+    /// reads is read so where it is parsed (`plan_scalar`).
+    fn plan_entry_numbers(&mut self, t: TemplateId, e: ElemId) {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let n = component_type.prop_defs().len();
+        for pi in 0..n {
+            let def = &component_type.prop_defs()[pi];
+            // A planner's own props are its to plan; the attributes it
+            // reads are read as numbers where they are parsed
+            // (`plan_scalar`).
+            if !matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. }) {
+                continue;
+            }
+            if !component_type
+                .prop_type(def.name)
+                .is_some_and(crate::components::PropType::is_number)
+            {
+                continue;
+            }
+            let plan = &self.tables[t.index()].plans[e.index()];
+            let Some(&Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))) = plan.props.get(pi)
+            else {
+                continue;
+            };
+            // A whole cell (`length="$n"` of a math input) the type pass
+            // reads as a number already.
+            if self.ar.refs[p.index()].entries.is_empty()
+                || !matches!(
+                    self.rd.ref_value_kind(&self.ar, t, p),
+                    None | Some(ValueKind::Math)
+                )
+            {
+                continue;
+            }
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            let held = Port::table(props.len());
+            let source = std::mem::replace(&mut props[pi], Source::value_of(held, held));
+            props.push(source);
+        }
+    }
+
     /// Whether `node` is the document's root element: the `<document>`
     /// the parser wraps the source in.
     fn is_root_node(&self, node: NodeId) -> bool {
@@ -626,6 +674,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;
         self.plan_links(t, e)?;
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;

@@ -341,6 +341,18 @@ impl<'a> SourceReader<'a> {
         nodes: &[NodeId],
     ) -> Result<Source> {
         match self.try_value(ar, t, scope, nodes, None)? {
+            // One reference to an entry that is a math (an untyped list's,
+            // `slope="$l[1]"`): the number it evaluates to, never its
+            // handle read as a number; a request inverts through it.
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))))
+                if !ar.refs[p.index()].entries.is_empty()
+                    && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math) =>
+            {
+                Ok(Source::op(
+                    OpSpec::Sym(SymKind::Evaluate),
+                    vec![Arg::Ref(p, Sel::Whole)],
+                ))
+            }
             Some(p) => Ok(p),
             None => {
                 let id = self.plan_math(ar, t, scope, nodes)?;

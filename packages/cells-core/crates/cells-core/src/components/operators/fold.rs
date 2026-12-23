@@ -58,6 +58,8 @@ component! {
         ..anchor
     }
     attributes {
+        // How its value is typeset, as a `<math>`'s.
+        renderMode: Choice(&["inline", "display"]),
         forceSymbolic: On,
         forceNumeric: On,
         simplify: On,
