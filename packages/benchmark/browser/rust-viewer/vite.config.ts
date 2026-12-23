@@ -22,6 +22,11 @@ export default defineConfig({
     base: "/rust/",
     plugins: [react()],
     define: { DOENETML_VERSION: JSON.stringify(version) },
+    // Written in ASCII, as the prototype's standalone bundle (the embed) is:
+    // a script with any character above Latin-1 is held two bytes a
+    // character for as long as the page lives, so the memory benchmark
+    // would count ~5.5 MB the embed does not hold.
+    esbuild: { charset: "ascii" },
     // The prototype's styles are Tailwind: its PostCSS pipeline, with its
     // config's content globs made absolute.
     css: {
