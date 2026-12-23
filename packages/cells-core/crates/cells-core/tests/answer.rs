@@ -1002,3 +1002,20 @@ fn the_references_a_repeat_in_consider_as_responses_makes_are_responses() {
     }
     assert_eq!(doc.rendered_text(p), "2 2 2 2");
 }
+
+/// A reference to an answer in a copy of a section, a clone with no node
+/// of its own, is typed as the answer it was copied from: the compile
+/// followed no node there, and failed (#3705).
+#[test]
+fn a_reference_to_an_answer_in_a_copied_section_is_typed_as_its_original() {
+    let doc = load(
+        r#"<setup><section name="sec"><answer name="s1"><mathInput name="q" prefill="4"/><award><when>$q = 4</when></award></answer></section></setup>
+           <section name="sec4" copy="$sec" />
+           <number name="ny">$sec4.s1.submittedResponse</number>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("sec4.s1").unwrap();
+    let mut doc = doc;
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(common::v(&doc, "ny", "value"), 4.0);
+}
