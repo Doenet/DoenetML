@@ -6185,8 +6185,8 @@ expectedFailures:
   child groups take one child.
 - **The typed list tags** (`<mathList>`, `<numberList>`, …), being phased out, name their type in
   the tag, so they are not `<list type="…">` under `extend`, where `type` is an error. A typed
-  list extending a list of another kind is not checked at load on the JavaScript core today
-  (`<mathList extend="$tl"/>` shows the texts, with no diagnostic). Their deprecation rewrite to
+  list extending a list of another kind takes its source's type, as list.typed-tags states
+  (`<mathList extend="$tl"/>` shows the texts, with only the deprecation warning). Their deprecation rewrite to
   `<list>` drops the type for a tag with `extend` (`<mathList extend="$ml">` becomes `<list
   extend="$ml">`). `type` on a `<list>`'s extend is `e0056`, decided at load in
   `listTypesAtLoad.ts`.
