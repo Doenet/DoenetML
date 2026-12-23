@@ -984,6 +984,29 @@ doenetML: <p><boolean>(1,2) = (2,1)</boolean>|<boolean unorderedCompare>(1,2) = 
 expect: { shows: "false|true|false" }
 ```
 
+```yaml case
+principle: [VALUES-2.3, VALUES-1.2]
+name: a blank entry in a list of booleans counts, so it doesn't equal the list without it
+doenetML: |
+    <p><list name="t" type="boolean">true</list> <number name="five">5</number></p>
+    <p><boolean><list type="boolean">$t[$five] true</list> = <list type="boolean">true</list></boolean>|<boolean><list type="boolean">true</list> = <list type="boolean">true</list></boolean></p>
+expect:
+    shows: "true 5 false|true"
+    diagnostics:
+        - { level: info, marks: "$t[$five]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after the load: no info at "$t[$five]"'
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
+        fails:
+            - 'after the load: no info at "$t[$five]"'
+```
+
 ### boolean.intervals: an interval is the set of the reals in it
 
 **Statement.** In a membership or a containment, an interval is a set (ANSWERS-1.6): the set of the
