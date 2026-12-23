@@ -1917,9 +1917,9 @@ one, shows the blank or the error box again but reports nothing more.
 
 **Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
 `extend="$cc.x"` at the tag, not at the reference), #3903 (a select with no options is no error at
-the select; the JavaScript core reports one at an index into it instead, and more through groups
-holding it). Open: #2857 (whether a tag made with a blank for
-a reference in error also reports what the blank does to it).
+the select; both cores report at the references into it instead, bare and through groups holding
+it). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+blank does to it).
 
 **Cases.**
 
