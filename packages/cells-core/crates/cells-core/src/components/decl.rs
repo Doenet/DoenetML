@@ -1446,6 +1446,10 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
+    /// Shows what it computes: 14 digits unless its own display settings
+    /// say otherwise, and never a sole child's settings (a `<round>`, as
+    /// the current core's `displayDigitsDefault: 14`).
+    pub shows_full: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,

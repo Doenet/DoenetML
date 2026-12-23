@@ -15,7 +15,7 @@ component! {
     /// 0043). A request on a number writes the asked value rounded to the
     /// children (the current core writes it unrounded).
     tags: ["round"],
-    flags: [copyable],
+    flags: [copyable, shows_full],
     value: Math(expr),
     props {
         operand: by_planner,
