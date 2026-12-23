@@ -35,6 +35,9 @@ component! {
         maskLabel: echo("false"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it.
+        draggable: by_planner { rendered, boolean },
     }
     combined_props {
         endpoint: [endpointX, endpointY],
@@ -61,6 +64,7 @@ component! {
         endpoint: Point,
         through: Point,
         direction: Point,
+        draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -127,6 +131,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         throughY: ty,
         directionX: dx,
         directionY: dy,
+        draggable: Wire::scalar(
+            ctx.draggable(attrs.draggable)?,
+            GivenId::Attr(attr::draggable, 0),
+        ),
     });
     Ok(wiring)
 }

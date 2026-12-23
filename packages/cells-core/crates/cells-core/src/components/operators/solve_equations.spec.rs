@@ -39,4 +39,13 @@ spec! {
                   <solveEquations name="e"></solveEquations>"#;
         expect { "s.numSolutions" = 0, "e.numSolutions" = 0 }
     }
+
+    // A solver is indexed through its solutions: an index on it names
+    // nothing, a warning (NAMES-1.3, `doenet-w0182`).
+    case "an index on a solver" {
+        doenet r#"<solveEquations name="s">x^2=1</solveEquations>
+                  <text name="t">$s[1]</text><math name="u">$s.solutions[2]</math>"#;
+        expect { "t.value" = "＿", "u.value" = 1 }
+        diagnostics ["doenet-w0182"]
+    }
 }
