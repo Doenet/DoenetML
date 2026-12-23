@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 89,
-            "computed": 609,
+            "attribute echo": 87,
+            "computed": 605,
             "meta": 61,
             "style": 29
         },
-        "missing_properties": 788,
+        "missing_properties": 782,
         "probed_tags": 269,
         "properties": 6164,
-        "property_errors": 18,
-        "refused_attributes": 867,
+        "property_errors": 21,
+        "refused_attributes": 732,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -68,21 +68,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "angle": {
             "attribute_errors": [
@@ -119,7 +105,6 @@
             },
             "properties": 59,
             "refused": [
-                "expandOnCompare",
                 "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
                 "selectMultiple",
@@ -278,7 +263,6 @@
             "properties": 33,
             "refused": [
                 "disabled",
-                "expandOnCompare",
                 "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
                 "splitSymbols",
@@ -330,21 +314,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "booleanInput": {
             "attributes": 15,
@@ -525,7 +495,6 @@
                 "computed": [
                     "shortDescription",
                     "focused",
-                    "choiceMaths",
                     "valueToRecordOnSubmit"
                 ]
             },
@@ -1412,21 +1381,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "image": {
             "attributes": 28,
@@ -1440,21 +1395,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "indexOf": {
             "attributes": 14,
@@ -1565,81 +1506,25 @@
                 "attribute echo": ["limits"]
             },
             "properties": 23,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "isBlank": {
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "isInteger": {
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "isNumber": {
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "label": {
             "attributes": 13,
@@ -2088,21 +1973,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "note": {
             "attributes": 33,
@@ -2157,21 +2028,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "orbitalDiagram": {
             "attributes": 7,
@@ -2913,10 +2770,7 @@
         },
         "spreadsheet": {
             "attributes": 16,
-            "missing": {
-                "attribute echo": ["hiddenColumns", "hiddenRows"],
-                "computed": ["pointsInCells", "pointsInRows", "pointsInColumns"]
-            },
+            "missing": {},
             "properties": 28,
             "property_errors": [
                 "cells: cells-unsupported",
@@ -2924,7 +2778,10 @@
                 "columns: cells-unsupported",
                 "evaluatedCells: cells-unsupported",
                 "evaluatedRows: cells-unsupported",
-                "evaluatedColumns: cells-unsupported"
+                "evaluatedColumns: cells-unsupported",
+                "pointsInCells: cells-unsupported",
+                "pointsInRows: cells-unsupported",
+                "pointsInColumns: cells-unsupported"
             ],
             "refused": []
         },
@@ -3294,7 +3151,6 @@
             "properties": 24,
             "refused": [
                 "disabled",
-                "expandOnCompare",
                 "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired"
             ]
@@ -3420,21 +3276,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "yLabel": {
             "attributes": 13,

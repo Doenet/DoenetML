@@ -304,4 +304,15 @@ spec! {
         act("ok", "updateValue")
         expect { "P.x" = 4, "P.y" = 5 }
     }
+
+    // A choice input target chooses the choice whose text is newValue's,
+    // letter case ignored (#3770); a literal naming none of its written
+    // choices can never act: an error at load (#4120).
+    case "a choice input target chooses by text, and a literal naming no choice is an error at load" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+                  <updateValue name="no" target="$ci" newValue="c"/><updateValue name="uv" target="$ci" newValue="B"/>"#;
+        diagnostics["cells-action-never-acts"]
+        act("uv", "updateValue")
+        expect { "ci.selectedIndex" = 2 }
+    }
 }

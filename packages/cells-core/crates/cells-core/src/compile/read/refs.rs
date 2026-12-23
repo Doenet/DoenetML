@@ -3134,6 +3134,29 @@ impl<'a> SourceReader<'a> {
         types.all(|ty| ty == Some(first)).then_some(cid)
     }
 
+    /// The types, named for an author, of the elements the cases of a
+    /// reactive choice element `e` of template `t` (a `<conditionalContent>`)
+    /// hold, when each holds one element and they are of two or more
+    /// types (CHOICES-1.5); None for any other.
+    pub(in crate::compile) fn case_types(&self, t: TemplateId, e: ElemId) -> Option<String> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if !def.reactive {
+            return None;
+        }
+        let mut kinds: Vec<&str> = Vec::new();
+        for &b in &def.branches {
+            let x = self.one_elem(b)?;
+            let tag = self.outlined(b).elems[x.index()].component_type.tag();
+            if !kinds.contains(&tag) {
+                kinds.push(tag);
+            }
+        }
+        (kinds.len() > 1).then(|| kinds.join(", "))
+    }
+
     /// The one element wrapper `e` of template `t` holds and stands for
     /// (ACTIONS-1.6, LISTS-2.4): a group, pick or case holding one element
     /// and nothing else.

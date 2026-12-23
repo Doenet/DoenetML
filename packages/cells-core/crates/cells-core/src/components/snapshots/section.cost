@@ -37,3 +37,4 @@ repeated sections number in order: cells 31 · essential 4 · constant 27 · ins
 sections aggregate only when asked and are transparent otherwise: cells 292 · essential 82 · constant 59 · instrs 133 · components 20
 inactive answers do not count: cells 172 · essential 46 · constant 38 · instrs 83 · components 18
 refused: a flag given by a reference: cells 10 · essential 2 · constant 8 · instrs 0 · components 4
+a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber: cells 53 · essential 5 · constant 48 · instrs 0 · components 10

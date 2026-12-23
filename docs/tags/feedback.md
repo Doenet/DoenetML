@@ -443,12 +443,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
     - { do: typeMath, name: mi, value: y, expect: { diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
     - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] You answered at least twice y", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for the graph in the paragraph (graph.in-paragraph)"
-        fails:
-            - 'no warning at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput '
 ```
 
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded

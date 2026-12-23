@@ -1677,50 +1677,75 @@ expectedFailures:
         reason: "warnings, never an info or an error; two lists of references warn at load, and a list of points as a target is an arity error"
         fails:
             - "after the load: btn shows"
-            - 'after the load: no error at "<updateValue name=\"uw\"'
-            - 'after the load: no error at "<updateValue name=\"uw2\"'
             - 'after the load: no error at "<updateValue name=\"uw4\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
             - 'after step 2 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
             - 'after step 3 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
             - 'after step 4 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - "after step 5 (click): Error: no click for a <_error>"
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 4 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
-            - "after step 4 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 5 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 5 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 5 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 5 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 5 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 5 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 6 (setBoolean): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 6 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 7 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 7 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 8 (click): v shows \"5, 6 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2\", expected \"5, 6 | 5 6 |"
+            - "after step 8 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 8 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 8 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 8 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 8 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 8 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 9 (click): v shows \"5, 6 | 1 2 | 5, 6 | 1, 2 | 1, 2 | 1, 2 | 1 2\", expected \"5, 6 | 5 6 |"
+            - "after step 9 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 9 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 9 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 9 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 9 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 9 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 10 (click): v shows \"5, 6 | 1 2 | 5, 6 | 5, 6 | 1, 2 | 1, 2 | 1 2\", expected \"5, 6 | 5 6 "
+            - "after step 10 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 10 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 10 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 10 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 10 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 10 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 11 (click): pts shows \"( 3, 4 ), ( 1, 2 ) | ( 3, 4 ), ( 1, 2 )\", expected \"(5, 6), (7, 8)"
+            - "after step 11 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 11 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 11 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 11 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 11 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 11 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
 ```
 
 ---
@@ -2538,6 +2563,12 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P.xs[x]"'
             - 'after the load: unexpected info doenet-i0018 at "$P.xs[x]"'
+    cells:
+        ref: "#4464"
+        reason: "a letter as an index, after a property or into a list, is no error: cells-bad-index was given until 785cfa1e0 (row 134's index expressions)"
+        fails:
+            - 'after the load: no error at "$l[x]"'
+            - "after the load: unexpected error cells-bad-index at \"<p>$l[x]</p>\""
 ```
 
 ```yaml case

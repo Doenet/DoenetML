@@ -728,17 +728,15 @@ expectedFailures:
         ref: "#3816, #3462"
         reason: "an index into a scalar entry gives the scalar, c, with no error, and the coordinate typed in is lost on reload"
         fails:
-            - "after the load: p1 shows"
+            - 'after the load: p1 shows'
             - 'after the load: no error at "$ml[2][1]"'
             - 'after the load: unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - "after step 1 (typeMath): p1 shows"
+            - 'after step 1 (typeMath): p1 shows'
             - 'after step 1 (typeMath): no error at "$ml[2][1]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - "after step 2 (typeMath): p1 shows"
+            - 'after step 2 (typeMath): p1 shows'
             - 'after step 2 (typeMath): no error at "$ml[2][1]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - 'after a save and reload: <span> (<document> (the document''s child 1)''s child 1)''s child 3 is {"element":"math","props":{"latex":"\\left( 4, 5, 6 \\right)","renderMode":"inline"},"children":[]}, was {"element":"math","props":{"latex":"\\left( 4, 9, 6 \\right)","renderMode":"inline"},"children":[]}'
-            - "after a save and reload: it saves"
 ```
 
 ## Names in copies and other documents
@@ -837,11 +835,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$c2.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$q3.h"'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$ce.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$nc.n"'
-            - 'after the load: unexpected error cells-unknown-prop at "$tc.t"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pc.A"'
             - 'after the load: unexpected error cells-unknown-prop at "$cce.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$pcc.A"'
             - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
@@ -850,11 +844,7 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c2.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q3.h"'
             - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ce.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$nc.n"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$tc.t"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pc.A"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cce.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pcc.A"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
@@ -1793,20 +1783,29 @@ expectedFailures:
         ref: "#3822, #4176"
         reason: "a sequence whose length is a value, and a repeat, written in a list are each an error at the list (cells-no-default-prop)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"s\"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"t\"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"r\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"s\"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"r\"'
-            - "after step 2 (typeMath): shows"
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$s[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"s\"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"r\"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
+            - 'after the load: unexpected error cells-bad-index at "$s[4]"'
+            - 'after the load: unexpected error cells-bad-index at "$t[4]"'
+            - 'after the load: unexpected error cells-bad-index at "$r[4]"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$s[4]"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$t[4]"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$r[4]"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$s[4]"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$t[4]"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$r[4]"'
 ```
 
 ```yaml case
@@ -1846,19 +1845,19 @@ expectedFailures:
         ref: "#4176"
         reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no info at "$l[4]"'
             - 'after the load: no info at "$t[4]"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"t\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"l\"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
-            - "after step 2 (typeMath): shows"
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"l\"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"t\"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
 ```
 
 ```yaml case
@@ -1973,12 +1972,9 @@ expectedFailures:
         ref: "#3445"
         reason: "a list of vectors is unsupported: an error, and the list shows nothing"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
 ```
 
 ```yaml case
