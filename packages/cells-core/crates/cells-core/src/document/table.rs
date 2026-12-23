@@ -57,6 +57,10 @@ pub struct ComponentTable {
     /// `response` it records, whose `displayDigitsForResponses` it shows
     /// its digits by where nothing nearer writes them (#2991).
     pub response_digits: crate::fx::HashMap<CompIdx, CompIdx>,
+    /// The `$ref` node each reference child's root was made for (`$g`),
+    /// where its own `dast_node` is NONE: the source a reader goes to
+    /// from it (CORE-REQUESTS row 85).
+    pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
 }
 
 impl ComponentTable {
@@ -213,6 +217,7 @@ impl ComponentTable {
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
             + self.response_digits.capacity() * 8
+            + self.ref_node.capacity() * 8
     }
 }
 

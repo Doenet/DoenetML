@@ -6,7 +6,8 @@ says, and under it the cases that check it, run on the JavaScript core and the c
 
 What it shares with the other list operators is the principles': its items are found as a
 `<list>`'s are, and a wrapper of several is one item it can't use, an error at load at the tag
-(LISTS-2.5); a number computed from a blank is a blank (VALUES-2.3).
+(LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
+`type` written, with no error (LISTS-2.5, LISTS-2.8); a number computed from a blank is a blank (VALUES-2.3).
 
 ## The value
 

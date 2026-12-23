@@ -190,4 +190,54 @@ describe("the cells wasm shared by the page's same-origin realms", () => {
             ),
         ).toBe(module);
     });
+
+    it("is another realm's compile under way, for viewers that start together", async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
+        const module = await WebAssembly.compile(EMPTY_WASM);
+        let settle!: (m: WebAssembly.Module) => void;
+        const pending = new Promise<WebAssembly.Module>((r) => (settle = r));
+        (window as any).__doenetCellsWasmModules = new Map([
+            ["https://cdn.example/j/x.wasm", pending],
+        ]);
+        const waiting = compilePageCellsWasm("https://cdn.example/j/x.wasm");
+        settle(module);
+        expect(await waiting).toBe(module);
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("is this realm's own when another's never settles (its iframe removed), kept for the others", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(EMPTY_WASM)),
+        );
+        (window as any).__doenetCellsWasmModules = new Map([
+            ["https://cdn.example/k/x.wasm", new Promise(() => {})],
+        ]);
+        const module = await compilePageCellsWasm(
+            "https://cdn.example/k/x.wasm",
+            20,
+        );
+        expect(module).toBeInstanceOf(WebAssembly.Module);
+        expect(
+            (window as any).__doenetCellsWasmModules.get(
+                "https://cdn.example/k/x.wasm",
+            ),
+        ).toBe(module);
+    });
+
+    it("keeps nothing for a compile that failed", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response("", { status: 500 })),
+        );
+        await expect(
+            compilePageCellsWasm("https://cdn.example/l/x.wasm"),
+        ).rejects.toThrow("500");
+        expect(
+            (window as any).__doenetCellsWasmModules.has(
+                "https://cdn.example/l/x.wasm",
+            ),
+        ).toBe(false);
+    });
 });

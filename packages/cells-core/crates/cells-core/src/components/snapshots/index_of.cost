@@ -1,5 +1,6 @@
 the least and the greatest, the first of equal ones: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 an indexOf of a list target is a list of positions: cells 43 · essential 0 · constant 43 · instrs 0 · components 19
+a searchSorted of a list target is a list of places: cells 30 · essential 0 · constant 30 · instrs 0 · components 13
 targets written as several pieces, or none, give a list: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 the first equal to the target, or 0: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
 a target from an input follows it: cells 11 · essential 1 · constant 9 · instrs 1 · components 4

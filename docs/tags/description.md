@@ -145,6 +145,18 @@ expectedFailures:
             - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
+```yaml case
+name: a description written in a graph describes the graph
+doenetML: <graph name="g"><shortDescription>Hi</shortDescription><description><p>Hello!</p></description></graph>
+expect: { renders: { g: { description: "Hello!" } } }
+expectedFailures:
+    cells:
+        ref: "#4134"
+        reason: "no description is sent for the graph"
+        fails:
+            - "after the load: renders g: description"
+```
+
 ## Written
 
 ### description.written: a description written in an answer or an input describes the input

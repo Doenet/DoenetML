@@ -60,14 +60,22 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .map(|p| p.trim().to_lowercase())
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| "center".into());
-    props([
+    let mut out = props([
         (
             "numericalAnchor",
             json!([r.num(c, "anchorX"), r.num(c, "anchorY")]),
         ),
         ("positionFromAnchor", position.into()),
         ("draggable", flag_or(r.doc, c, "draggable", true).into()),
-    ])
+    ]);
+    // What holds it where it is, which its renderer reads as not movable
+    // (INHERITANCE-1.1, ADR 0087): `fixed` and `fixLocation` when set.
+    for name in ["fixed", "fixLocation"] {
+        if holds(r, c, name) {
+            out.insert(name.into(), true.into());
+        }
+    }
+    out
 }
 
 /// LaTeX of a point's coordinates, rounded and written by its
@@ -241,6 +249,10 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("selectedStyle".into(), Value::Object(style));
     if flag(doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
+    }
+    // An opaque background behind its label (CORE-REQUESTS row 22).
+    if flag(doc, c, "maskLabel") {
+        out.insert("maskLabel".into(), true.into());
     }
     // Whether its coordinates show while it is dragged, true unless
     // written false.
@@ -497,12 +509,20 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
         })
         .collect();
-    props([
+    let mut out = props([
         ("numericalVertices", vertices.into()),
         ("numericalThroughPoints", pairs(r, &through).into()),
         ("numericalControlPoints", controls.into()),
         ("vectorControlDirections", directions.into()),
-    ])
+    ]);
+    // Its controls drawn whether or not it is selected, where its
+    // `<bezierControls>` writes `alwaysVisible` (CORE-REQUESTS row 22).
+    if prop_cell(doc, c, "bezierControlsAlwaysVisible").is_some()
+        && r.bool(c, "bezierControlsAlwaysVisible")
+    {
+        out.insert("bezierControlsAlwaysVisible".into(), true.into());
+    }
+    out
 }
 
 fn curve_name(doc: &Document, c: CompIdx, in_graph: bool) -> Option<&'static str> {
@@ -676,10 +696,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     // whether it is hidden from screen readers instead
                     // (`decorative`, false unless written), which the
                     // current core always sends (CORE-REQUESTS 45).
-                    out.insert(
-                        "shortDescription".into(),
-                        short_description(r.doc, c).into(),
-                    );
+                    out.insert("shortDescription".into(), short_description(r, c).into());
                     out.insert(
                         "decorative".into(),
                         r.doc
@@ -1170,6 +1187,9 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     if flag(r.doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
+    }
+    if flag(r.doc, c, "maskLabel") {
+        out.insert("maskLabel".into(), true.into());
     }
     if !text.is_empty() {
         out.insert(

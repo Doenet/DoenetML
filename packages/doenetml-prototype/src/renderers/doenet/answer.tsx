@@ -68,6 +68,9 @@ type InputChild = {
     htmlId: string;
     fullButton: boolean;
     drawsButton: boolean;
+    /** The `<description>` it draws: the answer's, for the input the
+     * answer makes, which takes the answer's description. */
+    descriptionElementId?: number;
 };
 
 /** The inputs that draw a delegated check-work button in their own row
@@ -120,6 +123,8 @@ function useInputChild(
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
                             Boolean(props.expanded)),
+                    descriptionElementId: props.descriptionElementId as
+                        number | undefined,
                 };
             }
             return null;
@@ -127,7 +132,8 @@ function useInputChild(
         (a, b) =>
             a?.htmlId === b?.htmlId &&
             a?.fullButton === b?.fullButton &&
-            a?.drawsButton === b?.drawsButton,
+            a?.drawsButton === b?.drawsButton &&
+            a?.descriptionElementId === b?.descriptionElementId,
     );
     return React.useMemo(
         () =>
@@ -194,12 +200,17 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
-    // Its description, drawn here only when no input of its own draws it
-    // (the input it makes has the answer's), as `DoenetViewer`'s: behind
-    // an info button after its button, which names it.
-    const hasInput = useInputChild(node.children, true) !== null;
+    // Its description, drawn here unless its input draws it (the input
+    // the answer makes takes the answer's; an input the author wrote has
+    // its own), as `DoenetViewer`'s: behind an info button after its
+    // button, which names it.
+    const ownDescription = node.data.props.descriptionElementId;
+    const anyInput = useInputChild(node.children, true);
+    const inputDrawsDescription =
+        ownDescription !== undefined &&
+        anyInput?.descriptionElementId === ownDescription;
     const { descriptionId, description } = useDescription(
-        hasInput ? {} : node.data.props,
+        inputDrawsDescription ? {} : node.data.props,
         htmlId,
     );
     const stacked = useHasBlockInput(node.children) && !node.data.props.inline;

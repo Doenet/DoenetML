@@ -1,6 +1,0 @@
-{
-    "reference/searchSorted.mdx#702718f5cc": {
-        "ref": "#3163",
-        "reason": "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 20"
-    }
-}

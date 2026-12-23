@@ -1,8 +1,4 @@
 {
-    "reference/case.mdx#70798624da": {
-        "ref": "#3842",
-        "reason": "cells-unsupported: unsupported: an <answer> with nothing to check"
-    },
     "reference/case.mdx#893482e8e4": {
         "ref": "#3835",
         "reason": "doenet-w0104: unknown reference '$case1'"

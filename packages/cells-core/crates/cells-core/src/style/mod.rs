@@ -18,6 +18,7 @@ use crate::dast::{Dast, NodeId, NodeKind};
 use crate::diagnostics::Diagnostic;
 
 pub(crate) mod color;
+pub(crate) mod describe;
 mod headings;
 mod names;
 mod palettes;
@@ -61,6 +62,18 @@ impl Scope {
             })
         });
         found.cloned().unwrap_or_else(Style::default_style)
+    }
+
+    /// The highest style number the table holds.
+    pub(crate) fn max(&self) -> u32 {
+        self.styles.keys().next_back().copied().unwrap_or(0)
+    }
+
+    /// The size of the palette numbers past the table cycle through; 0
+    /// with none selected.
+    pub(crate) fn cycle(&self) -> u32 {
+        self.palette
+            .map_or(0, |p| palettes::PALETTES[p].styles.len() as u32)
     }
 }
 
