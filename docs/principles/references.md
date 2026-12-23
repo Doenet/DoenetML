@@ -400,8 +400,8 @@ once it has any of these it is no longer the bare form.
 **Exceptions.**
 - A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
 - A name alone already changes the click identity: REFERENCES-2.3.
-- A reference in error: the tag is made without it and shows `＿`, then its error box, where the
-  bare form is the box alone (DIAGNOSTICS-2.7).
+- A reference in error: a tag of one component is made without it and shows `＿`, then its error
+  box, where the bare form is the box alone; a `<list>` holds nothing (DIAGNOSTICS-2.7).
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 

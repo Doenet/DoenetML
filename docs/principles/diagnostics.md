@@ -2357,11 +2357,14 @@ shown.
 two dimensions is an info when clicked), #3886 (it marks the error of a property a component
 doesn't have, on a tag made from it, at the tag). #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
-so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is an error box in place of
-the math, not the math as `＿` with its error box after it, and a `<list>` made from `$nothing` has
+so are the other forms of an index or a name after a property or collection. A tag of one component
+made from a reference in error (`<math extend="$nothing"/>`) is an error box in place of the tag,
+not the tag as `＿` with its error box after it, and a `<list>` made from `$nothing` has
 `numItems` `＿`, not 0. #3075 (the cells core: a `<list>` made from a reference in error has
-`numItems` `＿`). #1499: an index past an end that can change
-is a silent `＿`, with no info.
+`numItems` `＿`, and a tag made from an index right after an answer's record,
+`$a.submittedResponses[1]`, is the error box alone). #4594 (the cells core: a tag made from a
+reference that is an error by the branch rule is the error box alone). #1499: an index past an end
+that can change is a silent `＿`, with no info.
 
 **Cases.**
 
