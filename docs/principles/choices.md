@@ -962,6 +962,14 @@ expect:
     references:
         - { ref: "$k[1]", value: 1.9999999999 }
         - { ref: "$k[2]", value: 2.9999999999 }
+expectedFailures:
+    cells:
+        ref: "#4660"
+        reason: "a count 1e-10 short of a whole number is given that number, and the values are counted back from to: 0 to 0.9999999999 shows 0, 1, and to 2.9999999999 has three values"
+        fails:
+            - "after the load: shows"
+            - "after the load: $k[1] is"
+            - "after the load: $k[2] is"
 ```
 
 ```yaml case

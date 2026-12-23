@@ -2278,8 +2278,17 @@ expect: { shows: "[graph] 4 purple 2 red" }
 
 ```yaml case
 name: a graphical object's default is style 1, in a graph or in prose
-doenetML: <p><point name="P"/></p><p>$P.styleNumber</p>
-expect: { shows: "(0, 0) 1" }
+doenetML: <p><point name="P"/> <vector name="v"/> <line name="l"/></p><p>$P.styleNumber $v.styleNumber $l.styleNumber</p>
+expect: { shows: "(0, 0) (1, 0) 0 = -y 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "styleNumber isn't a property: $P.styleNumber is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
 ```
 
 ```yaml case
@@ -2301,17 +2310,39 @@ expect:
 
 ```yaml case
 name: styleNumber="0" on a graphical object is an error, and it is drawn in style 1
-doenetML: <graph><point name="P" styleNumber="0"/></graph><p>$P.styleNumber</p>
+doenetML: <graph><point name="P" styleNumber="0"/><circle name="c" styleNumber="0"/></graph><p>$P.styleNumber $c.styleNumber</p>
 expect:
-    shows: "[graph] 1"
+    shows: "[graph] 1 1"
+    renders:
+        c: { style: { lineColor: "#1f5dff", lineColorDarkMode: "#648FFF" } }
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
+        - { level: error, marks: styleNumber="0", code: doenet-e0108 }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no error at styleNumber=\"0\", and styleNumber isn't a property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "styleNumber=\"0\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.styleNumber"'
 ```
 
 ```yaml case
 name: an inherited style 0 stops at a graphical object
-doenetML: <section styleNumber="0"><graph><point name="P"/></graph><text name="t">a</text></section><p>$P.styleNumber $t.styleNumber</p>
-expect: { shows: "[graph] a 1 0" }
+doenetML: <section styleNumber="0"><graph><point name="P"/><text name="u" anchor="(1,1)">b</text></graph><text name="t">a</text><group styleNumber="0"><point name="Q"/></group></section><p>$P.styleNumber $t.styleNumber $u.styleNumber $Q.styleNumber</p>
+expect: { shows: "[graph] a (0, 0) 1 0 0 1" }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "styleNumber isn't a property: $P.styleNumber is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ```yaml case
@@ -2346,11 +2377,85 @@ expectedFailures:
 
 ```yaml case
 name: a style 0 the DoenetML decides through a reference is a warning on a graphical object
-doenetML: <number name="n">0</number><graph fixed><point name="P" styleNumber="$n"/></graph><p>$P.styleNumber</p>
+doenetML: <number name="n">0</number><graph fixed><point name="P" styleNumber="$n"/></graph><number name="m">1</number><updateValue name="uv" target="$m" newValue="2" styleNumber="$n"/><p>$P.styleNumber $uv.styleNumber</p>
 expect:
-    shows: "0 [graph] 1"
+    shows: "0 [graph] 1 1 1"
     diagnostics:
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
+        - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "styleNumber isn't a property: $P.styleNumber is an error; no warning at styleNumber=\"$n\""
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "styleNumber=\"$n\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$uv.styleNumber"'
+```
+
+```yaml case
+name: a style 0 from an input falls back to the style around a graphical object, or its default, and a text takes it
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <graph styleNumber="3"><point name="P" styleNumber="$n">(1,2)</point></graph>
+    <graph><circle name="c" styleNumber="$n"/></graph>
+    <p><text name="t" styleNumber="$n">a</text></p>
+    <p>$P.styleNumber $c.styleNumber $t.styleNumber</p>
+expect:
+    shows: "[0] [graph] [graph] a 3 1 0"
+    renders:
+        P: { style: { markerColor: "#a6510c" } }
+        c: { style: { lineColor: "#1f5dff" } }
+        t: { textColor: black }
+    diagnostics:
+        - { level: info, marks: styleNumber="$n" }
+        - { level: info, marks: styleNumber="$n" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] [graph] [graph] a 2 2 2"
+          renders:
+              P: { style: { markerColor: "#D4042D" } }
+              c: { style: { lineColor: "#D4042D" } }
+              t: { textColor: "#D4042D" }
+          diagnostics: []
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] [graph] [graph] a 3 1 0"
+          renders:
+              P: { style: { markerColor: "#a6510c" } }
+              c: { style: { lineColor: "#1f5dff" } }
+              t: { textColor: black }
+          diagnostics:
+              - { level: info, marks: styleNumber="$n" }
+              - { level: info, marks: styleNumber="$n" }
+expectedFailures:
+    cells:
+        ref: "#2983, #4307, #4227"
+        reason: "styleNumber isn't a property and there is no info (#2983); a styleNumber from a reference stays as it was loaded (#4307); no text color is sent for a text (#4227)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "styleNumber=\"$n\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): renders P: style.markerColor"
+            - "after step 1 (typeMath): renders c: style.lineColor"
+            - "after step 1 (typeMath): renders t: textColor"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.styleNumber"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$t.styleNumber"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.styleNumber"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$t.styleNumber"'
 ```
 
 ```yaml case
@@ -2377,6 +2482,77 @@ expectedFailures:
 name: a graphical object drawn as text reports its own style's text color
 doenetML: <p><point name="P"/></p><p>$P.styleNumber $P.textColor</p>
 expect: { shows: "(0, 0) 1 blue" }
+```
+
+```yaml case
+name: a graphical object drawn as text reports its own style, written on it or from its paragraph
+doenetML: |
+    <p styleNumber="4"><point name="P" styleNumber="2">(1,2)</point> <point name="Q">(3,4)</point></p>
+    <p><point name="R">(5,6)</point></p>
+expect:
+    references:
+        - { ref: $P.styleNumber, value: 2 }
+        - { ref: $P.textColor, value: red }
+        - { ref: $P.textStyleDescription, value: red }
+        - { ref: $Q.styleNumber, value: 4 }
+        - { ref: $Q.textColor, value: purple }
+        - { ref: $Q.textStyleDescription, value: purple }
+        - { ref: $R.styleNumber, value: 1 }
+        - { ref: $R.textColor, value: blue }
+        - { ref: $R.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "styleNumber, textColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
+        fails:
+            - "after the load: $P.styleNumber is"
+            - "after the load: $P.textColor is"
+            - "after the load: $P.textStyleDescription is"
+            - "after the load: $Q.styleNumber is"
+            - "after the load: $Q.textColor is"
+            - "after the load: $Q.textStyleDescription is"
+            - "after the load: $R.styleNumber is"
+            - "after the load: $R.textColor is"
+            - "after the load: $R.textStyleDescription is"
+            - 'after the load: no info at "styleNumber=\"2\""'
+```
+
+```yaml case
+name: a function drawn as text is in its paragraph's text color, and its curve in a graph in its own style
+doenetML: |
+    <graph><function name="f">x^2</function><function name="g" styleNumber="3">x</function></graph>
+    <p><function name="a">x^2</function> <function name="fr" extend="$f"/> <derivative name="d">$f</derivative> <piecewiseFunction name="pw"><function domain="(-inf,0)">x</function></piecewiseFunction> <clampFunction name="cl">$f</clampFunction></p>
+    <p styleNumber="4"><function name="b">x^2</function> <function name="gr" extend="$g"/></p>
+    <p><function name="e" styleNumber="2">x</function></p>
+expect:
+    renders:
+        f: { style: { lineColor: "#1f5dff" } }
+        g: { style: { lineColor: "#a6510c" } }
+        a: { textColor: black }
+        fr: { textColor: black }
+        d: { textColor: black }
+        pw: { textColor: black }
+        cl: { textColor: black }
+        b: { textColor: "#644CD6" }
+        gr: { textColor: "#644CD6" }
+        e: { textColor: black }
+    references:
+        - { ref: $f.styleNumber, value: 1 }
+        - { ref: $g.styleNumber, value: 3 }
+    diagnostics:
+        - { level: info, marks: styleNumber="2" }
+expectedFailures:
+    cells:
+        ref: "#4227, #2983"
+        reason: "no text color is sent for a function drawn as text (#4227); styleNumber isn't a property, and there is no info at styleNumber outside a graph (#2983)"
+        fails:
+            - "after the load: renders b: textColor"
+            - "after the load: renders gr: textColor"
+            - "after the load: $f.styleNumber is"
+            - "after the load: $g.styleNumber is"
+            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -2446,6 +2622,21 @@ expect:
                 markerColor: "#a6510c"
                 labelColor: "#BE5A0E"
                 labelColorDarkMode: "#FFA94D"
+```
+
+```yaml case
+name: a label with a styleNumber of its own is drawn in that style's text color, and a name used as a label in its object's
+doenetML: |
+    <graph>
+      <point name="R">(3,4)<label styleNumber="3">C</label></point>
+      <point name="S" labelIsName>(5,6)</point>
+      <point name="T" styleNumber="2" labelIsName>(7,8)</point>
+    </graph>
+expect:
+    renders:
+        R: { style: { markerColor: "#1f5dff", labelColor: "#BE5A0E", labelColorDarkMode: "#FFA94D" } }
+        S: { style: { labelColor: "#2963FF", labelColorDarkMode: "#92B4FF" } }
+        T: { style: { labelColor: "#D4042D", labelColorDarkMode: "#FF7A7A" } }
 ```
 
 ```yaml case
@@ -3064,9 +3255,13 @@ doenetML: |
       <polygon name="p" styleNumber="3" filled fillOpacity="0.8" vertices="(0,0) (3,0) (1,2)"/>
       <circle name="d" styleNumber="3" filled center="(4,0)" radius="1"/>
       <point name="P" styleNumber="3" markerStyle="square">(1,2)</point>
+      <point name="Q" markerStyle="triangleUp">(3,4)</point>
+      <point name="T" styleNumber="2" markerStyle="circle">(5,6)</point>
     </graph>
 expect:
     renders:
+        Q: { style: { markerStyle: triangle } }
+        T: { style: { markerStyle: circle, markerColor: "#D4042D" } }
         l: { style: { lineWidth: 1, lineStyle: dashed, lineColor: "#a6510c" } }
         m: { style: { lineWidth: 5, lineStyle: dotted } }
         c: { style: { fillOpacity: 0.2, lineStyle: dotted } }
@@ -3428,10 +3623,14 @@ name: words are redrawn when their style changes, written on them or around them
 doenetML: |
     <mathInput name="sn" prefill="2"/>
     <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>
+    <group styleNumber="$sn"><point name="P" styleNumber="5">(1,2)</point></group>
 expect:
     renders:
         t: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
         f: { textColor: "#D4042D" }
+        P: { textColor: "#D4042D" }
+    diagnostics:
+        - { level: info, marks: styleNumber="5" }
 steps:
     - do: typeMath
       name: sn
@@ -3440,6 +3639,24 @@ steps:
         renders:
             t: { textColor: "#BE5A0E", textColorDarkMode: "#FFA94D" }
             f: { textColor: "#BE5A0E" }
+            P: { textColor: "#BE5A0E" }
+        diagnostics:
+            - { level: info, marks: styleNumber="5" }
+expectedFailures:
+    cells:
+        ref: "#4227, #2983"
+        reason: "no text color is sent for a <text>, or a <function> or a <point> drawn as text (#4227); no info at a styleNumber outside a graph (#2983)"
+        fails:
+            - "after the load: renders t: textColor"
+            - "after the load: renders t: textColorDarkMode"
+            - "after the load: renders f: textColor"
+            - "after the load: renders P: textColor"
+            - 'after the load: no info at "styleNumber=\"5\""'
+            - "after step 1 (typeMath): renders t: textColor"
+            - "after step 1 (typeMath): renders t: textColorDarkMode"
+            - "after step 1 (typeMath): renders f: textColor"
+            - "after step 1 (typeMath): renders P: textColor"
+            - 'after step 1 (typeMath): no info at "styleNumber=\"5\""'
 ```
 
 ```yaml case
@@ -3582,6 +3799,27 @@ expect:
 ```
 
 ```yaml case
+principle: stylePalette.palettes
+name: a palette's colors are described in words
+doenetML: |
+    <section name="s"><stylePalette palette="okabeIto"/><graph><point name="P">(1,2)</point><point name="Q" styleNumber="2">(3,4)</point></graph></section>
+    <graph><point name="B" styleNumber="2">(3,4)</point></graph>
+expect:
+    references:
+        - { ref: $s.P.styleDescription, value: blue }
+        - { ref: $s.Q.styleDescription, value: orange }
+        - { ref: $B.styleDescription, value: red }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $s.P.styleDescription is"
+            - "after the load: $s.Q.styleDescription is"
+            - "after the load: $B.styleDescription is"
+```
+
+```yaml case
 name: a text's description names its color and its background
 doenetML: |
     <setup><styleDefinition styleNumber="3" textColor="black" backgroundColor="yellow"/></setup>
@@ -3638,7 +3876,7 @@ doenetML: |
     <setup><styleDefinition styleNumber="7" lineWidth="10" lineWidthWord="hairline"/></setup>
     <graph>
       <point name="P" markerStyle="square"/><point name="Q" markerStyle="triangleUp"/>
-      <point name="R" styleNumber="3" markerStyle="square"/><point name="S" styleNumber="3"/>
+      <point name="R" styleNumber="3" markerStyle="square"/><point name="S" styleNumber="3"/><point name="T" styleNumber="2" markerStyle="circle"/>
       <line name="l" lineWidth="1" through="(0,0) (1,1)"/><line name="m" lineStyle="dashed" through="(0,1) (1,2)"/>
       <line name="n" styleNumber="7" through="(0,2) (1,3)"/><line name="o" styleNumber="7" lineWidth="1" through="(0,3) (1,4)"/>
     </graph>
@@ -3648,6 +3886,7 @@ expect:
         - { ref: $Q.styleDescriptionWithNoun, value: blue triangle }
         - { ref: $R.styleDescriptionWithNoun, value: orange square }
         - { ref: $S.styleDescriptionWithNoun, value: orange triangle }
+        - { ref: $T.styleDescriptionWithNoun, value: red point }
         - { ref: $l.styleDescriptionWithNoun, value: thin blue line }
         - { ref: $m.styleDescription, value: thick dashed blue }
         - { ref: $n.styleDescription, value: hairline blue }

@@ -216,8 +216,8 @@ expect:
         - { ref: $f.xIntercept, value: -3 }
 expectedFailures:
     cells:
-        ref: "#3808, #4102, #2999"
-        reason: "the equation is shown rearranged and has no value, and the intercepts and the coefficients of the variables are unknown properties"
+        ref: "#3808, #2999"
+        reason: "the equation is shown rearranged, and the coefficients of the variables have no value"
         fails:
             - "after the load: shows"
             - "after the load: pa shows"
