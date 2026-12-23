@@ -234,6 +234,13 @@ impl<'a> SourceReader<'a> {
         self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
     }
 
+    /// Whether reference `m`, which an award's `referencesAreResponses`
+    /// names, is one a `<list>` in its when holds alone, so the list is
+    /// its response (#3668).
+    pub(in crate::compile) fn response_as_list(&self, m: NodeId) -> bool {
+        self.settled.responses_as_lists.contains(&m)
+    }
+
     /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`
     /// of template `t` (#3680): each repeat, its body template, and the
     /// references its body makes, each with its response there.

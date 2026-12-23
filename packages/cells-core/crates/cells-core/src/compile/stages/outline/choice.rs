@@ -171,8 +171,15 @@ impl Outlining<'_> {
                             .filter(|_| {
                                 d.children(el).iter().filter(|&&k| is_branch(k)).count() == 1
                             });
-                        let condition = own_condition.or_else(|| d.attr(n, "condition"));
-                        branches.push((condition, self.branch_body(n), 1.0));
+                        // A case or an else written with `copy` is the one it
+                        // names, less what it writes itself (#3836).
+                        let source = self.copied_branch(n, d.str(n))?;
+                        let condition = own_condition
+                            .or_else(|| d.attr(n, "condition"))
+                            .or_else(|| source.and_then(|s| d.attr(s, "condition")));
+                        let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
+                        body.extend(self.branch_body(n));
+                        branches.push((condition, body, 1.0));
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
                         written_in.push(Some(n));
@@ -425,13 +432,20 @@ impl Outlining<'_> {
     /// option written without copy; an error for one whose path names no
     /// one `<option>` this way.
     fn copied_option(&self, n: NodeId) -> Result<Option<NodeId>> {
+        self.copied_branch(n, "option")
+    }
+
+    /// The `<tag>` branch `n` names with `extend` or `copy` (an option's,
+    /// a case's or an else's, #3836), by its names; None when it names
+    /// none.
+    fn copied_branch(&self, n: NodeId, tag: &str) -> Result<Option<NodeId>> {
         let d = self.dast;
-        let Some(a) = d.attr(n, "extend") else {
+        let Some(a) = d.attr(n, "extend").or_else(|| d.attr(n, "copy")) else {
             return Ok(None);
         };
         let refused = || {
             Error::Unsupported(format!(
-                "<option {}=\"{}\"> that names no one <option> by its names",
+                "<{tag} {}=\"{}\"> that names no one <{tag}> by its names",
                 d.attr_name(a),
                 self.rd().attr_text(a).unwrap_or_default()
             ))
@@ -476,7 +490,7 @@ impl Outlining<'_> {
             at = Some(named(at, name).ok_or_else(refused)?);
         }
         match at {
-            Some(o) if o != n && d.str(o) == "option" => Ok(Some(o)),
+            Some(o) if o != n && d.str(o) == tag => Ok(Some(o)),
             _ => Err(refused()),
         }
     }

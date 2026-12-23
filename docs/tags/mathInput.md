@@ -676,17 +676,16 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
     cells:
-        ref: "#3602"
-        reason: "a prefill naming another input or a computed math is unsupported: errors, and no inputs; a unit in a math input's content is a warning (#3639)"
+        ref: "#3602, #3639"
+        reason: "the prefill is followed, but its value is not read again with the input's removeStrings, so the unit stays (#3602); a unit in a math input's content is a warning (#3639)"
         fails:
             - "after the load: shows"
             - "after the load: p shows"
             - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"mi\" removeStrings=\"$\" prefill=\"$pf\"/>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"mh\" removeStrings=\"$\" prefill=\"$h\"/>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): Error"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case

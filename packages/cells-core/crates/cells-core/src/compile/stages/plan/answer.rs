@@ -2852,6 +2852,9 @@ impl<'a> Planning<'a> {
             .collect();
         for &n in d.attr_children(a) {
             match d.kind(n) {
+                // One a `<list>` in the when holds alone: the list is its
+                // response (#3668).
+                NodeKind::Macro if self.rd.response_as_list(n) => {}
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, form.e, n)?;
                     let named = self.rd.input_named(&self.ar, t, p);

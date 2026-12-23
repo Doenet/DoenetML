@@ -2530,7 +2530,7 @@ impl VecOp {
                 _ => Range::Top,
             },
             VecOp::Follow => match inputs.first().and_then(|r| r.as_point()) {
-                Some(f) if f == 0.0 => inputs[1],
+                Some(0.0) => inputs[1],
                 Some(f) if !f.is_nan() => inputs[2],
                 _ => Range::Top,
             },
