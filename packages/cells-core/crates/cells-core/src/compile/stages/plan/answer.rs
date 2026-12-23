@@ -372,7 +372,7 @@ impl<'a> Planning<'a> {
         // Its `forAnswer` inputs (ADR 0094), a response each, first.
         let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
         for &(key, p) in self.rd.for_answer(t, e) {
-            let Some((_, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+            let Some((_, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                 continue;
             };
             let r = self.outlined_response(t, e, key)?;
@@ -2741,8 +2741,9 @@ impl<'a> Planning<'a> {
                         None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
                     };
                     // With `forAnswer` inputs (ADR 0094), a reference is a
-                    // response only where outlining made one.
-                    let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+                    // response only where outlining made one (a choice
+                    // input's too, #3879).
+                    let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                         continue;
                     };
                     if !reads.contains(&key) {
@@ -3585,6 +3586,19 @@ impl<'a> Planning<'a> {
                     matches!(ty.trim().to_ascii_lowercase().as_str(), "number" | "math")
                 })
             }),
+            // A chooser of a literal number of several from a sequence of
+            // numbers or maths (not letters): the list of them (#3668).
+            "selectFromSequence" => {
+                let several = d
+                    .attr_peek(n, "numToSelect")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1));
+                let letters = d
+                    .attr_peek(n, "type")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("letters"));
+                several && !letters
+            }
             // A select of one whose options each hold one list of maths.
             "select"
                 if d.attr_peek(n, "numToSelect")

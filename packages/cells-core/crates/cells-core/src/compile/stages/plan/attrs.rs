@@ -188,7 +188,17 @@ impl<'a> Planning<'a> {
                             Ok(v) if self.rd.several_in_one(&mut self.ar, site.t, a, &v) => {
                                 default(def.default, pi)
                             }
-                            Ok(v) => self.read_at_site(site, v),
+                            Ok(v) => {
+                                let v = if component_type
+                                    .prop_type(def.name)
+                                    .is_some_and(PropType::is_number)
+                                {
+                                    self.number_of_math_ref(site.t, v)
+                                } else {
+                                    v
+                                };
+                                self.read_at_site(site, v)
+                            }
                             // Literal text that is no number: an error at
                             // the attribute, and the prop is as if it were
                             // not written (DIAGNOSTICS-2.8, #3075).
@@ -218,6 +228,8 @@ impl<'a> Planning<'a> {
                                 d.attr_children(a),
                                 None,
                             )?;
+                            // A number, as the prop it stands in for is.
+                            let v = self.number_of_math_ref(site.t, v);
                             self.read_at_site(site, v)
                         }
                         // Under `extend`, the referent's port, as any
@@ -439,11 +451,32 @@ impl<'a> Planning<'a> {
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber);
                 Source::computed(op, vec![held])
             }
-            None | Some(ValueKind::Math) if shows_number => {
+            // A math is the number it is, its handle no number (an
+            // `<integer>` of `$a.submittedResponse`, CORE-REQUESTS row 184).
+            None | Some(ValueKind::Math) if shows_number || declared_number => {
                 hidden.push(source);
                 Source::value_of(held, held)
             }
             _ => source,
+        }
+    }
+
+    /// `source`, a value read where a number is: one reference to a math
+    /// (a math input's `immediateValue`, an answer's `submittedResponse`)
+    /// the number it evaluates to, never its handle read as a number
+    /// (CORE-REQUESTS row 184); where the cell holds a number, the build
+    /// reads it as it is. Anything else is `source` itself.
+    fn number_of_math_ref(&self, t: TemplateId, source: Source) -> Source {
+        match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math) =>
+            {
+                Source::op(
+                    OpSpec::Sym(crate::program::SymKind::Evaluate),
+                    vec![Arg::Ref(p, Sel::Whole)],
+                )
+            }
+            source => source,
         }
     }
 

@@ -48,6 +48,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(math_in_short_descriptions(dast, &shown));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
+    list.extend(ignored_max_num_attempts(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -71,6 +72,68 @@ fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
             w
         })
         .collect()
+}
+
+/// A `maxNumAttempts` the check work around it overrides, a warning at
+/// it, as the current core's: one on an `<answer>` inside a container
+/// whose `sectionWideCheckWork` is on (`doenet-w0070`), and one on such a
+/// container inside another (`doenet-w0081`). The container's own counts
+/// (#3678). Only a `sectionWideCheckWork` written on, not one bound to a
+/// reference, is read here.
+fn ignored_max_num_attempts(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let checks_work = |n: NodeId| {
+        d.attr_peek(n, "sectionWideCheckWork").is_some_and(|a| {
+            d.attr_children(a)
+                .iter()
+                .all(|&k| d.kind(k) == NodeKind::Text)
+                && matches!(
+                    attr_text(d, a).trim().to_ascii_lowercase().as_str(),
+                    "" | "true"
+                )
+        })
+    };
+    let written: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| {
+            d.kind(n) == NodeKind::Element
+                && !shown.contains(&n)
+                && d.attr_peek(n, "maxNumAttempts").is_some()
+        })
+        .collect();
+    if written.is_empty() {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let mut out = Vec::new();
+    for n in written {
+        let code = if d.str(n) == "answer" {
+            "doenet-w0070"
+        } else if checks_work(n) {
+            "doenet-w0081"
+        } else {
+            continue;
+        };
+        let mut up = parent[n.index()];
+        let mut inside = false;
+        while up != NodeId::NONE {
+            if d.kind(up) == NodeKind::Element && checks_work(up) {
+                inside = true;
+                break;
+            }
+            up = parent[up.index()];
+        }
+        if !inside {
+            continue;
+        }
+        let message = if code == "doenet-w0070" {
+            "Setting `maxNumAttempts` on an `<answer>` inside a container with `sectionWideCheckWork` has no effect, as the number of attempts is controlled by the container. Set `maxNumAttempts` on the container instead."
+        } else {
+            "Setting `maxNumAttempts` on a container with `sectionWideCheckWork` that is inside another container with `sectionWideCheckWork` has no effect, as the number of attempts is controlled by the outer container. Set `maxNumAttempts` on the outer container instead."
+        };
+        let mut w = Diagnostic::warning(code, Some(n), message.to_string());
+        w.attribute = Some("maxNumAttempts".to_string());
+        out.push(w);
+    }
+    out
 }
 
 /// What a `styleNumber` written on a graphical object does, decided at

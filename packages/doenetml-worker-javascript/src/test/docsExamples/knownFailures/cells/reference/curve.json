@@ -3,18 +3,6 @@
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: '$curve1.controlVectors': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControls, nextControls)"
     },
-    "reference/curve.mdx#414e5f79a4": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'curvatureChangePoints'"
-    },
-    "reference/curve.mdx#4655ab4c12": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'xCriticalPoints'"
-    },
-    "reference/curve.mdx#4d7e6393ed": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'xCriticalPoints'"
-    },
     "reference/curve.mdx#5865fc9a27": {
         "ref": "#2982",
         "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <controlVectors> in this core: nothing reads it, so the tag is made without it"
@@ -34,9 +22,5 @@
     "reference/curve.mdx#bdd0bba1ef": {
         "ref": "#3163",
         "reason": "doenet-w0104: unknown reference '$_curve1'"
-    },
-    "reference/curve.mdx#cf948b1098": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'curvatureChangePoints'"
     }
 }

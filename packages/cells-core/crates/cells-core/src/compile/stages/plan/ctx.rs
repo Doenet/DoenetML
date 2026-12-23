@@ -1674,13 +1674,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The references in `nodes`, the element's content, by their place
     /// among them, that its `referencesAreFunctionSymbols` names, as a
     /// `<math>`'s (`Outline::ref_functions`, #2986): each one written as
-    /// one of the references listed. None when it writes none.
+    /// one of the references listed. None when it writes none. With no
+    /// `nodes`, its children's.
     pub(crate) fn ref_function_symbols(&self, nodes: &[NodeId]) -> Vec<u32> {
         let node = self.node();
         let d = self.p.rd.dast;
         if node == NodeId::NONE {
             return Vec::new();
         }
+        let nodes = if nodes.is_empty() {
+            d.children(node)
+        } else {
+            nodes
+        };
         let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
             return Vec::new();
         };
@@ -2329,6 +2335,31 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let t = self.p.rd.template_up(self.t, r.hops);
         Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// Whether the element reference `p` names by a path of names alone
+    /// writes one number as its content, references in it or not (`2$a`):
+    /// no tuple (`(2$n+1, 1)`, `$n(3,4)`), no free symbol (`y + x`), nothing
+    /// the tokenizer leaves to the engine (ADR 0141).
+    pub(crate) fn ref_content_one_number(&self, p: RefId) -> bool {
+        use crate::compile::expr::{Token, named_constant};
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        if row.node == NodeId::NONE {
+            return false;
+        }
+        let nodes = self.p.rd.dast.children(row.node).to_vec();
+        self.math_text(&nodes).ok().is_some_and(|mt| {
+            let toks = mt.tokens();
+            toks.iter().enumerate().all(|(i, t)| match t {
+                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+                Token::Ident(name) => {
+                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+                }
+                _ => true,
+            })
+        })
     }
 
     /// Whether the `<conditionalContent>` reference `p` names by a path of

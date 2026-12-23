@@ -854,10 +854,16 @@ impl Planning<'_> {
     /// Element `e` as the one site it reads.
     pub(super) fn own_site(&self, t: TemplateId, e: ElemId) -> AttrSite {
         let row = self.rd.own_row(t, e);
+        // A repeat a copy of its container rebuilt with a count of its own
+        // reads its source's attributes where it sits (#4645).
+        let node = match self.rd.rebuilt_counts_its_own(t, e) {
+            true => row.source,
+            false => row.node,
+        };
         AttrSite {
             t,
             e,
-            node: row.node,
+            node,
             scope: row.name_scope,
             paths: Vec::new(),
         }
