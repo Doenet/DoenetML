@@ -372,7 +372,7 @@ impl<'a> Planning<'a> {
         // Its `forAnswer` inputs (ADR 0094), a response each, first.
         let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
         for &(key, p) in self.rd.for_answer(t, e) {
-            let Some((_, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+            let Some((_, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                 continue;
             };
             let r = self.outlined_response(t, e, key)?;
@@ -2712,8 +2712,9 @@ impl<'a> Planning<'a> {
                         None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
                     };
                     // With `forAnswer` inputs (ADR 0094), a reference is a
-                    // response only where outlining made one.
-                    let Some((key, input_type)) = self.rd.input_named(&self.ar, t, p) else {
+                    // response only where outlining made one (a choice
+                    // input's too, #3879).
+                    let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
                         continue;
                     };
                     if !reads.contains(&key) {

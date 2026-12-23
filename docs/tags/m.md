@@ -149,13 +149,6 @@ steps:
           renders:
               mi: { correctness: incorrect }
               ans: { checkWork: { state: incorrect } }
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no correctness"
-        fails:
-            - "after step 2 (submit): renders mi: correctness"
-            - "after step 4 (submit): renders mi: correctness"
 ```
 
 ## Values

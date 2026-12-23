@@ -2,7 +2,7 @@
 //! responses and inputs, and a section's number and automatic title.
 
 use super::*;
-use crate::components::{AggOp, Collection};
+use crate::components::{AggOp, Collection, ResponseKind};
 
 /// Answers and sections, as a reader sees them: submitting an answer, its
 /// responses and inputs, a section's number and title.
@@ -157,7 +157,19 @@ impl Document {
     fn is_response_cell(&self, c: CompIdx, cell: CellIdx) -> bool {
         let ty = self.component_type(c);
         let cells = self.comp_cells(c);
-        ty.response().is_some_and(|r| cells[r.prop()] == cell)
+        let Some(r) = ty.response() else {
+            return false;
+        };
+        // A choice input beside other inputs, or written elsewhere with
+        // `forAnswer`, is read as the text of the choice chosen (#4604).
+        let texts = || {
+            matches!(r, ResponseKind::Index(_))
+                && ["responseValue", "responseValues"]
+                    .iter()
+                    .filter_map(|n| ty.prop_index(n))
+                    .any(|k| cells[k] == cell)
+        };
+        cells[r.prop()] == cell || texts()
     }
 
     /// What an answer records at submit, one entry per response: its
