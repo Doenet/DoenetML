@@ -20,8 +20,10 @@ export type DoenetInstance = {
     host: HostSettings;
     /** The core's worker, once a load has started one (`_loadWorker`). */
     worker?: CoreWorker;
-    /** Ends the worker's thread; none for a worker this did not start. */
-    terminate?: () => void;
+    /** Ends the worker's core, and its thread unless other documents share
+     * it; `suspectWedge` when the core stopped answering. None for a worker
+     * this did not start. */
+    terminate?: (suspectWedge?: boolean) => void;
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
      * the count it started at, and once another has started it is stale:
@@ -82,13 +84,17 @@ export async function terminateWorker(instance: DoenetInstance) {
     instance.terminate = undefined;
     instance.loadGeneration++;
     if (!terminate) return;
+    let timedOut = false;
     if (worker) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
             await Promise.race([
                 worker.terminate(),
                 new Promise((resolve) => {
-                    timer = setTimeout(resolve, GRACEFUL_TERMINATE_TIMEOUT_MS);
+                    timer = setTimeout(() => {
+                        timedOut = true;
+                        resolve(undefined);
+                    }, GRACEFUL_TERMINATE_TIMEOUT_MS);
                 }),
             ]);
         } catch {
@@ -97,7 +103,7 @@ export async function terminateWorker(instance: DoenetInstance) {
             clearTimeout(timer);
         }
     }
-    terminate();
+    terminate(timedOut);
 }
 
 /**

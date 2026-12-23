@@ -30,6 +30,7 @@ import {
     terminateWorker,
 } from "../src/state/instance";
 import { coreThunks } from "../src/state/redux-slices/core/thunks";
+import { sharedCoreWorkerStats } from "../src/state/core-worker-pool";
 import type { HostSettings } from "../src/host";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
@@ -290,6 +291,102 @@ describe("two documents on one page", () => {
     });
 });
 
+/** Render each source in a `DoenetML` of its own, until all have loaded. */
+async function showAll(sources: string[]) {
+    const containers = sources.map(() => document.createElement("div"));
+    const roots = containers.map((c) => createRoot(c));
+    const loaded = sources.map(() => vi.fn());
+    await act(async () => {
+        sources.forEach((source, i) =>
+            roots[i].render(
+                <DoenetML doenetML={source} initializedCallback={loaded[i]} />,
+            ),
+        );
+    });
+    await vi.waitFor(
+        () => loaded.forEach((cb) => expect(cb).toHaveBeenCalled()),
+        { timeout: 10000 },
+    );
+    return { containers, roots };
+}
+
+describe("documents sharing a worker (#1466)", () => {
+    const config = (globalThis as any).doenetGlobalConfig;
+    afterAll(() => {
+        delete config.useSharedCoreWorker;
+        delete config.sharedCoreWorkerMaxCores;
+        delete config.createExternalCoreWorkerPort;
+    });
+
+    it("with useSharedCoreWorker, documents share a worker, up to its cap", async () => {
+        config.useSharedCoreWorker = true;
+        config.sharedCoreWorkerMaxCores = 2;
+        const before = InProcessWorker.started.length;
+        const { containers, roots } = await showAll([
+            "<p>first shared</p>",
+            "<p>second shared</p>",
+            "<p>third shared</p>",
+        ]);
+        try {
+            expect(containers.map((c) => c.textContent)).toEqual([
+                "first shared",
+                "second shared",
+                "third shared",
+            ]);
+            // Two cores on the first worker, the third on another.
+            expect(InProcessWorker.started.length - before).toBe(2);
+            expect(sharedCoreWorkerStats()).toEqual({
+                hosts: 2,
+                liveCores: 3,
+            });
+            // A document's unmount ends its core, not the worker.
+            await act(async () => roots[0].unmount());
+            await vi.waitFor(() =>
+                expect(sharedCoreWorkerStats().liveCores).toBe(2),
+            );
+            expect(
+                InProcessWorker.started.slice(before).map((w) => w.terminated),
+            ).toEqual([false, false]);
+        } finally {
+            await act(async () => {
+                roots[1].unmount();
+                roots[2].unmount();
+            });
+            delete config.useSharedCoreWorker;
+        }
+        await vi.waitFor(() =>
+            expect(sharedCoreWorkerStats().liveCores).toBe(0),
+        );
+    });
+
+    it("takes the host's core port first, and hands it back at unmount", async () => {
+        // The host's side: a worker of its own that hosts the cores.
+        const host = Comlink.wrap<CellsCoreWorker>(
+            new InProcessWorker() as any,
+        );
+        const destroyed: (boolean | undefined)[] = [];
+        config.createExternalCoreWorkerPort = () => {
+            const { port1, port2 } = new MessageChannel();
+            host.createCore(Comlink.transfer(port2, [port2]));
+            return {
+                port: port1,
+                destroy: (suspectWedge?: boolean) =>
+                    destroyed.push(suspectWedge),
+            };
+        };
+        const before = InProcessWorker.started.length;
+        const { containers, roots } = await showAll(["<p>hosted</p>"]);
+        try {
+            expect(containers[0].textContent).toBe("hosted");
+            expect(InProcessWorker.started.length).toBe(before);
+        } finally {
+            await act(async () => roots[0].unmount());
+            delete config.createExternalCoreWorkerPort;
+        }
+        await vi.waitFor(() => expect(destroyed).toEqual([false]));
+    });
+});
+
 describe("ending a document's worker", () => {
     it("ends the thread of a worker whose own terminate never answers", async () => {
         vi.useFakeTimers();
@@ -312,7 +409,8 @@ describe("ending a document's worker", () => {
             expect(kill).not.toHaveBeenCalled();
             await vi.advanceTimersByTimeAsync(1);
             await ended;
-            expect(kill).toHaveBeenCalledTimes(1);
+            // A worker shared with other documents takes no more cores.
+            expect(kill.mock.calls).toEqual([[true]]);
         } finally {
             vi.useRealTimers();
         }
