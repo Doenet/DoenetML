@@ -37,15 +37,15 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
 /// The elements inside one whose children are source it shows as text
 /// (`shows_source`, a `<displayDoenetML>`), which are never made, so no
 /// rule about made components reads them.
-fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
-    fn mark(d: &Dast, n: NodeId, set: &mut std::collections::HashSet<NodeId>) {
+fn shown_as_source(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
             if d.kind(c) == NodeKind::Element && set.insert(c) {
                 mark(d, c, set);
             }
         }
     }
-    let mut set = std::collections::HashSet::new();
+    let mut set = crate::fx::HashSet::default();
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element
             && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.shows_source)
@@ -58,10 +58,10 @@ fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
 
 /// The names a `<label for="$name">` written apart from its input names:
 /// that input is labeled (#2927), as the current core counts it.
-fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
+fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
     // point, and names no input (DIAGNOSTICS-1.3).
-    let mut in_graph = std::collections::HashSet::new();
+    let mut in_graph = crate::fx::HashSet::default();
     let mut stack: Vec<NodeId> = NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
         .collect();
@@ -95,7 +95,7 @@ fn accessibility(
     d: &Dast,
     el: NodeId,
     component_type: ComponentType,
-    labeled: &std::collections::HashSet<String>,
+    labeled: &crate::fx::HashSet<String>,
 ) -> Option<Diagnostic> {
     // A child of the tag that is not blank: the last one, which is the one
     // the current core reads, with something other than whitespace in it.

@@ -12,7 +12,7 @@
 //!
 //! [`Built::root_names`]: crate::Built::root_names
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hasher};
 
 use crate::document::{Child, Document};

@@ -128,7 +128,7 @@ impl Outlining<'_> {
                 }
             }
         }
-        let mut made = HashSet::new();
+        let mut made = HashSet::default();
         for (t, e, m) in writers {
             let scope = self.outlined(t).elems[e.index()].name_scope;
             let rd = Reader::new(self.dast, &self.settled);

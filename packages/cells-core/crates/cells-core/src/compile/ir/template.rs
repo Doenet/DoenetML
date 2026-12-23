@@ -345,7 +345,7 @@ pub(crate) struct Outlined {
     /// The elements their parent supersedes (REFERENCES-1.7): of a child
     /// it uses only one of, each but the last written. Read as if not
     /// there by what reads that child (`$P.label`, a planner, the view).
-    pub(crate) superseded: std::collections::HashSet<ElemId>,
+    pub(crate) superseded: crate::fx::HashSet<ElemId>,
 }
 
 /// What boxing and planning make of a template's elements, parallel to

@@ -71,11 +71,11 @@ pub(in crate::compile) struct Arenas {
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
-    pub(in crate::compile) latex_texts: std::collections::HashSet<RefId>,
+    pub(in crate::compile) latex_texts: crate::fx::HashSet<RefId>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
-    pub(in crate::compile) inlined_refs: std::collections::HashSet<RefId>,
+    pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
     /// The names the math text being planned binds (ADR 0088): a
     /// `<function>`'s formula binds its variables, which a free symbol of
     /// a formula an evaluation inlines there must not be. `None` where the
@@ -119,7 +119,7 @@ impl Arenas {
     /// From now on the names are final: each reference's path is walked
     /// once, and a later plan of it is a copy.
     pub(in crate::compile) fn freeze_walks(&mut self) {
-        self.walks.get_or_insert_with(HashMap::new);
+        self.walks.get_or_insert_with(HashMap::default);
     }
 }
 
@@ -371,7 +371,7 @@ impl Arenas {
     /// from `extra_strings`. Equal text has equal ids.
     pub(in crate::compile) fn intern_literal(&mut self, dast: &Dast, text: &str) -> StrId {
         let ids = self.string_ids.get_or_insert_with(|| {
-            let mut ids = HashMap::new();
+            let mut ids = HashMap::default();
             for i in StrId::below(dast.strings.len()).rev() {
                 ids.insert(dast.strings.get(i).to_string(), i);
             }

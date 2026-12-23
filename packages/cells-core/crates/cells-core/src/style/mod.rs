@@ -9,7 +9,8 @@
 //! its scope's style for its style number with its own override
 //! attributes over it ([`crate::Document::selected_style`]).
 
-use std::collections::{BTreeMap, HashMap};
+use crate::fx::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::components::ComponentType;
@@ -116,7 +117,7 @@ pub(crate) fn settle(dast: &Dast) -> (StyleTables, Vec<Diagnostic>) {
     headings::settle(dast, &mut tables.headings, &mut diags);
     // The same finding read off a table and the tables inheriting it is
     // one diagnostic.
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = crate::fx::HashSet::default();
     diags.retain(|d| seen.insert((d.code, d.node, d.message.clone())));
     (tables, diags)
 }

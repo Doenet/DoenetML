@@ -597,7 +597,7 @@ impl<'a> Planning<'a> {
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
-        let mut seen = HashSet::from([(t, e)]);
+        let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
             let (rt, re) = match link {
@@ -760,7 +760,7 @@ impl Planning<'_> {
         let mut sites = vec![self.own_site(t, e)];
         let first = self.extend_referent(t, p)?;
         let mut paths: Vec<RefId> = Vec::new();
-        let mut seen = HashSet::from([(t, e)]);
+        let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
             let (rt, re) = match link {

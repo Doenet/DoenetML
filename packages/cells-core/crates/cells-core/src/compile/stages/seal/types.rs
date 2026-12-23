@@ -270,11 +270,11 @@ impl Seal<'_> {
     /// of an element under another that failed, which is not there once
     /// that one is a box. A box reports nothing of what is under it.
     fn outermost(&self, failed: Vec<((TemplateId, ElemId), Failure)>) -> Vec<Failure> {
-        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::new();
+        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::default();
         for &((t, e), _) in &failed {
             under.extend(subtree(self.templates, t, e).into_iter().skip(1));
         }
-        let mut nodes = HashSet::new();
+        let mut nodes = HashSet::default();
         failed
             .into_iter()
             .filter(|(at, f)| !under.contains(at) && f.node.is_none_or(|n| nodes.insert(n)))
@@ -1249,7 +1249,7 @@ impl<'s, 'a> Types<'s, 'a> {
             return (out, varies);
         };
         let Target { at, .. } = self.walk(t, from);
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let roots: Vec<(TemplateId, Option<ElemId>, bool)> = match at {
             Walk::Elems(es) => es.into_iter().map(|(t, e)| (t, Some(e), false)).collect(),
             Walk::Scope(ts) => ts.into_iter().map(|t| (t, None, true)).collect(),

@@ -8,7 +8,7 @@
 //! branch's key (`sel[option#2].x`). A name two elements under one named
 //! ancestor share keys neither.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use serde_json::{Value, json};
 
@@ -89,7 +89,7 @@ impl Seal<'_> {
     pub(super) fn assign_keys(&mut self) -> Vec<Vec<ElemKey>> {
         let mut keys = Keys::default();
         // The branch each choice template is: (choice, branch).
-        let mut branch_of: HashMap<TemplateId, (ChoiceId, usize)> = HashMap::new();
+        let mut branch_of: HashMap<TemplateId, (ChoiceId, usize)> = HashMap::default();
         for (ci, ch) in self.choices.iter().enumerate() {
             for (b, &tpl) in ch.branches.iter().enumerate() {
                 branch_of.insert(tpl, (ChoiceId::from_index(ci), b));
@@ -101,8 +101,8 @@ impl Seal<'_> {
         // together, so their keys differ.
         // A base is (template, the element whose key it is, or ROOT_SCOPE
         // for the template's prefix).
-        let mut unnamed: HashMap<(TemplateId, ElemId, &str), u32> = HashMap::new();
-        let mut made: HashMap<(TemplateId, ElemId), u32> = HashMap::new();
+        let mut unnamed: HashMap<(TemplateId, ElemId, &str), u32> = HashMap::default();
+        let mut made: HashMap<(TemplateId, ElemId), u32> = HashMap::default();
         let mut elem_keys: Vec<Vec<ElemKey>> = Vec::with_capacity(self.templates.len());
         // Templates are made after the template of the element that owns
         // them, so the owner's key is known first.
@@ -231,7 +231,7 @@ impl Seal<'_> {
         }
         debug_assert!(
             {
-                let mut seen = HashSet::new();
+                let mut seen = HashSet::default();
                 ElemKey::below(keys.ends.len()).all(|k| seen.insert(keys.text_of(k)))
             },
             "two elements share a key"

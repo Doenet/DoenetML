@@ -57,7 +57,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
                 node, name_scope, ..
             } = *p.rd.referent_row(t, b);
             let d = p.rd.dast;
-            let mut subtree = HashSet::new();
+            let mut subtree = HashSet::default();
             let mut stack = vec![node];
             while let Some(n) = stack.pop() {
                 if !subtree.insert(n) {

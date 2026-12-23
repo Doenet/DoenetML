@@ -46,7 +46,7 @@ impl<'a> Boxes<'a> {
         Boxes {
             prior,
             errors: Vec::new(),
-            here: HashSet::new(),
+            here: HashSet::default(),
             restart: None,
             stage: Stage::Outline,
         }
@@ -223,8 +223,8 @@ impl Boxes<'_> {
             outlined: &templates[t.index()],
             tables: &tables[t.index()],
         };
-        let mut boxes = HashSet::new();
-        let mut dead = HashSet::new();
+        let mut boxes = HashSet::default();
+        let mut dead = HashSet::default();
         for t in TemplateId::below(templates.len()) {
             let tpl = view(t);
             for (el, b) in tpl.outlined.elems.iter().zip(&tpl.tables.boxes) {
@@ -348,7 +348,7 @@ pub(in crate::compile) fn subtree(
     t: TemplateId,
     e: ElemId,
 ) -> Vec<(TemplateId, ElemId)> {
-    let mut seen: HashSet<(TemplateId, ElemId)> = HashSet::from([(t, e)]);
+    let mut seen: HashSet<(TemplateId, ElemId)> = HashSet::from_iter([(t, e)]);
     let mut out = vec![(t, e)];
     let mut i = 0;
     while i < out.len() {
