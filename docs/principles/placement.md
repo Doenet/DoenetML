@@ -238,13 +238,6 @@ steps:
     - { do: typeMath, name: e.mi, value: "5", expect: { shows: "[true] [5] [5] end" } }
     - { do: setBoolean, name: r, value: false, expect: { shows: "[false] end" } }
     - { do: setBoolean, name: r, value: true, expect: { shows: "[true] [5] [5] end" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "an extend of a <group rendered> is rebuilt as a conditional of its own: its input is not linked to its source's, so what is typed in the source doesn't show in it"
-        fails:
-            - 'after step 1 (typeMath): shows'
-            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case

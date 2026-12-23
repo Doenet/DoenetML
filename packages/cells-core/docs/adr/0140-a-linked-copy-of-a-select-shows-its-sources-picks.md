@@ -65,6 +65,17 @@ The markers this decides, at the time of writing:
    in the source's pick of the same position, as ADR 0128 decision 1 does
    for iterations, is left for a later decision.
 
+   *Amended 2026-12-23 (#3868):* a choice rebuilt by `rebuild_choice_extend`
+   that is shown again (not a `copy`) now links: each plain component of
+   its branch `k`, written in the same DoenetML, extends its counterpart in
+   the source's branch `k`, read through `Item(Picks, k)` and `InOption`
+   as `copy_cases` reads a case (`link_rebuilt_branches`). A conditional
+   links each case; a select links where it picks one. Such a component is
+   linked, so it is not refused. Still unlinked, and refused when stateful:
+   the picks of a select of several (the pick's position is not one
+   template's), a component with a body of its own, and a follower a copied
+   container's `clone_children` makes.
+
 ## Consequences
 
 - An extend of a select, an extend of that extend, a copyWithState of a
