@@ -4729,7 +4729,8 @@ with special cases in every list, operator and answer.
 **Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
 a math), #2764 (`list` on an extend or copy of an input), #4656 (the JavaScript core gives a
 function an atom's or an ion's symbol, a function or an interval as a value, with no warning), #4655
-(the cells core gives a function a function or an interval as a value, with no warning).
+(the cells core gives a function a function or an interval as a value, with no warning), #4581
+(the cells core refuses a function given an atom, an ion or a list of functions).
 
 **Cases.**
 
