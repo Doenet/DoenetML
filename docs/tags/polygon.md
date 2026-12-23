@@ -323,16 +323,6 @@ expectedFailures:
         reason: "padded with no warning"
         fails:
             - 'after the load: no warning at "vertices='
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: $pg.numDimensions is"
-            - "after the load: $pg.vertices[1][3] is"
-            - "after the load: $pg.vertices[2][3] is"
-            - "after the load: $pg.vertices[3][1] is"
-            - 'after the load: no warning at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ```yaml case
@@ -342,14 +332,6 @@ expect:
     references:
         - { ref: $pg.numDimensions, value: 3 }
         - { ref: "$pg.vertices[2][3]", value: 6 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: $pg.numDimensions is"
-            - "after the load: $pg.vertices[2][3] is"
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ## Properties
@@ -850,12 +832,6 @@ steps:
           renders:
               g1.free: { coords: [1, 1] }
               g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
-expectedFailures:
-    cells:
-        ref: "#4388"
-        reason: "a drag of the polygon throws in the core API adapter"
-        fails:
-            - "after step 2 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
 ```
 
 ```yaml case
@@ -921,12 +897,6 @@ steps:
               g1.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g2.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g3.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
-expectedFailures:
-    cells:
-        ref: "#4388"
-        reason: "a drag of the polygon throws in the core API adapter"
-        fails:
-            - "after step 3 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
 ```
 
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape

@@ -1,6 +1,0 @@
-{
-    "reference/text.mdx#f39e5921cc": {
-        "ref": "#3579",
-        "reason": "cells-unknown-prop: component 'a' has no prop 'draggable'"
-    }
-}

@@ -459,6 +459,14 @@ impl Program {
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
             }
+            // Only a coordinate makes a symbolic number; a NaN any other
+            // instruction computes is the plain one, whatever bits the
+            // arithmetic left in it (ADR 0139).
+            if !matches!(kind, SymKind::Coordinate) {
+                for o in outs.iter_mut() {
+                    *o = scalar::unsymbolic(*o);
+                }
+            }
         }
         match changed {
             Some(changed) => {

@@ -107,7 +107,7 @@ fn a_cyclic_option_drawn_by_a_later_iteration_is_a_cycle() {
 // rejected on the rebuild that makes it exist. The abstract build reaches
 // emit now, and the rule boxes the input at load (ADR 0013, ADR 0014).
 #[test]
-fn a_prefill_naming_a_computed_cell_past_the_count_is_rejected_at_load() {
+fn a_prefill_followed_into_a_cycle_past_the_count_is_rejected_at_load() {
     let mut doc = load(
         r#"<numberInput name="n" value="1"/>
            <repeatForSequence name="r" length="$n"><number name="x">$mi</number></repeatForSequence>
@@ -121,9 +121,14 @@ fn a_prefill_naming_a_computed_cell_past_the_count_is_rejected_at_load() {
             .map(|d| d.message.clone())
             .collect()
     };
-    // `x` reads the boxed input, so it is reported too.
+    // Since ADR 0012's amendment the input follows its prefill: `x` reads
+    // the input, which follows `x` of iteration 2, a cycle the abstract
+    // build finds at load, before iteration 2 exists.
     let at_load = errors(&doc);
-    assert!(at_load.iter().any(|e| e.contains("prefill")), "{at_load:?}");
+    assert!(
+        at_load.iter().any(|e| e.contains("Circular")),
+        "{at_load:?}"
+    );
     let t = set(&mut doc, "n", "value", 2.0);
     assert!(t.rebuild_error.is_none(), "{:?}", t.rebuild_error);
     assert_eq!(errors(&doc), at_load);

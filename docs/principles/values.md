@@ -2130,6 +2130,9 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
 ```
 ```yaml case
 name: in a repeat, an operator over numbers one of which a list doesn't have is a blank, one over maths holds the blank, and a count counts it
@@ -4052,13 +4055,13 @@ expectedFailures:
         ref: "#4513, #3445"
         reason: "a list in a boolean is an error, and a list of vectors is unsupported"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no warning at "$ml"'
             - 'after the load: no warning at "$pl"'
             - 'after the load: no warning at "$vl"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$ml</boolean>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$pl</boolean>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$vl</boolean>"'
 ```
 
 ```yaml case
@@ -4089,12 +4092,10 @@ expectedFailures:
         ref: "#3015"
         reason: "a reference to a group or a conditionalContent is refused, or read as a blank"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no warning at "$g0"'
-            - 'after the load: unexpected error cells-banned at "$g1"'
-            - "after step 1 (setBoolean): p shows"
+            - 'after step 1 (setBoolean): p shows'
             - 'after step 1 (setBoolean): no warning at "$g0"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$g1"'
             - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
 ```

@@ -2026,13 +2026,18 @@ item that writes its own value decides for itself. A reference takes the attribu
 decides.
 
 This holds for `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings
-(`displayDigits`, `displayDecimals`, `padZeros`, …), `draggable`, and `maxNumAttempts` and
+(`displayDigits`, `displayDecimals`, `padZeros`, …; a container's replace only the usual default,
+INHERITANCE-1.8), `draggable`, and `maxNumAttempts` and
 `disableAfterCorrect`, which pass to every answer inside (ANSWERS-1.4, #3221); a section's
 `maxNumAttempts` also still limits its section-wide check work. A container is any tag whose
 content can hold what the attribute acts on: for `disabled`, any tag that can hold an input or a
 button (`<div>`, `<p>`, `<span>`, `<li>`, `<section>`, `<problem>`, `<group>`, …); a `<group>` or
 `<repeat>` counts too. For a reference, the order is: written on the reference, then written on its
-source, then the container the reference sits in. So in
+source, then the container the reference sits in. For the display settings of an entry of a list,
+what is written on the list comes between the reference and its source: written on the entry, then
+written on the list, then what its source brings (its written setting, or a tag's own digits),
+then the container around the list (LISTS-1.5). So
+in
 `<text name="t" styleNumber="2">a</text><group styleNumber="3"><text extend="$t"/></group>` the
 extend has style 2, and with no `styleNumber` on `t` it has style 3.
 
@@ -2067,7 +2072,10 @@ What follows from the rule for each attribute:
 - Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
-doesn't set, and never override or clear it. To set an attribute on many components at once, write
+doesn't set, and never override or clear it. The display settings are the exception: for them,
+what is written closest to where the value is shown wins, so what a list writes decides over what an
+entry's value brings (its source's written setting, or a tag's own digits), and what is written on
+the entry itself decides over the list (LISTS-1.5 item 5). To set an attribute on many components at once, write
 a reference to each with the attribute on it, as a `<repeat>` of extends; a shorter form waits until
 authors ask for one.
 
@@ -2934,16 +2942,21 @@ steps:
 ```
 
 ```yaml case
-name: hide on a repeat hides every iteration, which still follow the for
+name: hide on a repeat hides every iteration, which still follow the for, and one hidden from the load shows them as they are then
 doenetML: |
-    <booleanInput name="h"/><mathInput name="n" prefill="2"/>
+    <booleanInput name="h"/><booleanInput name="h2" prefill="true"/><mathInput name="n" prefill="2"/>
     <setup><sequence name="s" length="$n"/></setup>
     <p>r: <repeat hide="$h" for="$s" valueName="a">hi$a</repeat></p>
-expect: { shows: "[false] [2] r: hi1, hi2" }
+    <p>q: <repeat hide="$h2" for="$s" valueName="a">ho$a</repeat></p>
+expect: { shows: "[false] [true] [2] r: hi1, hi2 q:" }
 steps:
-    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [2] r:" } }
-    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [3] r:" } }
-    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true] [2] r: q:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [true] [3] r: q:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [3] r: hi1, hi2, hi3 q: ho1, ho2, ho3" } }
+    - { do: setBoolean, name: h2, value: true, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[false] [true] [1] r: hi1 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [1] r: hi1 q: ho1" } }
 ```
 
 ```yaml case
@@ -4952,19 +4965,218 @@ expectedFailures:
 ```yaml case
 name: a prime selection's hide may follow a value, and a reference to it is hidden with it
 doenetML: |
-    <booleanInput name="h"/>
-    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide/></p>
+    <booleanInput name="h"/><booleanInput name="h2" prefill="true"/>
+    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide="$h2"/></p>
     <p>$c $d</p>
-expect: { shows: "[false] 5 5" }
+expect: { shows: "[false] [true] 5 5" }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true]" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[true] [false] 7 7" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [false] 5 7 5 7" } }
+```
+
+```yaml case
+name: "a reference to a hidden component is hidden, whatever its kind: a value, a group, a selection, a repeat, a conditional, a sequence, and tags made from them"
+doenetML: |
+    <p><math name="m" hide>x</math><text name="t" hide>hi</text><group name="grp" hide><text>g1</text></group><select name="sel" hide><option><text>s1</text></option></select><repeatForSequence name="rep" length="2" valueName="v" hide><text>r$v</text></repeatForSequence><conditionalContent name="cc" condition="true" hide><text>c1</text></conditionalContent><selectFromSequence name="sfs" from="7" to="7" hide/><sequence name="seq" to="2" hide/>a</p>
+    <p>[$m] [$t] [$grp] [$sel] [$rep] [$cc] [$sfs] [$seq]</p>
+    <p>[<group extend="$grp"/>] [<group copy="$grp"/>] [<text extend="$sel"/>] [<text copy="$sel"/>]</p>
+expect: { shows: "a [] [] [] [] [] [] [] [] [] [] [] []" }
+expectedFailures:
+    cells:
+        ref: "#3897, #3015"
+        reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "$cc"'
+```
+
+```yaml case
+name: a reference to a hidden list, list operator or collect is hidden, and so is a tag made from one
+doenetML: |
+    <setup><line name="l1">y=x</line><line name="l2">y=1-x</line></setup>
+    <p><list name="nl" hide>1 2</list><list type="point" name="pl" hide>(1,2) (3,4)</list><cumulativeSum name="cs" hide>1 2</cumulativeSum><sort name="srt" hide>2 1</sort><shuffle name="shf" hide>9</shuffle><intersection name="int" hide>$l1 $l2</intersection><substitute name="sub" match="x" replacement="y" hide>x^2</substitute><samplePrimeNumbers name="spn" hide/>a</p>
+    <section name="sec"><number>11</number><number>12</number></section>
+    <p><collect name="col" componentType="number" from="$sec" hide/>b</p>
+    <p>[$nl] [$pl] [$cs] [$srt] [$shf] [$col] [$int] [$sub] [$spn]</p>
+    <p>[<list extend="$nl"/>] [<sort extend="$srt"/>]</p>
+expect: { shows: "a 11 12 b [] [] [] [] [] [] [] [] [] [] []" }
+expectedFailures:
+    cells:
+        ref: "#2982, #3015"
+        reason: "hide isn't supported on a <substitute> or a <samplePrimeNumbers>, and a hidden <sort> and <shuffle> are drawn; each is drawn, and so is the reference to it; $col is refused (cells-uncopyable-type)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<substitute name=\"sub\" match=\"x\" replacement=\"y\" hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<samplePrimeNumbers name=\"spn\" hide/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
+```
+
+```yaml case
+name: hiding from a container or a setup does not carry to a reference, and hide written on the reference decides, for a group, a list and a select
+doenetML: |
+    <p hide><math name="mp">y</math><group name="gp"><text>gp1</text></group><list name="nlp">3 4</list><select name="sp"><option><text>sp1</text></option></select></p>
+    <setup><group name="gs"><text>gs1</text></group></setup>
+    <group name="grp" hide><text>g1</text></group>
+    <list name="nl" hide>1 2</list>
+    <select name="sel" hide><option><text>s1</text></option></select>
+    <group name="inner"><group hide><text>a</text></group><text>b</text></group>
+    <group name="holdsRef">$grp</group>
+    <group name="ext" extend="$grp"/>
+    <p>[$mp] [$gp] [$nlp] [$sp] [$gs]</p>
+    <p>[<group extend="$grp" hide="false"/>] [<list extend="$nl" hide="false"/>] [<text extend="$sel" hide="false"/>] [<text copy="$sel" hide="false"/>]</p>
+    <p>[$inner] [$holdsRef] [$ext]</p>
+expect: { shows: "b [y] [gp1] [3, 4] [sp1] [gs1] [g1] [1, 2] [s1] [s1] [b] [] []" }
+```
+
+```yaml case
+principle: PROPERTIES-1.1
+name: a reference to a part, an entry or a property of a hidden group, select, repeat, list or sort is shown
+doenetML: |
+    <select name="sel" hide><option><text name="t1">a</text><text name="t2">b</text></option></select>
+    <repeatForSequence name="rep" length="2" valueName="v" hide><text>r$v</text></repeatForSequence>
+    <list name="nl" hide>1 2</list>
+    <sort name="srt" hide>2 1</sort>
+    <group name="grp" hide><point name="P">(1,2)</point></group>
+    <p>[$sel.t1] [$sel.t2] [$rep[1]] [$rep[2].v] [$nl[1]] [$srt[1]]</p>
+    <p>[$grp.P] [$P.x] [$nl.numItems]</p>
+expect: { shows: "[a] [b] [r1] [2] [1] [1] [( 1, 2 )] [1] [2]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a hidden <sort> is drawn, with no diagnostic"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a reference to a named reference is hidden as that reference is, and follows its source as its hide changes
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <select name="selh" hide="$h"><option><text name="tin">s1</text></option></select>
+    <select name="sel"><option><text>s2</text></option></select>
+    <group name="x2" extend="$selh"/>
+    <text name="e9" extend="$selh"/>
+    <text name="e2" extend="$sel" hide/>
+    <text name="e10" extend="$e9"/>
+    <text name="e3" extend="$selh" hide="false"/>
+    <group name="G" hide><text name="u">u</text></group>
+    <group name="E" extend="$G"><text name="w">w</text></group>
+    <group name="gh" hide><text name="t">t</text></group>
+    <p>[$x2] [$e9] [$e2] [$e10] [<text extend="$e9"/>]</p>
+    <p>[$e3] [$w] [$t] [$x2.tin]</p>
+expect: { shows: "[true] s2 s1 [] [] [] [] [] [s1] [w] [t] [s1]" }
 steps:
     - do: setBoolean
       name: h
-      value: true
-      expect: { shows: "[true]" }
+      value: false
+      expect: { shows: "[false] s1 s2 s1 s1 s1 s1 [s1] [s1] [] [s1] [s1] [s1] [w] [t] [s1]" }
+expectedFailures:
+    cells:
+        ref: "#3893"
+        reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$x2.tin"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$x2.tin"'
+```
+
+```yaml case
+principle: REFERENCES-1.3
+name: a bare reference to a hidden answer is its submitted response, shown
+doenetML: <answer name="a" hide><mathInput prefill="y"/><award>y</award></answer><p>[$a]</p>
+expect: { shows: "[＿]" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[y]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <answer>: the answer is drawn, with an error box, and $a shows it again"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
+            - 'after step 1 (submit): shows'
+            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
+```
+
+```yaml case
+name: a reference to a group or a list is hidden and shown with it as its hide changes
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <group name="grp" hide="$h"><text>g1</text></group>
+    <list name="nl" hide="$h">1 2</list>
+    <p>[$grp] [$nl]</p>
+expect: { shows: "[true] [] []" }
+steps:
     - do: setBoolean
       name: h
       value: false
-      expect: { shows: "[false] 5 5" }
+      expect: { shows: "[false] g1 1, 2 [g1] [1, 2]" }
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] [] []" }
+```
+
+```yaml case
+name: in a repeat's template, a reference to a hidden group is hidden, and so is a reference to the iteration holding it
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <group name="outer" hide><text>o</text></group>
+    <p><repeat for="1 2" valueName="v" name="r"><group name="g" hide><text>a$v</text></group>[$g][$outer]</repeat></p>
+    <p>[$r[1].g] [$r[1]]</p>
+expect: { shows: "[true] [] [], [] [] [] [[] []]" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] [] [], [] [] [] [[] []]" }
+expectedFailures:
+    cells:
+        ref: "#3015, #4586"
+        reason: "a bare reference to a group is refused (cells-uncopyable-type), and so is one to an iteration of several (cells-ambiguous-iteration)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "$outer"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$r[1].g"'
+            - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$outer"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$r[1].g"'
+            - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
+```
+
+```yaml case
+principle: INHERITANCE-1.12
+name: a reference to a hidden text is left out of a choice's text and of a list item, and comes back as the text is shown
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <text name="t" hide="$h">hi</text>
+    <choiceInput name="ci"><choice name="c">a $t b</choice></choiceInput>
+    <ol><li>$t more</li></ol>
+expect:
+    shows: "[true] [] more"
+    references:
+        - { ref: $c.text, value: a  b }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect:
+          shows: "[false] hi [] hi more"
+          references:
+              - { ref: $c.text, value: a hi b }
+expectedFailures:
+    cells:
+        ref: "#4585"
+        reason: "the choice's text includes the hidden reference: a hi b"
+        fails:
+            - 'after the load: $c.text is'
 ```
 
 ```yaml case
@@ -5376,7 +5588,14 @@ expectedFailures:
 **Rule.** A value shown directly keeps its source's `displayDigits` and the other display settings:
 `$n`, `<number>$n</number>`, an extend, and a property such as `$P.x`. An operand inside an
 expression takes the settings of the component it is in. A container's display settings pass down
-to every math and number inside it, at every level (INHERITANCE-1.5). A `<math>`'s
+to every math and number inside it, at every level (INHERITANCE-1.5), but replace only the usual
+default: what the value brings with it, its source's written setting or a tag's own digits (what a
+`<round>` rounds to, a math input's 10 digits), comes first, so `<document displayDigits="4">` leaves
+`<round numDigits="6">` and a math input's digits alone. Outside a list, a value's display settings
+come from the first of these that applies: what is written on the component, an extend included;
+what the value brings; what is written on a container around it; the usual default. In a list, what
+the list writes comes after what is written on the item and before what the value brings
+(LISTS-1.5 item 5). A `<math>`'s
 `splitSymbols`, `functionSymbols` and `parseScientificNotation`, which say how it reads its text,
 pass down the same way to a `<math>` written inside it; its `format` doesn't. Its `splitSymbols` and
 `functionSymbols` also apply to a text read in it, and to a text read in a `<math>` they pass down
@@ -5389,6 +5608,7 @@ source writes ahead of the container the reference sits in.
 | `<number name="n" displayDigits="2">3.14159</number><p>$n</p><number extend="$n"/><p>$n.value</p>` | shows `3.1 3.1 3.1 3.1` |
 | `<number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>` | shows `3.1 4.142` |
 | `<section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>` | shows `3.14 2.7 2.7` |
+| `<mathInput name="mi" prefill="3.14159265"/><section displayDigits="2"><p><round numDecimals="4">3.14159265</round> $mi <number>3.14159265</number></p></section>` | shows `[3.14159265] 3.1416 3.14159265 3.1` |
 | `<math name="m" displayDigits="2">8.5203</math><p><math extend="$m"/> <math extend="$m.value"/> <math extend="$m.value" displayDigits="5"/> $m <math>$m</math></p>` | shows `8.5 8.5 8.5 8.5203 8.5 8.5` |
 | `<number name="d" padZeros>8</number><p><number extend="$d.value"/> <number copy="$d.value"/> <number copy="$d.value" padZeros="false"/></p>` | shows `8.00 8.00 8.00 8`: the extend and the copy of the value keep `padZeros`, and one written there wins |
 | `<math splitSymbols="false"><math>xyz</math></math><math splitSymbols="false"><math splitSymbols>xyz</math></math><math format="latex">2+<math>sqrt(4)</math></math>` | shows `xyz x y z 2 + √4`: the first `xyz` is one symbol |
@@ -5401,7 +5621,9 @@ takes that value's settings: VALUES-2.1.
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
 `functionSymbols` don't apply to a text it reads); #4277 (the cells core: a list of maths doesn't
-give its display settings to its entries); #4283 (both cores: an extend of a list overrides an
+give its display settings to its entries); #4657 and #4658 (in a list, the usual default digits win
+over what a value brings: a tag's own digits on both cores, and its source's written setting on
+the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).
 
 **Cases.**
@@ -5429,6 +5651,25 @@ expectedFailures:
         reason: "displayDigits on a <section> is an invalid attribute"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a section's displayDigits doesn't change a round's or a math input's own digits, and passes to a number with none
+doenetML: <mathInput name="mi" prefill="3.14159265"/><section displayDigits="2"><p name="a"><round numDecimals="4">3.14159265</round> $mi <number>3.14159265</number></p></section>
+expect: { showsOf: [{ name: a, shows: "3.1416 3.14159265 3.1" }] }
+expectedFailures:
+    js:
+        ref: "#3214"
+        reason: "displayDigits on a <section> is an invalid attribute: the number shows 3.14"
+        fails:
+            - "after the load: a shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"2\""'
+    cells:
+        ref: "#3214"
+        reason: "the section's displayDigits doesn't reach the number: 3.14"
+        fails:
+            - "after the load: a shows"
 ```
 
 ```yaml case
