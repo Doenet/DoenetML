@@ -702,35 +702,35 @@ impl<'c> Builder<'c> {
             pending: Vec::new(),
             collects: Vec::new(),
             pointlists: Vec::new(),
-            collected: HashMap::new(),
+            collected: HashMap::default(),
             choice_insts: Vec::new(),
-            comp_choice: HashMap::new(),
-            stand_ins: HashMap::new(),
-            shown_stand_ins: HashMap::new(),
+            comp_choice: HashMap::default(),
+            stand_ins: HashMap::default(),
+            shown_stand_ins: HashMap::default(),
             missing: None,
-            derived: HashMap::new(),
-            consts: HashMap::new(),
+            derived: HashMap::default(),
+            consts: HashMap::default(),
             holds: Vec::new(),
             seeds: Vec::new(),
-            seed_entries: HashMap::new(),
-            copied_seeds: HashSet::new(),
+            seed_entries: HashMap::default(),
+            copied_seeds: HashSet::default(),
             copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
             slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
-            follows_counts: HashSet::new(),
-            step_gates: HashMap::new(),
+            follows_counts: HashSet::default(),
+            step_gates: HashMap::default(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,
-            instantiated: HashMap::new(),
-            lowered: HashMap::new(),
+            instantiated: HashMap::default(),
+            lowered: HashMap::default(),
             failed_node: None,
             iterations: 0,
-            desired: HashMap::new(),
-            section_index: HashMap::new(),
+            desired: HashMap::default(),
+            section_index: HashMap::default(),
         }
     }
 
@@ -1498,7 +1498,7 @@ impl<'c> Builder<'c> {
     fn hold_all(&mut self) -> Result<()> {
         // Per held component: each flag's slot and the table ports it
         // spares.
-        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::new();
+        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::default();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let c = self.compiled.plans;
@@ -1539,7 +1539,7 @@ impl<'c> Builder<'c> {
                 || (flags_of.contains_key(&owner) && flags_of.get(&owner) == flags_of.get(&comp))
         };
         // One copy per copied slot and set of flags.
-        let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::new();
+        let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::default();
         for s in SlotId::below(self.sources.len()) {
             let comp = self.slot_comp[s.index()];
             let Some(by) = held.get(&comp) else {
@@ -1591,8 +1591,12 @@ impl<'c> Builder<'c> {
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
+        // A count (`numItems`), a whole number, shows as one, by none of
+        // its owner's (#4562).
         if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
-            self.components.settings_from.insert(idx, *owner);
+            if !rp.of.prop_is_integer(&rp.name()) {
+                self.components.settings_from.insert(idx, *owner);
+            }
             self.note_response_copy(idx, *owner, rp.sel);
         }
         match (target, prop) {
@@ -1760,7 +1764,10 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
                 let source = if as_math && component_type == Role::MathValue.ty() {
-                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[targets[0]])
+                    self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        &[targets[0]],
+                    )
                 } else {
                     BuiltSource::Alias(targets[0])
                 };

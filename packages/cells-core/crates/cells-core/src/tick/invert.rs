@@ -591,6 +591,32 @@ impl RequestEngine<'_> {
                         _ => false,
                     }
                 }
+                // A number read as math (a sort's number operand among
+                // maths): the expression written,
+                // evaluated, to the number, when it is a finite number;
+                // dropped otherwise (#3859).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::NumberAsMath { writes: true }
+                    ) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let v = if d.is_nan() {
+                        f64::NAN
+                    } else {
+                        self.sym.engine.evaluate(Handle::from_value(d), None)
+                    };
+                    if v.is_finite() {
+                        if v != self.cells[input.index()] {
+                            produced.write(input, v);
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
                 // A `<math>` written as a tuple, of its entries' cells (ADR
                 // 0064 §1): a desired tuple of as many entries writes each
                 // that changes, an expression to a math cell, its value to

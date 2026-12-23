@@ -1119,13 +1119,26 @@ impl Reader<'_> {
     /// are looked through too.
     fn grouped_members(&self, n: NodeId, decl: &ChildrenDecl) -> Option<Vec<NodeId>> {
         let d = self.dast;
-        let looked_through = ComponentType::from_tag(d.str(n)).is_some_and(|k| {
-            matches!(
-                k.structure_kind(),
-                Some(StructureKind::Transparent { choice: None })
-            )
-        });
-        if !looked_through || d.attrs(n).any(|a| d.attr_name(a) != "name") {
+        let tag = d.str(n);
+        // A `<shuffle>` or a `<sort>` among choices orders them, a group
+        // the choice input reads (#3694); a sort by its choices' text.
+        let orders_choices = matches!(tag, "shuffle" | "sort")
+            && decl
+                .groups
+                .iter()
+                .any(|g| g.types.iter().any(|k| k.plays(Role::Choice)));
+        let looked_through = orders_choices
+            || ComponentType::from_tag(tag).is_some_and(|k| {
+                matches!(
+                    k.structure_kind(),
+                    Some(StructureKind::Transparent { choice: None })
+                )
+            });
+        let allowed = |a| {
+            let name = d.attr_name(a);
+            name == "name" || (tag == "sort" && name.eq_ignore_ascii_case("sortByProp"))
+        };
+        if !looked_through || !d.attrs(n).all(allowed) {
             return None;
         }
         let mut out = Vec::new();
@@ -1724,8 +1737,8 @@ impl SourceReader<'_> {
         let balanced = crate::components::values::list::brackets_balance(text());
         let bracket = |c: char| -> i32 {
             match c {
-                '(' | '[' | '{' if balanced => 1,
-                ')' | ']' | '}' if balanced => -1,
+                '(' | '[' | '{' | '⟨' if balanced => 1,
+                ')' | ']' | '}' | '⟩' if balanced => -1,
                 _ => 0,
             }
         };

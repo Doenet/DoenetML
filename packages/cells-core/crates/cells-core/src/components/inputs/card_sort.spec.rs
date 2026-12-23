@@ -37,6 +37,31 @@ spec! {
         expect { "s.matchState" = [0, 0, 0, 0, 0] }
     }
 
+    case "one text on cards of two piles is a warning; in one pile it is not" {
+        doenet r#"<cardSort name="s" shuffleOrder="false">
+                    <pile><card>a</card><card>b  c</card></pile>
+                    <pile><card>b c</card><card>d</card></pile>
+                  </cardSort>
+                  <cardSort name="t" shuffleOrder="false">
+                    <pile><card>a</card><card>a</card></pile>
+                    <pile><card>b</card><card>d</card></pile>
+                  </cardSort>"#;
+        expect { "s.numPremises" = 4, "t.numPremises" = 4 }
+        diagnostics["doenet-w0248"]
+    }
+
+    case "a card's text, and what a card sort reads back as the current core's" {
+        doenet r#"<cardSort name="s" shuffleOrder="false">
+                    <pile><card name="c1">a <em>big</em> cat</card><card>b</card></pile>
+                    <card>c</card>
+                  </cardSort>
+                  <boolean name="d">$s.disableAfterCorrect</boolean>
+                  <integer name="g">$s.displayDigitsForResponses</integer>
+                  <boolean name="l">$s.labelIsName</boolean>
+                  <text name="t">$c1.text</text>"#;
+        expect { "t.value" = "a big cat", "d.value" = 0, "g.value" = 10, "l.value" = 0 }
+    }
+
     case "partial credit is the share of cards that would not have to move" {
         doenet r#"<cardSort name="s" shuffleOrder="false" matchPartial showItemFeedback>
                     <pile><card>a1</card><card>a2</card><card>a3</card></pile>

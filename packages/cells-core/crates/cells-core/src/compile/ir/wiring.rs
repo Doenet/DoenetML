@@ -348,7 +348,7 @@ impl ElemWiring {
             props,
             n_points: 0,
             own_entry: None,
-            given: HashMap::new(),
+            given: HashMap::default(),
             draw_on: None,
         }
     }

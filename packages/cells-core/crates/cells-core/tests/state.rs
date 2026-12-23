@@ -544,3 +544,38 @@ fn a_matrix_comes_back_a_matrix() {
     // Text that reads back as itself is kept as text.
     assert!(saved.contains(r#""m","1""#), "{saved}");
 }
+
+/// An entry of a number list written by a drag is saved as its item
+/// (`number1`) and comes back after a reload (CORE-REQUESTS row 111).
+#[test]
+fn a_list_entry_comes_back() {
+    let src = r#"<setup><list name="ns" type="number">1 2 3</list></setup><graph><repeatForSequence from="1" to="3" indexName="i" name="Qs"><point name="Q">($i, $ns[$i])</point></repeatForSequence></graph><p name="out">$ns</p>"#;
+    let mut doc = load(src).unwrap();
+    let cell = doc.cell("Qs[1].Q", "y").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 1.75 }]);
+    let shown = |d: &Document| d.rendered_text(d.resolve_path("out").unwrap());
+    assert_eq!(shown(&doc), "1.75, 2, 3");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh), "1.75, 2, 3");
+}
+
+/// An orbital diagram input's row label, a string id in its grid, is
+/// saved as its text and comes back after a reload (CORE-REQUESTS row 62).
+#[test]
+fn an_orbital_diagram_row_label_comes_back() {
+    let src = r#"<orbitalDiagramInput name="od"/><p name="p">$od</p>"#;
+    let mut doc = load(src).unwrap();
+    let c = doc.resolve_path("od").unwrap();
+    doc.act(c, "addRow", &[]);
+    let id = doc.typed_text("1s");
+    doc.act(c, "updateRowText", &[id]);
+    let shown = |d: &Document| d.rendered_text(d.resolve_path("p").unwrap());
+    let before = shown(&doc);
+    assert!(before.contains(r#""orbitalText":"1s""#), "{before}");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh), before);
+}

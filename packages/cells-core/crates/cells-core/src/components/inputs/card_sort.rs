@@ -48,6 +48,8 @@ component! {
         // in the order written.
         activeCards: by_planner { read_by_action },
         numResponses: by_planner,
+        // A card sort has no responses: as a matching's with none.
+        responseOrder: by_planner,
         shuffleOrder: by_planner { boolean },
         matchPartial: by_planner { boolean },
         showItemFeedback: by_planner { boolean },
@@ -111,6 +113,7 @@ component! {
 
 /// `<card>`: a card of a `<cardSort>`, its content shown.
 pub(crate) mod card {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -120,7 +123,24 @@ pub(crate) mod card {
         flags: [container],
         props {
             hide: display,
+            // Its content's text joined, as a premise's shows.
+            text: by_planner { text, derived },
         }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
     }
 }
 
@@ -137,7 +157,11 @@ pub(crate) mod pile {
         structure: Transparent,
         props {
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            rendered: echo("true"),
+            asList: echo("true"),
         }
+        presentation { rendered, asList }
     }
 }
 
@@ -175,6 +199,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.warn(
             "doenet-w0244",
             "Every card of a `<cardSort>` belongs alone: no `<pile>` has two cards.",
+        );
+    }
+
+    // A text written on cards of two piles: which pile a card with it
+    // belongs in can't be told by looking (as the current core warns).
+    let mut piles_of_text: Vec<(String, f64)> = Vec::new();
+    let mut shared = false;
+    for (inner, key) in &cards {
+        let Some(text) = ctx.child_literal_text(inner.elem()) else {
+            continue;
+        };
+        if text.is_empty() {
+            continue;
+        }
+        shared |= piles_of_text.iter().any(|(t, k)| *t == text && k != key);
+        piles_of_text.push((text, *key));
+    }
+    if shared {
+        ctx.warn(
+            "doenet-w0248",
+            "Two `<card>`s of the `<cardSort>` have the same text but belong in different piles. Students cannot tell these cards apart, so they may lose credit for a sorting they cannot see is wrong. Make each card distinct.",
         );
     }
 
@@ -327,6 +372,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numResponses: Wire::constant(0.0),
+        responseOrder: Wire::absent(),
         activeCards: active_mask,
         shuffleOrder: bool_wire(attrs.shuffleOrder),
         matchPartial: bool_wire(attrs.matchPartial),

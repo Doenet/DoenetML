@@ -22,6 +22,9 @@ component! {
     flags: [container],
     props {
         text: by_planner { text },
+        // The text a `prefill` of references shows, which the view sends
+        // for a cell that holds nothing; else the blank, a constant.
+        prefillText: by_planner { text, rendered, private },
         math: by_planner,
         number: by_planner,
         inHeader: by_planner { boolean },
@@ -126,8 +129,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let h_align = layout_setting(ctx, "hAlign", false)?;
     let bottom_border = layout_setting(ctx, "bottomBorder", false)?;
     let end_border = layout_setting(ctx, "endBorder", true)?;
+    let prefill_text = if read_text {
+        Wire::from(Source::own(Props::PORTS.text))
+    } else {
+        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))))
+    };
     wiring.set_planned(Planned {
         text,
+        prefillText: prefill_text,
         math,
         number,
         inHeader: Wire::from(Source::constant(in_header)),

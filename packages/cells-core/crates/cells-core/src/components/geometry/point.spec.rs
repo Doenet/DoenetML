@@ -70,6 +70,24 @@ spec! {
         expect { "P.x" = -2, "P.y" = 7 }
     }
 
+    // #3380: a repeat of objects written in the constraint, its count
+    // written: each iteration's object a target. One whose count follows a
+    // value is an error at the constraint, the point made without it: no
+    // object may be left out unseen.
+    case "constrained to the lines of a repeat" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="2" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
+        expect { "P.y" = 2 }
+        request { "P.x" = 1, "P.y" = 1.2 }
+        expect { "P.y" = 1 }
+    }
+
+    case "a repeat in a constraint whose count follows a value is refused" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
+                  <mathInput name="n" prefill="2"/>"#;
+        diagnostics["cells-unsupported"]
+        expect { "P.y" = 2.9 }
+    }
+
     // A target that stands for points (a repeat of them) constrains the
     // point to the nearest of its points.
     case "constrained to the points of a repeat, the nearest of them" {

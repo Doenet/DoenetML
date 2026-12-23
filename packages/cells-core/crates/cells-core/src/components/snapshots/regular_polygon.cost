@@ -6,11 +6,11 @@ a hexagon of a given inradius: cells 64 · essential 9 · constant 36 · instrs 
 a center and a vertex; the sizes are not used: cells 49 · essential 8 · constant 31 · instrs 4 · components 7
 one vertex: the center a circumradius to its left: cells 55 · essential 9 · constant 32 · instrs 6 · components 7
 two adjacent vertices, counterclockwise: cells 52 · essential 8 · constant 32 · instrs 5 · components 7
-the circumradius, bound to an input, scales it: cells 64 · essential 13 · constant 33 · instrs 9 · components 7
+the circumradius, bound to an input, scales it: cells 65 · essential 14 · constant 33 · instrs 9 · components 7
 a circumradius from a number, which a vertex drag writes: cells 55 · essential 9 · constant 32 · instrs 6 · components 8
-the count written is its first value: an input bound to it rebuilds it: cells 72 · essential 18 · constant 32 · instrs 14 · components 9
-a size given keeps its size when the count changes: cells 66 · essential 14 · constant 32 · instrs 12 · components 8
-two vertices keep their places when the count changes: cells 62 · essential 13 · constant 32 · instrs 10 · components 8
-a count from a number, which an input writes: cells 69 · essential 14 · constant 34 · instrs 12 · components 10
+the count written is its first value: an input bound to it rebuilds it: cells 74 · essential 20 · constant 32 · instrs 14 · components 9
+a size given keeps its size when the count changes: cells 67 · essential 15 · constant 32 · instrs 12 · components 8
+two vertices keep their places when the count changes: cells 63 · essential 14 · constant 32 · instrs 10 · components 8
+a count from a number, which an input writes: cells 70 · essential 15 · constant 34 · instrs 12 · components 10
 its vertices by name, and a point list of them: cells 70 · essential 9 · constant 33 · instrs 20 · components 14
-a copy and a clone in a copied graph share its state: cells 103 · essential 18 · constant 50 · instrs 19 · components 20
+a copy and a clone in a copied graph share its state: cells 104 · essential 19 · constant 50 · instrs 19 · components 20

@@ -53,7 +53,10 @@ fn width_of(size: &str) -> f64 {
 /// The width of preset `size` in a graph, a percent of the graph's
 /// width (`percentWidthsBySize`).
 pub(crate) fn percent_width(size: &str) -> f64 {
-    let i = SIZES.iter().position(|&s| s == size).unwrap_or(2);
+    let i = SIZES
+        .iter()
+        .position(|&s| s.eq_ignore_ascii_case(size))
+        .unwrap_or(2);
     FRACTIONS[i] * 100.0
 }
 

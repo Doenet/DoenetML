@@ -1728,7 +1728,7 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
 /// shuffles with its own generator (`seedrandom.alea("0")`), so a variant
 /// index names another combination there.
 fn unique_order(n: u64, max_index: u64) -> Vec<u64> {
-    let mut picked: HashMap<u64, u64> = HashMap::new();
+    let mut picked: HashMap<u64, u64> = HashMap::default();
     let mut out = Vec::with_capacity(max_index as usize);
     let mut h: u64 = 0x0076_5eed_0000_0000;
     for i in 0..max_index.min(n) {

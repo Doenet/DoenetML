@@ -11,7 +11,7 @@
 //! text, as are the newlines before its first item and after its last, and
 //! a browser shows each run as one space.
 
-use std::collections::HashSet;
+use crate::fx::HashSet;
 
 use crate::dast::{Dast, NodeId, NodeKind};
 
@@ -191,7 +191,7 @@ const SHOWS_CHILD_ERRORS: &[&str] = &[
 /// error among them to the nearest ancestor that shows it, boxing nothing
 /// (`CompositeExpander`).
 pub(super) fn parse_holders(dast: &Dast) -> HashSet<NodeId> {
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     if dast
         .parse_errors()
         .iter()

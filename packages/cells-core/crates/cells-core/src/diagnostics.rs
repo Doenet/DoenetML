@@ -227,7 +227,7 @@ impl Diagnostic {
 /// process. Only what has the registry's form is taken, so the set stays
 /// small whatever a document carries.
 mod interned {
-    use std::collections::HashSet;
+    use crate::fx::HashSet;
     use std::sync::{Mutex, OnceLock};
 
     /// At most this many distinct strings are kept.

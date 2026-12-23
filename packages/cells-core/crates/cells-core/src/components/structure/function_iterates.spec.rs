@@ -108,4 +108,16 @@ spec! {
         request { "k.value" = 1 }
         expect { "kth.value" = 2 }
     }
+
+    case "a typed list of its iterates has one entry per iterate" {
+        doenet r#"<function name="f">2x</function>
+                  <functionIterates name="fi" function="$f" initialValue="1" numIterates="3"/>
+                  <list type="number" name="L">$fi.iterates</list>
+                  <list type="number" name="A">$fi.allIteratesWithInitial</list>
+                  <list type="math" name="B">$fi</list>"#;
+        expect {
+            "L.numItems" = 3, "L.text" = "2, 4, 8", "A.numItems" = 4,
+            "A.text" = "1, 2, 4, 8", "B.text" = "2, 4, 8",
+        }
+    }
 }

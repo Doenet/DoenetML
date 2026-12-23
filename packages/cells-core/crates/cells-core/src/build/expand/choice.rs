@@ -29,7 +29,7 @@ impl<'c> Builder<'c> {
             // A pick's scope is its option and which pick of it this is
             // (ADR 0017), so its state is the option's whatever order the
             // options were drawn in.
-            let mut picked: HashMap<usize, u32> = HashMap::new();
+            let mut picked: HashMap<usize, u32> = HashMap::default();
             for (j, b) in picks.into_iter().enumerate() {
                 let m = picked.entry(b).or_insert(0);
                 *m += 1;
@@ -277,7 +277,11 @@ impl<'c> Builder<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
-                                self.op_slot(OpSpec::Sym(SymKind::NumberAsMath), &[value], scope)
+                                self.op_slot(
+                                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                                    &[value],
+                                    scope,
+                                )
                             }
                             None => self.missing_slot(),
                         };

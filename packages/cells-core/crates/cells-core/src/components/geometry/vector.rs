@@ -264,9 +264,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => None,
     };
     let mut wiring = ElemWiring::of(ComponentType::Vector);
+    let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let draggable_flags = |wiring: &mut ElemWiring| {
         let [draggable, head_draggable] = super::drag::flags(
-            attrs.draggable.clone(),
+            own_draggable.clone(),
             attr::draggable,
             attrs.headDraggable.clone(),
             attr::headDraggable,

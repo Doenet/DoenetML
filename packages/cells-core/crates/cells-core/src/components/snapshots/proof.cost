@@ -1,2 +1,3 @@
 a proof bounds the sequence and takes no place in it: cells 28 · essential 5 · constant 23 · instrs 0 · components 6
 a theorem after a proof follows the theorem before it: cells 22 · essential 3 · constant 19 · instrs 0 · components 6
+a proof's title: its title child, else Proof, renamed or left out as its flags say: cells 17 · essential 4 · constant 13 · instrs 0 · components 7
