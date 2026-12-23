@@ -425,13 +425,14 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
         <p name="ready">ready</p>`;
 
         // docs/tags/lineSegment.md, lineSegment.overspecified: a warning at
-        // each attribute two endpoints leave unused (#4071), where the JS
-        // core gave one info (doenet-i0001) at the whole tag.
-        const ignoredCode = "cells-ignored-attribute";
+        // each attribute two endpoints leave unused (#4071), under the
+        // registry's code for it, doenet-i0001 (#3045), where the JS core
+        // gives one info at the whole tag.
+        const ignoredCode = "doenet-i0001";
         const slopeIgnoredInEnglish =
-            "slope is ignored: two endpoints place the segment";
+            "slope is ignored when two endpoints are specified";
         const lengthIgnoredInEnglish =
-            "length is ignored: two endpoints place the segment";
+            "length is ignored when two endpoints are specified";
 
         /**
          * Assert on a field of the diagnostics the viewer is holding.
@@ -478,7 +479,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#3997",
-            "the cells core's ignored-attribute warning has no translation: it reads in English for a Spanish reader",
+            "doenet-i0001 has no Spanish translation: it reads in English for a Spanish reader",
             "reports diagnostics in the reader's language",
             () => {
                 render({ doenetML: overprescribed, uiLocale: "es" });
@@ -490,7 +491,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#3997",
-            "the cells core's ignored-attribute warning has no translation: it reads in English for a Spanish reader",
+            "doenet-i0001 has no Spanish translation: it reads in English for a Spanish reader",
             "follows the reader's language, not the content's",
             () => {
                 // The mirror image of the style-description case above: a Spanish
