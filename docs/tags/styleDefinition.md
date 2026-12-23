@@ -729,8 +729,9 @@ a marker color, at its opacity, against the page. Each is judged in the light th
 theme, with the dark-mode color written or the one made from the light color
 (styleDefinition.dark-mode). Where a text color passes in the light theme and the dark-mode color
 made from it doesn't, its diagnostic says so, and suggests a light color and a dark-mode color that
-would pass. The message names the style's number, the colors compared, the theme, the contrast found
-and the one required: 4.5 to 1 for text and the high-contrast color, 3 to 1 for a line or a marker.
+would pass. The message names the style's number and the colors compared, says so where it is the
+dark theme's, and gives the contrast found and the one required: 4.5 to 1 for text and the
+high-contrast color, 3 to 1 for a line or a marker.
 The diagnostic marks the attribute that sets the color, which is what the author changes: of the
 two that make the pair, the one the definitions write, and, where they write both a text color and
 a background color, the one written later in the document. Which of a line's or a marker's color
@@ -739,7 +740,8 @@ judged: the style keeps its own (styleDefinition.values). A reference to a prope
 drawn in the style doesn't report it again.
 
 The cases check each diagnostic's level and the text it marks; its code is a note, and no case reads
-the words of its message (the Tier 3 note of [the diagnostics](../principles/diagnostics.md)).
+the words of its message (the Tier 3 note of [the diagnostics](../principles/diagnostics.md)): what
+the message says, as stated here, no case checks.
 
 ```yaml case
 name: a text color with too little contrast with the page is reported once, at the attribute that sets it
