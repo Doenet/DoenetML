@@ -1762,12 +1762,6 @@ expect:
         - { ref: $t.cellB2.text, value: first }
         - { ref: $t.cellA1.text, value: "" }
         - { ref: $out.text, value: hello }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: $t.cellB4.text is"
 ```
 
 ```yaml case
@@ -1962,13 +1956,6 @@ doenetML: |
     <spreadsheet name="t" minNumRows="4" minNumColumns="3"><cell extend="$c" colNum="A"/><cell extend="$c" rowNum="2"/><cell extend="$s.cellC3" colNum="B" rowNum="4"/></spreadsheet>
 expect:
     renders: { t: { kind: spreadsheet, rows: [["", "", ""], ["", "", h], [h, "", ""], ["", h, ""]] } }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: renders t: rows[2][3] is"
-            - "after the load: renders t: rows[3][1] is"
 ```
 
 ```yaml case

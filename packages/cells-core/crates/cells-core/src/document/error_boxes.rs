@@ -265,6 +265,10 @@ pub(crate) fn error_chains(
                 && d.node
                     .is_some_and(|n| dast.kind(n) == NodeKind::Element && dast.str(n) == "answer"))
         })
+        // A styleNumber of 0 on a graphical object is read as not written,
+        // and the object is drawn in style 1; a style definition of style 0
+        // or below changes no style (INHERITANCE-1.5): no box.
+        .filter(|(_, d)| !matches!(d.code, "doenet-e0108" | "doenet-e0107"))
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

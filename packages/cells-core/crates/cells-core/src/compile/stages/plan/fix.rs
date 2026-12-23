@@ -859,7 +859,12 @@ fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
         .prop_defs()
         .iter()
         .enumerate()
-        .filter(|(_, d)| d.from == PropFrom::Hold || component_type.holds_a_boolean(d.name))
+        // Its style is no location: `fixLocation` leaves it to change
+        // (INHERITANCE-1.2, #2983).
+        .filter(|(_, d)| {
+            matches!(d.from, PropFrom::Hold | PropFrom::Style)
+                || component_type.holds_a_boolean(d.name)
+        })
         .map(|(i, _)| i as u16)
         .collect()
 }

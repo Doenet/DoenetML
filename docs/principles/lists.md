@@ -608,8 +608,6 @@ expectedFailures:
         ref: "#3015, #3847"
         reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): Error"
 ```
 
@@ -3032,8 +3030,6 @@ expectedFailures:
         reason: "the warning is at the whole tag, and a group of several in a math is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<group name=\"l\" asList><number hide>1</number><number>2</'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
 ```
 
@@ -4643,10 +4639,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "an entry of a list of points reads no styleNumber: blank; and no info at a styleNumber on a point drawn as text"
+        reason: "an entry of a list of points reads no styleNumber: blank"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4914,16 +4909,6 @@ expect:
               code: doenet-w0203,
           }
         - { level: warning, marks: <m>x</m>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<atom>` is an unsupported tag, and a `<line>` or an `<m>` in a `<boolean>` is cells-unsupported, so the list refuses them: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<atom symbol=\"H\"/>"'
-            - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
-            - 'after the load: no warning at "<m>x</m>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\"><atom'
 ```
 
 ```yaml case
@@ -4936,16 +4921,6 @@ expect:
         - { level: warning, marks: $A, code: doenet-w0203 }
         - { level: warning, marks: $k, code: doenet-w0203 }
         - { level: warning, marks: $mm, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<atom>` is an unsupported tag, and `$k` has no default prop: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$A"'
-            - 'after the load: no warning at "$k"'
-            - 'after the load: no warning at "$mm"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"boolean\">$A $k $mm'
 ```
 
 ```yaml case
@@ -5085,10 +5060,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an empty literal list in brackets is the blank: `($l, 7)` is (＿, 7) and `{$l}` {＿}; and no info"
+        reason: "`($l, 7)` with `l` empty is a tuple of one, (7), not 7"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "$l"'
 ```
 
 ```yaml case
@@ -5952,12 +5926,6 @@ expect:
     shows: "(1, 2), (3, 4) 3 1"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -6295,12 +6263,6 @@ expect:
     shows: "(1, 2), (3, 4) 3 2"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -7253,21 +7215,10 @@ expectedFailures:
         reason: "an entry has no hidden, a reference to a collect is refused, and a reference to a sort or copy of a list shows the hidden entry"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l13[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l13[2].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l13.hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l14.hide"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$l15"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l15[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l15[2].hidden"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($l15)</math>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$l16"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l16[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l16[2].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[2].hide"'

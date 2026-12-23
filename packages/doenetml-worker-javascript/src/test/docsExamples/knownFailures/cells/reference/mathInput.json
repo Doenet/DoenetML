@@ -1,8 +1,4 @@
 {
-    "reference/mathInput.mdx#22c4fb2fcd": {
-        "ref": "#2996",
-        "reason": "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)"
-    },
     "reference/mathInput.mdx#4efac63c51": {
         "ref": "#2996",
         "reason": "cells-unknown-prop: component 'mi1' has no prop 'prefill'"

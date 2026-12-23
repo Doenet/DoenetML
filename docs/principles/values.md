@@ -440,7 +440,6 @@ expectedFailures:
         reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
 ```
 
 ```yaml case
