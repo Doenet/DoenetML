@@ -1075,7 +1075,8 @@ expectedFailures:
         reason: "a reference to a group is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
+            - "after the load: showsOf p: it does not resolve (notFound)"
+            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"><p name=\"p\">hi</p></section>"'
 ```
 
 ```yaml case
@@ -1175,7 +1176,6 @@ expectedFailures:
         reason: "a repeat over two references is refused"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s.ownNumber $s.ownNumber\" valueName=\"v\">'
 ```
 
 ---

@@ -125,13 +125,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2 2 2.1 1" }]
     renders: { b: { heading: "Section 2: B" }, c: { heading: "Section 2.1: C" } }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading always puts a period after the number"
-        fails:
-            - "after the load: renders b: heading"
-            - "after the load: renders c: heading"
 ```
 
 ## Title
@@ -470,12 +463,6 @@ expect: { shows: "E a", renders: { e: { collapsible: true, open: true } } }
 name: a section, an example and a theorem aren't collapsible unless told to be, and are open
 doenetML: <section name="s"/><example name="e"/><theorem name="t"/><p name="p">$s.collapsible $e.collapsible $t.collapsible|$s.open $e.open $t.open</p>
 expect: { showsOf: [{ name: p, shows: "false false false|true true true" }] }
-expectedFailures:
-    cells:
-        ref: "#4085"
-        reason: "open and collapsible are 1 or 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### section.extend: a collapsible section made by `extend` opens and closes on its own, sharing its content

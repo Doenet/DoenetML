@@ -66,13 +66,6 @@ expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] }
 steps:
     - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }, { name: p, shows: "true" }] } }
     - { do: close, name: a, expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4085, #4084"
-        reason: "open is 0 or 1, and no step opens it"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (open): Error"
 ```
 
 ### aside.postpone: `postponeRendering` delays when the content is drawn, and changes no value
@@ -106,10 +99,4 @@ expect: { showsOf: [{ name: s, shows: T }, { name: t, shows: U }] }
 steps:
     - { do: open, name: s, expect: { showsOf: [{ name: s, shows: T hi }] } }
     - { do: open, name: t, expect: { showsOf: [{ name: t, shows: U ho }] } }
-expectedFailures:
-    cells:
-        ref: "#4084"
-        reason: "no step opens them"
-        fails:
-            - "after step 1 (open): Error"
 ```

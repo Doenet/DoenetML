@@ -931,6 +931,17 @@ expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
+expectedFailures:
+    cells:
+        ref: "#1499"
+        reason: "an index into a repeat whose length a reader enters is an info (doenet-i0054) on the cells core"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
 ```
 
 ```yaml case

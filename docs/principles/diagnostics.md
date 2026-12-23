@@ -798,14 +798,6 @@ expectedFailures:
         reason: "a label written after its input doesn't count"
         fails:
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-    cells:
-        ref: "#3982"
-        reason: "for is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Your name</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$b\">Your age</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput": For accessibility, `<mathInput>` must have a short description or a label.'
 ```
 
 ## Levels

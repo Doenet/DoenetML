@@ -7509,10 +7509,7 @@ expectedFailures:
         ref: "#3880"
         reason: "no title color is sent"
         fails:
-            - "after the load: renders e: titleColor"
-            - "after the load: renders f: titleColor"
             - "after step 2 (submit): renders e: titleColor"
-            - "after step 4 (submit): renders f: titleColor"
 ```
 
 ```yaml case
@@ -7530,17 +7527,6 @@ steps:
     - { do: submit, name: b, expect: { renders: { e: { titleColor: cyan } } } }
     - { do: typeMath, name: c, value: "2", expect: {} }
     - { do: submit, name: c, expect: { renders: { f: { titleColor: "var(--mainGray)" } } } }
-expectedFailures:
-    cells:
-        ref: "#3880"
-        reason: "no title color is sent"
-        fails:
-            - "after the load: renders e: titleColor"
-            - "after the load: renders f: titleColor"
-            - "after step 2 (submit): renders e: titleColor"
-            - "after step 4 (submit): renders e: titleColor"
-            - "after step 6 (submit): renders e: titleColor"
-            - "after step 8 (submit): renders f: titleColor"
 ```
 
 ```yaml case
@@ -7553,15 +7539,6 @@ steps:
     - { do: submit, name: h, expect: { renders: { e: { titleColor: cyan } } } }
     - { do: typeMath, name: a, value: "2", expect: {} }
     - { do: submit, name: a, expect: { renders: { e: { titleColor: lightblue } } } }
-expectedFailures:
-    cells:
-        ref: "#3880"
-        reason: "no title color is sent"
-        fails:
-            - "after the load: renders e: titleColor"
-            - "after step 1 (submit): renders e: titleColor"
-            - "after step 3 (submit): renders e: titleColor"
-            - "after step 5 (submit): renders e: titleColor"
 ```
 
 ### answer.show-correctness: whether an answer shows its correctness passes down from its containers
@@ -8563,26 +8540,12 @@ expect: { showsOf: [{ name: p, shows: "0 true true" }] }
 steps:
     - { do: typeMath, name: a, value: x, expect: { showsOf: [{ name: p, shows: "0 true true" }] } }
     - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0.5 true true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4347"
-        reason: "aggregateScores is 1"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (submit): p shows"
 ```
 
 ```yaml case
 name: a section with sectionWideCheckWork reads aggregateScores as true
 doenetML: <section name="s" sectionWideCheckWork><answer>2</answer></section><section name="t"><answer>2</answer></section><p name="p">$s.aggregateScores $t.aggregateScores</p>
 expect: { showsOf: [{ name: p, shows: "true false" }] }
-expectedFailures:
-    cells:
-        ref: "#4347"
-        reason: "aggregateScores is 1 or 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -8601,7 +8564,6 @@ expectedFailures:
         ref: "#4373, #4347"
         reason: "no warning, and aggregateScores is 1"
         fails:
-            - "after the load: p shows"
             - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 

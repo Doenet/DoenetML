@@ -1373,10 +1373,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label extend=\"$l\" for=\"$ti\"/>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's

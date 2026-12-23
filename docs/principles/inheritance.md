@@ -1288,7 +1288,8 @@ expectedFailures:
         ref: "#4084"
         reason: "no step opens an aside or a proof, or closes a section"
         fails:
-            - "after step 1 (open): Error"
+            - "after step 1 (open): shows"
+            - 'after step 2 (close): Error: can''t close "a": it is closed already, and a click would open it'
 ```
 
 ```yaml case
@@ -5527,26 +5528,14 @@ expectedFailures:
         reason: "an extend's label isn't a property, and a label drawn doesn't follow a change"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$B.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$C.label"'
             - "after step 1 (typeText): p shows"
             - "after step 1 (typeText): renders A: label"
             - "after step 1 (typeText): renders B: label"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$B.label"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$H.label"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$C.label"'
             - "after step 2 (typeText): p shows"
             - "after step 2 (typeText): renders C: label"
             - "after step 2 (typeText): renders H: label"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$B.label"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$H.label"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$C.label"'
             - "after step 3 (typeText): p shows"
             - "after step 3 (typeText): renders D: label"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$B.label"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$H.label"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$C.label"'
 ```
 
 ```yaml case
@@ -5576,9 +5565,7 @@ expectedFailures:
         reason: "an extend's label isn't a property"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t2.label"'
             - "after step 1 (typeText): p shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$t2.label"'
 ```
 
 ```yaml case
@@ -5600,8 +5587,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: renders P: it is"
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ps[1].label"'
 ```
 
 ```yaml case
@@ -5615,8 +5600,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: renders Pa: label"
-            - "after the load: renders Pb: label"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide>H</label>"'
 ```
 
 ```yaml case
@@ -5637,10 +5620,7 @@ expectedFailures:
         ref: "#4376"
         reason: "hide on a label is refused"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
             - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
 ```
 
 ```yaml case
