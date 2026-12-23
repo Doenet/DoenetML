@@ -21,6 +21,10 @@ pub enum SplitBy {
     /// A text's `list` (#2988): what the commas outside balanced brackets
     /// separate, each trimmed ([`list_items`]); the empty text none.
     ListItem,
+    /// A list of texts or booleans written as a whole (#4107): its items
+    /// as [`SplitBy::ListItem`] reads them where a comma is written, else
+    /// what the white space separates; the empty text none.
+    ListEntry,
 }
 
 impl SplitBy {
@@ -33,6 +37,7 @@ impl SplitBy {
             SplitBy::Character => 3.0,
             SplitBy::TextWord => 4.0,
             SplitBy::ListItem => 5.0,
+            SplitBy::ListEntry => 6.0,
         }
     }
 
@@ -48,6 +53,8 @@ impl SplitBy {
             SplitBy::TextWord
         } else if v == 5.0 {
             SplitBy::ListItem
+        } else if v == 6.0 {
+            SplitBy::ListEntry
         } else {
             SplitBy::Letter
         }
@@ -149,6 +156,8 @@ pub fn split(text: &str, by: SplitBy) -> Vec<String> {
             .map(str::to_string)
             .collect(),
         SplitBy::ListItem => list_items(text),
+        SplitBy::ListEntry if text.contains(',') => list_items(text),
+        SplitBy::ListEntry => split(text, SplitBy::TextWord),
     }
 }
 

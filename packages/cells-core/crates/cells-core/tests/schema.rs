@@ -15,7 +15,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use cells_core::components::{ComponentType, schema};
-use cells_core::testing::dast::{document, el, load};
+use cells_core::testing::dast::{Node, build, document, el, load};
 use cells_core::testing::test_utils::repo_root;
 use serde_json::Value;
 
@@ -41,6 +41,17 @@ fn names(schema: &Value, key: &str) -> HashMap<String, Vec<String>> {
             (e["name"].as_str().unwrap().to_string(), list)
         })
         .collect()
+}
+
+/// A document holding `<tag>` with `attr` written: for `<document>`, the
+/// root itself, since one written inside another is a container that
+/// reads none of the root's attributes (CORE-REQUESTS 54).
+fn with_attr(tag: &str, attr: &str) -> cells_core::dast::Dast {
+    if tag == "document" {
+        build([Node::Element(el(tag).attr(attr, "1"))])
+    } else {
+        document([el(tag).attr(attr, "1")])
+    }
 }
 
 /// Whether the element `<tag>` is refused written bare, with nothing in it,
@@ -74,7 +85,7 @@ fn the_export_says_what_the_core_accepts() {
         }
     }
     let wrong: Vec<String> = cells_core::testing::par_map(&pairs, |(tag, attr, named)| {
-        let doc = load(document([el(tag).attr(attr, "1")])).ok()?;
+        let doc = load(with_attr(tag, attr)).ok()?;
         let refused = doc.diagnostics().iter().any(|d| {
             d.code == "cells-unsupported-attribute" && d.message.contains(&format!("'{attr}'"))
         });

@@ -16,8 +16,16 @@ use crate::diagnostics::Diagnostic;
 
 /// The lint's diagnostics for `dast`, in node order.
 pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
-    // What the parser marked as an error, a warning or an info (ADR 0096).
-    let parsed = dast.parse_errors().iter().map(Diagnostic::parse);
+    // What the parser marked as an error, a warning or an info (ADR 0096),
+    // but in another document's source (a `<codeEditor>`'s, ADR 0118),
+    // which is that document's to check: the current core reports none
+    // there, and draws the editor (CORE-REQUESTS row 84).
+    let in_source = source_content_nodes(dast);
+    let parsed = dast
+        .parse_errors()
+        .iter()
+        .filter(|e| !in_source.contains(&e.node))
+        .map(Diagnostic::parse);
     let shown = shown_as_source(dast);
     let labeled = labeled_for(dast);
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
@@ -415,6 +423,31 @@ fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element
             && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.shows_source)
+        {
+            mark(d, n, &mut set);
+        }
+    }
+    set
+}
+
+/// Every node inside an element whose content is another document's
+/// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
+pub(crate) fn source_content_nodes(d: &Dast) -> std::collections::HashSet<NodeId> {
+    fn mark(d: &Dast, n: NodeId, set: &mut std::collections::HashSet<NodeId>) {
+        for &c in d.children(n) {
+            if set.insert(c) && d.kind(c) == NodeKind::Element {
+                mark(d, c, set);
+            }
+        }
+    }
+    let mut set = std::collections::HashSet::new();
+    if d.parse_errors().is_empty() {
+        return set;
+    }
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element
+            && !set.contains(&n)
+            && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.source_content)
         {
             mark(d, n, &mut set);
         }

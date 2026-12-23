@@ -520,6 +520,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                     math,
                     shaped,
                     blank,
+                    ..
                 } = &self.g.templates[i as usize];
                 // A lowered math's value comes first, before the leaves.
                 let inputs = if *blank { &inputs[1..] } else { inputs };

@@ -1,12 +1,14 @@
 {
     "reference/animateFromSequence.mdx#ed1719db10": {
         "ref": "#4104",
-        "reason": "animationMode written as one reference is an error at load (e0090), where ATTRIBUTES-1.2 reads it as that reference",
+        "reason": "a textInput has no text property here, so animationMode=\"$userMode.text\" is refused (cells-unknown-prop, cells-unsupported) where ATTRIBUTES-1.2 reads it as that reference",
         "fails": [
             "after the load: $anim.animationMode is",
             "after step 1 (typeText): $anim.animationMode is",
-            "unexpected error cells-unsupported at \"<animateFromSequence \\n  name=\\\"anim\\\"\\n  target=\\\"$P.x\\\" \\n  from=\\\"-10\\\" \\n  to=\\\"10\\\" \\n  animationInterval=\\\"200\\\" \\n  animationOn=\\\"$switch\\\" \\n  animationMode=\\\"$userMode.text\\\"\\n/>\"",
-            "unexpected error cells-unknown-prop at \"$userMode.text\""
+            "after the load: unexpected error cells-unsupported at \"<animateFromSequence ",
+            "after the load: unexpected error cells-unknown-prop at \"$userMode.text\"",
+            "after step 1 (typeText): unexpected error cells-unsupported at \"<animateFromSequence ",
+            "after step 1 (typeText): unexpected error cells-unknown-prop at \"$userMode.text\""
         ]
     }
 }

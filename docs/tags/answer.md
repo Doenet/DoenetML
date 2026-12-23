@@ -7863,14 +7863,6 @@ expect:
         - { ref: $in2.label, value: second }
         - { ref: $in3.label, value: third }
         - { ref: $in4.label, value: fourth }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
-        fails:
-            - "after the load: shows"
-            - "after the load: $in2.label is"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 
 ```yaml case

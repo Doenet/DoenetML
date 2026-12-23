@@ -2733,11 +2733,8 @@ expectedFailures:
             - 'after the load: no warning at "styleNumber=\"\""'
     cells:
         ref: "#4229"
-        reason: "no warning; and no styleNumber property (#2983)"
+        reason: "no warning"
         fails:
-            - "after the load: $P.styleNumber is"
-            - "after the load: $Q.styleNumber is"
-            - "after the load: $t.styleNumber is"
             - 'after the load: no warning at "styleNumber=\"\""'
 ```
 
@@ -2772,11 +2769,8 @@ expectedFailures:
             - 'after the load: no error at "styleNumber=\"two\""'
     cells:
         ref: "#3072"
-        reason: "no error; and no styleNumber property (#2983)"
+        reason: "no error"
         fails:
-            - "after the load: $P.styleNumber is"
-            - "after the load: $Q.styleNumber is"
-            - "after the load: $t.styleNumber is"
             - 'after the load: no error at "styleNumber=\"two\""'
 ```
 

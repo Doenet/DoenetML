@@ -1114,7 +1114,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - "after step 1 (editMath): mi shows"
             - "after step 1 (editMath): mi2 shows"
-            - "after step 1 (editMath): p shows"
             - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'

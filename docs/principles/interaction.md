@@ -1455,10 +1455,11 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"msh\"'
     cells:
         ref: "#3178"
-        reason: "the shuffle's input has the warning twice, once for its value and once for its expression; the collect's bare reference is an error (#3015)"
+        reason: "the sort's and the shuffle's inputs have the warning twice, once for the value and once for the expression; the collect's bare reference is an error (#3015)"
         fails:
             - 'no warning at "<mathInput name=\"mc\"'
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mso\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
             - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```

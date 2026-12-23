@@ -18,6 +18,17 @@ spec! {
         expect { "h.value" = "A", "t.value" = "[The fox jumps.]" }
     }
 
+    // LISTS-1.1 (#4311): a list written displayWithCommas="false" is its
+    // items with nothing between them, in a text as on the page.
+    case "a list written without commas is its items with nothing between them" {
+        doenet r#"<list name="l" type="text" displayWithCommas="false">0x 2 A</list>
+                  <sequence name="s" from="1" to="3" displayWithCommas="false"/>
+                  <list name="b" type="boolean" displayWithCommas="false">true false</list>
+                  <text name="t">$l</text><text name="u">$s</text><text name="v">$b</text>
+                  <text name="w">x $l y</text>"#;
+        expect { "t.value" = "0x2A", "u.value" = "123", "v.value" = "truefalse", "w.value" = "x 0x2A y" }
+    }
+
     case "a copy of a number as a text is the number's text (COPIES-1.8)" {
         doenet r#"<numberInput name="n" value="3"/><text name="t" copy="$n"/>"#;
         // It reads the number as an extend does, so a later change to

@@ -1184,12 +1184,10 @@ expect:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no styleNumber property on a point"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a point drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -1463,13 +1461,6 @@ expectedFailures:
 name: an attribute on a copy of an extend reaches the copy's content
 doenetML: <graph name="g"><point name="B">(3,4)</point></graph><graph extend="$g" name="g2"/><graph copy="$g2" name="g3" styleNumber="4"/><p>$g3.B.styleNumber</p>
 expect: { shows: "[graph] [graph] [graph] 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property on a point"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g3.B.styleNumber"'
 ```
 
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend

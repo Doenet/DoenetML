@@ -2,6 +2,7 @@ export * from "./index";
 import {
     doenetGlobalConfig,
     hostProvidedCellsWorkerUrl,
+    recordCellsWasmUrl,
 } from "./global-config";
 // @ts-ignore
 import workerSource from "@doenet/doenetml-worker/index.js?raw";
@@ -51,9 +52,12 @@ doenetGlobalConfig.doenetWorkerUrl = inlineWorkerUrl(
 // A host that chose a cells worker before this module evaluated keeps it
 // (`hostProvidedCellsWorkerUrl`), as the code-split entry does.
 if (!hostProvidedCellsWorkerUrl) {
-    doenetGlobalConfig.doenetCellsWorkerUrl = inlineWorkerUrl(
+    const cellsWorkerUrl = inlineWorkerUrl(
         "__doenetCellsWasmUrl",
         cellsWasmUrl,
         cellsWorkerSource,
     );
+    doenetGlobalConfig.doenetCellsWorkerUrl = cellsWorkerUrl;
+    // The page compiles the inline wasm once for every document's worker.
+    recordCellsWasmUrl(cellsWorkerUrl, cellsWasmUrl);
 }

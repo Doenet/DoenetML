@@ -17,7 +17,7 @@ import type {
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
 import type { DiagnosticRecord } from "@doenet/utils";
-import type { DoenetInstance } from "./state/instance";
+import type { DoenetInstance, StateSaveHoldReason } from "./state/instance";
 
 /** What `DoenetViewer`'s `reportScoreAndStateCallback` receives. */
 export type StateReport = {
@@ -186,19 +186,27 @@ export function receiveStateReport(
  * mirror too. Ended by the reader's `replaceSavedState`, or by
  * `releaseStateSaveHold`.
  */
-export function holdStateSaves(instance: DoenetInstance) {
+export function holdStateSaves(
+    instance: DoenetInstance,
+    reason: StateSaveHoldReason = "host",
+) {
     if (instance.stateSaveHold) return;
-    instance.stateSaveHold = { held: instance.pendingStateReport };
+    instance.stateSaveHold = { held: instance.pendingStateReport, reason };
     instance.pendingStateReport = undefined;
 }
 
 /**
  * End the hold, dropping what it kept back: the saved work is being
  * restored, or the document rebuilt, so that belongs to a document going
- * away.
+ * away. With a `reason`, only a hold raised for it.
  */
-export function releaseStateSaveHold(instance: DoenetInstance) {
-    instance.stateSaveHold = undefined;
+export function releaseStateSaveHold(
+    instance: DoenetInstance,
+    reason?: StateSaveHoldReason,
+) {
+    if (reason === undefined || instance.stateSaveHold?.reason === reason) {
+        instance.stateSaveHold = undefined;
+    }
 }
 
 /**

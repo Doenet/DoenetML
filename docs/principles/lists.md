@@ -72,8 +72,7 @@ means its content.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
 `asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
-(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets),
-#4311 (on the cells core, a `<text>` of a list with `displayWithCommas="false"` keeps the commas).
+(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
 
 **Cases.**
 
@@ -214,13 +213,6 @@ expectedFailures:
             - "after the load: $t.value is"
             - "after the load: $u.value is"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#4311"
-        reason: "the page shows nothing between the items, but a text keeps the commas"
-        fails:
-            - "after the load: shows"
-            - "after the load: $t.value is"
-            - "after the load: $u.value is"
 ```
 
 ```yaml case
@@ -526,9 +518,10 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #3859 (the cells core drops a value written to a sorted entry),
-#4313 (on the cells core an index into a sort of points is a number), #4314 (the JavaScript core:
-once one drag of a sorted point passes its neighbor, the rest of the drag moves the neighbor).
+**Status.** Known violations: #3859 (on the cells core, with a list among a sort's operands, a
+value written to a sorted entry showing a `<number>` is dropped), #4313 (on the cells core an index
+into a sort of points is a number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
+of the drag moves the neighbor).
 
 **Cases.**
 
@@ -553,14 +546,6 @@ steps:
       name: mi
       value: "7"
       expect: { shows: "3, 5, 7 [3]" }
-expectedFailures:
-    cells:
-        ref: "#3859"
-        reason: "the change is dropped, with a warning at the input, at the load and at the edit (cells-request-lands-nowhere)"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$s[1]</mathInput>'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$s[1]</mathInput>'
 ```
 
 ```yaml case
@@ -873,16 +858,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3859"
-        reason: "the change is dropped, with an info at each input (cells-request-meets-no-inverse)"
+        reason: "with a list among them the operands are maths, and a math made from a number has no way back to it: the write to $b is dropped (one to the list's entry lands)"
         fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
+            - "after a save and reload"
 ```
 
 ```yaml case
@@ -1138,14 +1118,6 @@ expectedFailures:
 name: an indexOf of a list target is a list, whatever its count
 doenetML: <list name="t">20</list><setup><indexOf name="i" target="$t">10 20 30</indexOf></setup><p>$i[1] $i.numItems</p>
 expect: { shows: "20 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "a list target of one is read as one value: an index or numItems is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$i[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.numItems"'
 ```
 
 ```yaml case
@@ -1538,14 +1510,6 @@ expect:
         - { name: p2, shows: "false false false false false false" }
         - { name: p3, shows: "false false false false false" }
         - { name: p4, shows: "true true true true" }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a collection has no disabled"
-        fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-banned at "$s.disabled"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.disabled"'
 ```
 
 ```yaml case
@@ -3449,12 +3413,11 @@ expect:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "an entry of a list of points has no `styleNumber`: cells-unknown-prop"
+        ref: "#2983"
+        reason: "an entry of a list of points reads no styleNumber: blank; and no info at a styleNumber on a point drawn as text"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
 ```
 
 ```yaml case
@@ -4690,12 +4653,10 @@ expect:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no `styleNumber` there"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a point drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
 ```
 
 ```yaml case
@@ -4794,7 +4755,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ct[1].hidden"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "<p>$c.styleNumber</p>"'
@@ -4983,13 +4943,10 @@ expect:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no `styleNumber` there"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a point drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[2].styleNumber"'
 ```
 
 ```yaml case

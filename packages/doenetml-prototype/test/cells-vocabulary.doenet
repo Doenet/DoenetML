@@ -362,6 +362,12 @@
     <match><premise>3</premise><response>9</response></match>
     <match><response>8</response></match>
 </matching>
+<cardSort>
+    <label>Sort the cards by kind.</label>
+    <pile><card>apple</card><card>banana</card></pile>
+    <pile><card>carrot</card></pile>
+    <card>granite</card>
+</cardSort>
 
 <!-- parsons viewer group -->
 <parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
