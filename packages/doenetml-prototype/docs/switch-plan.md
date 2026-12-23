@@ -157,13 +157,14 @@ viewer's:
   stream M's 089474db starts the pool's `cells-worker.js` for a cells core
   (`createExternalCoreWorkerPort({ core: "cells" })`); the coordinator
   specs are still to run on the flipped bundle.
-- Version pinning (`pinPackageVersion`, the pinned chunk URLs) and the
-  first-copy global (`installFirstCopyGlobal`). Now that the bundle has
-  chunks (the editor's), a page that loads two versions of it needs the
-  chunk URLs pinned to the bundle's own version, as `@doenet/standalone`
-  pins its. (Stream C2's.)
-- The message catalogs served beside the bundle (`locales/`). (Stream
-  C2's, after the pinning.)
+- Version pinning (`pinPackageVersion`, the pinned chunk URLs), the
+  first-copy global (`installFirstCopyGlobal`) and the message catalogs
+  served beside the bundle (`locales/`). Not needed here: this bundle is
+  only served self-hosted (docs-nextra's `bundle-prototype/`, test-cypress,
+  the iframe test server), where `pinPackageVersion` changes nothing, and
+  the bundle that ships at the switch is `@doenet/standalone` built on the
+  prototype's entry (§4, step 3), which has all three, with their specs as
+  that step's gate.
 
 ### `CypressTest`'s controls
 
