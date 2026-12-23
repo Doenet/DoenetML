@@ -11,7 +11,8 @@ What it shares with the other list operators is the principles':
   it gives `0` (LISTS-2.12).
 - **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as a
   `<sort>` compares them (LISTS-2.5); plain text is maths unless `type` says otherwise
-  (TYPES-2.6). A blank item takes no part in the ordering but still counts in the place (LISTS-2.5).
+  (TYPES-2.6), and a `type` written converts an item of another value type, as on a `<list>`
+  (LISTS-2.5). A blank item takes no part in the ordering but still counts in the place (LISTS-2.5).
 - **Its result** follows how `target` is written: one number for a target of one value, and a
   list for several values or a reference to a collection (LISTS-1.3).
 
@@ -35,14 +36,23 @@ expect: { shows: "3 2 4" }
 
 ```yaml case
 name: below every item is 1, and above every item one more than the number of items
-doenetML: <p><searchSorted target="0">1 3 5</searchSorted> <searchSorted target="9">1 3 5</searchSorted></p>
-expect: { shows: "1 4" }
+doenetML: <p><searchSorted target="0">1 3 5</searchSorted> <searchSorted target="9">1 3 5</searchSorted> <searchSorted target="25">10</searchSorted></p>
+expect: { shows: "1 4 2" }
 ```
 
 ```yaml case
 name: texts with type text
 doenetML: <p><searchSorted type="text" target="b">a c e</searchSorted></p>
 expect: { shows: "2" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: items from a reference to a cumulativeSum or a sort are its entries
+doenetML: |
+    <setup><list type="number" name="pop">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><sort name="s">$pop</sort></setup>
+    <p><searchSorted target="1">$cum</searchSorted> <searchSorted target="31">$cum</searchSorted> <searchSorted target="88">$cum</searchSorted> <searchSorted target="40">$s</searchSorted></p>
+expect: { shows: "1 2 4 3" }
 ```
 
 ```yaml case
@@ -111,6 +121,18 @@ expect: { shows: "0, 4, 9 1, 3, 4" }
 ```
 
 ```yaml case
+name: a target written as several values gives one place for each, among a sort referenced or with allowUnsorted
+doenetML: <setup><list type="number" name="v">30 10 20 10</list><sort name="s">$v</sort></setup><p><searchSorted target="5 10 25 99">$s</searchSorted></p><p><searchSorted allowUnsorted target="5 10 25 99">$v</searchSorted></p>
+expect: { shows: "1, 1, 4, 5 1, 1, 4, 5" }
+expectedFailures:
+    cells:
+        ref: "#3005"
+        reason: "one place for the whole target, 5, as if one value"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: an empty target is an empty list of targets, and gives nothing, with no diagnostic
 doenetML: <p>a<searchSorted target="">1 2</searchSorted>b</p>
 expect: { shows: "ab" }
@@ -126,11 +148,13 @@ no diagnostic.
 
 ```yaml case
 name: items written out of order give 0 with a warning, and allowUnsorted gives the place among them sorted
-doenetML: <p><searchSorted target="2">3 1 5</searchSorted> <searchSorted target="2" allowUnsorted>3 1 5</searchSorted></p>
+doenetML: <p><searchSorted target="2">3 1 5</searchSorted> <searchSorted target="2" allowUnsorted>3 1 5</searchSorted> <searchSorted target="2" allowUnsorted="false">3 1 5</searchSorted> <searchSorted target="2">1 3 5 0</searchSorted></p>
 expect:
-    shows: "0 2"
+    shows: "0 2 0 0"
     diagnostics:
         - { level: warning, marks: <searchSorted target="2">3 1 5</searchSorted> }
+        - { level: warning, marks: <searchSorted target="2" allowUnsorted="false">3 1 5</searchSorted> }
+        - { level: warning, marks: <searchSorted target="2">1 3 5 0</searchSorted> }
 ```
 
 ```yaml case
@@ -144,6 +168,43 @@ expect:
 ```
 
 ```yaml case
+principle: LISTS-2.5
+name: a math with no numerical value between numbers is out of order, as components or in a list referenced
+doenetML: <setup><list name="ml">1 x 9</list></setup><p><searchSorted target="4"><math>1</math><math>x</math><math>9</math></searchSorted> <searchSorted target="4">$ml</searchSorted></p>
+expect:
+    shows: "0 0"
+    diagnostics:
+        - { level: warning, marks: <searchSorted target="4"><math>1</math><math>x</math><math>9</math></searchSorted> }
+        - { level: warning, marks: <searchSorted target="4">$ml</searchSorted> }
+expectedFailures:
+    cells:
+        ref: "#4352"
+        reason: "the x is passed over: 2, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<searchSorted target=\"4\"><math>1</math><math>x</math><math>9</math></searchSorted>"'
+            - 'after the load: no warning at "<searchSorted target=\"4\">$ml</searchSorted>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: items from a reference to a list written out of order are a warning, and a sort of them gives the place
+doenetML: <setup><list type="text" name="tl">apple pear fig</list><list type="number" name="scores">30 87 75 147</list><sort name="sorted">$scores</sort></setup><p><searchSorted type="text" target="cherry">$tl</searchSorted> <searchSorted target="80">$scores</searchSorted> <searchSorted target="80">$sorted</searchSorted></p>
+expect:
+    shows: "0 0 3"
+    diagnostics:
+        - { level: warning, marks: <searchSorted type="text" target="cherry">$tl</searchSorted> }
+        - { level: warning, marks: <searchSorted target="80">$scores</searchSorted> }
+expectedFailures:
+    cells:
+        ref: "#4179"
+        reason: "items from a reference to a list written out of order give 0 with no warning"
+        fails:
+            - 'after the load: no warning at "<searchSorted type=\"text\" target=\"cherry\">$tl</searchSorted>"'
+            - 'after the load: no warning at "<searchSorted target=\"80\">$scores</searchSorted>"'
+```
+
+```yaml case
 name: with allowUnsorted, side keeps its meaning and texts are ordered as texts
 doenetML: <p><searchSorted allowUnsorted target="2">3 2 1 2 2</searchSorted> <searchSorted allowUnsorted side="right" target="2">3 2 1 2 2</searchSorted> <searchSorted allowUnsorted type="text" target="cherry">pear apple cherry</searchSorted></p>
 expect: { shows: "2 5 2" }
@@ -152,34 +213,38 @@ expect: { shows: "2 5 2" }
 ```yaml case
 principle: DIAGNOSTICS-2.2
 name: the info lasts while the items are out of order, and the place comes back
-doenetML: <mathInput name="mi" prefill="2"/><p><searchSorted target="4">1 $mi 5</searchSorted></p>
-expect: { shows: "[2] 3" }
+doenetML: <mathInput name="mi" prefill="2"/><setup><list type="number" name="nl">1 $mi 5</list></setup><p><searchSorted target="4">1 $mi 5</searchSorted> <searchSorted target="4">$nl</searchSorted></p>
+expect: { shows: "[2] 3 3" }
 steps:
     - do: typeMath
       name: mi
       value: "9"
       expect:
-          shows: "[9] 0"
+          shows: "[9] 0 0"
           diagnostics:
               - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
+              - { level: info, marks: <searchSorted target="4">$nl</searchSorted> }
     - do: typeMath
       name: mi
       value: "3"
-      expect: { shows: "[3] 3" }
+      expect: { shows: "[3] 3 3" }
     - do: typeMath
       name: mi
       value: "0"
       expect:
-          shows: "[0] 0"
+          shows: "[0] 0 0"
           diagnostics:
               - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
+              - { level: info, marks: <searchSorted target="4">$nl</searchSorted> }
 expectedFailures:
     cells:
         ref: "#4179"
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
+            - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
             - 'after step 3 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
+            - 'after step 3 (typeMath): no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
 ```
 
 ## Diagnostics

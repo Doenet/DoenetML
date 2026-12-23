@@ -379,3 +379,29 @@ fn a_copys_fixed_is_its_own() {
     doc.request(&[req(&doc, "b", "value", 1.0)]);
     assert_eq!(v(&doc, "u", "fixed"), 1.0);
 }
+
+/// A `fixed` extend of an input holds only the extend (#4557): typing into
+/// the input still lands, also where the extend is inside a formula, and
+/// the extend follows it.
+#[test]
+fn a_fixed_extend_of_an_input_leaves_the_input_free() {
+    for src in [
+        r#"<mathInput name="b" prefill="2"/><math name="w" extend="$b" fixed/><p name="p">$b $w</p>"#,
+        r#"<mathInput name="a" prefill="-3"/><mathInput name="b" prefill="2"/><graph><point name="P">($a<math name="w" extend="$b" fixed/>, -7)</point></graph><p name="p">$b $w</p>"#,
+    ] {
+        let mut doc = load(src).unwrap();
+        let b = doc.resolve_path("b").unwrap();
+        let five = doc.parse_math("5").unwrap();
+        doc.act(b, "updateImmediateValue", &[five]);
+        let out = doc.act(b, "updateValue", &[]);
+        assert!(out.dropped.is_empty(), "{src}: {:?}", out.dropped);
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "5 5", "{src}");
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-request-lands-nowhere"),
+            "{src}"
+        );
+    }
+}

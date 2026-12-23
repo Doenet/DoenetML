@@ -291,6 +291,7 @@
     <lineSegment />
     <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />
     <list type="point" extend="$poly.vertices" />
+    <list type="vector">(1,2) <vector tail="(1,1)" head="(2,3)" /></list>
     <repeatForSequence name="r" from="1" to="3" valueName="v">
         <point>($v, $v)</point>
     </repeatForSequence>

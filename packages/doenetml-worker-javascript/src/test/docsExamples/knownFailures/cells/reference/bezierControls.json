@@ -1,6 +1,0 @@
-{
-    "reference/bezierControls.mdx#249b9c6d22": {
-        "ref": "#2999",
-        "reason": "cells-unsupported-attribute: attribute 'alwaysVisible' is not supported on <bezierControls> in this core: nothing reads it, so the tag is made without it"
-    }
-}

@@ -431,6 +431,18 @@ steps:
       expect: { shows: "[b] a, c, d, f" }
     - do: typeText
       name: t
+      value: z
+      expect: { shows: "[z] a, b, c, d, f" }
+    - do: typeText
+      name: t
+      value: d
+      expect: { shows: "[d] a, b, c, f" }
+    - do: typeText
+      name: t
+      value: ""
+      expect: { shows: "[] a, b, c, d, f" }
+    - do: typeText
+      name: t
       value: e
       expect: { shows: "[e] a, b, c, d, f" }
 ```
@@ -446,6 +458,18 @@ steps:
       expect: { shows: "[5 x] x, 3 x, 4 x 0.1, 0.2, 0.4, 0.5, 0.8" }
     - do: typeMath
       name: e
+      value: ""
+      expect: { shows: "[] x, 3 x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+    - do: typeMath
+      name: e
+      value: "4x"
+      expect: { shows: "[4 x] x, 3 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+    - do: typeMath
+      name: e
+      value: "12x"
+      expect: { shows: "[12 x] x, 3 x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+    - do: typeMath
+      name: e
       value: "6x"
       expect: { shows: "[6 x] x, 3 x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
 expectedFailures:
@@ -459,6 +483,12 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
 ```
 
 ```yaml case
@@ -632,6 +662,14 @@ steps:
       value: "0"
       expect: { shows: "[false] [2] 1, 0, 5, 7 [1] [0]" }
     - do: typeMath
+      name: a
+      value: "21"
+      expect: { shows: "[false] [2] 21, 0, 5, 7 [21] [0]" }
+    - do: typeMath
+      name: step
+      value: "3"
+      expect: { shows: "[false] [3] 1, 4, 7 [1] [4]" }
+    - do: typeMath
       name: step
       value: "7"
       expect: { shows: "[false] [7] 1 [1] []" }
@@ -639,10 +677,14 @@ steps:
       name: b
       value: "41"
       expect: { shows: "[false] [7] 1 [1] []" }
+    - do: typeMath
+      name: a
+      value: "9"
+      expect: { shows: "[false] [7] 9 [9] []" }
     - do: setBoolean
       name: fx
       value: true
-      expect: { shows: "[true] [7] 1 [1] []" }
+      expect: { shows: "[true] [7] 9 [9] []" }
     - do: typeMath
       name: step
       value: "1"
@@ -650,6 +692,10 @@ steps:
     - do: typeMath
       name: a
       value: "9"
+      expect: { shows: "[true] [1] 1, 2, 3, 4, 5, 6, 7 [1] [2]" }
+    - do: typeMath
+      name: b
+      value: "5"
       expect: { shows: "[true] [1] 1, 2, 3, 4, 5, 6, 7 [1] [2]" }
     - do: setBoolean
       name: fx
@@ -665,8 +711,10 @@ expectedFailures:
         reason: 'fixed is ignored when it is false: the entries take no write'
         fails:
             - "after step 1 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - "unexpected info doenet-i0054"
+            - "after step 2 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (setBoolean): shows"
+            - "after step 12 (typeMath): shows"
 ```
 
 ## When a parameter is invalid
@@ -791,8 +839,9 @@ doenetML: |
     <setup><number name="nan"/></setup>
     <p>i<sequence from="2" to="$nan"/>j</p>
     <p>k<sequence type="math" from="$nan" to="3"/>l</p>
+    <p>m<sequence type="math" from="2" to="$nan" length="3"/>n</p>
 expect:
-    shows: "a1, 2, 3b c2, 3, 4, 5, 6, 7, 8, 9, 10, 11d e1, 2, 3f g1, 2, 3, 4, 5, 6, 7, 8, 9, 10h i2, 3, 4, 5, 6, 7, 8, 9, 10, 11j k1, 2, 3l"
+    shows: "a1, 2, 3b c2, 3, 4, 5, 6, 7, 8, 9, 10, 11d e1, 2, 3f g1, 2, 3, 4, 5, 6, 7, 8, 9, 10h i2, 3, 4, 5, 6, 7, 8, 9, 10, 11j k1, 2, 3l m2, 3, 4n"
     diagnostics:
         - { level: warning, marks: from="" }
         - { level: warning, marks: to="" }
@@ -800,6 +849,7 @@ expect:
         - { level: warning, marks: length="" }
         - { level: warning, marks: to="$nan" }
         - { level: warning, marks: from="$nan" }
+        - { level: warning, marks: to="$nan" }
 expectedFailures:
     js:
         ref: "#3798"
@@ -818,6 +868,7 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0012 at "<sequence length=\"\"/>"'
             - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$nan\"/>"'
             - 'after the load: unexpected info doenet-i0016 at "<sequence type=\"math\" from=\"$nan\" to=\"3\"/>"'
+            - 'after the load: unexpected info doenet-i0016 at "<sequence type=\"math\" from=\"2\" to=\"$nan\" length=\"3\"/>"'
     cells:
         ref: "#3798"
         reason: "a blank written is ignored with no warning; one from an empty number shows nothing, and a math sequence reading it is unsupported (#3799)"
@@ -830,6 +881,7 @@ expectedFailures:
             - 'after the load: no warning at "to=\"$nan\""'
             - 'after the load: no warning at "from=\"$nan\""'
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"$nan\" to=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"2\" to=\"$nan\" length=\"3\"/>"'
 ```
 
 ## How it is shown
@@ -857,10 +909,18 @@ expect:
 principle: INHERITANCE-1.8
 name: display settings act on the entries and pass to a reference to one
 doenetML: |
-    <p><sequence from="0" to="0.3" step="0.1" displayDecimals="3" padZeros/></p>
+    <p><sequence name="r" from="0" to="0.3" step="0.1" displayDecimals="3" padZeros/></p>
     <sequence name="s" from="0.123456" step="1" length="2" displayDigits="2"/>
     <p><number>$s[1]</number> $s[2]</p>
-expect: { shows: "0.000, 0.100, 0.200, 0.300 0.12, 1.1 0.12 1.1" }
+    <p><sequence name="u" from="10" length="2" displayDigits="3" padZeros/></p>
+    <p><number>$r[2]</number> <number>$u[1]</number></p>
+expect: { shows: "0.000, 0.100, 0.200, 0.300 0.12, 1.1 0.12 1.1 10.0, 11.0 0.100 10.0" }
+expectedFailures:
+    cells:
+        ref: "#3799"
+        reason: "the number made from $s[1] shows 0.123: the sequence's displayDigits doesn't pass to it"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -880,4 +940,35 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+```
+
+```yaml case
+principle: [LISTS-1.1, REFERENCES-1.5, INHERITANCE-1.8]
+name: asList on a sequence is still read, and a reference to it, its extend and an extend of its paragraph keep the display
+doenetML: |
+    <p name="p1"><sequence name="nc" to="3" asList="false"/></p>
+    <p>$nc</p>
+    <p extend="$p1"/>
+    <p><sequence extend="$nc"/></p>
+    <p><sequence extend="$nc" asList/></p>
+expect:
+    shows: "1 2 3 1 2 3 1 2 3 1 2 3 1, 2, 3"
+    diagnostics:
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: no warning at "asList"'
+    cells:
+        ref: "#2957"
+        reason: "the deprecation warning marks the whole tag, not the attribute"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: no warning at "asList"'
+            - 'after the load: unexpected warning doenet-w0108 at "<sequence name=\"nc\" to=\"3\" asList=\"false\"/>"'
+            - 'after the load: unexpected warning doenet-w0108 at "<sequence extend=\"$nc\" asList/>"'
 ```
