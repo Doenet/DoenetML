@@ -100,10 +100,17 @@ fn written(name: &str, pieces: &[ListPiece]) -> Result<Option<String>> {
     Ok(Some(texts.join(" ")))
 }
 
-/// A written parameter as a number.
+/// A written parameter as a number: a numeral, or constant math
+/// (`1000+0.3`, `pi`), its value, as the current core evaluates one.
 fn number(name: &str, text: Option<String>) -> Result<Option<f64>> {
     text.map(|t| {
-        t.trim().parse::<f64>().map_err(|_| {
+        let t = t.trim();
+        t.parse::<f64>().or_else(|_| {
+            crate::compile::constant_math(t)
+                .filter(|v| !v.is_nan())
+                .ok_or(())
+        })
+        .map_err(|_| {
             Error::Unsupported(format!(
                 "<sequence {name}> that is no number: a count that follows a value is a structural sequence"
             ))

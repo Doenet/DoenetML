@@ -718,6 +718,14 @@ pub enum SymKind {
         /// Its columns, not its rows.
         cols: bool,
     },
+    /// A style's text prop (ADR 0126, decision 2): of
+    /// `Program::style_texts[list]`, the words input 0, a `styleNumber`,
+    /// picks; with a second input, whether the shape is filled, and a
+    /// third, a regular polygon's side count. One-way.
+    StyleText {
+        /// The words it picks among.
+        list: u32,
+    },
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1219,6 +1227,7 @@ impl SymKind {
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
+                | SymKind::StyleText { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
@@ -1470,6 +1479,7 @@ impl OpSpec {
                 SymKind::Instantiate { .. }
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::SampleTape { .. }
+                | SymKind::StyleText { .. }
                 | SymKind::MathText { .. },
             ) => usize::MAX,
             OpSpec::Sym(
@@ -1583,6 +1593,8 @@ impl OpSpec {
             ) => true,
             // A math's written text last, where it has one (#3471).
             OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
+            // A style number, then whether it is filled and its sides.
+            OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
@@ -1887,6 +1899,7 @@ mod arity {
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
             OpSpec::Sym(SymKind::MatrixLines { cols: false }),
+            OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -2095,13 +2108,14 @@ mod arity {
                     SymKind::SizeText { .. } => 107,
                     SymKind::SequenceTerm => 108,
                     SymKind::MatrixLines { .. } => 110,
+                    SymKind::StyleText { .. } => 111,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 139;
+    const N_TAGS: usize = 140;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

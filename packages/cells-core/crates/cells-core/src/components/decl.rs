@@ -312,6 +312,13 @@ pub enum AttrKind {
     /// Text that is no length is none, with an error at the attribute
     /// (`cells-bad-size`).
     Length,
+    /// A [`Choice`](AttrKind::Choice) as written, or one reference, read
+    /// as the document runs (a graph's `size`, ATTRIBUTES-1.2,
+    /// CORE-REQUESTS row 142): [`OrRef`].
+    ChoiceOrRef(&'static [&'static str]),
+    /// A [`Length`](AttrKind::Length) as written, or one reference (a
+    /// graph's `width`): [`OrRef`].
+    LengthOrRef,
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
     Math,
@@ -329,6 +336,18 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// An attribute that is a literal or one reference
+/// ([`AttrKind::ChoiceOrRef`], [`AttrKind::LengthOrRef`]): the literal
+/// read as its kind reads it, or the reference, for the planner to read
+/// as the document runs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum OrRef<T> {
+    /// The literal, read as its kind reads it.
+    Literal(T),
+    /// The one reference written.
+    Ref(crate::compile::ir::RefId),
 }
 
 /// A length written as the current core's `<componentSize>` reads it
@@ -1446,10 +1465,6 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
-    /// Shows what it computes: 14 digits unless its own display settings
-    /// say otherwise, and never a sole child's settings (a `<round>`, as
-    /// the current core's `displayDigitsDefault: 14`).
-    pub shows_full: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,
@@ -1492,6 +1507,11 @@ pub struct Flags {
     /// (a `<p>`, CORE-REQUESTS 89): a container a copy of which is its
     /// content, with no numbering, checking or state of its own.
     pub gathered_whole: bool,
+    /// Drawn in text as its value (a `<function>` as its formula,
+    /// function.text, CORE-REQUESTS 130): outside a graph, where its type
+    /// is not rendered, its default prop is still an output, and nothing
+    /// else of it.
+    pub value_in_text: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
@@ -1511,6 +1531,10 @@ pub struct Flags {
     /// Its value can't hold a blank: a `<math>` written as its content
     /// that holds one warns at it (#3509): a `<number>`.
     pub warns_at_blank_content: bool,
+    /// Its value shows 14 digits where no display setting says otherwise,
+    /// so what it rounds to can be seen: a `<round>` (the current core's
+    /// `displayDigitsDefault: 14`).
+    pub shows_rounded_digits: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).

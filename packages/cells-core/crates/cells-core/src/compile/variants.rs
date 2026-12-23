@@ -543,6 +543,15 @@ pub(crate) fn enumerate_selection_combinations(
     with_replacement: bool,
     skip_zero: bool,
 ) -> Vec<Vec<u64>> {
+    // No picks: the one empty combination. (Without this case the
+    // recursion below never ends, #3939.)
+    if n_indices == 0 {
+        return if max == 0 {
+            Vec::new()
+        } else {
+            vec![Vec::new()]
+        };
+    }
     if n_indices == 1 {
         let mut options: Vec<u64> = (1..n_options).collect();
         if !skip_zero {
@@ -852,7 +861,7 @@ impl<'a> Analysis<'a> {
                 "Some variants of this document may repeat: Doenet can't count how many different selections this <{tag}> can make, because of {what}. To learn more, see {UNIQUE_VARIANTS_PAGE}"
             ),
             node: Some(n),
-            args,
+            args: crate::diagnostics::texts(args),
             attribute: None,
         });
     }
@@ -883,7 +892,7 @@ impl<'a> Analysis<'a> {
                 code,
                 message,
                 node: Some(n),
-                args: args.iter().cloned().collect(),
+                args: crate::diagnostics::texts(args.iter().cloned()),
                 attribute: Some(attribute.to_string()),
             }
         };
@@ -1786,6 +1795,10 @@ mod tests {
         }
         let with = enumerate_selection_combinations(2, 3, usize::MAX, true, false);
         assert_eq!(with.len(), 9);
+        assert_eq!(
+            enumerate_selection_combinations(0, 4, usize::MAX, false, false),
+            vec![Vec::<u64>::new()]
+        );
     }
 
     #[test]

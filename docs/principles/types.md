@@ -123,6 +123,39 @@ expect:
 ```
 
 ```yaml case
+principle: TYPES-2.2
+name: "a line response is a line, as a circle's center is a point: a line can be made from it, a text can't"
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,4)"/><line name="m" through="(0,0) (1,1)"/></graph>
+    <answer name="a"><award><when>$l = $m</when></award></answer>
+    <p>[<text extend="$a.currentResponses.l"/>]</p><graph><line name="r" extend="$a.currentResponses.l"/></graph>
+expect:
+    shows: "[graph: line, line] [answer] [⟦e0065⟧] [graph: line]"
+    renders:
+        r: { points: [[1, 2], [3, 4]] }
+    diagnostics:
+        - { level: error, marks: <text extend="$a.currentResponses.l"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#4481"
+        reason: "the line response is typed as a text: the text is no error, the line e0065"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders r: it is drawn as a _error"
+            - 'after the load: no error at "<text extend=\"$a.currentResponses.l\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
+    cells:
+        ref: "#4166"
+        reason: "a bare reference to a line in a when has no default prop, so the answer is an error box and its field names nothing"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders r: it is not drawn"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l = $m</when>'
+            - 'after the load: unexpected error cells-no-default-prop at "<when>$l = $m</when>"'
+            - 'after the load: unexpected error doenet-e0101 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
+```
+
+```yaml case
 name: a choice input whose choices are all maths has math values
 doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>
 expect:
@@ -257,6 +290,187 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
+```yaml case
+name: a tag that can't be made from a property is an error at load in a case not shown yet, and a property has its type through a group and a number
+doenetML: |
+    <booleanInput name="b"/><setup><number name="n">3</number><point name="P">(1,2)</point><group name="g">$P.x</group></setup><conditionalContent><case condition="$b"><point extend="$n.value"/></case></conditionalContent>
+    <p name="p"><math extend="$g"/>|<number extend="$P.x"/></p>
+expect: { showsOf: [{ name: p, shows: "1|1" }], diagnostics: &d [{ level: error, marks: '<point extend="$n.value"/>', code: doenet-e0065 }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#3714"
+        reason: "a math made from a group holding one math is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
+```
+
+```yaml case
+name: a choice input of words can't make a point, whole or by an entry of its selected values; one of maths can
+doenetML: |
+    <booleanInput name="b"/><choiceInput name="words"><choice>cat</choice><choice>dog</choice></choiceInput><choiceInput name="maths" preselectChoice="1"><choice><math>(1,2)</math></choice><choice><m>y</m></choice></choiceInput>
+    <conditionalContent><case condition="$b"><point extend="$words"/><point extend="$words.selectedValues[1]"/></case></conditionalContent><p name="p"><point extend="$maths"/></p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)" }], diagnostics: [{ level: error, marks: '<point extend="$words"/>' }, { level: error, marks: '<point extend="$words.selectedValues[1]"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#3731"
+        reason: "a math choice input's value is a text, so no point is made from it"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
+```
+
+```yaml case
+name: choices a repeat makes from an empty list have the list's type, a text that can't make a point, or a math that may later
+doenetML: |
+    <setup><list name="tl" type="text"/><list name="ml" type="math"/></setup><choiceInput name="texts"><repeat for="$tl" valueName="v"><choice>$v</choice></repeat></choiceInput><choiceInput name="maths"><repeat for="$ml" valueName="v"><choice>$v</choice></repeat></choiceInput>
+    <p name="p1"><point extend="$texts"/></p><p name="p2"><point extend="$maths"/></p>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "＿" }], diagnostics: [{ level: error, marks: '<point extend="$texts"/>' }, { level: info, marks: '<point extend="$maths"/>' }] }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the missing <point> as (0, 0)"
+        fails:
+            - "after the load: p2 shows"
+    cells:
+        ref: "#3694, #3731"
+        reason: "a repeat among the choices is refused, and a math choice input's value is a text"
+        fails:
+            - "after the load: p2 shows"
+            - 'after the load: no info at "<point extend=\"$maths\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"texts\"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"maths\"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
+```
+
+```yaml case
+name: a choice of words added to a copy of a choice input of maths makes the copy's values texts
+principle: COPIES-1.10
+doenetML: |
+    <choiceInput name="ci"><choice><math>(1,2)</math></choice></choiceInput><choiceInput name="ci2" copy="$ci"><choice>dog</choice></choiceInput>
+    <p name="p1"><point extend="$ci"/></p><p name="p2"><point extend="$ci2"/></p><p name="p3">$ci2.selectedValue</p>
+expect: { showsOf: [{ name: p2, shows: "⟦⟧" }], diagnostics: &d [{ level: info, marks: '<point extend="$ci"/>' }, { level: error, marks: '<point extend="$ci2"/>' }] }
+steps:
+    - { do: choose, name: ci2, index: 2, expect: { showsOf: [{ name: p3, shows: dog }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#4426, #3731"
+        reason: "the choice written on the copy isn't added, and a math choice input's value is a text"
+        fails:
+            - 'after the load: no info at "<point extend=\"$ci\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
+            - "after step 1 (choose): Error"
+```
+
+```yaml case
+name: a math with space around it in a choice makes the values texts, and the choice shows what it holds
+doenetML: |
+    <choiceInput name="c"><choice> <math>x</math> </choice></choiceInput><p name="p">$c</p><p name="q"><point extend="$c"/></p>
+expect: &e { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$c"/>' }] }
+steps:
+    - { do: choose, name: c, index: 1, expect: { showsOf: [{ name: p, shows: x }, { name: q, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$c"/>' }] } }
+```
+
+```yaml case
+name: choices that hold a lorem have text values
+doenetML: |
+    <choiceInput name="ci"><choice><lorem generateWords="3"/></choice><choice><lorem generateWords="3"/></choice></choiceInput><p name="p"><text name="t" extend="$ci.selectedValue" hide/>$t.numWords</p><p name="q"><point extend="$ci.selectedValue"/></p>
+expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: &d [{ level: error, marks: '<point extend="$ci.selectedValue"/>' }] }
+steps:
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "3" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#2988"
+        reason: "numWords of a text made from the chosen choice is NaN"
+        fails:
+            - "after step 1 (choose): p shows"
+```
+
+```yaml case
+name: a choice of math whose LaTeX doesn't parse is a math, a blank
+doenetML: |
+    <choiceInput name="ci" preselectChoice="1"><choice><m>\frac{</m></choice><choice><math>x</math></choice></choiceInput><p name="p">$ci</p><p name="q"><math extend="$ci"/></p>
+expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }] }
+expectedFailures:
+    cells:
+        ref: "#3723"
+        reason: "a choice holding an <m> is a text"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a slider's value and items are texts with type text and numbers without, and an animation's letters are texts
+doenetML: |
+    <booleanInput name="b"/><slider name="s" type="text"><text>a</text><text>b</text></slider><slider name="n" from="1" to="5"/><animateFromSequence name="an" type="letters" from="a" to="e"/>
+    <conditionalContent><case condition="$b"><point extend="$s"/><point extend="$s.value"/></case></conditionalContent><p name="p1"><point extend="$n.value"/></p><p name="p2"><math extend="$n"/></p><p name="p3"><list extend="$s.items"/></p><p name="p4"><text extend="$an.value"/></p><p name="p5"><point extend="$an.value"/></p>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "1" }, { name: p3, shows: "a, b" }, { name: p4, shows: a }, { name: p5, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<point extend="$s"/>' }, { level: error, marks: '<point extend="$s.value"/>' }, { level: error, marks: '<point extend="$n.value"/>' }, { level: error, marks: '<point extend="$an.value"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#2997"
+        reason: "a slider takes no type, and has no items property"
+        fails:
+            - "after the load: p3 shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
+```
+
+```yaml case
+name: the categories a tally finds have its items' type, also when it has no items
+doenetML: |
+    <setup><list name="ml" type="math"/><tally name="numbers"><number>2</number><number>1</number><number>2</number></tally><tally name="maths"><math>2</math><math>1</math></tally><tally name="pieces">007 008 007</tally><tally name="empty">$ml</tally></setup>
+    <p name="p1">$numbers.categories|$maths.categories|$pieces.categories</p><p name="p2"><point extend="$numbers.categories[1]"/></p><p name="p3"><text extend="$maths.categories[1]"/></p><p name="p4"><point extend="$empty.categories[1]"/></p>
+expect: { showsOf: [{ name: p1, shows: "1, 2|1, 2|7, 8" }, { name: p2, shows: "⟦⟧" }, { name: p3, shows: "1" }, { name: p4, shows: "＿" }], diagnostics: [{ level: error, marks: '<point extend="$numbers.categories[1]"/>' }, { level: info, marks: '<point extend="$empty.categories[1]"/>' }] }
+expectedFailures:
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the missing <point> as (0, 0)"
+        fails:
+            - "after the load: p4 shows"
+    cells:
+        ref: "#3913, #4425, #3444"
+        reason: "categories shows only its first entry, a text made from an entry shows a tag name, and a point from a math known only as the document runs is an error"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$empty.categories[1]\"/>"'
+```
+
+```yaml case
+name: a text choice in a case not shown gives the choice input text values from the start, read as numbers where one is wanted
+principle: [TYPES-1.1, VALUES-2.8]
+doenetML: |
+    <booleanInput name="b"/>
+    <choiceInput name="ci"><choice><math>1</math></choice><choice><math>2</math></choice><conditionalContent condition="$b"><choice>hello</choice></conditionalContent></choiceInput>
+    <p name="p"><number>$ci.selectedValue</number>|<boolean>$ci.selectedValue = 1</boolean>|<text>$ci.selectedValue</text></p>
+    <point name="P" extend="$ci.selectedValue"/>
+expect:
+    diagnostics: &d [{ level: error, marks: '<point name="P" extend="$ci.selectedValue"/>' }]
+steps:
+    - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "1|true|1" }], diagnostics: *d } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1|true|1" }], diagnostics: *d } }
+    - { do: choose, name: ci, index: 3, expect: { showsOf: [{ name: p, shows: "NaN|false|hello" }], diagnostics: *d } }
+    - { do: choose, name: ci, index: 2, expect: { showsOf: [{ name: p, shows: "2|false|2" }], diagnostics: *d } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "2|false|2" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "an info at a number reading a text that isn't a number"
+        fails:
+            - 'after step 3 (choose): unexpected info doenet-i0053 at "<number>$ci.selectedValue</number>"'
+    cells:
+        ref: "#4447"
+        reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"'
+            - "after step 1 (choose): Error"
+```
+
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
 
 **Rule.** An answer's responses are reached by name, and each has its own type, decided at load:
@@ -283,7 +497,8 @@ its error box in place of it.
 
 **Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response
 reached through an index, and a response from a `<conditionalContent>` whose cases are all maths
-are `e0091` though written; a missing list response isn't given its entry type).
+are `e0091` though written; a missing list response isn't given its entry type), #4481 (a line
+response is typed as a text).
 
 **Cases.**
 
@@ -358,6 +573,26 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a conditional written in a considerAsResponses whose cases are all maths is a math response
+doenetML: |
+    <booleanInput name="b"/>
+    <answer name="same"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>
+    <p name="p"><text extend="$same.currentResponse"/></p>
+expect: { showsOf: [{ name: p, shows: "y" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x" }] } }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses holding a conditional is refused"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"same\"><considerAsResponses>'
+            - 'unexpected error cells-boxed-referent at "<text extend=\"$same.currentResponse\"/>'
+```
+
+```yaml case
 name: each response has its input's type at load, also read in a case not shown
 doenetML: |
     <booleanInput name="b"/>
@@ -386,6 +621,13 @@ expect:
     shows: "[answer] [] [answer] ⟦e0065⟧ ＿"
     diagnostics:
         - { level: error, marks: <point extend="$ans"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a tag made from an extend of a text answer is a tag made from a text
+doenetML: <answer name="t" type="text">hello</answer><answer name="te" extend="$t"/><p><point extend="$te"/></p>
+expect:
+    diagnostics: [{ level: error, marks: <point extend="$te"/>, code: doenet-e0065 }]
 ```
 
 ```yaml case
@@ -428,22 +670,29 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a component with no value is a response of an empty text
+name: "a line with no points is a line response, as its tag is: a line can be made from it, a text can't"
 doenetML: |
     <answer name="ans"><considerAsResponses><line/></considerAsResponses><award><when>true</when></award></answer>
-    <p>[<text extend="$ans.currentResponse"/>]</p><p><line extend="$ans.currentResponse"/></p>
+    <p>[<text extend="$ans.currentResponse"/>]</p><graph><line extend="$ans.currentResponse"/></graph>
 expect:
-    shows: "[answer] [] ⟦e0065⟧"
+    shows: "[answer] [⟦e0065⟧] [graph: line]"
     diagnostics:
-        - { level: error, marks: <line extend="$ans.currentResponse"/>, code: doenet-e0065 }
+        - { level: error, marks: <text extend="$ans.currentResponse"/>, code: doenet-e0065 }
 expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a line is refused"
+    js:
+        ref: "#4481"
+        reason: "the line response is typed as a text: the text is no error, the line e0065"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$ans.currentResponse\"/>'
+            - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<line extend=\"$ans.currentResponse\"/>"'
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a line is refused, so the answer is an error box and the tags made from its response are errors"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><line/>'
+            - 'after the load: unexpected error cells-path-too-deep at "<line extend=\"$ans.currentResponse\"/>"'
 ```
 
 ```yaml case
@@ -474,6 +723,27 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a missing boolean response is false, and a polygon missing a vertex a blank
+doenetML: |
+    <number name="five">5</number><list type="boolean" name="bl">true</list><list type="point" name="pl">(1,2)</list>
+    <answer name="a3"><award><when><boolean isResponse>$bl[$five]</boolean></when></award></answer>
+    <answer name="a4"><award><when>true</when></award><considerAsResponses><polygon vertices="(0,0) $pl[3] (1,1)"/></considerAsResponses></answer>
+    <p name="p">$a3.submittedResponses | $a4.submittedResponses</p>
+expect: {}
+steps:
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }] } }
+expectedFailures:
+    cells:
+        ref: "#4372, #3680"
+        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680)"
+        fails:
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
+            - "after a save and reload: <p>"
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
+```
+
+```yaml case
 principle: TYPES-2.1
 name: a property whose value is a point is a point response, so a text made from it is an error
 doenetML: |
@@ -490,6 +760,242 @@ expectedFailures:
         reason: "the error in a case not shown draws no error box"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a value read inside a math, a floor or a sum in an award is recorded as the number, math, boolean or text it is, and a missing one as a missing value of its type
+principle: ANSWERS-2.1
+doenetML: |
+    <setup><number name="n">3</number><list name="l" type="number">1 2 3</list><list name="b" type="boolean">false true true</list><list name="t" type="text">a b c</list></setup>
+    <mathInput name="mi" prefill="2"/>
+    <repeatForSequence name="r" from="2" to="4" step="2" valueName="v">
+      <answer name="s"><award><when><sum>$l[$v] 1</sum> = 3</when></award></answer><answer name="a"><award><when><and>$b[$v] true</and></when></award></answer><answer name="x"><award><when><text>$t[$v]</text> = b</when></award></answer>
+    </repeatForSequence>
+    <answer name="m"><award><when><math>$n+1</math> = 4</when></award></answer><answer name="f"><award><when><floor>$n</floor> = 3</when></award></answer>
+    <answer name="e"><award><when>$l[2] = 2</when></award></answer><answer name="i"><award><when><math>$mi+1</math> = 3</when></award></answer>
+    <p name="p"><number extend="$m.submittedResponse"/>|<number extend="$f.submittedResponse"/>|<number extend="$e.submittedResponse"/></p><p name="q"><math extend="$i.submittedResponse"/></p>
+    <p name="o"><number extend="$r[1].s.submittedResponse"/>|<boolean extend="$r[1].a.submittedResponse"/></p><p name="o2"><number extend="$r[2].s.submittedResponse"/></p><p name="o3"><boolean extend="$r[2].a.submittedResponse"/></p>
+    <p name="tx"><text extend="$r[1].x.submittedResponse"/>|<text extend="$r[2].x.submittedResponse"/></p>
+    <p name="c">$m.creditAchieved $f.creditAchieved $e.creditAchieved $i.creditAchieved|$r[1].s.creditAchieved $r[1].a.creditAchieved $r[1].x.creditAchieved|$r[2].s.creditAchieved $r[2].a.creditAchieved $r[2].x.creditAchieved</p>
+expect: {}
+steps:
+    - { do: submit, name: m, expect: {} }
+    - { do: submit, name: f, expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: i, expect: { showsOf: [{ name: p, shows: "3|3|2" }, { name: q, shows: "2" }] } }
+    - { do: submit, name: "r[1].s", expect: {} }
+    - { do: submit, name: "r[1].a", expect: {} }
+    - { do: submit, name: "r[1].x", expect: {} }
+    - { do: submit, name: "r[2].s", expect: {} }
+    - { do: submit, name: "r[2].a", expect: {} }
+    - do: submit
+      name: r[2].x
+      expect: { showsOf: [{ name: o, shows: "2|true" }, { name: o2, shows: "NaN" }, { name: o3, shows: "false" }, { name: tx, shows: "b|＿" }, { name: c, shows: "1 1 1 1|1 1 1|0 0 0" }] }
+expectedFailures:
+    cells:
+        ref: "#4338, #3688"
+        reason: "a missing entry an award reads is recorded as a blank, not as its type's missing value, and a text response is typed as a math"
+        fails:
+            - "after step 10 (submit): o2 shows"
+            - "after step 10 (submit): tx shows"
+            - "after step 10 (submit): o3 shows"
+            - "after a save and reload: <p>"
+```
+
+```yaml case
+name: a choice input's place is a number response, missing until a choice is made, however it is named as a response
+principle: [ANSWERS-2.1, answer.consider-as-responses]
+doenetML: |
+    <choiceInput name="c"><choice>a</choice><choice>b</choice></choiceInput><setup><number name="n">3</number><list name="l" type="number">1 2 3</list></setup>
+    <answer name="a"><award><when>$c.selectedIndex = 2</when></award></answer>
+    <answer name="k"><considerAsResponses>$n $c.selectedIndex</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <group name="g"><answer name="h"><considerAsResponses>$c.selectedIndex</considerAsResponses><award><when>true</when></award></answer></group>
+    <answer name="w"><mathInput name="own" prefill="x"/><award referencesAreResponses="$n $l[2] $c.selectedIndex"><when>$own = x and <math>$n+1</math> = 4 and $l[2] = 2 and $c.selectedIndex = 2</when></award></answer>
+    <answer name="z"><award referencesAreResponses="$c.selectedIndex"><when>$n = 3 and $c.selectedIndex = 2</when></award></answer>
+    <p name="p"><number extend="$a.submittedResponse"/> $a.creditAchieved|<number extend="$g.h.submittedResponse"/> $g.h.creditAchieved|<number extend="$z.submittedResponse"/> $z.creditAchieved</p>
+    <p name="q">$k.submittedResponses.n $k.numSubmittedResponses $k.creditAchieved|$w.submittedResponses.own $w.submittedResponses.n $w.numSubmittedResponses $w.creditAchieved</p>
+expect: {}
+steps:
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: k, expect: {} }
+    - { do: submit, name: g.h, expect: {} }
+    - { do: submit, name: w, expect: {} }
+    - { do: submit, name: z, expect: { showsOf: [{ name: p, shows: "NaN 0|NaN 0|NaN 0" }, { name: q, shows: "3 2 1|x 3 4 0" }] } }
+    - { do: choose, name: c, index: 2, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: k, expect: {} }
+    - { do: submit, name: g.h, expect: {} }
+    - { do: submit, name: w, expect: {} }
+    - { do: submit, name: z, expect: { showsOf: [{ name: p, shows: "2 1|2 1|2 1" }, { name: q, shows: "3 2 1|x 3 4 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4338"
+        reason: "a choice input's place, a number and the answer's own input beside them aren't all recorded as responses"
+        fails:
+            - "after step 5 (submit): p shows"
+            - "after step 5 (submit): q shows"
+            - "after step 11 (submit): q shows"
+```
+
+```yaml case
+name: a list's entry that isn't there is one response, missing, in an iteration, a group or a copy, and one that is there is its value
+principle: [ANSWERS-2.1, VALUES-1.2]
+doenetML: |
+    <setup><list name="l" type="number">5 6 7</list><list name="ml">x y z</list><list name="t" type="text">a b c</list></setup><mathInput name="mi" prefill="6"/>
+    <repeatForSequence name="r" from="2" to="4" step="2" valueName="v">
+      <answer name="n"><award><when>$l[$v] = 6</when></award></answer><answer name="m"><award><when>$ml[$v] = y</when></award></answer><answer name="w"><award><when>$l[$v] = $mi</when></award></answer>
+      <answer name="o" type="text"><textInput name="own" prefill="b"/><award referencesAreResponses="$t[$v]">$t[$v]</award></answer>
+      <group name="g"><answer name="a"><award><when>$l[$v] = 6</when></award></answer></group><section name="s"><answer name="a"><award><when>$l[$v] = 6</when></award></answer></section><section name="s2" copy="$s"/>
+      <answer name="k"><considerAsResponses>$l[$v]</considerAsResponses><award><when>true</when></award></answer>
+    </repeatForSequence>
+    <p name="p1">$r[1].n.submittedResponse|$r[1].m.submittedResponse|$r[1].g.a.submittedResponse|$r[1].s.a.submittedResponse|$r[1].s2.a.submittedResponse|$r[1].k.submittedResponse</p>
+    <p name="p2">$r[2].n.submittedResponse|$r[2].m.submittedResponse|$r[2].g.a.submittedResponse|$r[2].s.a.submittedResponse|$r[2].s2.a.submittedResponse|$r[2].k.submittedResponse</p>
+    <p name="c">$r[1].n.creditAchieved $r[1].m.creditAchieved $r[1].w.creditAchieved|$r[2].n.creditAchieved $r[2].m.creditAchieved $r[2].w.creditAchieved $r[2].k.creditAchieved</p><p name="n">$r[1].w.numSubmittedResponses $r[2].w.numSubmittedResponses</p><p name="o">$r[1].o.creditAchieved $r[1].o.numSubmittedResponses|$r[2].o.creditAchieved $r[2].o.numSubmittedResponses</p><p name="u">$r[1].o.submittedResponses|$r[2].o.submittedResponses</p>
+expect: {}
+steps:
+    - { do: submit, name: "r[1].n", expect: {} }
+    - { do: submit, name: "r[1].m", expect: {} }
+    - { do: submit, name: "r[1].w", expect: {} }
+    - { do: submit, name: "r[1].g.a", expect: {} }
+    - { do: submit, name: "r[1].s.a", expect: {} }
+    - { do: submit, name: "r[1].s2.a", expect: {} }
+    - { do: submit, name: "r[2].n", expect: {} }
+    - { do: submit, name: "r[2].m", expect: {} }
+    - { do: submit, name: "r[2].w", expect: {} }
+    - { do: submit, name: "r[2].g.a", expect: {} }
+    - { do: submit, name: "r[2].s.a", expect: {} }
+    - { do: submit, name: "r[2].s2.a", expect: {} }
+    - { do: submit, name: "r[1].o", expect: {} }
+    - { do: submit, name: "r[2].o", expect: { showsOf: [{ name: o, shows: "1 2|0 2" }, { name: u, shows: "b, b|b, ＿" }] } }
+    - { do: submit, name: "r[1].k", expect: {} }
+    - do: submit
+      name: r[2].k
+      expect: { showsOf: [{ name: p1, shows: "6|y|6|6|6|6" }, { name: p2, shows: "NaN|＿|NaN|NaN|NaN|NaN" }, { name: c, shows: "1 1 1|0 0 0 0" }, { name: n, shows: "2 2" }] }
+expectedFailures:
+    cells:
+        ref: "#3679, #4338"
+        reason: "referencesAreResponses on an award is refused, and an entry an award reads isn't always recorded, so it isn't counted, shows a blank and can earn credit"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 9 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 10 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 11 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 12 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 13 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - "after step 14 (submit): o shows"
+            - "after step 14 (submit): u shows"
+            - 'after step 14 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - 'after step 15 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - "after step 16 (submit): p1 shows"
+            - "after step 16 (submit): p2 shows"
+            - "after step 16 (submit): c shows"
+            - "after step 16 (submit): n shows"
+            - 'after step 16 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
+            - "after a save and reload: <p>"
+```
+
+```yaml case
+name: an award comparing two entries of a list at a repeat's index records both and credits them when equal, one past the end missing
+principle: [ANSWERS-2.1, VALUES-1.3]
+doenetML: |
+    <setup><list name="l" type="number">1 2 2</list></setup>
+    <repeatForSequence name="r" from="1" to="3" indexName="i"><answer name="a"><award><when>$l[$i] = $l[$i+1]</when></award></answer></repeatForSequence>
+    <p name="p">$r[1].a.creditAchieved $r[2].a.creditAchieved $r[3].a.creditAchieved</p><p name="q">$r[1].a.numSubmittedResponses $r[2].a.numSubmittedResponses $r[3].a.numSubmittedResponses</p>
+expect: {}
+steps:
+    - { do: submit, name: "r[1].a", expect: {} }
+    - { do: submit, name: "r[2].a", expect: {} }
+    - { do: submit, name: "r[3].a", expect: { showsOf: [{ name: p, shows: "0 1 0" }, { name: q, shows: "2 2 2" }] } }
+expectedFailures:
+    js:
+        ref: "#4454"
+        reason: "in the first iteration one response is counted, not two"
+        fails:
+            - "after step 3 (submit): q shows"
+```
+
+```yaml case
+name: a property with no value now is a missing response of its type, a text or a number, and earns nothing
+principle: [VALUES-2.3, ANSWERS-1.9]
+doenetML: |
+    <setup><answer><mathInput/><award name="w">1</award></answer></setup><graph><image name="im" source="a.png" decorative/></graph><mathInput name="mi" prefill="1"/>
+    <booleanInput name="b" prefill="true"/><choiceInput name="ct"><choice>one</choice><conditionalContent condition="$b"><choice>two</choice></conditionalContent></choiceInput>
+    <answer name="t"><award><when>$w.feedbackText != hello</when></award></answer><answer name="n"><award><when>$im.aspectRatio != 1</when></award></answer><answer name="c"><award><when>$ct.selectedValue != one</when></award></answer>
+    <p name="p"><text extend="$t.submittedResponse"/> $t.creditAchieved</p><p name="q"><number extend="$n.submittedResponse"/> $n.creditAchieved</p><p name="s"><text extend="$c.submittedResponse"/> $c.creditAchieved</p>
+expect: {}
+steps:
+    - { do: submit, name: t, expect: { showsOf: [{ name: p, shows: "＿ 0" }] } }
+    - { do: submit, name: n, expect: { showsOf: [{ name: q, shows: "NaN 0" }] } }
+    - { do: choose, name: ct, index: 2, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: s, shows: "two 1" }] } }
+    - { do: setBoolean, name: b, value: false, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: s, shows: "＿ 0" }] } }
+expectedFailures:
+    js:
+        ref: "#4448"
+        reason: "the value of a choice no longer shown is recorded as an empty text, not a blank"
+        fails:
+            - "after step 6 (submit): s shows"
+    cells:
+        ref: "#4447, #3688, #4338, #4555"
+        reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
+            - "after step 1 (submit): p shows"
+            - 'after step 1 (submit): unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
+            - "after step 2 (submit): q shows"
+            - 'after step 2 (submit): unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
+            - "after step 3 (choose): Error"
+            - "after a save and reload: <p>"
+```
+
+```yaml case
+name: a missing boolean tag is one response, false, whether a considerAsResponses holds it, names it in a repeat's iteration, or an award names it
+principle: [REFERENCES-1.1, answer.consider-as-responses]
+doenetML: |
+    <booleanInput name="show"/><conditionalContent name="cc"><case condition="$show"><boolean>true</boolean></case></conditionalContent><setup><number name="n">3</number></setup>
+    <setup><repeatForSequence name="r" length="1"><boolean name="k" extend="$cc"/><text>t</text></repeatForSequence></setup>
+    <answer name="a"><considerAsResponses>$n $r[1].k.value</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <answer name="c"><considerAsResponses><boolean extend="$cc"/> $n</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <answer name="e"><considerAsResponses><boolean extend="$cc"/></considerAsResponses><award><when>true</when></award></answer>
+    <setup><boolean name="m" extend="$cc"/></setup><answer name="d"><award referencesAreResponses="$m"><when>$m</when></award></answer>
+    <p name="p">$a.creditAchieved $c.creditAchieved</p><p name="q">$a.numSubmittedResponses $c.numSubmittedResponses</p><p name="s"><boolean extend="$d.submittedResponse"/> $d.creditAchieved</p><p name="t"><boolean extend="$e.submittedResponse"/></p>
+expect:
+    diagnostics: &d
+        - { level: info, marks: '<boolean name="k" extend="$cc"/>' }
+        - { level: info, marks: '<boolean extend="$cc"/>' }
+        - { level: info, marks: '<boolean extend="$cc"/>' }
+        - { level: info, marks: '<boolean name="m" extend="$cc"/>' }
+steps:
+    - { do: submit, name: a, expect: { diagnostics: *d } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "2 2" }], diagnostics: *d } }
+    - { do: submit, name: e, expect: { showsOf: [{ name: t, shows: "false" }], diagnostics: *d } }
+    - { do: submit, name: d, expect: { showsOf: [{ name: s, shows: "false 0" }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#4457, #3680"
+        reason: "a boolean made from a conditionalContent is refused, and a considerAsResponses naming one too, so each answer is an error"
+        fails:
+            - 'after the load: no info at "<boolean name=\"k\" extend=\"$cc\"/>"'
+            - 'after the load: no info at "<boolean extend=\"$cc\"/>"'
+            - 'after the load: no info at "<boolean name=\"m\" extend=\"$cc\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"k\" extend=\"$cc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"e\"'
+            - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"m\" extend=\"$cc\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$d.submittedResponse\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$e.submittedResponse\"/>"'
+            - "after step 1 (submit): Error"
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load
@@ -581,6 +1087,25 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
             - 'unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a1\"/>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a tag made from an answer whose responses aren't typed is the error, as the bare reference is
+doenetML: |
+    <mathInput name="mi" prefill="(1,2)"/><textInput name="ti" prefill="t"/>
+    <answer name="a"><award><when><math isResponse>$mi</math> <select><option><text isResponse>$ti</text></option><option><text isResponse>$ti</text></option></select></when></award></answer>
+    <p><point extend="$a"/></p><p><text extend="$a"/></p><answer name="a2" copy="$a"/>
+expect:
+    diagnostics:
+        - { level: error, marks: <point extend="$a"/>, code: doenet-e0091 }
+        - { level: error, marks: <text extend="$a"/>, code: doenet-e0091 }
+expectedFailures:
+    cells:
+        ref: "#3715"
+        reason: "a select inside a when is refused, so the answer and its copy are error boxes"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
+            - 'after the load: unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a\"/>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type
@@ -797,8 +1322,9 @@ is `7`. `type="number"` asks for numbers, and words need `type="text"`: as maths
 product of letters.
 
 Components in those tags are typed by their tags, and a `<number>` beside a `<text>` in a
-`<tally>` or `<markers>` is an error at the tag, as LISTS-2.5 makes it for `<sort>`. Plain text is
-never such a mix.
+`<markers>`, or in a `<tally>` with no `type`, is an error at the tag, as LISTS-2.5 makes it for
+`<sort>`; a `type` written on a `<tally>` converts them, as on a `<list>` (LISTS-2.5). Plain text
+is never such a mix.
 
 **Examples.**
 | Written | Result |
@@ -816,7 +1342,7 @@ never such a mix.
 
 **Exceptions.**
 - In an `<answer>`'s awards, plain text is read as the answer's type: ANSWERS-1.3.
-- A `<sort>` or `<shuffle>` of components of more than one type: LISTS-2.5.
+- A `<sort>` or `<shuffle>` of components of more than one type, and a `type` written on one: LISTS-2.5.
 - How text is cut into pieces: LISTS-1.6.
 
 **Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, REPEATS-2.1, ANSWERS-1.3.

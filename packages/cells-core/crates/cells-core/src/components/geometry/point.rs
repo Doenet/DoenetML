@@ -180,11 +180,15 @@ pub(super) fn plan_as(
             GivenId::Attr(attr::xs, j as u32)
         }))
     } else if let Some(nodes) = &attrs.children {
-        let coords = if any_dims {
+        let coords: Vec<Source> = if any_dims {
             ctx.coords(nodes)?
         } else {
             ctx.tuple(nodes)?.into()
         };
+        let coords = coords
+            .into_iter()
+            .map(|c| as_number(ctx, &mut wiring, c))
+            .collect();
         Some(given_coords(coords, children_leaf))
     } else {
         None
@@ -241,21 +245,18 @@ pub(super) fn plan_as(
             None
         };
         if let Some((reason, message)) = unused {
-            let mut args = vec![
+            let args = [
                 ("componentType", tag.to_string()),
                 ("reason", reason.to_string()),
             ];
+            // The attributes go as a list, which the caller joins and
+            // counts (`attributesCount`) in its own language.
+            let mut lists = Vec::new();
             if reason == "coordinates" {
-                let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
-                let attributes = match &names[..] {
-                    [one] => one.to_string(),
-                    [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-                    [] => String::new(),
-                };
-                args.push(("attributes", attributes));
-                args.push(("attributesCount", content_dims.to_string()));
+                let names = ["`x`", "`y`", "`z`"][..content_dims].iter();
+                lists.push(("attributes", names.map(|s| s.to_string()).collect()));
             }
-            ctx.warn_with("doenet-w0202", &message, &args);
+            ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
         }
     }
     // A coordinate nothing gives is the element's own state at 0; one past
@@ -271,7 +272,7 @@ pub(super) fn plan_as(
             .or(from_base)
             .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
-    let [ox, oy, oz] = overrides;
+    let [ox, oy, oz] = overrides.map(|o| o.map(|o| as_number(ctx, &mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
@@ -344,6 +345,18 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
             other => other.into(),
         })
         .collect()
+}
+
+/// A coordinate that is one reference, read as a number: a math list's
+/// entry (`($l[2], 1)`) holds a handle, the number its expression is
+/// (#3818).
+fn as_number(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
+    match coord {
+        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
+            ctx.entry_number(wiring, p)
+        }
+        coord => coord,
+    }
 }
 
 /// The point's coordinates as its constraints make them, and whether any
@@ -849,16 +862,17 @@ fn angles(
             "{} {verb}, so the `<{tag}>` ignores {one}. Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.",
             dropped.join(", ")
         );
-        ctx.warn_at_member(
-            member,
+        // What is dropped goes as a list, which the caller joins and
+        // counts (`droppedCount`) in its own language.
+        ctx.warn_listing(
+            Some(member),
             "doenet-w0222",
             &message,
             &[
                 ("componentType", tag.to_string()),
                 ("reason", "text".to_string()),
-                ("dropped", dropped.join(", ")),
-                ("droppedCount", dropped.len().to_string()),
             ],
+            vec![("dropped", dropped.iter().map(|s| s.to_string()).collect())],
         );
     }
     Ok(out)

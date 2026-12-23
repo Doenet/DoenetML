@@ -1757,11 +1757,15 @@ doenetML: |
     <graph>
       <vector name="v1">(1,2,3)</vector>
       <vector name="v3" tail="(1,1,1)">(1,2,a)</vector>
+      <vector name="v2">(1,2,pi)</vector>
+      <vector name="v4" tail="(1,1,pi)"/>
     </graph>
     <graph><point name="free">(0,0)</point></graph>
 expect:
     references:
         - { ref: $v1.head, value: "(1,2,3)" }
+        - { ref: $v2.head, value: "(1,2,pi)" }
+        - { ref: $v4.head, value: "(2,1,pi)" }
 steps:
     - do: drag
       name: v1
@@ -1777,6 +1781,20 @@ steps:
               - { ref: $v3.head, value: "(4,5,1+a)" }
               - { ref: $v3.tail, value: "(1,1,1)" }
     - do: drag
+      name: v2
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v2.head, value: "(4,5,pi)" }
+              - { ref: $v2.displacement, value: "(4,5,pi)" }
+    - do: drag
+      name: v4
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v4.head, value: "(4,5,pi)" }
+              - { ref: $v4.tail, value: "(1,1,pi)" }
+    - do: drag
       name: free
       to: [1, 1]
       expect:
@@ -1787,7 +1805,11 @@ expectedFailures:
         ref: "#3441"
         reason: "a coordinate that isn't a number, a, is NaN"
         fails:
-            - "after step 2 (drag): $v3.head is"
+            - 'after the load: $v1.head is'
+            - 'after the load: $v2.head is'
+            - 'after the load: $v4.head is'
+            - 'after the load: unexpected error cells-bad-math at'
+            - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -1878,7 +1900,8 @@ ATTRIBUTES-2.2.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
 
-**Status.** Holds.
+**Status.** Known violation: #4452 (the cells core: a change back through a math that reads a text
+does nothing).
 
 **Cases.**
 
@@ -2310,6 +2333,15 @@ expectedFailures:
             - "after step 1 (drag): Error"
 ```
 
+```yaml case
+name: an entry in an input bound to a number that reads a math input changes that math input, and what reads the number follows
+doenetML: <mathInput name="mi" prefill="5"/><number name="n">$mi</number><math simplify>$n+1</math><mathInput name="b" bindValueTo="$n"/>
+expect: { shows: "[5] 5 6 [5]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "[7] 7 8 [7]" } }
+    - { do: typeMath, name: b, value: "10", expect: { shows: "[10] 10 11 [10]" } }
+```
+
 ### INTERACTION-2.1: derived values are never stored
 
 **Rule.** Only the values the author wrote or the reader entered are stored and saved. A value
@@ -2358,8 +2390,10 @@ by `+ − × ÷`: the value is set so the formula gives what was asked. Values t
 constants. In a tuple (a point's coordinates, a vector's head), each coordinate runs backward on its
 own: those that can are written, and the others keep what they computed.
 
-A drag gives decimals, and what it sets back is a decimal too: with `2$a` a point's x, a drag to
-x = 5 sets an input `a` to `2.5`, not `5/2`.
+A drag gives decimals, and what it sets back in a math or a math input is a decimal too: with `2$a`
+a point's x, a drag to x = 5 sets `a` to `2.5`, not `5/2`. Typing keeps the kind of number typed: in
+an input bound to `2$a`, or to that point's x, `5` sets `a` to `5/2`, `1/3` to `1/6`, and `2.5` to
+`1.25`. A `<number>` holds the numeric value either way: `5` sets it to `2.5`.
 
 **Examples.**
 | Written | Result |
@@ -2370,14 +2404,17 @@ x = 5 sets an input `a` to `2.5`, not `5/2`.
 | `<number name="a">1</number><number name="b">2</number><number name="c">3</number><graph><point name="P">($a+$b,$c)</point></graph>` | drag `P` to (7, 8): `1 2 8 [graph]` |
 | `<number name="a">1</number><number name="b">2</number><graph><vector name="v" head="(2$a,$b)"/></graph>` | drag `v`'s head to (6, 7): `3 7 [graph]` |
 | `<math name="a">x</math><math name="b">+$a</math><mathInput name="mi" bindValueTo="$b"/>` | type `y` in `mi`: `y +y [+y]` |
+| `<math name="a">1</math><math name="m" simplify>2$a</math><mathInput name="mi" bindValueTo="$m"/>` | type `5` in `mi`: `5/2 5 [5]` |
 
 **Exceptions.** What doesn't run backward: INTERACTION-2.2. An operator that snaps its value:
 INTERACTION-2.3.
 
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3.
 
-**Status.** Known violation: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math input).
+**Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
+fraction in a math or a math input), #4371 (the cells core: an entry back through a product writes a
+decimal, and a typed fraction changes nothing), #4353 (the cells core: an entry back through a math
+to a math input changes nothing).
 
 **Cases.**
 
@@ -2613,6 +2650,15 @@ steps:
               pg: { vertices: [[3, 5], [9, -9], [-3, 1], [2, 7]] }
           references:
               - { ref: $k, value: 7 }
+    - do: drag
+      name: pg
+      part: 3
+      to: [1, 0]
+      expect:
+          renders:
+              P: { coords: [7, -4] }
+              pg: { vertices: [[3, 5], [21, -12], [1, 0], [2, 7]] }
+              c: { vertices: [[1, 0], [0, 0], [1, 1]] }
 ```
 
 ```yaml case
@@ -2621,13 +2667,17 @@ doenetML: |
     <setup>
       <point name="A" extend="$pg.vertices[1]" fixed/>
       <point name="C" extend="$pg.vertices[3]" fixed/>
+      <point name="B2" extend="$q.vertices[2]" fixed/>
+      <point name="C2" extend="$q.vertices[3]" fixed/>
     </setup>
     <graph>
       <polygon name="pg" vertices="(1,2) (3,4) (-5,6) ($A.x+$C.x-$pg.vertices[2].x, $A.y+$C.y-$pg.vertices[2].y)"/>
+      <polygon name="q" vertices="(1,2) (3,4) (-5,6) ($C2[1]+$B2[1]-$q.vertices[1][1], $C2[2]+$B2[2]-$q.vertices[1][2])"/>
     </graph>
 expect:
     renders:
         pg: { vertices: [[1, 2], [3, 4], [-5, 6], [-7, 4]] }
+        q: { vertices: [[1, 2], [3, 4], [-5, 6], [-3, 8]] }
 steps:
     - do: drag
       name: pg
@@ -2643,6 +2693,147 @@ steps:
       expect:
           renders:
               pg: { vertices: [[-4, -1], [-16, 5], [-5, 6], [7, 0]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [8, 9]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [8, 9], [-5, 6], [-17, -4]] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [-3, 7]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [8, 9], [-3, 7], [-15, -3]] }
+    - do: drag
+      name: q
+      part: 2
+      to: [8, 9]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [8, 9], [-5, 6], [2, 13]] }
+    - do: drag
+      name: q
+      part: 3
+      to: [-3, 7]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [8, 9], [-3, 7], [4, 14]] }
+    - do: drag
+      name: q
+      part: 1
+      to: [-4, -1]
+      expect:
+          renders:
+              q: { vertices: [[-4, -1], [8, 9], [-3, 7], [9, 17]] }
+    - do: drag
+      name: q
+      part: 4
+      to: [7, 0]
+      expect:
+          renders:
+              q: { vertices: [[-2, 16], [8, 9], [-3, 7], [7, 0]] }
+```
+
+```yaml case
+name: a polygon's and a triangle's vertices written from another's with their coordinates swapped run back to them
+doenetML: |
+    <setup>
+      <point name="flip3">($t1.vertices[3][2], $t1.vertices[3][1])</point>
+      <point name="flip6">($t4.vertices[3][2], $t4.vertices[3][1])</point>
+    </setup>
+    <graph>
+      <polygon name="p1" vertices="(-9,6) (-3,7) (4,0) (8,5)"/>
+      <polygon name="p2" vertices="$p1.vertices[1] ($p1.vertices[2].y, $p1.vertices[2].x) $p1.vertices[3] ($p1.vertices[4][2], $p1.vertices[4][1])"/>
+      <triangle name="t1" vertices="(1,2)"/>
+      <triangle name="t2" vertices="($t1.vertices[1].y, $t1.vertices[1].x) ($t1.vertices[2].y, $t1.vertices[2].x) $flip3"/>
+      <triangle name="t4" vertices="(1,2) (3,4) (-5,6)"/>
+      <triangle name="t5" vertices="($t4.vertices[1].y, $t4.vertices[1].x) ($t4.vertices[2].y, $t4.vertices[2].x) $flip6"/>
+      <point name="A" hide>($B.y, $B.x)</point>
+      <point name="B" hide>(3,5)</point>
+      <point name="C" hide>(-5,2)</point>
+      <triangle name="t3" vertices="$A $B $C"/>
+    </graph>
+expect:
+    renders:
+        p2: { vertices: [[-9, 6], [7, -3], [4, 0], [5, 8]] }
+        t2: { vertices: [[2, 1], [0, 1], [0, 0]] }
+        t3: { vertices: [[5, 3], [3, 5], [-5, 2]] }
+        t5: { vertices: [[2, 1], [4, 3], [6, -5]] }
+steps:
+    - do: drag
+      name: p1
+      to: [[-8, 7], [-2, 8], [5, 1], [9, 6]]
+      expect:
+          renders:
+              p2: { vertices: [[-8, 7], [8, -2], [5, 1], [6, 9]] }
+    - do: drag
+      name: p2
+      to: [[-6, 6], [10, -3], [7, 0], [8, 8]]
+      expect:
+          renders:
+              p1: { vertices: [[-6, 6], [-3, 10], [7, 0], [8, 8]] }
+              p2: { vertices: [[-6, 6], [10, -3], [7, 0], [8, 8]] }
+    - do: drag
+      name: t1
+      to: [[2, 3], [2, 1], [1, 1]]
+      expect:
+          renders:
+              t2: { vertices: [[3, 2], [1, 2], [1, 1]] }
+    - do: drag
+      name: t2
+      to: [[2, 4], [0, 4], [0, 3]]
+      expect:
+          renders:
+              t1: { vertices: [[4, 2], [4, 0], [3, 0]] }
+              t2: { vertices: [[2, 4], [0, 4], [0, 3]] }
+    - do: drag
+      name: t3
+      part: 1
+      to: [-1, 4]
+      expect:
+          renders:
+              t3: { vertices: [[-1, 4], [4, -1], [-5, 2]] }
+          references:
+              - { ref: $B, value: "(4,-1)" }
+    - do: drag
+      name: t3
+      part: 2
+      to: [7, -8]
+      expect:
+          renders:
+              t3: { vertices: [[-8, 7], [7, -8], [-5, 2]] }
+    - do: drag
+      name: t3
+      part: 3
+      to: [0, 6]
+      expect:
+          renders:
+              t3: { vertices: [[-8, 7], [7, -8], [0, 6]] }
+          references:
+              - { ref: $C, value: "(0,6)" }
+    - do: drag
+      name: t4
+      to: [[8, -1], [10, 1], [2, 3]]
+      expect:
+          renders:
+              t5: { vertices: [[-1, 8], [1, 10], [3, 2]] }
+    - do: drag
+      name: t5
+      to: [[2, -5], [4, -3], [6, -11]]
+      expect:
+          renders:
+              t4: { vertices: [[-5, 2], [-3, 4], [-11, 6]] }
+              t5: { vertices: [[2, -5], [4, -3], [6, -11]] }
+    - do: drag
+      name: t4
+      part: 3
+      to: [0, 7]
+      expect:
+          renders:
+              t5: { vertices: [[2, -5], [4, -3], [7, 0]] }
 ```
 
 ```yaml case
@@ -2681,6 +2872,13 @@ steps:
           renders:
               original: { head: [-6, -3] }
               multiplied: { head: [6, 3] }
+    - do: drag
+      name: original
+      to: [-5, 1]
+      expect:
+          renders:
+              original: { head: [-5, 1] }
+              multiplied: { head: [5, -1] }
 expectedFailures:
     cells:
         ref: "#3431"
@@ -2688,6 +2886,7 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): renders multiplied: head is'
             - 'after step 3 (drag): renders original: head is'
+            - 'after step 4 (drag): renders multiplied: head is'
 ```
 
 ```yaml case
@@ -2745,6 +2944,238 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): c shows"
             - "after step 2 (drag): p shows"
+```
+
+```yaml case
+name: an entry through a product keeps the kind of number typed, in a math input
+doenetML: <mathInput name="a" prefill="1"/><math name="m" simplify>2$a</math><mathInput name="i" bindValueTo="$m"/><p name="p">$a|$i</p>
+expect: { showsOf: [{ name: p, shows: "1|2" }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
+    - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
+    - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4353"
+        reason: "an entry changes nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+name: an entry through a product keeps the kind of number typed, in a math
+doenetML: <math name="a">1</math><math name="m" simplify>2$a</math><mathInput name="i" bindValueTo="$m"/><p name="p">$a|$i</p>
+expect: { showsOf: [{ name: p, shows: "1|2" }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
+    - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
+    - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4371"
+        reason: "a decimal is written, and a typed fraction changes nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: an entry through a product writes a number's numeric value
+doenetML: <number name="a">1</number><math name="m" simplify>2$a</math><mathInput name="i" bindValueTo="$m"/><p name="p">$a|$i</p>
+expect: { showsOf: [{ name: p, shows: "1|2" }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "2.5|5" }] } }
+    - { do: typeMath, name: i, value: 1/4, expect: { showsOf: [{ name: p, shows: "0.125|0.25" }] } }
+    - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4371"
+        reason: "a typed fraction changes nothing"
+        fails:
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: a point's coordinate written as a product, typed, keeps the kind of number typed, and dragged, writes a decimal
+doenetML: <mathInput name="f" prefill="1"/><graph><point name="P" x="2$f" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/><p name="p">$f</p>
+expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } } }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}" }], renders: { P: { coords: [5, 1] } } } }
+    - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}" }] } }
+    - { do: typeMath, name: i, value: "3.5", expect: { showsOf: [{ name: p, shows: "1.75" }], renders: { P: { coords: [3.5, 1] } } } }
+    - { do: drag, name: P, to: [5, 1], expect: { showsOf: [{ name: p, shows: "2.5" }], renders: { P: { coords: [5, 1] } } } }
+expectedFailures:
+    js:
+        ref: "#4351"
+        reason: "a drag writes a fraction"
+        fails:
+            - "after step 4 (drag): p shows"
+    cells:
+        ref: "#4371"
+        reason: "a decimal is written, and a typed fraction changes nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: a drag back through a product writes a decimal in a math, and an entry keeps the kind of number typed
+doenetML: <math name="a">1</math><graph><point name="P" x="2$a" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/><p name="p">$a</p>
+expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } } }
+steps:
+    - { do: drag, name: P, to: [7, 1], expect: { showsOf: [{ name: p, shows: "3.5" }], renders: { P: { coords: [7, 1] } } } }
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}" }], renders: { P: { coords: [5, 1] } } } }
+expectedFailures:
+    js:
+        ref: "#4351"
+        reason: "a drag writes a fraction"
+        fails:
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#4371"
+        reason: "a decimal is written"
+        fails:
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: an entry back through a math's formula lands on the math input it reads
+doenetML: <mathInput name="mi" prefill="5"/><math name="m">$mi+1</math><mathInput name="b" bindValueTo="$m"/>
+expect: { shows: "[5] 5+1 [5+1]" }
+steps:
+    - { do: typeMath, name: b, value: "10", expect: { shows: "[9] 9+1 [9+1]" } }
+expectedFailures:
+    cells:
+        ref: "#4353"
+        reason: "the entry changes nothing"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: a sum passes an entry to its one changeable value, past a fixed number, a fixed input or a number reading only a fixed one, and a product with none takes no entry
+principle: [INHERITANCE-1.1, INTERACTION-1.1]
+doenetML: |
+    <setup><mathInput name="a0" prefill="2"/><number name="a" fixed>$a0</number><mathInput name="r" fixed prefill="1"/><number name="h">$a</number></setup>
+    <number name="b">3</number> <number name="s">$a+$b</number> <mathInput name="mi">$s</mathInput>
+    <number name="w">2</number> <number name="t">$r+$w</number> <mathInput name="mj">$t</mathInput>
+    <number name="v">3</number> <number name="u">$h+$v</number> <mathInput name="mk">$u</mathInput>
+    <number name="p">2$a</number> <mathInput name="ml">$p</mathInput> <p>$a0 $a</p>
+expect:
+    shows: "3 5 [5] 2 3 [3] 3 5 [5] 4 [4] 2 2"
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="ml">$p</mathInput>' }]
+steps:
+    - { do: typeMath, name: mi, value: "10", expect: { shows: "8 10 [10] 2 3 [3] 3 5 [5] 4 [4] 2 2", diagnostics: *d } }
+    - { do: typeMath, name: mj, value: "10", expect: { shows: "8 10 [10] 9 10 [10] 3 5 [5] 4 [4] 2 2", diagnostics: *d } }
+    - { do: typeMath, name: mk, value: "10", expect: { shows: "8 10 [10] 9 10 [10] 8 10 [10] 4 [4] 2 2", diagnostics: *d } }
+    - { do: typeMath, name: ml, value: "10", expect: { shows: "8 10 [10] 9 10 [10] 8 10 [10] 4 [4] 2 2", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+```
+
+```yaml case
+name: a sum of maths passes an entry to its one changeable value, past a fixed math, a fixed input or a math reading only a fixed one, and a product with none takes no entry
+principle: [INHERITANCE-1.1, INTERACTION-1.1]
+doenetML: |
+    <mathInput name="a0" prefill="2"/> <math name="a" fixed>$a0</math>
+    <p name="p1"><mathInput name="r" fixed prefill="1"/> <math name="w">2</math> <math name="t">$r+$w</math> <mathInput name="it" bindValueTo="$t"/></p>
+    <p name="p2"><math name="h">$a</math> <math name="v">2</math> <math name="u">$h+$v</math> <mathInput name="iu" bindValueTo="$u"/></p>
+    <p><math name="pr">y$a</math> <mathInput name="ip" bindValueTo="$pr"/></p>
+    <p name="p4"><mathInput name="b" prefill="3"/> <math name="s">$a+$b</math> <mathInput name="is" bindValueTo="$s"/></p><p name="o">$a0 $a</p>
+expect:
+    showsOf: [{ name: p1, shows: "[1] 2 1+2 [1+2]" }, { name: p2, shows: "2 2 2+2 [2+2]" }, { name: pr, shows: "y 2" }, { name: p4, shows: "[3] 2+3 [2+3]" }, { name: o, shows: "2 2" }]
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="ip" bindValueTo="$pr"/>' }]
+steps:
+    - { do: typeMath, name: it, value: "10", expect: { showsOf: [{ name: p1, shows: "[1] 9 1+9 [1+9]" }], diagnostics: *d } }
+    - { do: typeMath, name: iu, value: "10", expect: { showsOf: [{ name: p2, shows: "2 8 2+8 [2+8]" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+    - { do: typeMath, name: ip, value: "10", expect: { showsOf: [{ name: pr, shows: "y 2" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+    - { do: typeMath, name: is, value: "10", expect: { showsOf: [{ name: p4, shows: "[8] 2+8 [2+8]" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+    cells:
+        ref: "#4353, #3178"
+        reason: "an entry back through a math that reads a math input, itself or through another math, changes nothing, and there is no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 1 (typeMath): p1 shows"
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 2 (typeMath): p2 shows"
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 4 (typeMath): p4 shows"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+```
+
+```yaml case
+name: a drag back through a product with a sequence's entry, or with an entry of a fixed list, changes the other factor
+principle: INHERITANCE-2.3
+doenetML: |
+    <sequence name="s" from="2" to="3"/> <list name="l" type="number" fixed>2 3</list> <math name="r">1</math> <math name="q">1</math>
+    <graph><point name="P">($r$s[1]^2, 1)</point><point name="Q">($q$l[1], 1)</point></graph>
+expect: { shows: "2, 3 2, 3 1 1 [graph]" }
+steps:
+    - { do: drag, name: P, to: [8, 1], expect: { shows: "2, 3 2, 3 2 1 [graph]", renders: { P: { coords: [8, 1] } } } }
+    - { do: drag, name: Q, to: [8, 1], expect: { shows: "2, 3 2, 3 2 4 [graph]", renders: { Q: { coords: [8, 1] } } } }
+```
+
+```yaml case
+name: a midpoint drags through a location-fixed point's coordinates, a location-fixed circle's center or a location-fixed line's point as through constants
+principle: INHERITANCE-1.2
+doenetML: |
+    <graph>
+      <point name="P" fixLocation>(3,4)</point><circle name="c" center="(3,4)" fixLocation/><line name="l" through="(3,4) (0,0)" fixLocation/>
+      <point name="Q1">(5,6)</point><point name="M1">($P.coords+$Q1.coords)/2</point>
+      <point name="Q2">(5,6)</point><point name="M2">(($P.x+$Q2.x)/2, ($P.y+$Q2.y)/2)</point>
+      <point name="Q3">(5,6)</point><point name="M3">($c.center+$Q3)/2</point>
+      <point name="Q4">(5,6)</point><point name="M4">($l.points[1]+$Q4)/2</point>
+    </graph>
+expect: { renders: { M1: { coords: [4, 5] }, M2: { coords: [4, 5] }, M3: { coords: [4, 5] }, M4: { coords: [4, 5] } } }
+steps:
+    - { do: drag, name: M1, to: [5, 6], expect: { renders: { M1: { coords: [5, 6] }, Q1: { coords: [7, 8] } } } }
+    - { do: drag, name: M2, to: [5, 6], expect: { renders: { M2: { coords: [5, 6] }, Q2: { coords: [7, 8] }, P: { coords: [3, 4] } } } }
+    - { do: drag, name: M3, to: [5, 6], expect: { renders: { M3: { coords: [5, 6] }, Q3: { coords: [7, 8] }, c: { center: [3, 4] } } } }
+    - { do: drag, name: M4, to: [5, 6], expect: { renders: { M4: { coords: [5, 6] }, Q4: { coords: [7, 8] }, l: { points: [[3, 4], [0, 0]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4449"
+        reason: "a circle's center or a line's point read in a point's expression is refused, and the point is an error"
+        fails:
+            - "after the load: renders M3: it is"
+            - "after the load: renders M4: it is"
+            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M3\"'
+            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M4\"'
+            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
+            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
+            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
+            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
+            - "after step 3 (drag): Error"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
@@ -3328,6 +3759,40 @@ steps:
       expect:
           renders:
               pg: { vertices: [[1, 2], [5, 5], [-5, 6]] }
+```
+
+```yaml case
+name: a polygon with two vertices from fixed points isn't moved whole through its extend, where a third of the drop isn't exact
+doenetML: |
+    <graph name="g1">
+      <point name="A" fixed>(1,2)</point>
+      <point name="B">(-1,-1)</point>
+      <point name="C" fixed>(5,2)</point>
+      <polygon name="pg" vertices="$A 3$B $C"/>
+    </graph>
+    <graph name="g2"><polygon name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g2.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+        g3.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+steps:
+    - do: drag
+      name: g2.pg
+      to: [[4.3882352941176475, 2.2196073644301473], [0.38823529411764707, -2.7803926355698527], [8.388235294117647, 2.2196073644301473]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+              g2.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+              g3.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+    - do: drag
+      name: g2.pg
+      part: 2
+      to: [3, 6]
+      expect:
+          renders:
+              g1.B: { coords: [1, 2] }
+              g1.pg: { vertices: [[1, 2], [3, 6], [5, 2]] }
 ```
 
 ```yaml case

@@ -398,7 +398,9 @@ fn a_fixed_extend_of_an_input_leaves_the_input_free() {
         let p = doc.resolve_path("p").unwrap();
         assert_eq!(doc.rendered_text(p), "5 5", "{src}");
         assert!(
-            doc.diagnostics().iter().all(|d| d.code != "cells-request-lands-nowhere"),
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-request-lands-nowhere"),
             "{src}"
         );
     }

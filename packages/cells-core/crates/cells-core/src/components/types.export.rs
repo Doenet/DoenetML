@@ -262,13 +262,15 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
         Some(AttrKind::Scalars) => json!({ "name": name, "type": "numberList" }),
         Some(AttrKind::Entries) => json!({ "name": name, "type": "textList" }),
         Some(AttrKind::Text) => json!({ "name": name, "type": "text" }),
-        Some(AttrKind::Choice(values)) => json!({
+        Some(AttrKind::Choice(values) | AttrKind::ChoiceOrRef(values)) => json!({
             "name": name,
             "type": "text",
             "defaultValue": values.first(),
             "values": values,
         }),
-        Some(AttrKind::Length) => json!({ "name": name, "type": "componentSize" }),
+        Some(AttrKind::Length | AttrKind::LengthOrRef) => {
+            json!({ "name": name, "type": "componentSize" })
+        }
         Some(AttrKind::Ref | AttrKind::Component | AttrKind::Link | AttrKind::After(_)) => {
             json!({ "name": name, "type": "reference" })
         }
@@ -434,10 +436,18 @@ pub fn schema() -> Value {
         let properties: Vec<Value> = if t.plays(crate::components::Role::Case) {
             Vec::new()
         } else {
-            prop_names(t)
+            let mut props: Vec<Value> = prop_names(t)
                 .into_iter()
                 .map(|n| schema_prop(t, n))
-                .collect()
+                .collect();
+            // A spreadsheet's grid read whole by the names its places go
+            // by (ADR 0134), rows then columns, or columns then rows.
+            if crate::components::containers::spreadsheet::placement::Sheet::of(t).is_some() {
+                props.extend(["cells", "rows", "columns"].map(|name| {
+                    json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
+                }));
+            }
+            props
         };
         for &tag in def.tags {
             if elements.iter().any(|e| e["name"] == tag) {

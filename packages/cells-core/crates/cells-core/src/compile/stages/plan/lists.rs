@@ -122,6 +122,7 @@ impl<'a> Planning<'a> {
                 | Step::Item(..)
                 | Step::Iface(..)
                 | Step::Named(_)
+                | Step::InOption(_)
                 | Step::Nothing => {
                     return Splice::Value;
                 }

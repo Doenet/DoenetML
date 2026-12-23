@@ -56,7 +56,8 @@ symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false
 (VALUES-1.4). So are two booleans with nothing between them, written in place
 (`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`): they are read as a
 product, and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with a warning
-at each of them (VALUES-1.4).
+at each of them (VALUES-1.4). Such a pair compared with a value (`$a$b = true`) is no value, so the
+comparison is `false` (VALUES-1.3), with the same warnings.
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -143,6 +144,40 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>false</boolean>"'
             - 'after the load: no warning at "<boolean>true</boolean>"'
             - 'after the load: no warning at "$b"'
+```
+
+```yaml case
+name: two booleans with nothing between them compared with a value make the comparison false, with the same warnings
+doenetML: |
+    <boolean name="a">true</boolean><boolean name="b">false</boolean><boolean name="f">false</boolean>
+    <p><boolean>$a$b = true</boolean>|<boolean>$a$b = false</boolean>|<boolean>$f$f = false</boolean>|<boolean>$a$a = true</boolean></p>
+expect:
+    shows: "true false false false|false|false|false"
+    diagnostics:
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $f }
+        - { level: warning, marks: $f }
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $a }
+expectedFailures:
+    js:
+        ref: "#4393, #2854"
+        reason: "true, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$a"'
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+    cells:
+        ref: "#4368"
+        reason: "a warning only at the first boolean of each pair"
+        fails:
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+            - 'after the load: no warning at "$a"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
@@ -406,12 +441,6 @@ expectedFailures:
         reason: "a text is split at its commas: true|true|true|true|false|false"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -419,13 +448,6 @@ name: plain text beside a list of texts is one text, never split
 doenetML: |
     <p><boolean><list type="text">hello</list> = hello</boolean>|<boolean>hello = <list type="text">hello</list></boolean>|<boolean><list type="text">hello there</list> = hello there</boolean>|<boolean>hello there = <list type="text">hello there</list></boolean>|<boolean><list type="text">hello there</list> = hello, there</boolean>|<boolean><text>hello there</text> = hello there</boolean></p>
 expect: { shows: "true|true|false|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -448,13 +470,6 @@ name: with subset and superset a text is one entry
 doenetML: |
     <p><boolean><text>hello</text> subset <list type="text">there hello bye</list></boolean>|<boolean><text>hello there</text> subset <list type="text">there hello bye</list></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello there</text></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello</text></boolean></p>
 expect: { shows: "true|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -885,6 +900,35 @@ expect: { shows: "true|false|true|true|false|true false|true|true" }
 ```
 
 ```yaml case
+principle: [VALUES-2.3, VALUES-1.2]
+name: a blank entry from an index past the end counts, so a list holding one doesn't equal the list without it
+doenetML: |
+    <p><list name="n" type="number">3</list> <list name="m" type="math">x</list> <list name="t" type="text">dog</list> <number name="five">5</number></p>
+    <p><boolean><list type="number">$n[$five] 3</list> = <list type="number">3</list></boolean>|<boolean><list type="math">$m[$five] x</list> = <list type="math">x</list></boolean>|<boolean><list type="text">$t[$five] dog</list> = <list type="text">dog</list></boolean></p>
+expect:
+    shows: "3 x dog 5 false|false|false"
+    diagnostics:
+        - { level: info, marks: "$n[$five]" }
+        - { level: info, marks: "$m[$five]" }
+        - { level: info, marks: "$t[$five]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after the load: no info at "$n[$five]"'
+            - 'after the load: no info at "$m[$five]"'
+            - 'after the load: no info at "$t[$five]"'
+    cells:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info; the comparisons are right"
+        fails:
+            - 'after the load: no info at "$n[$five]"'
+            - 'after the load: no info at "$m[$five]"'
+            - 'after the load: no info at "$t[$five]"'
+```
+
+```yaml case
 name: two empty lists are equal, a list of one equals its entry, and a list is a set in a membership
 doenetML: |
     <p><boolean><list></list> = <list></list></boolean>|<boolean><list type="text"></list> = <list type="text"></list></boolean>|<boolean><list>1</list> = 1</boolean>|<boolean>1 = <list>1</list></boolean>|<boolean><list>1</list> = <math>1</math></boolean>|<boolean><list>1</list> = <number>1</number></boolean>|<boolean><list>1</list> = 2</boolean>|<boolean><list>1 2</list> = 1</boolean>|<boolean><list></list> = <list>1</list></boolean></p>
@@ -897,12 +941,6 @@ expectedFailures:
         reason: "two empty lists aren't equal, and membership in a list of texts matches part of an entry"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case

@@ -6,7 +6,8 @@ JavaScript core and the cells core.
 
 What it shares with the other list operators is the principles': its items are found as a
 `<list>`'s are, and a wrapper of several is one item it can't use, an error at load at the tag
-(LISTS-2.5); a number computed from a blank is a blank (VALUES-2.3).
+(LISTS-2.5); an item of another value type, such as a `<text>`, converts as in a `<list>` with
+`type` written, with no error (LISTS-2.5, LISTS-2.8); a number computed from a blank is a blank (VALUES-2.3).
 
 ## The value
 
@@ -27,12 +28,6 @@ expect: { shows: "2 2.5 5" }
 name: an item with no numerical value makes it NaN
 doenetML: <p><median>x 1</median> <median>1 2 x</median></p>
 expect: { shows: "NaN NaN" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "NaN is shown \\mathrm{NaN}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

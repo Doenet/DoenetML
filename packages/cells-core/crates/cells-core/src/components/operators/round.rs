@@ -15,7 +15,7 @@ component! {
     /// 0043). A request on a number writes the asked value rounded to the
     /// children (the current core writes it unrounded).
     tags: ["round"],
-    flags: [copyable, shows_full],
+    flags: [copyable, shows_rounded_digits],
     value: Math(expr),
     props {
         operand: by_planner,
@@ -32,14 +32,14 @@ component! {
         createIntervals: echo("false"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
-        displayBlanks: echo("true"),
-        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
-        // How its value shows (ADR 0058), as the current core's (#2866).
+        // How its value shows (ADR 0058), as a `<math>`'s.
         displayDigits: display,
         displayDecimals: display,
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        displayBlanks: echo("true"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
     attributes {

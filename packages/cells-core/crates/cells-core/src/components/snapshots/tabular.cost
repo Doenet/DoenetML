@@ -8,3 +8,4 @@ numColumns follows a row a conditional content adds: cells 23 · essential 2 · 
 numColumns counts the rows and cells a repeat makes: cells 29 · essential 0 · constant 28 · instrs 1 · components 29
 a setting it does not take is an error at it, read as not written: cells 13 · essential 0 · constant 13 · instrs 0 · components 7
 a colNum below 1 is an error at it, the column landing one past the one before it: cells 15 · essential 0 · constant 15 · instrs 0 · components 14
+a tabular's height and width read back as written: cells 12 · essential 0 · constant 12 · instrs 0 · components 8

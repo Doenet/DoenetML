@@ -205,6 +205,9 @@ pub(in crate::build) struct Builder<'c> {
     /// Point lists awaiting their synthesized children.
     pub(in crate::build) pointlists: Vec<CompIdx>,
     pub(in crate::build) collected: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Bare copies of a collect, given copies of what it gathers once it
+    /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
+    pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
@@ -218,6 +221,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The slots of the operators derived props are, made where a
     /// reference is resolved, by what they hold (ADR 0127).
     pub(in crate::build) derived: HashMap<SlotId, ValueType>,
+    /// The words the `StyleText` operators made where a reference to a
+    /// style's text prop is resolved pick among (ADR 0126), by `list`.
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -321,6 +327,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) consts: HashMap<u64, SlotId>,
     /// The slots a `fixed` holds, each with a flag slot.
     pub(in crate::build) holds: Vec<(SlotId, SlotId)>,
+    /// The words `StyleText` operators pick among (ADR 0126).
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// Essential math slots seeded from another slot's value when first
     /// built: (slot, source slot).
     pub(in crate::build) seeds: Vec<(SlotId, SlotId)>,
@@ -412,6 +420,7 @@ impl<'c> Builder<'c> {
             slot_scope,
             counted_slots,
             author_ops,
+            style_texts,
             ..
         } = self;
         Expanded {
@@ -437,6 +446,7 @@ impl<'c> Builder<'c> {
             missing,
             consts,
             holds,
+            style_texts,
             seeds,
             seed_entries,
             copied_seeds,
@@ -704,12 +714,14 @@ impl<'c> Builder<'c> {
             collects: Vec::new(),
             pointlists: Vec::new(),
             collected: HashMap::default(),
+            collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
             stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
             missing: None,
             derived: HashMap::default(),
+            style_texts: Vec::new(),
             consts: HashMap::default(),
             holds: Vec::new(),
             seeds: Vec::new(),
@@ -1453,6 +1465,9 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
+            self.copy_gathered(copy, collect, scope);
+        }
         let pointlists = std::mem::take(&mut self.pointlists);
         for comp in pointlists {
             if let Err(e) = self.expand_pointlist(comp) {
@@ -1841,6 +1856,13 @@ impl<'c> Builder<'c> {
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
                 let read_as_value = !through_iteration && reads_as.is_some();
+                // A bare `$c` of a collect shows copies of what it gathers,
+                // made once the collect is expanded (CORE-REQUESTS row 97).
+                if component_type.gathers() && !component_type.copyable() && !read_as_value {
+                    self.copy_into(idx, referent);
+                    self.collect_copies.push((idx, referent, scope));
+                    return Ok(());
+                }
                 if !component_type.copyable() && !read_as_value {
                     return Err(Error::UncopyableType(component_type.tag().into()));
                 }

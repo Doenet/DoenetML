@@ -270,8 +270,7 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
 - Which tags a short description names, and what it reads as: the `<shortDescription>` spec
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
-- An accessibility diagnostic about something else, as a division's heading color that is too
-  faint to read, isn't covered here.
+- A title color with too little contrast: the `<section>` spec (`section.title-contrast`).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
@@ -282,7 +281,8 @@ is shown would tell the author after a reader had met it.
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
-has no `<matching>` or `<cardSort>`).
+has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
+after its input), #3982 (the cells core refuses `for`).
 
 **Cases.**
 
@@ -730,6 +730,26 @@ expect:
 
 ---
 
+```yaml case
+name: a label for an input written after it is its label, as one written before it is
+doenetML: <textInput name="a"/><label for="$a">Your name</label><label for="$b">Your age</label><mathInput name="b"/>
+expect: { accessibility: [] }
+expectedFailures:
+    js:
+        ref: "#4381"
+        reason: "a label written after its input doesn't count"
+        fails:
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+    cells:
+        ref: "#3982"
+        reason: "for is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Your name</label>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$b\">Your age</label>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput": For accessibility, `<mathInput>` must have a short description or a label.'
+```
+
 ## Levels
 
 ### DIAGNOSTICS-2.1: a diagnostic's level says what the author should do
@@ -751,15 +771,20 @@ A tag placed where no parent uses it is a warning, whether it is written there o
 decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a `<spreadsheet>` and a
 `<matrix>` aside) are warnings too. So are a `<table>`, a `<tabular>` and a
 `<spreadsheet>` in a `<p>`: a paragraph holds what is drawn within its lines, and a table is a block
-of its own (#3250). A `<slider>` is one too (`slider.placement`).
+of its own (#3250). A `<slider>` is one too (`slider.placement`). So is anything in a
+`<sideBySide>` but a block component, each of which is a panel: an `<answer>`, an input, a
+`<math>`, a displayed equation, loose text; the warning says to put it in a `<stack>`, which is one
+panel and holds anything (`sideBySide.panels`, #3250).
 
 Whether such a tag is still drawn depends on the tag: one that means something on its own is drawn
 where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>`, a
-`<tabular>`, a `<spreadsheet>` or a `<slider>` in a `<p>`, a `<label>` that labels nothing), and one that exists
-only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a
-`<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>` anywhere but directly in a cascade or
-directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
-open. A value tag leaving out a child it can't use is not covered here.
+`<tabular>`, a `<spreadsheet>` or a `<slider>` in a `<p>`, an `<answer>`, an input, a `<math>`, a
+displayed equation or loose text in a `<sideBySide>` (each in a panel of its own), a `<label>` that
+labels nothing), and one that exists only to serve its parent isn't drawn (a `<description>`, a
+`<shortDescription>`, an `<xLabel>`, a `<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>`
+anywhere but directly in a cascade or directly in a division step of one). Whether a `<row>` or a
+`<cell>` outside a table is drawn is open. A value tag leaving out a child it can't use is not
+covered here.
 
 Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can be written in
 LaTeX is drawn. A block tag there, such as a `<p>` or a `<section>`, isn't drawn, and there is a
@@ -776,6 +801,7 @@ warning at the tag that holds it (`m.block-tags`, decided on #3250).
 | `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
 | `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
 | `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>` | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet |
+| `<sideBySide><p>a</p><answer>x</answer></sideBySide>` | shows `a [answer]`, in two panels; warning `w0107` at the `<sideBySide>` that says to put the answer in a `<stack>`: a side by side holds blocks, and an answer means something on its own, so it is drawn in a panel of its own (`sideBySide.panels`) |
 | `<p>a <m>x <p>y</p></m> b</p>` | shows `a x b`; warning `w0107` at the `<m>`: a paragraph can't be typeset inside LaTeX (`m.block-tags`) |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
@@ -802,8 +828,10 @@ warning at the tag that holds it (`m.block-tags`, decided on #3250).
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
 no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
 outside a `<row>`, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a
-shape in a `<p>`), #4263 (the cells core: nor for a `<slider>` there), #4261 (a `<slider>` whose `from`
-is above its `to` is no error).
+shape in a `<p>`), #4263 (the cells core: nor for a `<slider>` there), #4359 (the cells core: nor
+for what a `<sideBySide>` doesn't take directly), #4384 (the JavaScript core: that warning doesn't
+say to use a `<stack>`, and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>`
+whose `from` is above its `to` is no error).
 
 **Cases.**
 
@@ -2296,6 +2324,52 @@ expectedFailures:
             - 'after step 1 (click): no error at "$P.xs[3]"'
 ```
 
+```yaml case
+name: an index written as a letter names nothing in a list or a property, an error at each reference
+doenetML: <graph><point name="P">(3,4)</point></graph><list name="l">1 2</list><p>$P.xs[x]</p><p>$l[x]</p><p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics:
+        - { level: error, marks: "$P.xs[x]" }
+        - { level: error, marks: "$l[x]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an info at a letter as an index after a property, not an error"
+        fails:
+            - 'after the load: no error at "$P.xs[x]"'
+            - 'after the load: unexpected info doenet-i0018 at "$P.xs[x]"'
+```
+
+```yaml case
+name: a binding to a written index past an end the DoenetML fixes is an error at the reference, and an entry in the input leaves the list as it was
+principle: INTERACTION-1.1
+doenetML: <p name="p"><list name="l" type="number">1 2 3</list></p> <mathInput name="mp" bindValueTo="$l[5]"/><mathInput name="mi" bindValueTo="$l[2]"/>
+expect:
+    showsOf: [{ name: p, shows: "1, 2, 3" }]
+    diagnostics: &d [{ level: error, marks: "$l[5]" }]
+steps:
+    - { do: typeMath, name: mp, value: "7", expect: { showsOf: [{ name: p, shows: "1, 2, 3" }], diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "1, 7, 3" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a written index past a fixed end is silent"
+        fails:
+            - 'after the load: no error at "$l[5]"'
+            - 'after step 1 (typeMath): no error at "$l[5]"'
+            - 'after step 2 (typeMath): no error at "$l[5]"'
+    cells:
+        ref: "#3075, #3462"
+        reason: "a written index past a fixed end is silent, and the changed entry is lost on a reload"
+        fails:
+            - 'after the load: no error at "$l[5]"'
+            - 'after step 1 (typeMath): no error at "$l[5]"'
+            - 'after step 2 (typeMath): no error at "$l[5]"'
+            - "after a save and reload: it saves"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -2307,7 +2381,9 @@ expectedFailures:
   where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
   tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
 - **An attribute that takes one value, written empty**, is read as not written, with a warning at
-  it (#3250).
+  it (#3250). One that reads a number is written empty when it holds only spaces, as spaces around a
+  number don't count (ATTRIBUTES-1.1); so is a boolean one, such as `isResponse=" "` (decided on
+  #3250).
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -2326,6 +2402,7 @@ expectedFailures:
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
 | `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
 | `<graph><line slope=""/></graph>` | the line written with no slope, the x-axis; warning at `slope=""` |
+| `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "` |
 
 **Exceptions.** A value that comes from a reference that can change is judged as the document
 runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
@@ -2348,7 +2425,8 @@ not written), #2825 (no error box after a tag with an attribute in error), #4037
 or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s
 `step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
-written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning).
+written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
+#4483 (`isResponse=" "` is read as false, with no warning).
 
 **Cases.**
 
@@ -2739,6 +2817,32 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: ATTRIBUTES-1.1
+name: an attribute holding only a space is written empty, read as not written, with a warning
+doenetML: |
+    <mathInput name="mi" prefill="x"/> <textInput name="ti" prefill="t"/>
+    <answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+    <answer name="b"><award><when><math extend="$mi" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+    <p>$a.numResponses $b.numResponses</p>
+expect:
+    shows: "[x] [t] [answer] [answer] 1 2"
+    diagnostics:
+        - { level: warning, marks: 'isResponse=" "' }
+expectedFailures:
+    js:
+        ref: "#4483"
+        reason: 'isResponse=" " is read as false, with no warning'
+        fails:
+            - 'after the load: no warning at "isResponse=\" \""'
+    cells:
+        ref: "#4588"
+        reason: 'isResponse=" " is read as true, with no warning'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "isResponse=\" \""'
+```
+
+```yaml case
 principle: INHERITANCE-1.5
 name: a styleNumber that isn't a number is an error, read as not written
 doenetML: |
@@ -2772,6 +2876,64 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "styleNumber=\"two\""'
+```
+
+```yaml case
+name: renameTo on a section or a problem is an error at the attribute
+doenetML: <section renameTo="L"><p>a</p></section><problem renameTo="L"><p>b</p></problem>
+expect:
+    diagnostics:
+        - { level: error, marks: renameTo="L" }
+        - { level: error, marks: renameTo="L" }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the error is at the whole tag"
+        fails:
+            - 'after the load: no error at "renameTo=\"L\""'
+            - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
+            - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
+```
+
+```yaml case
+name: a select's type that names no type is an error at it, also when its options are written
+doenetML: |
+    <p name="p"><select type="banana"><option><math>x+x</math></option></select></p>
+expect: { showsOf: [{ name: p, shows: "x + x ⟦⟧" }], diagnostics: [{ level: error, marks: type="banana" }] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the type is ignored with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"banana\""'
+    cells:
+        ref: "#3072"
+        reason: "the type is ignored with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"banana\""'
+```
+
+```yaml case
+name: a type a repeatForSequence doesn't take is an error at the attribute, and its values are numbers, as with no type
+principle: [TYPES-2.5, ATTRIBUTES-1.1]
+doenetML: <p name="p"><repeatForSequence from="1" to="2" type="text" valueName="v"><math>$v+x</math></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "1+x, 2+x" }]
+    diagnostics: [{ level: error, marks: type="text" }]
+expectedFailures:
+    js:
+        ref: "#3798"
+        reason: "a warning at the whole tag, not an error at the attribute"
+        fails:
+            - 'after the load: no error at "type=\"text\""'
+            - 'after the load: unexpected warning doenet-i0048 at "<repeatForSequence from=\"1\" to=\"2\" type=\"text\" valueName=\"v\">'
+    cells:
+        ref: "#3798"
+        reason: "nothing is reported"
+        fails:
+            - 'after the load: no error at "type=\"text\""'
 ```
 
 ---

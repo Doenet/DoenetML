@@ -36,9 +36,7 @@ impl Document {
     pub fn display_settings(&self, c: CompIdx) -> (Display, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut d = Display::default();
-        // A type that shows what it computes (a `<round>`): 14 digits
-        // unless written, as the current core's (`displayDigitsDefault: 14`).
-        if self.component_type(c).def().flags.shows_full {
+        if self.component_type(c).def().flags.shows_rounded_digits {
             d.digits = 14.0;
         }
         let chain = self.settings_chain(c);

@@ -962,14 +962,14 @@ pub(crate) mod clamp_number {
             createIntervals: echo("false"),
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
-            displayBlanks: echo("true"),
-            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
-            // How its value shows (ADR 0058), as the current core's (#2866).
+            // How its value shows (ADR 0058), as a `<math>`'s.
             displayDigits: display,
             displayDecimals: display,
             displaySmallAsZero: display,
             padZeros: display,
             avoidScientificNotation: display,
+            displayBlanks: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         children: Value,

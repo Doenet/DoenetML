@@ -116,6 +116,9 @@ pub(in crate::compile) struct Arenas {
     /// A walk's result as walked, kept when a pass changes it in place
     /// (`ref_mut`).
     walked_before: HashMap<RefId, RefPlan>,
+    /// The references being walked, outermost first: a walk that reaches
+    /// one of them again (`<list name="l">$l[1]</list>`, #4579) is a cycle.
+    pub(in crate::compile) walking: Vec<WalkKey>,
 }
 
 impl Arenas {
@@ -448,6 +451,18 @@ impl Arenas {
         message: &str,
         args: BTreeMap<&'static str, String>,
     ) -> Warned {
+        self.warn_with_args(node, code, message, crate::diagnostics::texts(args))
+    }
+
+    /// [`Self::warn_with`], with values that may be lists, which the
+    /// caller joins in its own language (CORE-REQUESTS row 94).
+    pub(in crate::compile) fn warn_with_args(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Args,
+    ) -> Warned {
         // A node planned twice (an extend's attribute, read again by its
         // planner) warns once.
         // A code of the current core's infos (`doenet-i…`) is reported as
@@ -488,7 +503,7 @@ impl Arenas {
         args: BTreeMap<&'static str, String>,
     ) -> Warned {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
-        d.args = args;
+        d.args = crate::diagnostics::texts(args);
         d.attribute = Some(attr.to_string());
         if !self.warnings.iter().any(|w| {
             w.node == d.node

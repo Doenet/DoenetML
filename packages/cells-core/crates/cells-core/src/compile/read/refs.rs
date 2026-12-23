@@ -189,6 +189,7 @@ impl<'a> SourceReader<'a> {
                 | Step::Item(..)
                 | Step::Iface(..)
                 | Step::Named(_)
+                | Step::InOption(_)
                 | Step::Nothing => return None,
             }
         }
@@ -344,6 +345,12 @@ impl<'a> SourceReader<'a> {
                     ty = first.filter(|_| types.all(|x| x == first));
                 }
                 Step::Item(_, _) => return Ok((None, last)),
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => {
+                    t = b;
+                    cur = None;
+                    ty = self.single_child_type(t);
+                }
                 Step::Iface(cid, id) => {
                     let Some((bt, be)) = self.iface_path_target(cid, &id) else {
                         return Ok((None, last));
@@ -787,7 +794,22 @@ impl<'a> SourceReader<'a> {
                 Err(e) => Err(e),
             };
         }
+        // A reference whose walk reaches itself again names itself through
+        // a list's item (#4579): a cycle, not an endless walk.
+        if ar.walking.contains(&key) {
+            return Err(Error::Cycle(format!(
+                "${}",
+                self.dast
+                    .macro_path(m)
+                    .iter()
+                    .map(|&p| self.dast.strings.get(p))
+                    .collect::<Vec<_>>()
+                    .join(".")
+            )));
+        }
+        ar.walking.push(key);
         let r = self.walk_ref(ar, t, scope, m);
+        ar.walking.pop();
         if ar.walks.is_some() {
             let walked = match &r {
                 Ok(p) => {
@@ -951,6 +973,8 @@ impl<'a> SourceReader<'a> {
             at = At::Elem(x);
             after_iface = true;
         }
+        // Whether the last interface step is through a select of one option.
+        let mut iface_single = false;
         for (i, &part) in parts.iter().enumerate() {
             // An index after an interface name: read by the index loop.
             let mut index_after_iface = false;
@@ -1167,6 +1191,11 @@ impl<'a> SourceReader<'a> {
                         ));
                     }
                     let (step, tpl, x) = self.iface_step(cid, name, display)?;
+                    // A select of one option: each pick is that option, so
+                    // a select in it is the same in every pick, and an
+                    // index after its name picks from it (#3894).
+                    iface_single =
+                        !self.choice(cid).reactive && self.choice(cid).branches.len() == 1;
                     steps.push(step);
                     cur_t = tpl;
                     at = At::Elem(x);
@@ -1178,10 +1207,11 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if let At::Elem(x) = at
-                        && matches!(
-                            self.outlined(cur_t).elems[x.index()].body,
-                            Body::Choice(_) | Body::Repeat { .. }
-                        )
+                        && match self.outlined(cur_t).elems[x.index()].body {
+                            Body::Repeat { .. } => true,
+                            Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
+                            _ => false,
+                        }
                     {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -1212,10 +1242,11 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if let At::Elem(x) = at
-                        && matches!(
-                            self.outlined(cur_t).elems[x.index()].body,
-                            Body::Choice(_) | Body::Repeat { .. }
-                        )
+                        && match self.outlined(cur_t).elems[x.index()].body {
+                            Body::Repeat { .. } => true,
+                            Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
+                            _ => false,
+                        }
                     {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -1292,6 +1323,17 @@ impl<'a> SourceReader<'a> {
                         {
                             steps.push(Step::Elem(child));
                             at = At::Elem(child);
+                            // A name the branches of a choice inside it
+                            // declare, found at the choice: read through
+                            // its interface, as `$x` is (`$e.r` in a copy
+                            // of a pick, #3894).
+                            if let Some((tpl, x)) =
+                                self.bare_iface(cur_t, child, names[i], part, &display, &mut steps)?
+                            {
+                                cur_t = tpl;
+                                at = At::Elem(x);
+                                after_iface = true;
+                            }
                         }
                         // `$P.label` of a type with no `label` prop: its
                         // `<label>` child, the last, a component of it (ADR
@@ -2010,7 +2052,9 @@ impl<'a> SourceReader<'a> {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::Gathered, ip));
                     }
-                    Body::Choice(cid) if !self.choice(cid).reactive && !after_iface => {
+                    Body::Choice(cid)
+                        if !self.choice(cid).reactive && (!after_iface || iface_single) =>
+                    {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         // Which option a pick is comes from the seed, not a
                         // cell.
@@ -2178,6 +2222,27 @@ impl<'a> SourceReader<'a> {
         Ok(Some((s, indices)))
     }
 
+    /// An index that is an expression (CORE-REQUESTS row 134): the value
+    /// of the hidden `<number>` outlining made of it in template `t`.
+    fn index_expr(&self, ar: &mut Arenas, t: TemplateId, expr: &[NodeId]) -> Option<IndexPlan> {
+        let x = *self.settled.index_exprs.get(&(t, *expr.first()?))?;
+        let ty = self.outlined(t).elems[x.index()].component_type;
+        let p = ar.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(x)],
+            prop: Some(RefProp::of(
+                ty,
+                PropSel::At(PropAt::Position(ty.scalar_prop()?)),
+            )),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(index)".into()),
+            node: NodeId::NONE,
+        });
+        Some(IndexPlan {
+            terms: vec![IndexTerm::Cell(p, false)],
+        })
+    }
+
     /// The nodes of an index, each `$$k` (an evaluation with no input) the
     /// `$k` it evaluates, as the current core reads it there
     /// (`$hex[$$hex2number]`).
@@ -2211,6 +2276,9 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
+        if let Some(plan) = self.index_expr(ar, t, expr) {
+            return Ok(plan);
+        }
         let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
@@ -2280,6 +2348,9 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display + Copy,
     ) -> Result<IndexPlan> {
+        if let Some(plan) = self.index_expr(ar, t, expr) {
+            return Ok(plan);
+        }
         let d = self.dast;
         let mut terms = Vec::new();
         let mut nothing = false;
@@ -2334,6 +2405,7 @@ impl<'a> SourceReader<'a> {
                         let el = &self.outlined(tt).elems[e.index()];
                         let is_index = el.component_type.plays(Role::Index)
                             && el.node == NodeId::NONE
+                            && el.source == NodeId::NONE
                             && !el.cloned;
                         if is_index {
                             terms.push(IndexTerm::Iter(hops));
@@ -2409,6 +2481,23 @@ impl std::fmt::Display for Written<'_> {
 /// (its type, its row, its children), so it is boxed when that is.
 pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: ElemId, p: RefId) {
     reads.push((t, e, p));
+}
+
+/// Whether index `nodes` are an expression the build reads as a number
+/// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a name,
+/// a function or an operator other than `+` and `-`. Outlining makes a
+/// hidden `<number>` of each, which the index reads as a cell.
+pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
+    let text: String = nodes
+        .iter()
+        .filter(|&&n| d.kind(n) == NodeKind::Text)
+        .flat_map(|&n| d.str(n).chars())
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    !names_nothing(&text)
+        && text
+            .chars()
+            .any(|c| c.is_alphabetic() || matches!(c, '(' | ')' | '*' | '/' | '^'))
 }
 
 /// Whether index text that is no integer is still a number (`NaN`), so the
@@ -3026,6 +3115,11 @@ impl SourceReader<'_> {
         let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
             return prop_of(r);
+        }
+        // Its responses not yet made: an extend naming one is planned
+        // again once they are (TYPES-2.2), not as the answer's own.
+        if made.is_empty() && !self.settled.answers_outlined {
+            return Err(Error::NoResponse(display.to_string()));
         }
         // A value it records (ADR 0098): the response made for it.
         if let Some(&(_, r)) = self

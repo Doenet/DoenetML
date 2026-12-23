@@ -63,4 +63,21 @@ spec! {
         doenet r#"<spreadsheet><column name="c" width="3in"/></spreadsheet><text name="t">$c.width</text>"#;
         diagnostics ["cells-unsupported"]
     }
+
+    // Its height as written, else the current core's default: 40 pixels
+    // and 23 a row.
+    case "a spreadsheet's height: as written, else from its rows" {
+        doenet r#"<spreadsheet name="a" height="200px"/><spreadsheet name="b"/><spreadsheet name="c" minNumRows="10"/>
+                  <text name="t">$a.height|$b.height|$c.height</text>"#;
+        expect { "t.value" = "200px|132px|270px" }
+    }
+
+    // A cell's fixed and its row's header written as a reference follow it
+    // (CORE-REQUESTS row 135).
+    case "a cell's fixed and a row's header follow a reference" {
+        doenet r#"<booleanInput name="bi"/><spreadsheet name="s"><row header="$bi"><cell name="c" fixed="$bi">m</cell></row></spreadsheet>"#;
+        expect { "c.fixed" = 0, "c.inHeader" = 0 }
+        request { "bi.value" = 1 }
+        expect { "c.fixed" = 1, "c.inHeader" = 1 }
+    }
 }

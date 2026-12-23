@@ -418,6 +418,11 @@ fn plan_typed(
     };
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let replace = attrs.withReplacement;
+    // One letter drawn is a text, as the current core reads it: beside a
+    // `<text>` in a branch interface, the two join (CORE-REQUESTS row 71).
+    if kind == SeqKind::Letters && n == 1 {
+        ctx.reads_as(crate::components::Role::TextValue.ty());
+    }
     let mut wiring = ElemWiring::with_entries(ctx.component_type(), n, kind.entry());
     let constant = |wiring: &mut ElemWiring, v: f64| wiring.hidden(Source::constant(v));
     let entries: Vec<Wire> = match kind {

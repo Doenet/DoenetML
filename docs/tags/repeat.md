@@ -86,12 +86,13 @@ expect: { shows: "3 1 (1,3), (2,1), (3,5)" }
 ```yaml case
 name: a list of each type gives values of its type
 doenetML: |
-    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="bl" type="boolean">true false</list></setup>
+    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="tn" type="number">1 2 3</list><list name="bl" type="boolean">true false</list></setup>
     <p><repeat valueName="v" for="$ml"><math simplify>2$v</math></repeat></p>
     <p><repeat valueName="v" for="$nl"><number>$v + 1</number></repeat></p>
+    <p><repeat valueName="v" for="$tn"><number>$v + 1</number></repeat></p>
     <p><repeat valueName="v" for="$tl"><text>Hello $v!</text></repeat></p>
     <p><repeat valueName="v" for="$bl"><boolean>not $v</boolean></repeat></p>
-expect: { shows: "2x, 2y 2, 3 Hello dog!, Hello cat! false, true" }
+expect: { shows: "2x, 2y 2, 3 2, 3, 4 Hello dog!, Hello cat! false, true" }
 ```
 
 ```yaml case
@@ -187,13 +188,6 @@ doenetML: |
     <p><sum><repeat for="$r" valueName="ev">$ev.y</repeat></sum></p>
 expect:
     shows: "[graph] 1, 2, 3 12"
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat in a <sum> is cells-no-default-prop: the sum is an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$r\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
@@ -247,10 +241,11 @@ expect: { shows: "[1: 5], [2: 5] 2" }
 
 **Statement.** Literal text in `for` is read as maths unless `type` says otherwise (TYPES-2.6): with
 `type="text"` each piece is a text, with `type="number"` a number, with `type="boolean"` a boolean.
-When `type` is written, every item of `for` is of that type (REPEATS-2.1): an item of a type that
-reads as it (an integer, a number or a math, as one type) is read as it, so a math item of a repeat
-with `type="number"` is a number (`1/4` is `0.25`); an item of another type is the error of
-REPEATS-2.1.
+When `type` is written, every item of `for` is of that type (REPEATS-2.1): an item of another value
+type converts, as on a `<list>` (LISTS-2.5, LISTS-2.8), so a math item of a repeat with
+`type="number"` is a number (`1/4` is `0.25`), a `<text>` holding `5` is the number 5, and a
+`<number>` under `type="text"` is a text. With no `type`, items of more than one type are the error
+of REPEATS-2.1.
 
 ```yaml case
 name: literal text is maths unless type says numbers or texts
@@ -297,13 +292,25 @@ expectedFailures:
 
 ```yaml case
 principle: REPEATS-2.1
-name: a number in a for typed text is an error at for
+name: a number in a for typed text is read as a text
 doenetML: <setup><number name="n">3</number></setup><p><repeat for="2 $n" type="text" valueName="v">[$v]</repeat></p><p><repeat for="$n" type="text" valueName="v">[$v]</repeat></p>
 expect:
-    shows: "⟦e0081⟧ ⟦e0081⟧"
-    diagnostics:
-        - { level: error, marks: for="2 $n", code: doenet-e0081 }
-        - { level: error, marks: for="$n", code: doenet-e0081 }
+    shows: "[2], [3] [3]"
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "e0081 at each for"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0081 at "for=\"2 $n\""'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$n\""'
+    cells:
+        ref: "#3826"
+        reason: 'for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" type=\"text\"'
 ```
 
 ```yaml case
@@ -849,13 +856,6 @@ separated by commas (LISTS-1.1).
 name: a repeat of points is shown as a list, and a repeat over it reads each
 doenetML: <repeatForSequence from="1" to="3" indexName="i" name="rp"><point>($i, 2$i)</point></repeatForSequence><p>$rp</p><p><repeat for="$rp" valueName="ev">$ev.y</repeat></p><p><sum><repeat for="$rp" valueName="ev">$ev.y</repeat></sum></p>
 expect: { shows: "(1,2), (2,4), (3,6) (1,2), (2,4), (3,6) 2, 4, 6 12" }
-expectedFailures:
-    cells:
-        ref: "#3015, #3822"
-        reason: "$rp is cells-uncopyable-type, and a repeat in a <sum> is cells-no-default-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$rp\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
@@ -876,13 +876,6 @@ expectedFailures:
 name: a repeat written inside a sum is summed
 doenetML: <setup><list name="l" type="number">0 0 10 10</list><number name="mean">5</number></setup><p><sum><repeat for="$l" valueName="v"><number>($v-$mean)^2</number></repeat></sum></p>
 expect: { shows: "100" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat as the content of a <sum> is cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat'
 ```
 
 ```yaml case
@@ -1230,8 +1223,7 @@ expectedFailures:
             - "after step 1 (drag): renders r[1].P: coords"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 1 (drag): renders r[3].P: coords"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
+            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -1309,8 +1301,7 @@ expectedFailures:
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 2 (drag): shows"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
+            - "after a save and reload: <graph>"
 ```
 
 ```yaml case

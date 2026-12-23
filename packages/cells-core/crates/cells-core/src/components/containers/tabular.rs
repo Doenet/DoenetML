@@ -48,6 +48,9 @@ pub(crate) mod tabular_tag {
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
             width: echo("100%"),
+            // Its `height` as the current core writes a size, blank when
+            // not written.
+            height: by_planner { text, derived },
         }
         presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
         planner: Plan(plan),
@@ -59,7 +62,15 @@ pub(crate) mod tabular_tag {
             let word = ctx.own_layout_setting(name).unwrap_or(values[0]);
             given_text(ctx, word)
         };
+        // Not read: not made (ADR 0127).
+        let height = if !ctx.reads_prop("height") {
+            Wire::absent()
+        } else {
+            crate::components::containers::table_layout::written_size(ctx, "height")?
+                .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
+        };
         let planned = Planned {
+            height,
             hAlign: setting(ctx, "hAlign", HALIGNS),
             vAlign: setting(ctx, "vAlign", VALIGNS),
             topBorder: setting(ctx, "topBorder", BORDERS),
@@ -105,8 +116,16 @@ pub(crate) mod row {
             rowNum: echo(""),
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+            // Whether it is a header row, live where its `header` is a
+            // reference (`header="$bi"`, CORE-REQUESTS row 135), which its
+            // cells' `inHeader` and a spreadsheet's view follow; else not
+            // made, the view reading the literal.
+            headerFlag: by_planner { private, boolean },
         }
         presentation { rowNum, header, halign, valign, startBorder, bottomBorder }
+        attributes {
+            header: OptFlag,
+        }
         planner: Plan(plan),
     }
 
@@ -119,7 +138,18 @@ pub(crate) mod row {
                 .unwrap_or(values[0]);
             given_text(ctx, word)
         };
+        // Written with something in it, and not as text alone: a
+        // reference (a bare `header` is on, a literal).
+        let reference = ctx
+            .written_attr_nodes("header")
+            .is_some_and(|nodes| !nodes.is_empty())
+            && ctx.written_attr_text("header").is_none();
+        let header = match Attrs::of(ctx.record()).header {
+            Some(source) if reference => Wire::from(source),
+            _ => Wire::absent(),
+        };
         let planned = Planned {
+            headerFlag: header,
             hAlign: setting(ctx, "hAlign", HALIGNS),
             vAlign: setting(ctx, "vAlign", VALIGNS),
             startBorder: setting(ctx, "startBorder", BORDERS),

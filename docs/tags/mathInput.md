@@ -1177,10 +1177,10 @@ name: an input's display settings pass to its value, which keeps every digit
 doenetML: |
     <mathInput name="b" displayDigits="3" prefill="2.4295639461593"/>
     <mathInput name="c" displaySmallAsZero prefill="sin(2x)"/>
-    <p name="p">$b|$b.value|<math extend="$b" displayDigits="5"/>|$c.immediateValue</p>
+    <p name="p">$b|$b.value|<math extend="$b" displayDigits="5"/>|$c.immediateValue|<math>$b</math></p>
 expect:
     showsOf:
-        - { name: p, shows: '2.43|2.43|2.4296|\sin(2 x)' }
+        - { name: p, shows: '2.43|2.43|2.4296|\sin(2 x)|2.43' }
     references:
         - { ref: $b, value: 2.4295639461593 }
 steps:
@@ -1189,7 +1189,7 @@ steps:
       value: "0.0000000000000004x"
       expect:
           showsOf:
-              - { name: p, shows: "2.43|2.43|2.4296|0 x" }
+              - { name: p, shows: "2.43|2.43|2.4296|0 x|2.43" }
           references:
               - { ref: $c, value: 0.0000000000000004x }
 ```
@@ -1369,10 +1369,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no prop rawRendererValue: the LaTeX its box holds never reaches the core, which receives the expression parsed; and a typed 0.0000000007 reloads as 7 * 10^-10, a product, so its text is in scientific notation after a reload"
+        reason: "the API's request of a math input's value as { latex } sends the core the expression parsed, not the LaTeX typed, so its rawRendererValue never holds it (the bridge's updateRawValue does send it)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.rawRendererValue"'
             - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"

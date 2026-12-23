@@ -1941,10 +1941,6 @@ expectedFailures:
         fails:
             - 'unexpected error cells-no-default-prop at "<updateValue name=\"u1\"'
             - "after step 5 (click): Error: no click for a <_error>"
-            - "after a save and reload: <span>"
-            - "after a save and reload: it saves"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$bl\" newValue=\"true\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$bl\" newValue=\"true\"/>"'
 ```
 
 ```yaml case
@@ -1974,6 +1970,123 @@ doenetML: <text name="t">something</text><updateValue name="uv" target="$t" newV
 expect: { shows: "something" }
 steps:
     - { do: click, name: uv, expect: { shows: "" } }
+```
+
+```yaml case
+principle: INTERACTION-1.6
+name: a point's newValue adding tuples of another dimension, or of one coordinate, is an error at load
+doenetML: |
+    <point name="P">(1,2)</point>
+    <p name="b"><updateValue name="u" target="$P" newValue="$P+(1,1,1)"/><updateValue name="u2" target="$P" newValue="(1,1,1)-$P"/><updateValue name="u3" target="$P" newValue="7"/></p>
+    <updateValue name="ok" target="$P" newValue="2$P+(1,1)"/>
+expect:
+    shows: "(1, 2) ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<updateValue name="u" target="$P" newValue="$P+(1,1,1)"/>' }
+        - { level: error, marks: '<updateValue name="u2" target="$P" newValue="(1,1,1)-$P"/>' }
+        - { level: error, marks: '<updateValue name="u3" target="$P" newValue="7"/>' }
+steps:
+    - do: click
+      name: ok
+      expect:
+          shows: "(3, 5) ⟦⟧ ⟦⟧ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u" target="$P" newValue="$P+(1,1,1)"/>' }
+              - { level: error, marks: '<updateValue name="u2" target="$P" newValue="(1,1,1)-$P"/>' }
+              - { level: error, marks: '<updateValue name="u3" target="$P" newValue="7"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at load: each click is refused with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$P+(1,1,1)\"/>"'
+            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$P\" newValue=\"(1,1,1)-$P\"/>"'
+            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$P\" newValue=\"7\"/>"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$P+(1,1,1)\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$P\" newValue=\"(1,1,1)-$P\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$P\" newValue=\"7\"/>"'
+    cells:
+        ref: "#4098, #4120"
+        reason: 'a point read in a math newValue is cells-bad-math, an error at load; the newValue 7 is no error at load'
+        fails:
+            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$P\" newValue=\"7\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"ok\" target=\"$P\" newValue=\"2$P+(1,1)\"/>"'
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+principle: LISTS-1.7
+name: a list of points as a point's newValue is a blank, a warning at the reference and an error at load
+doenetML: |
+    <point name="P">(1,2)</point>
+    <list name="Qs" type="point">(1,2,3) (4,5,6)</list>
+    <p name="b"><updateValue name="u" target="$P" newValue="$Qs"/></p>
+expect:
+    shows: "(1, 2) (1, 2, 3), (4, 5, 6) ⟦⟧"
+    diagnostics:
+        - { level: warning, marks: $Qs }
+        - { level: error, marks: '<updateValue name="u" target="$P" newValue="$Qs"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at load: the click is refused with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
+    cells:
+        ref: "#2989, #4120"
+        reason: 'a point of three coordinates is an error, so the list is in error and is no warning at the reference; the action is no error at load'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$Qs"'
+            - 'after the load: no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$Qs\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"Qs\" type=\"point\">(1,2,3) (4,5,6)</list>"'
+```
+
+```yaml case
+name: a label holding a text takes newValue in that text
+principle: INHERITANCE-1.9
+doenetML: <textInput name="ti"><label><text name="t">Hello</text></label></textInput><updateValue name="uv" target="$ti.label" newValue="Bye" type="text"/><p name="p">$ti.label|$t</p>
+expect: { showsOf: [{ name: p, shows: "Hello|Hello" }] }
+steps:
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "Bye|Bye" }] } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an input's label isn't a property to change"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+```
+
+```yaml case
+name: a prefill written as text takes newValue as a text, and a type that says number is an error, ignored
+doenetML: |
+    <textInput name="ti" prefill="abc"/><updateValue name="u1" target="$ti.prefill" newValue="5" type="number"/><updateValue name="u2" target="$ti.prefill" newValue="zz"/><p name="p">$ti.prefill</p>
+expect: { showsOf: [{ name: p, shows: abc }], diagnostics: &d [{ level: error, marks: type="number", code: doenet-e0096 }] }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "5" }], diagnostics: *d } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: zz }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#3611, #4099"
+        reason: "prefill is not a property, and a type that disagrees is no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"number\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$ti.prefill"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): no error at "type=\"number\""'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): no error at "type=\"number\""'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
@@ -2370,8 +2483,8 @@ expectedFailures:
         ref: "#3045, #3854"
         reason: "the error (cells-unknown-prop) doesn't quote $r.n, and a click of uv adds a warning (w0223)"
         fails:
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
 ```
 
 ```yaml case
@@ -2405,8 +2518,10 @@ expectedFailures:
         reason: "the error (cells-unknown-prop) doesn't quote $r.value, and a click of uv adds a warning (w0223)"
         fails:
             - 'after the load: no error at "$r.value" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv\" target=\"$r.value\" newValue=\"7\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.value\""
+            - "after step 1 (click): no error at \"$r.value\" quoting [\"$r.value\"]"
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.value\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.value\""
 ```
 
 ```yaml case
@@ -2445,8 +2560,22 @@ expectedFailures:
         reason: "the error at $r.mi (cells-unknown-prop) doesn't quote it, and a click of uv1 or uv2 adds a warning (w0223) and an error at $r.mi.value (cells-path-too-deep)"
         fails:
             - 'after the load: no error at "$r.mi" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 1 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 2 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 2 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 3 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 3 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 4 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 4 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
 ```
 
 ```yaml case
@@ -2866,14 +2995,13 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
     cells:
-        ref: "#4112, #4109"
-        reason: "no error at load, and a reload brings back the list's first written entry, 5, not 7"
+        ref: "#4112"
+        reason: "no error at load: three is a button whose click is refused with a warning"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"three\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -3193,6 +3321,324 @@ expectedFailures:
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"ucys\" target=\"$c.xs[2]\" newValue=\"6\"/>"'
             - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uys\" target=\"$pts.xs[2]\" newValue=\"8\"/>"'
             - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"ucys\" target=\"$c.xs[2]\" newValue=\"6\"/>"'
+```
+
+```yaml case
+principle: [ACTIONS-1.3, LISTS-2.10]
+name: a list of points set to a list of maths takes its tuples as points
+doenetML: |
+    <list name="ml" type="math">(1,1) (2,2)</list>
+    <p name="v"><list name="pl" type="point">(0,0) (0,0)</list></p>
+    <p name="s"><list type="point">$ml</list></p>
+    <updateValue name="u" target="$pl" newValue="$ml"/>
+expect:
+    showsOf:
+        - { name: v, shows: "(0, 0), (0, 0)" }
+        - { name: s, shows: "(1, 1), (2, 2)" }
+steps:
+    - do: click
+      name: u
+      expect:
+          showsOf:
+              - { name: v, shows: "(1, 1), (2, 2)" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: v, shows: "(1, 1), (2, 2)" }
+expectedFailures:
+    cells:
+        ref: "#4389"
+        reason: "a list of points from a list of maths is split wrongly"
+        fails:
+            - "after the load: s shows"
+```
+
+```yaml case
+principle: [ACTIONS-1.3, LISTS-2.10]
+name: a list of points set to a list of vectors, and a list of vectors set to a list of maths, writing its entry from elsewhere through
+doenetML: |
+    <list name="ml" type="math">(1,1) (2,2)</list>
+    <list name="vl0" type="vector">(7,7) (8,8)</list>
+    <vector name="V">(5,5)</vector>
+    <p name="v"><list name="pl" type="point">(0,0) (0,0)</list> | <list name="vl" type="vector">$V (0,0)</list> | $V</p>
+    <updateValue name="u1" target="$pl" newValue="$vl0"/>
+    <updateValue name="u2" target="$vl" newValue="$ml"/>
+expect:
+    showsOf:
+        - { name: v, shows: "(0, 0), (0, 0) | (5, 5), (0, 0) | (5, 5)" }
+steps:
+    - do: click
+      name: u1
+      expect:
+          showsOf:
+              - { name: v, shows: "(7, 7), (8, 8) | (5, 5), (0, 0) | (5, 5)" }
+    - do: click
+      name: u2
+      expect:
+          showsOf:
+              - { name: v, shows: "(7, 7), (8, 8) | (1, 1), (2, 2) | (1, 1)" }
+expectedFailures:
+    cells:
+        ref: "#3445"
+        reason: 'unsupported: a <list type="vector">, so the point list set from one is blank and the other target is in error'
+        fails:
+            - "after the load: v shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
+            - "after step 1 (click): v shows"
+            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
+            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
+            - "after step 2 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: an extend of a list of points from elsewhere writes each through, and another count the DoenetML fixes is an error at load
+doenetML: |
+    <point name="P">(1,2)</point><point name="Q">(3,4)</point>
+    <p name="v"><list name="pl" type="point">$P</list> | <list name="ple" extend="$pl"/> | <list name="pl2" type="point">$P $Q (7,7)</list> | <list name="ple2" extend="$pl2"/> | <list name="ml" type="math">$P.x</list> | <list name="mle" extend="$ml"/></p>
+    <updateValue name="u1" target="$ple" newValue="(5,6)"/>
+    <updateValue name="u2" target="$ple2" newValue="(1,1) (2,2) (3,3)"/>
+    <updateValue name="u3" target="$mle" newValue="9"/>
+    <p name="b"><updateValue name="u4" target="$ple" newValue="(5,6) (7,8)"/></p>
+expect:
+    showsOf:
+        - { name: v, shows: "(1, 2) | (1, 2) | (1, 2), (3, 4), (7, 7) | (1, 2), (3, 4), (7, 7) | 1 | 1" }
+        - { name: b, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<updateValue name="u4" target="$ple" newValue="(5,6) (7,8)"/>', quotes: [$P] }
+steps:
+    - do: click
+      name: u1
+      expect:
+          showsOf:
+              - { name: v, shows: "(5, 6) | (5, 6) | (5, 6), (3, 4), (7, 7) | (5, 6), (3, 4), (7, 7) | 5 | 5" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u4" target="$ple" newValue="(5,6) (7,8)"/>', quotes: [$P] }
+    - do: click
+      name: u2
+      expect:
+          showsOf:
+              - { name: v, shows: "(1, 1) | (1, 1) | (1, 1), (2, 2), (3, 3) | (1, 1), (2, 2), (3, 3) | 1 | 1" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u4" target="$ple" newValue="(5,6) (7,8)"/>', quotes: [$P] }
+    - do: click
+      name: u3
+      expect:
+          showsOf:
+              - { name: v, shows: "(9, 1) | (9, 1) | (9, 1), (2, 2), (3, 3) | (9, 1), (2, 2), (3, 3) | 9 | 9" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u4" target="$ple" newValue="(5,6) (7,8)"/>', quotes: [$P] }
+expectedFailures:
+    js:
+        ref: "#4112"
+        reason: "no error at load: u4 is a button, whose click is refused with a warning"
+        fails:
+            - "after the load: b shows"
+            - 'after the load: no error at "<updateValue name=\"u4\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u4\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"u4\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u4\"'
+    cells:
+        ref: "#4106, #4112"
+        reason: "a list of points from elsewhere as a target is an arity error, the extend of a list of maths can never take a change, and u4 is no error at load"
+        fails:
+            - 'after the load: no error at "<updateValue name=\"u4\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u1\" target=\"$ple\" newValue=\"(5,6)\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u2\" target=\"$ple2\" newValue=\"(1,1) (2,2) (3,3)\"/>"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$mle\" newValue=\"9\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u4\" target=\"$ple\" newValue=\"(5,6) (7,8)\"/>"'
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+principle: INTERACTION-1.6
+name: a write to one entry of a list of points or vectors keeps its dimension, an error at load when both are written
+doenetML: |
+    <p name="v"><list name="vl" type="vector">(1,2) (3,4,5)</list> | <list name="pl" type="point">(1,2) (3,4,5)</list></p>
+    <point name="P">(1,1)</point>
+    <p name="b"><updateValue name="u1" target="$vl[1].displacement" newValue="(5,6,7)"/><updateValue name="u2" target="$vl[2].displacement" newValue="(5,6)"/><updateValue name="u3" target="$pl[1].coords" newValue="(5,6,7)"/></p>
+    <updateValue name="u4" target="$vl[1].displacement" newValue="(5,6)"/>
+    <updateValue name="u5" target="$pl[2].coords" newValue="(5,6,7)"/>
+    <updateValue name="u6" target="$vl[1].displacement" newValue="$P+(1,1)"/>
+expect:
+    showsOf:
+        - { name: v, shows: "(1, 2), (3, 4, 5) | (1, 2), (3, 4, 5)" }
+        - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<updateValue name="u1" target="$vl[1].displacement" newValue="(5,6,7)"/>' }
+        - { level: error, marks: '<updateValue name="u2" target="$vl[2].displacement" newValue="(5,6)"/>' }
+        - { level: error, marks: '<updateValue name="u3" target="$pl[1].coords" newValue="(5,6,7)"/>' }
+steps:
+    - do: click
+      name: u4
+      expect:
+          showsOf:
+              - { name: v, shows: "(5, 6), (3, 4, 5) | (1, 2), (3, 4, 5)" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u1" target="$vl[1].displacement" newValue="(5,6,7)"/>' }
+              - { level: error, marks: '<updateValue name="u2" target="$vl[2].displacement" newValue="(5,6)"/>' }
+              - { level: error, marks: '<updateValue name="u3" target="$pl[1].coords" newValue="(5,6,7)"/>' }
+    - do: click
+      name: u5
+      expect:
+          showsOf:
+              - { name: v, shows: "(5, 6), (3, 4, 5) | (1, 2), (5, 6, 7)" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u1" target="$vl[1].displacement" newValue="(5,6,7)"/>' }
+              - { level: error, marks: '<updateValue name="u2" target="$vl[2].displacement" newValue="(5,6)"/>' }
+              - { level: error, marks: '<updateValue name="u3" target="$pl[1].coords" newValue="(5,6,7)"/>' }
+    - do: click
+      name: u6
+      expect:
+          showsOf:
+              - { name: v, shows: "(2, 2), (3, 4, 5) | (1, 2), (5, 6, 7)" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u1" target="$vl[1].displacement" newValue="(5,6,7)"/>' }
+              - { level: error, marks: '<updateValue name="u2" target="$vl[2].displacement" newValue="(5,6)"/>' }
+              - { level: error, marks: '<updateValue name="u3" target="$pl[1].coords" newValue="(5,6,7)"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at load: each click is refused with a warning"
+        fails:
+            - "after the load: b shows"
+            - 'after the load: no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+    cells:
+        ref: "#3445, #2989, #4378, #4098"
+        reason: 'unsupported: a <list type="vector">; a point of three coordinates is an error; a property after an index is too deep; and a point read in a math newValue is cells-bad-math'
+        fails:
+            - "after the load: v shows"
+            - "after the load: b shows"
+            - 'after the load: no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$vl[1].displacement"'
+            - 'after the load: unexpected error cells-path-too-deep at "$vl[2].displacement"'
+            - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
+            - "after step 1 (click): v shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
+            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
+            - 'after step 1 (click): unexpected error cells-path-too-deep at "$vl[1].displacement"'
+            - 'after step 1 (click): unexpected error cells-path-too-deep at "$vl[2].displacement"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\" target=\"$vl[1].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 1 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
+            - "after step 2 (click): v shows"
+            - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 2 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
+            - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
+            - 'after step 2 (click): unexpected error cells-path-too-deep at "$vl[1].displacement"'
+            - 'after step 2 (click): unexpected error cells-path-too-deep at "$vl[2].displacement"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\" target=\"$vl[1].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 2 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
+            - "after step 3 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: a list of points or vectors with a piece of one coordinate is a list of its own pieces, set as a whole
+doenetML: |
+    <p name="v"><list name="pl" type="point">(1,2) 2</list> | <list name="vl" type="vector">(1,2) 2</list></p>
+    <updateValue name="u1" target="$pl" newValue="(1,2)"/>
+    <updateValue name="u2" target="$vl" newValue="(1,2)"/>
+expect:
+    showsOf:
+        - { name: v, shows: "(1, 2), 2 | (1, 2), 2" }
+steps:
+    - do: click
+      name: u1
+      expect:
+          showsOf:
+              - { name: v, shows: "(1, 2) | (1, 2), 2" }
+    - do: click
+      name: u2
+      expect:
+          showsOf:
+              - { name: v, shows: "(1, 2) | (1, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3445, #2989"
+        reason: 'unsupported: a <list type="vector">; a point has two coordinates, so the piece 2 is (2, ＿)'
+        fails:
+            - "after the load: v shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
+            - "after step 1 (click): v shows"
+            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
+            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
+            - "after step 2 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: a list of points written as a symbol and a sum is two entries and takes a write of any count; one with a sum reading a reference can't take another count, an error at load
+doenetML: |
+    <math name="a">3</math>
+    <p name="v"><list name="pl2" type="point">x (1,2)+(1,1)</list> | <list name="pla" type="point">(1,2) $a+1</list></p>
+    <updateValue name="u3" target="$pl2" newValue="(5,6) (7,8) (9,9)"/>
+    <p name="b"><updateValue name="u4" target="$pla" newValue="(1,2)"/></p>
+expect:
+    showsOf:
+        - { name: v, shows: "x, (2, 3) | (1, 2), 4" }
+        - { name: b, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<updateValue name="u4" target="$pla" newValue="(1,2)"/>', quotes: [$a] }
+steps:
+    - do: click
+      name: u3
+      expect:
+          showsOf:
+              - { name: v, shows: "(5, 6), (7, 8), (9, 9) | (1, 2), 4" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u4" target="$pla" newValue="(1,2)"/>', quotes: [$a] }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: v, shows: "(5, 6), (7, 8), (9, 9) | (1, 2), 4" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="u4" target="$pla" newValue="(1,2)"/>', quotes: [$a] }
+expectedFailures:
+    js:
+        ref: "#4112"
+        reason: "no error at load: u4 is a button, whose click is refused with a warning"
+        fails:
+            - "after the load: b shows"
+            - 'after the load: no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
+            - 'after step 1 (click): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
+            - 'after step 2 (reload): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
+    cells:
+        ref: "#4389, #4112"
+        reason: "the point list is split wrongly: x is (NaN, ＿), and $a+1 is cells-bad-math; u4 is no error at load"
+        fails:
+            - "after the load: v shows"
+            - 'after the load: no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
+            - "after step 1 (click): v shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
+            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
+            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
+            - "after step 2 (reload): v shows"
+            - 'after step 2 (reload): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
+            - 'after step 2 (reload): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
+            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
@@ -3918,10 +4364,9 @@ expectedFailures:
         reason: "the error (cells-unknown-prop) doesn't quote $r.m"
         fails:
             - 'after the load: no error at "$r.m" quoting'
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "<animateFromSequence name=\"a2\" target=\"$r.m\" from=\"1\" to=\"5\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"s2\" target=\"$a2\" actionName=\"startAnimation\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.m\""
+            - "after step 1 (click): no error at \"$r.m\" quoting [\"$r.m\"]"
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.m\""
 ```
 
 ```yaml case

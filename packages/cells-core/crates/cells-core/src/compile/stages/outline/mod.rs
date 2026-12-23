@@ -7,6 +7,7 @@ mod answer;
 mod blank_text;
 mod choice;
 mod copies;
+mod index_exprs;
 mod inner;
 mod lists;
 mod over_iterations;
@@ -225,6 +226,7 @@ impl<'a> Outlining<'a> {
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
         self.add_sites();
+        self.add_index_exprs();
         // What a reference reads of a child (`$s.title`) skips the ones
         // superseded: marked once the written tree stands, and again once
         // the clones and the answers' children are in place.
@@ -740,8 +742,9 @@ impl<'a> Outlining<'a> {
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR
         // 0041, decision 2), told from what its attributes hold: literal
-        // numbers, or, for a sequence of letters or math, any text with no
-        // reference, whose count the compile counts (ADR 0074). Its
+        // numbers or constant math, or, for a sequence of letters or math,
+        // any text with no reference, whose count the compile counts (ADR
+        // 0074). Its
         // `length` is a number whatever its type.
         let typed = match d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a)) {
             Some(t) => crate::components::values::typed_sequence::SeqKind::of(Some(&t)),
@@ -756,6 +759,13 @@ impl<'a> Outlining<'a> {
                             || text
                                 .split_whitespace()
                                 .all(|x| x.parse::<f64>().is_ok_and(f64::is_finite))
+                            // Constant math (`1000+0.3`, `2pi`), its value:
+                            // counted when compiled, so a count past the
+                            // limit is refused there, not cut short where
+                            // it runs (#4348).
+                            || (attr != "exclude"
+                                && crate::compile::constant_math(text.trim())
+                                    .is_some_and(f64::is_finite))
                     })
                 })
             })
