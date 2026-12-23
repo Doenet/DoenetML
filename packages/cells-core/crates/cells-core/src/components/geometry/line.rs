@@ -44,6 +44,8 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
+        // Its points' coordinates: two, as a line's are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     list {
         names: [points, endpoints],
@@ -261,6 +263,7 @@ pub(super) fn plan_as(
                 labelIsName: Wire::absent(),
                 applyStyleToLabel: Wire::absent(),
                 maskLabel: Wire::absent(),
+                numDimensions: Wire::absent(),
             }
             .into_iter()
             .enumerate()
@@ -357,6 +360,7 @@ pub(super) fn plan_as(
             labelIsName: Wire::absent(),
             applyStyleToLabel: Wire::absent(),
             maskLabel: Wire::absent(),
+            numDimensions: Wire::absent(),
         }
         .into_iter()
         .enumerate()

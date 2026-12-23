@@ -219,6 +219,9 @@ impl<'a> Remap<'a> {
                 (q != p).then_some(SymText::Leaf(q))
             }
             SymText::Spelled(text) => self.spelled(ar, &text).map(SymText::Spelled),
+            SymText::SpelledAs(text, opts) => self
+                .spelled(ar, &text)
+                .map(|text| SymText::SpelledAs(text, opts)),
         });
         let q = match (out, text) {
             (None, None) => id,

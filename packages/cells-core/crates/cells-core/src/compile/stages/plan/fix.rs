@@ -234,6 +234,17 @@ impl<'a> Planning<'a> {
                 case: None,
             };
             let own = self.giver_flag(own, name)?;
+            // A copy built whole from its referent (a bare extend of a
+            // type with a list) has no port of its own for a literal to
+            // set: it holds it as a constant (#4557).
+            let own = match own {
+                Source::Leaf(Leaf::Given(v))
+                    if self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent =>
+                {
+                    Source::constant(v)
+                }
+                own => own,
+            };
             // A reference is fixed when its source is: `false` written on
             // it can't unfix a fixed source (INHERITANCE-1.6). A copy's
             // own decides (INHERITANCE-1.7), and so does a `disabled`

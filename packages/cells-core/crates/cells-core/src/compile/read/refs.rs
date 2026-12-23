@@ -1630,9 +1630,32 @@ impl<'a> SourceReader<'a> {
                             if let Some(one) = sel.filter(|&s| in_handle(s))
                                 && d.part_indices(part).next().is_some()
                             {
-                                if i + 1 != parts.len() {
-                                    return Err(Error::PathTooDeep(display.to_string()));
-                                }
+                                // `$eig.eigenvectors[1].x`: a coordinate of
+                                // an entry by its name, where the type names
+                                // them (the current core's `indexAliases`).
+                                let coord = match parts.get(i + 1) {
+                                    None => None,
+                                    Some(&next)
+                                        if i + 2 == parts.len()
+                                            && d.part_indices(part).count() == 1
+                                            && d.part_indices(next).next().is_none()
+                                            && component_type.entries_name_coords(name) =>
+                                    {
+                                        match d.strings.get(names[i + 1]).trim() {
+                                            "x" => Some(1),
+                                            "y" => Some(2),
+                                            "z" => Some(3),
+                                            _ => {
+                                                return Err(Error::PathTooDeep(
+                                                    display.to_string(),
+                                                ));
+                                            }
+                                        }
+                                    }
+                                    Some(_) => {
+                                        return Err(Error::PathTooDeep(display.to_string()));
+                                    }
+                                };
                                 // A number or a boolean is a sequence of one: a
                                 // literal index past it names nothing, an error
                                 // at load (NAMES-1.3, DIAGNOSTICS-2.7).
@@ -1661,6 +1684,12 @@ impl<'a> SourceReader<'a> {
                                     }
                                     entries.push(EntryIndex {
                                         index,
+                                        width: EntryIndex::IN_HANDLE,
+                                    });
+                                }
+                                if let Some(k) = coord {
+                                    entries.push(EntryIndex {
+                                        index: IndexPlan::constant(k),
                                         width: EntryIndex::IN_HANDLE,
                                     });
                                 }

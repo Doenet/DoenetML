@@ -375,7 +375,9 @@ impl<'a> Planning<'a> {
             };
             match piece {
                 ListPiece::Text(text) => entries.push(ListEntry::Text(k as u32, text)),
-                ListPiece::Math(frags) => entries.push(ListEntry::Math(self.piece_math(&frags)?)),
+                ListPiece::Math(frags) => {
+                    entries.push(ListEntry::Math(self.piece_math(t, e, &frags)?))
+                }
                 // An input written as an item stands for a value, which it
                 // isn't: an error at the input, which shows the blank
                 // (REFERENCES-1.11), as written alone or as a group's one
@@ -941,7 +943,7 @@ impl<'a> Planning<'a> {
 
     /// Math text with references inside its brackets (`($a, 2)`) as an
     /// expression, its references its leaves.
-    fn piece_math(&mut self, frags: &[PieceFrag]) -> Result<ExprId> {
+    fn piece_math(&mut self, t: TemplateId, e: ElemId, frags: &[PieceFrag]) -> Result<ExprId> {
         let mut toks = Vec::new();
         let mut spelled = String::new();
         for frag in frags {
@@ -964,8 +966,53 @@ impl<'a> Planning<'a> {
             }
         }
         let id = self.rd.parse_tokens(&mut self.ar, &toks, MathSrc(&[]))?;
-        self.ar.sym_text.insert(id, SymText::Spelled(spelled));
+        let text = match self.piece_read_opts(t, e, frags) {
+            Some(opts) => SymText::SpelledAs(spelled, Box::new(opts)),
+            None => SymText::Spelled(spelled),
+        };
+        self.ar.sym_text.insert(id, text);
         Ok(id)
+    }
+
+    /// How a math list's entry mixing text and references, `frags`, is
+    /// read (#2986): as its list's `splitSymbols` and `functionSymbols`
+    /// say, as its text entries are, with the references its
+    /// `referencesAreFunctionSymbols` names function symbols. None for an
+    /// entry of another element's list, or read by default.
+    fn piece_read_opts(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        frags: &[PieceFrag],
+    ) -> Option<crate::sym::ParseOpts> {
+        use crate::compile::spell_math;
+        let row = self.rd.own_row(t, e);
+        if row.component_type.list_entry() != Some(crate::components::EntryKind::Math) {
+            return None;
+        }
+        let d = self.rd.dast;
+        let mut opts = self.rd.list_read_opts(row.node).unwrap_or_default();
+        if row.node != NodeId::NONE
+            && let Some(a) = d.attr(row.node, "referencesAreFunctionSymbols")
+        {
+            let listed: Vec<String> = d
+                .attr_children(a)
+                .iter()
+                .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                .map(|&n| spell_math(d, &[n]))
+                .collect();
+            opts.ref_functions = frags
+                .iter()
+                .filter_map(|f| match f {
+                    PieceFrag::Ref(p) => Some(self.ar.refs[p.index()].node),
+                    PieceFrag::Text(_) => None,
+                })
+                .enumerate()
+                .filter(|&(_, n)| n != NodeId::NONE && listed.contains(&spell_math(d, &[n])))
+                .map(|(i, _)| i as u32)
+                .collect();
+        }
+        (!opts.is_default()).then_some(opts)
     }
 
     /// A piece of text parsed as math, as written (`1+1`, `pi`, `x`); None

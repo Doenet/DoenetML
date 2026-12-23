@@ -228,6 +228,15 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
             }
+            // `content` (LISTS-2.8): a list of components of any kind,
+            // each its own item, shown one after another.
+            None if w.eq_ignore_ascii_case("content") => {
+                if w != "content" {
+                    out.case_warning = Some("content".into());
+                }
+                out.ty = ComponentType::ItemList;
+                return Ok(out);
+            }
             // Any other tag of an object or of content (LISTS-2.8): a list of
             // those components; its items must be of it.
             None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {

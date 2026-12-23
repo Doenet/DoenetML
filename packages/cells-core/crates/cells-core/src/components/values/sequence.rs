@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::EntryKind;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::{MAX_SEQUENCE, sequence_parameters, sequence_values};
+use crate::program::{MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values_to};
 
 component! {
     /// `<sequence from to step length exclude type>`: the numbers `from,
@@ -149,15 +149,16 @@ fn values(attrs: Attrs) -> Result<Values> {
         SeqKind::Math => return Ok(Values::Math(math_values(&typed(from, to, step, exclude))?)),
         SeqKind::Number => {}
     }
-    let (from, step, length) = sequence_parameters(
+    let given = (
         number("from", from)?,
         number("to", to)?,
         number("step", step)?,
         length,
-    )
-    .ok_or_else(|| {
-        Error::Unsupported("<sequence> with from, to, step and length all given".into())
-    })?;
+    );
+    let (from, step, length) =
+        sequence_parameters(given.0, given.1, given.2, given.3).ok_or_else(|| {
+            Error::Unsupported("<sequence> with from, to, step and length all given".into())
+        })?;
     let exclude = exclude
         .into_iter()
         .map(|x| number("exclude", Some(x)).map(Option::unwrap))
@@ -168,7 +169,14 @@ fn values(attrs: Attrs) -> Result<Values> {
         )));
     }
     Ok(Values::Numbers(
-        sequence_values(from, step, length, &exclude).collect(),
+        sequence_values_to(
+            from,
+            step,
+            length,
+            sequence_last(given, (from, step, length)),
+            &exclude,
+        )
+        .collect(),
     ))
 }
 

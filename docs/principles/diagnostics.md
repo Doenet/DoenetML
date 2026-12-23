@@ -248,6 +248,16 @@ has its source's short description has one (`shortDescription.copy`). The input 
 reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only a short description
 names it.
 
+An input written in an `<m>`, an `<me>` or an `<md>` (a `<mathInput>` or a `<textInput>`,
+`m.inputs`, or an `inline` `<choiceInput>`, though how one is drawn there is open) is named by the
+equation it is in, so it isn't reported: the equation read as text, with `blank` where the input
+sits (`<m>x = <textInput/> + 3</m>` names it `x = blank + 3`, `<m>\frac{<textInput/>}{2} =
+\sin(x)</m>` names it `blank/2 = sin(x)`, and an inline `<choiceInput>` in `<m>y = … x + 1</m>`
+names it `y = blank x + 1`). In an `<md>`, it is the
+input's row (`<mrow>`), without its alignment marker (`&` or `\amp`). With several inputs in the
+equation, the blank of the one named is numbered (`blank 1 of 2 + blank = 5` names the first of
+two). A short description or a label of its own (a `<label for>` too) names it instead.
+
 It is decided at load, from what is written, so that the author finds out before a reader does. A
 component hidden for now that may be shown (`hide="$b"`, a step a `<cascade>` holds back, a case of
 a `<conditionalContent>` not chosen now) is reported at load too, and what the reader does adds or
@@ -261,6 +271,7 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
 | `<graph/>` | level 1 at `<graph` |
 | `<graph><shortDescription>A parabola</shortDescription></graph>`, `<image source="a.png" decorative/>`, `<textInput><label>Name</label></textInput>` | none |
 | `<answer>x</answer>` | level 1 at `<answer`: the input it makes has no name |
+| `<m>x = <textInput/> + 3</m>` | none: the equation names the input, `x = blank + 3` |
 | `<textInput name="ti"><label>$ti</label></textInput>` | level 1 at `<textInput` at load, as with no label; typing `x` keeps it |
 | `<booleanInput name="b" prefill="true"><label>Hide</label></booleanInput><textInput hide="$b"/>` | level 1 at `<textInput` at load, though it is hidden; unchecking `b` shows it and adds none |
 | `<setup><graph name="g"/></setup>`; `<textInput hide/>` | none |
@@ -282,7 +293,8 @@ is shown would tell the author after a reader had met it.
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
-after its input), #3982 (the cells core refuses `for`).
+after its input), #3982 (the cells core refuses `for`), #4410 (the cells core sends an input in an
+equation no name from it, and reports it).
 
 **Cases.**
 
@@ -301,6 +313,8 @@ doenetML: |
     <video name="v2" youtube="tJ4ypc5L6uU"><shortDescription></shortDescription></video>
     <video name="v3" youtube="tJ4ypc5L6uU"><shortDescription>   </shortDescription></video>
     <video name="v4" youtube="tJ4ypc5L6uU"><shortDescription>A talk</shortDescription></video>
+    <image name="i5"/>
+    <video name="v5"/>
 expect:
     accessibility:
         - { level: 1, marks: "<graph", code: doenet-a0001 }
@@ -309,6 +323,8 @@ expect:
         - { level: 1, marks: "<image", code: doenet-a0001 }
         - { level: 1, marks: "<image", code: doenet-a0001 }
         - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<video", code: doenet-a0002 }
         - { level: 1, marks: "<video", code: doenet-a0002 }
         - { level: 1, marks: "<video", code: doenet-a0002 }
         - { level: 1, marks: "<video", code: doenet-a0002 }
@@ -387,12 +403,17 @@ expect:
 
 ```yaml case
 name: a label that is a reference whose value is blank at load is none
-doenetML: |
-    <textInput name="ti1"><label>$ti1</label></textInput>
-    <textInput name="ti2" prefill="my label"><label>$ti2</label></textInput>
+doenetML: <textInput name="ti1"><label>$ti1</label></textInput>
 expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
+```
+
+```yaml case
+name: a label that is a reference whose value isn't blank at load names the input
+doenetML: <textInput name="ti2" prefill="my label"><label>$ti2</label></textInput>
+expect:
+    accessibility: []
 ```
 
 ```yaml case
@@ -561,6 +582,116 @@ expectedFailures:
         reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
+```
+
+```yaml case
+name: an input in an m or an me is named by the equation, with a blank where it sits, and isn't reported
+doenetML: |
+    <m>x = <mathInput name="mi"/> + 3</m>
+    <m>x = <textInput name="ti"/> + 3</m>
+    <me>y = <textInput name="te"/></me>
+expect:
+    renders:
+        mi: { shortDescription: x = blank + 3 }
+        ti: { shortDescription: x = blank + 3 }
+        te: { shortDescription: y = blank }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation is sent no name from it, and is reported"
+        fails:
+            - "after the load: renders mi: shortDescription"
+            - "after the load: renders ti: shortDescription"
+            - "after the load: renders te: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: an inline choice input in an m is named by the equation too
+doenetML: <m>y = <choiceInput inline name="ci"><choice>2</choice><choice>3</choice></choiceInput> x + 1</m>
+expect:
+    renders:
+        ci: { shortDescription: y = blank x + 1 }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation is sent no name from it, and is reported"
+        fails:
+            - "after the load: renders ci: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
+```
+
+```yaml case
+name: an input in a row of an md is named by that row, without its alignment marker
+doenetML: |
+    <md>
+      <mrow>q \amp = \sin(x)</mrow>
+      <mrow>w \amp = <textInput name="tiMacro"/></mrow>
+      <mrow>z &amp;= <textInput name="tiAmpersand"/></mrow>
+    </md>
+expect:
+    renders:
+        tiMacro: { shortDescription: w = blank }
+        tiAmpersand: { shortDescription: z = blank }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation is sent no name from it, and is reported"
+        fails:
+            - "after the load: renders tiMacro: shortDescription"
+            - "after the load: renders tiAmpersand: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: the equation that names an input is read as text, not as LaTeX
+doenetML: <m>\frac{<textInput name="ti"/>}{2} = \sin(x)</m>
+expect:
+    renders:
+        ti: { shortDescription: blank/2 = sin(x) }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation is sent no name from it, and is reported"
+        fails:
+            - "after the load: renders ti: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: of several inputs in an equation, the blank of the one named is numbered
+doenetML: <m><textInput name="a"/> + <textInput name="b"/> = 5</m>
+expect:
+    renders:
+        a: { shortDescription: blank 1 of 2 + blank = 5 }
+        b: { shortDescription: blank + blank 2 of 2 = 5 }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation is sent no name from it, and is reported"
+        fails:
+            - "after the load: renders a: shortDescription"
+            - "after the load: renders b: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: an input's own short description or label names it, not the equation
+doenetML: |
+    <m>x = <textInput name="ti"><shortDescription>the derivative</shortDescription></textInput> + 3</m>
+    <label for="$tl">Your favorite number</label>
+    <m>x = <textInput name="tl"/> + 3</m>
+expect:
+    renders:
+        ti: { shortDescription: the derivative }
+        tl: { shortDescription: "" }
+    accessibility: []
 ```
 
 ```yaml case
@@ -740,14 +871,6 @@ expectedFailures:
         reason: "a label written after its input doesn't count"
         fails:
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-    cells:
-        ref: "#3982"
-        reason: "for is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Your name</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$b\">Your age</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput": For accessibility, `<mathInput>` must have a short description or a label.'
 ```
 
 ## Levels
@@ -788,7 +911,9 @@ covered here.
 
 Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can be written in
 LaTeX is drawn. A block tag there, such as a `<p>` or a `<section>`, isn't drawn, and there is a
-warning at the tag that holds it (`m.block-tags`, decided on #3250).
+warning at the tag that holds it (`m.block-tags`, decided on #3250). An `<answer>` there isn't
+drawn either, with a warning that suggests an input in the math answered with `forAnswer`
+(`m.answer`).
 
 **Examples.**
 | Written | Result |
@@ -1586,6 +1711,16 @@ expectedFailures:
             - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
             - "after step 5 (click): Error: no click for a <_error>"
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 4 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$w\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 4 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw2\\\" target=\\\"$w2\\\" newValue=\\\"5 6\\\"/>\""
 ```
 
 ---
@@ -2893,6 +3028,16 @@ expectedFailures:
             - 'after the load: no error at "renameTo=\"L\""'
             - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
             - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
+```
+
+```yaml case
+name: asList on a cascade in a problems is ignored with a deprecation warning, and its problems are numbered among the list's
+principle: problem.number
+doenetML: <problems><cascade asList="false"><problem name="a"><p>a</p></problem><problem name="b"><p>b</p></problem></cascade><problem name="d"><p>d</p></problem></problems><p name="n">$a.sectionNumber $b.sectionNumber $d.sectionNumber</p>
+expect:
+    showsOf: [{ name: n, shows: "1 2 3" }]
+    diagnostics:
+        - { level: warning, marks: 'asList="false"' }
 ```
 
 ```yaml case
