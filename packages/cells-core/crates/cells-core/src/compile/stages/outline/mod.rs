@@ -148,6 +148,16 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
+            // A label in a text is its content (CORE-REQUESTS row 122).
+            if ComponentType::from_tag(dast.str(n))
+                .is_some_and(|ty| ty.def().flags.joins_elements && ty.prop_index("label").is_none())
+            {
+                for &c in dast.children(n) {
+                    if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
+                        settled.content_labels.insert(c);
+                    }
+                }
+            }
         }
         Outlining {
             dast,
@@ -1333,6 +1343,30 @@ impl<'a> Outlining<'a> {
                         })
                     {
                         self.math_choices.insert(n, o_node);
+                    }
+                    // A `<shuffle>` or a `<sort>` among a choice input's
+                    // choices orders them: its choices are the input's
+                    // own, and the input reads the order from where they
+                    // are written (#3694).
+                    if matches!(tag, "shuffle" | "sort")
+                        && owner.is_some_and(|o| {
+                            self.outlined(t).elems[o.index()].component_type
+                                == ComponentType::ChoiceInput
+                        })
+                    {
+                        let names: Vec<String> =
+                            d.attrs(n).map(|a| d.attr_name(a).to_string()).collect();
+                        for name in names {
+                            d.attr(n, &name);
+                        }
+                        kids.extend(self.add_children(
+                            t,
+                            owner,
+                            name_scope,
+                            d.children(n),
+                            keep_blank,
+                        ));
+                        continue;
                     }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }

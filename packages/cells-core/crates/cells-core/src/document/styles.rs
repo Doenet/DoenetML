@@ -77,10 +77,32 @@ impl Document {
             .map(f64::round)
     }
 
+    /// The style tables: the load's, with the reader's overrides over
+    /// them where there are any.
+    fn style_tables(&self) -> &StyleTables {
+        self.reader_styles.as_deref().unwrap_or(&self.loaded.styles)
+    }
+
+    /// Give the reader's style overrides (`styleOverrides`,
+    /// INHERITANCE-1.13): `json` as the host gives them, `{ palette?,
+    /// styles? }`, the last layer of every scope's table; none, `null` or
+    /// nothing to override clears them. Error for JSON that doesn't parse.
+    pub fn set_style_overrides(&mut self, json: Option<&str>) -> Result<(), String> {
+        let parsed = match json {
+            Some(text) => {
+                let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+                crate::style::ReaderOverrides::of(&v)
+            }
+            None => None,
+        };
+        self.reader_styles = parsed.map(|r| std::sync::Arc::new(r.over(&self.loaded.styles)));
+        Ok(())
+    }
+
     /// The scope whose table styles `c`: that of its nearest ancestor that
     /// is one.
     fn style_scope(&self, c: CompIdx) -> Scope {
-        let tables: &StyleTables = &self.loaded.styles;
+        let tables: &StyleTables = self.style_tables();
         let mut at = self.parent(c);
         while let Some(p) = at {
             let node = self.components.dast_node[p.index()];
@@ -106,7 +128,7 @@ impl Document {
         while let Some(r) = k {
             let n = self.components.dast_node[r.index()];
             if n != crate::dast::NodeId::NONE
-                && let Some(h) = self.loaded.styles.heading_colors(n)
+                && let Some(h) = self.style_tables().heading_colors(n)
             {
                 return Some(h.to_string());
             }

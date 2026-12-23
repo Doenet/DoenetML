@@ -753,8 +753,8 @@ anything change it?".
 
 **Related.** INHERITANCE-1.1, INHERITANCE-1.5, INHERITANCE-2.2, INTERACTION-1.4.
 
-**Status.** Known violations: #3214 (a container doesn't pass `draggable` down: on a `<graph>` it is
-an attribute the tag doesn't have).
+**Status.** Known violations: #3214 (the JavaScript core: a container doesn't pass `draggable`
+down: on a `<graph>` it is an attribute the tag doesn't have).
 
 **Cases.**
 
@@ -804,16 +804,6 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
             - "after step 2 (drag): shows"
             - 'after step 2 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
-    cells:
-        ref: "#3214"
-        reason: "draggable on a <graph> is an unsupported attribute: an error box, and P drags"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
-            - "after step 2 (drag): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -2926,7 +2916,6 @@ expectedFailures:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
             - "after the load: renders e: textColor"
-            - "after the load: renders f: textColor"
 ```
 
 ```yaml case
@@ -3664,10 +3653,11 @@ expect:
         - { name: p, shows: The purple point. }
 expectedFailures:
     cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
+        ref: "#2983"
+        reason: "styleDescription is not a property yet (ADR 0126, decision 2; CORE-REQUESTS row 10); the reader's styles themselves are drawn"
         fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
+            - 'after the load: p shows "The ⟦⟧ point.", expected "The purple point."'
+            - "after the load: unexpected error cells-unknown-prop at \"$P.styleDescription\": component 'P' has no prop 'styleDescription'"
 ```
 
 ```yaml case
@@ -3683,10 +3673,11 @@ expect:
         - { name: p, shows: The purple point. }
 expectedFailures:
     cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
+        ref: "#2983"
+        reason: "styleDescription is not a property yet (ADR 0126, decision 2; CORE-REQUESTS row 10); the reader's styles themselves are drawn"
         fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
+            - 'after the load: p shows "The ⟦⟧ point.", expected "The purple point."'
+            - "after the load: unexpected error cells-unknown-prop at \"$P.styleDescription\": component 'P' has no prop 'styleDescription'"
 ```
 
 ```yaml case
@@ -3709,10 +3700,11 @@ expect:
         - { name: p, shows: The black point. }
 expectedFailures:
     cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
+        ref: "#2983"
+        reason: "styleDescription is not a property yet (ADR 0126, decision 2; CORE-REQUESTS row 10); the reader's styles themselves are drawn"
         fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
+            - 'after the load: p shows "The ⟦⟧ point.", expected "The black point."'
+            - "after the load: unexpected error cells-unknown-prop at \"$P.styleDescription\": component 'P' has no prop 'styleDescription'"
 ```
 
 ```yaml case
@@ -3730,12 +3722,6 @@ expect:
         l: { style: { lineColor: "#000000" } }
         s.Q: { style: { markerColor: purple } }
         s.m: { style: { lineColor: "#000000" } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -3748,12 +3734,6 @@ expect:
     renders:
         P: { style: { markerColor: purple } }
         l: { style: { lineColor: "#0072b2" } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -3764,12 +3744,6 @@ expect:
     renders:
         l: { style: { lineColor: "#1f5dff" } }
         P: { style: { markerColor: purple } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -3784,12 +3758,6 @@ expect:
     renders:
         P: { style: { labelColor: black, labelColorDarkMode: white } }
         Q: { style: { labelColor: purple } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -3801,12 +3769,6 @@ expect:
         t: { textColor: black, textColorDarkMode: white }
         one: { textColor: "#0072b2" }
         two: { textColor: purple }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -3826,12 +3788,6 @@ expect:
         Q: { style: { markerStyle: triangle, markerColor: purple } }
         l: { style: { lineWidth: 5, lineColor: orange } }
         m: { style: { lineWidth: 1, lineColor: orange } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -3847,12 +3803,6 @@ expect:
     renders:
         P: { style: { labelColor: black, labelColorDarkMode: white } }
         Q: { style: { labelColor: purple } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -3890,12 +3840,6 @@ steps:
               P: { style: { markerColor: green } }
               l: { style: { lineColor: "#1f5dff" } }
               m: { style: { lineColor: "#636363" } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "after step 1 (setStyleOverrides): Error: the cells core takes no reader's style overrides"
 ```
 
 ---

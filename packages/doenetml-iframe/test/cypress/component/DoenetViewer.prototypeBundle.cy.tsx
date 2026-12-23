@@ -8,7 +8,8 @@ import { CONTENT_TIMEOUT } from "./helpers";
  * as `standaloneUrl` and `cssUrl` (served by `servePrototypeStandalonePlugin`
  * in cypress.config.ts), `DoenetViewer` and `DoenetEditor` draw a document
  * computed by the cells core, whose worker the bundle starts from beside
- * itself.
+ * itself; the editor is `@doenet/doenetml`'s around the prototype's viewer,
+ * from the chunk the bundle loads when an editor is drawn.
  */
 const bundle = () => ({
     standaloneUrl: `${window.location.origin}/prototype-standalone/doenet-standalone.js`,
@@ -59,9 +60,14 @@ describe("DoenetViewer (iframe wrapper) on the prototype's standalone bundle", (
             .find(".doenet-viewer", { timeout: CONTENT_TIMEOUT })
             .should("contain.text", "Editor: 16");
         frameText("editor").find(".cm-content").should("contain.text", "4*4");
-        // Below the code, as the docs' `doenet-editor` blocks ask.
+        // Below the code, as the docs' `doenet-editor` blocks ask: the
+        // legacy editor's panels, one above the other.
         frameText("editor")
-            .find(".resizable-panel-pair")
+            .find(".doenet-resizable-panel-handle")
             .should("have.class", "vertical");
+        // The legacy editor's, around the prototype's viewer.
+        frameText("editor")
+            .find(".diagnostics-response-tabs-container")
+            .should("exist");
     });
 });
