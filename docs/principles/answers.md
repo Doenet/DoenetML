@@ -397,27 +397,6 @@ steps:
           showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
           diagnostics:
               - { level: warning, marks: forAnswer="$m" }
-expectedFailures:
-    js:
-        ref: "#3686"
-        reason: "no warning at a forAnswer naming what isn't an answer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 4 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 5 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 6 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 7 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 8 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 9 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 10 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
-            - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
