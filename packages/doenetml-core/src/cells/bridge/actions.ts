@@ -300,6 +300,38 @@ export function boundToNumber(t: CellsTable, c: number): boolean {
     );
 }
 
+/**
+ * A box of a matrix or a fraction input, drawn as a math input, so typed
+ * into as one: LaTeX typed (`updateRawValue`), parsed by the core with the
+ * box's options and kept until Enter (`updateValue` with no text), which
+ * writes it, since a box has no edit apart from its value. Text written
+ * into it (`updateValue` with `text`) is entered as a math input's.
+ */
+const MATH_BOX: Record<"updateRawValue" | "updateValue", Resolver> = {
+    updateRawValue: (t, c, { rawRendererValue }) => {
+        const latex = String(rawRendererValue ?? "");
+        t._typedLatex.set(c, {
+            latex,
+            handle: parseTypedLatex(t.core, c, latex),
+            base: t.value(cellOf(t, c, "expr")),
+        });
+        return { kind: "none" };
+    },
+    updateValue: (t, c, args) => {
+        if (args.text !== undefined) {
+            return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
+        }
+        const typed = t._typedLatex.get(c);
+        t._typedLatex.delete(c);
+        return typed === undefined
+            ? { kind: "none" }
+            : {
+                  kind: "request",
+                  pairs: [[cellOf(t, c, "expr"), typed.handle]],
+              };
+    },
+};
+
 export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // A click or a focus changes nothing of a point: the core's action of
     // that name, which a button may wait on (ADR 0042). The prototype's
@@ -347,7 +379,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // What a reader typed into a spreadsheet's grid: Handsontable's
     // changes, `[row, column, before, after]` each, from 0, as the current
     // core's `onChange` takes them; a cleared cell is the empty text. The
-    // core writes each place's text (ADR 0133).
+    // core writes each place's text (ADR 0134).
     spreadsheet: {
         onChange: (t, c, { changes }) => {
             if (!Array.isArray(changes)) return { kind: "none" };
@@ -708,9 +740,11 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         switchCurve: switchFlag("stable"),
     },
     // A fraction input's box (ADR 0045): typed into as a math input.
+    // Its boxes are drawn as math inputs, so they take what a math input's
+    // field sends: LaTeX as typed, entered on Enter (`MATH_BOX`).
     _fractionInputComponent: {
-        updateValue: (t, c, args) =>
-            RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
+        updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
+        updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),
     },
     // A matrix input's size controls (ADR 0045), as the current core's
     // actions: a request on its size, which rebuilds the grid; and its
@@ -730,28 +764,8 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // core with the box's options and kept until Enter (`updateValue`
     // with none), which writes it: a box has no edit apart from its value.
     _matrixComponentInput: {
-        updateRawValue: (t, c, { rawRendererValue }) => {
-            const latex = String(rawRendererValue ?? "");
-            t._typedLatex.set(c, {
-                latex,
-                handle: parseTypedLatex(t.core, c, latex),
-                base: t.value(cellOf(t, c, "expr")),
-            });
-            return { kind: "none" };
-        },
-        updateValue: (t, c, args) => {
-            if (args.text !== undefined) {
-                return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
-            }
-            const typed = t._typedLatex.get(c);
-            t._typedLatex.delete(c);
-            return typed === undefined
-                ? { kind: "none" }
-                : {
-                      kind: "request",
-                      pairs: [[cellOf(t, c, "expr"), typed.handle]],
-                  };
-        },
+        updateRawValue: (t, c, args) => MATH_BOX.updateRawValue(t, c, args),
+        updateValue: (t, c, args) => MATH_BOX.updateValue(t, c, args),
     },
     // A click on or a focus of a text, a number, a label or an image: the
     // core's action of that name, which a button may wait on (ADR 0092).
@@ -908,8 +922,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // premise and a response by their places shown; the core's `setMatch`
     // by their places written, which the matching's `premiseOrder` and
     // `responseOrder` give for each place shown, so no renderer learns the
-    // order written. A card sort's piles and `setMatchWith` have no core
-    // action yet: nothing.
+    // order written.
     matching: {
         setMatch: (t, c, { premiseSlot, responseSlot, matched }) => {
             const premise = writtenPlace(
@@ -928,6 +941,67 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 component: c,
                 action: "setMatch",
                 args: [premise, response, matched === false ? 0 : 1],
+            };
+        },
+        clearMatches: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "clearMatches",
+        }),
+        submitAnswer: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAnswer",
+        }),
+    },
+    // A card sort's cards put in piles (CORE-REQUESTS row 101): a card
+    // named by its place shown, as a matching's premise, read back
+    // through `premiseOrder`; a pile by its number, or "new" (0 to the
+    // core's `setMatch`).
+    cardSort: {
+        setMatch: (t, c, { premiseSlot, pile, matched }) => {
+            const card = writtenPlace(
+                matchingOrders(t, c).premises,
+                premiseSlot,
+            );
+            if (card === undefined) {
+                return { kind: "none" };
+            }
+            if (matched === false) {
+                return {
+                    kind: "act",
+                    component: c,
+                    action: "setMatch",
+                    args: [card, 0, 0],
+                };
+            }
+            const to = pile === "new" ? 0 : Number(pile);
+            if (
+                !Number.isInteger(to) ||
+                to < 0 ||
+                (to === 0 && pile !== "new")
+            ) {
+                return { kind: "none" };
+            }
+            return {
+                kind: "act",
+                component: c,
+                action: "setMatch",
+                args: [card, to, 1],
+            };
+        },
+        setMatchWith: (t, c, { premiseSlot, ontoPremiseSlot }) => {
+            const order = matchingOrders(t, c).premises;
+            const card = writtenPlace(order, premiseSlot);
+            const onto = writtenPlace(order, ontoPremiseSlot);
+            if (card === undefined || onto === undefined) {
+                return { kind: "none" };
+            }
+            return {
+                kind: "act",
+                component: c,
+                action: "setMatchWith",
+                args: [card, onto],
             };
         },
         clearMatches: (_t, c) => ({

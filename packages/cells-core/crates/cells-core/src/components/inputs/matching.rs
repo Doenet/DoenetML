@@ -42,6 +42,7 @@ component! {
     /// `credit` what the last submit took of it (0 when hand graded).
     tags: ["matching"],
     flags: [container, worked, hides_authored_order],
+    needs: Label,
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     child_types { response: MatchResponse }
     submit: Copies(creditAchievedIfSubmit, credit),
@@ -425,16 +426,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let id = ctx.intern(t);
         Source::Leaf(Leaf::GivenText(Some(id))).into()
     };
+    let check = if attrs.showItemFeedback && !hand_graded {
+        wrong_matches(&mut wiring, &mask_ports, &correct, &premise_active)
+    } else {
+        Vec::new()
+    };
     let (item_feedback, num_item_feedback) = item_feedback(
         ctx,
         &mut wiring,
         ItemFeedbackOf {
             show: attrs.showItemFeedback && !hand_graded,
-            masks: &mask_ports,
-            correct: &correct,
-            active: &premise_active,
+            check,
             order: draws.is_some().then_some(premise_order.as_slice()),
             empty,
+            num_submissions: at.numSubmissions,
+            just_submitted: at.justSubmitted,
         },
     );
     let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
@@ -469,37 +475,60 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// What a matching's item feedback is made of.
-struct ItemFeedbackOf<'a> {
+/// What a matching's (or a card sort's) item feedback is made of.
+pub(super) struct ItemFeedbackOf<'a> {
     /// `showItemFeedback`, and not hand graded.
-    show: bool,
-    /// Each premise's matches, a mask, in the order written.
-    masks: &'a [Port],
-    /// Each premise's correct matches, a mask.
-    correct: &'a [u64],
-    /// Whether each premise takes part.
-    active: &'a [Port],
+    pub(super) show: bool,
+    /// Whether each premise (card), in the order written, is to be
+    /// checked, once submitted.
+    pub(super) check: Vec<Port>,
     /// The premise shown at each place, when the order is drawn.
-    order: Option<&'a [Port]>,
+    pub(super) order: Option<&'a [Port]>,
     /// A constant 0.
-    empty: Port,
+    pub(super) empty: Port,
+    /// The component's `numSubmissions` and `justSubmitted`.
+    pub(super) num_submissions: Port,
+    pub(super) just_submitted: Port,
+}
+
+/// Whether each premise of a matching is to be checked: matched to other
+/// than its correct responses, and matched to something (a premise
+/// matched to nothing is never marked, which would tell a distractor),
+/// and taking part.
+fn wrong_matches(
+    wiring: &mut ElemWiring,
+    masks: &[Port],
+    correct: &[u64],
+    active: &[Port],
+) -> Vec<Port> {
+    (0..masks.len())
+        .map(|k| {
+            let mask = masks[k];
+            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, mask, correct[k] as f64));
+            let wrong = wiring.hidden(Source::computed(OpSpec::Not, vec![right]));
+            let matched = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(mask)],
+            ));
+            let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![wrong, matched]));
+            wiring.hidden(Source::computed(OpSpec::Mul, vec![both, active[k]]))
+        })
+        .collect()
 }
 
 /// A matching's item feedback (#3349), as the current core's: the places
-/// shown of the premises matched to other than their correct responses,
-/// a list, and how many. Empty unless `showItemFeedback`, correctness
-/// shown, not hand graded, submitted, and nothing changed since
-/// (`justSubmitted`). The matches are then the submitted ones. A
-/// premise matched to nothing is never marked, which would tell a
-/// distractor.
-fn item_feedback(
+/// shown of the premises to check (`check`), a list, and how many. Empty
+/// unless `showItemFeedback`, correctness shown, not hand graded,
+/// submitted, and nothing changed since (`justSubmitted`). The matches
+/// are then the submitted ones.
+pub(super) fn item_feedback(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     of: ItemFeedbackOf<'_>,
 ) -> (Wire, Wire) {
     let empty_list =
         || -> Wire { Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into() };
-    let n = of.masks.len();
+    let n = of.check.len();
     if !of.show || n == 0 {
         return (empty_list(), Wire::constant(0.0));
     }
@@ -507,21 +536,7 @@ fn item_feedback(
     if matches!(shows, Source::Leaf(Leaf::Const(v)) if v == 0.0) {
         return (empty_list(), Wire::constant(0.0));
     }
-    let at = Props::PORTS;
-    // Whether each premise, in the order written, is to be checked.
-    let check: Vec<Port> = (0..n)
-        .map(|k| {
-            let mask = of.masks[k];
-            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, mask, of.correct[k] as f64));
-            let wrong = wiring.hidden(Source::computed(OpSpec::Not, vec![right]));
-            let matched = wiring.hidden(Source::op(
-                OpSpec::Lt,
-                vec![Arg::Const(0.0), Arg::Own(mask)],
-            ));
-            let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![wrong, matched]));
-            wiring.hidden(Source::computed(OpSpec::Mul, vec![both, of.active[k]]))
-        })
-        .collect();
+    let check = of.check;
     // Whether the premise shown at each place is: bit `s` of a mask for
     // place `s + 1`.
     let mut mask = None;
@@ -555,11 +570,11 @@ fn item_feedback(
     let shows = wiring.hidden(shows);
     let submitted = wiring.hidden(Source::op(
         OpSpec::Lt,
-        vec![Arg::Const(0.0), Arg::Own(at.numSubmissions)],
+        vec![Arg::Const(0.0), Arg::Own(of.num_submissions)],
     ));
     let just = wiring.hidden(Source::computed(
         OpSpec::Mul,
-        vec![submitted, at.justSubmitted],
+        vec![submitted, of.just_submitted],
     ));
     let gate = wiring.hidden(Source::computed(OpSpec::Mul, vec![shows, just]));
     let gated = wiring.hidden(Source::computed(OpSpec::Mul, vec![mask, gate]));
