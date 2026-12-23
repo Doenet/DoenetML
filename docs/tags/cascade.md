@@ -80,6 +80,131 @@ doenetML: <cascade><section><p>first</p></section><section><p>second</p></sectio
 expect: { shows: first second third }
 ```
 
+```yaml case
+name: text written directly in a step not yet reached is held back with its content
+doenetML: |
+    <cascade><section><title>One</title>What is 1+1? <answer name="a1">2</answer></section>
+    <section><title>Two</title><stylePalette palette="okabeito"/><styleDefinition styleNumber="2" lineOpacity="1"/>What is 3+4? <p>more</p><answer name="a2">7</answer></section></cascade>
+expect: { shows: "One What is 1+1? [answer] Two" }
+steps:
+    - { do: typeMath, name: a1, value: "2", expect: { shows: "One What is 1+1? [answer] Two" } }
+    - { do: submit, name: a1, expect: { shows: "One What is 1+1? [answer] Two What is 3+4? more [answer]" } }
+```
+
+```yaml case
+name: a choice answer completes its step once the right choice is submitted, and a wrong one takes it back
+doenetML: |
+    <cascade><section><answer name="ans1"><choiceInput name="ci1"><choice credit="1">correct</choice><choice>wrong</choice></choiceInput></answer></section>
+    <section><p>next</p><answer name="ans2"><choiceInput name="ci2"><choice>incorrect</choice><choice credit="1">right</choice></choiceInput></answer></section></cascade>
+    <p>$ans1.creditAchieved $ans2.creditAchieved</p>
+expect: { shows: "[answer] 0 0" }
+steps:
+    - { do: choose, name: ci1, text: correct, expect: { shows: "[answer] 0 0" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] next [answer] 1 0" } }
+    - { do: choose, name: ci1, text: wrong, expect: { shows: "[answer] next [answer] 1 0" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] 0 0" } }
+    - { do: choose, name: ci1, text: correct, expect: { shows: "[answer] 0 0" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] next [answer] 1 0" } }
+    - { do: choose, name: ci2, text: right, expect: { shows: "[answer] next [answer] 1 0" } }
+    - { do: submit, name: ans2, expect: { shows: "[answer] next [answer] 1 1" } }
+```
+
+### cascade.num-completed: `numCompleted` counts the steps complete, from the first, up to one that isn't
+
+**Statement.** `$c.numCompleted` is the number of a cascade's steps (`cascade.steps`) that are
+complete, counted from the first and stopping at the first step that isn't: 0 while the first step
+isn't complete, and the number of steps once every one is. A step complete after one that isn't
+isn't counted, so a submission that leaves an earlier step incomplete takes the count back to the
+steps before it, and one that completes it again counts the complete steps after it too. A step of
+prose, or one whose answers all have `weight="0"` (ANSWERS-1.5), is complete; a nested cascade is
+complete once all its steps are. A `<title>`, a `<setup>` and a `<cascadeMessage>` aren't steps, so
+they aren't counted. `revealAll` and `hideFutureSections` change what shows, not the count, and a
+reload keeps it. Whether text written directly in a cascade, between its steps, is counted is open.
+
+```yaml case
+name: numCompleted counts the steps complete from the first, a step of two answers once both are right, and goes back with a wrong answer
+principle: [cascade.steps, answer.hand-graded]
+doenetML: |
+    <cascade name="w">
+    <section boxed name="s1"><title>One</title><p>q1 <answer name="a1">2</answer></p><p>q2 <answer name="a2">0</answer></p></section>
+    <section boxed name="s2"><title>Two</title><p>q3 <answer name="a3">7</answer></p></section>
+    <section boxed name="s3"><title>Three</title><p>q4 <answer name="a4">-1</answer></p></section>
+    </cascade>
+    <p>$w.numCompleted of 3</p>
+expect:
+    shows: "One q1 [answer] q2 [answer] Two Three 0 of 3"
+    renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } }
+steps:
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two Three 0 of 3" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three 1 of 3" } }
+    - { do: typeMath, name: a1, value: "3", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two Three 0 of 3" } }
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three 1 of 3" } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3" } }
+    - { do: typeMath, name: a2, value: "-1", expect: {} }
+    - do: submit
+      name: a2
+      expect:
+          shows: "One q1 [answer] q2 [answer] Two Three 0 of 3"
+          renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--mainGray)" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3" } }
+    - { do: typeMath, name: a4, value: "-1", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
+    - { do: typeMath, name: a3, value: "11", expect: {} }
+    - do: submit
+      name: a3
+      expect:
+          shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three 1 of 3"
+          renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--lightGreen)" } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders s1: titleColor"
+            - "after the load: renders s2: titleColor"
+            - "after the load: renders s3: titleColor"
+            - "after step 12 (submit): renders s1: titleColor"
+            - "after step 12 (submit): renders s2: titleColor"
+            - "after step 12 (submit): renders s3: titleColor"
+            - "after step 18 (submit): renders s1: titleColor"
+            - "after step 18 (submit): renders s2: titleColor"
+            - "after step 18 (submit): renders s3: titleColor"
+```
+
+```yaml case
+name: a setup and a message aren't counted, and a nested cascade counts once all its steps are complete
+doenetML: <cascade name="c"><setup><number name="k">5</number></setup><p>pr</p><cascadeMessage>m0</cascadeMessage><p>x <answer name="q1"><mathInput name="m1"/><award>1</award></answer></p><cascade name="in"><p>i1 <answer name="q2"><mathInput name="m2"/><award>2</award></answer></p><p>i2</p></cascade><cascadeMessage>m1</cascadeMessage><section><p>last</p></section></cascade><p>$c.numCompleted $in.numCompleted $k</p>
+expect: { shows: "pr x [answer] m1 1 0 5" }
+steps:
+    - { do: typeMath, name: m1, value: "1", expect: { shows: "pr x [answer] m1 1 0 5" } }
+    - { do: submit, name: q1, expect: { shows: "pr x [answer] i1 [answer] m1 2 0 5" } }
+    - { do: typeMath, name: m2, value: "2", expect: { shows: "pr x [answer] i1 [answer] m1 2 0 5" } }
+    - { do: submit, name: q2, expect: { shows: "pr x [answer] i1 [answer] i2 last 4 2 5" } }
+    - { do: typeMath, name: m1, value: "3", expect: { shows: "pr x [answer] i1 [answer] i2 last 4 2 5" } }
+    - { do: submit, name: q1, expect: { shows: "pr x [answer] m1 1 2 5" } }
+```
+
+```yaml case
+name: a step whose answers all have weight 0 is complete from the load, through a wrong answer and a reload
+principle: ANSWERS-1.5
+doenetML: <cascade name="c"><section><answer name="q0" weight="0">5</answer></section><section><answer name="q1">1</answer></section><section><p>z</p></section></cascade><p>$c.numCompleted</p>
+expect: { shows: "[answer] [answer] 1" }
+steps:
+    - { do: typeMath, name: q0, value: "9", expect: { shows: "[answer] [answer] 1" } }
+    - { do: submit, name: q0, expect: { shows: "[answer] [answer] 1" } }
+    - { do: typeMath, name: q1, value: "1", expect: { shows: "[answer] [answer] 1" } }
+    - { do: submit, name: q1, expect: { shows: "[answer] [answer] z 3" } }
+    - { do: reload, expect: { shows: "[answer] [answer] z 3" } }
+```
+
 ## Attributes
 
 ### cascade.hide-future-sections: with `hideFutureSections`, a step not yet reached shows nothing
@@ -98,9 +223,12 @@ steps:
 ```
 
 ```yaml case
-name: with hideFutureSections, the step's own message is hidden and the cascade's shows
+name: with hideFutureSections, the step's own message is hidden and the cascade's shows, and neither once the step is revealed
 doenetML: <cascade hideFutureSections><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><cascadeMessage>own</cascadeMessage><p>second</p></section></cascade>
 expect: { shows: "first [answer] outer" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] outer" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] second" } }
 ```
 
 ```yaml case
@@ -115,6 +243,40 @@ doenetML: <cascade hideFutureSections><section><p>first</p><answer name="q1"><ma
 expect: { shows: "first [answer]" }
 ```
 
+```yaml case
+name: with hideFutureSections, a step held back again after a wrong answer is hidden whole, and numCompleted counts as without it
+principle: [cascade.steps, cascade.num-completed]
+doenetML: |
+    <cascade name="w" hideFutureSections>
+    <section boxed name="s1"><title>One</title><p>q1 <answer name="a1">2</answer></p><p>q2 <answer name="a2">0</answer></p></section>
+    <section boxed name="s2"><title>Two</title><p>q3 <answer name="a3">7</answer></p></section>
+    <section boxed name="s3"><title>Three</title><p>q4 <answer name="a4">-1</answer></p></section>
+    </cascade>
+    <p>$w.numCompleted of 3</p>
+expect: { shows: "One q1 [answer] q2 [answer] 0 of 3" }
+steps:
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] 0 of 3" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] 1 of 3" } }
+    - { do: typeMath, name: a1, value: "3", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] 0 of 3" } }
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] 1 of 3" } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3" } }
+    - { do: typeMath, name: a2, value: "-1", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] 0 of 3" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3" } }
+    - { do: typeMath, name: a4, value: "-1", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
+    - { do: typeMath, name: a3, value: "11", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] 1 of 3" } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3" } }
+```
+
 ### cascade.reveal-all: with `revealAll`, every step shows and no message does
 
 **Statement.** With `revealAll`, every step shows from the start, whatever the reader has done, and
@@ -123,15 +285,56 @@ shows. A nested cascade with its own `revealAll` stays hidden until the cascade 
 it; from then on all its steps show, and none of its messages.
 
 ```yaml case
-name: with revealAll, every step shows and no message does
-doenetML: <cascade revealAll><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>msg</cascadeMessage><section><title>Two</title><p>second</p></section></cascade>
+name: with revealAll, every step shows and no message does, a step's own included, whatever is submitted
+doenetML: <cascade revealAll><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>msg</cascadeMessage><section><title>Two</title><cascadeMessage>own</cascadeMessage><p>second</p></section></cascade>
 expect: { shows: "first [answer] Two second" }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: { shows: "first [answer] Two second" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] Two second" } }
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] Two second" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] Two second" } }
 ```
 
 ```yaml case
 name: with revealAll, the steps of a nested cascade show too, and no message
 doenetML: <cascade revealAll><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><title>In2</title><p>i2</p></section></cascade></cascade>
 expect: { shows: "first [answer] i1 [answer] In2 i2" }
+```
+
+```yaml case
+name: with revealAll, the steps of cascades nested in its steps show whatever is submitted, and each cascade's numCompleted counts its own
+principle: cascade.num-completed
+doenetML: |
+    <cascade name="w1" revealAll>
+    <section boxed name="s1"><title>One</title><cascade name="w2"><p>q1 <answer name="a1">2</answer></p><div><p>q2 <answer name="a2">0</answer></p><p>q3 <answer name="a3">4</answer></p></div><cascadeMessage>inner</cascadeMessage></cascade></section>
+    <cascadeMessage>outer</cascadeMessage>
+    <section boxed name="s2"><title>Two</title><cascade name="w3"><p>q4 <answer name="a4">7</answer></p><p>q5 <answer name="a5">-1</answer></p></cascade></section>
+    </cascade>
+    <p>$w1.numCompleted $w2.numCompleted $w3.numCompleted</p>
+expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 0 1 0" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 0 1 0" } }
+    - { do: typeMath, name: a3, value: "4", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 1 2 0" } }
+    - { do: typeMath, name: a1, value: "3", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 0 0 0" } }
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 1 2 0" } }
+    - { do: typeMath, name: a4, value: "7", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 1 2 1" } }
+    - { do: typeMath, name: a2, value: "-1", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 0 1 1" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 1 2 1" } }
+    - { do: typeMath, name: a5, value: "-1", expect: {} }
+    - { do: submit, name: a5, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 2 2 2" } }
+    - { do: typeMath, name: a3, value: "11", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 0 1 2" } }
+    - { do: typeMath, name: a3, value: "4", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] q3 [answer] Two q4 [answer] q5 [answer] 2 2 2" } }
 ```
 
 ```yaml case
