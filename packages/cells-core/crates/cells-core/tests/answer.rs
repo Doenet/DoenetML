@@ -1459,3 +1459,28 @@ fn a_text_list_marked_is_response_is_one_response_of_its_entries() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(p), "1| there |hello|1");
 }
+
+/// A `<list>` in a when holding alone the reference an award's
+/// `referencesAreResponses` names (a repeat's points) is that response:
+/// one value of its entries, which the award compares (#3668).
+#[test]
+fn a_list_holding_what_references_are_responses_names_is_the_response() {
+    let mut doc = load(
+        r#"<point name="g1">(1,1)</point><point name="g2">(2,1)</point><mathInput name="n" prefill="2"/>
+        <graph><setup><sequence fixed="false" from="1" to="$n" name="seq"/></setup>
+        <repeat name="r" for="$seq" valueName="i"><point x="$i" y="1" name="P"/></repeat></graph>
+        <answer name="a"><award unorderedCompare referencesAreResponses="$r"><when><list>$r</list> = <list>$g1 $g2</list></when></award></answer>
+        <p name="c">$a.creditAchieved|$a.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "c"), "1|1");
+}
