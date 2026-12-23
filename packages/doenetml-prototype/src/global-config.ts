@@ -78,7 +78,45 @@ export const doenetGlobalConfig = {
     set doenetCellsWorkerUrl(url: string | null) {
         sharedConfig.doenetCellsWorkerUrl = url;
     },
+    /**
+     * The cells core's wasm for the worker in force, which the page compiles
+     * once for all its documents (`../cells-wasm.ts`): what this bundle
+     * recorded with that worker (`setCellsWorkerUrl` records the real URL
+     * behind a cross-origin bootstrap, and the single-file entry its inline
+     * wasm), else `cells_wasm_bg.wasm` beside a worker URL that has a place
+     * (not a `blob:` URL); `null` when neither is known, and the worker
+     * fetches its own.
+     */
+    get doenetCellsWasmUrl(): string | null {
+        const workerUrl = sharedConfig.doenetCellsWorkerUrl ?? null;
+        if (!workerUrl) return null;
+        if (recordedWasm?.workerUrl === workerUrl) return recordedWasm.wasmUrl;
+        return wasmBeside(workerUrl);
+    },
 };
+
+/** The cells wasm this bundle chose along with the cells worker it chose. */
+let recordedWasm: { workerUrl: string; wasmUrl: string } | null = null;
+
+/**
+ * Record that the cells worker at `workerUrl` is to be given the wasm at
+ * `wasmUrl` (`doenetGlobalConfig.doenetCellsWasmUrl`).
+ */
+export function recordCellsWasmUrl(workerUrl: string, wasmUrl: string) {
+    recordedWasm = { workerUrl, wasmUrl };
+}
+
+/** `cells_wasm_bg.wasm` beside `workerUrl`, or `null` for a URL with no
+ * place beside it (a `blob:` or `data:` URL, or one that doesn't parse). */
+function wasmBeside(workerUrl: string): string | null {
+    try {
+        const url = new URL(workerUrl, self.location.href);
+        if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+        return new URL("cells_wasm_bg.wasm", url).href;
+    } catch {
+        return null;
+    }
+}
 
 /**
  * The bootstrap Blob URL `setCellsWorkerUrl` created for the URL in force, so
@@ -117,6 +155,10 @@ export function setCellsWorkerUrl(workerUrl: string) {
     }
     ownedBootstrapUrl = bootstrapUrl;
     doenetGlobalConfig.doenetCellsWorkerUrl = bootstrapUrl ?? workerUrl;
+    const wasmUrl = wasmBeside(workerUrl);
+    if (wasmUrl !== null) {
+        recordCellsWasmUrl(bootstrapUrl ?? workerUrl, wasmUrl);
+    }
 }
 
 /**
