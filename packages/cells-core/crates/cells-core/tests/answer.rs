@@ -1556,3 +1556,28 @@ fn a_boolean_list_marked_is_response_is_one_response_of_booleans() {
     again.restore_state(&state).unwrap();
     assert_eq!(common::text(&again, "p"), "1|true|false, true|1");
 }
+
+/// A boolean answer whose award holds a `<when>` is graded by the
+/// condition, its credit recorded at the submission (CORE-REQUESTS row
+/// 180).
+#[test]
+fn a_boolean_answer_with_a_when_in_its_award_is_graded_by_it() {
+    let mut doc = load(
+        r#"<answer name="b"><booleanInput name="bi"/><award><when>$bi</when></award></answer><p name="p">$b.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(common::text(&doc, "p"), "0");
+    common::set(&mut doc, "bi", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "0", "only at a submission");
+    doc.submit(b);
+    assert_eq!(common::text(&doc, "p"), "1");
+}

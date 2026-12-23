@@ -3734,13 +3734,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
             - 'after step 3 (submit): no warning at "$b"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
-    cells:
-        ref: "#2992"
-        reason: "a <when> in an award of a boolean answer is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
-            - "after step 1 (submit): Error"
 ```
 
 ```yaml case
