@@ -221,3 +221,30 @@ fn a_matchings_items_have_opaque_ids() {
         "{ids:?}"
     );
 }
+
+/// A copy `$g` of a graph goes to its source (CORE-REQUESTS row 85): its
+/// graph carries the `$g` written, and its point the original point.
+#[test]
+fn a_copy_carries_its_source_nodes() {
+    let doc = load(r#"<graph name="g"><point name="P">(1,2)</point></graph>$g"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let nodes = |name: &str| -> Vec<Option<u32>> {
+        let mut v: Vec<Option<u32>> = root
+            .elements
+            .values()
+            .filter_map(|e| match e {
+                FlatDastElement::Element { name: n, data, .. } if n == name => Some(data.node),
+                _ => None,
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let graphs = nodes("graph");
+    let points = nodes("point");
+    assert_eq!(graphs.len(), 2);
+    assert!(graphs.iter().all(Option::is_some), "{graphs:?}");
+    assert_ne!(graphs[0], graphs[1], "the copy's graph carries the `$g`");
+    assert_eq!(points.len(), 2);
+    assert!(points[0].is_some() && points[0] == points[1], "{points:?}");
+}

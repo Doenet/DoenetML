@@ -16,7 +16,12 @@ import type {
     GeneratedVariant,
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
-import type { DiagnosticRecord } from "@doenet/utils";
+import type {
+    DiagnosticRecord,
+    ErrorRecord,
+    WarningRecord,
+} from "@doenet/utils";
+import { isErrorRecord, isWarningRecord } from "@doenet/utils";
 import type { DoenetInstance, StateSaveHoldReason } from "./state/instance";
 
 /** What `DoenetViewer`'s `reportScoreAndStateCallback` receives. */
@@ -326,6 +331,69 @@ function fromHostPage(e: MessageEvent): boolean {
         // The page around is of another origin, so the message is not.
         return false;
     }
+}
+
+/**
+ * The diagnostics callback to call, given the host's `setDiagnosticsCallback`
+ * and the deprecated `setErrorsAndWarningsCallback`, as `DoenetViewer`
+ * combines them: the second, when given, is called beside the first with
+ * the errors and the warnings among the diagnostics.
+ */
+export function withErrorsAndWarnings(
+    setDiagnosticsCallback: HostSettings["setDiagnosticsCallback"],
+    setErrorsAndWarningsCallback:
+        | ((errorsAndWarnings: {
+              errors: ErrorRecord[];
+              warnings: WarningRecord[];
+          }) => void)
+        | undefined,
+): HostSettings["setDiagnosticsCallback"] {
+    if (!setErrorsAndWarningsCallback) {
+        return setDiagnosticsCallback;
+    }
+    return (diagnostics, source) => {
+        setDiagnosticsCallback?.(diagnostics, source);
+        setErrorsAndWarningsCallback({
+            errors: diagnostics.filter(isErrorRecord),
+            warnings: diagnostics.filter(isWarningRecord),
+        });
+    };
+}
+
+/**
+ * Answer the host's `SPLICE.submitAllAnswers`, as `DocViewer` does: every
+ * answer of the document is submitted (`submit`), and
+ * `SPLICE.submitAllAnswers.response` says whether that succeeded. Nothing
+ * is answered while no document is loaded, as `DocViewer` answers only
+ * with a core. Listens until the returned function is called.
+ */
+export function listenForSubmitAllAnswers(
+    instance: DoenetInstance,
+    submit: () => Promise<boolean>,
+    loaded: () => boolean,
+): () => void {
+    const listener = (e: MessageEvent) => {
+        if (
+            !fromHostPage(e) ||
+            e.data?.subject !== "SPLICE.submitAllAnswers" ||
+            !loaded()
+        ) {
+            return;
+        }
+        submit()
+            .catch((err) => {
+                console.warn("Error while submitting all answers", err);
+                return false;
+            })
+            .then((success) =>
+                post(instance.host, {
+                    subject: "SPLICE.submitAllAnswers.response",
+                    success,
+                }),
+            );
+    };
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
 }
 
 /**

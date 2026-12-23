@@ -89,4 +89,11 @@ spec! {
         act("s", "setMatch", [2, 0, 0])
         expect { "s.matchState" = [1, 0, 0] }
     }
+
+    case "a card sort takes its own showCorrectness, colorCorrectness and submitLabel" {
+        doenet r#"<cardSort name="s" shuffleOrder="false" showCorrectness="false" colorCorrectness="false" submitLabel="Go">
+                    <pile><card>a</card><card>b</card></pile><pile><card>c</card></pile>
+                  </cardSort>"#;
+        expect { "s.showCorrectness" = 0, "s.colorCorrectness" = 0 }
+    }
 }

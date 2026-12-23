@@ -73,8 +73,12 @@ impl ParseOpts {
             if let Some(f) = &self.function_symbols {
                 opts.function_symbols = f.clone();
             }
+            // Its words kept whole as the current core's
+            // `latexToMathFactory` keeps them (`x2y` one symbol; every word
+            // without splitting).
+            let wrapped = super::latex_input::wrap_words(text, !self.no_split, self.scientific);
             return me::LatexToAst::new(opts)
-                .convert(text)
+                .convert(&wrapped)
                 .map_err(|e| e.to_string());
         }
         let mut opts = super::engine::text_options();
@@ -154,5 +158,31 @@ impl ParseOpts {
             return Ok(Expr::Blank);
         }
         self.convert(text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A `<math format="latex">`'s LaTeX read as the current core's
+    /// `latexToMathFactory` reads it: a word holding a digit one symbol,
+    /// and without splitting every word (`xy`), its text as that core
+    /// writes it.
+    #[test]
+    fn latex_keeps_words_whole_as_the_current_core_does() {
+        let text = |latex: &str, no_split: bool| {
+            let opts = ParseOpts {
+                latex: true,
+                no_split,
+                ..ParseOpts::default()
+            };
+            let e = me::expr::flatten(opts.convert(latex).unwrap());
+            super::super::Display::default().text(&e)
+        };
+        assert_eq!(text("xy x2y 2x", false), "x y x2y * 2 x");
+        assert_eq!(text("xy x2y 2x", true), "xy x2y * 2 x");
+        assert_eq!(text("xy+uv", true), "xy + uv");
+        assert_eq!(text("xy+uv", false), "x y + u v");
     }
 }

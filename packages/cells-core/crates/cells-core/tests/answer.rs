@@ -574,6 +574,26 @@ fn a_collect_read_as_a_value_is_the_list_of_its_items() {
     assert_eq!(doc.value("ans", "creditAchieved"), Some(1.0));
 }
 
+/// A collect of inputs whose values are no math (texts, booleans, choice
+/// indices) is no list of maths: read as a value it holds blanks, and its
+/// cells are never read as expressions (lists.md, a collected input).
+#[test]
+fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
+    let doc = load(
+        r#"<group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><choiceInput name="d"><choice>p</choice></choiceInput></group>
+        <collect name="ct" from="$g" componentType="textInput"/>
+        <collect name="cb" from="$g" componentType="booleanInput"/>
+        <collect name="cc" from="$g" componentType="choiceInput"/>
+        <collect name="cm" from="$g" componentType="mathInput"/>
+        <p><math name="mt">$ct</math><math name="mb">$cb</math><math name="mc">$cc</math><math name="mm">$cm</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "mm"), "x");
+    for m in ["mt", "mb", "mc"] {
+        assert_eq!(common::text(&doc, m), "＿", "{m}");
+    }
+}
+
 /// An entry of a list that `<considerAsResponses>` names is a response,
 /// whether its index is written or read from a number, and one past the
 /// list's end is a missing one (#3680).

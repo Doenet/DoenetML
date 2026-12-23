@@ -682,6 +682,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                ref_node: Default::default(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
@@ -1070,8 +1071,20 @@ impl<'c> Builder<'c> {
                     .mask(e),
             };
             let n_alloc = n_slots - mask.count_ones() as usize;
+            // A copy outlining made of a `$g` written alone has no node of
+            // its own: the `$g` is the source a reader goes to
+            // (CORE-REQUESTS row 85).
+            let ref_node = match plan.extend {
+                Some(p) if el.node == NodeId::NONE => {
+                    Some(self.compiled.plans.refs[p.index()].node).filter(|&n| n != NodeId::NONE)
+                }
+                _ => None,
+            };
             let comp =
                 self.new_component(el.component_type, el.name, parent, el.node, scope, n_alloc);
+            if let Some(n) = ref_node {
+                self.components.ref_node.insert(comp, n);
+            }
             if mask != 0 {
                 self.elided_ports[comp.index()] = mask;
                 if self.elided.is_none() {
@@ -1289,6 +1302,9 @@ impl<'c> Builder<'c> {
                                 scope,
                                 0,
                             );
+                            if shown == NodeId::NONE {
+                                self.components.ref_node.insert(idx, node);
+                            }
                             if let Err(e) = self.place(idx, plan, scope) {
                                 self.fail_at(node);
                                 return Err(e);
@@ -1383,6 +1399,9 @@ impl<'c> Builder<'c> {
                             scope,
                             0,
                         );
+                        if node == NodeId::NONE {
+                            self.components.ref_node.insert(idx, rc.node);
+                        }
                         self.pending.push((idx, plan, scope, rc.has_index));
                         ChildEntry::comp(idx)
                     }
@@ -1532,8 +1551,20 @@ impl<'c> Builder<'c> {
             .iter()
             .map(|(&c, fs)| (c, fs.iter().map(|f| f.0).collect()))
             .collect();
+        // Whose a target is: that of the end of its aliases (#4557: a
+        // `fixed` extend's alias through a slot no component owns to its
+        // source's state kept the alias, so the hold held the source).
+        let end = |b: &Self, mut t: SlotId| {
+            for _ in 0..b.sources.len() {
+                match b.sources[t.index()] {
+                    BuiltSource::Alias(next) if next != t => t = next,
+                    _ => break,
+                }
+            }
+            t
+        };
         let own = |b: &Self, comp: CompIdx, t: SlotId| {
-            let owner = b.slot_comp[t.index()];
+            let owner = b.slot_comp[end(b, t).index()];
             owner == comp
                 || owner == CompIdx::NONE
                 || (flags_of.contains_key(&owner) && flags_of.get(&owner) == flags_of.get(&comp))
@@ -2241,6 +2272,25 @@ impl<'c> Builder<'c> {
             });
         }
         Ok(Some(referent))
+    }
+
+    /// The referent of the `extend` component `c` is written with, where
+    /// it is no copy of it (a point's props alias the referent's, so its
+    /// `referent` is none): what an echo the element does not write reads
+    /// through (ADR 0124, 0127), as the template walk's `echo_node` does.
+    pub(in crate::build) fn written_extend_referent(&mut self, c: CompIdx) -> Option<CompIdx> {
+        let i = *self.comp_instance.get(c.index())?;
+        if i == InstanceId::NONE {
+            return None;
+        }
+        let inst = *self.instances.get(i.index())?;
+        let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+        let (p, component_type) = (row.extend?, row.component_type);
+        // A referent of another type is refused where the element is
+        // built; here it echoes nothing.
+        self.extend_referent(p, inst.scope, component_type)
+            .ok()
+            .flatten()
     }
 
     /// Sources for every prop of one instantiated element.

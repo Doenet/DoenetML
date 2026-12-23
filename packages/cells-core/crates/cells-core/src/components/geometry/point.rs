@@ -54,7 +54,7 @@ component! {
         x3: z,
     }
     // How the renderer draws it.
-    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, showCoordsWhenDragging }
+    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // What gives its value besides its `(a, b)` content.
     value_attributes { coords, xs, x, y, z }
     sticky: Shape::Point,
@@ -439,6 +439,26 @@ impl Program {
         c: &Member,
     ) -> Result<()> {
         match c.component_type {
+            // A `<conditionalContent>` of constraints: those of the case
+            // shown, none while it shows none.
+            _ if !c.cases.is_empty() => {
+                let (shown, branches) = ctx.case_shown(c.node)?;
+                if branches.len() != c.cases.len() {
+                    return Err(Error::Internal(format!(
+                        "a <conditionalContent> of {} cases outlined with {}",
+                        c.cases.len(),
+                        branches.len()
+                    )));
+                }
+                self.code(code::CASES);
+                self.args
+                    .push(Arg::Own(wiring.hidden(Source::reference(shown))));
+                self.code(c.cases.len() as f64);
+                self.nested(ctx, wiring, &[])?;
+                for case in &c.cases {
+                    self.nested(ctx, wiring, case)?;
+                }
+            }
             ComponentType::ConstrainToGrid => {
                 let g = super::constrain_to_grid::Attrs::of(&c.record);
                 self.code(code::GRID);
@@ -470,38 +490,35 @@ impl Program {
                 }
                 self.scalar(wiring, g.buffer, 0.01);
             }
-            ComponentType::ConstrainTo | ComponentType::ConstrainToInterior => {
-                let (children, relative) = if c.component_type == ComponentType::ConstrainTo {
-                    let a = super::constrain_to::Attrs::of(&c.record);
-                    (a.children, a.relativeToGraphScales)
-                } else {
-                    let a = super::constrain_to_interior::Attrs::of(&c.record);
-                    (a.children, a.relativeToGraphScales)
+            ComponentType::ConstrainTo
+            | ComponentType::ConstrainToInterior
+            | ComponentType::AttractTo => {
+                let children = match c.component_type {
+                    ComponentType::ConstrainTo => {
+                        super::constrain_to::Attrs::of(&c.record).children
+                    }
+                    ComponentType::ConstrainToInterior => {
+                        super::constrain_to_interior::Attrs::of(&c.record).children
+                    }
+                    _ => super::attract_to::Attrs::of(&c.record).children,
                 };
-                let targets = targets(ctx, &children, c.component_type.tag())?;
-                self.code(if c.component_type == ComponentType::ConstrainTo {
-                    code::NEAREST
-                } else {
-                    code::INTERIOR
-                });
-                self.scales(ctx, wiring, relative);
-                self.targets(ctx, wiring, &targets)?;
-            }
-            ComponentType::AttractTo => {
-                let a = super::attract_to::Attrs::of(&c.record);
-                let targets = targets(ctx, &a.children, "attractTo")?;
-                self.code(code::ATTRACT);
-                let in_graph = self.scales(ctx, wiring, a.relativeToGraphScales);
-                // The default threshold is a fiftieth of the graph's scale
-                // when measured in it, else half a unit, as in the current
-                // core.
-                let default = if a.relativeToGraphScales && in_graph {
-                    0.02
-                } else {
-                    0.5
+                let Targets { fixed, cases } = targets(ctx, &children, c.component_type.tag())?;
+                let Some((shown, cases)) = cases else {
+                    return self.objects(ctx, wiring, c, &fixed);
                 };
-                self.scalar(wiring, a.threshold, default);
-                self.targets(ctx, wiring, &targets)?;
+                // Objects in a `<conditionalContent>`: the constraint to
+                // those of the case shown, and those beside the choice.
+                self.code(code::CASES);
+                self.args
+                    .push(Arg::Own(wiring.hidden(Source::reference(shown))));
+                self.code(cases.len() as f64);
+                for case in std::iter::once(Vec::new()).chain(cases) {
+                    let objects: Vec<RefId> = fixed.iter().copied().chain(case).collect();
+                    let mut inner = Program { args: Vec::new() };
+                    inner.objects(ctx, wiring, c, &objects)?;
+                    self.code(inner.args.len() as f64);
+                    self.args.extend(inner.args);
+                }
             }
             ComponentType::ConstrainToAngles | ComponentType::AttractToAngles => {
                 let (center, children, threshold) =
@@ -565,6 +582,47 @@ impl Program {
             }
         }
         Ok(())
+    }
+
+    /// Constraint `c` (a `<constrainTo>`, a `<constrainToInterior>` or an
+    /// `<attractTo>`) to `objects`: its code and operands.
+    fn objects(
+        &mut self,
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        c: &Member,
+        objects: &[RefId],
+    ) -> Result<()> {
+        match c.component_type {
+            ComponentType::ConstrainTo | ComponentType::ConstrainToInterior => {
+                let relative = if c.component_type == ComponentType::ConstrainTo {
+                    super::constrain_to::Attrs::of(&c.record).relativeToGraphScales
+                } else {
+                    super::constrain_to_interior::Attrs::of(&c.record).relativeToGraphScales
+                };
+                self.code(if c.component_type == ComponentType::ConstrainTo {
+                    code::NEAREST
+                } else {
+                    code::INTERIOR
+                });
+                self.scales(ctx, wiring, relative);
+            }
+            _ => {
+                let a = super::attract_to::Attrs::of(&c.record);
+                self.code(code::ATTRACT);
+                let in_graph = self.scales(ctx, wiring, a.relativeToGraphScales);
+                // The default threshold is a fiftieth of the graph's scale
+                // when measured in it, else half a unit, as in the current
+                // core.
+                let default = if a.relativeToGraphScales && in_graph {
+                    0.02
+                } else {
+                    0.5
+                };
+                self.scalar(wiring, a.threshold, default);
+            }
+        }
+        self.targets(ctx, wiring, objects)
     }
 
     /// The program of `members`, each applied in order, as one operand of
@@ -804,13 +862,30 @@ fn angles(
     Ok(out)
 }
 
+/// What a constraint's children name: the objects written beside any
+/// choice, and, for a `<conditionalContent>` among them, the case it shows
+/// and each case's objects.
+struct Targets {
+    fixed: Vec<RefId>,
+    cases: Option<(RefId, Vec<Vec<RefId>>)>,
+}
+
 /// What a constraint's children name: one reference, or several written
 /// apart (`<constrainTo>$l1 $l2</constrainTo>`), or elements written in it
 /// (`<constrainTo><line>y=x</line></constrainTo>`), each read as a
-/// reference to it (ADR 0113).
-fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
+/// reference to it (ADR 0113); or a `<conditionalContent>` of references
+/// (`<constrainTo><conditionalContent><case condition="$b">$l</case>
+/// </conditionalContent></constrainTo>`), beside any of those.
+fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Targets> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
-    match children.value {
+    if let Some((rest, shown, cases)) = ctx.case_objects(&children.nodes)? {
+        let fixed = ctx.object_refs(&rest, false)?.ok_or_else(unsupported)?;
+        return Ok(Targets {
+            fixed,
+            cases: Some((shown, cases)),
+        });
+    }
+    let fixed = match children.value {
         ChildValue::Blank => Err(Error::NoConstraintObject(tag.to_string())),
         // One element or reference (an element is read as a reference
         // to it, ADR 0113), unless it is a `<group>`, looked through
@@ -830,7 +905,8 @@ fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Re
                 .collect()
         }
         _ => Err(unsupported()),
-    }
+    }?;
+    Ok(Targets { fixed, cases: None })
 }
 
 /// A point riding the graph of what its one `<constrainTo>` names, when
