@@ -46,6 +46,11 @@ component! {
         immediateValue: by_planner { expr_of: immediateValue, rendered },
         immediateEdit: by_planner { private, written_by_action, expr_of: immediateEdit },
         immediateBase: by_planner { private, written_by_action },
+        // The LaTeX the student typed, as their field held it, with the
+        // edit it was parsed to (`immediateEdit`): saved, so a reload
+        // shows the field as typed while the value is still that edit
+        // (CORE-REQUESTS row 92). Empty until something is typed.
+        typedLatex: by_planner { private, text, written_by_action },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
@@ -138,7 +143,7 @@ component! {
         updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX }
     children: Value,
     planner: Plan(plan),
 }
@@ -159,7 +164,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
-    let min_width = ctx.intern(&min_width);
+    let min_width = Texts {
+        min_width: ctx.intern(&min_width),
+        empty: ctx.intern(""),
+    };
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.
@@ -461,7 +469,15 @@ mod spec;
 /// A math input's wiring from its `value` and `expr`, with the edit
 /// being typed beside them ([`planned`]): the implicit input of an
 /// answer is planned with it (ADR 0067).
-pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) -> ElemWiring {
+/// The texts a math input's planner gives it: its least width, and the
+/// empty text its typed LaTeX starts as.
+#[derive(Clone, Copy)]
+pub(crate) struct Texts {
+    pub(crate) min_width: crate::dast::StrId,
+    pub(crate) empty: crate::dast::StrId,
+}
+
+pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     planned(&mut wiring, min_width, value, expr, true);
     wiring
@@ -474,13 +490,7 @@ pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) 
 /// value shows, round to 10 digits, as the current core's math input,
 /// where it writes no `displayDigits` or `displayDecimals` (#2996,
 /// #3630).
-fn planned(
-    wiring: &mut ElemWiring,
-    min_width: crate::dast::StrId,
-    value: Wire,
-    expr: Wire,
-    default_digits: bool,
-) {
+fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, default_digits: bool) {
     let at = Props::PORTS;
     // What a reference to its value shows too (#3630).
     if default_digits {
@@ -524,22 +534,30 @@ fn planned(
         // No expression: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
-        minWidth: Source::Leaf(Leaf::GivenText(Some(min_width))).into(),
+        minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
+        typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
     });
 }
 
-/// `updateImmediateValue(expr)`: the expression being typed, a handle the
-/// bridge parsed (`parse_math_for`), typed over the current expression.
+/// `updateImmediateValue(expr, latex?)`: the expression being typed, a
+/// handle the bridge parsed (`parse_math_for`), typed over the current
+/// expression; and the LaTeX the field holds, a string id, when the
+/// bridge sends it (CORE-REQUESTS row 92), else none.
 fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let Some(&expr) = args.first() else {
         return Vec::new();
     };
-    vec![
+    let mut out = vec![
         view.request(at.immediateEdit, expr),
         view.request(at.immediateBase, view.value(at.expr)),
         view.request(at.immediateValueChanged, 1.0),
-    ]
+    ];
+    // Without the LaTeX, what was typed before is no longer the edit's:
+    // none is kept (a missing text).
+    let latex = args.get(1).copied().unwrap_or(crate::compile::ir::NO_VALUE);
+    out.push(view.request(at.typedLatex, latex));
+    out
 }
 
 /// `updateValue`: the expression being typed entered, `expr` set to it,

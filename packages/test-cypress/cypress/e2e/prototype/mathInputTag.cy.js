@@ -61,6 +61,24 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         shouldHaveMathText("#a3", "2");
     });
 
+    it("an entry keeps a word of letters and digits one symbol, as typed (x2x^2/3)", () => {
+        // As DoenetViewer reads it (docs/tags/mathInput.md): the field
+        // enters the LaTeX typed, and `x2x` is one symbol, not x·2·x.
+        loadPrototype(`
+    <p>a: <mathInput name="a" /></p>
+    <p name="t">$a.text</p>
+    `);
+
+        cy.get("#a textarea").type("x2x^2{rightArrow}/3{enter}", {
+            force: true,
+        });
+
+        cy.get("#t").should(($t) =>
+            expect($t.text().replace(/\s+/g, "")).to.equal("x2x²/3"),
+        );
+        cy.get("#a .mq-editable-field").should("contain.text", "x2x");
+    });
+
     it("a blur commits, and the field follows the value back (ignoreUpdate bug 1)", () => {
         // The value goes from 10 to 20 and back to 10 with nothing between,
         // so a field that kept a stale value would show it.

@@ -134,8 +134,8 @@ expectedFailures:
         reason: "componentType row or cell is cells-bad-collect-type, an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$rows\"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$cells\"'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"row\""'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"cell\""'
 ```
 
 ```yaml case

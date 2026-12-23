@@ -1669,8 +1669,16 @@ expectedFailures:
             - "after the load: shows"
             - 'no warning at "simplifyOnCompare'
             - 'no warning at "expandOnCompare'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
             - "after step 8 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
 ```
 
 ```yaml case
@@ -1930,8 +1938,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer type=\"text\" name=\"c\"><award>'
-            - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>$ti = <text>Hello '
             - "after step 3 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
+            - 'after the load: unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
 ```
 
 ```yaml case
@@ -4186,10 +4196,7 @@ expectedFailures:
         reason: "an award's splitSymbols is refused, and parseScientificNotation isn't read on an answer (#2986) or an award"
         fails:
             - "after the load: shows"
-            - 'no error at "parseScientificNotation=\"$sci\"'
             - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported-attribute at "<answer parseScientificNotation=\"$sci\" name=\"p\">'
-            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation=\"$sci\">'
             - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
             - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
@@ -4255,8 +4262,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
-            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation>4E3</award>'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ### answer.credit-formula: an award's `credit` may be computed from the responses
@@ -6626,8 +6633,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"ans\" disableWrongChoices>'
-            - 'after step 1 (choose): Error: "ans"'
+            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
+            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7100,10 +7109,10 @@ expectedFailures:
         reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
         fails:
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
             - "after step 3 (reload): shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
@@ -7277,8 +7286,8 @@ expectedFailures:
         reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
         fails:
             - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
             - "after a save and reload: <document> (the document's child 1)'s child 3 is"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -7854,14 +7863,6 @@ expect:
         - { ref: $in2.label, value: second }
         - { ref: $in3.label, value: third }
         - { ref: $in4.label, value: fourth }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
-        fails:
-            - "after the load: shows"
-            - "after the load: $in2.label is"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 
 ```yaml case
@@ -8254,7 +8255,7 @@ expectedFailures:
         reason: "a write to maxNumAttempts with no attribute changes nothing, with w0223"
         fails:
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$noAttr.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$noAttr.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ```yaml case

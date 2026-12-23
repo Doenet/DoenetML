@@ -119,3 +119,32 @@ fn disabled_follows_a_containers_dynamic_flag() {
     doc.request(&[r]);
     assert_eq!(text(&doc, "out"), "true");
 }
+
+/// A select's and a conditional content's `disabled` and `hidden` are
+/// their own, not a picked option's: it needs no index (LISTS-2.3).
+#[test]
+fn a_choices_disabled_and_hidden_are_its_own() {
+    let doc = load(
+        r#"<section disabled><title>T</title><conditionalContent name="cc"><case condition="true"><point>(5,6)</point></case></conditionalContent>
+           <select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select></section>
+           <select name="t" numToSelect="2" hide><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
+           <p name="p">$cc.disabled $s.disabled $t.disabled $t.hidden $s.hidden</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "true true false true false");
+}
+
+/// A label hides with its polygon by `hide="$T.hidden"` (CORE-REQUESTS
+/// row 128): `hidden` is a prop of a polygon too.
+#[test]
+fn a_hide_bound_to_a_polygons_hidden_follows_it() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><setup><point name="A">(0,0)</point><point name="B">(2,0)</point><point name="C">(1,2)</point></setup>
+           <polygon name="T" vertices="$A $B $C" hide/><label name="L" anchor="$A+(1,1)" hide="$T.hidden">L1</label></graph>
+           <p name="p">$L.hide $T.hidden</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "true true");
+}

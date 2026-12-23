@@ -1259,14 +1259,68 @@ pub(crate) trait AggregateTree {
             .is_none_or(|p| self.flag_on(k, p))
     }
 
+    /// Component `c`'s join of its iterations' texts ([`AggOp::Texts`] over
+    /// [`Collection::Iterations`]): each item's default prop, separated by
+    /// a space, joined in chunks of at most `CHUNK` (a `<lorem>`'s words,
+    /// CORE-REQUESTS row 79), if it has one. Where the graph's one iteration
+    /// stands for every iteration, a counted value. Walked with the
+    /// tabulars' column counts ([`Self::num_columns_all`]), which list
+    /// every component already.
+    fn text_join(&mut self, c: Self::C) {
+        let Some(pi) = self.plan_props(c).and_then(|props| {
+            props.iter().position(|p| {
+                matches!(
+                    p,
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::Texts,
+                        over: Collection::Iterations,
+                    }))
+                )
+            })
+        }) else {
+            return;
+        };
+        let s = self.port(c, pi);
+        let mut deeper = false;
+        let mut texts = Vec::new();
+        for k in self.children_of(c) {
+            deeper |= self.deeper_comp(c, k);
+            let ty = self.type_of(k);
+            if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
+                texts.push(self.port(k, at));
+            }
+        }
+        if deeper {
+            self.mark_counted(s);
+        }
+        let join = |n: usize| {
+            OpSpec::Sym(crate::program::SymKind::JoinWith {
+                n: byte(n),
+                kinds: 0,
+                sep: crate::program::texts::Sep::Space,
+            })
+        };
+        while texts.len() > CHUNK {
+            texts = texts
+                .chunks(CHUNK)
+                .map(|chunk| self.op_at(c, join(chunk.len()), chunk.to_vec()))
+                .collect();
+        }
+        let n = texts.len();
+        self.fill(s, AggOp::Texts, Fill::Op(join(n), texts));
+    }
+
     /// Every tabular's `numColumns` ([`AggOp::NumColumns`],
     /// `tabular.num-columns`): the furthest column its rows reach, each
     /// row and each cell behind the cases around it, or its `<column>`s
     /// land at, whichever is larger. A row or a cell counted in a repeat
     /// makes it a counted value; one in a load-time choice's picks, a
     /// value the template graph does not hold.
+    /// The same walk makes each component's join of its iterations'
+    /// texts ([`Self::text_join`]).
     fn num_columns_all(&mut self) {
         for c in self.all_components() {
+            self.text_join(c);
             let Some((pi, reach)) = self.plan_props(c).and_then(|props| {
                 props.iter().enumerate().find_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {

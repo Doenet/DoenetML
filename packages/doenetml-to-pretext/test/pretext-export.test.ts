@@ -854,19 +854,16 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "a hidden solution or given answer is left out",
-        async () => {
-            // Not an empty `<solution/>`, which PreTeXt would still print with its title.
-            source = `<problem><statement><p>What is 1+1?</p></statement><givenAnswer hide><p>2</p></givenAnswer><solution hide><p>It is 2.</p></solution></problem>`;
-            let exported = await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toContain(
-                `<statement><p>What is 1+1?</p></statement>`,
-            );
-            expect(exported).not.toContain("<solution");
-            expect(exported).not.toContain("<answer");
-        },
-    );
+    it("a hidden solution or given answer is left out", async () => {
+        // Not an empty `<solution/>`, which PreTeXt would still print with its title.
+        source = `<problem><statement><p>What is 1+1?</p></statement><givenAnswer hide><p>2</p></givenAnswer><solution hide><p>It is 2.</p></solution></problem>`;
+        let exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported).toContain(
+            `<statement><p>What is 1+1?</p></statement>`,
+        );
+        expect(exported).not.toContain("<solution");
+        expect(exported).not.toContain("<answer");
+    });
 
     it("the parts of a statement are not taken into a paragraph", async () => {
         // A `<statement>` or `<solution>` inside a `<p>` is no longer read as a part of
@@ -1013,10 +1010,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an input inside math is exported as text, not as a fillin or its value",
-    )("renders mathInput nested inside answer", async () => {
+    it("renders mathInput nested inside answer", async () => {
         source = `<answer><mathInput /><mathInput /></answer>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
             `<m><fillin characters="8"></fillin></m>`,
@@ -1195,27 +1189,19 @@ describe("Pretext export", async () => {
         expect(exported.match(/Your name:/g)).toHaveLength(1);
     });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "mathInput renders its label",
-        async () => {
-            source = `<answer><mathInput><label>My Label</label></mathInput></answer>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`My Label <m><fillin characters="8"></fillin></m>`);
-        },
-    );
+    it("mathInput renders its label", async () => {
+        source = `<answer><mathInput><label>My Label</label></mathInput></answer>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `My Label <m><fillin characters="8"></fillin></m>`,
+        );
+    });
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "mathInput renders a label containing math",
-        async () => {
-            source = `<answer><mathInput><label>x <m>y^2</m><m>z</m></label></mathInput></answer>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `x <m>y^2</m><m>z</m> <m><fillin characters="8"></fillin></m>`,
-            );
-        },
-    );
+    it("mathInput renders a label containing math", async () => {
+        source = `<answer><mathInput><label>x <m>y^2</m><m>z</m></label></mathInput></answer>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `x <m>y^2</m><m>z</m> <m><fillin characters="8"></fillin></m>`,
+        );
+    });
 
     // <sideBySide> and <blockQuote> get rendered in lower case
     it("<sideBySide> and <blockQuote> are rendered in lower case", async () => {

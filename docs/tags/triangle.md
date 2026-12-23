@@ -121,11 +121,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "vertices=\"(0,0) (1,0) (0,1) (5,5)\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "vertices=\"(0,0) (1,0) (0,1) (5,5)\""'
 ```
 
 ## Properties

@@ -1,9 +1,9 @@
 names through it follow the active case: cells 28 · essential 4 · constant 13 · instrs 11 · components 16
 no comparison holds of NaN: the else: cells 15 · essential 1 · constant 10 · instrs 4 · components 7
-a request through it lands on the active case, which keeps it: cells 35 · essential 8 · constant 16 · instrs 11 · components 11
-a request cannot choose a case: cells 26 · essential 5 · constant 14 · instrs 7 · components 8
+a request through it lands on the active case, which keeps it: cells 36 · essential 9 · constant 16 · instrs 11 · components 11
+a request cannot choose a case: cells 27 · essential 6 · constant 14 · instrs 7 · components 8
 a condition on it is one case; none holding, nothing is chosen: cells 12 · essential 1 · constant 8 · instrs 3 · components 5
-a feedback shows while its condition holds: cells 28 · essential 5 · constant 16 · instrs 7 · components 5
+a feedback shows while its condition holds: cells 29 · essential 6 · constant 16 · instrs 7 · components 5
 conditions read connectives, parentheses and entities: cells 57 · essential 3 · constant 20 · instrs 34 · components 16
 a condition may read another choice's names: cells 30 · essential 1 · constant 15 · instrs 14 · components 15
 a condition reading its own names is a cycle: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
@@ -23,7 +23,7 @@ a bare name beside the choice and in it is ambiguous (NAMES-1.2): cells 17 · es
 an extend of it is refused: cells 12 · essential 1 · constant 8 · instrs 3 · components 6
 hide hides what it shows: cells 15 · essential 2 · constant 13 · instrs 0 · components 5
 a case's name names no component: cells 16 · essential 1 · constant 11 · instrs 4 · components 8
-a path inside an interface name follows the branch: cells 57 · essential 17 · constant 27 · instrs 13 · components 20
+a path inside an interface name follows the branch: cells 58 · essential 18 · constant 27 · instrs 13 · components 20
 a boolean drives its choice: cells 15 · essential 1 · constant 10 · instrs 4 · components 7
-a condition reads another choice's interface read outside too: cells 59 · essential 10 · constant 26 · instrs 23 · components 19
+a condition reads another choice's interface read outside too: cells 60 · essential 11 · constant 26 · instrs 23 · components 19
 a name through a boxed choice is the missing value: cells 22 · essential 5 · constant 13 · instrs 4 · components 5
