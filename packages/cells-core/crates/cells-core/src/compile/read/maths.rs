@@ -221,6 +221,7 @@ impl SourceReader<'_> {
                     .map(ElemId::from_index)
             {
                 let p = ar.push_ref(RefPlan {
+                    then: None,
                     hops: 0,
                     steps: vec![Step::Elem(x)],
                     prop: None,
@@ -1183,6 +1184,7 @@ impl SourceReader<'_> {
             (1..=k)
                 .map(|i| {
                     ar.push_ref(RefPlan {
+                        then: None,
                         hops: 0,
                         steps: vec![
                             Step::Elem(x),

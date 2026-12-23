@@ -686,7 +686,8 @@ impl ComponentType {
                 ("revealAll", Is(Boolean)),
                 ("hideFutureSections", Is(Boolean)),
             ],
-            Label | ShortDescription => &[("value", Is(Text))],
+            Label => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
+            ShortDescription => &[("value", Is(Text))],
             // markup-text group (ADR 0119).
             Annotation => &[
                 ("speech", Is(Text)),
@@ -707,7 +708,7 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
-            AxisLabel => &[("value", Is(Text))],
+            AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
                 ("math", Is(Math)),
@@ -1378,6 +1379,7 @@ impl ComponentType {
                 ("numDraws", Is(Integer)),
             ],
             SummaryStatistics => &[
+                ("statisticsToDisplay", Is(Text)),
                 ("stdev", Is(Number)),
                 ("stderr", Is(Number)),
                 ("minimum", Is(Number)),

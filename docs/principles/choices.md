@@ -127,7 +127,7 @@ expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)"
+        reason: "an extend of a <select> is refused (cells-banned)"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -136,7 +136,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
 ```
 
 ```yaml case

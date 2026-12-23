@@ -1088,13 +1088,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <select> inside a <when> is refused, so the copy of that answer is refused with it"
+        reason: "a <select> inside a <when> is refused (cells-unsupported)"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$a1'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"a2\" copy=\"$a1\"/>"'
 ```
 
 ```yaml case
@@ -1113,7 +1112,6 @@ expectedFailures:
         reason: "a select inside a when is refused, so the answer and its copy are error boxes"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
-            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"a2\" copy=\"$a\"/>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type

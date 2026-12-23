@@ -552,14 +552,10 @@ doenetML: |
 expect: { showsOf: [{ name: p1, shows: "5|5|(5, 6)|5, 6|6|5|5" }, { name: p2, shows: "7|8|(7, 8)|7|7" }, { name: p3, shows: "4|4|(4, 3)|6|(6, 1)" }] }
 expectedFailures:
     cells:
-        ref: "#4417, #2989, #2987"
-        reason: "a property after a property, or after an index into one, is cells-path-too-deep: an error with a box; a point has no xs and a math no latex either"
+        ref: "#2989"
+        reason: "a point's xs alone shows as the point, not as the list of its coordinates"
         fails:
             - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].x.value"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].x.latex"'
 ```
 
 ```yaml case
@@ -571,19 +567,12 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
 expectedFailures:
     cells:
-        ref: "#4417, #2989"
-        reason: "a property after a property is cells-path-too-deep, and a point has no latex property"
+        ref: "#2987, #2989"
+        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5, and a point has no latex property"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.text"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.coords.text"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$Q.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.coords.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs[1].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs[1].text"'
 ```
 
 ```yaml case
@@ -597,21 +586,6 @@ steps:
     - { do: drag, name: Q, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(-1, -2)|3|3|(3, 4)" }] } }
     - { do: drag, name: pg, part: 2, to: [-5, -6], expect: { showsOf: [{ name: p, shows: "(-1, -2)|3|3|(-5, -6)" }] } }
     - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(-1, -2)|5|5|(-5, -6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4417, #2987"
-        reason: "a property after a property is cells-path-too-deep: an error with a box; a math has no latex property either"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - "after step 3 (drag): p shows"
-            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - "after step 4 (drag): p shows"
-            - 'after step 4 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
 ```
 
 ```yaml case
@@ -624,13 +598,12 @@ doenetML: |
 expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\frac{1}{2} \\frac{1}{2}|(3, 4) 3|7 + 1" }] }
 expectedFailures:
     cells:
-        ref: "#4417, #2989, #2987"
-        reason: "a property after a property is cells-path-too-deep: an error with a box; a point has no xs and a math no latex either"
+        ref: "#4417, #2987"
+        reason: "a coordinate after a point's coords is refused as too deep, and a point's coordinates are numbers, so 1/2 shows as 0.5"
         fails:
             - "after the load: p shows"
-            - "after the load: renders R: coords"
+            - "after the load: renders R: coords is"
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
 ```
 
 ```yaml case
@@ -649,53 +622,22 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#4378, #4417, #4587"
-        reason: "a property after an entry, and one after that, are refused (cells-path-too-deep), and the list of points beside them is an error too"
+        ref: "#4378, #4587"
+        reason: "a property after a list's entry, $ml[2].latex, is refused as too deep, an index from an input gives an info at each chain, and a list of points read whole is several cells"
         fails:
             - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].coords.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$ml[2].latex.text"'
             - 'after the load: unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
-            - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
-            - "after step 2 (typeMath): q shows"
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].coords.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].x.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].coords.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].x.latex"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].coords.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[$n].x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - "after step 3 (typeMath): r shows"
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$pl[2].xs[2].latex"'
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
 ```
 
@@ -712,19 +654,13 @@ steps:
     - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "10|\\left( 9, 10 \\right)|(9, 10) 9|10|\\left( 9, 10 \\right)" }, { name: q, shows: "(7, 8)" }] } }
 expectedFailures:
     cells:
-        ref: "#4417, #3477, #2989, #2987"
-        reason: "a property after an index into a property is cells-path-too-deep, so a tag made from it is refused too; a copy of such a property is unsupported, and a point has no xs and a math no latex"
+        ref: "#3477, #2987"
+        reason: "an index from an input gives an info at each reference, and a copy of a point's coords through it is refused"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - "after step 2 (typeMath): p shows"
             - "after step 2 (typeMath): q shows"
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
             - "after the load: unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
@@ -750,20 +686,16 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
     cells:
-        ref: "#4417, #4587"
-        reason: "a property after a property is cells-path-too-deep, and the whole paragraph is an error"
+        ref: "#4587"
+        reason: "a vector's xs, and its head's xs, read whole are two cells where a text is read"
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$v.xs[2].value"'
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"p\"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$v.xs[2].value"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$v.xs[2].value"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$v.xs[2].value"'
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"p\"'
 ```
 
@@ -780,19 +712,12 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
 expectedFailures:
     cells:
-        ref: "#4417, #2989, #2987"
-        reason: "a property after a property is cells-path-too-deep, so nothing takes the change; a point has no xs and a math no latex either"
+        ref: "#2987"
+        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5"
         fails:
             - "after the load: p shows"
             - "after the load: ti shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - "after step 2 (drag): p shows"
-            - "after step 2 (drag): ti shows"
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - "after step 3 (reload): p shows"
-            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$Q.x.latex"'
 ```
 
 ```yaml case

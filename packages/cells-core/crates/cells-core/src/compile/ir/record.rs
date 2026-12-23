@@ -1506,6 +1506,7 @@ impl Reader<'_> {
             .map(ElemId::from_index)
             .ok_or_else(|| Error::Internal(format!("<{}> was never outlined", d.str(n))))?;
         Ok(ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(x)],
             prop: None,

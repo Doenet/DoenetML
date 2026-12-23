@@ -373,6 +373,33 @@ fn holds_components_of(ty: ComponentType) -> bool {
     ty.response().is_none() && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
 
+/// The capped list of typed list `ty` (ADR 0129, amended): a typed list
+/// holding a collection whose count is a cell lists its items as the
+/// live entries of one. None for a type that has none.
+pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
+    [
+        (
+            crate::components::Role::NumberValues,
+            crate::components::Role::CappedNumberValues,
+        ),
+        (
+            crate::components::Role::MathValues,
+            crate::components::Role::CappedMathValues,
+        ),
+        (
+            crate::components::Role::TextValues,
+            crate::components::Role::CappedTextValues,
+        ),
+        (
+            crate::components::Role::BooleanValues,
+            crate::components::Role::CappedBooleanValues,
+        ),
+    ]
+    .into_iter()
+    .find(|(of, _)| of.ty() == ty)
+    .map(|(_, capped)| capped.ty())
+}
+
 /// The typed list whose entries are of type `entry`, or of a type it is
 /// (an integer is a number).
 pub(crate) fn of_entry(entry: ComponentType) -> Option<ComponentType> {

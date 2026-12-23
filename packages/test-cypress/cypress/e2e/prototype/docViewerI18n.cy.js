@@ -424,10 +424,10 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
         </graph>
         <p name="ready">ready</p>`;
 
-        // docs/tags/lineSegment.md, lineSegment.overspecified: a warning at
-        // each attribute two endpoints leave unused (#4071), under the
-        // registry's code for it, doenet-i0001 (#3045), where the JS core
-        // gives one info at the whole tag.
+        // docs/tags/lineSegment.md, lineSegment.overspecified: an info at
+        // each attribute two endpoints leave unused (#4071), with the JS
+        // core's code and words (doenet-i0001, CORE-REQUESTS row 153), which
+        // the core's catalogs translate.
         const ignoredCode = "doenet-i0001";
         const slopeIgnoredInEnglish =
             "slope is ignored when two endpoints are specified";
@@ -477,10 +477,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             shouldHaveDiagnostic("message", lengthIgnoredInEnglish);
         });
 
-        knownFailure(
-            "#3997",
-            "doenet-i0001 has no Spanish translation: it reads in English for a Spanish reader",
-            "reports diagnostics in the reader's language",
+        it("reports diagnostics in the reader's language",
             () => {
                 render({ doenetML: overprescribed, uiLocale: "es" });
 
@@ -489,10 +486,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             },
         );
 
-        knownFailure(
-            "#3997",
-            "doenet-i0001 has no Spanish translation: it reads in English for a Spanish reader",
-            "follows the reader's language, not the content's",
+        it("follows the reader's language, not the content's",
             () => {
                 // The mirror image of the style-description case above: a Spanish
                 // reader working a French activity gets the activity's prose in

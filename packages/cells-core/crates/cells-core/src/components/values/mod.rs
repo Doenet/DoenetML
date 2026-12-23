@@ -245,6 +245,22 @@ pub(crate) fn plan_list_as(
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
     let entries = ctx.list_entries(pieces.clone(), max)?;
+    // A capped typed list: each collection whose count is a cell is its
+    // items, the live entries (ADR 0129, amended).
+    let (entries, counts) = if component_type.live_len().is_some() {
+        let (entries, counts, trailing) =
+            crate::components::operators::sort::live_operands(ctx, entries);
+        // Its live entries first: one such collection, written last.
+        if !trailing {
+            return Err(crate::error::Error::Unsupported(
+                "a <repeat>, <collect> or <sequence> whose count a value gives beside other items of a typed <list>, but not last or not alone: write one, last"
+                    .into(),
+            ));
+        }
+        (entries, counts)
+    } else {
+        (entries, Vec::new())
+    };
     let n = entries.len();
     ctx.element_rows(&pieces, n);
     let mut wiring = ElemWiring::with_list(component_type, n);
@@ -321,6 +337,13 @@ pub(crate) fn plan_list_as(
         })
         .collect();
     wiring.set_entries(entries);
+    if component_type.live_len().is_some() {
+        // Entries past each collection's count are the missing value; its
+        // rows hide past the live length, which counts them all.
+        let others = n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS;
+        let live = crate::components::operators::sort::live_count(&mut wiring, others, &counts);
+        wiring.set_live(live);
+    }
     Ok((wiring, n))
 }
 
@@ -986,6 +1009,9 @@ pub(crate) mod clamp_number {
             upperValue: attr(1.0),
             atLeastLower: computed(OpSpec::Max, [unclamped, lowerValue]),
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
+            // Its value as a math, read by its math shape's props, as the
+            // current core's (a math there, #2866).
+            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false }), [value]) { private },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(crate::components::values::math::SIMPLIFY),
@@ -1002,12 +1028,16 @@ pub(crate) mod clamp_number {
             padZeros: display,
             avoidScientificNotation: display,
             displayBlanks: echo("true"),
+            // Whether its value is compared in any order, as a `<math>`'s: as
+            // written, else a sole reference child's (ADR 0104).
+            unordered: display,
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            unordered: Flag(false),
         }
         children: Value,
         planner: Props,

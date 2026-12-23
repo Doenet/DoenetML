@@ -68,6 +68,7 @@ impl Planning<'_> {
         };
         let source = if let Some(k) = child {
             let p = self.ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Elem(k)],
                 prop: None,
@@ -162,6 +163,7 @@ impl Planning<'_> {
         });
         if let Some(k) = child {
             let p = self.ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Elem(k)],
                 prop: None,

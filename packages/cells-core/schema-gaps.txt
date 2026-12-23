@@ -46,8 +46,6 @@
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@feedbackText                     #2866
-*@for                              #2866
-*@forObject                        #2866
 *@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
 *@includeErrorInNumberExponents    #2866
@@ -55,14 +53,12 @@
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
-*@maskLabel                        #2866
 *@matchBlanks                      #2866
 *@matchByExactPositions            #2866
 *@matchCase                        #2866
 *@matchWholeWord                   #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
-*@numbers                          #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
@@ -75,7 +71,6 @@
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
-*@textType                         #2866
 *@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@updateWith                       #2866
@@ -126,12 +121,9 @@
 *.functionSymbols                  #2866
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
-*.hasLatex                         #2866
 *.hiddenControls                   #2866
 *.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
-*.isNumber                         #2866
-*.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
 *.list                             #2866
@@ -163,20 +155,17 @@
 *.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.removedFunctionNames             #2866
-*.rendered                         #2866
 *.resetFunctionNames               #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
 *.standardDeviations               #2866
-*.statisticsToDisplay              #2866
 *.styleDescription                 #2866
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.valueToRecordOnSubmit            #2866
-*.vector                           #2866
 *.weights                          #2866
 *.widths                           #2866
 *.words                            #2866
@@ -197,8 +186,6 @@
 abs@assumptions                    #2866
 abs@createIntervals                #2866
 abs@createVectors                  #2866
-abs@unordered                      #2866
-abs.unordered                      #2866
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
@@ -211,8 +198,6 @@ argMax@parseScientificNotation     #2866
 argMax@simplify                    #2866
 argMax@splitSymbols                #2866
 argMax@unordered                   #2866
-argMax.matrixSize                  #2866
-argMax.rows                        #2866
 argMax.x                           #2866
 argMax.y                           #2866
 argMin@assumptions                 #2866
@@ -225,8 +210,6 @@ argMin@parseScientificNotation     #2866
 argMin@simplify                    #2866
 argMin@splitSymbols                #2866
 argMin@unordered                   #2866
-argMin.matrixSize                  #2866
-argMin.rows                        #2866
 argMin.x                           #2866
 argMin.y                           #2866
 attractTo.relativeToGraphScales    #2866
@@ -258,8 +241,6 @@ case.isResponse                    #2866  ADR 0017: a case's name names no compo
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
-ceil@unordered                     #2866
-ceil.unordered                     #2866
 chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@closed                       #2866
 chart@decorative                   #2866
@@ -327,10 +308,6 @@ clampNumber@functionSymbols        #2866
 clampNumber@parseScientificNotation #2866
 clampNumber@simplify               #2866
 clampNumber@splitSymbols           #2866
-clampNumber@unordered              #2866
-clampNumber.matrixSize             #2866
-clampNumber.rows                   #2866
-clampNumber.unordered              #2866
 clampNumber.x                      #2866
 clampNumber.y                      #2866
 cobwebPolyline@allowDilation       #2866
@@ -389,8 +366,6 @@ count@format                       #2866
 count@functionSymbols              #2866
 count@parseScientificNotation      #2866
 count@splitSymbols                 #2866
-count@unordered                    #2866
-count.unordered                    #2866
 curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
@@ -436,13 +411,9 @@ extractMath@functionSymbols        #2866
 extractMath@parseScientificNotation #2866
 extractMath@simplify               #2866
 extractMath@splitSymbols           #2866
-extractMath@unordered              #2866
-extractMath.unordered              #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
-floor@unordered                    #2866
-floor.unordered                    #2866
 fractionInput@format               #2866
 fractionInput@functionSymbols      #2866
 fractionInput@parseScientificNotation #2866
@@ -465,8 +436,6 @@ gcd@format                         #2866
 gcd@functionSymbols                #2866
 gcd@parseScientificNotation        #2866
 gcd@splitSymbols                   #2866
-gcd@unordered                      #2866
-gcd.unordered                      #2866
 hint.title                         #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #2866
@@ -481,8 +450,6 @@ interval.unordered                 #2866
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
-label.latex                        #2866
-label.text                         #2866
 lcm@assumptions                    #2866
 lcm@createIntervals                #2866
 lcm@createVectors                  #2866
@@ -490,8 +457,6 @@ lcm@format                         #2866
 lcm@functionSymbols                #2866
 lcm@parseScientificNotation        #2866
 lcm@splitSymbols                   #2866
-lcm@unordered                      #2866
-lcm.unordered                      #2866
 legend@applyStyleToLabel           #2866
 line.latex                         #2866
 line.text                          #2866
@@ -527,8 +492,6 @@ max@format                         #2866
 max@functionSymbols                #2866
 max@parseScientificNotation        #2866
 max@splitSymbols                   #2866
-max@unordered                      #2866
-max.unordered                      #2866
 mdash.text                         #2866
 me.math                            #2866
 mean@assumptions                   #2866
@@ -538,8 +501,6 @@ mean@format                        #2866
 mean@functionSymbols               #2866
 mean@parseScientificNotation       #2866
 mean@splitSymbols                  #2866
-mean@unordered                     #2866
-mean.unordered                     #2866
 median@assumptions                 #2866
 median@createIntervals             #2866
 median@createVectors               #2866
@@ -547,8 +508,6 @@ median@format                      #2866
 median@functionSymbols             #2866
 median@parseScientificNotation     #2866
 median@splitSymbols                #2866
-median@unordered                   #2866
-median.unordered                   #2866
 men.math                           #2866
 min@assumptions                    #2866
 min@createIntervals                #2866
@@ -557,8 +516,6 @@ min@format                         #2866
 min@functionSymbols                #2866
 min@parseScientificNotation        #2866
 min@splitSymbols                   #2866
-min@unordered                      #2866
-min.unordered                      #2866
 mod@assumptions                    #2866
 mod@createIntervals                #2866
 mod@createVectors                  #2866
@@ -566,8 +523,6 @@ mod@format                         #2866
 mod@functionSymbols                #2866
 mod@parseScientificNotation        #2866
 mod@splitSymbols                   #2866
-mod@unordered                      #2866
-mod.unordered                      #2866
 mrow@anchor                        #2866
 mrow@draggable                     #2866
 mrow@positionFromAnchor            #2866
@@ -625,8 +580,6 @@ product@format                     #2866
 product@functionSymbols            #2866
 product@parseScientificNotation    #2866
 product@splitSymbols               #2866
-product@unordered                  #2866
-product.unordered                  #2866
 rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
@@ -661,8 +614,6 @@ round.text                         #2866  shown with 14 digits by default, which
 round@assumptions                  #2866
 round@createIntervals              #2866
 round@createVectors                #2866
-round@unordered                    #2866
-round.unordered                    #2866
 rq.text                            #2866
 rsq.text                           #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
@@ -677,14 +628,10 @@ series.x                           #2866
 setSmallToZero@assumptions         #2866
 setSmallToZero@createIntervals     #2866
 setSmallToZero@createVectors       #2866
-setSmallToZero@unordered           #2866
-setSmallToZero.unordered           #2866
 shortDescription.text              #2866
 sign@assumptions                   #2866
 sign@createIntervals               #2866
 sign@createVectors                 #2866
-sign@unordered                     #2866
-sign.unordered                     #2866
 slider@type                        #2866
 solveEquations.variables           #2866
 standardDeviation@assumptions      #2866
@@ -694,8 +641,6 @@ standardDeviation@format           #2866
 standardDeviation@functionSymbols  #2866
 standardDeviation@parseScientificNotation #2866
 standardDeviation@splitSymbols     #2866
-standardDeviation@unordered        #2866
-standardDeviation.unordered        #2866
 stickyGroup@applyStyleToLabel      #2866
 subsetOfReals@assumptions          #2866
 subsetOfReals@createIntervals      #2866
@@ -711,8 +656,6 @@ sum@format                         #2866
 sum@functionSymbols                #2866
 sum@parseScientificNotation        #2866
 sum@splitSymbols                   #2866
-sum@unordered                      #2866
-sum.unordered                      #2866
 tally.numItems                     #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
@@ -729,8 +672,6 @@ variance@format                    #2866
 variance@functionSymbols           #2866
 variance@parseScientificNotation   #2866
 variance@splitSymbols              #2866
-variance@unordered                 #2866
-variance.unordered                 #2866
 vector.latex                       #2866
 video@aspectRatio                  #2866
 video.aspectRatio                  #2866
@@ -775,10 +716,6 @@ wrapNumberPeriodic@functionSymbols #2866
 wrapNumberPeriodic@parseScientificNotation #2866
 wrapNumberPeriodic@simplify        #2866
 wrapNumberPeriodic@splitSymbols    #2866
-wrapNumberPeriodic@unordered       #2866
-wrapNumberPeriodic.matrixSize      #2866
-wrapNumberPeriodic.rows            #2866
-wrapNumberPeriodic.unordered       #2866
 wrapNumberPeriodic.x               #2866
 wrapNumberPeriodic.y               #2866
 xLabel@anchor                      #2866
