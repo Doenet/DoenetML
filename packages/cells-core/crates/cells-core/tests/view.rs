@@ -4277,12 +4277,14 @@ fn a_maths_list_among_pieces_is_its_entries() {
 
 /// A style number read from an input colors a text's words, a function's
 /// drawn as text in a group it writes, and a point, and follows what is
-/// typed (#4227): its cell is kept though no renderer reads it.
+/// typed (#4227): its cell is kept though no renderer reads it. One
+/// nothing writes colors nothing.
 #[test]
 fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
     let mut doc = load(
         r#"<mathInput name="sn" prefill="2"/><graph><point name="P" styleNumber="$sn"/><point name="P2" styleNumber="2"/><point name="P3" styleNumber="3"/></graph>
-           <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>"#,
+           <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>
+           <p><function name="g">x</function></p>"#,
     )
     .unwrap();
     let color = |doc: &Document, name: &str| {
@@ -4300,6 +4302,14 @@ fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
         props(element(&root, &view, doc, name))["selectedStyle"]["markerColor"].clone()
     };
     assert_eq!(marker(&doc, "P"), marker(&doc, "P2"));
+    // A function whose style number no one writes, its default 1, is in
+    // the page's text color: no text style is sent.
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let g = props(element(&root, &v, &doc, "g"));
+    assert!(
+        g.get("selectedStyle").is_none() && g.get("textStyleWhereDrawn").is_none(),
+        "{g:?}"
+    );
     let sn = doc.cell("sn", "expr").unwrap();
     let three = doc.parse_math("3").unwrap();
     doc.request(&[Request {
