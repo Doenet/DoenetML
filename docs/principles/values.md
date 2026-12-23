@@ -1673,18 +1673,12 @@ expectedFailures:
             - "after step 3 (typeMath): q shows"
     cells:
         ref: "#4555"
-        reason: "an aspectRatio not written is NaN and takes no change"
+        reason: "math typed into an input bound to a number (1/2) is not written to it"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): b shows"
-            - "after step 1 (typeMath): q shows"
             - "after step 2 (reload): p shows"
             - "after step 2 (reload): b shows"
-            - "after step 2 (reload): q shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -2110,10 +2104,9 @@ expect: { showsOf: [{ name: p, shows: "＿|false|false|true" }, { name: q, shows
 expectedFailures:
     cells:
         ref: "#4555"
-        reason: "an award's feedbackText not written is an empty text, not a blank, and an image's aspectRatio not written makes a sum NaN"
+        reason: "an award's feedbackText not written is an empty text, not a blank"
         fails:
             - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank

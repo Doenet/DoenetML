@@ -90,8 +90,8 @@ component! {
         // How many choices it has (#2995).
         numChoices: by_planner,
         // Whether it is a dropdown (choiceInput.inline): written on it or
-        // its source, else its answer's.
-        inline: by_planner { boolean },
+        // its source, else its answer's: a bare extend sits elsewhere.
+        inline: by_planner { boolean, sited },
         // Its choices' feedbacks, of the one submitted (#2993), joined by
         // spaces, and how many.
         feedbacks: by_planner { text },

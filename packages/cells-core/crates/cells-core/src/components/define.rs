@@ -69,6 +69,7 @@ const BLANK: PropDef = PropDef {
     private: false,
     unnamed: false,
     derived: false,
+    sited: false,
     expr: None,
     choices: None,
     echo: None,
@@ -377,6 +378,11 @@ impl Prop {
     /// though no renderer requests it.
     pub(super) const fn written_by_action(mut self) -> Self {
         self.def.written_by_action = true;
+        self
+    }
+    /// A flag taken from where it sits ([`PropDef::sited`]).
+    pub(super) const fn sited(mut self) -> Self {
+        self.def.sited = true;
         self
     }
     /// The core's own bookkeeping, which no reference names
@@ -1608,7 +1614,8 @@ macro_rules! component {
                 $(, interactive: $lvinteractive:literal)?
                 $(, rendered: $lvrendered:literal)?
                 $(, live: $lvlive:ident)?
-                $(, sequences: [$($lvseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($lvseq:ident),+ $(,)?])?
+                $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
                 $(, rendered: $lprendered:literal)? $(,)?)?
@@ -1762,6 +1769,7 @@ macro_rules! component {
                     quiet: &[],
                     written: &[],
                     sequence_lives: &[
+                        $($($((stringify!($lvslseq), stringify!($lvsllive)),)+)?)?
                         $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
                     ],
                 }))?

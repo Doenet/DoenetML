@@ -76,8 +76,8 @@ spec! {
         doenet r#"<sampleRandomNumbers name="a" type="normalMixture" means="0 10" standardDeviations="0" numSamples="3"/>
                   <sampleRandomNumbers name="b" type="normalMixture" means="1 2 3" variances="4 9 16" weights="1 2 1"/>
                   <sampleRandomNumbers name="c"/>
-                  <text name="t">$a.means|$a.standardDeviations|$a.variances|[$a.weights]|$b.standardDeviations|$b.variances|$b.weights|[$c.means]</text>"#;
-        expect { "t.value" = "0, 10|0|0|[]|2, 3, 4|4, 9, 16|1, 2, 1|[]" }
+                  <text name="t">$a.means|$a.standardDeviations|$a.variances|[$a.weights]|$b.standardDeviations|$b.variances|$b.weights|[$c.means]|$c.standardDeviations|$c.variances</text>"#;
+        expect { "t.value" = "0, 10|0|0|[1]|2, 3, 4|4, 9, 16|1, 2, 1|[]|1|1" }
         diagnostics []
     }
 }

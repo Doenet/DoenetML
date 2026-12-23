@@ -410,6 +410,17 @@ pub(crate) struct HoldBy {
     pub(crate) spares: Vec<u16>,
 }
 
+/// In a [`HoldBy`]'s spares: every port past the element's table too (a
+/// value drawn at its anchor, whose `fixLocation` holds where it is drawn
+/// alone).
+pub(crate) const SPARES_PAST_TABLE: u16 = u16::MAX;
+
+/// Whether a flag whose spares are `spares` spares port `pi` of an element
+/// whose table has `n_table` ports.
+pub(crate) fn spared(spares: &[u16], n_table: usize, pi: usize) -> bool {
+    spares.contains(&(pi as u16)) || (pi >= n_table && spares.contains(&SPARES_PAST_TABLE))
+}
+
 /// What a hold reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum HoldFlag {

@@ -275,12 +275,6 @@ expect:
     shows: "[answer] [] [] ⟦e0100⟧ true false"
     diagnostics:
         - { level: error, marks: '<choiceInput name="lx" extend="$l" inline/>' }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "a bare extend copies its source's inline, so one of a choice input inline by its answer's inline is inline too: $cx.inline is true"
-        fails:
-            - "after the load: shows"
 ```
 
 ## The order of the choices
@@ -581,8 +575,8 @@ expectedFailures:
             - 'after the load (variant 2): no warning at "preSelect"'
             - 'after the load (variant 3): no warning at "preSelect"'
     cells:
-        ref: "#2995"
-        reason: "which preSelect is ignored follows the order drawn at the load, and diagnostics are the compile stage's: no warning"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "which preSelect is ignored follows the order drawn at the load; diagnostics are the compile's, so there is no warning (the choice made is right)"
         fails:
             - 'after the load (variant 1): no warning at "preSelect"'
             - 'after the load (variant 2): no warning at "preSelect"'
@@ -634,8 +628,8 @@ expectedFailures:
             - "after the load: shows"
             - 'no info at "preselectChoice=\"$n\"'
     cells:
-        ref: "#2995"
-        reason: "diagnostics are the compile stage's, and what a value that can change names is known only at the load: no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "what a value that can change names is a runtime fact; diagnostics are the compile's, so there is no info (nothing is chosen, as it should be)"
         fails:
             - 'no info at "preselectChoice=\"$n\"'
 ```
@@ -841,7 +835,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "bindValueTo with selectMultiple is unsupported: the first input is an error, and there is nothing to choose in"
+        reason: "parked, feature work: selectMultiple with bindValueTo and shuffled choices is refused loudly (choice_input.rs `bound_chosen`, cells-unsupported); TextItemsNamed and its inverse read the choices as written, not as shown"
         fails:
             - "after the load (variant 3): o shows"
             - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple>'

@@ -111,6 +111,27 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr_peek(node, row.name) else {
+                // Whether a drag moves a value a graph draws at its anchor,
+                // not written: a value of its own, true to start, which a
+                // request may set (`bindValueTo="$t.draggable"`), unless
+                // an extend's referent decides it. With no graph above it
+                // nothing drags it: the default (ADR 0019).
+                if row.name == "draggable"
+                    && self.tables[t.index()].plans[e.index()].extend.is_none()
+                    && self.rd.under_graph(t, e)
+                {
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let port = Port::saturating(props.len());
+                    props.push(Source::given(1.0));
+                    self.planned.echoes.insert((node, op), port);
+                    // Saved by its name, as state a request set
+                    // (`_draggable`).
+                    self.planned.given.entry((t, e)).or_default().insert(
+                        GivenId::Param(crate::compile::api::Param::declared("draggable")),
+                        port,
+                    );
+                    continue;
+                }
                 // Not written where the element writes the setting this
                 // one is coupled with: `displayDigits` is 0 and
                 // `displayDecimals` -Infinity, ahead of an extend's, as
@@ -139,6 +160,10 @@ impl Planning<'_> {
                     let picked =
                         pick_choice(echo.choices.unwrap_or(&[]), &text).unwrap_or(echo.default);
                     self.choice_text(picked)
+                }
+                // A list of words, as the current core shows it.
+                Some(text) if echo.words => {
+                    self.choice_text(&crate::components::derived::words_shown(&text))
                 }
                 Some(text) => self.echo_literal(kind, &text),
                 None => self.echo_reference(t, e, a, row.name, kind)?,
@@ -470,7 +495,13 @@ impl Planning<'_> {
             return Ok(None);
         }
         let named = self.rd.prop_named(&self.ar, t, p, name)?;
-        self.ar.ref_mut(p).prop = named;
+        // A plan the compile spells: the reader takes the setting not
+        // given, not the default an author's `$m.displayDigits` reads
+        // (`walk`).
+        let spelled = format!("{}.{name}", self.ar.ref_display(d, p));
+        let plan = self.ar.ref_mut(p);
+        plan.prop = named;
+        plan.display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::reference(p)))
     }
 }

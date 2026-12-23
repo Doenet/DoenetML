@@ -2528,16 +2528,6 @@ expect:
         - { ref: $g.styleNumber, value: 3 }
     diagnostics:
         - { level: info, marks: styleNumber="2" }
-expectedFailures:
-    cells:
-        ref: "#4227, #2983"
-        reason: "no text color is sent for a function drawn as text (#4227); styleNumber isn't a property, and there is no info at styleNumber outside a graph (#2983)"
-        fails:
-            - "after the load: renders b: textColor"
-            - "after the load: renders gr: textColor"
-            - "after the load: $f.styleNumber is"
-            - "after the load: $g.styleNumber is"
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case

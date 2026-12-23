@@ -389,6 +389,14 @@ impl Document {
         }
     }
 
+    /// The number `text` is, read as math reads text, as the current core
+    /// evaluates a typed math to a number (VALUES-2.8: `3/4` is 0.75, `pi`
+    /// is π): what a host writes to a math input bound to a number (CORE-REQUESTS
+    /// row 173). The missing value (NaN) for text that is no real number.
+    pub fn number_of_text(&mut self, text: &str) -> f64 {
+        self.math.engine.number_of_text(text)
+    }
+
     /// Parse math text (what a student typed) into the engine: the value to
     /// request on a mathInput's `expr` cell. A comma outside brackets is
     /// refused as invalid input, as text that does not parse is: a math is
@@ -648,6 +656,26 @@ impl Document {
     pub fn symbolic_text(&self, cell: CellIdx) -> Option<String> {
         crate::program::symbolic_handle(self.cells[cell.index()])
             .map(|h| self.math.engine.text(crate::sym::Handle::new(h)))
+    }
+
+    /// The handle of the math number component `c` shows for its value
+    /// `v`: a symbolic number (a point's coordinate `a`, #3441) shown by
+    /// what a reference made, `$P.x`, which the current core holds as
+    /// math; none for a `<number>` written with it,
+    /// `<number>$P.x</number>`, or a reference to one, which it evaluates
+    /// to NaN.
+    pub(crate) fn number_shown_math(&self, c: CompIdx, v: f64) -> Option<Handle> {
+        let h = crate::program::symbolic_handle(v)?;
+        let mut root = c;
+        while let Some(r) = self.components.referent(root) {
+            root = r;
+        }
+        let written = self.components.dast_node[root.index()] != NodeId::NONE;
+        let a_number = matches!(
+            self.component_type(root).text_kind(),
+            Some(TextKind::Number(_))
+        );
+        (!(written && a_number)).then(|| Handle::new(h))
     }
 
     /// Whether a math cell holds one component of an `<odeSystem>`'s

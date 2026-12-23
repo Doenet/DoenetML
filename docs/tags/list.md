@@ -651,6 +651,42 @@ expect:
         - { level: warning, marks: <numberList name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></numberList> }
 ```
 
+```yaml case
+principle: LISTS-1.6
+name: the diagnostic for unbalanced brackets in a typed list tag names the tag as written
+doenetML: |
+    <textList name="tl">a) apple, b) banana</textList>
+    <mathList name="ml">f(a, b</mathList>
+    <tupleList name="tp">(1, 2) (3, 4</tupleList>
+    <p>$tl.numItems $ml.numItems $tp.numItems</p>
+expect:
+    shows: "a) apple, b) banana ＿, b ＿, ＿, 4 2 2 3"
+    diagnostics:
+        - { level: warning, marks: '<textList name="tl">a) apple, b) banana</textList>', code: doenet-w0267 }
+        - { level: warning, marks: '<mathList name="ml">f(a, b</mathList>', code: doenet-w0267 }
+        - { level: warning, marks: '<tupleList name="tp">(1, 2) (3, 4</tupleList>', code: doenet-w0267 }
+        - { level: info, marks: '<textList name="tl">a) apple, b) banana</textList>', quotes: ["<textList>"], code: doenet-i0058 }
+        - { level: warning, marks: '<mathList name="ml">f(a, b</mathList>', quotes: ["<mathList>"], code: doenet-i0058 }
+        - { level: warning, marks: '<tupleList name="tp">(1, 2) (3, 4</tupleList>', quotes: ["<tupleList>"], code: doenet-i0058 }
+expectedFailures:
+    js:
+        ref: "#4622"
+        reason: "the diagnostics name each typed list tag <list>"
+        fails:
+            - 'after the load: no info at "<textList name=\"tl\">a) apple, b) banana</textList>"'
+            - 'after the load: no warning at "<mathList name=\"ml\">f(a, b</mathList>"'
+            - 'after the load: no warning at "<tupleList name=\"tp\">(1, 2) (3, 4</tupleList>"'
+            - 'after the load: unexpected info doenet-i0058 at "<textList name=\"tl\">a) apple, b) banana</textList>"'
+            - 'after the load: unexpected warning doenet-i0058 at "<mathList name=\"ml\">f(a, b</mathList>"'
+            - 'after the load: unexpected warning doenet-i0058 at "<tupleList name=\"tp\">(1, 2) (3, 4</tupleList>"'
+    cells:
+        ref: "#4691"
+        reason: "the info of a textList names it <list>"
+        fails:
+            - 'after the load: no info at "<textList name=\"tl\">a) apple, b) banana</textList>"'
+            - 'after the load: unexpected info doenet-i0058 at "<textList name=\"tl\">a) apple, b) banana</textList>"'
+```
+
 ## How many entries
 
 ### list.max-number: `maxNumber` keeps the first that many entries, and may follow a value that changes

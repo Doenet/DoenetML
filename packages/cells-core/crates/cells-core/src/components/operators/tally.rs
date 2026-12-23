@@ -58,6 +58,8 @@ component! {
         rendered: true,
         live: numComponents,
         sequences: [categories],
+        // As many categories as counts: read whole, a list as long.
+        sequence_live: [categories: numComponents],
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

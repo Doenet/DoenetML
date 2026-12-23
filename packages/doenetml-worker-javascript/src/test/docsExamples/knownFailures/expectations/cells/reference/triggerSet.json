@@ -22,15 +22,6 @@
             "unexpected info doenet-w0223 at \"<updateValue \\n      target=\\\"$circ.styleNumber\\\" \\n      newValue=\\\"$circ.styleNumber + 1\\\"\\n    />\""
         ]
     },
-    "reference/triggerSet.mdx#ce15d44aab": {
-        "ref": "#4110",
-        "reason": "anchor is an unsupported attribute on a triggerSet: an error box, and no anchor property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$trigger.anchor\"",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\""
-        ]
-    },
     "reference/triggerSet.mdx#fd2c036658": {
         "ref": "#2983, #4110",
         "reason": "anchor is an unsupported attribute on a triggerSet (an error box), and a circle's styleNumber can't take an updateValue's change (doenet-w0223)",

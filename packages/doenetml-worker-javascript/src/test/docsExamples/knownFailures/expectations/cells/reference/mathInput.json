@@ -11,7 +11,7 @@
     },
     "reference/mathInput.mdx#4efac63c51": {
         "ref": "#2996",
-        "reason": "a math input's attributes aren't props, and prefillLatex is unsupported",
+        "reason": "functionSymbols, a list of texts, isn't a prop of a math input (its prefill is, since eea3f088f)",
         "fails": [
             "after the load: shows",
             "unexpected error cells-unknown-prop at \"$mi1.functionSymbols"
