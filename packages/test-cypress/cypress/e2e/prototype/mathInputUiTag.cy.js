@@ -304,43 +304,32 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
     });
 
-    knownFailure(
-        "#2928",
-        "the prototype math input has no preview",
-        "Escape in math input closes preview until next interaction",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("Escape in math input closes preview until next interaction", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p><mathInput name="mi" showPreview /></p>
     <p><math name="iv" extend="$mi.immediateValue" /></p>
     `);
 
-            cy.get("#mi textarea").focus().type("x", { force: true });
-            shouldHaveMathText("#iv", "x");
-            cy.wait(600);
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            shouldContainMathText("#mi-preview", "x");
+        cy.get("#mi textarea").focus().type("x", { force: true });
+        shouldHaveMathText("#iv", "x");
+        cy.wait(600);
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        shouldContainMathText("#mi-preview", "x");
 
-            cy.get("#mi textarea").type("{esc}", { force: true });
-            cy.get("#mi textarea").should("be.focused");
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
+        cy.get("#mi textarea").type("{esc}", { force: true });
+        cy.get("#mi textarea").should("be.focused");
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
 
-            cy.wait(600);
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
+        cy.wait(600);
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
 
-            cy.get("#mi textarea").type("+1", { force: true });
-            shouldHaveMathText("#iv", "x+1");
-            cy.get("#mi [data-test='MathInput Preview']").should(
-                "not.be.visible",
-            );
-            cy.wait(600);
-            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
-            shouldContainMathText("#mi-preview", "x+1");
-        },
-    );
+        cy.get("#mi textarea").type("+1", { force: true });
+        shouldHaveMathText("#iv", "x+1");
+        cy.get("#mi [data-test='MathInput Preview']").should("not.be.visible");
+        cy.wait(600);
+        cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+        shouldContainMathText("#mi-preview", "x+1");
+    });
 
     it("aria-details adds preview id only while preview is open", () => {
         postDoenetMLWithMathJaxPrimed(`
@@ -522,91 +511,79 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         });
     });
 
-    knownFailure(
-        "#2928",
-        "function names don't reach the prototype MathQuill field",
-        "additionalFunctionNames and removedFunctionNames flow through to MathQuill auto-formatting",
-        () => {
-            // Locks in the worker -> renderer -> MathQuill pipeline for the
-            // additional/removed deltas. The LSP-side breakdown logic is
-            // tested in `computeContextHelp.test.ts`, but only Cypress
-            // exercises the full chain (worker `forRenderer: true`,
-            // renderer `useMemo` deps, merge helper, MathQuill mount).
-            //
-            // Three separate mathInputs keep each assertion's input field
-            // single-purpose — typing `min` and then `erf` into one field
-            // would produce `minerf` and depend on MathQuill's internal
-            // tokenization to surface the right spans.
-            loadPrototype(`
+    it("additionalFunctionNames and removedFunctionNames flow through to MathQuill auto-formatting", () => {
+        // Locks in the worker -> renderer -> MathQuill pipeline for the
+        // additional/removed deltas. The LSP-side breakdown logic is
+        // tested in `computeContextHelp.test.ts`, but only Cypress
+        // exercises the full chain (worker `forRenderer: true`,
+        // renderer `useMemo` deps, merge helper, MathQuill mount).
+        //
+        // Three separate mathInputs keep each assertion's input field
+        // single-purpose — typing `min` and then `erf` into one field
+        // would produce `minerf` and depend on MathQuill's internal
+        // tokenization to surface the right spans.
+        loadPrototype(`
     <p><mathInput name="defaults" /></p>
     <p><mathInput name="removed" removedFunctionNames="min" /></p>
     <p><mathInput name="added" additionalFunctionNames="erf" /></p>
     `);
 
-            cy.get("#defaults .mq-editable-field").should("exist");
-            cy.get("#removed .mq-editable-field").should("exist");
-            cy.get("#added .mq-editable-field").should("exist");
+        cy.get("#defaults .mq-editable-field").should("exist");
+        cy.get("#removed .mq-editable-field").should("exist");
+        cy.get("#added .mq-editable-field").should("exist");
 
-            // Sanity baseline: in a default mathInput `min` auto-formats.
-            cy.get("#defaults textarea").type("min", { force: true });
-            cy.get("#defaults .mq-editable-field .mq-operator-name").should(
-                "exist",
-            );
+        // Sanity baseline: in a default mathInput `min` auto-formats.
+        cy.get("#defaults textarea").type("min", { force: true });
+        cy.get("#defaults .mq-editable-field .mq-operator-name").should(
+            "exist",
+        );
 
-            // `removedFunctionNames="min"` drops `min` so typing it leaves
-            // three plain variables (no operator-name span).
-            cy.get("#removed textarea").type("min", { force: true });
-            cy.get("#removed .mq-editable-field").should("contain.text", "min");
-            cy.get("#removed .mq-editable-field .mq-operator-name").should(
-                "not.exist",
-            );
+        // `removedFunctionNames="min"` drops `min` so typing it leaves
+        // three plain variables (no operator-name span).
+        cy.get("#removed textarea").type("min", { force: true });
+        cy.get("#removed .mq-editable-field").should("contain.text", "min");
+        cy.get("#removed .mq-editable-field .mq-operator-name").should(
+            "not.exist",
+        );
 
-            // `additionalFunctionNames="erf"` adds `erf` to the auto-format
-            // list, so typing it formats as a function.
-            cy.get("#added textarea").type("erf", { force: true });
-            cy.get("#added .mq-editable-field .mq-operator-name").should(
-                "exist",
-            );
-        },
-    );
+        // `additionalFunctionNames="erf"` adds `erf` to the auto-format
+        // list, so typing it formats as a function.
+        cy.get("#added textarea").type("erf", { force: true });
+        cy.get("#added .mq-editable-field .mq-operator-name").should("exist");
+    });
 
-    knownFailure(
-        "#2928",
-        "function names don't reach the prototype MathQuill field",
-        "resetFunctionNames='' mounts without crashing and disables auto-formatting",
-        () => {
-            // Regression: handing MathQuill an empty `autoOperatorNames`
-            // string crashes the `EditableMathField` mount (#1205). The
-            // renderer now substitutes a sentinel when the effective list
-            // is empty, so the mount succeeds and no real identifier
-            // auto-formats. Confirm both halves: the field renders, and
-            // typing a default-list identifier (`min`) does NOT add the
-            // `mq-operator-name` class that signals function formatting.
-            loadPrototype(`
+    it("resetFunctionNames='' mounts without crashing and disables auto-formatting", () => {
+        // Regression: handing MathQuill an empty `autoOperatorNames`
+        // string crashes the `EditableMathField` mount (#1205). The
+        // renderer now substitutes a sentinel when the effective list
+        // is empty, so the mount succeeds and no real identifier
+        // auto-formats. Confirm both halves: the field renders, and
+        // typing a default-list identifier (`min`) does NOT add the
+        // `mq-operator-name` class that signals function formatting.
+        loadPrototype(`
     <p><mathInput name="empty" resetFunctionNames="" /></p>
     <p><mathInput name="defaults" /></p>
     `);
 
-            // The mount succeeded if the editable fields are present.
-            cy.get("#empty .mq-editable-field").should("exist");
-            cy.get("#defaults .mq-editable-field").should("exist");
+        // The mount succeeded if the editable fields are present.
+        cy.get("#empty .mq-editable-field").should("exist");
+        cy.get("#defaults .mq-editable-field").should("exist");
 
-            // Default mathInput: typing `min` is auto-formatted as a
-            // function (MathQuill emits `mq-operator-name` spans).
-            cy.get("#defaults textarea").type("min", { force: true });
-            cy.get("#defaults .mq-editable-field .mq-operator-name").should(
-                "exist",
-            );
+        // Default mathInput: typing `min` is auto-formatted as a
+        // function (MathQuill emits `mq-operator-name` spans).
+        cy.get("#defaults textarea").type("min", { force: true });
+        cy.get("#defaults .mq-editable-field .mq-operator-name").should(
+            "exist",
+        );
 
-            // Reset-to-empty mathInput: same input, no auto-formatting,
-            // so no `mq-operator-name` spans appear.
-            cy.get("#empty textarea").type("min", { force: true });
-            cy.get("#empty .mq-editable-field").should("contain.text", "min");
-            cy.get("#empty .mq-editable-field .mq-operator-name").should(
-                "not.exist",
-            );
-        },
-    );
+        // Reset-to-empty mathInput: same input, no auto-formatting,
+        // so no `mq-operator-name` spans appear.
+        cy.get("#empty textarea").type("min", { force: true });
+        cy.get("#empty .mq-editable-field").should("contain.text", "min");
+        cy.get("#empty .mq-editable-field .mq-operator-name").should(
+            "not.exist",
+        );
+    });
 
     knownFailure(
         "#3677",

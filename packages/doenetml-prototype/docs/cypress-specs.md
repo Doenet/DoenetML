@@ -437,14 +437,13 @@ reload/host cases, which move to family 7.
      almost all known failures):
      - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
        inputs draw no label element;
-   - **Ported**: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 7 of
+   - **Ported**: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 10 of
      15 pass, its skipped theorem case kept skipped as in the original; the two
      postponeRendering cases aren't ported, an accepted difference: the cells core renders
      at load, so there's no Initializing state) and
      `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 4 of 6). Known failures: in
-     sectioning, an untitled aside's title, the `boxed` prop and a ref to an untitled
-     section (CORE-REQUESTS rows 105–107), and an untitled problem's list id (the core's
-     naming, with L); in label, a matrixInput's label drops its markup ids (#3348, H) and a copy of a
+     sectioning, the `boxed` prop and a ref to an untitled section (CORE-REQUESTS
+     rows 105 and 107); in label, the core's view gives a matrixInput's label markup generated ids (H sending L a row) and a copy of a
      label loses its markup (sent to L).
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
@@ -507,8 +506,8 @@ reload/host cases, which move to family 7.
    - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
      `repeatTag` (`.cy.js`). The repeat cases name the document (`<document name="doc">`),
      where the original read it as `#_id_0`: the prototype gives an unnamed document no
-     id. Known failures, on CORE-REQUESTS rows 96–99: a math sequence whose count follows a value,
-     the wording of selectFromSequence's error, a bare copy of a collect, and a value
+     id. Known failures, on CORE-REQUESTS rows 97–99 (row 96, a math sequence whose count
+     follows a value, is fixed and passes): the wording of selectFromSequence's error, a bare copy of a collect, and a value
      written to a sorted entry. collectsortshuffle's last two are their own cases, so the
      rest of its case still runs.
      - `baseComponent/renderCommas.cy.js`
@@ -531,6 +530,11 @@ reload/host cases, which move to family 7.
        not `callAction1`; one more case reloads through `initialState`. All pass: the cells
        worker throttles its reports to the host as the JavaScript core does, and the
        prototype hands the host what the throttle holds back when the page hides;
+     - `docViewerFailedRestoreHold.cy.js` (`doenetml`'s component spec
+       `DoenetViewer.failedRestoreHold.cy.tsx`, #2759): a host's error answer to
+       `SPLICE.getState` is a notice beside the document, and the reports are held back until
+       the reader replaces the saved work or a later answer restores it; saved work in a
+       format the core can't read (#1944) is told of and held for in the same way;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
        `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
@@ -574,8 +578,8 @@ reload/host cases, which move to family 7.
    - **Ported** whole in `prototype/`: `pretzelTag.cy.js` (the problem order the original
      read from state variables is read from the statements drawn), `sampleprimenumbersTag`
      and `samplerandomnumbersTag` (`.cy.js`; the samples are read from the numbers drawn, the
-     random ones with `displayDigits="15"`). The reload without saved state is a known failure
-     in both: the prototype draws the same variant on every load.
+     random ones with `displayDigits="15"`). Both pass whole, the reload without saved state
+     included (#3996).
      - `answerValidation/pointlocation.cy.js`
      - reload cases from mathinput, textinput and matrixinput
      - `answerValidation/videoProgress.cy.js` (YouTube API)
@@ -604,10 +608,9 @@ spreadsheet, a cell fixed late and a row made a header late.
 `prototype/animatefromsequenceTag.cy.js` holds all 18 cases of
 `tagSpecific/animatefromsequence.cy.js`. Each animator's value, selectedIndex and
 animationOn are shown in the document and read from the page, and a slider is dragged
-where the original called changeValue. 9 cases are known failures on core gaps
-(CORE-REQUESTS rows 86–91): an animation started doesn't take its target's value first, more than 10 excluded
-values, animationMode and allowAdjustmentsWhileRunning as references, a collect of
-paragraphs, a copied 3D point's xs, and invalid targets reported as errors.
+where the original called changeValue. 3 cases are known failures on core gaps
+(CORE-REQUESTS rows 89–91): a collect of paragraphs, a copied 3D point's xs, and invalid
+targets reported as errors. Rows 86–88 are fixed (AF), and those cases pass.
 
 **Do not port**:
 

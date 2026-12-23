@@ -710,6 +710,13 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: it passed only while the input's accessibility diagnostic counted as one"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ```yaml case
@@ -1465,11 +1472,9 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
-with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
-objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
-core, `$P.coords` of a hidden point is hidden with it), #3947 (on the JavaScript core, a hidden
-container's `text` leaves out what is hidden only through it).
+**Status.** Known violations: #3944 (on the cells core, `$P.coords` of a hidden point is hidden
+with it), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
+through it).
 
 **Cases.**
 
@@ -1495,12 +1500,6 @@ doenetML: |
     <interval hide="false">[3,4]</interval><function hide="false">x^3</function>
     <p>$i.value $f.formula $$f(3)</p>
 expect: { shows: "[3, 4] x^{3} (1, 2) x^{2} 9" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a shown function's formula is drawn as a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

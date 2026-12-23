@@ -323,7 +323,7 @@ impl<'a, 'c> Constants<'a, 'c> {
                     }
                     self.iteration(s)
                 }
-                IndexTerm::Cell(_) => return Verdict::Unstable,
+                IndexTerm::Cell(..) => return Verdict::Unstable,
             };
             index = index.corners(r, |a, b| a + b);
         }

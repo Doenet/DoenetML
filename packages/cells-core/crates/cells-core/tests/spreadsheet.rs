@@ -1,5 +1,5 @@
 //! What a reader types into a spreadsheet (spreadsheet.reader-edits, ADR
-//! 0133): the `onChange` action writes a place's text, the `<cell>` placed
+//! 0134): the `onChange` action writes a place's text, the `<cell>` placed
 //! there or the place's own; `fixed` and `disabled` refuse it; a reload
 //! keeps it (SAVING-2.1).
 
@@ -136,7 +136,7 @@ fn a_grown_grid_keeps_what_was_typed() {
 
 /// An extend may name a place's text by an index a repeat computes, an
 /// extend written before or after the spreadsheet: the grid is made
-/// before extends are planned (ADR 0133).
+/// before extends are planned (ADR 0134).
 #[test]
 fn an_extend_reads_a_place_by_an_index_from_a_repeat() {
     let mut doc = load(
@@ -155,4 +155,28 @@ fn an_extend_reads_a_place_by_an_index_from_a_repeat() {
     assert_eq!(shown(&doc, "p"), "x5, x6");
     assert_eq!(type_at(&mut doc, "s", 1, 2, "y"), 0);
     assert_eq!(shown(&doc, "q"), "y");
+}
+
+/// A cell that extends another spreadsheet's cell by its address, in a
+/// repeat: its contents are the place's, once the grids are made (the
+/// measures-of-spread benchmark's `<cell extend="$B.cells[$i+2][2]"/>`).
+#[test]
+fn a_cell_extends_a_place_by_its_address() {
+    let mut doc = load(
+        r#"<spreadsheet name="d"><repeat for="1 2" indexName="i"><row><cell extend="$s.cells[$i+1][2]"/><cell fixed extend="$s.cellA1"/><cell extend="$s.cellC1"/></row></repeat></spreadsheet>
+        <spreadsheet name="s"><row><cell>h</cell><cell>head</cell></row><repeat for="5 6" valueName="v"><row><cell>$v</cell><cell>x$v</cell></row></repeat></spreadsheet>
+        <p name="p"><text extend="$d.cells[2][1].text"/> <text extend="$d.cellB1.text"/> <text extend="$d.cellC2.text"/></p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let shown = |doc: &Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(shown(&doc, "p").trim(), "x6 h");
+    // It follows what is typed into the place it extends.
+    assert_eq!(type_at(&mut doc, "s", 0, 2, "z"), 0);
+    assert_eq!(shown(&doc, "p"), "x6 h z");
 }
