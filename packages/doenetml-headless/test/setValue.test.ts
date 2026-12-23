@@ -380,14 +380,9 @@ describe("setValue and submit", () => {
         );
     });
 
-    failsOnCells(
-        "#3163",
-        'a point that extends a point with fixLocation reads fixLocation true though fixLocation="false" is written on it, so setValue refuses it as fixed',
-    )(
-        "refuses a value the document would not take: a fixed source, a bound fixed value",
-        async () => {
-            await withCore(
-                `<graph>
+    it("refuses a value the document would not take: a fixed source, a bound fixed value", async () => {
+        await withCore(
+            `<graph>
                 <point name="F" fixLocation>(5,5)</point>
                 <point name="G" extend="$F" fixLocation="false" />
                 <point name="H">(1,1)</point>
@@ -401,77 +396,75 @@ describe("setValue and submit", () => {
             <number name="n" fixed>1</number>
             <choiceInput name="ci" bindValueTo="$n"><choice>p</choice><choice>q</choice></choiceInput>
             <math name="f" fixed>1/3</math><fractionInput name="fi" bindValueTo="$f" />`,
-                async (core) => {
-                    const read = async (name: string, property: string) => {
-                        const r = await core.resolvePath(name);
-                        if (r.status !== "resolved") throw Error(name);
-                        return (
-                            await core.readProperties(
-                                r.component.componentIdx,
-                                [property],
-                            )
-                        )[property];
-                    };
-                    for (const [name, value, property, kept] of [
-                        ["G", [8, 9], "xs", [5, 5]],
-                        ["mi", "9", "value", 1],
-                        ["ti", "zz", "value", "a"],
-                        ["bi", true, "value", false],
-                        [
-                            "fi",
-                            { numerator: "1", denominator: "2" },
-                            "value",
-                            ["/", 1, 3],
-                        ],
-                    ] as const) {
-                        const error = await refusal(
-                            setValue(core, name, value as ValueToSet),
-                        );
-                        expect(error.code, name).toBe("targetDisabled");
-                        expect(error.message, name).toContain(
-                            "did not take the value",
-                        );
-                        expect(await read(name, property), name).toEqual(kept);
-                    }
-                    expect((await refusal(setValue(core, "ci", 2))).code).toBe(
-                        "targetDisabled",
+            async (core) => {
+                const read = async (name: string, property: string) => {
+                    const r = await core.resolvePath(name);
+                    if (r.status !== "resolved") throw Error(name);
+                    return (
+                        await core.readProperties(r.component.componentIdx, [
+                            property,
+                        ])
+                    )[property];
+                };
+                for (const [name, value, property, kept] of [
+                    ["G", [8, 9], "xs", [5, 5]],
+                    ["mi", "9", "value", 1],
+                    ["ti", "zz", "value", "a"],
+                    ["bi", true, "value", false],
+                    [
+                        "fi",
+                        { numerator: "1", denominator: "2" },
+                        "value",
+                        // A math as each core's API encodes it
+                        CORE === "cells" ? "1/3" : ["/", 1, 3],
+                    ],
+                ] as const) {
+                    const error = await refusal(
+                        setValue(core, name, value as ValueToSet),
                     );
-                    // A fraction's refusal names the box that did not take it
-                    expect(
-                        (
-                            await refusal(
-                                setValue(core, "fi", {
-                                    numerator: "1",
-                                    denominator: "2",
-                                }),
-                            )
-                        ).message,
-                    ).toContain(
-                        '"fi" (its denominator) did not take the value',
+                    expect(error.code, name).toBe("targetDisabled");
+                    // A reference to a point whose location is fixed
+                    // reports its location fixed, whatever it writes
+                    // (INHERITANCE-1.6); the current core reads what it
+                    // writes, and refuses the change at the source.
+                    expect(error.message, name).toContain(
+                        name === "G" && CORE === "cells"
+                            ? "cannot be moved"
+                            : "did not take the value",
                     );
+                    expect(await read(name, property), name).toEqual(kept);
+                }
+                expect((await refusal(setValue(core, "ci", 2))).code).toBe(
+                    "targetDisabled",
+                );
+                // A fraction's refusal names the box that did not take it
+                expect(
+                    (
+                        await refusal(
+                            setValue(core, "fi", {
+                                numerator: "1",
+                                denominator: "2",
+                            }),
+                        )
+                    ).message,
+                ).toContain('"fi" (its denominator) did not take the value');
 
-                    // What the document does take is not refused: a point that
-                    // extends one free to move, one an attractor pulls back to
-                    // where it was, an input bound to a value that is not fixed
-                    await setValue(core, "K", [8, 9]);
-                    expect(await read("H", "xs")).toEqual([8, 9]);
-                    await setValue(core, "A", [3.1, 2.9]);
-                    expect(await read("A", "xs")).toEqual([3, 3]);
-                    await setValue(core, "mi2", "9");
-                    expect(await read("m2", "value")).toBe(9);
-                },
-            );
-        },
-    );
+                // What the document does take is not refused: a point that
+                // extends one free to move, one an attractor pulls back to
+                // where it was, an input bound to a value that is not fixed
+                await setValue(core, "K", [8, 9]);
+                expect(await read("H", "xs")).toEqual([8, 9]);
+                await setValue(core, "A", [3.1, 2.9]);
+                expect(await read("A", "xs")).toEqual([3, 3]);
+                await setValue(core, "mi2", "9");
+                expect(await read("m2", "value")).toBe(9);
+            },
+        );
+    });
 
-    failsOnCells(
-        "#3163",
-        'a point that extends a point with fixLocation reads fixLocation true though fixLocation="false" is written on it, so setValue refuses it as fixed',
-    )(
-        "takes the value a target already has, even from a fixed source",
-        async () => {
-            await withCore(
-                `<graph>
+    it("takes the value a target already has, even from a fixed source", async () => {
+        await withCore(
+            `<graph>
                 <point name="F" fixLocation>(5,5)</point>
                 <point name="G" extend="$F" fixLocation="false" />
             </graph>
@@ -481,21 +474,20 @@ describe("setValue and submit", () => {
             <text name="q" fixed>q</text>
             <choiceInput name="ci" bindValueTo="$q"><choice>p</choice><choice>q</choice></choiceInput>
             <math name="f" fixed>1/3</math><fractionInput name="fi" bindValueTo="$f" />`,
-                async (core) => {
-                    // Nothing would change, so nothing is refused
-                    await setValue(core, "G", [5, 5]);
-                    await setValue(core, "mi", "1");
-                    await setValue(core, "ti", "a");
-                    await setValue(core, "bi", false);
-                    await setValue(core, "ci", 2);
-                    await setValue(core, "fi", {
-                        numerator: "1",
-                        denominator: "3",
-                    });
-                },
-            );
-        },
-    );
+            async (core) => {
+                // Nothing would change, so nothing is refused
+                await setValue(core, "G", [5, 5]);
+                await setValue(core, "mi", "1");
+                await setValue(core, "ti", "a");
+                await setValue(core, "bi", false);
+                await setValue(core, "ci", 2);
+                await setValue(core, "fi", {
+                    numerator: "1",
+                    denominator: "3",
+                });
+            },
+        );
+    });
 
     failsOnCells(
         "#3163",
