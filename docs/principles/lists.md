@@ -4016,14 +4016,6 @@ expect:
     shows: 1 2 ＿
     diagnostics:
         - { level: warning, marks: $g, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a group"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($g)</math>"'
 ```
 
 ```yaml case
