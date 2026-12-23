@@ -156,7 +156,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
 /// its content (once a panic in the check's and the build's aggregates).
 #[test]
 fn a_document_with_an_attribute_nothing_reads_loads() {
-    let src = r#"<document type="letter"><table name="t"/><answer>x</answer></document>"#;
+    let src = r#"<document bogus="es"><table name="t"/><answer>x</answer></document>"#;
     let doc = load(src).unwrap();
     assert_eq!(
         errors(doc.diagnostics()).len(),
@@ -167,7 +167,7 @@ fn a_document_with_an_attribute_nothing_reads_loads() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported-attribute" && d.message.contains("'type'")),
+            .any(|d| d.code == "cells-unsupported-attribute" && d.message.contains("'bogus'")),
         "{:?}",
         doc.diagnostics()
     );

@@ -1,6 +1,12 @@
 /**
  * `tagSpecific/sectioning.cy.js`, ported to the prototype viewer on the cells core (#2934).
  * Headings and lists are read from the page, as in the original.
+ *
+ * Not ported here: "Aside with postpone rendering opens before initializing" and
+ * "Proof with postpone rendering opens before initializing". The JS core renders a
+ * postponeRendering section's content lazily and shows Initializing meanwhile; the
+ * cells core renders at load, so there's no such state (docs/tags/screening/section.md
+ * classes it as JavaScript internals). An accepted difference, not a known failure.
  */
 import { cesc } from "@doenet/utils";
 import { removeSpaces, toMathJaxString } from "../../../src/util/mathDisplay";
@@ -317,78 +323,6 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
             cy.get("#title31").should("have.text", "Subpoint");
             cy.get("#title32").should("have.text", "Aside 2");
-        },
-    );
-
-    knownFailure(
-        "#3960",
-        "with postponeRendering, an opened aside draws its content at once where the original shows Initializing first (sent to Y2)",
-        "Aside with postpone rendering opens before initializing",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
-
-<aside name="aside" postponeRendering>
-  <title>An aside</title>
-  <p>The aside</p>
-  <samplePrimeNumbers from="1" to="10000000" />
-</aside>
-
-`,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#aside").should("contain.text", "An aside");
-            cy.get("#aside").should("not.contain.text", "The aside");
-
-            cy.get("#aside").click();
-            cy.get("#aside").should("contain.text", "Initializing");
-            cy.get("#aside").should("not.contain.text", "The aside");
-
-            cy.log("Eventually aside finishes rendering");
-            cy.get("#aside").should("contain.text", "The aside");
-            cy.get("#aside").should("not.contain.text", "Initializing");
-        },
-    );
-
-    knownFailure(
-        "#3960",
-        "with postponeRendering, an opened proof draws its content at once where the original shows Initializing first (sent to Y2)",
-        "Proof with postpone rendering opens before initializing",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
-
-<proof name="proof" postponeRendering>
-<title>An proof</title>
-<p>The proof</p>
-<samplePrimeNumbers from="1" to="10000000" />
-</proof>
-
-`,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#proof").should("contain.text", "An proof");
-            cy.get("#proof").should("not.contain.text", "The proof");
-
-            cy.get("#proof").click();
-            cy.get("#proof").should("contain.text", "Initializing");
-            cy.get("#proof").should("not.contain.text", "The proof");
-
-            cy.log("Eventually proof finishes rendering");
-            cy.get("#proof").should("contain.text", "The proof");
-            cy.get("#proof").should("not.contain.text", "Initializing");
         },
     );
 
@@ -762,7 +696,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3960",
-        "an untitled problem drawn as a list has no list element with the id prob1.ol (sent to Y2)",
+        "an untitled problem's list is named exercises.ol by the core, where DoenetViewer names it prob1.ol after its nearest named ancestor (with L as a CORE-REQUESTS row, root_names)",
         "Problems tag causes child sections to be rendered as a list",
         () => {
             cy.window().then(async (win) => {
@@ -837,7 +771,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3960",
-        "an untitled problem drawn as a list has no list element with the id prob1.ol (sent to Y2)",
+        "an untitled problem's list is named exercises.ol by the core, where DoenetViewer names it prob1.ol after its nearest named ancestor (with L as a CORE-REQUESTS row, root_names)",
         "As list attribute causes child sections to be rendered as a list",
         () => {
             cy.window().then(async (win) => {
