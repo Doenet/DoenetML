@@ -424,6 +424,13 @@ steps:
     - { do: submit, name: "sec3.r[2].ans", expect: { references: [{ ref: "$sec3.r[2].ans.creditAchieved", value: 1 }] } }
     - { do: typeMath, name: "sec4.r[1].ans", value: "12", expect: {} }
     - { do: submit, name: "sec4.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - do: typeMath
+      name: sec1.n
+      value: "2"
+      expect:
+          references:
+              - { ref: "$sec1.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
     - do: reload
       expect:
           showsOf: [{ name: c, shows: "1 1 0 0" }]
@@ -432,11 +439,6 @@ steps:
               - { ref: "$sec3.r[1].ans.submittedResponse", value: 22 }
               - { ref: "$sec3.r[2].ans.creditAchieved", value: 1 }
 expectedFailures:
-    js:
-        ref: "#4628"
-        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
-        fails:
-            - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
     cells:
         ref: "#3015, #4645"
         reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
