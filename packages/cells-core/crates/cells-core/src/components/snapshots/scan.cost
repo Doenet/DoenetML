@@ -1,13 +1,13 @@
-running sums, by every name and by index: cells 19 · essential 0 · constant 19 · instrs 0 · components 7
-running products: cells 21 · essential 0 · constant 21 · instrs 0 · components 7
-running minima and maxima: cells 46 · essential 0 · constant 46 · instrs 0 · components 19
-differences are one fewer than the operands: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
-one operand, and none: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
-an operand from an input follows it: cells 16 · essential 1 · constant 12 · instrs 1 · components 7
-a request on an entry cannot change it: cells 27 · essential 5 · constant 19 · instrs 3 · components 7
-a copy has the referent's entries: cells 18 · essential 0 · constant 18 · instrs 0 · components 9
-a piece that is no number makes it symbolic: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
-a math list's entries are the numbers they hold: cells 31 · essential 0 · constant 31 · instrs 0 · components 11
-over math, each entry the expression over its prefix: cells 42 · essential 0 · constant 42 · instrs 0 · components 24
-over a math list of numbers, the numbers; forced, as forced: cells 32 · essential 0 · constant 32 · instrs 0 · components 17
-an operand that becomes an expression makes its entries expressions: cells 28 · essential 6 · constant 16 · instrs 6 · components 7
+running sums, by every name and by index: cells 15 · essential 0 · constant 15 · instrs 0 · components 7
+running products: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
+running minima and maxima: cells 30 · essential 0 · constant 30 · instrs 0 · components 19
+differences are one fewer than the operands: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
+one operand, and none: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
+an operand from an input follows it: cells 13 · essential 1 · constant 9 · instrs 1 · components 7
+a request on an entry cannot change it: cells 24 · essential 5 · constant 16 · instrs 3 · components 7
+a copy has the referent's entries: cells 12 · essential 0 · constant 12 · instrs 0 · components 9
+a piece that is no number makes it symbolic: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
+a math list's entries are the numbers they hold: cells 28 · essential 0 · constant 28 · instrs 0 · components 11
+over math, each entry the expression over its prefix: cells 28 · essential 0 · constant 28 · instrs 0 · components 24
+over a math list of numbers, the numbers; forced, as forced: cells 23 · essential 0 · constant 23 · instrs 0 · components 17
+an operand that becomes an expression makes its entries expressions: cells 25 · essential 6 · constant 13 · instrs 6 · components 7

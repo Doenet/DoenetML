@@ -222,6 +222,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 Wire::missing()
             }
         }
+        // A count of none is 0 (LISTS-2.11, count.items).
+        Fold::Count if pieces.is_empty() => Wire::constant(0.0),
         _ if pieces.is_empty() => Wire::absent(),
         // A repeat or a collect counts its items (LISTS-1.3), which follow
         // its count.

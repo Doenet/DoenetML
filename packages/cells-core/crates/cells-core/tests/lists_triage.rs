@@ -94,3 +94,23 @@ fn index_operators_compare_texts_as_text_and_booleans_false_first() {
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p3"), "2");
 }
+
+/// A count of nothing is 0, written or an empty list (LISTS-2.11,
+/// count.items); a count of an empty list and a value counts the value.
+#[test]
+fn a_count_of_nothing_is_0() {
+    for (src, shows) in [
+        (
+            r#"<list name="e" type="number"/><p name="c"><count>$e</count></p>"#,
+            "0",
+        ),
+        (r#"<p name="c"><count></count></p>"#, "0"),
+        (
+            r#"<list name="e" type="number"/><p name="c"><count>$e 3</count></p>"#,
+            "1",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(text(&doc, "c"), shows, "{src}");
+    }
+}

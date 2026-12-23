@@ -893,6 +893,122 @@ steps:
 ```
 
 ```yaml case
+name: an index after the one response selects an entry of its value, a tuple's, entered now or submitted; a text response has none, an error
+principle: [NAMES-1.3, TYPES-2.1]
+doenetML: |
+    <answer name="a"><mathInput name="mi" prefill="(5,6)"/><award>(1,2)</award></answer><answer name="t"><textInput name="ti"/><award><text>ab</text></award></answer>
+    <p name="c">$a.currentResponse[1]|$a.currentResponse[2]|$a.currentResponse</p><p name="s">$a.submittedResponse[1]|$a.submittedResponse[2]</p>
+    <p name="t1">$t.submittedResponse[1]|$t.currentResponse[1]</p>
+expect:
+    showsOf:
+        - { name: c, shows: '5|6|(5, 6)' }
+        - { name: s, shows: '＿|＿' }
+        - { name: t1, shows: '⟦⟧|⟦⟧' }
+    diagnostics: &d
+        - { level: error, marks: '$t.submittedResponse[1]' }
+        - { level: error, marks: '$t.currentResponse[1]' }
+steps:
+    - { do: typeMath, name: mi, value: '(1,2)', expect: { showsOf: [{ name: c, shows: '1|2|(1, 2)' }, { name: s, shows: '＿|＿' }], diagnostics: *d } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: '1|2' }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: t1 shows"
+            - 'after the load: no error at "$t.submittedResponse[1]"'
+            - 'after the load: no error at "$t.currentResponse[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
+            - 'after step 1 (typeMath): no error at "$t.submittedResponse[1]"'
+            - 'after step 1 (typeMath): no error at "$t.currentResponse[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
+            - 'after step 2 (submit): no error at "$t.submittedResponse[1]"'
+            - 'after step 2 (submit): no error at "$t.currentResponse[1]"'
+            - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
+            - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
+    cells:
+        ref: "#4551"
+        reason: "an index after the one response is refused"
+        fails:
+            - "after the load: c shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
+            - 'after the load: unexpected error cells-banned at "$a.currentResponse[2]"'
+            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[1]"'
+            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - "after step 1 (typeMath): c shows"
+            - "after step 1 (typeMath): s shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[2]"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - "after step 2 (submit): s shows"
+            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
+            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[2]"'
+            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[1]"'
+            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
+```
+
+```yaml case
+name: an index after the one response selects an entry of the choices selected, now or submitted, kept through a reload; a second index is an error
+principle: [NAMES-1.3, TYPES-2.1]
+doenetML: |
+    <answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice preSelect>y</choice><choice>z</choice></choiceInput></answer>
+    <p name="c">$a.currentResponse[1]|<text extend="$a.currentResponse[1]"/></p><p name="s">$a.submittedResponse[2]</p><p name="e">$a.submittedResponse[2][1]</p>
+expect:
+    showsOf:
+        - { name: c, shows: 'y|y' }
+        - { name: s, shows: '＿' }
+        - { name: e, shows: '⟦⟧' }
+    diagnostics: &d
+        - { level: error, marks: '$a.submittedResponse[2][1]' }
+steps:
+    - { do: choose, name: ci, text: [x, z], expect: { showsOf: [{ name: c, shows: 'x|x' }, { name: s, shows: '＿' }], diagnostics: *d } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 'x|x' }, { name: s, shows: 'z' }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: c, shows: 'x|x' }, { name: s, shows: 'z' }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: e shows"
+            - 'after the load: no error at "$a.submittedResponse[2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
+            - 'after step 1 (choose): no error at "$a.submittedResponse[2][1]"'
+            - 'after step 1 (choose): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
+            - 'after step 2 (submit): no error at "$a.submittedResponse[2][1]"'
+            - 'after step 2 (submit): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
+            - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]"'
+            - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
+    cells:
+        ref: "#4551"
+        reason: "an index after the one response is refused"
+        fails:
+            - "after the load: c shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
+            - 'after the load: unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
+            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - "after step 1 (choose): c shows"
+            - "after step 1 (choose): s shows"
+            - 'after step 1 (choose): unexpected error cells-banned at "$a.currentResponse[1]"'
+            - 'after step 1 (choose): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
+            - 'after step 1 (choose): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - "after step 2 (submit): c shows"
+            - "after step 2 (submit): s shows"
+            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
+            - 'after step 2 (submit): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
+            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - "after step 3 (reload): c shows"
+            - "after step 3 (reload): s shows"
+            - 'after step 3 (reload): unexpected error cells-banned at "$a.currentResponse[1]"'
+            - 'after step 3 (reload): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
+            - 'after step 3 (reload): unexpected error cells-banned at "$a.submittedResponse[2]"'
+```
+
+```yaml case
 name: an input the awards read twice is one response, in one award or in two
 principle: [ANSWERS-2.1]
 doenetML: |
@@ -3286,14 +3402,6 @@ steps:
       name: a
       expect:
           shows: "[answer] [answer], [answer] 0 1 1"
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <select> in an answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\" unorderedCompare><'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -3350,14 +3458,6 @@ steps:
     - do: submit
       name: a7
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a bare reference to a select whose options hold text is no list in math (cells-bad-math)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
-            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -3821,11 +3921,9 @@ expectedFailures:
         ref: "#3668"
         reason: "a <collect>, <select> or bare reference to a composite in an award is cells-unsupported"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$r</award>'
             - 'after the load: unexpected error cells-unsupported at "<award><sequence type=\"letters\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
             - "after the load: unexpected error cells-no-default-prop at \"<award><collect from=\\\"$g\\\" componentType=\\\"text\\\"/></award>\""
@@ -3855,14 +3953,14 @@ expect:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a group or select in an award is cells-unsupported, and a group holding a copy of a text collect is no value (cells-no-default-prop), so no warning at the list"
+        reason: "a select in an award is cells-unsupported, and a group of a text collection or a text list read in an award is no text value (cells-no-default-prop, cells-unsupported), so no warning at the list"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<list type=\"text\">a b</list>"'
             - 'after the load: no warning at "<list type=\"text\">c d</list>"'
             - 'after the load: no warning at "<list type=\"text\">e f</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
+            - 'after the load: unexpected error cells-no-default-prop at "<award><group><group><collect from=\"$g\" componentType=\"text\"/></group></group></award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award><group><list type=\"text\">a b</list></group></award>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$gr</award>"'
             - 'after the load: unexpected error cells-unsupported at "<award><select><option><list type=\"text\">c d</list></option></select></award>"'
@@ -4245,6 +4343,39 @@ expectedFailures:
             - 'after step 7 (submit): no warning at "<math name=\"u\">@</math>"'
             - 'after step 8 (submit): no warning at "<math name=\"u\">@</math>"'
             - 'after step 9 (submit): no warning at "<math name=\"u\">@</math>"'
+```
+
+```yaml case
+name: a condition or a credit written with != earns nothing with nothing entered, a choice not made included; a boolean compared outside is a response that isn't blank
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="mo"/><setup><isNumber name="i">$mo</isNumber></setup>
+    <answer name="a1"><mathInput name="m1"/><award credit="$m1 != 5"><when>true</when></award></answer>
+    <answer name="a2"><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><award><when>$ci.selectedIndex != 1</when></award></answer>
+    <answer name="a3"><award><when>$mo != 1</when></award></answer>
+    <answer name="a4"><award><when>not $i</when></award></answer>
+    <p name="p">$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: '0 0 0 0' }] }
+steps:
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: '0 0 0 1' }] } }
+    - { do: typeMath, name: m1, value: '3', expect: {} }
+    - { do: choose, name: ci, text: b, expect: {} }
+    - { do: typeMath, name: mo, value: '3', expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: '1 1 1 1' }] } }
+expectedFailures:
+    cells:
+        ref: "#3754, #3759, #3009"
+        reason: "an answer holding a choice input and an award is refused, a comparison in credit is NaN, and credit shows before a submission"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"'
+            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"a2\"'
+            - "after step 2 (submit): Error"
 ```
 
 ```yaml case

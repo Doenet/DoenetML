@@ -565,4 +565,13 @@ spec! {
         expect { "t.value" = "(1, 2, 3)|(1, 2)|(4, 5)|2|2|x > 0|[＿]|h, k|f, g", "g.value" = "true false" }
         diagnostics []
     }
+
+    // Where a type drawn at its anchor is, a point, on each such type
+    // (#2866): an operator's, an `<m>`'s, a `<text>`'s.
+    case "an anchored value's anchor" {
+        doenet r#"<graph decorative><sum name="s" anchor="(1,2)">1 2</sum><m name="m" anchor="(3,4)">x</m><text name="t0" anchor="(5,6)">a</text></graph>
+                  <text name="q">$s.anchor|$m.anchor|$t0.anchor</text>"#;
+        expect { "q.value" = "(1, 2)|(3, 4)|(5, 6)" }
+        diagnostics []
+    }
 }

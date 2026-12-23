@@ -119,14 +119,19 @@ steps:
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
 expectedFailures:
     cells:
-        ref: "#4176"
-        reason: "a sequence of run-time length among a for's pieces is one iteration holding the sequence as a tuple, not an iteration per entry"
+        ref: "#3015"
+        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"0 $s $s10\"'
             - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): unexpected error cells-no-default-prop"
             - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): unexpected error cells-no-default-prop"
             - "after step 3 (typeMath): shows"
+            - "after step 3 (typeMath): unexpected error cells-no-default-prop"
             - "after step 4 (reload): shows"
+            - "after step 4 (reload): unexpected error cells-no-default-prop"
 ```
 
 ```yaml case
@@ -166,11 +171,11 @@ expectedFailures:
         ref: "#3825"
         reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "$d"'
-            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
-            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
@@ -466,9 +471,6 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (reload): shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
 ```
 
 ```yaml case
@@ -595,9 +597,13 @@ expectedFailures:
         ref: "#3178"
         reason: "no warning at the binding to a fixed value: the input snaps back silently"
         fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
 ```
 
@@ -761,6 +767,14 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
+    cells:
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -837,12 +851,6 @@ doenetML: |
     <p><repeatForSequence name="r" from="1" to="3" valueName="v"><number>4-$v</number></repeatForSequence></p>
     <p><sort>$r</sort></p>
 expect: { shows: "3, 2, 1 1, 2, 3" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "<sort>$r</sort> is cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ### repeat.iteration-stands-for: an iteration holding one component stands for it
@@ -1094,6 +1102,16 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[1].P" does not resolve'
+    cells:
+        ref: "#3818, #3462"
+        reason: "$ns[$i] of an untyped list reads entry i-1 (0, then 1), and the entry the drag wrote is lost on reload"
+        fails:
+            - "after the load: renders r[1].P: coords"
+            - "after the load: renders r[2].P: coords"
+            - "after step 1 (drag): renders r[1].P: coords"
+            - "after step 1 (drag): renders r[2].P: coords"
+            - "after step 2 (reload): renders r[1].P: coords"
+            - "after step 2 (reload): renders r[2].P: coords"
 ```
 
 ```yaml case
@@ -1155,6 +1173,16 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
+    cells:
+        ref: "#3815"
+        reason: "$x[2] and $x[1] of the value read the wrong coordinates, so the drag writes (3, 7) into the second entry"
+        fails:
+            - "after the load: renders r[1].P: coords"
+            - "after the load: renders r[2].P: coords"
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): renders r[1].P: coords"
+            - "after step 1 (drag): renders r[2].P: coords"
+            - "after step 1 (drag): renders r[3].P: coords"
 ```
 
 ```yaml case
@@ -1227,6 +1255,7 @@ expectedFailures:
         ref: "#3815"
         reason: "an index into the number item reads (＿, 1), and a drag writes over the item, 3 becoming 8; the tuple item reads (2, 3)"
         fails:
+            - "after the load: renders r[1].P: coords"
             - "after the load: renders r[2].P: coords"
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
@@ -1360,6 +1389,21 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
             - "after step 2 (typeMath): shows"
+    cells:
+        ref: "#3178, #3823"
+        reason: "no warning at either binding; the write through the <number> template runs back through the product into l[2] (7.5)"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\"'
+            - 'after the load: no warning at "<mathInput name=\"mim\"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mim\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mim\"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1384,6 +1428,15 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"u2\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
+    cells:
+        ref: "#4120, #3462"
+        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223); and the list entry written is lost at the save-and-reload round trip"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"u2\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
 ```
@@ -1559,6 +1612,14 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding to a generated value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -1684,9 +1745,8 @@ expectedFailures:
         reason: "a repeat inside a when is refused: the answer is an error box, and submitting it throws"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
             - "after step 1 (typeMath): shows"
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer'
+            - "after step 2 (submit): Error"
 ```

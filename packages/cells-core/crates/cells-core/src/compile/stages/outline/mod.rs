@@ -3,6 +3,7 @@
 //! settles, container copies' clones, a choice's branches and an answer's
 //! synthetic children. It plans nothing.
 
+mod added;
 mod answer;
 mod blank_text;
 mod choice;
@@ -257,6 +258,8 @@ impl<'a> Outlining<'a> {
             }
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
+        // The children each adder adds to its target, once names resolve.
+        self.add_added_children();
         self.add_sites();
         self.add_index_exprs();
         // What a reference reads of a child (`$s.title`) skips the ones
