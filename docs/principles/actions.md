@@ -2395,13 +2395,7 @@ expectedFailures:
         ref: "#3045, #3854"
         reason: "the error (cells-unknown-prop) doesn't quote $r.n, and a click of uv adds a warning (w0223)"
         fails:
-            - 'after the load: no error at "$r.n" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.n"'
-            - 'after step 1 (click): no error at "$r.n" quoting'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.n"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): no error at "$r.n" quoting'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.n"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
