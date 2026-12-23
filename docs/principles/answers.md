@@ -3342,14 +3342,6 @@ steps:
     - do: submit
       name: a7
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a bare reference to a select whose options hold text is no list in math (cells-bad-math)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
-            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
