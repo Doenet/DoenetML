@@ -448,3 +448,30 @@ fn a_fixed_extend_follows_its_source_and_holds_only_itself() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "5 5");
 }
+
+// An extend of a choice's name that is a list in one case and a group of
+// one list, a conditional showing one or a one-pick select of one in
+// another reads `fixed` on the list it stands for, as the build's
+// stand-in is (CORE-REQUESTS row 165).
+#[test]
+fn an_extend_of_a_choice_name_standing_for_a_list_reads_its_fixed() {
+    for (inner, name) in [
+        ("<group name=\"x\"><list>1 2</list></group>", "x"),
+        (
+            "<conditionalContent name=\"x\"><case condition=\"true\"><list>1 2</list></case></conditionalContent>",
+            "x",
+        ),
+        (
+            "<select name=\"x\"><option><list>1 2</list></option></select>",
+            "x",
+        ),
+    ] {
+        let src = format!(
+            r#"<boolean name="b">true</boolean>
+               <conditionalContent name="c"><case condition="$b">{inner}</case><else><list name="{name}">3 4</list></else></conditionalContent>
+               <p name="p"><list extend="$c.{name}"/></p>"#
+        );
+        let doc = load(&src).unwrap_or_else(|e| panic!("{inner}: {e}"));
+        assert_eq!(text(&doc, "p"), "1, 2", "{inner}");
+    }
+}
