@@ -1598,15 +1598,6 @@ steps:
               - { name: p, shows: "3.14" }
           references:
               - { ref: $n, value: 3.141592653589793 }
-expectedFailures:
-    cells:
-        ref: "#3600"
-        reason: "an entry that is a formula, or \\pi, is refused"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): $n is"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): $n is"
 ```
 
 ```yaml case
@@ -1626,12 +1617,6 @@ steps:
       expect: { shows: "[5] 5" }
     - do: reload
       expect: { shows: "[5] 5" }
-expectedFailures:
-    cells:
-        ref: "#3600"
-        reason: "an entry that is a formula is refused"
-        fails:
-            - "after step 1 (typeMath): $mi is"
 ```
 
 ```yaml case
@@ -1650,12 +1635,6 @@ expectedFailures:
         fails:
             - "after step 3 (typeMath): mi shows"
             - "after step 3 (typeMath): p shows"
-    cells:
-        ref: "#3600"
-        reason: "an entry that is a formula, or pi, is refused"
-        fails:
-            - "after step 1 (typeMath): mi shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

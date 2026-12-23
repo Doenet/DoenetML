@@ -1867,7 +1867,11 @@ fn run_text(
                 text_ops::graphemes(&collapsed).len() as f64
             };
         }
-        SymKind::MathText { latex, number } => {
+        SymKind::MathText {
+            latex,
+            number,
+            rounded,
+        } => {
             // As `Document::display_settings` reads one component's own
             // settings: digits and decimals together when either is given.
             let mut d = crate::sym::Display::default();
@@ -1875,6 +1879,8 @@ fn run_text(
             if given(v(2)).is_some() || given(v(3)).is_some() {
                 d.digits = given(v(2)).unwrap_or(0.0);
                 d.decimals = given(v(3)).unwrap_or(f64::NEG_INFINITY);
+            } else if rounded {
+                d.digits = 14.0;
             }
             if let Some(x) = given(v(4)) {
                 d.small_as_zero = x;

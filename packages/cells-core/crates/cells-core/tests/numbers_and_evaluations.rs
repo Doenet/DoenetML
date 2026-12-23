@@ -46,3 +46,31 @@ fn a_running_sum_shows_its_entries_by_its_display_settings() {
     assert_eq!(text(&doc, "p3"), "1.3611");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A math or number whose whole content is one written math or number
+/// takes its display settings and its `unordered`, as one whose whole
+/// content is a reference to it does; its own win (#3478).
+#[test]
+fn a_value_written_as_the_whole_content_gives_its_display_settings() {
+    for (src, shows) in [
+        (
+            r#"<p name="p"><math><math displayDigits="5">8.5203845251</math></math>|<math><number displayDigits="5">8.5203845251</number></math>|<math displayDigits="2"><math displayDigits="5">8.5203845251</math></math></p>"#,
+            "8.5204|8.5204|8.5",
+        ),
+        (
+            r#"<p name="p"><number><math displaySmallAsZero="false">0.000000000000000015382487</math></number>|<number><number displayDigits="3" padZeros>8</number></number></p>"#,
+            "1.54 * 10^(-17)|8.00",
+        ),
+        (
+            r#"<p name="p"><math name="u"><math unordered>(2,3)</math></math> <boolean>$u = (3,2)</boolean></p>"#,
+            "(2, 3) true",
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shows,
+            "{src}"
+        );
+    }
+}

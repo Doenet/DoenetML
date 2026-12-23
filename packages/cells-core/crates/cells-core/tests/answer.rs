@@ -1684,3 +1684,28 @@ fn a_credit_that_is_no_number_is_a_warning_and_no_credit() {
     }
     assert_eq!(common::text(&doc, "p"), "0 0.5 1");
 }
+
+/// A credit written as logic, or a choice's written as a comparison, is
+/// 1 or 0 as it holds (#3759).
+#[test]
+fn a_credit_written_as_a_condition_is_one_or_zero() {
+    let mut doc = load(
+        r#"<boolean name="t">true</boolean><boolean name="f">false</boolean><textInput name="animal" prefill="cat"/>
+        <answer name="a"><award credit="$t and not $f"><when>true</when></award></answer>
+        <answer name="b"><choiceInput name="ci"><choice credit="$animal=cat">meow</choice><choice credit="$animal=dog">woof</choice></choiceInput></answer>
+        <p name="p">$a.creditAchieved $b.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0]);
+    for n in ["a", "b"] {
+        let x = doc.resolve_path(n).unwrap();
+        doc.submit(x);
+    }
+    assert_eq!(common::text(&doc, "p"), "1 1");
+}
