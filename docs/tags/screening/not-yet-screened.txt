@@ -148,10 +148,8 @@ tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/listInBrackets.test.ts
-tagSpecific/listMessagesAndArguments.test.ts
 tagSpecific/listOfObjects.test.ts
 tagSpecific/listSeparation.test.ts
-tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listentrytargets.test.ts

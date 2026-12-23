@@ -1978,6 +1978,40 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"v\"><math>$v</'
 ```
 
+```yaml case
+principle: [LISTS-1.2, list.typed-tags]
+name: a list's own numItems written in it is one entry, in a typed list too, and two lists reading each other are a cycle at each reference
+doenetML: |
+    <p name="p1"><list name="l">1 2 $l.numItems</list></p>
+    <p name="p2"><mathList name="m">1 $m.numItems</mathList></p>
+    <list name="a">$b</list><list name="b">$a</list>
+    <p name="end">end</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "1, 2, 3" }
+        - { name: p2, shows: "1, 2" }
+        - { name: end, shows: "end" }
+    diagnostics:
+        - { level: warning, marks: <mathList name="m">1 $m.numItems</mathList>, code: doenet-w0267 }
+        - { level: error, marks: $b, code: doenet-e0005 }
+        - { level: error, marks: $a, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "BATCH2-8"
+        reason: "a list's own numItems written in it is a cycle"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: unexpected error doenet-e0005 at "$l.numItems"'
+            - 'after the load: unexpected error doenet-e0005 at "$m.numItems"'
+    cells:
+        ref: "BATCH2-12"
+        reason: "two lists reading each other are boxes with no error"
+        fails:
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$a"'
+```
+
 ## Tier 3
 
 - **An entry of a property also has a name of its own today** (`$a.currentResponse2`,
