@@ -29,7 +29,39 @@ pub struct Engine {
     eq: EqOptions,
     /// The ODE systems integrated so far (`<odeSystem>`, ADR 0118).
     odes: super::ode::Cache,
+    /// What reclaims the handles nothing holds (ADR 0142).
+    reclaim: Reclaim,
 }
+
+/// The state of reclaiming handles (ADR 0142): every handle below
+/// `permanent`, made by a build, is kept; one above it that no root holds
+/// is freed at a quiet point and its slot reused.
+#[derive(Clone, Default)]
+struct Reclaim {
+    /// The handles below are kept for good: the engine's length when the
+    /// last build ended.
+    permanent: usize,
+    /// Freed slots, reused by `push`.
+    free: Vec<u32>,
+    /// Handles made outside a tick (a parse the host requests later),
+    /// held through the next reclaim.
+    pinned: Vec<u32>,
+    /// Whether a tick is running: what it makes needs no pin.
+    in_tick: bool,
+    /// Whether a build has ended: before, during a load, everything made
+    /// becomes permanent, and nothing is pinned.
+    armed: bool,
+    /// How many handles above `permanent` were live after the last
+    /// reclaim, which sets when the next runs.
+    live: usize,
+    /// For tests: reclaim at every quiet point, and leave a freed slot
+    /// poisoned rather than reuse it, so a handle a root misses shows.
+    stress: bool,
+}
+
+/// The expression a freed slot holds under stress: what a handle no root
+/// held reads as.
+pub(crate) const RECLAIMED: &str = "reclaimed_handle";
 
 impl Default for Engine {
     fn default() -> Self {
@@ -48,6 +80,7 @@ impl Clone for Engine {
             parser: parser(),
             eq: self.eq.clone(),
             odes: self.odes.clone(),
+            reclaim: self.reclaim.clone(),
         }
     }
 }
@@ -88,6 +121,10 @@ impl Engine {
             parser: parser(),
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
+            reclaim: Reclaim {
+                stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
+                ..Reclaim::default()
+            },
         }
     }
 
@@ -97,15 +134,130 @@ impl Engine {
         let key = self.hasher.hash_one(&e);
         if let Some(&h) = self.index.get(&key) {
             if self.exprs[h.index()] == e {
+                self.pin(h);
                 return h;
             }
-            self.exprs.push(e);
-            return Handle::from_index(self.exprs.len() - 1);
+            return self.store_new(e);
         }
-        self.exprs.push(e);
-        let h = Handle::from_index(self.exprs.len() - 1);
+        let h = self.store_new(e);
         self.index.insert(key, h);
         h
+    }
+
+    /// `e` in a slot of its own: a freed one, else a new one.
+    fn store_new(&mut self, e: Expr) -> Handle {
+        let h = match self.reclaim.free.pop() {
+            Some(i) => {
+                self.exprs[i as usize] = e;
+                Handle::from_index(i as usize)
+            }
+            None => {
+                self.exprs.push(e);
+                Handle::from_index(self.exprs.len() - 1)
+            }
+        };
+        self.pin(h);
+        h
+    }
+
+    /// Hold `h` through the next reclaim when it is made or found outside
+    /// a tick: the host holds it until it requests it.
+    fn pin(&mut self, h: Handle) {
+        if self.reclaim.armed && !self.reclaim.in_tick && h.index() >= self.reclaim.permanent {
+            self.reclaim.pinned.push(h.get());
+        }
+    }
+
+    /// A build has ended: every handle so far is kept for good, and no
+    /// freed slot is reused below them (ADR 0142).
+    pub fn mark_permanent(&mut self) {
+        self.reclaim.permanent = self.exprs.len();
+        self.reclaim.armed = true;
+        self.reclaim.free = Vec::new();
+        self.reclaim.pinned = Vec::new();
+        self.reclaim.live = 0;
+    }
+
+    /// Whether `h` names a slot a reclaim freed: for the check that no
+    /// live value holds one (ADR 0142).
+    pub fn is_freed(&self, h: Handle) -> bool {
+        let i = h.index();
+        // A handle past the end names nothing a reclaim freed (a host's
+        // request of a number no handle is yet).
+        i >= self.reclaim.permanent
+            && i < self.exprs.len()
+            && (self.reclaim.free.contains(&h.get()) || self.exprs[i] == Expr::sym(RECLAIMED))
+    }
+
+    /// Whether a tick is running ([`Reclaim::in_tick`]).
+    pub fn set_in_tick(&mut self, in_tick: bool) {
+        self.reclaim.in_tick = in_tick;
+    }
+
+    /// Whether enough handles may be garbage that a reclaim is worth its
+    /// scan: twice those live after the last, and at least 4096; at every
+    /// quiet point under stress.
+    pub fn wants_reclaim(&self) -> bool {
+        let made = self.exprs.len() - self.reclaim.permanent - self.reclaim.free.len();
+        self.reclaim.stress || made > (2 * self.reclaim.live).max(4096)
+    }
+
+    /// Free every handle made since the last build that no root holds
+    /// (ADR 0142). `roots` calls its argument with every value a root
+    /// holds: a cell's, a memo's, a saved value's. It is read
+    /// conservatively: a symbolic number holds its payload, and any whole
+    /// number in range holds the handle of that index, whatever its type.
+    /// Returns how many it freed.
+    pub fn reclaim(&mut self, roots: impl FnOnce(&mut dyn FnMut(f64))) -> usize {
+        let base = self.reclaim.permanent;
+        let len = self.exprs.len();
+        if len <= base {
+            return 0;
+        }
+        let mut live = vec![false; len - base];
+        let mut mark = |i: usize| {
+            if (base..len).contains(&i) {
+                live[i - base] = true;
+            }
+        };
+        roots(&mut |v: f64| match crate::program::symbolic_handle(v) {
+            Some(h) => mark(h as usize),
+            None if v >= 0.0 && v.fract() == 0.0 && v < len as f64 => mark(v as usize),
+            None => {}
+        });
+        for &h in &std::mem::take(&mut self.reclaim.pinned) {
+            mark(h as usize);
+        }
+        let mut free = std::mem::take(&mut self.reclaim.free);
+        let mut already = vec![false; len - base];
+        for &i in &free {
+            already[i as usize - base] = true;
+        }
+        let mut freed = 0;
+        for k in 0..len - base {
+            if live[k] || already[k] {
+                continue;
+            }
+            let i = base + k;
+            let h = Handle::from_index(i);
+            let key = self.hasher.hash_one(&self.exprs[i]);
+            if self.index.get(&key) == Some(&h) {
+                self.index.remove(&key);
+            }
+            self.leaves.remove(&h);
+            self.exprs[i] = if self.reclaim.stress {
+                Expr::sym(RECLAIMED)
+            } else {
+                Expr::Blank
+            };
+            if !self.reclaim.stress {
+                free.push(i as u32);
+            }
+            freed += 1;
+        }
+        self.reclaim.free = free;
+        self.reclaim.live = live.iter().filter(|&&l| l).count();
+        freed
     }
 
     /// The expression `h` names, for an operation of the engine kept in a

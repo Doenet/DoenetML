@@ -72,6 +72,12 @@ pub struct SymState {
 }
 
 impl SymState {
+    /// Every value the state holds, which may be an engine handle: a root
+    /// of reclaiming them (ADR 0142).
+    pub(crate) fn values(&self) -> impl Iterator<Item = f64> + '_ {
+        self.memo.iter().chain(&self.tape_stack).copied()
+    }
+
     /// The state of `program`'s symbolic instructions before any has run.
     pub fn new(program: &Program) -> Self {
         SymState {
