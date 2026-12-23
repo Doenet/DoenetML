@@ -25,3 +25,4 @@ a select of texts compares as a text: cells 15 · essential 0 · constant 9 · i
 two points compare by their coordinates: cells 35 · essential 10 · constant 19 · instrs 6 · components 7
 a text element alone is a type mix: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 hide as a condition: cells 12 · essential 2 · constant 9 · instrs 1 · components 4
+a line or an m read as a boolean is false with a warning: cells 15 · essential 4 · constant 11 · instrs 0 · components 9
