@@ -1132,3 +1132,49 @@ fn hide_on_an_answer_extend_hides_it_alone() {
         .collect();
     assert_eq!(hidden, [false, true, false]);
 }
+
+/// A `<group>` in an answer holding only awards: its awards are the
+/// answer's, comparing with the input it adds or holds (#3709, #3668).
+#[test]
+fn the_awards_a_group_in_an_answer_holds_are_the_answers() {
+    for (src, typed) in [
+        (
+            r#"<answer name="a"><group><award><math>1</math></award></group></answer><p name="p">$a.creditAchieved</p>"#,
+            "1",
+        ),
+        (
+            r#"<answer name="a"><group><award>1, 2</award></group></answer><p name="p">$a.creditAchieved</p>"#,
+            "1, 2",
+        ),
+        (
+            r#"<answer name="a"><textInput/><group><award>hello</award></group></answer><p name="p">$a.creditAchieved</p>"#,
+            "hello",
+        ),
+    ] {
+        let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        let input = doc.answer_inputs(a)[0];
+        if src.contains("textInput") {
+            let cell = doc.prop_cells(input, "value").unwrap()[0];
+            let value = doc.intern(typed);
+            doc.request(&[cells_core::Request { cell, value }]);
+        } else {
+            let h = doc.parse_math_for(input, typed).unwrap();
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            doc.request(&[cells_core::Request { cell, value: h }]);
+        }
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "1",
+            "{src}"
+        );
+    }
+}
