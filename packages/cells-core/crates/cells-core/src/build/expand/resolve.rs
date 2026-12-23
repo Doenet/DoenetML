@@ -119,6 +119,35 @@ impl<'c> Builder<'c> {
                 }
             }
             Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
+            // A name in a gathered item: in its original, the element of
+            // that name planning found for the original's element.
+            Step::Named(map) => {
+                let Resolved::Comp(mut o) = cur else {
+                    return Ok(Resolved::Missing);
+                };
+                while o != CompIdx::NONE && self.comp_instance[o.index()].is_none() {
+                    o = self.components.referent(o).unwrap_or(CompIdx::NONE);
+                }
+                if o == CompIdx::NONE {
+                    return Ok(Resolved::Missing);
+                }
+                let inst = self.instances[self.comp_instance[o.index()].index()];
+                let Some(&(_, _, child)) = map
+                    .iter()
+                    .find(|&&(t, e, _)| t == inst.template && e == inst.elem)
+                else {
+                    return Ok(Resolved::Missing);
+                };
+                let s = self.components.scope[o.index()];
+                match self.scope_comps[s.index()][child.index()] {
+                    c if c == CompIdx::NONE
+                        || self.components.component_type[c.index()].plays(Role::Refused) =>
+                    {
+                        Resolved::Missing
+                    }
+                    c => Resolved::Comp(c),
+                }
+            }
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),

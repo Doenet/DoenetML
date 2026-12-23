@@ -1142,6 +1142,22 @@ impl<'s, 'a> Types<'s, 'a> {
                         Walk::Elems(cands)
                     }
                 }
+                // A name in a gathered item: each element of that name.
+                Step::Named(map) => {
+                    let cands: Vec<_> = map
+                        .iter()
+                        .map(|&(ct, _, ce)| (ct, ce))
+                        .filter(|&(ct, ce)| {
+                            let tpl = self.seal.view(ct);
+                            !tpl.is_box(ce) && !tpl.row(ce).component_type.plays(Role::Refused)
+                        })
+                        .collect();
+                    if cands.is_empty() {
+                        Walk::Missing
+                    } else {
+                        Walk::Elems(cands)
+                    }
+                }
                 Step::Iter(_) | Step::Item(..) => {
                     let Walk::Elems(es) = cur else {
                         return Target {
