@@ -85,3 +85,143 @@ expect:
     renders:
         s: { widths: [60, 40, 0], margins: [0, 0], valigns: [middle, top, top] }
 ```
+
+```yaml case
+name: one panel with no attributes is the whole width, and four share it equally
+doenetML: |
+    <sideBySide name="s"><p>a</p></sideBySide>
+    <sideBySide name="t"><p>b</p><p>c</p><p>d</p><p>e</p></sideBySide>
+expect:
+    shows: a b c d e
+    renders:
+        s: { widths: [100], margins: [0, 0], valigns: [top], gapWidth: 0 }
+        t: { widths: [25, 25, 25, 25], margins: [0, 0], valigns: [top, top, top, top], gapWidth: 0 }
+```
+
+```yaml case
+name: an extend's widths, margins and vAligns replace the source's, and the rest come from the source
+principle: [sideBySide.widths, REFERENCES-1.5]
+doenetML: |
+    <sideBySide name="s" widths="5% 10% 15% 20%" margins="5% 2%" vAligns="middle"><p>a</p><p>b</p><p>c</p><p>d</p></sideBySide>
+    <sideBySide name="s2" extend="$s" widths="30% 10%" margins="1% 3%" vAligns="bottom middle top bottom"/>
+    <sideBySide name="s3" extend="$s2" widths="7% 8% 11% 12%" vAligns="top bottom"/>
+expect:
+    shows: a b c d a b c d a b c d
+    renders:
+        s: { widths: [5, 10, 15, 20], margins: [5, 2], valigns: [middle, top, top, top] }
+        s2: { widths: [30, 10, 22, 22], margins: [1, 3], valigns: [bottom, middle, top, bottom], gapWidth: 0 }
+        s3: { widths: [7, 8, 11, 12], margins: [1, 3], valigns: [top, bottom, top, top] }
+```
+
+```yaml case
+name: widths, margins and vAligns written from inputs follow them
+principle: [sideBySide.widths, ATTRIBUTES-1.3]
+doenetML: |
+    <mathInput name="w1" prefill="20"/><mathInput name="w2" prefill="10"/><mathInput name="m" prefill="10"/><textInput name="v" prefill="middle"/>
+    <sideBySide name="s" widths="$(w1)% $(w2)%" margins="$(m)%" vAligns="$v bottom"><p>l</p><p>r</p></sideBySide>
+expect:
+    shows: "[20] [10] [10] [middle] l r"
+    renders:
+        s: { widths: [20, 10], margins: [10, 10], valigns: [middle, bottom], gapWidth: 30 }
+steps:
+    - do: typeMath
+      name: w1
+      value: "30"
+      expect: { renders: { s: { widths: [30, 10], margins: [10, 10], gapWidth: 20 } } }
+    - do: typeMath
+      name: m
+      value: "5"
+      expect: { renders: { s: { widths: [30, 10], margins: [5, 5], gapWidth: 40 } } }
+    - do: typeText
+      name: v
+      value: "top"
+      expect: { renders: { s: { valigns: [top, bottom] } } }
+    - do: typeMath
+      name: w2
+      value: "90"
+      expect: { renders: { s: { widths: [21.428571428571427, 64.28571428571429], margins: [3.5714285714285716, 3.5714285714285716], gapWidth: 0 } } }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "a reference in widths is refused (cells-banned), and the side by side isn't drawn"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: it is not drawn"
+            - "after the load: unexpected error cells-banned"
+            - "after step 1 (typeMath): renders s: it is not drawn"
+            - "after step 1 (typeMath): unexpected error cells-banned"
+            - "after step 2 (typeMath): renders s: it is not drawn"
+            - "after step 2 (typeMath): unexpected error cells-banned"
+            - "after step 3 (typeText): renders s: it is not drawn"
+            - "after step 3 (typeText): unexpected error cells-banned"
+            - "after step 4 (typeMath): renders s: it is not drawn"
+            - "after step 4 (typeMath): unexpected error cells-banned"
+```
+
+```yaml case
+name: a reader's change to the widths, margins or vAligns through a bound input is refused
+principle: [sideBySide.widths, ATTRIBUTES-2.1]
+doenetML: |
+    <sideBySide name="s" widths="30% 50%"><p>l</p><p>r</p></sideBySide>
+    <mathInput name="w1" bindValueTo="$s.widths[1]"/><mathInput name="m1" bindValueTo="$s.margins[1]"/><textInput name="v1" bindValueTo="$s.vAligns[1]"/>
+expect:
+    shows: "l r [30] [5] [top]"
+    renders:
+        s: { widths: [30, 50], margins: [5, 5], valigns: [top, top] }
+steps:
+    - do: typeMath
+      name: w1
+      value: "40"
+      expect: { shows: "l r [30] [5] [top]", renders: { s: { widths: [30, 50], margins: [5, 5] } } }
+    - do: typeMath
+      name: m1
+      value: "2"
+      expect: { shows: "l r [30] [5] [top]", renders: { s: { widths: [30, 50], margins: [5, 5] } } }
+    - do: typeText
+      name: v1
+      value: "middle"
+      expect: { shows: "l r [30] [5] [top]", renders: { s: { valigns: [top, top] } } }
+    - do: reload
+      expect: { shows: "l r [30] [5] [top]", renders: { s: { widths: [30, 50], margins: [5, 5], valigns: [top, top] } } }
+expectedFailures:
+    js:
+        ref: "#4527"
+        reason: "the change is taken, and kept on reload"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): renders s: widths"
+            - "after step 1 (typeMath): renders s: margins"
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): renders s: widths"
+            - "after step 2 (typeMath): renders s: margins"
+            - "after step 3 (typeText): shows"
+            - "after step 3 (typeText): renders s: valigns"
+            - "after step 4 (reload): shows"
+            - "after step 4 (reload): renders s: widths"
+            - "after step 4 (reload): renders s: margins"
+            - "after step 4 (reload): renders s: valigns"
+    cells:
+        ref: "#3001"
+        reason: "widths, margins and vAligns are not properties (cells-unknown-prop)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.widths[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.margins[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.vAligns[1]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.widths[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.margins[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.widths[1]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.margins[1]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
+            - "after step 3 (typeText): shows"
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$s.widths[1]"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$s.margins[1]"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
+            - "after step 4 (reload): shows"
+            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$s.widths[1]"'
+            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$s.margins[1]"'
+            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$s.vAligns[1]"'
+```
