@@ -4569,6 +4569,29 @@ doenetML: |
     <setup><convertSetToList name="lm">{1, 2, 3}</convertSetToList><list name="alone" type="math">$lm</list><list name="aloneN" type="number">$lm</list></setup><p>$alone | $alone[1] | $alone.numItems | $aloneN.numItems</p>
 expect: { shows: "1, 2, 3 | 1, 2, 3 | 1 | 1" }
 ```
+
+```yaml case
+name: a list with no entries in an operator on one value is a blank in its place, with a warning
+doenetML: <list name="e"/><p><abs>8 $e 0</abs></p>
+expect:
+    shows: "|8 ＿ 0|"
+    diagnostics:
+        - { level: warning, marks: $e, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#NEW-empty-list-in-abs-js"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "$e"'
+    cells:
+        ref: "#4315"
+        reason: "a reference to a list in the content is refused, cells-bad-math: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$e"'
+            - 'after the load: unexpected error cells-bad-math at "<abs>8 $e 0</abs>"'
+```
+
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
 
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a

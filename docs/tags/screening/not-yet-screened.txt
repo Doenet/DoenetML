@@ -151,7 +151,6 @@ tagSpecific/listsInMathAndInputs.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matchespattern.test.ts
 tagSpecific/matching.test.ts
-tagSpecific/mathoperators.test.ts
 tagSpecific/matrix.test.ts
 tagSpecific/matrixinput.test.ts
 tagSpecific/page.test.ts

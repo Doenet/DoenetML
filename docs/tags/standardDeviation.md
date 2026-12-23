@@ -81,3 +81,32 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
 ```
+
+```yaml case
+principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
+name: items written as text, references side by side, a list among them, and an extend
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
+    <p><standardDeviation name="w">3 17 1</standardDeviation>|<standardDeviation>$a$b$c</standardDeviation>|<standardDeviation>$a $b $c</standardDeviation>|<standardDeviation><list type="number">3 17 5-4</list></standardDeviation>|<standardDeviation extend="$w"/></p>
+expect: { shows: "8.72|8.72|8.72|8.72|8.72" }
+```
+
+```yaml case
+principle: REFERENCES-2.4
+name: the sample and population standard deviation of the first primes and of 1 to 100, in an extend and a copied paragraph
+doenetML: |
+    <p name="p"><standardDeviation name="s" displayDigits="10">2 3 5 7</standardDeviation> <standardDeviation name="t" displayDigits="10"><sequence to="100"/></standardDeviation> <standardDeviation population name="ps" displayDigits="10">2 3 5 7</standardDeviation> <standardDeviation population name="pt" displayDigits="10"><sequence to="100"/></standardDeviation></p>
+    <p name="q"><standardDeviation name="es" extend="$s"/> <standardDeviation name="et" extend="$t"/> <standardDeviation name="eps" extend="$ps"/> <standardDeviation name="ept" extend="$pt"/></p><p name="r" extend="$p"/>
+expect:
+    showsOf:
+        - { name: p, shows: "2.217355783 29.01149198 1.920286437 28.86607005" }
+        - { name: q, shows: "2.217355783 29.01149198 1.920286437 28.86607005" }
+        - { name: r, shows: "2.217355783 29.01149198 1.920286437 28.86607005" }
+    references:
+        - { ref: $s, value: 2.217355782608345 }
+        - { ref: $t, value: 29.011491975882016 }
+        - { ref: $ps, value: 1.920286436967152 }
+        - { ref: $pt, value: 28.86607004772212 }
+        - { ref: $es, value: 2.217355782608345 }
+        - { ref: $ept, value: 28.86607004772212 }
+```

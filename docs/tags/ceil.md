@@ -26,3 +26,9 @@ name: a math with no numerical value stays an expression
 doenetML: <p><ceil>x</ceil> <ceil><math/></ceil></p>
 expect: { shows: "\\lceil x \\rceil \\lceil ＿ \\rceil" }
 ```
+
+```yaml case
+name: the ceil of a quotient of a ceil and a floor, and an extend
+doenetML: <setup><floor name="f1">55.3252326</floor><ceil name="c1">log(31)</ceil></setup><p><ceil name="c2">$c1/$f1</ceil> <ceil extend="$c2"/> <ceil>-3.2y</ceil></p>
+expect: { shows: "1 1 \\lceil -3.2 y \\rceil" }
+```

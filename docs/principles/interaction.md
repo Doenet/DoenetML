@@ -3718,6 +3718,50 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
 ```
 
+```yaml case
+principle: INTERACTION-1.3
+name: a max of a changeable value and a fixed one takes no change, with a warning at the binding
+doenetML: |
+    <p><max name="x"><number>3</number><number fixed>6</number></max> <max name="y"><number fixed>3</number><number>6</number></max></p><mathInput name="mx" bindValueTo="$x"/><mathInput name="my" bindValueTo="$y"/><mathInput name="free" prefill="1"/>
+expect:
+    shows: "6 6[6][6][1]"
+    diagnostics: &d
+        - { level: warning, marks: <mathInput name="mx" bindValueTo="$x"/> }
+        - { level: warning, marks: <mathInput name="my" bindValueTo="$y"/> }
+steps:
+    - { do: typeMath, name: mx, value: "9", expect: { shows: "6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: my, value: "2", expect: { shows: "6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "6 6[6][6][2]", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#NEW-max-fixed-invert-js, #3178"
+        reason: "the entry is passed to the changeable value, and no warning"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+```
+
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
 
 **Rule.** When one drag or one entry writes the same value through two paths (a point `($a,$a)`, a
@@ -4217,6 +4261,40 @@ expectedFailures:
         reason: "n takes 3.7 and keeps it; the slider snaps only what it shows"
         fails:
             - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a drag back through a floor, a ceil, a round and an abs, in a graph and in its extend, writes the snapped values
+doenetML: |
+    <graph name="g"><point name="A" layer="1">(6.1,7.6)</point><point name="B">(<floor>$A.x</floor>, <ceil>$A.y</ceil>)</point><point name="C">(<abs>$B.y</abs>, <round>$A.x</round>)</point></graph><graph extend="$g" name="g2"/><p>$A $B $C</p>
+expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6.1, 7.6 ) ( 6, 8 ) ( 8, 6 )" }
+steps:
+    - do: drag
+      name: B
+      to: [3.4, 8.6]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 3, 9 ) ( 3, 9 ) ( 9, 3 )" }
+    - do: drag
+      name: C
+      to: [9.4, -1.3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -1, 10 ) ( -1, 10 ) ( 10, -1 )" }
+    - do: drag
+      name: g2.B
+      to: [-4.3, -8.9]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, -8 ) ( -5, -8 ) ( 8, -5 )" }
+    - do: drag
+      name: g2.C
+      to: [6.4, 2.3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 2, 7 ) ( 2, 7 ) ( 7, 2 )" }
+expectedFailures:
+    js:
+        ref: "#3220"
+        reason: "the value dragged is written to A, not the snapped value"
+        fails:
+            - "after step 1 (drag): shows"
+            - "after step 2 (drag): shows"
+            - "after step 3 (drag): shows"
+            - "after step 4 (drag): shows"
 ```
 
 ### INTERACTION-1.5: what blocks a change

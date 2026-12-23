@@ -103,3 +103,20 @@ expectedFailures:
         fails:
             - "after the load: shows"
 ```
+
+```yaml case
+principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
+name: items written as text, references side by side, a list or a max among them, and an extend
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
+    <p><max>3 17 1</max>|<max>$a$b$c</max>|<max>$a $b $c</max>|<max><list type="number">3 17 5-4</list></max>|<max><math>3</math><max><number>17</number><number>1</number></max></max>|<max name="s">x x+y x+y+z</max>|<max extend="$s"/></p>
+expect:
+    shows: "17|17|17|17|17|\\operatorname{max}( x, x + y, x + y + z )|\\operatorname{max}( x, x + y, x + y + z )"
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a list with no entries among the items adds none
+doenetML: <list name="e"/><p><max>8 $e 0</max> <max>$e 3</max></p>
+expect: { shows: "8 3" }
+```
