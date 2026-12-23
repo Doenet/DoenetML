@@ -2860,7 +2860,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list award adds a plain input, or is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
@@ -3201,7 +3201,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
             - "after step 70 (submit): $q13.creditAchieved is"
@@ -3240,7 +3240,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list entered in a plain input gets no info, or the answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a bare reference to a select, a group or a collect read as the award's math names no one cell (cells-bad-math or cells-no-default-prop), so the award isn't a list"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a6\"><select type=\"math\'
@@ -3267,7 +3267,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668, #4484"
-        reason: "a list entered in a plain input gets no info (#3668), and a LaTeX math in an award is cells-bad-math (#4484)"
+        reason: "a set or a tuple written in LaTeX in a math, `\\{1,2\\}` or `\\left(1,2\\right)`, is cells-bad-math"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">'
@@ -3296,7 +3296,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <select> in an answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a\" unorderedCompare><'
@@ -3360,7 +3360,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select, group or conditional content is cells-no-default-prop; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a bare reference to a select, a group or a collect read as the award's math names no one cell (cells-bad-math or cells-no-default-prop), so the award isn't a list"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
@@ -3387,7 +3387,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a group is cells-no-default-prop, and a group in an award cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a2\">'
@@ -3601,7 +3601,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668, #4484"
-        reason: "a LaTeX math in an award is cells-bad-math (#4484), and a copy in an award is an empty award (#3668)"
+        reason: "a set or a tuple written in LaTeX in a math, `\\{1,2\\}` or `\\left(1,2\\right)`, is cells-bad-math"
         fails:
             - "after the load: cr shows"
             - 'no error at "<math format=\"latex\">\\{1,2\\}, 3</math>"'
@@ -3724,7 +3724,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a copy of a math in error is missing from the response, a select in an answer cells-unsupported or bad math, and a copy in an award an empty award"
+        reason: "a bare reference to a select, a group or a collect read as the award's math names no one cell (cells-bad-math or cells-no-default-prop), so the award isn't a list"
         fails:
             - "after the load: cr shows"
             - 'unexpected error cells-bad-math at "<answer name=\"b2\">$s2</answer>'
@@ -3845,7 +3845,7 @@ expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer]
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <collect>, <select> or bare reference to a composite in an award is cells-unsupported"
+        reason: "a bare reference to a select, a group or a collect read as the award's math names no one cell (cells-bad-math or cells-no-default-prop), so the award isn't a list"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
@@ -3931,7 +3931,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
     cells:
         ref: "#3668"
-        reason: "a <collect>, <select>, <group> or point list in an award is cells-unsupported, and no w0221"
+        reason: "a bare reference to a select, a group or a collect read as the award's math names no one cell (cells-bad-math or cells-no-default-prop), so the award isn't a list"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<award><collect from=\"$g\"'
@@ -4018,7 +4018,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
+        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
         fails:
             - "after step 14 (submit): $a.submittedResponse[1] is [\"<_error> with no value\"], expected \"x+y\""
             - "after step 14 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected \"z\""
@@ -4076,7 +4076,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
         fails:
             - "after step 32 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected 2"
 ```
