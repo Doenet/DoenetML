@@ -17,7 +17,6 @@ chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
 conformance/collections.test.ts
-copying/blank_is_one_value.test.ts
 copying/boolean_number_mix.test.ts
 copying/collections_keep_their_kind.test.ts
 copying/container_copy_variants.test.ts
@@ -38,7 +37,6 @@ copying/group_copy_variants.test.ts
 copying/indexSelectsInstances.test.ts
 copying/index_into_value.test.ts
 copying/list_extend_attributes.test.ts
-copying/missing_values.test.ts
 copying/never_shows_null.test.ts
 copying/sampler_copies.test.ts
 copying/type_change.test.ts
@@ -180,9 +178,7 @@ tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
-tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts
-tagSpecific/withheldContent.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
@@ -194,10 +190,7 @@ utils/repeatTemplate.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
-utils/statePersistenceContents.test.ts
-utils/statePersistenceKeying.test.ts
 utils/statePersistenceRace.test.ts
-utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
 utils/valueFunctions.test.ts

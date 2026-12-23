@@ -5827,6 +5827,40 @@ expectedFailures:
             - 'after step 1 (reload): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
 ```
 
+```yaml case
+name: a tag made from a conditionalContent one of whose branches holds two components is an error, though another branch is empty
+principle: REFERENCES-2.2
+doenetML: |
+    <setup><conditionalContent name="cc"><case condition="true"/><else><math>1</math><math>2</math></else></conditionalContent><conditionalContent name="cd"><case condition="true"><math>1</math><math>2</math></case><else/></conditionalContent></setup><p name="p"><math extend="$cc"/>|<math extend="$cd"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: '<math extend="$cc"/>' }, { level: error, marks: '<math extend="$cd"/>' }] }
+```
+
+```yaml case
+name: a literal index past the picks of a select whose count is written is an error, bare or on a tag
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select></setup><p name="p">$s[3]|$s[3].x</p><p><math extend="$s[3]"/>|<math extend="$s[3].x"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: "$s[3]" }, { level: error, marks: "$s[3]" }, { level: error, marks: "$s[3].x" }, { level: error, marks: "$s[3].x" }] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$s[3]"'
+            - 'after the load: no error at "$s[3].x"'
+            - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3]\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
+    cells:
+        ref: "#3075"
+        reason: "nothing is reported, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$s[3]"'
+            - 'after the load: no error at "$s[3].x"'
+```
 
 ---
 

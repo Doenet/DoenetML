@@ -2366,8 +2366,8 @@ expectedFailures:
         fails:
             - "after step 5 (submit): shows"
     cells:
-        ref: "#3536"
-        reason: "a list in a <when> is refused"
+        ref: "#3556"
+        reason: "two empty lists aren't equal"
         fails:
             - 'after step 5 (submit): shows'
 ```
@@ -4528,6 +4528,61 @@ steps:
     - { do: submit, name: i, expect: { shows: "[(3,2)] [answer] 0.5" } }
 ```
 
+```yaml case
+name: an entry left blank in a tuple, set, vector or interval matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/><mathInput name="q"/>
+    <setup><math name="iv" createIntervals>($p1, $p2]</math></setup>
+    <answer name="t"><award matchPartial><when>$q = (1, 2)</when></award></answer>
+    <answer name="b"><award matchPartial><when>($p1, $p2) = (1, 2)</when></award></answer>
+    <answer name="s"><award matchPartial><when>{$p1, $p2} = {1, 2}</when></award></answer>
+    <answer name="v"><award matchPartial><when>⟨$p1, $p2⟩ = ⟨1, 2⟩</when></award></answer>
+    <answer name="i"><award matchPartial><when>$iv = (1, 2]</when></award></answer>
+    <p name="c">$t.creditAchieved $b.creditAchieved $s.creditAchieved $v.creditAchieved $i.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: typeMath, name: q, value: "(1,)", expect: {} }
+    - { do: submit, name: t, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: s, expect: {} }
+    - { do: submit, name: v, expect: {} }
+    - { do: submit, name: i, expect: { showsOf: [{ name: c, shows: "0.5 0.5 0.5 0.5 0.5" }] } }
+```
+
+```yaml case
+name: an entry left blank in a matrix matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <setup><matrix name="mx"><row><math>$p1</math><math>$p2</math></row></matrix>
+      <matrix name="m12"><row><math>1</math><math>2</math></row></matrix></setup>
+    <answer name="m"><award matchPartial><when>$mx = $m12</when></award></answer>
+    <p name="c">$m.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: m, expect: { showsOf: [{ name: c, shows: "1" }] } }
+```
+
+```yaml case
+name: an entry left blank in a list of inputs matches nothing, and the others earn their part
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="p1"/><mathInput name="p2"/>
+    <answer name="l"><award matchPartial><when><list type="math">$p1 $p2</list> = <list type="math">1 2</list></when></award></answer>
+    <p name="c">$l.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0" }] }
+steps:
+    - { do: typeMath, name: p1, value: "1", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "0.5" }] } }
+    - { do: typeMath, name: p2, value: "2", expect: {} }
+    - { do: submit, name: l, expect: { showsOf: [{ name: c, shows: "1" }] } }
+```
+
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
 
 **Statement.** An answer's `splitSymbols` and `parseScientificNotation` say how the text written in
@@ -6196,6 +6251,51 @@ expect: { shows: "[answer] false 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
+```
+
+```yaml case
+principle: SAVING-1.1
+name: a response changed while its case is withheld ends justSubmitted; one unchanged keeps it, through a reload, with an else too
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case></conditionalContent>
+expect: { shows: "[true] [1] [answer] false 0" }
+steps:
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: reload, expect: { shows: "[false] [9]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: reload, expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] [1] [answer] false 0" }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: reload, expect: { shows: "[false] [9] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: reload, expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
 ```
 
 ```yaml case
@@ -9010,82 +9110,187 @@ steps:
 ```yaml case
 name: a list item's check work submits the answers in it, and only those
 doenetML: |
-    <ol>
-        <li>1: <answer name="a1">1</answer></li>
-        <li name="li" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li>
-    </ol>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $li.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <ol>
+            <li>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></li>
+            <li name="li" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li>
+        </ol>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $li.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: li
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: an ordered list's check work submits the answers in it, and only those
 doenetML: |
-    <ol><li>1: <answer name="a1">1</answer></li></ol>
-    <ol name="ol" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ol>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $ol.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <ol><li>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></li></ol>
+        <ol name="ol" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ol>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $ol.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: ol
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: an unordered list's check work submits the answers in it, and only those
 doenetML: |
-    <ul><li>1: <answer name="a1">1</answer></li></ul>
-    <ul name="ul" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ul>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $ul.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <ul><li>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></li></ul>
+        <ul name="ul" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ul>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $ul.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: ul
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: a span's check work submits the answers in it, and only those
 doenetML: |
-    <p><span>1: <answer name="a1">1</answer></span> <span name="sp" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></span></p>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $sp.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <p><span>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></span> <span name="sp" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></span></p>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $sp.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: sp
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
 name: a div's check work submits the answers in it, and only those
 doenetML: |
-    <div>1: <answer name="a1">1</answer></div>
-    <div name="dv" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></div>
-    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $dv.numSubmissions</p>
-expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+    <document name="d">
+        <div>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></div>
+        <div name="dv" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></div>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $dv.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
     - { do: typeMath, name: a3, value: "3", expect: {} }
     - { do: typeMath, name: a4, value: "4", expect: {} }
     - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
       name: dv
-      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
 ```
 
 ```yaml case
@@ -9256,8 +9461,8 @@ doenetML: |
     <section name="s" sectionWideCheckWork><answer name="a1">1</answer><answer name="a2">2</answer></section>
     <section name="capped" sectionWideCheckWork maxNumAttempts="1"><answer name="b">1</answer></section>
     <section name="plain"><answer name="c">1</answer></section>
-    <p>$s.maxNumAttempts $s.numAttemptsLeft $a1.numAttemptsLeft | $capped.maxNumAttempts $b.numAttemptsLeft | $plain.maxNumAttempts $plain.numAttemptsLeft $c.numAttemptsLeft | $s.numSubmissions $a1.disabled $a2.disabled</p>
-expect: { shows: "[answer] [answer] [answer] [answer] 2 2 2 | 1 1 | ∞ ∞ 2 | 0 false false" }
+    <p>$s.maxNumAttempts $s.numAttemptsLeft $a1.numAttemptsLeft | $capped.maxNumAttempts $capped.numAttemptsLeft $b.numAttemptsLeft | $plain.maxNumAttempts $plain.numAttemptsLeft $c.numAttemptsLeft | $s.numSubmissions $a1.disabled $a2.disabled</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 2 2 2 | 1 1 1 | ∞ ∞ 2 | 0 false false" }
 steps:
     - { do: typeMath, name: a1, value: "3", expect: {} }
     - { do: submit, name: s, expect: {} }
@@ -9266,7 +9471,7 @@ steps:
     - { do: typeMath, name: a1, value: "5", expect: {} }
     - do: submit
       name: s
-      expect: { shows: "[answer] [answer] [answer] [answer] 2 0 0 | 1 1 | ∞ ∞ 2 | 2 true true" }
+      expect: { shows: "[answer] [answer] [answer] [answer] 2 0 0 | 1 1 1 | ∞ ∞ 2 | 2 true true" }
 ```
 
 ```yaml case
@@ -9274,6 +9479,7 @@ name: documentWideCheckWork is read as sectionWideCheckWork, with a warning
 doenetML: <document name="d" documentWideCheckWork><answer name="a1">1</answer><answer name="a2">2</answer><p>$d.sectionWideCheckWork $d.numSubmissions $a1.creditAchieved $a2.creditAchieved</p></document>
 expect:
     shows: "[answer] [answer] true 0 0 0"
+    renders: { d: { checkWork: { state: unsubmitted } } }
     diagnostics:
         - { level: warning, marks: documentWideCheckWork, code: doenet-w0108 }
 steps:

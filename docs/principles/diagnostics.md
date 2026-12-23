@@ -2160,6 +2160,23 @@ expectedFailures:
             - "does not load: Error: Cannot read properties of undefined"
 ```
 
+```yaml case
+name: an operator over a reference in error is made with a blank there, a box after it
+principle: [VALUES-1.3, VALUES-2.3]
+doenetML: |
+    <setup><number name="n">2</number></setup><p name="p"><sum>$nothing 3</sum></p><p name="q"><sum>$n.foo 3</sum></p><p name="r"><and>$nothing true</and></p>
+expect:
+    showsOf: [{ name: p, shows: "＿+3 ⟦⟧" }, { name: q, shows: "＿+3 ⟦⟧" }, { name: r, shows: "false ⟦⟧" }]
+    diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: $n.foo }, { level: error, marks: $nothing }]
+expectedFailures:
+    cells:
+        ref: "#4234"
+        reason: "a sum with one item in error is a blank, not a sum that holds it"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -2334,7 +2351,8 @@ shown.
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.1, VALUES-1.2, NAMES-1.2, NAMES-1.3, CHOICES-1.5, LISTS-1.3.
 
 **Status.** Known violations: #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
-two dimensions is an info when clicked). #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
+two dimensions is an info when clicked), #3886 (it marks the error of a property a component
+doesn't have, on a tag made from it, at the tag). #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
 so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is an error box in place of
 the math, not the math as `＿` with its error box after it. #1499: an index past an end that can change
@@ -2629,6 +2647,20 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a property the component doesn't have is an error on a tag, as it is bare
+principle: REFERENCES-1.2
+doenetML: <number name="n">3</number><p>$n.foo <number extend="$n.foo"/></p>
+expect: { diagnostics: [{ level: error, marks: $n.foo }, { level: error, marks: $n.foo }] }
+expectedFailures:
+    js:
+        ref: "#3886"
+        reason: "on a tag, the error marks the tag, not the reference"
+        fails:
+            - 'after the load: no error at "$n.foo"'
+            - 'after the load: unexpected error doenet-e0106 at "<number extend=\"$n.foo\"/>"'
+```
+
+```yaml case
 principle: LISTS-2.3
 name: a property an entry doesn't have is an error at load, as on the component written alone
 doenetML: |
@@ -2656,7 +2688,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$g[2].Text"'
             - 'after the load: unexpected warning doenet-w0104 at "$g[2].nothing"'
 ```
-
 ```yaml case
 name: an index written as a letter names nothing in a list or a property, an error at each reference
 doenetML: <graph><point name="P">(3,4)</point></graph><list name="l">1 2</list><p>$P.xs[x]</p><p>$l[x]</p><p name="end">end</p>
