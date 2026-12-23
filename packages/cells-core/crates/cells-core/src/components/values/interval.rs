@@ -28,6 +28,8 @@ component! {
         expand: echo("false"),
         renderMode: echo_choice(&["inline", "display"]),
         createVectors: echo("false"),
+        // Always on: its pairs are intervals.
+        createIntervals: echo("true"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         displayBlanks: echo("true"),

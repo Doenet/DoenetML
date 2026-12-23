@@ -87,6 +87,10 @@ component! {
         showCoordsWhenDragging: echo("true"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it. Last, set by name
+        // after the table's start is planned by position.
+        draggable: by_planner { rendered, boolean },
     }
     list {
         names: [throughPoints, through],
@@ -127,6 +131,7 @@ component! {
         splineTension: Number(0.8),
         splineForm: Text,
         flipFunction: LiteralFlag,
+        draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -796,6 +801,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
         None => false,
     };
+    let draggable = Attrs::of(ctx.record()).draggable;
+    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, wires) = plan_curve(ctx, ComponentType::Curve)?;
     // Whether its controls always show, then its label position and its
     // label, planned after (`plan_display`, `plan_label`).
@@ -807,6 +814,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::absent(),
         ],
     );
+    wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)
 }
 

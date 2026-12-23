@@ -3514,17 +3514,6 @@ steps:
         renders:
             t: { textColor: "#BE5A0E", textColorDarkMode: "#FFA94D" }
             f: { textColor: "#BE5A0E" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <text> or a <function> drawn as text"
-        fails:
-            - "after the load: renders t: textColor"
-            - "after the load: renders t: textColorDarkMode"
-            - "after the load: renders f: textColor"
-            - "after step 1 (typeMath): renders t: textColor"
-            - "after step 1 (typeMath): renders t: textColorDarkMode"
-            - "after step 1 (typeMath): renders f: textColor"
 ```
 
 ```yaml case

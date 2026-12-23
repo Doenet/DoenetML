@@ -1,4 +1,11 @@
-import { FluentBundle, FluentResource } from "@fluent/bundle";
+import {
+    FluentBundle,
+    FluentDateTime,
+    FluentNone,
+    FluentNumber,
+    FluentResource,
+    type FluentFunction,
+} from "@fluent/bundle";
 
 import { DEFAULT_LOCALE, EN_CATALOG_SOURCE } from "./catalogs";
 import { intlLocale } from "./intl";
@@ -118,6 +125,54 @@ type ChainLink = {
     bundle: FluentBundle;
 };
 
+/** The options Fluent's own `NUMBER()` passes on to `Intl.NumberFormat`. */
+const NUMBER_ALLOWED = [
+    "unitDisplay",
+    "currencyDisplay",
+    "useGrouping",
+    "minimumIntegerDigits",
+    "minimumFractionDigits",
+    "maximumFractionDigits",
+    "minimumSignificantDigits",
+    "maximumSignificantDigits",
+];
+
+/**
+ * Fluent's `NUMBER()`, which also takes a number written as a string.
+ *
+ * The built-in throws on a string argument, and the message then reads
+ * `{NUMBER()}` where the number belongs. A core that sends every argument as
+ * a string (the cells core sends a contrast ratio as `"2.14"`) would hit
+ * that wherever a catalog asks for `NUMBER($x, …)`. An explicit `NUMBER()`
+ * says the argument is a quantity, so a string that reads as a finite number
+ * is formatted as one; any other string still fails as before.
+ */
+const NUMBER: FluentFunction = (args, opts) => {
+    let arg: unknown = args[0];
+    if (typeof arg === "string" && arg.trim() !== "") {
+        const parsed = Number(arg);
+        if (Number.isFinite(parsed)) {
+            arg = new FluentNumber(parsed);
+        }
+    }
+    const allowed: Record<string, unknown> = Object.create(null);
+    for (const [name, opt] of Object.entries(opts)) {
+        if (NUMBER_ALLOWED.includes(name)) {
+            allowed[name] = opt.valueOf();
+        }
+    }
+    if (arg instanceof FluentNone) {
+        return new FluentNone(`NUMBER(${arg.valueOf()})`);
+    }
+    if (arg instanceof FluentNumber) {
+        return new FluentNumber(arg.valueOf(), { ...arg.opts, ...allowed });
+    }
+    if (arg instanceof FluentDateTime) {
+        return new FluentNumber(arg.toNumber(), allowed);
+    }
+    throw new TypeError("Invalid argument to NUMBER");
+};
+
 function createChainLink(
     locale: string,
     source: string,
@@ -126,6 +181,7 @@ function createChainLink(
 ): ChainLink {
     const bundle = new FluentBundle(intlLocale(locale), {
         useIsolating,
+        functions: { NUMBER },
     });
     const errors = bundle.addResource(new FluentResource(source));
     for (const error of errors) {
