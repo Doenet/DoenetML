@@ -847,6 +847,18 @@ export class CellsDocument implements DoenetDocument {
                 return;
             }
             const core = bridge.core;
+            // A disabled input takes no reader's change (INHERITANCE-1.4,
+            // ADR 0122), as the core API's request refuses it; a read-only
+            // document's own rule (its reader's navigation) is the bridge's.
+            if (
+                effect.kind !== "none" &&
+                effect.kind !== "submit" &&
+                effect.kind !== "trigger" &&
+                !this._readOnly() &&
+                core.comp_disabled(c)
+            ) {
+                return;
+            }
             let changed: Uint32Array;
             switch (effect.kind) {
                 case "none":

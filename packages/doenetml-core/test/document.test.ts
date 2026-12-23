@@ -1243,6 +1243,25 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("takes no renderer action's change to a disabled input", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<booleanInput name="d" disabled/><booleanInput name="e"/>`,
+        });
+        const [d, e] = ["d", "e"].map((n) => idOf(doc, n));
+        const toggle = (componentIdx: number) =>
+            (doc as any)._rendererAction({
+                componentIdx,
+                actionName: "updateBoolean",
+                args: { boolean: true },
+            });
+        expect(toggle(d).stateChanged).toBe(false);
+        expect(doc.readProperties(d, ["value"])).toEqual({ value: false });
+        toggle(e);
+        expect(doc.readProperties(e, ["value"])).toEqual({ value: true });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
