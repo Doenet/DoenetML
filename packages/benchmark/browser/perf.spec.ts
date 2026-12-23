@@ -300,7 +300,11 @@ async function settledLoad(page: Page) {
  * window is longer than any debounce the viewers apply to typed input. */
 const KEY_QUIET_MS = 500;
 const KEY_MAX_MS = 5_000;
-const KEY_ROUNDS = 3;
+/** Each input's keys are typed this many times over, so an input with one
+ * Enter has that many samples and its median, which the viewer check
+ * compares, is no single press: one press of homework's `p12.ti` Enter read
+ * 18.6 ms on one run and 30.0 on the next. */
+const KEY_ROUNDS = 7;
 
 /**
  * Type real keys into an input (`keys` in a manifest): `target` is the
