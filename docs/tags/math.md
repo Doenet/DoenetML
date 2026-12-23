@@ -167,8 +167,6 @@ expectedFailures:
         reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<group extend=\"$g\" asList/>"'
 ```
 
 ```yaml case
@@ -1724,17 +1722,17 @@ expectedFailures:
             - "after the load: $l.anchor is"
             - "after the load: $im.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 1 (typeMath): $t.anchor is"
             - "after step 1 (typeMath): $l.anchor is"
             - "after step 1 (typeMath): $im.anchor is"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $im.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
 ```
 
 ```yaml case

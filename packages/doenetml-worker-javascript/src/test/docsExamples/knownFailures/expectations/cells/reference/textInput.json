@@ -12,9 +12,8 @@
         "reason": "anchor on a text input is an unsupported attribute: the input has no anchor",
         "fails": [
             "after the load: $shape.anchor is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor=",
             "after step 1 (typeMath): $shape.anchor is",
-            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor="
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
         ]
     },
     "reference/textInput.mdx#55583f136f": {

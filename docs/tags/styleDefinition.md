@@ -309,15 +309,6 @@ expectedFailures:
             - 'after the load: no error at "markerStyle=\"blob\""'
             - 'after the load: no error at "markerSize=\"big\""'
             - 'after the load: no error at "lineStyle=\"wavy\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: the marker shape blob and a size of null are drawn"
-        fails:
-            - "after the load: renders P: style.markerStyle"
-            - "after the load: renders P: style.markerSize"
-            - 'after the load: no error at "markerStyle=\"blob\""'
-            - 'after the load: no error at "markerSize=\"big\""'
-            - 'after the load: no error at "lineStyle=\"wavy\""'
 ```
 
 ```yaml case
@@ -358,20 +349,6 @@ expectedFailures:
             - 'after the load: no error at "fillOpacity=\"2\""'
             - 'after the load: no error at "lineWidth=\"-1\""'
             - 'after the load: no error at "markerSize=\"-3\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: the values are drawn as written"
-        fails:
-            - "after the load: renders P: style.markerOpacity"
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders c: style.lineOpacity"
-            - "after the load: renders c: style.fillOpacity"
-            - "after the load: renders c: style.lineWidth"
-            - 'after the load: no error at "lineOpacity=\"1.5\""'
-            - 'after the load: no error at "markerOpacity=\"-0.2\""'
-            - 'after the load: no error at "fillOpacity=\"2\""'
-            - 'after the load: no error at "lineWidth=\"-1\""'
-            - 'after the load: no error at "markerSize=\"-3\""'
 ```
 
 ```yaml case
@@ -386,7 +363,7 @@ expect:
     diagnostics:
         - { level: error, marks: markerColor="notacolor" }
         - { level: error, marks: lineColor="#12345" }
-        - { level: error, marks: fillColor="rgb(1, 2)" }
+        - { level: error, marks: 'fillColor="rgb(1, 2)"' }
 expectedFailures:
     js:
         ref: "#3072"
@@ -397,17 +374,7 @@ expectedFailures:
             - "after the load: renders c: style.fillColor"
             - 'after the load: no error at "markerColor=\"notacolor\""'
             - 'after the load: no error at "lineColor=\"#12345\""'
-            - 'after the load: no error at "fillColor=\"rgb(1"'
-    cells:
-        ref: "#3072"
-        reason: "silent: the text is drawn as the color"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders c: style.lineColor"
-            - "after the load: renders c: style.fillColor"
-            - 'after the load: no error at "markerColor=\"notacolor\""'
-            - 'after the load: no error at "lineColor=\"#12345\""'
-            - 'after the load: no error at "fillColor=\"rgb(1"'
+            - 'after the load: no error at "fillColor=\"rgb(1, 2)\""'
 ```
 
 ```yaml case

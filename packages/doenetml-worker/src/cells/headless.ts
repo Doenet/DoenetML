@@ -147,6 +147,7 @@ async function createCore(
         flags = {},
         savedState,
         references,
+        styleOverrides,
     }: HeadlessCoreOptions,
     dataFormatVersion: string,
     newDocument: () => DoenetDocument,
@@ -208,6 +209,8 @@ async function createCore(
         typeof cap === "number" && !Number.isNaN(cap) && cap !== Infinity
             ? { maxNumAttempts: Math.max(0, Math.floor(cap)) }
             : undefined;
+    // The reader's style overrides, drawn from the load on.
+    if (styleOverrides) doc.setStyleOverrides?.(styleOverrides);
     const loaded = doc.load({
         source: doenetML,
         flags: apiFlags,
@@ -337,9 +340,16 @@ async function createCore(
             grading: true,
             showReference: true,
             clock: true,
+            styleOverrides: true,
         },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
+
+        async setStyleOverrides(overrides) {
+            live();
+            const result = doc.setStyleOverrides?.(overrides ?? null);
+            if (result && !result.ok) throw failed(result);
+        },
 
         async dispatchAction(action) {
             live();

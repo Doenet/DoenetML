@@ -230,7 +230,10 @@ pub(crate) fn refuse_warnings(
                 })
         });
         // An action's target: only that it can never take a write, the
-        // warning its press gives, at load (#3178, ACTIONS-1.2).
+        // warning its press gives, at load (#3178, ACTIONS-1.2). Not yet
+        // the error #4120 asks for: the analysis still finds some targets
+        // that do take a write (an extend of a list, a text list, an
+        // award's credit) unwritable, and an error would box them.
         if by_action {
             if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
                 let node = comp.elem.and_then(|(t, e)| {

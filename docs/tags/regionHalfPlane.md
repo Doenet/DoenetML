@@ -246,10 +246,4 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "filled is an unsupported attribute: an error at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no error at "filled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<regionHalfPlane name=\"r\" filled/>"'
 ```
