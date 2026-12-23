@@ -135,7 +135,7 @@ steps:
               - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
 expectedFailures:
     cells:
-        ref: "#NEW-evtuple-cells, #4295"
+        ref: "#4759, #4295"
         reason: "a tuple given to a function of two variables is its two inputs, one of one variable at a tuple is a blank, and no count of inputs gives a diagnostic"
         fails:
             - "after the load: q shows"
@@ -234,7 +234,7 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
 expectedFailures:
     cells:
-        ref: "#NEW-evnan-cells, #3645"
+        ref: "#4758, #3645"
         reason: "a numerical evaluation of one variable at a symbol is a blank, and NaN in an m is typeset"
         fails:
             - "after step 2 (typeMath): n shows"
