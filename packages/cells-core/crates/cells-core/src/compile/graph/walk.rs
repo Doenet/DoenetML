@@ -796,6 +796,15 @@ impl<'c> Stamp<'c> {
                 None => return none(label),
             },
         };
+        // A wrapper of one (a group, a pick, a case) read as a value is
+        // its component (ACTIONS-1.6, LISTS-2.4).
+        let mut c = c;
+        while prop.is_none() && self.component_type(c).stands_for_its_one() {
+            match self.children(c)[..] {
+                [one] => c = one,
+                _ => break,
+            }
+        }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
         let c = match self.children(c)[..] {
