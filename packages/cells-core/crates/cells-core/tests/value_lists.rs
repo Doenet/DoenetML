@@ -108,3 +108,23 @@ fn a_typed_list_holding_a_repeat_holds_its_values() {
     assert_eq!(text("s"), "6");
     assert_eq!(text("pn"), "1, 2, 3");
 }
+
+/// A repeat written in a math is the list of its items (#3163 D); one
+/// beside other items of a typed list is refused, its count known only
+/// when built (#4176), rather than read as one entry.
+#[test]
+fn a_repeat_in_a_math_and_beside_items_of_a_typed_list() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<math name="m"><repeat for="2 3" valueName="v">$v</repeat></math>
+        <list name="l" type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2, 3");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

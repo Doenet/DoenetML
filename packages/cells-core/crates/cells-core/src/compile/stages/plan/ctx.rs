@@ -1911,6 +1911,30 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// A value that is one reference, read as a number: a math list's
+    /// entry (`($l[2], 1)`) holds a handle, the number its expression is
+    /// (#3818); a text, the math it writes. A point's coordinate, a
+    /// selection's exclude or combination's entry (#3892).
+    pub(crate) fn as_number(&self, wiring: &mut ElemWiring, coord: Source) -> Source {
+        match coord {
+            // A text is the math it writes (`($t, 2)`), as math reads it.
+            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
+                if self.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text) =>
+            {
+                let text = wiring.hidden(Source::reference(p));
+                let held = wiring.hidden(Source::computed(
+                    OpSpec::Sym(crate::program::SymKind::TextAsMath),
+                    vec![text],
+                ));
+                Source::value_of(held, held)
+            }
+            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
+                self.entry_number(wiring, p)
+            }
+            coord => coord,
+        }
+    }
+
     /// The type of the element reference `p` names by a path of names
     /// alone (no prop, no entry), as the records tell, or by a path
     /// through a repeat's iteration to an element of it (`$r[2].eq`), as

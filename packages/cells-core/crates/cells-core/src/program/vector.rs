@@ -683,6 +683,21 @@ pub fn sequence_last(
     (rounded_up || past).then_some(to)
 }
 
+/// Value `k` (from 0) of `from, from + step, ..., to`, `count` of them:
+/// `from + step k`, but the last [`sequence_last`]'s, `to` where the count
+/// was rounded up or the computation passes it, as a `<sequence>`'s.
+pub(crate) fn sequence_value_at(from: f64, step: f64, to: f64, count: f64, k: u64) -> f64 {
+    if k as f64 == count - 1.0
+        && let Some(last) = sequence_last(
+            (Some(from), Some(to), Some(step), None),
+            (from, step, count),
+        )
+    {
+        return last;
+    }
+    from + step * k as f64
+}
+
 /// The numbers `from, from + step, ...`, `length` of them, less those
 /// `exclude` holds (within a relative 1e-10), in order: a length that is
 /// no whole number, or below 0, is none, as the current core warns and
@@ -1678,7 +1693,7 @@ fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> 
         return f64::NAN;
     }
     if let Some(k) = forced_picks(draw, 1, count as u64) {
-        return from + step * k[0] as f64;
+        return sequence_value_at(from, step, to, count, k[0]);
     }
     let mut out: Vec<u64> = excludes
         .iter()
@@ -1698,7 +1713,7 @@ fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> 
             k += 1;
         }
     }
-    from + step * k as f64
+    sequence_value_at(from, step, to, count, k)
 }
 
 /// The `i`-th number in `[0, 1)` of the stream a draw seeds: the draw
@@ -2038,7 +2053,12 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             excluded.dedup();
             let pick = |draw: f64| {
                 let picks = pick_positions(draw, count as u64, &excluded, n, replace)?;
-                Some(picks.into_iter().map(|k| from + step * k as f64).collect())
+                Some(
+                    picks
+                        .into_iter()
+                        .map(|k| sequence_value_at(from, step, to, count, k))
+                        .collect(),
+                )
             };
             avoiding(valid, draw, avoid, combos, pick, order, out);
         }
@@ -2493,8 +2513,8 @@ impl VecOp {
                 _ => Range::Top,
             },
             // A value from `from` toward `to`: between them, given a step
-            // of one sign, past `to` by no more than the tolerance its
-            // count allows; with a step that may be 0, NaN.
+            // of one sign, the last never past `to` (`sequence_value_at`);
+            // with a step that may be 0, NaN.
             VecOp::SequencePick { n_exclude } => match inputs {
                 // NaN unless every sequence holds a value its excludes
                 // leave.
@@ -2504,11 +2524,11 @@ impl VecOp {
                     Range::Top
                 }
                 [_, from, step, to, ..] => match (*from, *step, *to) {
-                    (Range::Span(f, _), Range::Span(lo, hi), Range::Span(_, t)) if lo > 0.0 => {
-                        Range::span(f, t + hi * 1e-9)
+                    (Range::Span(f, _), Range::Span(lo, _), Range::Span(_, t)) if lo > 0.0 => {
+                        Range::span(f, t)
                     }
-                    (Range::Span(_, f), Range::Span(lo, hi), Range::Span(t, _)) if hi < 0.0 => {
-                        Range::span(t + lo * 1e-9, f)
+                    (Range::Span(_, f), Range::Span(_, hi), Range::Span(t, _)) if hi < 0.0 => {
+                        Range::span(t, f)
                     }
                     _ => Range::Top,
                 },
@@ -4750,7 +4770,9 @@ mod writes {
 
     /// A pick with nothing excluded is the draw a pick made before it was
     /// an instruction (ADR 0037): `from + step * k`, `k` the draw scaled by
-    /// the count, so every pick a seed gave is the one it gives.
+    /// the count, so every pick a seed gave is the one it gives; but the
+    /// last of a sequence whose computation passes `to` is `to`
+    /// (CHOICES-2.5: 0.3, not 0.30000000000000004).
     #[test]
     fn a_sequence_pick_is_the_draw_scaled_by_the_count() {
         let params = [
@@ -4772,7 +4794,12 @@ mod writes {
                 };
                 let draw = (h >> 11) as f64 / (1u64 << 53) as f64;
                 let k = ((h >> 11) as f64 / (1u64 << 53) as f64 * count as u32 as f64) as u32;
-                let before = from + step * k.min(count as u32 - 1) as f64;
+                let k = k.min(count as u32 - 1);
+                let before = if (from, step, to) == (0.0, 0.1, 0.3) && k == 3 {
+                    0.3
+                } else {
+                    from + step * k as f64
+                };
                 let mut out = [0.0];
                 VecOp::SequencePick { n_exclude: 0 }.eval(&[draw, from, step, to], &mut out);
                 assert_eq!(

@@ -284,6 +284,8 @@ pub(crate) mod proof {
         attributes {
             // Its heading's depth, as written (proof.depth); the view reads it.
             level: Text,
+            // The digits its credit shows where a reference reads it.
+            displayDigitsForCreditAchieved: Text,
             collapsible: Flag(true),
             startOpen: Flag(false),
             // Which words its untitled heading shows (ADR 0058), and the
