@@ -1316,6 +1316,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The element's reference to the count of the children it adds to
+    /// its target, an adder with a static target's (ADR 0138).
+    pub(crate) fn added_count_ref(&self) -> Option<RefId> {
+        self.p.rd.added_count_ref(self.t, self.e)
+    }
+
     /// Bare reference `p`, an action's target, to a wrapper of one (or a
     /// conditional content of cases of one each) as a reference to the
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
