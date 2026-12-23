@@ -2032,25 +2032,50 @@ doenetML: <select name="s"/><group name="g">$s</group><group name="h">$g</group>
 expect:
     diagnostics:
         - { level: error, marks: <select name="s"/> }
+steps:
+    - do: load
+      doenetML: <select name="s"/><p name="p">$s[1]</p>
+      expect:
+          showsOf: [{ name: p, shows: "＿" }]
+          diagnostics:
+              - { level: error, marks: <select name="s"/> }
+    - do: load
+      doenetML: <select name="s"/><math name="m" extend="$s[1]"/>
+      expect:
+          shows: "⟦⟧ ＿"
+          diagnostics:
+              - { level: error, marks: <select name="s"/> }
 expectedFailures:
     js:
         ref: "#3903"
-        reason: "no error at the select; an index after it is an error (e0103), one through a group a warning (w0181), and the math made from one an info (i0054)"
+        reason: "no error at the select; an index after it is an error (e0103), shown as its box, one through a group a warning (w0181), and the math made from one an info (i0054)"
         fails:
             - 'after the load: no error at "<select name=\"s\"/>"'
             - 'after the load: unexpected error doenet-e0103 at "$s[1]"'
             - 'after the load: unexpected warning doenet-w0181 at "$g[1]"'
             - 'after the load: unexpected warning doenet-w0181 at "$h[1]"'
             - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$g[1]\"/>"'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 1 (load): unexpected error doenet-e0103 at "$s[1]"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 2 (load): unexpected error doenet-e0103 at "<math name=\"m\" extend=\"$s[1]\"/>"'
     cells:
         ref: "#3903"
-        reason: "no error at the select; $s and $s[1] are cells-unsupported, and an index after a group holding it cells-not-indexable"
+        reason: "no error at the select; $s and $s[1] are cells-unsupported, shown as their boxes, and an index after a group holding it cells-not-indexable"
         fails:
             - 'after the load: no error at "<select name=\"s\"/>"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
             - 'after the load: unexpected error cells-unsupported at "$s[1]"'
             - 'after the load: unexpected error cells-not-indexable at "$g[1]"'
             - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "$s[1]"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 2 (load): unexpected error cells-unsupported at "<math name=\"m\" extend=\"$s[1]\"/>"'
 ```
 
 ```yaml case
@@ -2202,6 +2227,30 @@ expectedFailures:
             - 'after the load: no error at "for=\"$tl\""'
             - "after the load: unexpected error cells-unsupported-attribute at \"<repeat name=\\\"x\\\" for=\\\"$tl\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": attribute 'type' is not supported on <repeat> in this core: nothing reads it, so the tag is made without it"
             - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.8, CHOICES-1.5]
+name: an attribute that can't be honored is reported beside a reference in error in another attribute of the same tag
+doenetML: <select name="cc"><option><text name="x">a</text></option><option><math name="x">3</math></option></select><point name="P"/><graph grid="$P" xMin="$cc.x"/>
+expect:
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+        - { level: error, marks: grid="$P", code: doenet-w0106 }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a grid from a reference to a point is a warning (w0106), not an error"
+        fails:
+            - 'after the load: no error at "grid=\"$P\""'
+            - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
+    cells:
+        ref: "#3072"
+        reason: "a grid from a reference to a point refuses the whole graph (cells-unsupported at the tag), and neither attribute is reported"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: no error at "grid=\"$P\""'
+            - 'after the load: unexpected error cells-unsupported at "<graph grid=\"$P\" xMin=\"$cc.x\"/>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document

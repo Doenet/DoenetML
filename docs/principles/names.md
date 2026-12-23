@@ -1735,7 +1735,7 @@ expect:
     showsOf:
         - { name: p, shows: "[⟦⟧]" }
     diagnostics:
-        - { level: error, marks: '$sec[2]', code: doenet-w0180 }
+        - { level: error, marks: '$sec[2]', quotes: ['$sec[2]', '<section>'], code: doenet-w0180 }
 steps:
     - do: load
       doenetML: |
@@ -1744,7 +1744,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$q[1]', code: doenet-w0180 }
+              - { level: error, marks: '$q[1]', quotes: ['$q[1]', '<p>'], code: doenet-w0180 }
     - do: load
       doenetML: |
           <select name="s"><option name="o"><math>a</math></option></select><p name="p">[$o[1]]</p>
@@ -1752,7 +1752,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$o[1]', code: doenet-w0180 }
+              - { level: error, marks: '$o[1]', quotes: ['$o[1]', '<option>'], code: doenet-w0180 }
     - do: load
       doenetML: |
           <section name="sec"><math>a</math></section><p name="p">[$sec[1]]</p>
@@ -1791,10 +1791,16 @@ expectedFailures:
             - 'after step 4 (load): unexpected warning doenet-w0104 at "$st[2]": No referent found for reference: `$st[2]`'
     cells:
         ref: "#3045"
-        reason: "the error's message quotes the section, not the reference"
+        reason: "each error's message names the component, not the reference as written and the tag; the option's is an unknown reference to $o"
         fails:
+            - 'after the load: no error at "$sec[2]" quoting ["$sec[2]","<section>"]'
+            - 'after the load: unexpected error cells-not-indexable at "$sec[2]"'
+            - 'after step 1 (load): no error at "$q[1]" quoting ["$q[1]","<p>"]'
+            - 'after step 1 (load): unexpected error cells-not-indexable at "$q[1]"'
+            - 'after step 2 (load): no error at "$o[1]" quoting ["$o[1]","<option>"]'
+            - 'after step 2 (load): unexpected error doenet-w0104 at "$o[1]"'
             - 'after step 3 (load): no error at "$sec[1]" quoting ["$sec[1]","<section>"]'
-            - "after step 3 (load): unexpected error cells-not-indexable at \"$sec[1]\": '$sec' is"
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$sec[1]"'
 ```
 
 ```yaml case
