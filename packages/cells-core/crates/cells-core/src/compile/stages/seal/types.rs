@@ -1167,16 +1167,12 @@ impl<'s, 'a> Types<'s, 'a> {
                     cells.types[0] = cells.types[0].join(PortType::Num);
                 }
                 PropSel::Derived { op, .. } => {
-                    let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
-                    else {
-                        unreachable!("a derived prop is a symbolic operator")
-                    };
-                    let ty = if kind.makes_text() {
-                        PortType::Text
-                    } else if kind.makes_math() {
-                        PortType::Math
-                    } else {
-                        PortType::Num
+                    // A scalar operator makes a number (a number's shape's
+                    // counts, #2866).
+                    let ty = match crate::components::derived::DERIVED[op as usize].spec {
+                        OpSpec::Sym(kind) if kind.makes_text() => PortType::Text,
+                        OpSpec::Sym(kind) if kind.makes_math() => PortType::Math,
+                        _ => PortType::Num,
                     };
                     cells.types[0] = cells.types[0].join(ty);
                 }

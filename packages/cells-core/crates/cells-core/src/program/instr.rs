@@ -1746,8 +1746,9 @@ impl OpSpec {
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::SampleTape { .. },
             ) => true,
-            // A math's written text last, where it has one (#3471).
-            OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
+            // A math's written text last, where it has one (#3471); no
+            // `displayBlanks` where its value is never blank (`<argMax>`).
+            OpSpec::Sym(SymKind::MathText { .. }) => n >= 7 && n <= 9,
             // A math, then, where it may be lowered to one, its number.
             OpSpec::Sym(SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. }) => {
                 n == 1 || n == 2
