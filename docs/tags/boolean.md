@@ -316,7 +316,7 @@ expectedFailures:
 **Statement.** Comparisons may be written in a chain, `a < b <= c` or `a = b = c`: each sign compares
 the two operands beside it, and the chain holds when every one of those comparisons holds, whatever
 the signs and their directions (`1 < 3 > 2` holds, `3 > 1 > 2` doesn't, and `1 != 2 != 1` holds).
-A blank operand makes the comparisons beside it false, so the chain too (VALUES-1.3). A condition of
+A blank operand gives each comparison beside it what VALUES-1.3 says, and the chain follows them. A condition of
 an award may be a chain (`answer.conditions`).
 
 ```yaml case

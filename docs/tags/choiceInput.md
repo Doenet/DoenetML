@@ -1671,6 +1671,67 @@ expectedFailures:
 
 ## The choices
 
+### choiceInput.choice-reference: a bare `$c` of a choice is whether it was submitted, so among a choice input's children it adds no choice, with a warning
+
+**Statement.** A bare reference to a `<choice>`, `$c`, is whether the choice was submitted, `true` or
+`false`, not the choice (ANSWERS-2.2 makes a choice only by `copy`). So `$c` written among a choice
+input's children adds no choice and nothing in its place: the input has the choices written in it
+and those made by `copy`. It is a warning at `$c` saying to write `<choice copy="$c"/>` (#2097).
+
+```yaml case
+name: a bare reference to a choice is whether it was submitted, and among a choice input's children adds no choice, with a warning
+doenetML: |
+    <choice name="c1" credit="1">cat</choice> <choice name="c2">dog</choice>
+    <answer name="a"><choiceInput name="ci">$c1 $c2<choice name="c3">cow</choice><choice copy="$c1" name="c4"/></choiceInput></answer>
+    <p name="p">$ci.choiceTexts|$c3 $c4 $c1|$a.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "cow, cat|false false false|0" }]
+    diagnostics:
+        - { level: warning, marks: $c1 }
+        - { level: warning, marks: $c2 }
+steps:
+    - do: choose
+      name: ci
+      text: cat
+      expect:
+          showsOf: [{ name: p, shows: "cow, cat|false false false|0" }]
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+    - do: submit
+      name: a
+      expect:
+          showsOf: [{ name: p, shows: "cow, cat|false true false|1" }]
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+    - do: choose
+      name: ci
+      text: cow
+      expect:
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+    - do: submit
+      name: a
+      expect:
+          showsOf: [{ name: p, shows: "cow, cat|true false false|0" }]
+          diagnostics:
+              - { level: warning, marks: $c1 }
+              - { level: warning, marks: $c2 }
+expectedFailures:
+    cells:
+        ref: "#4574"
+        reason: "the reference among the choices is an error, and the answer isn't made; a bare $c is its text (#3979); choiceTexts is not a property (#2995)"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$c1"'
+            - 'after the load: no warning at "$c2"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><choiceInput name=\"ci\">$c1 $c2'
+            - 'after the load: unexpected error cells-unknown-prop at "$ci.choiceTexts"'
+            - 'after step 1 (choose): Error: "ci" does not resolve: notFound'
+```
+
 ### choiceInput.choice-content: a choice shows its content, and its text is the content's text
 
 **Statement.** A `<choice>` shows what is written in it, as inline content: text, maths, references
