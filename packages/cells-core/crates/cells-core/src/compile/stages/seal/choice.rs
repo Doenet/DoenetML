@@ -49,7 +49,7 @@ impl Seal<'_> {
             // it is active (CHOICES-1.5), but the choice itself holds no
             // one component an extend of it could be.
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
-            let mut iface = HashMap::new();
+            let mut iface = HashMap::default();
             if !def.branches.is_empty() {
                 let b0 = def.branches[0];
                 let first = self.view(b0);
@@ -367,7 +367,7 @@ impl Seal<'_> {
     }
 
     /// The nodes of the elements boxed already.
-    fn boxed_holders(&self) -> std::collections::HashSet<NodeId> {
+    fn boxed_holders(&self) -> crate::fx::HashSet<NodeId> {
         (0..self.templates.len())
             .flat_map(|t| {
                 let view = self.view(TemplateId::from_index(t));

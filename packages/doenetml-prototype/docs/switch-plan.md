@@ -60,16 +60,16 @@ that passes `DoenetViewer`'s props compiles against the prototype
 | `initializeCounters`                                                                    | Taken, not acted on (#2918) | The JavaScript core's starting counter values (numbering across a multi-document activity). The cells core has no counters to start; needed only if a host numbers across documents.                                                                                                                                                                                                                                                                              |
 | `render`                                                                                | Taken, not acted on (#2918) | `render={false}` runs the core without drawing. No host in this repository passes it except `CypressTest` (its "render" control).                                                                                                                                                                                                                                                                                                                                 |
 | `styleOverrides`                                                                        | Taken, not acted on (#2929) | A reader's style remapping, resolved in the core.                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `setErrorsAndWarningsCallback`                                                          | Taken, not called           | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`, which the prototype calls.                                                                                                                                                                                                                                                                                                                                                                             |
+| `setErrorsAndWarningsCallback` | Done | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`; called beside it with its errors and warnings, as `DoenetViewer` does (`withErrorsAndWarnings` in `src/host.ts`, `test/host.test.ts`). |
 
 Behavior that differs although the prop is taken (from the README's
-table): `requestedVariantIndex` absent loads seed 0 rather than a random
-variant; `generatedVariantCallback` is not called for documents whose
+table): `generatedVariantCallback` is not called for documents whose
 variants come from a `<problem>`, `<section>`, repeat, … (the cells core
 reports only top-level selects); `initialState` from another core or
-release is refused; `SPLICE.getState` is not posted, so a host that
-supplies state only on request (rather than in `initialState`) gets a
-fresh document; `SPLICE.submitAllAnswers` is not answered.
+release is refused, with `DoenetViewer`'s notice (#1944).
+`SPLICE.submitAllAnswers` is answered as `DoenetViewer` answers it: every
+answer submitted, then `SPLICE.submitAllAnswers.response` (`src/host.ts`,
+`test/host.test.ts`, Cypress `prototype/docViewerSubmitAllAnswers.cy.js`).
 
 #### Gaps found porting `DocViewer`'s specs (stream C2)
 

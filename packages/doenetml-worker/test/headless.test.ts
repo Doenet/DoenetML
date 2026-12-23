@@ -45,6 +45,8 @@ describe("cells headless core", () => {
             grading: true,
             showReference: true,
             clock: true,
+            // A reader's style overrides (#2929, CORE-REQUESTS row 115).
+            styleOverrides: true,
         });
         expect((await core.showReference("$n", "$p")).value).toEqual([
             { componentType: "number", value: 3 },

@@ -29,7 +29,7 @@
 //! - [`structure`]: what a build made of the document's shape;
 //! - [`coverage`]: for tests, whether the template graph covers a build's;
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::sym::{Engine, Handle, Tree};

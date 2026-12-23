@@ -24,6 +24,18 @@ import { writeReport } from "./report.mjs";
 
 const RANDOM =
     /<(select|sample|shuffle|lorem)|\b(randomizeOrder|shuffleOrder|randomize)\s*(=|\b)/i;
+/** A `<cardSort>` or `<matching>` shuffles its cards unless told not to
+ * (card_sort.rs: shuffleOrder defaults to true), so it draws at random
+ * though it names no random attribute. */
+const SHUFFLES_BY_DEFAULT =
+    /<(cardSort|matching)\b(?![^>]*\bshuffleOrder\s*=\s*["']?false)/i;
+export const isRandom = (doenetML) =>
+    RANDOM.test(
+        doenetML.replace(
+            /\b(shuffleOrder|randomizeOrder)\s*=\s*["']?false["']?/gi,
+            "",
+        ),
+    ) || SHUFFLES_BY_DEFAULT.test(doenetML);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(here, "..");
@@ -279,7 +291,7 @@ async function main() {
                 private: !!doc.private,
                 // the two cores draw different random numbers for the same
                 // variant, so such a document's values differ by design
-                random: RANDOM.test(doc.doenetML),
+                random: isRandom(doc.doenetML),
                 errors: {
                     js: renders.js.errors ?? [],
                     prototype: renders.prototype.errors ?? [],

@@ -58,4 +58,13 @@ spec! {
         request { "a.value" = 1, "a.valueChanged" = 1 }
         expect { "ac.value" = 1, "bc.value" = 0 }
     }
+
+    // `text` is the word its value shows, as a `<boolean>`'s; made where
+    // a reference reads it (ADR 0127).
+    case "its text is true or false" {
+        doenet r#"<booleanInput name="bi"/><text name="t">$bi.text</text>"#;
+        expect { "t.value" = "false" }
+        request { "bi.value" = 1 }
+        expect { "t.value" = "true" }
+    }
 }

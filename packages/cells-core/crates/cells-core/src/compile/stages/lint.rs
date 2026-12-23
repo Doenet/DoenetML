@@ -49,10 +49,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
 /// assistive technology reads verbatim: an accessibility finding of level
 /// 2 at the short description (`doenet-a0005`, DIAGNOSTICS-1.3,
 /// CORE-REQUESTS row 82), naming the first math tag in it.
-fn math_in_short_descriptions(
-    d: &Dast,
-    shown: &std::collections::HashSet<NodeId>,
-) -> Vec<Diagnostic> {
+fn math_in_short_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     const MATH: &[&str] = &["math", "m", "me", "md", "men", "mdn", "interval"];
     NodeId::below(d.len())
         .filter(|&n| {
@@ -117,7 +114,7 @@ fn parents(d: &Dast) -> Vec<NodeId> {
 /// division in a graph, at the graph; anything but a `<label>` in a
 /// legend, at the legend; and a legend, an `<xLabel>` or a `<yLabel>`
 /// outside a graph, at it. A group, a repeat or a case is looked through.
-fn misplaced_graphics(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Vec<Diagnostic> {
+fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     const SHAPES: &[&str] = &[
         "polygon",
         "polyline",
@@ -264,8 +261,8 @@ fn misplaced_graphics(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
 /// document; and one before a cascade's first step, which no gap comes
 /// before (cascadeMessage.placement, DIAGNOSTICS-2.1). A group, a repeat
 /// or a case is looked through; one in a `<setup>` gives none.
-fn misplaced_messages(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Vec<Diagnostic> {
-    use std::collections::HashMap;
+fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::fx::HashMap;
     let Some(gate) = ComponentType::ALL.iter().find_map(|t| t.step_gate()) else {
         return Vec::new();
     };
@@ -305,7 +302,7 @@ fn misplaced_messages(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
     };
     // The names a reference names alone (`$s`), which a step referenced
     // into a cascade, or a message referenced where it is shown, has.
-    let mut referenced: HashMap<String, Vec<NodeId>> = HashMap::new();
+    let mut referenced: HashMap<String, Vec<NodeId>> = HashMap::default();
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Macro
             && let &[name] = d.macro_path(n)
@@ -411,15 +408,15 @@ fn misplaced_messages(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
 /// The elements inside one whose children are source it shows as text
 /// (`shows_source`, a `<displayDoenetML>`), which are never made, so no
 /// rule about made components reads them.
-fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
-    fn mark(d: &Dast, n: NodeId, set: &mut std::collections::HashSet<NodeId>) {
+fn shown_as_source(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
             if d.kind(c) == NodeKind::Element && set.insert(c) {
                 mark(d, c, set);
             }
         }
     }
-    let mut set = std::collections::HashSet::new();
+    let mut set = crate::fx::HashSet::default();
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element
             && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.shows_source)
@@ -432,15 +429,15 @@ fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
 
 /// Every node inside an element whose content is another document's
 /// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
-pub(crate) fn source_content_nodes(d: &Dast) -> std::collections::HashSet<NodeId> {
-    fn mark(d: &Dast, n: NodeId, set: &mut std::collections::HashSet<NodeId>) {
+pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
             if set.insert(c) && d.kind(c) == NodeKind::Element {
                 mark(d, c, set);
             }
         }
     }
-    let mut set = std::collections::HashSet::new();
+    let mut set = crate::fx::HashSet::default();
     if d.parse_errors().is_empty() {
         return set;
     }
@@ -457,10 +454,10 @@ pub(crate) fn source_content_nodes(d: &Dast) -> std::collections::HashSet<NodeId
 
 /// The names a `<label for="$name">` written apart from its input names:
 /// that input is labeled (#2927), as the current core counts it.
-pub(crate) fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
+pub(crate) fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
     // point, and names no input (DIAGNOSTICS-1.3).
-    let mut in_graph = std::collections::HashSet::new();
+    let mut in_graph = crate::fx::HashSet::default();
     let mut stack: Vec<NodeId> = NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
         .collect();
@@ -524,7 +521,7 @@ fn named_by_children(d: &Dast, el: NodeId, label: bool) -> bool {
 pub(crate) fn answer_input(
     d: &Dast,
     el: NodeId,
-    labeled: &std::collections::HashSet<String>,
+    labeled: &crate::fx::HashSet<String>,
 ) -> Option<Diagnostic> {
     if named_by_children(d, el, true)
         || d.attr_peek(el, "name")
@@ -545,7 +542,7 @@ fn accessibility(
     d: &Dast,
     el: NodeId,
     component_type: ComponentType,
-    labeled: &std::collections::HashSet<String>,
+    labeled: &crate::fx::HashSet<String>,
 ) -> Option<Diagnostic> {
     let described = named_by_children(d, el, false);
     // `decorative`, unless it is written false.

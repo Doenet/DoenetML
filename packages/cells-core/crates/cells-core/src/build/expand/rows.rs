@@ -73,7 +73,10 @@ impl<'c> Builder<'c> {
 
                 let s = self.slot(m, pi);
                 let source = if as_math {
-                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[entry])
+                    self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        &[entry],
+                    )
                 } else {
                     BuiltSource::Alias(entry)
                 };
@@ -92,6 +95,27 @@ impl<'c> Builder<'c> {
                     } else if Some(pi) == row.prop_index("numDimensions") {
                         // A point of two coordinates (#2989).
                         BuiltSource::Const(2.0)
+                    } else if let Some(j) = ["headX", "headY"]
+                        .iter()
+                        .position(|&h| row.prop_index(h) == Some(pi))
+                    {
+                        // A vector of a list of vectors: its displacement
+                        // from the origin (row 70).
+                        let entry = shape.list_slot(n, k, j).expect("an entry's slot");
+                        BuiltSource::Alias(self.slot(comp, entry))
+                    } else if row.prop_index("headX").is_some()
+                        && [
+                            "tailX",
+                            "tailY",
+                            "draggable",
+                            "headDraggable",
+                            "tailDraggable",
+                        ]
+                        .iter()
+                        .any(|&d| row.prop_index(d) == Some(pi))
+                    {
+                        // Its tail the origin; not dragged (row 70).
+                        BuiltSource::Const(0.0)
                     } else {
                         BuiltSource::Alias(self.missing_slot())
                     };

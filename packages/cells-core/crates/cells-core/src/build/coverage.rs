@@ -26,7 +26,7 @@ pub struct GraphEdges {
 /// The template graph's dependencies for `compiled`.
 pub fn graph_edges(compiled: &Compiled) -> GraphEdges {
     let g = template_graph(compiled.view());
-    let mut deps: HashMap<Key, Vec<(Key, Vec<Coord>)>> = HashMap::new();
+    let mut deps: HashMap<Key, Vec<(Key, Vec<Coord>)>> = HashMap::default();
     for u in GraphNode::below(g.nodes.len()) {
         let Some(ku) = graph_key(&g, u) else { continue };
         let found = deps.entry(ku).or_default();
@@ -124,7 +124,7 @@ impl Expanded<'_> {
     /// The element slots `u` reads, directly or through other slots.
     fn element_deps(&self, u: SlotId) -> Vec<SlotId> {
         let mut out = Vec::new();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let mut stack = vec![u];
         while let Some(a) = stack.pop() {
             for w in self.sources[a.index()].eval_inputs(&self.op_inputs) {
@@ -165,7 +165,7 @@ fn graph_key(g: &TemplateGraph, n: GraphNode) -> Option<Key> {
 /// with the label of a path to it, composed along the way.
 fn graph_element_deps(g: &TemplateGraph, u: GraphNode) -> Vec<(Key, Vec<Coord>)> {
     let mut out = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::default();
     let mut stack = vec![(u, Vec::new(), true)];
     while let Some((a, so_far, first)) = stack.pop() {
         for &w in g.reads(a) {

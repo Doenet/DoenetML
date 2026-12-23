@@ -596,11 +596,11 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
         // Its displacement, as many coordinates as it has; the blank when
         // its pieces disagree (#2989).
-        let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
-        let entries: Vec<String> = r
-            .doc
-            .prop_cells(c, "displacement")
-            .unwrap_or_default()
+        let cells = r.doc.prop_cells(c, "displacement").unwrap_or_default();
+        // Or a list of vectors' entry that is no coordinates (row 70).
+        let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
+            || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
+        let entries: Vec<String> = cells
             .into_iter()
             .map(|cell| math_number(r.cell(cell)))
             .collect();
@@ -764,7 +764,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // Its labels, in order, beside the graph's curves in order.
         (
             "legend",
-            bare_with(|r, c| props([("legendElements", legend_elements(r, c).into())])),
+            bare_with(|r, c| {
+                // Its corner, lower-cased as the current core sends it, and
+                // whether it is boxed (CORE-REQUESTS row 21).
+                let position = r
+                    .doc
+                    .attr_text(c, "position")
+                    .map(|p| p.trim().to_lowercase())
+                    .filter(|p| {
+                        ["upperright", "upperleft", "lowerright", "lowerleft"].contains(&p.as_str())
+                    })
+                    .unwrap_or_else(|| "upperright".into());
+                props([
+                    ("legendElements", legend_elements(r, c).into()),
+                    ("position", position.into()),
+                    ("boxed", flag_or(r.doc, c, "boxed", false).into()),
+                ])
+            }),
         ),
         ("function", curve()),
         ("derivative", curve()),
@@ -937,8 +953,9 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 /// kind has taken yet: a point a marker swatch, anything else a line
 /// swatch, each with the colors and widths of the object's style.
 /// A label naming its object (`forObject`) is for that object, before the
-/// others are paired. (`displayClosedSwatches` is not yet an attribute of
-/// the cells core, so no swatch is a rectangle.)
+/// others are paired. With `displayClosedSwatches`, a closed shape (a
+/// circle, a polygon, an angle) has a rectangle swatch, its style numbers
+/// taken apart from the lines' (CORE-REQUESTS row 21).
 fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     let doc = r.doc;
     let Some(graph) = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
@@ -989,7 +1006,23 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
             "point" | "equilibriumPoint" | "endpoint"
         )
     };
-    let mut taken: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    let closed_swatches = flag_or(doc, c, "displayClosedSwatches", false);
+    // Its kind of swatch: 0 a line, 1 a marker, 2 a rectangle.
+    let kind = |k: CompIdx| -> usize {
+        if is_point(k) {
+            1
+        } else if closed_swatches
+            && matches!(
+                doc.component_type(k).tag(),
+                "circle" | "polygon" | "triangle" | "rectangle" | "regularPolygon" | "angle"
+            )
+        {
+            2
+        } else {
+            0
+        }
+    };
+    let mut taken: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     let mut elements = Vec::new();
     let mut labels = Vec::new();
     labels_under(doc, c, &mut labels);
@@ -1013,7 +1046,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         for cell in reads {
             r.cell(cell);
         }
-        taken[usize::from(is_point(k))].push(n);
+        taken[kind(k)].push(n);
         paired[j] = Some((k, hidden));
     }
     for (j, l) in labels.into_iter().enumerate() {
@@ -1028,16 +1061,16 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                     for cell in reads {
                         r.cell(cell);
                     }
-                    !taken[usize::from(is_point(k))].contains(&n)
+                    !taken[kind(k)].contains(&n)
                 });
                 let Some(i) = found else { continue };
                 let (k, hidden) = objects.remove(i);
                 let (n, _) = doc.style_number(k);
-                taken[usize::from(is_point(k))].push(n);
+                taken[kind(k)].push(n);
                 (k, hidden)
             }
         };
-        let point = is_point(k);
+        let swatch = kind(k);
         if hidden {
             continue;
         }
@@ -1047,7 +1080,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 .filter_map(|&key| Some((key.to_string(), style.get(key)?.clone())))
                 .collect()
         };
-        let mut element = if point {
+        let mut element = if swatch == 1 {
             let mut e = pick(&[
                 "markerStyle",
                 "markerColor",
@@ -1056,6 +1089,20 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 "lineOpacity",
             ]);
             e.insert("swatchType".into(), "marker".into());
+            e
+        } else if swatch == 2 {
+            let mut e = pick(&[
+                "lineStyle",
+                "lineColor",
+                "lineColorDarkMode",
+                "lineWidth",
+                "lineOpacity",
+                "fillColor",
+                "fillColorDarkMode",
+                "fillOpacity",
+            ]);
+            e.insert("swatchType".into(), "rectangle".into());
+            e.insert("filled".into(), flag_or(doc, k, "filled", false).into());
             e
         } else {
             let mut e = pick(&[

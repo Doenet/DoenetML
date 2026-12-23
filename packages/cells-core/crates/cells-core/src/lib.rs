@@ -117,6 +117,7 @@ pub(crate) mod diagnostics;
 mod document;
 mod error;
 pub mod fmath;
+pub mod fx;
 pub(crate) mod limits;
 mod profile;
 pub mod program;
