@@ -4427,12 +4427,6 @@ expect:
         - { name: b, shows: "3 x + 2 y + z 7" }
         - { name: c, shows: "NaN 7" }
         - { name: d, shows: "\\frac{\\frac{6}{2} + 17 + 1}{3} 3" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "NaN is shown \\mathrm{NaN}"
-        fails:
-            - "after the load: c shows"
 ```
 
 ```yaml case
@@ -4502,39 +4496,7 @@ expectedFailures:
         ref: "#2987"
         reason: "an operator has no isNumber"
         fails:
-            - "after the load: $fsum.isNumber is"
-            - "after the load: $gsum.isNumber is"
-            - "after the load: $nsum.isNumber is"
-            - "after the load: $fproduct.isNumber is"
-            - "after the load: $gproduct.isNumber is"
-            - "after the load: $nproduct.isNumber is"
-            - "after the load: $fmean.isNumber is"
-            - "after the load: $gmean.isNumber is"
-            - "after the load: $nmean.isNumber is"
-            - "after the load: $fvariance.isNumber is"
-            - "after the load: $gvariance.isNumber is"
-            - "after the load: $nvariance.isNumber is"
-            - "after the load: $fvariancep.isNumber is"
             - "after the load: $gvariancep.isNumber is"
-            - "after the load: $nvariancep.isNumber is"
-            - "after the load: $fsd.isNumber is"
-            - "after the load: $gsd.isNumber is"
-            - "after the load: $nsd.isNumber is"
-            - "after the load: $fsdp.isNumber is"
-            - "after the load: $gsdp.isNumber is"
-            - "after the load: $nsdp.isNumber is"
-            - "after the load: $fmin.isNumber is"
-            - "after the load: $gmin.isNumber is"
-            - "after the load: $nmin.isNumber is"
-            - "after the load: $fmax.isNumber is"
-            - "after the load: $gmax.isNumber is"
-            - "after the load: $nmax.isNumber is"
-            - "after the load: $fmod.isNumber is"
-            - "after the load: $gmod.isNumber is"
-            - "after the load: $nmod.isNumber is"
-            - "after the load: $hvariancep.isNumber is"
-            - "after the load: $fcount.isNumber is"
-            - "after the load: $gcount.isNumber is"
 ```
 
 ```yaml case
@@ -4595,28 +4557,7 @@ expectedFailures:
         ref: "#2987"
         reason: "an operator has no isNumber"
         fails:
-            - "after the load: $ssum.isNumber is"
-            - "after the load: $tsum.isNumber is"
-            - "after the load: $sproduct.isNumber is"
-            - "after the load: $tproduct.isNumber is"
-            - "after the load: $smean.isNumber is"
-            - "after the load: $tmean.isNumber is"
-            - "after the load: $svariance.isNumber is"
-            - "after the load: $tvariance.isNumber is"
-            - "after the load: $svariancep.isNumber is"
             - "after the load: $tvariancep.isNumber is"
-            - "after the load: $ssd.isNumber is"
-            - "after the load: $tsd.isNumber is"
-            - "after the load: $ssdp.isNumber is"
-            - "after the load: $tsdp.isNumber is"
-            - "after the load: $smin.isNumber is"
-            - "after the load: $tmin.isNumber is"
-            - "after the load: $smax.isNumber is"
-            - "after the load: $tmax.isNumber is"
-            - "after the load: $tmod.isNumber is"
-            - "after the load: $smod.isNumber is"
-            - "after the load: $rvariancep.isNumber is"
-            - "after the load: $scount.isNumber is"
 ```
 
 ```yaml case
@@ -4669,42 +4610,6 @@ expect:
         - { ref: $umod.isNumber, value: false }
         - { ref: $wmod.isNumber, value: true }
         - { ref: $ucount.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#3645, #2987"
-        reason: "NaN is shown \\mathrm{NaN}, and an operator has no isNumber"
-        fails:
-            - "after the load: psum shows"
-            - "after the load: pproduct shows"
-            - "after the load: pmean shows"
-            - "after the load: pvariance shows"
-            - "after the load: pvariancep shows"
-            - "after the load: psd shows"
-            - "after the load: psdp shows"
-            - "after the load: pmin shows"
-            - "after the load: pmax shows"
-            - "after the load: pmod shows"
-            - "after the load: $usum.isNumber is"
-            - "after the load: $wsum.isNumber is"
-            - "after the load: $uproduct.isNumber is"
-            - "after the load: $wproduct.isNumber is"
-            - "after the load: $umean.isNumber is"
-            - "after the load: $wmean.isNumber is"
-            - "after the load: $uvariance.isNumber is"
-            - "after the load: $wvariance.isNumber is"
-            - "after the load: $uvariancep.isNumber is"
-            - "after the load: $wvariancep.isNumber is"
-            - "after the load: $usd.isNumber is"
-            - "after the load: $wsd.isNumber is"
-            - "after the load: $usdp.isNumber is"
-            - "after the load: $wsdp.isNumber is"
-            - "after the load: $umin.isNumber is"
-            - "after the load: $wmin.isNumber is"
-            - "after the load: $umax.isNumber is"
-            - "after the load: $wmax.isNumber is"
-            - "after the load: $umod.isNumber is"
-            - "after the load: $wmod.isNumber is"
-            - "after the load: $ucount.isNumber is"
 ```
 
 ```yaml case
@@ -4762,39 +4667,6 @@ expect:
         - { ref: $emod.isNumber, value: false }
         - { ref: $vmod.isNumber, value: false }
         - { ref: $xmod.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "an operator has no isNumber"
-        fails:
-            - "after the load: $esum.isNumber is"
-            - "after the load: $vsum.isNumber is"
-            - "after the load: $xsum.isNumber is"
-            - "after the load: $eproduct.isNumber is"
-            - "after the load: $vproduct.isNumber is"
-            - "after the load: $xproduct.isNumber is"
-            - "after the load: $emean.isNumber is"
-            - "after the load: $vmean.isNumber is"
-            - "after the load: $xmean.isNumber is"
-            - "after the load: $evariance.isNumber is"
-            - "after the load: $vvariance.isNumber is"
-            - "after the load: $xvariance.isNumber is"
-            - "after the load: $evariancep.isNumber is"
-            - "after the load: $vvariancep.isNumber is"
-            - "after the load: $xvariancep.isNumber is"
-            - "after the load: $esd.isNumber is"
-            - "after the load: $vsd.isNumber is"
-            - "after the load: $xsd.isNumber is"
-            - "after the load: $esdp.isNumber is"
-            - "after the load: $vsdp.isNumber is"
-            - "after the load: $xsdp.isNumber is"
-            - "after the load: $vmin.isNumber is"
-            - "after the load: $xmin.isNumber is"
-            - "after the load: $vmax.isNumber is"
-            - "after the load: $xmax.isNumber is"
-            - "after the load: $emod.isNumber is"
-            - "after the load: $vmod.isNumber is"
-            - "after the load: $xmod.isNumber is"
 ```
 
 ---

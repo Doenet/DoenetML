@@ -2727,7 +2727,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no error at "$c.styleNumber"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].displayDigits"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].anchor"'
@@ -2735,7 +2734,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].hidden"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
@@ -2743,7 +2741,6 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].hidden"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
@@ -2751,7 +2748,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].hidden"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
@@ -10221,16 +10217,16 @@ expectedFailures:
         ref: "#4277, #4444"
         reason: "the lists of maths are shown unrounded, a copy or an extend of the list of numbers gives an entry the list's displayDecimals over its own displayDigits, and the copies of an entry as a <math> are refused"
         fails:
-            - "after the load: cl shows"
-            - "after the load: el shows"
-            - "after the load: ce shows"
-            - "after the load: il shows"
-            - "after the load: cs shows"
-            - "after the load: es shows"
-            - "after the load: cnl shows"
-            - "after the load: enl shows"
+            - 'after the load: cl shows'
+            - 'after the load: el shows'
+            - 'after the load: ce shows'
+            - 'after the load: il shows'
+            - 'after the load: cs shows'
+            - 'after the load: es shows'
+            - 'after the load: cnl shows'
+            - 'after the load: enl shows'
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\" displayDecimals=\"1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" displayDigits=\"5\"><math copy=\"$l[2]\"/></list>"'
 ```
 
 ```yaml case

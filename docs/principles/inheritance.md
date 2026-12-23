@@ -750,13 +750,6 @@ steps:
           shows: "[graph: math, math] y [y]"
           renders:
               m: { anchor: [1, 2], text: y }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "fixLocation isn't sent, so the math is drawn movable, and a drag moves it"
-        fails:
-            - "after step 1 (drag): renders m: anchor"
-            - "after step 3 (typeMath): renders m: anchor"
 ```
 
 ```yaml case
