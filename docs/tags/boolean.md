@@ -311,6 +311,50 @@ expectedFailures:
             - 'no error at "$l[6]"'
 ```
 
+### boolean.chain: a chain of comparisons holds when each adjacent pair does
+
+**Statement.** Comparisons may be written in a chain, `a < b <= c` or `a = b = c`: each sign compares
+the two operands beside it, and the chain holds when every one of those comparisons holds, whatever
+the signs and their directions (`1 < 3 > 2` holds, `3 > 1 > 2` doesn't, and `1 != 2 != 1` holds).
+A blank operand makes the comparisons beside it false, so the chain too (VALUES-1.3). A condition of
+an award may be a chain (`answer.conditions`).
+
+```yaml case
+name: a chain holds when each adjacent pair does, whatever the signs
+doenetML: |
+    <mathInput name="m" prefill="2"/>
+    <p name="p"><boolean>3 > 2 > 1</boolean>|<boolean>3 > 1 > 2</boolean>|<boolean>1 = 1 = 1</boolean>|<boolean>1 = 1 = 2</boolean>|<boolean>1 != 2 != 1</boolean>|<boolean>1 != 1 = 1</boolean>|<boolean>0 &lt; $m &lt;= 2</boolean>|<boolean>1 &lt; 3 > 2</boolean>|<boolean>1 &lt;= $m = 2</boolean>|<boolean>0 &lt; <math/> &lt; 3</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true|false|true|false|true|false|true|true|true|false" }] }
+steps:
+    - do: typeMath
+      name: m
+      value: "3"
+      expect: { showsOf: [{ name: p, shows: "true|false|true|false|true|false|false|true|false|false" }] }
+expectedFailures:
+    js:
+        ref: "#4564"
+        reason: "a chain that mixes the directions of its signs, or an inequality with =, is false"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#3699"
+        reason: "no chain of comparisons parses"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-bad-math at "<boolean>3 > 2 > 1</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>3 > 1 > 2</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>1 = 1 = 1</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>1 = 1 = 2</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>1 != 2 != 1</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>1 != 1 = 1</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>0 &lt; $m &lt;= 2</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>1 &lt; 3 > 2</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>1 &lt;= $m = 2</boolean>"'
+            - 'unexpected error cells-bad-math at "<boolean>0 &lt; <math/> &lt; 3</boolean>"'
+            - "after step 1 (typeMath): p shows"
+```
+
 ### boolean.compare-text: a text compares as text, exactly
 
 **Statement.** In a comparison with a text on one side, the other side is read as a text too: plain
