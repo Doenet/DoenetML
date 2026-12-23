@@ -2152,6 +2152,36 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
 }
 
+/// A cell's `fixed` and a row's `header` written as a reference follow it:
+/// as the boolean turns true, the cell is fixed and the row a header in
+/// what the spreadsheet sends (CORE-REQUESTS row 135).
+#[test]
+fn a_spreadsheets_cell_flags_follow_a_reference() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/>
+<spreadsheet name="s" minNumRows="2" minNumColumns="2"><row header="$bi"><cell fixed="$bi">maybe</cell><cell>open</cell></row></spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    let none = serde_json::json!([[false, false], [false, false]]);
+    assert_eq!(s["cellsFixed"], none);
+    assert_eq!(s["cellsInHeader"], none);
+    let b = doc.resolve_path("bi").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
+    assert_eq!(
+        s["cellsInHeader"],
+        serde_json::json!([[true, true], [false, false]])
+    );
+}
+
 /// A spreadsheet's extend that writes nothing of its own shares its
 /// source's grid (ADR 0134): it draws the same cells, typed text included,
 /// and the same fixed ones.
