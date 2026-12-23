@@ -575,6 +575,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         context: NodeId::NONE,
         walking: RefId::NONE,
         next_elem: false,
+        next_pick: false,
         order_index: FxMap::default(),
         engine: None,
         need: None,
@@ -661,6 +662,10 @@ pub(super) struct Stamp<'c> {
     /// Whether the step after the one being walked names an element: a
     /// pick of a select of one option then enters that option (#3894).
     pub(super) next_elem: bool,
+    /// Whether the step after the one being walked is a pick: an interface
+    /// name of a select of one option then names its element there, a
+    /// select whose pick it is (#3894).
+    pub(super) next_pick: bool,
     /// Each component's position in `order`, which an unnamed one is
     /// shown by.
     pub(super) order_index: FxMap<Comp, u32>,

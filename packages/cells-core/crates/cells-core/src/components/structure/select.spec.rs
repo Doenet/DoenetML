@@ -185,4 +185,28 @@ spec! {
                   <text name="x">$g.q</text><number name="y">$g.n</number>"#;
         expect { "x.value" = "a", "y.value" = 7 }
     }
+
+    // A select in a copy of a pick takes that pick's draws (CHOICES-1.1),
+    // so it reads the same through the copy's name (#3894).
+    case "a select in a group made from a pick has the pick's draws" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><select name="s" numToSelect="2" type="text">a e i o u</select></option>
+                  </select>
+                  <group extend="$o[2]" name="g"/>
+                  <text name="a">$o[2].s[1]</text><text name="b">$g.s[1]</text>
+                  <text name="c">$o[2].s[2]</text><text name="d">$g.s[2]</text>"#;
+        expect { "a.value" = "o", "b.value" = "o", "c.value" = "u", "d.value" = "u" }
+    }
+
+    // A whole pick of a select in a pick names a select, which is no
+    // value: refused at load, as `$p[1]` is.
+    case "a whole pick holding a select, reached through a pick, is refused" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><select name="p" numToSelect="2" withReplacement>
+                      <option><select type="text" name="s" numToSelect="2">a e</select></option>
+                    </select></option>
+                  </select>
+                  <p name="q">$o[2].p[1]</p>"#;
+        diagnostics["cells-banned"]
+    }
 }
