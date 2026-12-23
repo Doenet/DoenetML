@@ -532,6 +532,9 @@ impl<'c> Stamp<'c> {
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
+        for (&copy, &f) in copies.iter().zip(&found) {
+            self.copy_origin.insert(copy, f);
+        }
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it
         // gathered, innermost first, each once.

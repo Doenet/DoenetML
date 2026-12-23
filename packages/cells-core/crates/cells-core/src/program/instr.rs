@@ -535,10 +535,12 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
-    /// The list of its inputs, any number of them, each a math cell (a
-    /// missing one the blank): a list of the values of a repeat's
-    /// iterations ([`AggOp::Values`](crate::components::AggOp::Values)),
-    /// which may hold more than [`SymKind::ListOf`] reads. One-way.
+    /// The list of its inputs, any number of (expression, value) pairs:
+    /// each entry the expression, or, where it is NaN (a math lowered to
+    /// numbers), the value as a number; a missing one the blank. A list
+    /// of the values of a repeat's iterations or a collect's items
+    /// ([`AggOp::Values`](crate::components::AggOp::Values)), which may
+    /// hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
     /// A capped list read whole as one value (ADR 0041 decision 5): input
     /// 0 its live length, then its `n` entries of `width` cells each (a
@@ -1414,7 +1416,7 @@ pub struct Operands {
     pub syms: Vec<SymEntry>,
     /// The distinct vector operators, by [`VecIdx`].
     pub vecs: Vec<VecOp>,
-    vec_ids: std::collections::HashMap<VecOp, VecIdx>,
+    vec_ids: crate::fx::HashMap<VecOp, VecIdx>,
     /// How many memo entries the symbolic instructions take in all.
     pub memo_len: usize,
 }

@@ -143,11 +143,15 @@ reads the same `data-doenet-*` attributes (`viewerAttributes` in
 yet, all of it `@doenet/standalone`'s own machinery rather than the
 viewer's:
 
-- `renderDoenetEditorToContainer` draws the prototype's own `EditorViewer`
-  (no diagnostics tabs, a Refresh button), not `DoenetEditor`; its handle's
-  calls do nothing. Kept so to leave `@doenet/doenetml` out of the bundle;
-  at the switch the bundle has the editor anyway (§3), and this becomes
-  `DoenetEditor`.
+- (Done.) `renderDoenetEditorToContainer` draws `DoenetEditor`, the
+  legacy editor around the prototype's viewer, and returns its handle,
+  whose calls wait for the editor as `@doenet/standalone`'s do. The editor
+  is a chunk of its own (`standalone/editor.tsx`), with its stylesheet
+  (`editor-styles.css`) beside the bundle, both loaded when an editor is
+  first drawn, so a page that only shows documents loads neither
+  `@doenet/doenetml` nor its CSS. The bundle is now an ES module with
+  chunks (an IIFE can't split), which hosts load as
+  `<script type="module">`, as they load `@doenet/standalone`.
 - Coordinated mode (`coordinator.js`, the parent-page boot queue and the
   shared core pool of `@doenet/doenetml-iframe`'s `shared-core-pool.ts`):
   the pool shares one JavaScript core worker; the cells core runs one

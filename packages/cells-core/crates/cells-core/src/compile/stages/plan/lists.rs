@@ -118,7 +118,11 @@ impl<'a> Planning<'a> {
                     last = Some(be);
                 }
                 // A reference that names nothing is one missing entry.
-                Step::Iter(_) | Step::Item(..) | Step::Iface(..) | Step::Nothing => {
+                Step::Iter(_)
+                | Step::Item(..)
+                | Step::Iface(..)
+                | Step::Named(_)
+                | Step::Nothing => {
                     return Splice::Value;
                 }
             }
@@ -175,6 +179,37 @@ impl<'a> Planning<'a> {
                 }
             }
             return Splice::Value;
+        }
+        // A `<functionIterates>`' iterates, or them after its initial value,
+        // one entry per iterate when `numIterates` is a number written
+        // (functionIterates.collection, CORE-REQUESTS row 124).
+        if ty.def().machinery == Some(crate::components::Machinery::FunctionIterates) {
+            let Some(first) = iterates_first(ty, plan.prop) else {
+                return Splice::Value;
+            };
+            let node = self.rd.referent_row(rt, x).node;
+            let Some(n) = self
+                .rd
+                .dast
+                .attr_peek(node, "numIterates")
+                .and_then(|a| self.rd.attr_text(a))
+                .and_then(|text| text.trim().parse::<f64>().ok())
+            else {
+                return Splice::Value;
+            };
+            let n = if n.is_nan() {
+                0
+            } else {
+                n.floor().clamp(0.0, 10_000.0) as usize
+            } + first;
+            return match &plan.entries[..] {
+                [] => Splice::Entries(n),
+                [only] => match only.index.constant_value() {
+                    Some(_) if only.index.entry_in(n).is_none() => Splice::Nothing,
+                    _ => Splice::Value,
+                },
+                _ => Splice::Value,
+            };
         }
         if !is_value_list(ty, points) {
             return Splice::Value;
@@ -758,6 +793,63 @@ impl<'a> Planning<'a> {
         Some(out)
     }
 
+    /// The one component each iteration of the repeat reference `p`
+    /// names holds (a `<line>` in each), with its type, as one reference
+    /// per iteration: as many as its count, when written literally, else
+    /// `cap`, an iteration past the count it has as the document runs
+    /// naming nothing, the missing value (ADR 0046). None for a reference
+    /// to anything else, or a repeat whose iterations hold other than one
+    /// component.
+    pub(super) fn repeat_object_refs(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(ComponentType, Vec<RefId>)> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (st, se) = self.rd.static_target(&self.ar, t, p)?;
+        let row = self.rd.referent_row(st, se);
+        let Body::Repeat { template } = row.body else {
+            return None;
+        };
+        if !matches!(
+            row.component_type.structure_kind(),
+            Some(crate::components::StructureKind::Repeat { .. })
+        ) {
+            return None;
+        }
+        let d = self.rd.dast;
+        let mut one = None;
+        for ch in self.rd.template_children(template) {
+            match *ch {
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                Child::Text(s) if d.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let ty = self.rd.own_row(template, x).component_type;
+        let n = match tag_of(d, row) {
+            Some("repeatForSequence") => self
+                .literal_sequence_count(row)
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map_or(cap, |n| (n as usize).min(cap)),
+            _ => cap,
+        };
+        let refs = (1..=n as i64)
+            .map(|k| {
+                let mut q = plan.clone();
+                q.steps.push(Step::Iter(IndexPlan::constant(k)));
+                q.steps.push(Step::Elem(x));
+                self.ar.push_ref(q)
+            })
+            .collect();
+        Some((ty, refs))
+    }
+
     /// The count of sequence `row` (a `<sequence>`, a
     /// `<repeatForSequence>`) when its parameters are written literally,
     /// as numbers, and it excludes none; None otherwise.
@@ -800,6 +892,28 @@ impl<'a> Planning<'a> {
     /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
         let mut plan = self.ar.refs[p.index()].clone();
+        // A `<functionIterates>`' entry `k` is entry `k` inside the list
+        // its iterates (or them after its initial value) hold.
+        if let Some(x) = plan.steps.iter().rev().find_map(|s| match s {
+            Step::Elem(x) => Some(*x),
+            _ => None,
+        }) {
+            let ty = self
+                .rd
+                .referent_row(self.rd.template_up(t, plan.hops), x)
+                .component_type;
+            if iterates_first(ty, plan.prop).is_some() {
+                if plan.prop.is_none() {
+                    let at = function_iterates_at().iterates;
+                    plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+                }
+                plan.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: EntryIndex::IN_HANDLE,
+                });
+                return self.ar.push_ref(plan);
+            }
+        }
         if plan.prop.is_none()
             && let Some(x) = plan.steps.iter().rev().find_map(|s| match s {
                 Step::Elem(x) => Some(*x),
@@ -869,6 +983,29 @@ impl<'a> Planning<'a> {
 /// (ADR 0041, a static sequence): a value list's, cut at its `maxNumber`,
 /// or a list operator's (`<sort>`, `<cumulativeSum>`, `<differences>`),
 /// as its list declares (`from_children`).
+/// A `<functionIterates>`' props, by position.
+fn function_iterates_at() -> crate::components::prop::function_iterates::Props<usize> {
+    crate::components::prop::function_iterates::Props::AT
+}
+
+/// For a `<functionIterates>` of type `ty`, read by `prop`: how many
+/// entries come before its iterates, 0 for its `iterates` (its default
+/// prop) and 1 for its `allIteratesWithInitial`; None for another prop
+/// or type.
+fn iterates_first(ty: ComponentType, prop: Option<RefProp>) -> Option<usize> {
+    if ty.def().machinery != Some(crate::components::Machinery::FunctionIterates) {
+        return None;
+    }
+    let at = function_iterates_at();
+    match prop {
+        None => Some(0),
+        Some(rp) if rp.of != ty => None,
+        Some(rp) if rp.sel == PropSel::At(PropAt::Position(at.iterates)) => Some(0),
+        Some(rp) if rp.sel == PropSel::At(PropAt::Position(at.allIteratesWithInitial)) => Some(1),
+        _ => None,
+    }
+}
+
 fn is_value_list(ty: ComponentType, points: bool) -> bool {
     (ty.def().static_count.is_some()
         || ty.def().counted_entries.is_some()

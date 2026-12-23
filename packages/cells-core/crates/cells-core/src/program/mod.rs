@@ -188,7 +188,7 @@ impl Program {
 
 /// The cells a `fixed` holds, and the flag cells that hold each.
 #[derive(Debug, Clone, Default)]
-pub struct Holds(std::collections::HashMap<CellIdx, Vec<CellIdx>>);
+pub struct Holds(crate::fx::HashMap<CellIdx, Vec<CellIdx>>);
 
 impl Holds {
     /// Hold `cell` while `flag` is set.
@@ -1098,8 +1098,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::ListOfMath => {
             let hs: Vec<Handle> = inputs
-                .iter()
-                .map(|c| handle(cells[c.index()]).unwrap_or_else(|| engine.blank()))
+                .chunks(2)
+                .map(|pair| {
+                    let expr = cells[pair[0].index()];
+                    let value = pair.get(1).map_or(f64::NAN, |c| cells[c.index()]);
+                    match handle(expr) {
+                        Some(h) => h,
+                        None if !value.is_nan() => engine.num(value),
+                        None => engine.blank(),
+                    }
+                })
                 .collect();
             out[0] = engine.list(&hs).to_value();
         }

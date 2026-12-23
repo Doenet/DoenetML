@@ -110,6 +110,31 @@ impl<'c> Stamp<'c> {
         }
         match step {
             Step::Nothing => At::Missing,
+            // A name in a gathered item: in its original, the element of
+            // that name planning found for the original's element.
+            Step::Named(map) => {
+                let At::Comp(mut o) = cur else {
+                    return At::Missing;
+                };
+                while let Some(&f) = self.copy_origin.get(&o) {
+                    o = f;
+                }
+                let Comp::Elem(ot, oe) = o else {
+                    return At::Missing;
+                };
+                match map.iter().find(|&&(t, e, _)| t == ot && e == oe) {
+                    Some(&(_, _, child)) => {
+                        let tpl = &self.c.plans.templates[ot.index()];
+                        if tpl.is_dead(child) || tpl.row(child).component_type.plays(Role::Refused)
+                        {
+                            At::Missing
+                        } else {
+                            At::Comp(Comp::Elem(ot, child))
+                        }
+                    }
+                    None => At::Missing,
+                }
+            }
             Step::Elem(e) => {
                 let in_template = match cur {
                     At::Iter(s) => s,
@@ -713,13 +738,15 @@ impl<'c> Stamp<'c> {
             // settled, extended as a `<math>`) finds the prop by name, or
             // has none, rather than reading another type's port.
             Some(p) => p.sel_on(ty),
-            None => {
-                if ty.default_prop().is_none() {
+            // A collection read as a value is the list of its items' values
+            // (`ComponentType::value_sel`).
+            None => match ty.value_sel() {
+                Some(sel) => Some(sel),
+                None => {
                     self.fail(Error::NoDefaultProp(self.comp_label(c)));
                     return none(label);
                 }
-                ty.default_sel()
-            }
+            },
         };
         match sel.and_then(|sel| self.sel_slots(c, sel)) {
             Some(nodes) => (nodes, label),

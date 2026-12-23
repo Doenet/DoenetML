@@ -11,7 +11,8 @@
 //! the reader's color. Style 0, the page's text, no table holds, so a
 //! reader's values for it change nothing.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
+use crate::fx::HashMap;
 use std::sync::Arc;
 
 use serde_json::Value as Json;
@@ -77,8 +78,8 @@ impl ReaderOverrides {
 
     /// `tables` with these overrides as every scope's last layer.
     pub(crate) fn over(&self, tables: &StyleTables) -> StyleTables {
-        let mut done: HashMap<*const Scope, Arc<Scope>> = HashMap::new();
-        let mut scopes = HashMap::with_capacity(tables.scopes.len());
+        let mut done: HashMap<*const Scope, Arc<Scope>> = HashMap::default();
+        let mut scopes = HashMap::with_capacity_and_hasher(tables.scopes.len(), Default::default());
         let mut nodes: Vec<_> = tables.scopes.iter().collect();
         nodes.sort_by_key(|(n, _)| **n);
         for (&node, scope) in nodes {

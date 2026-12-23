@@ -753,8 +753,8 @@ anything change it?".
 
 **Related.** INHERITANCE-1.1, INHERITANCE-1.5, INHERITANCE-2.2, INTERACTION-1.4.
 
-**Status.** Known violations: #3214 (a container doesn't pass `draggable` down: on a `<graph>` it is
-an attribute the tag doesn't have).
+**Status.** Known violations: #3214 (the JavaScript core: a container doesn't pass `draggable`
+down: on a `<graph>` it is an attribute the tag doesn't have).
 
 **Cases.**
 
@@ -804,16 +804,6 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
             - "after step 2 (drag): shows"
             - 'after step 2 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
-    cells:
-        ref: "#3214"
-        reason: "draggable on a <graph> is an unsupported attribute: an error box, and P drags"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
-            - "after step 2 (drag): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case

@@ -4,7 +4,7 @@
 //! written; this places the box of every other error, decided from the
 //! source and the components the load made.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use serde::Serialize;
 
@@ -68,7 +68,7 @@ impl Document {
         let n = self.n_components();
         // Every component made from a node: one per iteration of a repeat
         // around it, each of which shows the error (DIAGNOSTICS-1.2).
-        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::new();
+        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(n) {
             let node = self.components.dast_node[c.index()];
             if node != NodeId::NONE {
