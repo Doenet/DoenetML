@@ -150,16 +150,39 @@ impl<'c> Builder<'c> {
                     let ty = self.components.component_type[item.index()];
                     // The expression its value stands for, a math's handle,
                     // and the value, a lowered math's or a number's number.
-                    let pair = match ty.math_list_ports() {
-                        Some((expr, value)) => (
-                            match expr {
-                                Some(x) => self.slot(item, x),
-                                None => self.missing_slot(),
+                    let pair =
+                        match ty.math_list_ports() {
+                            Some((expr, value)) => (
+                                match expr {
+                                    Some(x) => self.slot(item, x),
+                                    None => self.missing_slot(),
+                                },
+                                self.slot(item, value),
+                            ),
+                            // A value the element types (`$v` in a repeat, a
+                            // math or a number): as the build typed its cell.
+                            None => match ty
+                                .value_typed_by_element()
+                                .then(|| ty.default_prop().and_then(|p| ty.prop_index(p)))
+                                .flatten()
+                            {
+                                Some(value) => {
+                                    let s = self.slot(item, value);
+                                    // A math's handle where the cell is typed
+                                    // math, a number where it is a number.
+                                    if self.typed_slots.iter().any(|&(t, k)| {
+                                        t == s && k == crate::program::ValueType::Math
+                                    }) {
+                                        (s, s)
+                                    } else if self.typed_slots.iter().any(|&(t, _)| t == s) {
+                                        (self.missing_slot(), self.missing_slot())
+                                    } else {
+                                        (self.missing_slot(), s)
+                                    }
+                                }
+                                None => (self.missing_slot(), self.missing_slot()),
                             },
-                            self.slot(item, value),
-                        ),
-                        None => (self.missing_slot(), self.missing_slot()),
-                    };
+                        };
                     inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
@@ -223,7 +246,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The components among `c`'s children.
-    fn child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
+    pub(in crate::build) fn child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
         let (s, n) = (
             self.components.child_start[c.index()] as usize,
             self.components.child_count[c.index()] as usize,

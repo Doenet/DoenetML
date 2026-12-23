@@ -724,6 +724,19 @@ impl<'c> Stamp<'c> {
                 None => return none(label),
             },
         };
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let c = match self.children(c)[..] {
+            [one]
+                if prop.is_none()
+                    && self.component_type(c).value_sel().is_none()
+                    && self.component_type(one).default_prop().is_none()
+                    && self.component_type(one).value_sel().is_some() =>
+            {
+                one
+            }
+            _ => c,
+        };
         let ty = self.component_type(c);
         // An error box (an element boxed on a later compile) has no props:
         // what reads one reads the missing value, and what fails about it
