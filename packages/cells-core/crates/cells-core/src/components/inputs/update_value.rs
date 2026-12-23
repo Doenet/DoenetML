@@ -80,6 +80,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
     // over a value (its own pieces, a list input's), through that value,
     // any count.
+    // A list a `<sort>` or a `<shuffle>` computes takes no write whole
+    // (ACTIONS-1.4): it can never act (#4120).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Ok(Some(ty)) = ctx.reference_type(*p)
+        && ty.def().flags.takes_no_whole_write
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: a <{}>'s values take no change as a whole; change what it orders instead.",
+            ty.tag()
+        )));
+    }
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
             .operand_expr(source)
