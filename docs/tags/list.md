@@ -26,7 +26,8 @@ there, and the list shows the rest (LISTS-1.7, LISTS-2.1); a `<conditionalConten
 stands for the case it shows (CHOICES-1.8), but one whose case shows several components (or text the
 list would split), like a repeat whose iterations each make several, is one item that isn't of the
 list's type, an error at load at the `<conditionalContent>` or the repeat: the item shows `＿`
-and the box follows the list (LISTS-2.5, LISTS-2.11). Written instead around whole lists, a
+and the box follows the list (LISTS-2.5, LISTS-2.11). A diagnostic names the tag as written
+(`<mathList>`, not `<list>`), as DIAGNOSTICS-2.3 asks. Written instead around whole lists, a
 `<conditionalContent>` shows the list of the case it shows. `copy` and `copyWithState` copy a typed
 list as they copy a list. LISTS's Tier 3 keeps two differences until the converter (#2457):
 `numComponents` beside `numItems`, and a `<group>`'s components read as its items.

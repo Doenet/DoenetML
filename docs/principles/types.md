@@ -842,7 +842,9 @@ the pieces: numbers are floating point, so `1/3` would turn into `0.3333…`, an
 would change as one piece changed. Maths compare as LISTS-2.5 says: those with a numerical value
 by value, before those without, which compare by their text. A math keeps its value only: `007`
 is `7`. `type="number"` asks for numbers, and words need `type="text"`: as maths, `apple` is a
-product of letters.
+product of letters. A piece that doesn't parse (`x²`) is a blank with the diagnostic the same text
+gives in a `<math>` (VALUES-1.2, DIAGNOSTICS-2.2): a warning, at the tag holding the piece, which
+has no tag of its own. A piece `＿` is a blank with no diagnostic, as `<math>＿</math>` is.
 
 Components in those tags are typed by their tags, and a `<number>` beside a `<text>` in a
 `<markers>`, or in a `<tally>` with no `type`, is an error at the tag, as LISTS-2.5 makes it for
@@ -862,6 +864,8 @@ is never such a mix.
 | `<sort type="text">007 3</sort>` | shows `007, 3` |
 | `<tally><number>1</number><text>a</text></tally>` | error at the `<tally>`, an error box in its place |
 | `<repeat for="1 x" valueName="v"><math>2$v</math></repeat>` | shows `2 1, 2 x`: both pieces are maths |
+| `<sort>x² 1 a</sort>` | shows `1, a, ＿`, a warning at the `<sort>` |
+| `<indexOf target="＿">＿ y</indexOf>` | shows `0`: a blank equals nothing |
 
 **Exceptions.**
 - In an `<answer>`'s awards, plain text is read as the answer's type: ANSWERS-1.3.
@@ -872,7 +876,10 @@ is never such a mix.
 
 **Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core reads the pieces
 in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them
-shows nothing; a number beside a text in a `<tally>` is counted, not an error).
+shows nothing; a number beside a text in a `<tally>` is counted, not an error), #2581 (the
+JavaScript core gives no warning for a piece that doesn't parse), BATCH2-1 (the cells core: no
+warning for a piece that doesn't parse in a `<tally>` or a `<sort>`, and a warning for `＿` in an
+`<indexOf>` or a `<searchSorted>`).
 
 **Cases.**
 

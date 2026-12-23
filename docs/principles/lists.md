@@ -3252,6 +3252,8 @@ tag that reads its children rather than showing them (REFERENCES-1.3).
 | `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and an error box; an error at `$nothing`                                    |
 | `<list><mathInput/></list>`                                                                                                                            | shows `＿` and an error box; an error at `<mathInput/>` (today `e0100`)                       |
 | `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
+| `<list name="l"><text>a</text> $k[1]</list><list name="k"><math>1</math> $l[1]</list>`                                                                  | two error boxes; an error at each list, each holding a text and a math                |
+| `<list name="k"><math><bogus/></math> 3</list><list>$k <text>a</text></list>`                                                                           | an error at `<bogus/>`, and at the second list: `$k` is a list of maths               |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
 LISTS-1.6. A list's own `type`, and the entries of another type it reads: LISTS-2.8.
@@ -3278,7 +3280,10 @@ an item of another type, and a `<median>` misplaces a `<text>` among its numbers
 core: a boolean among a `<sum>`'s items gives `NaN`), #4395 (the cells core: a point among the
 items of a `<sum>`, `<mean>`, `<min>` or `<max>` is an arity error), #4396 and #4397 (the cells
 core, and the JavaScript core in an `<indexOf>`, `<searchSorted>`, `<argMin>` or `<argMax>`: items
-of two types with no `type` written are no error).
+of two types with no `type` written are no error), BATCH2-2 and BATCH2-3 (two lists of different
+types reading each other's entries: the JavaScript core reports only the first, the cells core
+neither), BATCH2-4 (the JavaScript core: a list holding an item in error, beside a text, is no type
+mix).
 
 **Cases.**
 

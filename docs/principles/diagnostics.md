@@ -1949,7 +1949,8 @@ expectedFailures:
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
 (DIAGNOSTICS-1.2). The rest of the document renders. A reference to a component in error is
 missing (VALUES-1.2) and shows `＿`.
-- **Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
+- **Inside a tag that can't show an error** (a `<math>`, a list, a list operator such as a
+  `<sort>`, a `<shuffle>`, a `<tally>` or an `<indexOf>`, an `<answer>`, a `<line>`, a
   `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place, and
   the error box follows the outermost such tag, in the nearest tag that can show it, or below a
   `<graph>`.
@@ -1963,6 +1964,7 @@ missing (VALUES-1.2) and shows `＿`.
 |---|---|
 | `<p>a <bogus/> b</p><p>c</p>` | `a`, an error box, `b`; then `c` |
 | `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, an error box after the math, then `c`; `e0104` at `$nothing` |
+| `<tally><bogus/> 3 1</tally><p>c</p>` | shows `1, 1` (the blank is in no category), an error box after the tally, then `c`; `e0002` at `<bogus/>` |
 | `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two error boxes, then `c`; `e0005` at `$b` and at `$a` |
 | `<answer><award credit="$typo">x</award></answer>` | a working answer, then an error box; `e0104` at `$typo` |
 
@@ -1979,7 +1981,10 @@ from a reader.
 iteration), #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
 the whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
-cycle after an update, or one where no composite can be singled out, still stops the document).
+cycle after an update, or one where no composite can be singled out, still stops the document),
+BATCH2-5 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its
+pieces as text), BATCH2-6 (the cells core: a repeat over that `<tally>` reads three items, and its
+`categories` is `1`).
 
 **Cases.**
 

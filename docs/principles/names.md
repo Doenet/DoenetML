@@ -1210,6 +1210,7 @@ as another error is not specified. A reference inside one branch reads only that
 | `<math name="z" extend="$z"/><p>a</p>` | an error at the tag |
 | `<number name="n">$n.value</number><p>a</p>` | an error at `$n.value` |
 | `<list name="L"><number>3</number><number>$L[1]+1</number></list>` | shows `3, 4` |
+| `<list name="l">1 2 $l.numItems</list>` | shows `1, 2, 3`: `$l.numItems` is one entry whatever its value |
 | `<list name="L"><number>$L[2]</number><number>$L[1]</number></list><p>a</p>` | an error at `$L[2]` and at `$L[1]` |
 | `<graph><point name="P">(1,2)<label>$P</label></point></graph><p>$P</p>` | shows `[graph] (1, 2)` |
 | `<repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence><section name="s"/>` | an error at `$s.sectionNumber` |
@@ -1228,7 +1229,8 @@ keeps one mistake from stopping the document.
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs),
-#3233 (`xmin="$m4.xmin"` on a copy of a module stops the document).
+#3233 (`xmin="$m4.xmin"` on a copy of a module stops the document), BATCH2-8 (the JavaScript
+core: `$l.numItems` written in `l` is a cycle).
 
 **Cases.**
 
