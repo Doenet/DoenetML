@@ -39,9 +39,18 @@ mod integer {
             avoidScientificNotation: display,
             ..anchor
         }
+        // Drawn as math rather than text: the renderer's, as a
+        // `<number>`'s (#2866).
+        presentation { renderAsMath }
         attributes {
+            // A boolean in its children is 1 or 0 (VALUES-1.4), as in a
+            // `<number>`'s.
+            convertBoolean: On,
             // Its value when it would be `＿` (VALUES-2.5).
             valueOnBlank: Scalar,
+            // Its value before rounding when it isn't a number, `＿` too,
+            // as a `<number>`'s (#2987, #2866).
+            valueOnNaN: Scalar,
         }
         children: Value,
         planner: Props,

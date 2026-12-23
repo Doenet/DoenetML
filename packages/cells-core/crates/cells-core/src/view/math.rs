@@ -168,7 +168,7 @@ fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// How a math, or an operator over math, is typeset: `display` where it,
 /// or what it copies, writes that, else `inline` (a mode that is neither
 /// is an error at the attribute, read as unwritten).
-fn render_mode(r: &Reader<'_>, c: CompIdx) -> &'static str {
+pub(crate) fn render_mode(r: &Reader<'_>, c: CompIdx) -> &'static str {
     match r.doc.attr_through(c, "renderMode") {
         Some(mode) if mode.trim().eq_ignore_ascii_case("display") => "display",
         _ => "inline",
