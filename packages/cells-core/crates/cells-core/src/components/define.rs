@@ -261,6 +261,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     AggOp::PlacedRows | AggOp::PlacedColumns | AggOp::PlaceText,
                     Collection::PlacedCells
                 )
+                | (AggOp::Texts, Collection::Iterations)
         ),
         "an aggregate's operator does not fit its collection"
     );
