@@ -2182,6 +2182,33 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// A reference to item `k` (1-based) of the collection `p` names by a
+    /// path of names alone, read whole: `$r[k]` of a repeat (a structural
+    /// sequence among them), `$c[k]` of a collect; the missing value past
+    /// its count. None for anything else.
+    pub(crate) fn item_ref(&mut self, p: RefId, k: usize) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let index = IndexPlan::constant(k as i64);
+        let step = match self.p.rd.referent_row(rt, x).body {
+            Body::Repeat { .. } => Step::Iter(index),
+            Body::Collect { .. } => Step::Item(Collection::Gathered, index),
+            _ => return None,
+        };
+        let mut plan = r.clone();
+        plan.steps.push(step);
+        Some(self.p.ar.push_ref(plan))
+    }
+
     /// Reference `p` naming the element itself, without the prop it
     /// reads: `p` when it reads none; None when it names no element by a
     /// path of names alone, or takes an entry.

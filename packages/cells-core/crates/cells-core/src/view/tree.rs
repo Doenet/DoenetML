@@ -565,6 +565,12 @@ impl View {
         let mut items = Vec::new();
         flat(doc, children.clone(), &mut items);
         let cells = list_cells(doc, k);
+        // A capped list's hide sequence comes after its named sequences
+        // (ADR 0086): the order is before it.
+        let hides = crate::components::ListShape::new(doc.component_type(k), None)
+            .hide_slots(doc.comp_cells(k).len())
+            .len();
+        let cells = &cells[..cells.len().saturating_sub(hides)];
         let n = items.len();
         // As JavaScript's `slice(cells.length - n)`.
         let len = cells.len();

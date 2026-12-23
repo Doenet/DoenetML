@@ -4305,3 +4305,82 @@ fn reductions_of_a_sequences_values_are_numbers() {
     assert_eq!(text("2"), "3|2|1.5|0.5|0.707");
     assert_eq!(text("0"), "0|＿|＿|＿|＿");
 }
+
+/// A sort, a shuffle and a sortIndices of a collection whose count a value
+/// gives list its live items, a capped list (ADR 0129, amended; #4176).
+#[test]
+fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
+    let text = |n: &str, body: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="{n}"/><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    let sort = r#"<sort>3 <sequence length="$n" from="10" step="-4"/></sort>"#;
+    assert_eq!(text("2", sort), "3, 6, 10");
+    assert_eq!(text("4", sort), "-2, 2, 3, 6, 10");
+    assert_eq!(text("0", sort), "3");
+    let mut shuffled: Vec<String> = text("3", r#"<shuffle><sequence length="$n"/></shuffle>"#)
+        .split(", ")
+        .map(String::from)
+        .collect();
+    shuffled.sort();
+    assert_eq!(shuffled, ["1", "2", "3"]);
+    assert_eq!(
+        text(
+            "2",
+            r#"<sortIndices><sequence length="$n" from="9" step="-1"/></sortIndices>"#
+        ),
+        "2, 1"
+    );
+    // Past the cap it lists none rather than some.
+    assert_eq!(text("40", r#"<sort><sequence length="$n"/></sort>"#), "");
+    // Read whole, it is one value of its live entries.
+    let s = r#"<sort name="s">9 <sequence length="$n"/></sort>"#;
+    assert_eq!(
+        text(
+            "3",
+            &format!("{s}|<sum>$s</sum>|<max>$s</max>|$s.numItems|<list>$s 7</list>")
+        ),
+        "1, 2, 3, 9|15|9|4|1, 2, 3, 9, 7"
+    );
+    // A tally, a scan and an indexOf's targets follow it too.
+    assert_eq!(
+        text(
+            "3",
+            r#"<tally name="t"><sequence length="$n"/> 2</tally>|<sum>$t</sum>"#
+        ),
+        "1, 2, 1|4"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<cumulativeSum>5 <sequence length="$n"/></cumulativeSum>"#
+        ),
+        "5, 6, 8, 11"
+    );
+    assert_eq!(
+        text(
+            "4",
+            r#"<differences><sequence length="$n" step="2"/></differences>"#
+        ),
+        "2, 2, 2"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<sequence name="i" from="1" to="$n"/><indexOf target="$i">2</indexOf>"#
+        ),
+        "1, 2, 30, 1, 0"
+    );
+    // An argMax of none is 0, not its first slot.
+    let arg = r#"<argMax><sequence length="$n"/></argMax>|<argMin>4 <sequence length="$n" from="9"/></argMin>"#;
+    assert_eq!(text("3", arg), "3|1");
+    assert_eq!(text("0", arg), "0|1");
+}

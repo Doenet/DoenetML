@@ -1074,23 +1074,6 @@ steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] Sums: . A B [graph: point] [], [] 2, 3, 1" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] Sums: 1. 1 A B [graph: math, point] 1 [], [] 2, 3, 1" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] Sums: 1, 3, 6. 1, 3, 6 A B [graph: math, math, math, point] 1, 2, 3 [], [] 2, 3, 1" } }
-expectedFailures:
-    cells:
-        ref: "#4176, #4134"
-        reason: "a sequence whose length a value gives among the items is an error, and a graph is sent no description"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
 ```
 
 ### LISTS-2.2: how a list is built never shows

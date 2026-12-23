@@ -851,13 +851,6 @@ doenetML: |
     <p><repeatForSequence name="r" from="1" to="3" valueName="v"><number>4-$v</number></repeatForSequence></p>
     <p><sort>$r</sort></p>
 expect: { shows: "3, 2, 1 1, 2, 3" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "<sort>$r</sort> is cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$r</sort>"'
 ```
 
 ### repeat.iteration-stands-for: an iteration holding one component stands for it
