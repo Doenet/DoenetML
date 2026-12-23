@@ -12,6 +12,13 @@
 
 import { createFunctionFromDefinition } from "./function";
 
+/**
+ * The default `markLength` of a `<slopeField>`, in pixels. The PreFigure
+ * conversion reads it to tell an author's `markLength`, which it cannot honor,
+ * from the default, which it does not warn about.
+ */
+export const SLOPE_FIELD_DEFAULT_MARK_LENGTH = 20;
+
 export interface FieldBounds {
     xMin: number;
     xMax: number;

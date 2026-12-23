@@ -9,12 +9,9 @@
 import { codedDiagnostic } from "./diagnostics";
 import { levelFromSource } from "./decidedByDoenetML";
 
-/**
- * The default `markLength` of a `<slopeField>`, in pixels. The PreFigure
- * conversion reads it to tell an author's `markLength`, which it cannot honor,
- * from the default, which it does not warn about.
- */
-export const SLOPE_FIELD_DEFAULT_MARK_LENGTH = 20;
+// The default `markLength` of a `<slopeField>`: in `@doenet/utils`, beside the
+// field's lattice, since the PreFigure conversion there reads it too.
+export { SLOPE_FIELD_DEFAULT_MARK_LENGTH } from "@doenet/utils";
 
 /**
  * The child group both field components take their function from.

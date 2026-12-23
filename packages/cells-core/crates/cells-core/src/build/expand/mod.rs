@@ -1642,6 +1642,17 @@ impl<'c> Builder<'c> {
                 };
                 self.set_source(s, source);
             }
+            // An alias of a shared constant no component owns (the blank
+            // past a capped list's count) shares its cell, which nothing
+            // can write: holding it would make that constant need these
+            // flags, which the template graph's walk doesn't follow (row
+            // 182).
+            if let BuiltSource::Alias(t) = self.sources[s.index()]
+                && self.slot_comp[t.index()] == CompIdx::NONE
+                && matches!(self.sources[t.index()], BuiltSource::Const(_))
+            {
+                continue;
+            }
             for f in flags {
                 self.holds.push((s, f));
             }
@@ -2629,9 +2640,17 @@ impl<'c> Builder<'c> {
                     } else {
                         // A coordinate that is no number, `a`, is the
                         // symbolic number of its expression, which shows
-                        // it (#3441).
+                        // it (#3441); one written blank is the missing
+                        // value, as `SymKind::Coordinate` gives it (ADR
+                        // 0046, #4140).
                         let coord = self.compiled.plans.coord_exprs.contains(expr);
                         match coord.then(|| self.sym_source(*expr, Post::None, inst.scope)) {
+                            Some(Ok(BuiltSource::Const(h)))
+                                if !h.is_nan()
+                                    && self.engine.is_blank(crate::sym::Handle::new(h as u32)) =>
+                            {
+                                BuiltSource::Const(crate::program::MISSING)
+                            }
                             Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
                                 BuiltSource::Const(crate::program::symbolic(h as u32))
                             }

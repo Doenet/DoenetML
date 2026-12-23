@@ -304,6 +304,29 @@ describe("an answer's check-work button", () => {
     });
 });
 
+describe("an answer's description", () => {
+    const infoButtons = (within: Element) =>
+        within.querySelectorAll("button.description-popover-button").length;
+
+    test("is drawn at the answer, not in an input the author wrote in it", async () => {
+        await open(
+            `<answer name="ans"><mathInput name="m"/><description>D</description><award><when>$m=1</when></award></answer>`,
+        );
+        expect(infoButtons(container.querySelector("#m")!)).toBe(0);
+        expect(infoButtons(container.querySelector("#ans")!)).toBe(1);
+    });
+
+    test("is drawn in the input the answer makes, once", async () => {
+        await open(
+            `<answer name="ans"><description>D</description><award>x</award></answer>`,
+        );
+        // The made input is the answer's first child (`ans:1`).
+        const input = container.querySelector('[id="ans:1"]')!;
+        expect(infoButtons(input)).toBe(1);
+        expect(infoButtons(container.querySelector("#ans")!)).toBe(1);
+    });
+});
+
 /** An answer of one input, drawn without a core. */
 function answerNode(props: Record<string, unknown>) {
     return {

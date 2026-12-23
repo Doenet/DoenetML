@@ -67,6 +67,10 @@ pub struct Inversion {
     /// values (the first one is in `writes`). A point group whose
     /// lookahead does is dropped whole (ADR 0006).
     pub conflicting: bool,
+    /// The exact number each written cell's value is, where a reader typed
+    /// an exact one and it ran back through exact arithmetic (ADR 0141):
+    /// the handle of the math, beside the number in `writes`.
+    pub exact: Vec<(CellIdx, u32)>,
 }
 
 /// Whether two values written to one essential cell are the same: equal
@@ -107,6 +111,7 @@ pub fn invert_requests(
         .partition(|g| g.iter().all(|p| p.cells.iter().all(|&c| exists(c))));
     let requests = requests.as_slice();
     let mut engine = RequestEngine {
+        exact: HashMap::default(),
         program,
         sym: sym.reborrow(),
         cells,
@@ -213,6 +218,9 @@ pub fn realize(
 
 /// One run of the inversion engine.
 struct RequestEngine<'a> {
+    /// The exact number asked of each pending cell, beside its number,
+    /// where the request carries one (ADR 0141).
+    exact: HashMap<CellIdx, Handle>,
     program: &'a Program,
     sym: SymRun<'a>,
     cells: &'a [f64],
@@ -271,6 +279,9 @@ impl RequestEngine<'_> {
                         self.write_index.insert(cell, self.inversion.writes.len());
                         self.inversion.writes.push((cell, value));
                         self.write_rank.push(self.rank);
+                        if let Some(h) = self.exact.remove(&cell) {
+                            self.inversion.exact.push((cell, h.get()));
+                        }
                     }
                 }
             } else {
@@ -306,7 +317,10 @@ impl RequestEngine<'_> {
                 return;
             }
             match op.invert(self.cells, value) {
-                Some((c, v)) => (cell, value) = (c, v),
+                Some((c, v)) => {
+                    self.exact_step(op, cell, c);
+                    (cell, value) = (c, v)
+                }
                 None => {
                     self.inversion.dropped.push(origin);
                     return;
@@ -458,6 +472,35 @@ impl RequestEngine<'_> {
             }
         }
         true
+    }
+
+    /// The exact number asked of `from`, run back through the scalar
+    /// operator `op` to `to`, the input it writes, in the engine, where it
+    /// stays exact (ADR 0141). Any other operator drops it.
+    fn exact_step(&mut self, op: Op, from: CellIdx, to: CellIdx) {
+        if self.exact.is_empty() {
+            return;
+        }
+        let Some(d) = self.exact.remove(&from) else {
+            return;
+        };
+        let num = |c: CellIdx| (None, self.cells.get(c.index()).copied().unwrap_or(f64::NAN));
+        let d = (Some(d), f64::NAN);
+        let engine = &mut *self.sym.engine;
+        let h = match op {
+            Op::Copy(..) | Op::Shown(..) => d.0,
+            Op::Add(_, b) => engine.exact_arith('-', d, num(b)),
+            Op::Sub(_, b) => engine.exact_arith('+', d, num(b)),
+            Op::Mul(_, b) => engine.exact_arith('/', d, num(b)),
+            Op::Div(_, b) | Op::Slope(_, b) => engine.exact_arith('*', d, num(b)),
+            Op::RSub(_, b) => engine.exact_arith('-', num(b), d),
+            Op::RDiv(_, b) => engine.exact_arith('/', num(b), d),
+            Op::Negate(_) | Op::NegSlope(_) => engine.exact_arith('n', d, (None, f64::NAN)),
+            _ => None,
+        };
+        if let Some(h) = h {
+            self.exact.insert(to, h);
+        }
     }
 
     fn value_after(&self, c: CellIdx) -> f64 {
@@ -745,7 +788,15 @@ impl RequestEngine<'_> {
                         self.sym.engine.evaluate(Handle::from_value(d), None)
                     };
                     if v.is_finite() {
-                        if v != self.cells[input.index()] {
+                        // An exact number typed goes on beside the number
+                        // (ADR 0141).
+                        if !symbolic && !self.sym.engine.is_decimal_literal(Handle::from_value(d)) {
+                            let h = self.sym.engine.simplify(Handle::from_value(d));
+                            if self.sym.engine.is_exact_number(h) {
+                                self.exact.insert(input, h);
+                            }
+                        }
+                        if v != self.cells[input.index()] || self.exact.contains_key(&input) {
                             produced.write(input, v);
                         }
                         true
@@ -1216,6 +1267,7 @@ impl RequestEngine<'_> {
                     desired[0].expect("the first output is asked: checked above"),
                 ) {
                     Some((c, v)) => {
+                        self.exact_step(ins.op, ins.out, c);
                         produced.write(c, v);
                         true
                     }
