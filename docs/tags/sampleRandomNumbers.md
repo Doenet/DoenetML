@@ -621,7 +621,6 @@ expectedFailures:
             - 'after the load: no error at "variance=\"-1\""'
             - 'after the load: no error at "numTrials=\"-1\""'
             - 'after the load: no error at "logVariance=\"-1\""'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"again\"'
             - "after step 1 (click): Error: no click for a <_error>"
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'

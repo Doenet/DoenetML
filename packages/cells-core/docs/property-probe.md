@@ -6,20 +6,24 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
-| tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   827 | 6164 |   13% |
+| tags probed                                         |   268 |  269 |       |
+| properties missing                                  |   813 | 6151 |   13% |
 | … attribute echo                                    |    95 |      |       |
-| … computed                                          |   630 |      |       |
-| … meta                                              |    61 |      |       |
-| … style                                             |    41 |      |       |
-| properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   938 | 4865 |   19% |
+| … computed                                          |   629 |      |       |
+| … meta                                              |    60 |      |       |
+| … style                                             |    29 |      |       |
+| properties deferred, not probed: `doenetML` (#4057) |   268 |      |       |
+| attributes refused                                  |   934 | 4847 |   19% |
 | property references failing otherwise               |    15 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
 Attributes not tried: `name`, `extend`, `copy`, `copyWithState` (every tag's naming and copying). Tags of the schema the cells core does not have: 3.
+
+## Tags not probed
+
+- `updateValue`: cells-action-never-acts: this <updateValue> can never act: it has no target. Write the value it changes as its target.
 
 ## By tag
 
@@ -46,7 +50,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          6/25 |
-| `bestFitLine`                    |          8/37 |    1 |     2 |    0 |        5 |          6/22 |
+| `bestFitLine`                    |          6/37 |    1 |     0 |    0 |        5 |          6/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
@@ -66,12 +70,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           2/9 |    0 |     0 |    2 |        0 |           0/8 |
 | `chart`                          |         18/38 |    0 |     0 |    0 |       18 |         20/27 |
-| `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          1/10 |
+| `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          4/29 |    0 |     0 |    0 |        4 |          0/17 |
 | `circle`                         |          3/43 |    0 |     0 |    0 |        3 |         13/38 |
 | `clampFunction`                  |         30/54 |    0 |     2 |    0 |       28 |         20/35 |
 | `clampNumber`                    |         21/52 |    1 |     0 |    2 |       18 |         12/30 |
-| `cobwebPolyline`                 |          7/46 |    0 |     2 |    0 |        5 |         17/40 |
+| `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         17/40 |
 | `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
 | `collect`                        |           0/6 |    0 |     0 |    0 |        0 |           0/3 |
 | `column`                         |          4/12 |    0 |     0 |    4 |        0 |          0/11 |
@@ -104,10 +108,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `electronConfiguration`          |         18/50 |    1 |     0 |    2 |       15 |         11/28 |
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `em`                             |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `endpoint`                       |          9/40 |    0 |     2 |    0 |        7 |          8/30 |
-| `equilibriumCurve`               |         14/49 |    1 |     2 |    0 |       11 |         10/35 |
-| `equilibriumLine`                |          6/38 |    1 |     2 |    0 |        3 |          4/26 |
-| `equilibriumPoint`               |          9/40 |    0 |     2 |    0 |        7 |          8/30 |
+| `endpoint`                       |          7/40 |    0 |     0 |    0 |        7 |          8/30 |
+| `equilibriumCurve`               |         12/49 |    1 |     0 |    0 |       11 |         10/35 |
+| `equilibriumLine`                |          4/38 |    1 |     0 |    0 |        3 |          4/26 |
+| `equilibriumPoint`               |          7/40 |    0 |     0 |    0 |        7 |          8/30 |
 | `evaluate`                       |         20/53 |    1 |     0 |    2 |       17 |         10/32 |
 | `example`                        |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `exercise`                       |          1/33 |    0 |     1 |    0 |        0 |          1/34 |
@@ -284,7 +288,6 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          5/38 |
 | `triggerSet`                     |          2/12 |    1 |     0 |    0 |        1 |          3/14 |
 | `ul`                             |          1/19 |    0 |     0 |    0 |        1 |          0/17 |
-| `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/18 |
 | `variance`                       |          6/53 |    1 |     0 |    2 |        3 |         10/31 |
 | `variantControl`                 |           0/7 |    0 |     0 |    0 |        0 |          1/12 |
 | `vector`                         |          1/40 |    0 |     0 |    0 |        1 |          5/32 |

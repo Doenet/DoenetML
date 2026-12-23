@@ -669,8 +669,8 @@ steps:
               - { level: info, marks: <collect from="$c.g" componentType="point"/>, code: doenet-w0072 }
 expectedFailures:
     cells:
-        ref: "#3838"
-        reason: "a name in a case with no <else> is an error at the <conditionalContent>, so nothing is collected"
+        ref: "#3840"
+        reason: "a <graph> in a branch is refused, so nothing is collected"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$c.g\"'

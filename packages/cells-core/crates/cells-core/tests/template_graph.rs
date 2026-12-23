@@ -131,10 +131,8 @@ const RESOLVE_FAILURES: &[Findings] = &[
     (
         "list-copy-loop",
         r#"<graph><polygon name="a" extend="$b"/><polygon name="b" extend="$a"/></graph>"#,
-        &[
-            "Circular dependency involving component 'a'.",
-            "'$a' names a component with an error of its own, so this cannot be planned from it",
-        ],
+        // The extend of the box reports nothing more (DIAGNOSTICS-2.4).
+        &["Circular dependency involving component 'a'."],
     ),
     (
         "whole-pick-of-two",

@@ -178,3 +178,27 @@ fn a_multiple_choice_input_bound_to_a_text_chooses_what_its_items_name() {
         assert_eq!(doc.rendered_text(p), shows, "{typed}");
     }
 }
+
+/// A `<choice disabled>` can't be chosen (choiceInput.choice-disabled,
+/// #3693): choosing it changes nothing, and the choice chosen before stays
+/// chosen. Its `disabled` reads true, and the attribute is no error.
+#[test]
+fn a_disabled_choice_cant_be_chosen() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" inline><shortDescription>animal</shortDescription>
+             <choice name="c1">cat</choice><choice name="c2">dog</choice>
+             <choice name="c3" disabled>monkey</choice>
+           </choiceInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(v(&doc, "c1", "disabled"), 0.0);
+    assert_eq!(v(&doc, "c3", "disabled"), 1.0);
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    assert_eq!(v(&doc, "ci", "selectedIndex"), 2.0);
+    doc.act(ci, "updateSelectedIndices", &[3.0]);
+    assert_eq!(v(&doc, "ci", "selectedIndex"), 2.0);
+    doc.act(ci, "updateSelectedIndices", &[1.0]);
+    assert_eq!(v(&doc, "ci", "selectedIndex"), 1.0);
+}
