@@ -139,7 +139,11 @@ function check(results, known, record) {
         );
         const entry = { origin: r.origin, known: [] };
         for (const [sig, comp] of [...sigs].sort()) {
-            const issue = recorded.get(sig) ?? ownerOf(comp).issue;
+            // a spec-correct difference has no issue (null): the spec it follows is
+            // in its note
+            const issue = recorded.has(sig)
+                ? recorded.get(sig)
+                : ownerOf(comp).issue;
             const note = notes.get(sig);
             entry.known.push(
                 note ? { diff: sig, issue, note } : { diff: sig, issue },
@@ -154,7 +158,7 @@ function check(results, known, record) {
         for (const [sig, issue] of recorded) {
             if (!sigs.has(sig)) {
                 retired.push(
-                    `fixed in ${r.origin} (${r.key}): ${sig} (#${issue}${notes.has(sig) ? `, ${notes.get(sig)}` : ""}) — remove its record from lock/known.json`,
+                    `fixed in ${r.origin} (${r.key}): ${sig} (${issue == null ? "spec-correct" : `#${issue}`}${notes.has(sig) ? `, ${notes.get(sig)}` : ""}) — remove its record from lock/known.json`,
                 );
             }
         }
