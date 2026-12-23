@@ -639,10 +639,4 @@ doenetML: |
     <p><selectFromSequence name="a" from="1.123456" to="1.123456" displayDigits="3"/> <number>$a</number> <list>$a</list></p>
     <p><selectFromSequence name="d" from="1.1" to="1.1" displayDecimals="3" padZeros/> <number>$d</number></p>
 expect: { shows: "1.12 1.12 1.12 1.100 1.100" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "displayDecimals and padZeros don't pass to a number of the value"
-        fails:
-            - "after the load: shows"
 ```

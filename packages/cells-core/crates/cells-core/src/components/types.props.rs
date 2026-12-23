@@ -412,7 +412,7 @@ impl ComponentType {
         }
         // A derived prop (ADR 0127) holds what its operator makes.
         if let Some(t) = crate::components::derived::derived_type(self, name) {
-            return Some(Is(t));
+            return Some(t);
         }
         common(name)
     }
@@ -989,6 +989,7 @@ impl ComponentType {
                 ("numFeedbacks", Is(Integer)),
             ],
             Choice => &[
+                ("math", Is(Math)),
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
                 ("submittedRank", Is(Integer)),

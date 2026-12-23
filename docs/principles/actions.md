@@ -1567,14 +1567,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"
-    cells:
-        ref: "#3163"
-        reason: "no error, and the click makes the number 10"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"text\""'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "type=\"text\""'
 ```
 
 ```yaml case
@@ -2333,12 +2325,6 @@ steps:
       expect: { shows: "1 1, 4, 4" }
     - do: reload
       expect: { shows: "1 1, 4, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an empty list written in a list is drawn as an entry: the separator before it shows, `1, `"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2392,13 +2378,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "1, 7, 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the entry is refused, with a warning (w0223)"
-        fails:
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$l[2]\" newValue=\"7\"/>"'
 ```
 
 ```yaml case
@@ -2409,13 +2388,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "7, 8, 9 7, 8, 9" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the write is refused, with a warning (w0223)"
-        fails:
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$l3\" newValue=\"7 8 9\"/>"'
 ```
 
 ```yaml case
@@ -2425,14 +2397,6 @@ expect: { shows: "1, 2 | 1, 2" }
 steps:
     - { do: click, name: uv, expect: { shows: "6 | 6" } }
     - { do: reload, expect: { shows: "6 | 6" } }
-expectedFailures:
-    cells:
-        ref: "#4106"
-        reason: "the write is refused, with a warning (w0223), and nothing is written"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$inside\" newValue=\"6\"/>"'
 ```
 
 ```yaml case
@@ -2688,14 +2652,6 @@ expect:
 steps:
     - { do: click, name: uv, expect: { showsOf: [ { name: pl, shows: "5, 9, 7" } ] } }
     - { do: click, name: uv2, expect: { showsOf: [ { name: pr, shows: "false, true" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4097"
-        reason: "an entry of a list is refused as a target, with a warning (w0223)"
-        fails:
-            - "after step 1 (click): pl shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$l[$s[2]]\" newValue=\"9\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$l[$s[2]]\" newValue=\"9\"/>"'
 ```
 
 ```yaml case
