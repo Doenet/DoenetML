@@ -565,6 +565,27 @@ pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
     ) && doc.components.referent(k).is_none()
 }
 
+/// An `<md>`'s rows: its `<mrow>`s, and those of what stands as its
+/// children (a repeat's), in order, as the current core's rows are (#156).
+fn md_rows(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    fn under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
+        for child in doc.children(c) {
+            let Child::Component(k) = child else {
+                continue;
+            };
+            let ty = doc.component_type(k);
+            if ty.tag() == "mrow" {
+                out.push(k);
+            } else if is(ty, TRANSPARENT) {
+                under(doc, k, out);
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    under(doc, c, &mut rows);
+    rows
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -600,25 +621,4 @@ mod tests {
         assert_eq!(fixed(-0.001, "2"), "-0.00");
         assert_eq!(fixed(2.0 / 3.0, "x"), "0.6666666667");
     }
-}
-
-/// An `<md>`'s rows: its `<mrow>`s, and those of what stands as its
-/// children (a repeat's), in order, as the current core's rows are (#156).
-fn md_rows(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
-    fn under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
-        for child in doc.children(c) {
-            let Child::Component(k) = child else {
-                continue;
-            };
-            let ty = doc.component_type(k);
-            if ty.tag() == "mrow" {
-                out.push(k);
-            } else if is(ty, TRANSPARENT) {
-                under(doc, k, out);
-            }
-        }
-    }
-    let mut rows = Vec::new();
-    under(doc, c, &mut rows);
-    rows
 }
