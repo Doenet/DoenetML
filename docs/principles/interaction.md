@@ -1858,11 +1858,15 @@ doenetML: |
     <graph>
       <vector name="v1">(1,2,3)</vector>
       <vector name="v3" tail="(1,1,1)">(1,2,a)</vector>
+      <vector name="v2">(1,2,pi)</vector>
+      <vector name="v4" tail="(1,1,pi)"/>
     </graph>
     <graph><point name="free">(0,0)</point></graph>
 expect:
     references:
         - { ref: $v1.head, value: "(1,2,3)" }
+        - { ref: $v2.head, value: "(1,2,pi)" }
+        - { ref: $v4.head, value: "(2,1,pi)" }
 steps:
     - do: drag
       name: v1
@@ -1878,6 +1882,20 @@ steps:
               - { ref: $v3.head, value: "(4,5,1+a)" }
               - { ref: $v3.tail, value: "(1,1,1)" }
     - do: drag
+      name: v2
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v2.head, value: "(4,5,pi)" }
+              - { ref: $v2.displacement, value: "(4,5,pi)" }
+    - do: drag
+      name: v4
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v4.head, value: "(4,5,pi)" }
+              - { ref: $v4.tail, value: "(1,1,pi)" }
+    - do: drag
       name: free
       to: [1, 1]
       expect:
@@ -1889,6 +1907,8 @@ expectedFailures:
         reason: "a vector has two coordinates: three are an error, cells-bad-math"
         fails:
             - 'after the load: $v1.head is'
+            - 'after the load: $v2.head is'
+            - 'after the load: $v4.head is'
             - 'after the load: unexpected error cells-bad-math at'
             - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
@@ -2735,6 +2755,15 @@ steps:
               pg: { vertices: [[3, 5], [9, -9], [-3, 1], [2, 7]] }
           references:
               - { ref: $k, value: 7 }
+    - do: drag
+      name: pg
+      part: 3
+      to: [1, 0]
+      expect:
+          renders:
+              P: { coords: [7, -4] }
+              pg: { vertices: [[3, 5], [21, -12], [1, 0], [2, 7]] }
+              c: { vertices: [[1, 0], [0, 0], [1, 1]] }
 ```
 
 ```yaml case
@@ -2743,13 +2772,17 @@ doenetML: |
     <setup>
       <point name="A" extend="$pg.vertices[1]" fixed/>
       <point name="C" extend="$pg.vertices[3]" fixed/>
+      <point name="B2" extend="$q.vertices[2]" fixed/>
+      <point name="C2" extend="$q.vertices[3]" fixed/>
     </setup>
     <graph>
       <polygon name="pg" vertices="(1,2) (3,4) (-5,6) ($A.x+$C.x-$pg.vertices[2].x, $A.y+$C.y-$pg.vertices[2].y)"/>
+      <polygon name="q" vertices="(1,2) (3,4) (-5,6) ($C2[1]+$B2[1]-$q.vertices[1][1], $C2[2]+$B2[2]-$q.vertices[1][2])"/>
     </graph>
 expect:
     renders:
         pg: { vertices: [[1, 2], [3, 4], [-5, 6], [-7, 4]] }
+        q: { vertices: [[1, 2], [3, 4], [-5, 6], [-3, 8]] }
 steps:
     - do: drag
       name: pg
@@ -2765,6 +2798,147 @@ steps:
       expect:
           renders:
               pg: { vertices: [[-4, -1], [-16, 5], [-5, 6], [7, 0]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [8, 9]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [8, 9], [-5, 6], [-17, -4]] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [-3, 7]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [8, 9], [-3, 7], [-15, -3]] }
+    - do: drag
+      name: q
+      part: 2
+      to: [8, 9]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [8, 9], [-5, 6], [2, 13]] }
+    - do: drag
+      name: q
+      part: 3
+      to: [-3, 7]
+      expect:
+          renders:
+              q: { vertices: [[1, 2], [8, 9], [-3, 7], [4, 14]] }
+    - do: drag
+      name: q
+      part: 1
+      to: [-4, -1]
+      expect:
+          renders:
+              q: { vertices: [[-4, -1], [8, 9], [-3, 7], [9, 17]] }
+    - do: drag
+      name: q
+      part: 4
+      to: [7, 0]
+      expect:
+          renders:
+              q: { vertices: [[-2, 16], [8, 9], [-3, 7], [7, 0]] }
+```
+
+```yaml case
+name: a polygon's and a triangle's vertices written from another's with their coordinates swapped run back to them
+doenetML: |
+    <setup>
+      <point name="flip3">($t1.vertices[3][2], $t1.vertices[3][1])</point>
+      <point name="flip6">($t4.vertices[3][2], $t4.vertices[3][1])</point>
+    </setup>
+    <graph>
+      <polygon name="p1" vertices="(-9,6) (-3,7) (4,0) (8,5)"/>
+      <polygon name="p2" vertices="$p1.vertices[1] ($p1.vertices[2].y, $p1.vertices[2].x) $p1.vertices[3] ($p1.vertices[4][2], $p1.vertices[4][1])"/>
+      <triangle name="t1" vertices="(1,2)"/>
+      <triangle name="t2" vertices="($t1.vertices[1].y, $t1.vertices[1].x) ($t1.vertices[2].y, $t1.vertices[2].x) $flip3"/>
+      <triangle name="t4" vertices="(1,2) (3,4) (-5,6)"/>
+      <triangle name="t5" vertices="($t4.vertices[1].y, $t4.vertices[1].x) ($t4.vertices[2].y, $t4.vertices[2].x) $flip6"/>
+      <point name="A" hide>($B.y, $B.x)</point>
+      <point name="B" hide>(3,5)</point>
+      <point name="C" hide>(-5,2)</point>
+      <triangle name="t3" vertices="$A $B $C"/>
+    </graph>
+expect:
+    renders:
+        p2: { vertices: [[-9, 6], [7, -3], [4, 0], [5, 8]] }
+        t2: { vertices: [[2, 1], [0, 1], [0, 0]] }
+        t3: { vertices: [[5, 3], [3, 5], [-5, 2]] }
+        t5: { vertices: [[2, 1], [4, 3], [6, -5]] }
+steps:
+    - do: drag
+      name: p1
+      to: [[-8, 7], [-2, 8], [5, 1], [9, 6]]
+      expect:
+          renders:
+              p2: { vertices: [[-8, 7], [8, -2], [5, 1], [6, 9]] }
+    - do: drag
+      name: p2
+      to: [[-6, 6], [10, -3], [7, 0], [8, 8]]
+      expect:
+          renders:
+              p1: { vertices: [[-6, 6], [-3, 10], [7, 0], [8, 8]] }
+              p2: { vertices: [[-6, 6], [10, -3], [7, 0], [8, 8]] }
+    - do: drag
+      name: t1
+      to: [[2, 3], [2, 1], [1, 1]]
+      expect:
+          renders:
+              t2: { vertices: [[3, 2], [1, 2], [1, 1]] }
+    - do: drag
+      name: t2
+      to: [[2, 4], [0, 4], [0, 3]]
+      expect:
+          renders:
+              t1: { vertices: [[4, 2], [4, 0], [3, 0]] }
+              t2: { vertices: [[2, 4], [0, 4], [0, 3]] }
+    - do: drag
+      name: t3
+      part: 1
+      to: [-1, 4]
+      expect:
+          renders:
+              t3: { vertices: [[-1, 4], [4, -1], [-5, 2]] }
+          references:
+              - { ref: $B, value: "(4,-1)" }
+    - do: drag
+      name: t3
+      part: 2
+      to: [7, -8]
+      expect:
+          renders:
+              t3: { vertices: [[-8, 7], [7, -8], [-5, 2]] }
+    - do: drag
+      name: t3
+      part: 3
+      to: [0, 6]
+      expect:
+          renders:
+              t3: { vertices: [[-8, 7], [7, -8], [0, 6]] }
+          references:
+              - { ref: $C, value: "(0,6)" }
+    - do: drag
+      name: t4
+      to: [[8, -1], [10, 1], [2, 3]]
+      expect:
+          renders:
+              t5: { vertices: [[-1, 8], [1, 10], [3, 2]] }
+    - do: drag
+      name: t5
+      to: [[2, -5], [4, -3], [6, -11]]
+      expect:
+          renders:
+              t4: { vertices: [[-5, 2], [-3, 4], [-11, 6]] }
+              t5: { vertices: [[2, -5], [4, -3], [6, -11]] }
+    - do: drag
+      name: t4
+      part: 3
+      to: [0, 7]
+      expect:
+          renders:
+              t5: { vertices: [[2, -5], [4, -3], [7, 0]] }
 ```
 
 ```yaml case
@@ -2803,6 +2977,13 @@ steps:
           renders:
               original: { head: [-6, -3] }
               multiplied: { head: [6, 3] }
+    - do: drag
+      name: original
+      to: [-5, 1]
+      expect:
+          renders:
+              original: { head: [-5, 1] }
+              multiplied: { head: [5, -1] }
 expectedFailures:
     cells:
         ref: "#3431"
@@ -2810,6 +2991,7 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): renders multiplied: head is'
             - 'after step 3 (drag): renders original: head is'
+            - 'after step 4 (drag): renders multiplied: head is'
 ```
 
 ```yaml case
@@ -3610,6 +3792,40 @@ steps:
       expect:
           renders:
               pg: { vertices: [[1, 2], [5, 5], [-5, 6]] }
+```
+
+```yaml case
+name: a polygon with two vertices from fixed points isn't moved whole through its extend, where a third of the drop isn't exact
+doenetML: |
+    <graph name="g1">
+      <point name="A" fixed>(1,2)</point>
+      <point name="B">(-1,-1)</point>
+      <point name="C" fixed>(5,2)</point>
+      <polygon name="pg" vertices="$A 3$B $C"/>
+    </graph>
+    <graph name="g2"><polygon name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g2.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+        g3.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+steps:
+    - do: drag
+      name: g2.pg
+      to: [[4.3882352941176475, 2.2196073644301473], [0.38823529411764707, -2.7803926355698527], [8.388235294117647, 2.2196073644301473]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+              g2.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+              g3.pg: { vertices: [[1, 2], [-3, -3], [5, 2]] }
+    - do: drag
+      name: g2.pg
+      part: 2
+      to: [3, 6]
+      expect:
+          renders:
+              g1.B: { coords: [1, 2] }
+              g1.pg: { vertices: [[1, 2], [3, 6], [5, 2]] }
 ```
 
 ```yaml case
