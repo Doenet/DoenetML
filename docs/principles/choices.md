@@ -2499,13 +2499,6 @@ expect:
   shows: "true 1 2 1 2 1 2|⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $c2.y, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <group> in a branch interface is cells-unsupported: an error box at the conditional"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"c1\"><case condition=\"$b\"><'
 ```
 
 ```yaml case

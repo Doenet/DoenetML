@@ -147,11 +147,6 @@ expectedFailures:
         reason: "with x written, the vector shows (3, 0), though the warning says it has no value"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3327"
-        reason: "a tail that is an array, [1,2], gives no warning"
-        fails:
-            - "after the load: no warning at"
 ```
 
 ```yaml case
@@ -223,13 +218,6 @@ expect:
         - { level: warning, marks: '<vector head="(3,4)">[1,2]</vector>', code: doenet-i0053 }
         - { level: warning, marks: '<vector name="v2" tail="(1,2,3)" head="(3,4)"/>', code: doenet-w0008 }
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
-expectedFailures:
-    cells:
-        ref: "#3327"
-        reason: "an array is read as coordinates, with no warning (doenet-i0053)"
-        fails:
-            - 'after the load: no warning at "tail=\"[1,2]\""'
-            - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
 ```
 
 ```yaml case
@@ -565,7 +553,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3327, #3371"
-        reason: "a set or an interval is read as the coordinates (5, 6), with no warning, and an array from a math is an arity error"
+        reason: "an array from a math, `$arr`, is read as the coordinates (5, 6), with no info"
         fails:
             - "after the load: p shows"
             - "after the load: no info at"

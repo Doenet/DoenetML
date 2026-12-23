@@ -1489,6 +1489,19 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The nodes of attribute `name` as the element writes it, or None.
+    /// The text `nodes` write, when every one of them is text.
+    pub(crate) fn written_text(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.p.rd.dast;
+        let mut out = String::new();
+        for &n in nodes {
+            if d.kind(n) != NodeKind::Text {
+                return None;
+            }
+            out.push_str(d.str(n));
+        }
+        Some(out)
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -2652,6 +2665,21 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.iter().cloned().collect();
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
+    }
+
+    /// A warning with code `code` at the element, whatever its code's
+    /// prefix: the current core's `doenet-i…` reported as a warning where
+    /// the DoenetML decides it (DIAGNOSTICS-2.2; an array written as a
+    /// point, #3327).
+    pub(crate) fn warn_decided(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::warning(code, Some(self.node()), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        self.p.ar.report(d);
     }
 
     /// An info with code `code` about the element's attribute `attr`, or
