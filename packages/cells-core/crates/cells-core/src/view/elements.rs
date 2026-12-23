@@ -168,7 +168,12 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             // The bare `$ci.selectedValue` before a choice
                             // is the blank (REFERENCES-1.1's exception,
                             // CORE-REQUESTS row 141).
-                            let blank = value.is_empty() && unchosen_value(r, c);
+                            // Nothing is chosen while its `selectedIndex` is none (NaN, or 0).
+                            let input = selected_value_of(r, c);
+                            let blank = input.is_some_and(|ci| {
+                                let k = r.num(ci, "selectedIndex");
+                                value.is_empty() && (k.is_nan() || k == 0.0)
+                            });
                             let value = if blank {
                                 super::read::BLANK.to_string()
                             } else {
@@ -178,9 +183,10 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                                 ("value", value.into()),
                                 ("clickTarget", r.doc.click_target(c).into()),
                             ]);
-                            // Drawn as the JS viewer's `_blank`, announced as a blank.
-                            if blank {
-                                out.insert("blank".to_string(), true.into());
+                            // Drawn as the JS viewer's `_blank`, announced as a blank;
+                            // sent either way, since an update merges its props.
+                            if input.is_some() {
+                                out.insert("blank".to_string(), blank.into());
                             }
                             super::graph::insert_text_style(r, c, &mut out);
                             out
@@ -1231,25 +1237,18 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
     out.extend(entries.into_iter().map(|(k, v)| (k.to_string(), v)));
 }
 
-/// Whether text `c` is a bare reference (no element of its own) to a
-/// choice input's `selectedValue` while nothing is chosen: it shares that
-/// cell, and the input's `selectedIndex` is none (NaN, or 0).
-fn unchosen_value(r: &mut Reader<'_>, c: CompIdx) -> bool {
+/// The choice input whose `selectedValue` text `c` is a bare reference to
+/// (no element of its own): it shares that cell.
+fn selected_value_of(r: &Reader<'_>, c: CompIdx) -> Option<CompIdx> {
     let doc = r.doc;
     if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {
-        return false;
+        return None;
     }
-    let Some(cell) = super::read::prop_cell(doc, c, "value") else {
-        return false;
-    };
+    let cell = super::read::prop_cell(doc, c, "value")?;
     (0..doc.n_components())
         .map(|i| CompIdx::new(i as u32))
-        .any(|ci| {
+        .find(|&ci| {
             doc.component_type(ci).tag() == "choiceInput"
                 && super::read::prop_cell(doc, ci, "selectedValue") == Some(cell)
-                && {
-                    let k = r.num(ci, "selectedIndex");
-                    k.is_nan() || k == 0.0
-                }
         })
 }

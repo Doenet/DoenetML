@@ -2968,13 +2968,13 @@ fn a_copy_of_a_label_keeps_its_markup() {
 /// exception, CORE-REQUESTS row 141).
 #[test]
 fn a_bare_selected_value_before_a_choice_is_the_blank() {
-    let doc = load(
+    let mut doc = load(
         r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
     )
     .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let text_in = |name: &str| {
-        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
             panic!("{name} is drawn");
         };
         let id = children
@@ -2987,12 +2987,18 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
         props(&root.elements[&id]).clone()
     };
     // The blank is flagged, to be drawn as one; an empty value is not.
-    let p = text_in("p");
+    let p = text_in(&doc, "p");
     assert_eq!(p["value"], "＿");
     assert_eq!(p["blank"], true);
-    let q = text_in("q");
+    let q = text_in(&doc, "q");
     assert_eq!(q["value"], "");
     assert!(!q.contains_key("blank"));
+    // Once a choice is made the flag is sent false, since an update merges props.
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "b");
+    assert_eq!(p["blank"], false);
 }
 
 /// `inline` on an answer of choices draws the choice input it makes
