@@ -748,9 +748,12 @@ nearest point of the object's edge. `<constrainToGraph/>` holds the point inside
 bounds, a `buffer` (0.01 by default) of the graph's width or height in from each edge: in a graph
 from -10 to 10, no farther right than 9.8. Several constraints apply in the order written, each to
 where the one before put the point. A constraint's attributes may come from other values, and when they change the point
-moves at once. A grid's coordinate with a blank spacing or offset isn't constrained. A constraint made for two dimensions
-leaves a point of one where it is. Where a drag of a constrained point comes to rest is
-point.drag-constrained; a value an action or an input writes to the point is constrained the same way.
+moves at once. When the object a point is constrained to moves, the constraint applies again to the
+point's own coordinates, where it was written or where a drag last left it (point.drag-constrained),
+not to where it was drawn before the object moved. A grid's coordinate with a blank spacing or
+offset isn't constrained. A constraint made for two dimensions leaves a point of one where it is.
+Where a drag of a constrained point comes to rest is point.drag-constrained; a value an action or an
+input writes to the point is constrained the same way.
 
 A constraint's object is a reference to one, or one written inside the constraint, which is its
 object and isn't drawn. The nearest point is measured in the graph's coordinates, or, with
@@ -988,6 +991,25 @@ steps:
       expect:
           renders:
               P: { coords: [1, 2] }
+    - do: drag
+      name: sq
+      to: [[0, -2], [2, -2], [2, 0], [0, 0]]
+      expect:
+          renders:
+              P: { coords: [1, 0] }
+    - do: drag
+      name: sq
+      part: 3
+      to: [2, 6]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+    - do: drag
+      name: P
+      to: [3, -3]
+      expect:
+          renders:
+              P: { coords: [2, -2] }
 ```
 
 ```yaml case
@@ -998,11 +1020,14 @@ doenetML: |
       <polyline name="pl" vertices="(0,0) (4,0) (4,4)"/>
       <point name="P" xs="1 2"><constrainTo>$pg</constrainTo></point>
       <point name="Q" xs="1 2"><constrainTo>$pl</constrainTo></point>
+      <triangle name="t" vertices="(0,0) (6,0) (0,6)"/>
+      <point name="R" xs="10 10"><constrainTo>$t</constrainTo></point>
     </graph>
 expect:
     renders:
         P: { coords: [1.5, 1.5] }
         Q: { coords: [1, 0] }
+        R: { coords: [3, 3] }
 steps:
     - do: drag
       name: P
@@ -1022,6 +1047,86 @@ steps:
       expect:
           renders:
               P: { coords: [2, 1] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [0, -3]
+      expect:
+          renders:
+              P: { coords: [1.6, 0.2] }
+    - do: drag
+      name: R
+      to: [-3, 8]
+      expect:
+          renders:
+              R: { coords: [0, 6] }
+    - do: drag
+      name: R
+      to: [8, 4]
+      expect:
+          renders:
+              R: { coords: [5, 1] }
+    - do: drag
+      name: R
+      to: [1, 3]
+      expect:
+          renders:
+              R: { coords: [0, 3] }
+    - do: drag
+      name: R
+      to: [-5, 4]
+      expect:
+          renders:
+              R: { coords: [0, 4] }
+    - do: drag
+      name: R
+      to: [-7, -3]
+      expect:
+          renders:
+              R: { coords: [0, 0] }
+    - do: drag
+      name: R
+      to: [8, -8]
+      expect:
+          renders:
+              R: { coords: [6, 0] }
+    - do: drag
+      name: R
+      to: [1.5, 3.5]
+      expect:
+          renders:
+              R: { coords: [2, 4] }
+    - do: drag
+      name: Q
+      to: [3, 2.5]
+      expect:
+          renders:
+              Q: { coords: [4, 2.5] }
+    - do: drag
+      name: Q
+      to: [-1, 0.5]
+      expect:
+          renders:
+              Q: { coords: [0, 0] }
+    - do: drag
+      name: Q
+      to: [5, 6]
+      expect:
+          renders:
+              Q: { coords: [4, 4] }
+    - do: drag
+      name: pl
+      to: [[-1, 0], [3, 0], [3, 4]]
+      expect:
+          renders:
+              Q: { coords: [3, 4] }
+    - do: drag
+      name: pl
+      part: 3
+      to: [3, 2]
+      expect:
+          renders:
+              Q: { coords: [3, 2] }
 ```
 
 ```yaml case
@@ -2070,6 +2175,58 @@ expectedFailures:
             - "after step 1 (drag): Error"
 ```
 
+```yaml case
+name: when the object moves, a constrained point is placed again from where it was written or a drag left it
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (4,0) (4,4) (0,4)"/>
+      <point name="B">(5.2,2)<constrainTo>$pg</constrainTo></point>
+      <circle name="c" center="(0,0)" radius="2"/>
+      <point name="D">(3,0)<constrainTo>$c</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        B: { coords: [4, 2] }
+        D: { coords: [2, 0] }
+steps:
+    - do: drag
+      name: pg
+      to: [[3, 0], [7, 0], [7, 4], [3, 4]]
+      expect:
+          renders:
+              B: { coords: [7, 2] }
+    - do: drag
+      name: c
+      to: [3, 1]
+      expect:
+          renders:
+              D: { coords: [3, -1] }
+    - do: drag
+      name: B
+      to: [2.5, 1]
+      expect:
+          renders:
+              B: { coords: [3, 1] }
+    - do: drag
+      name: D
+      to: [4, 4]
+      expect:
+          renders:
+              D: { coords: [3.632455532033676, 2.8973665961010275] }
+    - do: drag
+      name: pg
+      to: [[0.6, 0], [4.6, 0], [4.6, 4], [0.6, 4]]
+      expect:
+          renders:
+              B: { coords: [3, 0] }
+    - do: drag
+      name: c
+      to: [5, 4]
+      expect:
+          renders:
+              D: { coords: [3.4430487335085456, 2.744650346010859] }
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the
@@ -2078,7 +2235,9 @@ of a grid point; for an object, within its `threshold` (0.5 by default) of it. E
 stays where it is put, and `$P.constraintUsed` is `false`. With several objects in one `<attractTo>`, the point is
 attracted to the nearest. An attraction applies wherever the point is put, by a drag of it or
 through another point written from it, and again when the object moves, and its attributes may come from other values, as a
-constraint's may. With `includeGridlines`, each coordinate
+constraint's may. When the object moves, the attraction applies again to the point's own
+coordinates, where it was written or where a drag last left it, the attracted spot, not to where it was drawn before
+the object moved, as a constraint does (point.constraints). With `includeGridlines`, each coordinate
 near its own grid line snaps to it. With `relativeToGraphScales` on an `<attractTo>`, how near is
 measured in the graph's scales: the `threshold` is a fraction of the graph's width and height (0.02 by default). `<attractToConstraint>`
 moves the point where the constraint in it would, and `<attractToAngles>` where
@@ -2179,6 +2338,12 @@ steps:
       expect:
           renders:
               P: { coords: [3, 0.3] }
+    - do: drag
+      name: P
+      to: [-0.2, 0.5]
+      expect:
+          renders:
+              P: { coords: [0, 0.3] }
 ```
 
 ```yaml case
@@ -2250,6 +2415,74 @@ steps:
       expect:
           renders:
               P: { coords: [5, 1] }
+    - do: drag
+      name: P
+      to: [5.2, 4.3]
+      expect:
+          renders:
+              P: { coords: [5, 4] }
+    - do: drag
+      name: P
+      to: [6, 5.2]
+      expect:
+          renders:
+              P: { coords: [6, 5.2] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [6, 5]
+      expect:
+          renders:
+              P: { coords: [6, 5] }
+    - do: drag
+      name: Q
+      to: [2, 0.3]
+      expect:
+          renders:
+              Q: { coords: [2, 0] }
+    - do: drag
+      name: Q
+      to: [-0.2, 0.3]
+      expect:
+          renders:
+              Q: { coords: [0, 0] }
+    - do: drag
+      name: Q
+      to: [-1, 0.2]
+      expect:
+          renders:
+              Q: { coords: [-1, 0.2] }
+    - do: drag
+      name: Q
+      to: [4.2, 4.3]
+      expect:
+          renders:
+              Q: { coords: [4, 4] }
+    - do: drag
+      name: Q
+      to: [4.3, 5.5]
+      expect:
+          renders:
+              Q: { coords: [4.3, 5.5] }
+    - do: drag
+      name: Q
+      to: [5.3, 2]
+      expect:
+          renders:
+              Q: { coords: [5.3, 2] }
+    - do: drag
+      name: pl
+      to: [[1, 0], [5, 0], [5, 4]]
+      expect:
+          renders:
+              Q: { coords: [5, 2] }
+    - do: drag
+      name: pl
+      part: 3
+      to: [5, 1.8]
+      expect:
+          renders:
+              Q: { coords: [5, 1.8] }
 ```
 
 ```yaml case
@@ -2605,6 +2838,58 @@ expectedFailures:
             - "after step 2 (drag): renders A: coords"
             - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
             - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
+```
+
+```yaml case
+name: when the object moves, an attracted point is placed again from where it was written or a drag left it
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (4,0) (4,4) (0,4)"/>
+      <point name="B">(5.2,2)<attractTo threshold="1.5">$pg</attractTo></point>
+      <circle name="c" center="(0,0)" radius="2"/>
+      <point name="D">(3,0)<attractTo threshold="1.5">$c</attractTo></point>
+    </graph>
+expect:
+    renders:
+        B: { coords: [4, 2] }
+        D: { coords: [2, 0] }
+steps:
+    - do: drag
+      name: pg
+      to: [[3, 0], [7, 0], [7, 4], [3, 4]]
+      expect:
+          renders:
+              B: { coords: [5.2, 2] }
+    - do: drag
+      name: c
+      to: [3, 1]
+      expect:
+          renders:
+              D: { coords: [3, -1] }
+    - do: drag
+      name: B
+      to: [2.5, 1]
+      expect:
+          renders:
+              B: { coords: [3, 1] }
+    - do: drag
+      name: D
+      to: [4, 4]
+      expect:
+          renders:
+              D: { coords: [3.632455532033676, 2.8973665961010275] }
+    - do: drag
+      name: pg
+      to: [[0.6, 0], [4.6, 0], [4.6, 4], [0.6, 4]]
+      expect:
+          renders:
+              B: { coords: [3, 0] }
+    - do: drag
+      name: c
+      to: [5, 4]
+      expect:
+          renders:
+              D: { coords: [3.4430487335085456, 2.744650346010859] }
 ```
 
 ## References
