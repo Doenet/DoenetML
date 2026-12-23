@@ -3,6 +3,20 @@
 
 use super::define::*;
 
+/// `focusChanged`: the reader's focus entering (`1`) or leaving (`0`) an
+/// input, written to its `focused` as the current core writes it, and
+/// never saved. Nothing waits on it: it is no act (ACTIONS-2.1).
+pub(crate) fn focus_changed(
+    view: &crate::document::ActionView<'_>,
+    args: &[f64],
+) -> Vec<crate::tick::Request> {
+    let Some(pi) = view.type_of(view.comp()).prop_index("focused") else {
+        return Vec::new();
+    };
+    let focused = args.first().is_some_and(|&v| v != 0.0 && !v.is_nan());
+    vec![view.request(pi, if focused { 1.0 } else { 0.0 })]
+}
+
 pub(crate) mod call_action;
 pub mod choice_input;
 pub(crate) mod fraction_input;
@@ -136,9 +150,9 @@ pub mod boolean_input {
             label: display { text },
             // Attributes read back as the current core shows them (ADR 0124).
             labelIsName: echo("false"),
-            // Whether it has focus: the core follows no focus, as an answer's
-            // `focused` says, so never; no attribute gives it.
-            focused: echo("false"),
+            // Whether the reader's focus is in it: written by its
+            // `focusChanged`, never saved (`Document::save_state`).
+            focused: by_planner { interactive, boolean },
             asToggleButton: echo("false"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             // Where it sits in a graph, as a text's (#4153).
@@ -156,7 +170,8 @@ pub mod boolean_input {
             prefill: Value,
             bindValueTo: Ref,
         }
-        params { VALUE_CHANGED }
+        actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+        params { VALUE_CHANGED, FOCUSED }
         children: Value,
         planner: Plan(plan),
     }
@@ -211,6 +226,7 @@ pub mod boolean_input {
         wiring.set_planned(Planned {
             value,
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            focused: Wire::param(param::FOCUSED, 0.0),
         });
         Ok(wiring)
     }

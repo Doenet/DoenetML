@@ -994,9 +994,13 @@ impl<'s, 'a> Types<'s, 'a> {
         let mut cells = self.port_cells(t, e, p, check)?;
         // A math's text or LaTeX after its prop (#4417): one text, no port
         // of the table.
-        if self.seal.ar.refs[p.index()].then.is_some() {
+        if let Some(then) = self.seal.ar.refs[p.index()].then {
             if !cells.types.is_empty() {
-                cells.types = vec![PortType::Text];
+                cells.types = vec![if then.number {
+                    PortType::Math
+                } else {
+                    PortType::Text
+                }];
             }
             cells.at.clear();
             cells.shape = None;

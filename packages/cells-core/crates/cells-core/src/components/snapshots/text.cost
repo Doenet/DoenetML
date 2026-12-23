@@ -1,17 +1,17 @@
-a conditional in a text is the case it shows: cells 55 · essential 8 · constant 28 · instrs 19 · components 15
+a conditional in a text is the case it shows: cells 57 · essential 10 · constant 28 · instrs 19 · components 15
 a list written without commas is its items with nothing between them: cells 29 · essential 0 · constant 29 · instrs 0 · components 16
 a copy of a number as a text is the number's text (COPIES-1.8): cells 8 · essential 1 · constant 6 · instrs 1 · components 3
 a number reference is shown as its source's display settings round it (VALUES-2.1): cells 15 · essential 0 · constant 15 · instrs 0 · components 7
 literal text is its value, no text the empty one: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
-an input bound to it writes it: cells 19 · essential 5 · constant 11 · instrs 3 · components 4
+an input bound to it writes it: cells 20 · essential 6 · constant 11 · instrs 3 · components 4
 a reference to a list is its entries joined: cells 30 · essential 0 · constant 30 · instrs 0 · components 21
-a reference to a number or a boolean is its text, following it: cells 13 · essential 3 · constant 8 · instrs 2 · components 7
+a reference to a number or a boolean is its text, following it: cells 14 · essential 4 · constant 8 · instrs 2 · components 7
 a text inside math is the number it writes: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
-a reference to a math is its expression, following it: cells 26 · essential 6 · constant 15 · instrs 5 · components 6
-a text of text and references joins them: cells 64 · essential 13 · constant 40 · instrs 11 · components 23
-a text of a list follows its entries, and of a number its value: cells 27 · essential 6 · constant 16 · instrs 5 · components 10
+a reference to a math is its expression, following it: cells 27 · essential 7 · constant 15 · instrs 5 · components 6
+a text of text and references joins them: cells 67 · essential 16 · constant 40 · instrs 11 · components 23
+a text of a list follows its entries, and of a number its value: cells 28 · essential 7 · constant 16 · instrs 5 · components 10
 an element inside is built and joined as it shows in text: cells 38 · essential 0 · constant 38 · instrs 0 · components 15
 an element inside follows its value: cells 12 · essential 1 · constant 8 · instrs 3 · components 6
 refused: an element inside that shows in no text: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-valueOnBlank: cells 27 · essential 5 · constant 18 · instrs 4 · components 6
+valueOnBlank: cells 28 · essential 6 · constant 18 · instrs 4 · components 6
 a label in a text is its content: cells 12 · essential 0 · constant 12 · instrs 0 · components 4

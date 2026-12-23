@@ -903,7 +903,10 @@ pub(crate) fn operand_ports(
                 (Mode::Math, ValueKind::Number) => {
                     let p = operands(ctx, wiring, vec![e], super::PieceKind::Number, false)?[0];
                     wiring.hidden(Source::computed(
-                        OpSpec::Sym(SymKind::NumberAsMath { writes: true }),
+                        OpSpec::Sym(SymKind::NumberAsMath {
+                            writes: true,
+                            symbolic: false,
+                        }),
                         vec![p],
                     ))
                 }

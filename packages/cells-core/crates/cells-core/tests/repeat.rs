@@ -550,3 +550,51 @@ fn a_repeat_over_a_list_of_objects_iterates_over_them() {
     );
     assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()), "2");
 }
+
+/// What paragraph `name` shows.
+fn shown(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+/// A repeat over computed collections (#3822, #3825): a list of points,
+/// one point an iteration; a list operator whose count follows an input;
+/// a collect of a content type, each item the component it gathers.
+#[test]
+fn a_repeat_goes_over_points_an_operators_results_and_a_collect_of_content() {
+    let doc = load(
+        r#"<setup><list name="pl" type="point">(1,2) (5,6)</list></setup>
+           <p name="p"><repeat for="$pl" valueName="q" indexName="i">$i:$q $q.coords[2]</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "1:(1, 2) 2, 2:(5, 6) 6");
+
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="3"><label>n</label></mathInput><setup><sequence name="sq" length="$n"/></setup>
+           <cumulativeSum name="cum">$sq</cumulativeSum>
+           <p name="p"><repeat for="$cum" valueName="c" indexName="i"><text>$i:$c</text></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "1:1, 2:3, 3:6");
+    for (typed, shows) in [("4", "1:1, 2:3, 3:6, 4:10"), ("0", ""), ("2", "1:1, 2:3")] {
+        let h = doc.parse_math(typed).unwrap();
+        let n = doc.resolve_path("n").unwrap();
+        doc.act(n, "updateImmediateValue", &[h]);
+        doc.act(n, "updateValue", &[]);
+        assert_eq!(shown(&doc, "p"), shows, "n = {typed}");
+    }
+
+    let doc = load(
+        r#"<graph name="gr" decorative><image source="a.png" aspectRatio="3" decorative/><image source="b.png" aspectRatio="2" decorative/></graph>
+           <collect name="c" componentType="image" from="$gr"/>
+           <p name="p"><repeat for="$c" valueName="e">$e.aspectRatio</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "3, 2");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

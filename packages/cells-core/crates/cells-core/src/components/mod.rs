@@ -944,6 +944,16 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // An entry of a named sequence the type declares a list of
+            // booleans (a cobweb's `correctVertices`, a response's
+            // boolean entries).
+            PropSel::At(PropAt::Sequence(_))
+                if self.sel_type(sel).is_some_and(
+                    |t| matches!(t, PropType::ListOf(e) if PropType::Is(e).is_boolean()),
+                ) =>
+            {
+                Some(Role::BooleanValue)
+            }
             // A flag read up the tree (ADR 0133).
             PropSel::Derived { op, .. } if derived::up_flag(op) => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).
@@ -2601,7 +2611,12 @@ mod tests {
         // are, a `<sum splitSymbols="false">`'s.
         // `operator_attr_text`: how an operator over math reads its text,
         // as written or as an operator it is written in says.
-        const PLAN_CTX_METHODS: usize = 160;
+        // `path_hides`: the `hide` of each element on a sort or shuffle
+        // operand's path, which hides its entry (#2982).
+        // `extend_prop`: a prop of the element whose prop the element
+        // extends, a vector's angle brackets through its displacement
+        // (#3428).
+        const PLAN_CTX_METHODS: usize = 162;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

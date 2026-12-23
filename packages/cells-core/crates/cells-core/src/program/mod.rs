@@ -866,9 +866,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
-        SymKind::NumberAsMath { .. } => {
+        SymKind::NumberAsMath { symbolic, .. } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
+            } else if let Some(h) = scalar::symbolic_handle(v(0)).filter(|_| symbolic) {
+                // A symbolic number is its math (ADR 0139).
+                f64::from(h)
             } else {
                 engine.num(v(0)).to_value()
             };
@@ -1255,6 +1258,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Pack { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
+        }
+        SymKind::Domains { .. } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = engine.domains(&vals).to_value();
         }
         SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }

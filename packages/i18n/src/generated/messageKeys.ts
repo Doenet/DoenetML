@@ -850,6 +850,7 @@ export type MessageKey =
     | "award-content-type-mix"
     | "award-list-compared-with-one-value"
     | "award-content-several-inputs"
+    | "for-answer-not-an-answer"
     | "award-content-for-answer-input"
     | "answer-label-not-on-input"
     | "choice-reference-in-choice-input"
@@ -1808,6 +1809,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "award-content-type-mix",
     "award-list-compared-with-one-value",
     "award-content-several-inputs",
+    "for-answer-not-an-answer",
     "award-content-for-answer-input",
     "answer-label-not-on-input",
     "choice-reference-in-choice-input",

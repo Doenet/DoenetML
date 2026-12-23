@@ -1873,6 +1873,17 @@ impl Reader<'_> {
             // A value bound to an expression (`bindValueTo="$a+$b"`) would
             // be a math the input writes through; each input's planner
             // binds a reference.
+            // A math input's binding written as an expression is the math
+            // its planner reads from the attribute, which typing writes
+            // through (INTERACTION-1.3, CORE-REQUESTS row 168).
+            AttrKind::Ref
+                if decl.name == "bindValueTo"
+                    && d.str(node) == "mathInput"
+                    && self.attr_text(a).is_none()
+                    && self.single_macro(a).is_none() =>
+            {
+                AttrValue::Absent
+            }
             AttrKind::Ref if self.attr_text(a).is_none() && self.single_macro(a).is_none() => {
                 return Err(Error::Unsupported(format!(
                     "'{}' written as an expression: write the expression in a named <math> and reference it",

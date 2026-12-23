@@ -116,11 +116,19 @@ fn text_that_is_no_number_stays_an_error() {
     let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert!(codes.contains(&"doenet-e0072"), "{codes:?}");
     assert!(!codes.contains(&"cells-bad-attribute-value"), "{codes:?}");
-    let (code, message) = load_error(
+    // A math input's binding written as an expression is that math
+    // (CORE-REQUESTS row 168): no error.
+    let doc = load(
         r#"<number name="a">1</number><mathInput bindValueTo="$a+1"><label>m</label></mathInput>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
     );
-    assert_eq!(code, "cells-unsupported", "{message}");
-    assert!(message.contains("bindValueTo"), "{message}");
 }
 
 /// A list attribute's items may be expressions (`xs="2$n+1 1"`); spaces

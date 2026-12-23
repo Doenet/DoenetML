@@ -98,9 +98,9 @@ component! {
         numFeedbacks: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
-        // Whether it has focus: the core follows no focus, as an answer's
-        // `focused` says, so never; no attribute gives it.
-        focused: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
         matchPartial: echo("false"),
         shuffleOrder: echo("false"),
         preserveLastChoice: echo("false"),
@@ -109,6 +109,8 @@ component! {
         immediateValueChanged: valueChanged,
         numValues: numSelectedIndices,
         values: selectedValues,
+        // What the current core records when its answer is submitted.
+        valueToRecordOnSubmit: selectedIndices,
     }
     // Whether a renderer shows it as a dropdown.
     presentation { inline, placeHolder }
@@ -124,8 +126,8 @@ component! {
         // chosen, and choosing writes that text (choiceInput.bind).
         bindValueTo: Ref,
     }
-    actions { updateSelectedIndices: select }
-    params { VALUE_CHANGED }
+    actions { updateSelectedIndices: select, focusChanged: crate::components::inputs::focus_changed [Edit] }
+    params { VALUE_CHANGED, FOCUSED }
     // Its choices are built as components, and counted here.
     children: Rendered {
         choices: [Choice],
@@ -987,6 +989,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         feedbacks,
         numFeedbacks: num_feedbacks,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         boundChosen: bound_chosen,
         preliminaryIndex: match bound {
             _ if multiple => Wire::constant(0.0),
