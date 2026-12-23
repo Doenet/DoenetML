@@ -8,7 +8,11 @@ import {
     globalActions,
 } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import { listenForFlushState, type HostSettings } from "../host";
+import {
+    listenForFlushState,
+    listenForPageHide,
+    type HostSettings,
+} from "../host";
 import { localizeDiagnostics } from "../state/instance";
 import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
 
@@ -48,6 +52,10 @@ export function PageViewer({
     // A host's request to report the state now, before it takes the
     // document away (`SPLICE.flushState`).
     React.useEffect(() => listenForFlushState(store.instance), [store]);
+
+    // And what the worker's throttle holds back, when the page hides or is
+    // hidden, before it can go away with no time to ask the worker (#1726).
+    React.useEffect(() => listenForPageHide(store.instance), [store]);
 
     // The document's diagnostics, for tests in the page, as `DoenetViewer`
     // gives them (`returnDiagnostics1`): in the chrome's language, as the
