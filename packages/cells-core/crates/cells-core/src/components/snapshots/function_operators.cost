@@ -7,4 +7,5 @@ wrap: into [0, 1) by default: cells 17 · essential 0 · constant 17 · instrs 0
 wrap: into given bounds, in either order: cells 24 · essential 0 · constant 24 · instrs 0 · components 8
 wrap: equal bounds hold every value there: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
 it says how its function evaluates: cells 20 · essential 0 · constant 20 · instrs 0 · components 7
-formula, label and applyStyleToLabel read as a function's: cells 431 · essential 6 · constant 25 · instrs 2 · components 6
+formula, label and applyStyleToLabel read as a function's: cells 432 · essential 6 · constant 26 · instrs 2 · components 6
+its extrema leave out the stretches held at a bound: cells 54 · essential 0 · constant 54 · instrs 0 · components 12

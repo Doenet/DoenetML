@@ -108,8 +108,8 @@ async function open(source: string, savedState?: unknown) {
 }
 
 /** Sends the virtual keyboard's `keyCommands` to the focused field. */
-function keys(keyCommands: { type: string; command: string }[]) {
-    container.querySelector("textarea")!.focus();
+function keys(keyCommands: { type: string; command: string }[], field = 0) {
+    container.querySelectorAll("textarea")[field]!.focus();
     window.dispatchEvent(
         new MessageEvent("message", {
             data: { subject: "keyboard", keyCommands },
@@ -205,4 +205,36 @@ test("a reload shows the entry as typed, and a blur then sends nothing (row 92)"
     await settle();
     expect(sent).toEqual([]);
     expect(field()).toBe("02x23");
+});
+
+test("a field follows what is typed into another sharing its state, and a bound one the value (row 92)", async () => {
+    await open(
+        `<p><mathInput name="mi"/><mathInput extend="$mi" name="mi2"/><mathInput name="b" bindValueTo="$mi"/></p>`,
+    );
+    const shown = (id: string) =>
+        container
+            .querySelector(`#${id} .mq-root-block`)!
+            .textContent!.replace(/[\s\u200b]+/g, "");
+    // Typed and entered in the second box.
+    await act(async () =>
+        keys(
+            [
+                { type: "write", command: "\\frac{02x^{2}}{3}" },
+                { type: "keystroke", command: "Enter" },
+            ],
+            1,
+        ),
+    );
+    await settle();
+    // The first shows it as typed, as DoenetViewer's does; the one bound
+    // to its value shows the value.
+    expect(shown("mi")).toBe("02x23");
+    expect(shown("b")).toBe("2x23");
+    // And the first agrees with the core on it: a blur sends nothing.
+    sent.length = 0;
+    const first = container.querySelectorAll("textarea")[0]!;
+    await act(async () => first.focus());
+    await act(async () => first.blur());
+    await settle();
+    expect(sent).toEqual([]);
 });

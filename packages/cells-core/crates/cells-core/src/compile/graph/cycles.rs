@@ -511,13 +511,20 @@ fn loop_references(
     let mut holders: Vec<(bool, NodeId)> = Vec::new();
     let mut boxes = Vec::new();
     for &(t, e) in &elems {
-        let node = tpls[t.index()].row(e).node;
-        if node == NodeId::NONE {
-            continue;
-        }
-        if Some(node) != named {
-            boxes.push(node);
-        }
+        let row = tpls[t.index()].row(e);
+        // A copy with no node of its own (what `$g` makes of a group's
+        // conditional) is marked where its original is written: the
+        // references there are the ones on the loop (#3015, #4346).
+        let node = match row.node {
+            NodeId::NONE if row.source != NodeId::NONE => row.source,
+            NodeId::NONE => continue,
+            node => {
+                if Some(node) != named {
+                    boxes.push(node);
+                }
+                node
+            }
+        };
         // A declared module attribute's value is also written on its
         // module, as the attribute of its name.
         let given = declared_nodes

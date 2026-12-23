@@ -50,4 +50,4 @@ valueOnBlank: cells 37 · essential 7 · constant 15 · instrs 15 · components 
 its shape reads back as a list and a matrix: cells 35 · essential 0 · constant 35 · instrs 0 · components 14
 an m in a math or a list of maths is its math: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
 a math's vector, x, assumptions, functionSymbols and draggable: cells 47 · essential 0 · constant 47 · instrs 0 · components 12
-an anchored value's anchor: cells 36 · essential 10 · constant 19 · instrs 7 · components 6
+an anchored value's anchor: cells 37 · essential 10 · constant 20 · instrs 7 · components 6

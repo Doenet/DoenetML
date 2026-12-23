@@ -992,13 +992,29 @@ impl<'a> Planning<'a> {
             for &n in d.children(node) {
                 match d.kind(n) {
                     NodeKind::Text if d.str(n).trim().is_empty() => {}
-                    NodeKind::Macro if sole.is_none() => sole = Some(n),
+                    NodeKind::Macro | NodeKind::Element if sole.is_none() => sole = Some(n),
                     _ => return Some(false),
                 }
             }
             let Some(m) = sole else {
                 return Some(false);
             };
+            // A math written as the whole content (`<math><math
+            // unordered>…</math></math>`, #3478): its own.
+            if d.kind(m) == NodeKind::Element {
+                match self
+                    .rd
+                    .elem_children(t, e)
+                    .into_iter()
+                    .find(|&k| self.rd.own_row(t, k).node == m)
+                {
+                    Some(k) => {
+                        e = k;
+                        continue;
+                    }
+                    None => return Some(false),
+                }
+            }
             if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
                 return Some(false);
             }

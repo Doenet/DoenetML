@@ -62,9 +62,18 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Its value as text, its numbers shown as its display settings
+        // say, as a math input's (`text`).
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation]
+        ) { text, derived },
     }
     alternate_names {
         immediateValueChanged: valueChanged,
+        // A box's entry is its value at once: no edit in progress.
+        immediateValue: value,
     }
     attributes {
         prefillNumerator: Content,
@@ -74,6 +83,11 @@ component! {
         // A `U` standing apart in what is typed into a box read as a
         // union, as a math input reads it (`Document::parse_math_latex_for`).
         unionFromU: Bool(false),
+        // How its boxes and its prefills read math (`boxes_reading`).
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
     }
     actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
     params { VALUE_CHANGED, FOCUSED }
@@ -122,9 +136,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "a <fractionInput> whose content is other than one reference".into(),
         ));
     }
+    let opts = super::boxes_reading(
+        attrs.format.as_deref(),
+        attrs.splitSymbols,
+        attrs.functionSymbols.as_deref(),
+        attrs.parseScientificNotation,
+    );
     let (num_prefill, den_prefill) = (
-        prefill_tree(attrs.prefillNumerator.as_ref())?,
-        prefill_tree(attrs.prefillDenominator.as_ref())?,
+        prefill_tree(attrs.prefillNumerator.as_ref(), &opts)?,
+        prefill_tree(attrs.prefillDenominator.as_ref(), &opts)?,
     );
     // A prefill a document reads, as written; none read, none planned.
     let read_prefill = |name: &str, a, tree: &Option<_>| {
@@ -188,7 +208,10 @@ fn bound_box(id: ExprId, den: bool) -> ElemWiring {
 
 /// A box's prefill, literal math text, parsed: None where none is written
 /// or it is blank.
-fn prefill_tree(prefill: Option<&ValueChildren>) -> Result<Option<crate::sym::Tree<RefId>>> {
+fn prefill_tree(
+    prefill: Option<&ValueChildren>,
+    opts: &crate::sym::ParseOpts,
+) -> Result<Option<crate::sym::Tree<RefId>>> {
     let text = match prefill {
         None => "",
         Some(v) => match &v.value {
@@ -204,14 +227,11 @@ fn prefill_tree(prefill: Option<&ValueChildren>) -> Result<Option<crate::sym::Tr
     Ok(if text.is_empty() {
         None
     } else {
-        // Build-time only, so a throwaway engine parses it.
         Some(
-            crate::sym::Engine::new()
-                .parse_tree(text)
-                .map_err(|reason| Error::BadMath {
-                    text: text.into(),
-                    reason,
-                })?,
+            super::literal_math(text, opts).map_err(|reason| Error::BadMath {
+                text: text.into(),
+                reason,
+            })?,
         )
     })
 }

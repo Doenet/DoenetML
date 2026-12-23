@@ -84,3 +84,41 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<mean><sequence length=\"$n\"/></mean>"'
 ```
+
+```yaml case
+principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4, VALUES-2.11]
+name: items written as text, references side by side, a list or a mean among them, and an extend
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
+    <p><mean name="t">3 17 1</mean>|<mean name="n">$a$b$c</mean>|<mean>$a $b $c</mean>|<mean><list type="number">3 17 5-4</list></mean>|<mean name="w"><math>3</math><mean><number>17</number><number>5-4</number></mean></mean>|<mean name="v">x x+y x+y+z</mean>|<mean name="ev" extend="$v"/>|<mean name="en" extend="$n"/></p>
+expect:
+    shows: "7|7|7|7|6|\\frac{x + x + y + x + y + z}{3}|\\frac{x + x + y + x + y + z}{3}|7"
+    references:
+        - { ref: $t.isNumber, value: true }
+        - { ref: $n.isNumber, value: true }
+        - { ref: $w.isNumber, value: true }
+        - { ref: $en.isNumber, value: true }
+        - { ref: $ev.isNumber, value: false }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a mean has no isNumber"
+        fails:
+            - "after the load: $t.isNumber is"
+            - "after the load: $n.isNumber is"
+            - "after the load: $w.isNumber is"
+            - "after the load: $en.isNumber is"
+            - "after the load: $ev.isNumber is"
+```
+
+```yaml case
+principle: REFERENCES-2.4
+name: the mean of the first primes and of 1 to 100, in an extend and a copied paragraph
+doenetML: |
+    <p name="p"><mean name="m">2 3 5 7</mean> <mean name="h"><sequence to="100"/></mean></p><p name="q"><mean extend="$m"/> <mean extend="$h"/></p><p name="r" extend="$p"/>
+expect:
+    showsOf:
+        - { name: p, shows: "4.25 50.5" }
+        - { name: q, shows: "4.25 50.5" }
+        - { name: r, shows: "4.25 50.5" }
+```
