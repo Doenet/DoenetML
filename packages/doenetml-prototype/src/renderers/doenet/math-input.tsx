@@ -189,7 +189,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // reload shows the field as the student typed it (CORE-REQUESTS row
     // 92, mathInput.box); else the value's LaTeX.
     const [mountedLatex] = React.useState(
-        () => node.data.props.rawRendererValue || fromCore,
+        () => node.data.props.rawRendererValue ?? fromCore,
     );
     const [fieldLatex, setFieldLatex] = React.useState(mountedLatex);
     // The LaTeX the field and the core last agreed on, so a commit that
