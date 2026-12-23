@@ -148,4 +148,17 @@ spec! {
                   <text name="t">$a.latex|$b.latex|$c.latex|$d.latex</text>"#;
         expect { "t.value" = r"h\left(x\right)|\begin{bmatrix} 2 f\left(x\right) \\ g\left(x\right) \end{bmatrix}|\begin{bmatrix} x\left(t\right) \\ v\left(t\right) \\ a t \end{bmatrix}|\begin{bmatrix} x t \\ v t \\ a t \end{bmatrix}" }
     }
+
+    // References named function symbols in a column or a row, and a
+    // list's functionSymbols in an entry mixing text and references
+    // (CORE-REQUESTS row 158).
+    case "references as function symbols in a line" {
+        doenet r#"<math name="f">h</math><math name="g">k</math><math name="a">y</math>
+                  <matrix name="A"><column referencesAreFunctionSymbols="$f">$f(x) $g(x)</column><column functionSymbols="q">q($a) $f(x)</column></matrix>
+                  <matrix name="B"><row referencesAreFunctionSymbols="$f $g">$f(x) $g(x)</row></matrix>
+                  <math name="c">$A.columns[1]</math><math name="d">$A.columns[2]</math><math name="b">$B.rows[1]</math>
+                  <text name="t">$c.latex|$d.latex|$b.latex</text>"#;
+        expect { "t.value" = r"\begin{bmatrix} h\left(x\right) \\ k x \end{bmatrix}|\begin{bmatrix} q\left(y\right) \\ h x \end{bmatrix}|\begin{bmatrix} h\left(x\right) & k\left(x\right) \end{bmatrix}" }
+        diagnostics []
+    }
 }

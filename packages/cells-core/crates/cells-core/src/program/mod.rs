@@ -36,7 +36,9 @@ pub use vector::{
     Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,
     sequence_count, sequence_index,
 };
-pub use vector::{MAX_SEQUENCE, sequence_parameters, sequence_values};
+pub use vector::{
+    MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
+};
 
 /// What a cell's `f64` means: a number, a string id into the document's string
 /// table, or an expression handle in the symbolic engine.
