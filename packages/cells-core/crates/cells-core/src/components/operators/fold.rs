@@ -147,7 +147,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     };
     one_value = one_value.or(capped);
     // A count or a median of one math value, read from the value itself.
-    if let Some(p) = over_math::one_value(ctx, &pieces, true)
+    // A median reads it whatever kind it is (a repeat's or a sequence's
+    // values, #4176): a number is its own median.
+    let known = !matches!(fold, Fold::Reduce(Reduction::Median, _));
+    if let Some(p) = over_math::one_value(ctx, &pieces, known)
         && kind != Kind::Numeric
     {
         let value = match fold {
