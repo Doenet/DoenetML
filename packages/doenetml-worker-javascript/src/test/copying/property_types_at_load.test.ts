@@ -426,9 +426,7 @@ describe("Every property's type is decided at load (TYPES-1.1) @group4", () => {
             // A `type` naming no type is an error at the attribute
             // (`doenet-e0099`, TYPES-2.5), and the select is made as if it
             // weren't written.
-            expect(d.errors.map((e) => e.split(":")[0])).eqls([
-                "doenet-e0099",
-            ]);
+            expect(d.errors.map((e) => e.split(":")[0])).eqls(["doenet-e0099"]);
             expect(d.warnings).eqls([]);
             // both options are picked, as maths
             expect(["x + x, y", "y, x + x"]).toContain(
