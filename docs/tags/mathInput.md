@@ -312,11 +312,9 @@ steps:
     - { do: editMath, name: mi, value: "x-yz", expect: { showsOf: [{ name: mi2, shows: "[x-yz]" }, { name: p, shows: "＿|x - y z|x - y z" }] } }
 expectedFailures:
     cells:
-        ref: "#3627, #3630"
-        reason: "the core API sends an edit with no LaTeX typed (the bridge's side), so the box shows the edit as read: a blank for one that can't be read; nor does it hold an entry that can't be read (#3630)"
+        ref: "#3630"
+        reason: "the box doesn't keep an entry that can't be read: entered, it shows the blank, not what was typed"
         fails:
-            - "after step 1 (editMath): mi shows"
-            - "after step 1 (editMath): mi2 shows"
             - "after step 2 (typeMath): mi shows"
             - "after step 2 (typeMath): mi2 shows"
 ```
@@ -1445,14 +1443,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "a@|＿|＿|0.0000000007000000000" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "the API's request of a math input's value as { latex } sends the core the expression parsed, not the LaTeX typed, so its rawRendererValue never holds it (the bridge's updateRawValue does send it)"
-        fails:
-            - "after step 1 (editMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1494,12 +1484,6 @@ expect: { showsOf: [{ name: p, shows: "2 x|2 x|2 x" }] }
 steps:
     - { do: editMath, name: a, value: "345.15389319x", expect: { showsOf: [{ name: a, shows: "[345.15389319x]" }, { name: p, shows: "2 x|345.15 x|345.15389319 x" }] } }
     - { do: typeMath, name: a, value: "345.15389319x", expect: { showsOf: [{ name: a, shows: "[345.15x]" }, { name: p, shows: "345.15 x|345.15 x|345.15389319 x" }] } }
-expectedFailures:
-    cells:
-        ref: "#3627, #3603, #3630"
-        reason: "the core API sends an edit with no LaTeX typed (the bridge's side), so the box shows the edit as read, rounded"
-        fails:
-            - "after step 1 (editMath): a shows"
 ```
 
 ```yaml case

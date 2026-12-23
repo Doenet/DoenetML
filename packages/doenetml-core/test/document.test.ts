@@ -528,6 +528,35 @@ describe("property requests", () => {
     });
 
     // #3597: what a math input's editor holds, read as the input reads it.
+    // The LaTeX typed goes with the edit (#3627): the box holds it as
+    // typed, even where it can't be read, which is the blank, and
+    // unrounded. (`rawRendererValue` is planned where it is read.)
+    it("sends the LaTeX typed into a math input with its edit, which the box holds as typed", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<mathInput name="mi" displayDigits="5"/><p>$mi.rawRendererValue</p>`,
+        });
+        const mi = idOf(doc, "mi");
+        const read = () =>
+            doc.readProperties(mi, ["rawRendererValue", "immediateValue"]);
+        doc.request([
+            { component: mi, prop: "immediateValue", value: { latex: "x-y@" } },
+        ]);
+        expect(read()).toEqual({
+            rawRendererValue: "x-y@",
+            immediateValue: "＿",
+        });
+        doc.request([
+            {
+                component: mi,
+                prop: "immediateValue",
+                value: { latex: "345.15389319x" },
+            },
+        ]);
+        expect(read().rawRendererValue).toBe("345.15389319x");
+        doc.dispose();
+    });
+
     it("takes a math as the LaTeX a math input's editor holds", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
