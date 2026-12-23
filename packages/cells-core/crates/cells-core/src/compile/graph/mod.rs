@@ -562,6 +562,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         picks: FxMap::default(),
         cases: FxMap::default(),
         ref_children: FxMap::default(),
+        extends: FxMap::default(),
         instances: Vec::new(),
         order: Vec::new(),
         pending: Vec::new(),
@@ -621,6 +622,10 @@ pub(super) struct Stamp<'c> {
     pub(super) cases: FxMap<(TemplateId, ElemId), Vec<u32>>,
     /// Each `$ref` child's component, by (template, child).
     pub(super) ref_children: FxMap<(TemplateId, RefChildId), u32>,
+    /// What each element that extends one is a copy of, by (template,
+    /// element), where it names one: for the attributes it keeps
+    /// (`PlaceTree::attr`).
+    pub(super) extends: FxMap<(TemplateId, ElemId), Comp>,
     /// Every component, in the order the stamping makes it.
     pub(super) order: Vec<Comp>,
     /// Every live element, in the order the stamping stamps it.
@@ -1333,8 +1338,10 @@ impl<'c> Stamp<'c> {
         let c = self.c;
         let plan = c.plans.templates[t.index()].plan(e);
         // What it is a copy of, checked as every build checks it.
-        if let Some(p) = plan.extend {
-            self.extend_referent(p, t, e);
+        if let Some(p) = plan.extend
+            && let Some((referent, _)) = self.extend_referent(p, t, e)
+        {
+            self.extends.insert((t, e), referent);
         }
         if self.g.list_copies.contains_key(&(t, e)) {
             return;
@@ -1423,6 +1430,20 @@ impl<'c> Stamp<'c> {
             },
             Source::Flow(flow) => match flow {
                 Flow::Alias(arg) => Def::Alias(self.arg(t, e, pi, from, *arg)),
+                // An evaluate of one reference reads the number the cell
+                // is, as the build wires it: the cell itself where it
+                // holds a number.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
+                        && matches!(**args, [Arg::Ref(..)]) =>
+                {
+                    let input = self.arg(t, e, pi, from, args[0]);
+                    if self.value_type(input) == PortType::Math {
+                        Def::op(GraphOp::Spec(**spec), vec![input])
+                    } else {
+                        Def::Alias(input)
+                    }
+                }
                 Flow::Op(spec, args) => {
                     let mut inputs = Vec::with_capacity(args.len());
                     for &a in args {

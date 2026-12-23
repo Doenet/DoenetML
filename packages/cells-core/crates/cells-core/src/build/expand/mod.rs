@@ -2514,6 +2514,25 @@ impl<'c> Builder<'c> {
                 Flow::Alias(arg) => {
                     BuiltSource::Alias(self.arg_slot(*arg, comp, inst.scope, component_type, pi)?)
                 }
+                // An evaluate of one reference (a numeric attribute that is
+                // a math list's entry, `plan_scalar`) reads the number the
+                // cell is: its expression evaluated where it holds math,
+                // the cell itself where it holds a number.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
+                        && matches!(**args, [Arg::Ref(..)]) =>
+                {
+                    let slot = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
+                    if self.value_type(slot) == ValueType::Math {
+                        BuiltSource::Alias(self.op_slot(
+                            OpSpec::Sym(SymKind::Evaluate),
+                            &[slot],
+                            inst.scope,
+                        ))
+                    } else {
+                        BuiltSource::Alias(slot)
+                    }
+                }
                 Flow::Op(spec, args) => {
                     let start = OpInputIdx::from_index(self.op_inputs.len());
                     for &a in args {

@@ -377,7 +377,10 @@ impl Built {
         let Some(list) = component_type.list() else {
             return false;
         };
-        let points = self.components.shape(comp).width() == 2;
+        // Points given, or a fixed number of the table's (a segment's
+        // two endpoints, #3369).
+        let points = self.components.shape(comp).width() == 2
+            || matches!(list.points, crate::components::ListPoints::Table(_));
         if list.names.contains(&prop) {
             return points;
         }

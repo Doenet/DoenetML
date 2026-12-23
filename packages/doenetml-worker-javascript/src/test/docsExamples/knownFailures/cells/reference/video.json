@@ -7,10 +7,6 @@
         "ref": "#3002",
         "reason": "cells-unsupported-attribute: attribute 'aspectRatio' is not supported on <video> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/video.mdx#daaa8bdf98": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'v1' has no prop 'state'"
-    },
     "reference/video.mdx#e83ce923e1": {
         "ref": "#3002",
         "reason": "cells-unsupported-attribute: attribute 'aspectRatio' is not supported on <video> in this core: nothing reads it, so the tag is made without it"

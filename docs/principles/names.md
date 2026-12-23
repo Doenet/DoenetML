@@ -381,7 +381,9 @@ CHOICES-1.8, DIAGNOSTICS-2.7.
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an
 action's target with an index after a property, an index then a property, a vector's value),
 #2854 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix
-is a 1×n matrix, not a vector).
+is a 1×n matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
+the iteration, not by its value), #4572 (the cells core: a `<callAction>` that moves a point, named
+through an extend or a copy too, is a warning, `w0102`).
 
 **Cases.**
 
@@ -433,13 +435,6 @@ steps:
 name: an index selects the entries of a value
 doenetML: <point name="P">(3,4)</point><math name="m">((1,2),(3,4))</math><p>$P[2] $m[2][1]</p>
 expect: { shows: "(3, 4) ((1,2),(3,4)) 4 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a math holding a tuple of tuples can't be indexed twice (`cells-not-indexable`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$m[2][1]"'
 ```
 
 ```yaml case
@@ -598,6 +593,31 @@ expect:
     shows: "|＿|a|"
     diagnostics:
         - { level: warning, marks: "$s[1]", code: doenet-w0182 }
+```
+
+```yaml case
+name: a callAction's target through an extend or a copy names the component in it, with no diagnostic
+doenetML: |
+    <number name="n">0</number>
+    <p name="p0"><point name="Q">(1,2)</point><updateValue name="w" target="$n" newValue="$n+10"><label>W</label></updateValue></p>
+    <p name="p1" extend="$p0"/>
+    <section name="s"><p name="p2" copy="$p0"/></section>
+    <p name="btn"><callAction name="ca1" target="$p1.Q" actionName="movePoint"><label>A</label></callAction> <callAction name="ca2" target="$s.p2.Q" actionName="movePoint"><label>B</label></callAction> <callAction name="cw1" target="$p1.w" actionName="updateValue"><label>C</label></callAction> <callAction name="cw2" target="$s.p2.w" actionName="updateValue"><label>D</label></callAction></p>
+expect: { showsOf: [{ name: btn, shows: "A B C D" }] }
+steps:
+    - { do: click, name: cw1, expect: { shows: "10 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
+    - { do: click, name: cw2, expect: { shows: "20 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
+expectedFailures:
+    cells:
+        ref: "#4572"
+        reason: "movePoint is not an action of a point: a warning (w0102) at load"
+        fails:
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
 ```
 
 ```yaml case

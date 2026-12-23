@@ -73,6 +73,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Wire::from(Source::reference(p)), Vec::new())
     } else if let Some(id) = literal {
         (Wire::given_text(GivenId::Children(0), id), content)
+    } else if content.is_empty() && ctx.extends() && ctx.written_attr_nodes("prefill").is_none() {
+        // An extend that writes attributes (`rowNum`) but no content: the
+        // text its source was written with, which a copy shares by its
+        // given leaf, so typing into either changes both
+        // (spreadsheet.reader-edits).
+        // Its clones of the source's element children, joined, where the
+        // source holds elements (`<math>`).
+        match ctx.children_joined(&mut wiring)? {
+            Some(text) if ctx.child_count().is_some_and(|n| n > 0) => {
+                (Wire::from(text), Vec::new())
+            }
+            _ => {
+                let id = ctx.intern("");
+                (Wire::given_text(GivenId::Children(0), id), Vec::new())
+            }
+        }
     } else if !content.is_empty() {
         let text = ctx
             .children_joined(&mut wiring)?

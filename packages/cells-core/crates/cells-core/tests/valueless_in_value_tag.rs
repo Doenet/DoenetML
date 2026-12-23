@@ -19,11 +19,6 @@ fn loads_with(sources: &[&str], codes: &[&str]) {
     }
 }
 
-/// Each source loads, with `cells-no-default-prop` among its diagnostics.
-fn refused(sources: &[&str]) {
-    loads_with(sources, &["cells-no-default-prop"]);
-}
-
 /// The shapes that panicked and stand in as nothing: a text of one
 /// reference to each, and an input bound to one.
 #[test]
@@ -50,13 +45,33 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
     );
 }
 
-/// The shapes near them, which already loaded with the error.
+/// A group of one stands in as its component in a text beside other text
+/// and in a `<boolean>` too (ADR 0076 §5): it reads that component's
+/// value, with no error.
 #[test]
-fn a_group_in_other_value_tags_loads_with_an_error() {
-    refused(&[
-        r#"<group name="g"><text>x</text></group><p><text>a $g b</text></p>"#,
-        r#"<group name="g"><boolean>true</boolean></group><p><boolean>$g</boolean></p>"#,
-    ]);
+fn a_group_of_one_in_other_value_tags_is_its_value() {
+    for (src, shown) in [
+        (
+            r#"<group name="g"><text>x</text></group><p name="p"><text>a $g b</text></p>"#,
+            "a x b",
+        ),
+        (
+            r#"<group name="g"><boolean>true</boolean></group><p name="p"><boolean>$g</boolean></p>"#,
+            "true",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shown,
+            "{src}"
+        );
+    }
 }
 
 /// In math a group of one stands in as its component, read as its value
