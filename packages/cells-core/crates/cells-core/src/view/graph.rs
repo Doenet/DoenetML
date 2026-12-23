@@ -60,14 +60,22 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .map(|p| p.trim().to_lowercase())
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| "center".into());
-    props([
+    let mut out = props([
         (
             "numericalAnchor",
             json!([r.num(c, "anchorX"), r.num(c, "anchorY")]),
         ),
         ("positionFromAnchor", position.into()),
         ("draggable", flag_or(r.doc, c, "draggable", true).into()),
-    ])
+    ]);
+    // What holds it where it is, which its renderer reads as not movable
+    // (INHERITANCE-1.1, ADR 0087): `fixed` and `fixLocation` when set.
+    for name in ["fixed", "fixLocation"] {
+        if holds(r, c, name) {
+            out.insert(name.into(), true.into());
+        }
+    }
+    out
 }
 
 /// LaTeX of a point's coordinates, rounded and written by its
