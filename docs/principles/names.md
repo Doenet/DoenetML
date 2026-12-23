@@ -606,14 +606,6 @@ doenetML: |
     <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <p name="p">$M[1][2]|$mm[2][1]|$xm[2][1]|$mi[2][1]</p><p name="q">$M.value[1][2]|$xm.value[2][1]|$mi.value[2][1]|$xm.immediateValue[2][1]</p><p name="r">$M.matrix[2][1]|$mi.matrix[2][1]</p>
 expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }, { name: r, shows: '3|3' }] }
-expectedFailures:
-    cells:
-        ref: "#2965"
-        reason: "a matrix and a matrix input have no matrix property"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[2][1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.matrix[2][1]"'
 ```
 
 ```yaml case
@@ -631,12 +623,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#2965"
-        reason: "a matrix has no matrix property"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[1]"'
 ```
 
 ```yaml case
@@ -645,17 +631,6 @@ doenetML: |
     <setup><math name="tt">((1,2),(3,4))</math><math name="t3">(((1,2),(3,4)),5)</math><math name="t5">(((((1,2),3),4),5),6)</math><math name="tm" format="latex">(\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}, 5)</math></setup>
     <p name="p">$tt[1]|$tt[1][2]|$tt.value[2][1]|$t3[1][2]|$t3[1][2][1]|$t5[1][1][1][1][2]|$t5[1][1][1][2]</p><p name="q">$tm[1][2][1]|$tm[2]</p>
 expect: { showsOf: [{ name: p, shows: '(1, 2)|2|3|(3, 4)|3|2|3' }, { name: q, shows: '3|5' }] }
-expectedFailures:
-    cells:
-        ref: "#4545"
-        reason: "a second index into a math holding nested tuples is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t3[1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t3[1][2][1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t5[1][1][1][1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t5[1][1][1][2]"'
 ```
 
 ```yaml case
@@ -697,19 +672,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] } }
-expectedFailures:
-    cells:
-        ref: "#2987, #4417"
-        reason: "a math has no vector property, and a property after a property is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
-            - "after step 1 (reload): p shows"
-            - "after step 1 (reload): r shows"
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
 ```
 
 ```yaml case
@@ -1379,18 +1341,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '$s[1][2]' }
         - { level: warning, marks: '$$s[1]' }
-expectedFailures:
-    cells:
-        ref: "#4138, #3367"
-        reason: "an index on a spreadsheet is an error, and it has no cells property"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no warning at "$s[1][2]"'
-            - 'after the load: no warning at "$$s[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$$s[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][2]"'
 ```
 
 ```yaml case

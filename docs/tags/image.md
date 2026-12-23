@@ -74,16 +74,6 @@ doenetML: |
     <p>[$j.licenseNames] [$j.licenseUrls]</p>
 expect:
     shows: "[Creative Commons Attribution] [https://creativecommons.org/licenses/by/4.0/] [CC0 1.0 Public Domain Dedication] [https://creativecommons.org/publicdomain/zero/1.0/]"
-expectedFailures:
-    cells:
-        ref: "#3002"
-        reason: "an image has no licenseNames or licenseUrls property: an error at each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
-            - 'after the load: unexpected error cells-unknown-prop at "$j.licenseNames"'
-            - 'after the load: unexpected error cells-unknown-prop at "$j.licenseUrls"'
 ```
 
 ```yaml case
@@ -93,14 +83,6 @@ doenetML: |
     <p>[$i.licenseNames] [$i.licenseUrls]</p>
 expect:
     shows: "[Creative Commons Attribution] [https://creativecommons.org/licenses/by/3.0/]"
-expectedFailures:
-    cells:
-        ref: "#3002"
-        reason: "an image has no licenseNames or licenseUrls property: an error at each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
 ```
 
 ```yaml case

@@ -590,12 +590,6 @@ steps:
       value: "u"
       expect: { references: [{ ref: "$r[1].mi", value: "u" }] }
     - { do: typeMath, name: "gc[2]", value: "w", expect: { shows: "[2] [u], [w] [u], [w] [u], [w] v: u, w" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3847"
-        reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
-        fails:
-            - "after step 1 (typeMath): Error"
 ```
 
 ```yaml case
@@ -5042,13 +5036,6 @@ expect: { shows: "1, 2 \\langle 1, 2 \\rangle" }
 name: the points of a repeat in brackets are a tuple of vectors
 doenetML: <math>(<repeat for="1 2" valueName="n"><point>($n, $n^2)</point></repeat>)</math>
 expect: { shows: "((1,1),(2,4))" }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused: an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>(<repeat for=\"1 2\" valueName=\"n\"><point>($n, $n^2)</point></repeat>)</math>"'
 ```
 
 ```yaml case
@@ -5931,13 +5918,6 @@ steps:
     - do: click
       name: "c[2]"
       expect: { showsOf: [{ name: pm, shows: "11, 99, 99, 44" }] }
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "componentType updateValue is refused: only some tags can be collected"
-        fails:
-            - 'after step 1 (click): Error: "c[1]" does not resolve'
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"updateValue\""'
 ```
 
 ```yaml case

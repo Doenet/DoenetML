@@ -815,14 +815,6 @@ doenetML: |
     <setup><group name="g"><math>2</math></group><conditionalContent name="cc"><case condition="true"><math>3</math></case></conditionalContent><group name="g2"><point>(1,2)</point><math>1</math></group></setup>
     <p><number>$g</number>|<math>$g+1</math>|<number>$cc</number></p><p>$g2</p>
 expect: { shows: "2|2 + 1|3 (1, 2)1" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group or a conditionalContent in a number is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
