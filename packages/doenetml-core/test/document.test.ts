@@ -1262,6 +1262,21 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("moves no point of a segment's whole renderer drag when a hold keeps one (#2870)", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<graph><point name="A" fixed>(0,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph>`,
+        });
+        const [B, s] = ["B", "s"].map((n) => idOf(doc, n));
+        (doc as any)._rendererAction({
+            componentIdx: s,
+            actionName: "moveLineSegment",
+            args: { point1coords: [1, 0], point2coords: [2, 1] },
+        });
+        expect(doc.readProperties(B, ["coords"])).toEqual({ coords: [1, 1] });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({

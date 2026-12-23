@@ -865,6 +865,22 @@ export class CellsDocument implements DoenetDocument {
                     return;
                 case "request":
                 case "points": {
+                    // A shape's whole drag, of several points, moves none
+                    // of them when a hold keeps one it moves (#2870), as
+                    // the core API's request; a point asked for where it
+                    // is is no move, and one point's coordinate held alone
+                    // stays while the drag moves the other (#3812).
+                    if (
+                        effect.kind === "points" &&
+                        effect.pairs.length > 2 &&
+                        effect.pairs.some(
+                            ([k, v]) =>
+                                core.is_held(k) &&
+                                !Object.is(bridge.table.value(k), v),
+                        )
+                    ) {
+                        return;
+                    }
                     if (CellsBridge.strict)
                         bridge._checkInteractive(effect.pairs);
                     const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
