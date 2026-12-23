@@ -2177,6 +2177,38 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
 ```
 
+```yaml case
+name: a value typed into an entry's matrix, a row of it or one of its entries goes to the entry, as on the math alone
+doenetML: |
+    <list name="g"><math>1</math><math format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\end{bmatrix}</math></list>
+    <mathInput name="a" bindValueTo="$g[2].matrix[1][1]"/>
+    <mathInput name="b" bindValueTo="$g[2].matrix[2]"/>
+    <mathInput name="d" bindValueTo="$g[2].matrix"/>
+    <p>$g</p>
+expect: { shows: "1, \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}\n[1]\n[\\begin{bmatrix} 3 & 4 \\end{bmatrix}]\n[\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}]\n1, \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" }
+steps:
+    - { do: typeMath, name: a, value: "9", expect: { shows: "1, \\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}\n[9]\n[\\begin{bmatrix} 3 & 4 \\end{bmatrix}]\n[\\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}" } }
+    - { do: typeMath, name: b, value: "\\begin{bmatrix}7&8\\end{bmatrix}", expect: { shows: "1, \\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}\n[9]\n[\\begin{bmatrix}7&8\\end{bmatrix}]\n[\\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}" } }
+    - { do: typeMath, name: d, value: "\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}", expect: { shows: "1, \\begin{bmatrix} 9 & 8 \\ 7 & 6 \\end{bmatrix}\n[9]\n[\\begin{bmatrix} 7 & 6 \\end{bmatrix}]\n[\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 8 \\ 7 & 6 \\end{bmatrix}" } }
+expectedFailures:
+    js:
+        ref: "#4432"
+        reason: "a value typed into a matrix property after an index into a list is dropped"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+    cells:
+        ref: "#2987"
+        reason: "a math has no matrix property: an error at each reference, and the inputs show error boxes"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unknown-prop"
+            - "after step 1 (typeMath)"
+            - "after step 2 (typeMath)"
+            - "after step 3 (typeMath)"
+```
+
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
 **Rule.** A `<group>`, and each iteration of a repeat, pick of a selection and case shown, is a
@@ -6006,7 +6038,7 @@ expectedFailures:
   behavior and reads private state.
 - **How an entry reads its settings.** Each entry's display, presentation, `fixed` and
   `fixLocation` come from one variable that reads that entry's child once, and a list places an
-  entry by the counts of the children before it, not their values (so an entry may read an earlier
+  entry by the counts of the children before it, not their values (so an entry may read another
   entry of its list, NAMES-1.7).
 - **A composite `<collect>`** decides an entry's style when it makes each replacement, so a source
   that switches between setting a style and not setting one is not followed (#2426).

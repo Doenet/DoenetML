@@ -12,10 +12,12 @@ of it follows COPIES. This spec states what `maxNumber` does, and what the typed
 
 ## The typed list tags
 
-### list.typed-tags: `<numberList>`, `<mathList>` and `<textList>` are a `<list>` of their type
+### list.typed-tags: the typed list tags (`<numberList>`, `<mathList>`, …) are a `<list>` of their type
 
-**Statement.** `<numberList>`, `<mathList>` and `<textList>` are being phased out (#2678). Each is
-read as a `<list>` of its type (`type="number"`, `"math"` or `"text"`), with a deprecation warning
+**Statement.** The typed list tags `<numberList>`, `<mathList>`, `<textList>`, `<booleanList>`,
+`<pointList>`, `<vectorList>`, `<intervalList>` and `<tupleList>` are being phased out (#2678).
+Each is read as a `<list>` of its type (`type="number"`, `"math"`, `"text"`, `"boolean"`, `"point"`,
+`"vector"` or `"interval"`; a `<tupleList>` is a `<list type="math">`), with a deprecation warning
 at the tag. Everything a `<list>` of that type does, it does: its items may be references, values
 written in it, or the values an operator, a sampler or a repeat makes; its entries are read by
 index, a computed one included, in a formula; `displayDecimals` and the other display settings reach
@@ -166,6 +168,32 @@ expect:
     diagnostics:
         - { level: warning, marks: <mathList name="m">x y+1 $z</mathList> }
         - { level: warning, marks: <textList name="t">$a there</textList> }
+```
+
+```yaml case
+name: a booleanList, a pointList, a vectorList, an intervalList and a tupleList are lists of their types
+doenetML: |
+    <p><booleanList>true false</booleanList> | <list type="boolean">true false</list></p>
+    <p><pointList name="pl">(1,2) <point>(3,4)</point></pointList> $pl[2].x | <list type="point">(1,2) (3,4)</list></p>
+    <p><vectorList>(1,2) (3,4)</vectorList> | <list type="vector">(1,2) (3,4)</list></p>
+    <p><intervalList>[1,2) (3,4]</intervalList> | <list type="interval">[1,2) (3,4]</list></p>
+    <p><tupleList>(1,2) (3,4)</tupleList> | <list type="math">(1,2) (3,4)</list></p>
+expect:
+    shows: "true, false | true, false\n( 1, 2 ), ( 3, 4 ) 3 | ( 1, 2 ), ( 3, 4 )\n( 1, 2 ), ( 3, 4 ) | ( 1, 2 ), ( 3, 4 )\n[ 1, 2 ), ( 3, 4 ] | [ 1, 2 ), ( 3, 4 ]\n( 1, 2 ), ( 3, 4 ) | ( 1, 2 ), ( 3, 4 )"
+    diagnostics:
+        - { level: warning, marks: <booleanList>true false</booleanList>, code: doenet-w0267 }
+        - { level: warning, marks: "<pointList name=\"pl\">(1,2) <point>(3,4)</point></pointList>", code: doenet-w0267 }
+        - { level: warning, marks: "<vectorList>(1,2) (3,4)</vectorList>", code: doenet-w0267 }
+        - { level: warning, marks: "<intervalList>[1,2) (3,4]</intervalList>", code: doenet-w0267 }
+        - { level: warning, marks: "<tupleList>(1,2) (3,4)</tupleList>", code: doenet-w0267 }
+expectedFailures:
+    cells:
+        ref: "#3445"
+        reason: "a list of vectors is unsupported, written as a vectorList or as a list: an error box for each"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<vectorList>(1,2) (3,4)</vectorList>"'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\">(1,2) (3,4)</list>"'
 ```
 
 ```yaml case

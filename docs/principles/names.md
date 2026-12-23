@@ -836,8 +836,11 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
 - a component's value reads its content, and a container reads its children;
 - a property reads what it is made from, and an input reads its starting value (`prefill`,
   `bindValueTo`);
-- an index into a list reads the entry it names, and the entries before it that decide its place,
-  so an entry may read an earlier entry of its own list;
+- an index into a list reads the entry it names, and, to find its place, the children before it
+  whose count of entries can vary (a sequence, a list, a repeat); a child that is one entry whatever
+  its value (a value tag, a reference to a property or to an entry, an index from a value, a math
+  input) isn't read for that. So an entry may read another entry of its own list, before or after
+  it;
 - a section's number reads what decides how many sections come before it.
 
 A point's own label is not its content: a reference to the point there shows the point's value.
