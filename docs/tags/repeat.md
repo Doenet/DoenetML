@@ -279,7 +279,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute: the maths are shown, with an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$ml\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -292,7 +292,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute, and the iterations show 0, 1"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$sm\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -1748,11 +1748,9 @@ steps:
       expect: { shows: "[3] 2y, 3z [2y] [3z]" }
 expectedFailures:
     cells:
-        ref: "#3821"
-        reason: "no write reaches a math nested in another: both inputs snap back; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - "unexpected info doenet-i0054"
 ```
 

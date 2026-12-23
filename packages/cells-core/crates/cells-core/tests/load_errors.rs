@@ -589,25 +589,35 @@ fn an_element_in_an_index_or_an_argument_is_refused() {
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "9");
 }
 
-// A document has one `<document>`, the parser's root around everything.
-// Another, written inside an element, once panicked the template graph's
-// define (found by the fuzzer, `fuzz/regressions/load_json`): it is boxed
-// at its own element, and the rest of the document loads.
+// A document has one root, the outer `<document>`. Another, written inside
+// an element, once panicked the template graph's define (found by the
+// fuzzer, `fuzz/regressions/load_json`): it is a container looked through
+// (CORE-REQUESTS 54), and in a language other than the one around it it is
+// refused at its own element; the rest of the document loads.
 #[test]
-fn a_document_inside_an_element_is_refused_where_it_is() {
-    let doc = load(r#"<p><document/></p><number name="n">2</number>"#).unwrap();
-    let banned: Vec<_> = doc
+fn a_document_inside_an_element_is_a_container_or_refused_where_it_is() {
+    let doc = load(
+        r#"<p><document><number name="m">1</number></document></p><number name="n">2</number>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(v(&doc, "m", "value"), 1.0);
+    let doc = load(
+        r#"<document lang="en"><p><document lang="es"/></p><number name="n">2</number></document>"#,
+    )
+    .unwrap();
+    let refused: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code == "cells-banned")
+        .filter(|d| d.code == "cells-unsupported")
         .collect();
-    assert_eq!(banned.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(refused.len(), 1, "{:?}", doc.diagnostics());
     assert!(
-        banned[0]
+        refused[0]
             .message
-            .contains("<document> inside another element")
+            .contains("a nested document's lang must match")
     );
-    assert!(banned[0].node.is_some());
+    assert!(refused[0].node.is_some());
     assert_eq!(v(&doc, "n", "value"), 2.0);
 }
 

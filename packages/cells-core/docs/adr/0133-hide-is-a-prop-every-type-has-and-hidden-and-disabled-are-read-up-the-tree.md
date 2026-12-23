@@ -59,6 +59,10 @@ bytes per port and element at the load's peak); `refs-10000` is within
    (DIAGNOSTICS-2.8), so the 154 tags that refuse `disabled` are an
    accepted divergence from the current core's schema, by that principle
    and ADR 0122, not a gap.
+5. **A prop of every type is a choice's own.** `$s.disabled`,
+   `$s.hidden` and `$s.isResponse` of a select or a conditional content
+   read the choice, not the option it picks: they need no index
+   (LISTS-2.3), as its `fixed` and `hide`.
 
 ## Considered options
 

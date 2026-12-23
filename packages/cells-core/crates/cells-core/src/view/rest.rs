@@ -668,11 +668,15 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         .and_then(|w| crate::components::Length::parse(&w));
                     let size = match written {
                         Some(w) if w.absolute => w.size,
-                        Some(w) => w.size / 100.0 * (r.num(graph, "xMax") - r.num(graph, "xMin")),
+                        Some(w) => w.size / 100.0 * (r.num(graph, "xmax") - r.num(graph, "xmin")),
                         None => {
-                            crate::components::containers::media::percent_width(&r.text(c, "size"))
-                                / 100.0
-                                * (r.num(graph, "xMax") - r.num(graph, "xMin"))
+                            crate::components::containers::media::percent_width(
+                                doc.attr_text(c, "size")
+                                    .as_deref()
+                                    .unwrap_or("medium")
+                                    .trim(),
+                            ) / 100.0
+                                * (r.num(graph, "xmax") - r.num(graph, "xmin"))
                         }
                     };
                     out.insert(

@@ -18,7 +18,7 @@ More generally, there are some fairly serious errors that would immediately caus
 
 Along the same lines: if you give Doenet an invalid attribute value, it will generally just ignore the attribute instead of crashing with an error message. In the following code, we made a typo and used a curly bracket in the domain, writing $[0,2\}$ instead of $[0,2]$. Notice that Doenet still defines the function, and does not restrict its domain at all; $f(-1)$ and $f(3)$ are both defined.
 
-```doenet-editor-horiz
+```doenet-editor-horiz expect-error
 <function name="f" domain="[0,2}">
   x^2
 </function>
@@ -30,10 +30,9 @@ Along the same lines: if you give Doenet an invalid attribute value, it will gen
 <p>$$f(3)</p>
 ```
 
-On one hand this is very forgiving and helpful, but it can be surprising as well. Suppose you notice that $f(10)$ is defined even though the domain of $f$ is supposed to be $[0,2]$. You might think there's a bug in Doenet's code regarding domains, but in fact (at least in this case) it's author error. For this example, Doenet will issue several warnings that look like this : 
-    *Insufficient dimensions for domain for function. Domain has 0 intervals but the function has 1 input.*
+On one hand this is very forgiving and helpful, but it can be surprising as well. Suppose you notice that $f(10)$ is defined even though the domain of $f$ is supposed to be $[0,2]$. You might think there's a bug in Doenet's code regarding domains, but in fact (at least in this case) it's author error. For this example, Doenet reports an error at the `domain` attribute, saying it isn't an interval and that the function is defined everywhere.
 
-(Note - to view warnings look for the *Warnings* in the bottom left corner of the text editor.)
+(Note - to view errors and warnings look in the bottom left corner of the text editor.)
 
 ### Avoiding Crashes
 There are relatively few reasons why a Doenet document will fail to load, and display an error message instead. The most common are:

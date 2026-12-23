@@ -6,11 +6,10 @@
             "after the load: shows",
             "after the load: unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction ",
-            "after the load: unexpected error cells-unsupported-attribute at \"<circle radius=\\\"5\\\"",
             "after step 1 (click): shows",
             "after step 1 (click): unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction ",
-            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<circle radius=\\\"5\\\""
+            "unexpected error cells-unsupported-attribute at \"radius=\\\"5\\\"\""
         ]
     },
     "reference/callAction.mdx#a34a4cff1d": {
@@ -18,11 +17,10 @@
         "reason": "anchor is an unsupported attribute on a button, and addChildren is refused",
         "fails": [
             "after the load: $AddPoint.anchor is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<callAction name=\\\"AddPoint\\\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"AddPoint\\\"",
             "after step 1 (click): shows",
-            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"AddPoint\\\"",
-            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"AddPoint\\\""
+            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"AddPoint\\\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-6,4)\\\"\""
         ]
     },
     "reference/callAction.mdx#d9af29b099": {
@@ -33,36 +31,29 @@
             "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction  ",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction ",
-            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 1 (click): shows",
-            "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue ",
             "after step 1 (click): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction  ",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction ",
-            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 2 (setBoolean): shows",
-            "after step 2 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue ",
             "after step 2 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 2 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction  ",
             "after step 2 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction ",
-            "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 3 (setBoolean): shows",
-            "after step 3 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue ",
             "after step 3 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 3 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction  ",
             "after step 3 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction ",
-            "after step 3 (setBoolean): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
-            "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue ",
             "after step 4 (typeMath): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 4 (typeMath): unexpected warning cells-action-unsupported at \"<callAction  ",
             "after step 4 (typeMath): unexpected warning cells-action-unsupported at \"<callAction ",
-            "after step 4 (typeMath): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 5 (submit): shows",
-            "after step 5 (submit): unexpected warning doenet-w0223 at \"<updateValue ",
             "after step 5 (submit): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 5 (submit): unexpected warning cells-action-unsupported at \"<callAction  ",
             "after step 5 (submit): unexpected warning cells-action-unsupported at \"<callAction ",
-            "after step 5 (submit): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\""
+            "unexpected error cells-unsupported-attribute at \"width=\\\"4\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"height=\\\"4\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"center=\\\"(0,0)\\\"\"",
+            "unexpected info doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\" \\n  target=\\\"$circ.styleNumber\\\" \\n  newValue=\\\"2\\\" \\n  disabled=\\\"$circ.styleNumber= 2\\\">\\n    <label>Change circle color</label>\\n</updateValue>\""
         ]
     },
     "reference/callAction.mdx#dae6760c4a": {
@@ -108,11 +99,10 @@
         "reason": "anchor is an unsupported attribute on a button, and addChildren is refused",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<callAction name=\\\"add\\\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
             "after step 1 (click): shows",
-            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"add\\\"",
-            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\""
+            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"add\\\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,6)\\\"\""
         ]
     },
     "reference/callAction.mdx#f029555b25": {
