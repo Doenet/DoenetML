@@ -1716,7 +1716,6 @@ expectedFailures:
         ref: "#3488, #3293, #4253"
         reason: "an error at each tag, and none is drawn at its anchor"
         fails:
-            - "after the load: shows"
             - "after the load: $m.anchor is"
             - "after the load: $t.anchor is"
             - "after the load: $l.anchor is"
@@ -1724,15 +1723,11 @@ expectedFailures:
             - 'after the load: no info at "anchor=\"$ai\""'
             - "after step 1 (typeMath): $t.anchor is"
             - "after step 1 (typeMath): $l.anchor is"
-            - "after step 1 (typeMath): $im.anchor is"
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $im.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
 ```
 
 ```yaml case

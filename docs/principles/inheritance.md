@@ -1567,12 +1567,6 @@ steps:
     - { do: open, name: b, expect: { shows: "T U ho V ha []" } }
     - { do: close, name: c, expect: { shows: "T U ho V []" } }
     - { do: typeText, name: ti, value: x, expect: { shows: "T U ho V []" } }
-expectedFailures:
-    cells:
-        ref: "#4084"
-        reason: "no step opens an aside or a proof, or closes a section"
-        fails:
-            - "after step 1 (open): Error"
 ```
 
 ```yaml case

@@ -247,17 +247,39 @@ pub(crate) enum Def {
     Alias(GraphNode),
     /// An operator over its inputs, in order; for a vector operator, its
     /// first output.
-    Op(Box<GraphOp>, Box<[GraphNode]>),
+    Op(OpBox),
     /// Output `k` of the vector operator at the node.
     VecOut(GraphNode, u8),
 }
 
+/// An operator and its inputs, in one box: every node of the template
+/// graph has a [`Def`], so its largest variant sets the size of all of
+/// them (#3021), and a pointer keeps it at 24 bytes, not 32. It reads as
+/// the operator; [`OpBox::inputs`] are its inputs.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct OpBox(Box<(GraphOp, Box<[GraphNode]>)>);
+
+impl OpBox {
+    /// The operator's inputs, in order.
+    pub(crate) fn inputs(&self) -> &[GraphNode] {
+        &self.0.1
+    }
+}
+
+impl std::ops::Deref for OpBox {
+    type Target = GraphOp;
+    fn deref(&self) -> &GraphOp {
+        &self.0.0
+    }
+}
+
+// Every node of the template graph has one (#3021).
+const _: () = assert!(std::mem::size_of::<Def>() <= 24);
+
 impl Def {
-    /// Operator `op` over `inputs`, boxed: every node of the template graph
-    /// has a definition, so its largest variant sets the size of all of
-    /// them (#3021).
+    /// Operator `op` over `inputs`, boxed together ([`OpBox`]).
     pub(crate) fn op(op: GraphOp, inputs: Vec<GraphNode>) -> Def {
-        Def::Op(Box::new(op), inputs.into_boxed_slice())
+        Def::Op(OpBox(Box::new((op, inputs.into_boxed_slice()))))
     }
 
     /// What the definition reads: an alias its target, an operator its
@@ -265,7 +287,7 @@ impl Def {
     pub(crate) fn reads(&self) -> &[GraphNode] {
         match self {
             Def::Alias(t) | Def::VecOut(t, _) => std::slice::from_ref(t),
-            Def::Op(_, inputs) => inputs,
+            Def::Op(o) => o.inputs(),
             Def::Unset | Def::Given(_) | Def::Const(_) => &[],
         }
     }
@@ -555,16 +577,16 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         walk_need: (Vec::new(), false),
     };
     // A node per port of every template stamped once, about the slots the
-    // plans sealed, with an eighth to spare; `node` grows past it by an
-    // eighth rather than doubling, since a load's heap peaks while the
-    // graph is held (#3021).
+    // plans sealed, with a tenth to spare (the read nodes a reference makes
+    // fit in it); `node` grows past it by an eighth rather than doubling,
+    // since a load's heap peaks while the graph is held (#3021).
     let guess: usize = c
         .plans
         .templates
         .iter()
         .map(|t| t.sealed.n_slots as usize)
         .sum();
-    let guess = guess + guess / 8;
+    let guess = guess + guess / 10;
     s.g.nodes.reserve_exact(guess);
     s.g.defs.reserve_exact(guess);
     s.stamp(TemplateId::new(0));
@@ -1830,11 +1852,11 @@ impl<'c> Stamp<'c> {
             // A choose holds what its branches hold (ADR 0041); an entry
             // inside a math handle is math.
             None => match &self.g.defs[n.index()] {
-                Def::Op(op, inputs) => match **op {
+                Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
                     GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
                         let mut kind = PortType::Num;
-                        for &input in &inputs[1..] {
+                        for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {
                                 PortType::Num => {}
                                 k => kind = k,

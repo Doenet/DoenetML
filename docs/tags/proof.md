@@ -66,11 +66,4 @@ expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] }
 steps:
     - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }, { name: p, shows: "true" }] } }
     - { do: close, name: a, expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4085, #4084"
-        reason: "open is 0 or 1, and no step opens it"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (open): Error"
 ```
