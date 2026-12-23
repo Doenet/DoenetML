@@ -63,18 +63,6 @@ pub struct ComponentTable {
     pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
 }
 
-/// Where each component is placed ([`ComponentTable::placement`]), by
-/// component.
-pub struct Placement {
-    /// Whether a renderer shows it.
-    pub rendered: Vec<bool>,
-    /// Whether it is under a sticky group, where snapping reads it.
-    pub in_sticky: Vec<bool>,
-    /// Whether it is drawn only in a graph but is in text, where its
-    /// type's `text_prop` is drawn.
-    pub in_text: Vec<bool>,
-}
-
 impl ComponentTable {
     /// The layout of component `c`'s list: its type's, with the entries
     /// it decides (ADR 0053).
@@ -183,19 +171,21 @@ impl ComponentTable {
     /// is and its type's rule ([`Renders`](crate::components::Renders)) allows it where it is, `InGraph`
     /// only with a `<graph>` above it. A component no children list
     /// reaches (an iterate's tuple) is not rendered.
-    pub fn placement(&self, root: CompIdx) -> Placement {
+    /// The third: drawn in text as its value
+    /// ([`Flags::value_in_text`](crate::components::Flags)), where its type
+    /// is not rendered (a function outside a graph).
+    pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>, Vec<bool>) {
         use crate::components::Renders;
         let n = self.component_type.len();
         let (mut rendered, mut in_sticky) = (vec![false; n], vec![false; n]);
-        let mut in_text = vec![false; n];
+        let mut as_value = vec![false; n];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
                 Renders::Never => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
-                    // Drawn in text as its formula, if it has one.
-                    in_text[c.index()] = ty.text_prop().is_some();
+                    as_value[c.index()] = ty.def().flags.value_in_text;
                     continue;
                 }
                 _ => {}
@@ -215,11 +205,7 @@ impl ComponentTable {
                 }
             }
         }
-        Placement {
-            rendered,
-            in_sticky,
-            in_text,
-        }
+        (rendered, in_sticky, as_value)
     }
 
     /// The heap memory the table holds, in bytes.

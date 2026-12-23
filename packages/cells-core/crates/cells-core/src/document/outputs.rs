@@ -12,7 +12,7 @@ impl Built {
     /// component is when its parent is and its type's rule allows it
     /// where it is, `InGraph` only with a `<graph>` above it.
     pub fn rendered_components(&self) -> Vec<bool> {
-        self.components.placement(self.root).rendered
+        self.components.placement(self.root).0
     }
 
     /// One bit per cell, set for an output: a rendered prop of a rendered
@@ -22,8 +22,7 @@ impl Built {
     /// samples) makes every cell of the run an output, when the prop its
     /// type names for it says the run is there.
     fn output_bits(&self) -> Vec<u64> {
-        let placed = self.components.placement(self.root);
-        let rendered = placed.rendered;
+        let (rendered, _, as_value) = self.components.placement(self.root);
         let mut bits = vec![0u64; self.cells.len().div_ceil(64)];
         for c in CompIdx::below(self.components.len()) {
             let component_type = self.component_type(c);
@@ -31,7 +30,7 @@ impl Built {
             for (pi, &cell) in cells.iter().enumerate() {
                 let is_rendered = (rendered[c.index()]
                     && component_type.is_rendered_prop(cells.len(), pi))
-                    || (placed.in_text[c.index()] && component_type.text_prop() == Some(pi));
+                    || (as_value[c.index()] && component_type.is_value_prop(pi));
                 if !is_rendered && !component_type.is_score_prop(pi) {
                     continue;
                 }

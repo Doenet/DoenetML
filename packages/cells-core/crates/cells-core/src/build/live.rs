@@ -61,8 +61,7 @@ impl SlotCells {
     /// The cells the walk starts from: those of the roots' slots.
     fn live_roots(&self, x: &Expanded<'_>) -> Vec<SlotId> {
         let mut stack: Vec<SlotId> = Vec::new();
-        let placed = x.components.placement(x.root);
-        let (rendered, in_sticky) = (&placed.rendered, &placed.in_sticky);
+        let (rendered, in_sticky, as_value) = x.components.placement(x.root);
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
@@ -75,7 +74,7 @@ impl SlotCells {
                 if sticky
                     || ty.is_root_prop(np, pi)
                     || (rendered[c.index()] && ty.is_rendered_prop(np, pi))
-                    || (placed.in_text[c.index()] && ty.text_prop() == Some(pi))
+                    || (as_value[c.index()] && ty.is_value_prop(pi))
                 {
                     stack.push(self.cell_of(x.slots().slot(c, pi)));
                 }

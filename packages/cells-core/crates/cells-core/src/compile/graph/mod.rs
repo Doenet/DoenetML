@@ -420,11 +420,11 @@ pub(crate) struct GraphComp {
     pub(crate) n_ports: u32,
     /// Whether a renderer shows it.
     pub(crate) rendered: bool,
+    /// Whether it is drawn in text as its value, not rendered there (a
+    /// function outside a graph): its default prop an output.
+    pub(crate) as_value: bool,
     /// Whether it is under a sticky group, where snapping reads it.
     pub(crate) in_sticky: bool,
-    /// Whether it is drawn only in a graph but is in text, where its
-    /// type's `text_prop` is drawn (CORE-REQUESTS row 143).
-    pub(crate) in_text: bool,
     /// Its parent's position in `comps`, when the stamping was asked for
     /// parents (`template_graph_with_parents`); `u32::MAX` for none.
     pub(crate) parent: u32,
@@ -575,6 +575,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         context: NodeId::NONE,
         walking: RefId::NONE,
         next_elem: false,
+        next_pick: false,
         order_index: FxMap::default(),
         engine: None,
         need: None,
@@ -661,6 +662,10 @@ pub(super) struct Stamp<'c> {
     /// Whether the step after the one being walked names an element: a
     /// pick of a select of one option then enters that option (#3894).
     pub(super) next_elem: bool,
+    /// Whether the step after the one being walked is a pick: an interface
+    /// name of a select of one option then names its element there, a
+    /// select whose pick it is (#3894).
+    pub(super) next_pick: bool,
     /// Each component's position in `order`, which an unnamed one is
     /// shown by.
     pub(super) order_index: FxMap<Comp, u32>,
@@ -829,8 +834,8 @@ impl<'c> Stamp<'c> {
     /// [`ComponentTable::placement`](crate::ComponentTable::placement) finds them.
     fn place_comps(&mut self) {
         use crate::components::Renders;
-        // Rendered, under a sticky group, and drawn in text as its formula.
-        let mut placed: FxMap<Comp, (bool, bool, bool)> = FxMap::default();
+        let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
+        let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
@@ -838,14 +843,14 @@ impl<'c> Stamp<'c> {
             match ty.renders() {
                 Renders::Never => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
-                    if ty.text_prop().is_some() {
-                        placed.insert(c, (false, false, true));
+                    if ty.def().flags.value_in_text {
+                        as_value.insert(c, true);
                     }
                     continue;
                 }
                 _ => {}
             }
-            placed.insert(c, (true, sticky, false));
+            placed.insert(c, (true, sticky));
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
@@ -890,7 +895,7 @@ impl<'c> Stamp<'c> {
         let comps = order
             .into_iter()
             .map(|c| {
-                let (rendered, in_sticky, in_text) = placed.get(&c).copied().unwrap_or_default();
+                let (rendered, in_sticky) = placed.get(&c).copied().unwrap_or_default();
                 let n_public = self.n_public(c);
                 GraphComp {
                     own_entry: self.shape(c).own,
@@ -907,8 +912,8 @@ impl<'c> Stamp<'c> {
                         Comp::Made(_) => n_public as u32,
                     },
                     rendered,
+                    as_value: as_value.get(&c).copied().unwrap_or(false),
                     in_sticky,
-                    in_text,
                     parent: parent.get(&c).copied().unwrap_or(u32::MAX),
                     elem: match c {
                         Comp::Elem(t, e) => Some((t, e)),

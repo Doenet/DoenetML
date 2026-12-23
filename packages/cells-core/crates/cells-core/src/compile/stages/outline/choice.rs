@@ -227,6 +227,7 @@ impl Outlining<'_> {
             iface: HashMap::default(),
             used: Vec::new(),
             used_at: HashMap::default(),
+            follows: None,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())

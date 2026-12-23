@@ -301,7 +301,7 @@ impl Defined {
                 if sticky
                     || ty.is_root_prop(np, pi)
                     || (comp.rendered && ty.is_rendered_prop(np, pi))
-                    || (comp.in_text && ty.text_prop() == Some(pi))
+                    || (comp.as_value && ty.is_value_prop(pi))
                 {
                     stack.push(self.cell_of(comp.base.offset(pi)));
                 }

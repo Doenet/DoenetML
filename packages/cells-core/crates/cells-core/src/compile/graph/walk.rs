@@ -45,6 +45,10 @@ impl<'c> Stamp<'c> {
         for (si, step) in plan.steps.iter().enumerate() {
             let to_iface = matches!(plan.steps.get(si + 1), Some(Step::Iface(..)));
             self.next_elem = matches!(plan.steps.get(si + 1), Some(Step::Elem(_)));
+            self.next_pick = matches!(
+                plan.steps.get(si + 1),
+                Some(Step::Item(Collection::Picks, _))
+            );
             cur = self.step(cur, step, t, src_depth, to_iface, &mut label, true);
             // A walk of an index cell walked another plan.
             self.walking = p;
@@ -155,6 +159,18 @@ impl<'c> Stamp<'c> {
                 At::Comp(_) => {
                     let def = &self.c.plans.choices[cid.index()];
                     let u = def.used_at[id].index();
+                    // A select a pick is taken of, in a select of one
+                    // option: that option's element, as the build reads it.
+                    if self.next_pick
+                        && let [b] = def.branches[..]
+                        && let Some((_, elems)) = def.iface.get(&def.used[u])
+                        && let [x] = elems[..]
+                    {
+                        if push {
+                            label.push(Coord::Reset);
+                        }
+                        return At::Comp(Comp::Elem(b, x));
+                    }
                     At::Comp(Comp::Made(self.iface[&(*cid, u)]))
                 }
                 _ => At::Missing,
@@ -799,8 +815,17 @@ impl<'c> Stamp<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match ty.value_sel() {
-                Some(sel) => Some(sel),
-                None => {
+                // A collection whose items each hold a math or a number.
+                Some(sel)
+                    if ty.default_prop().is_some()
+                        || self.children(c).iter().all(|&k| {
+                            let kt = self.component_type(k);
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) =>
+                {
+                    Some(sel)
+                }
+                _ => {
                     self.fail(Error::NoDefaultProp(self.comp_label(c)));
                     return none(label);
                 }

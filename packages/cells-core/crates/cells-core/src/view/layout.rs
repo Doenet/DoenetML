@@ -505,7 +505,12 @@ pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Va
 
 /// A row's start border and vertical alignment: its own, else its
 /// tabular's, else the default.
-pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Value)> {
+pub(crate) fn row_props(
+    r: &mut super::read::Reader<'_>,
+    row: CompIdx,
+) -> Vec<(&'static str, Value)> {
+    let doc = r.doc;
+    let header = row_header(r, row);
     let t = parent_of_type(doc, row, "tabular");
     let setting = |name: &str, values: &[&str], fallback: &str| {
         own_setting(doc, Some(row), name, values, fallback)
@@ -525,7 +530,7 @@ pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Valu
             "bottomBorder",
             setting("bottomBorder", BORDERS, "none").into(),
         ),
-        ("header", row_header(doc, row).into()),
+        ("header", header.into()),
         // The renderer's names: `vAlign`, and `center` for the middle.
         (
             "vAlign",
@@ -539,10 +544,13 @@ pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Valu
     ]
 }
 
-/// Whether a row is a header row.
-fn row_header(doc: &Document, row: CompIdx) -> bool {
-    doc.attr_through(row, "header")
-        .is_some_and(|h| !h.trim().eq_ignore_ascii_case("false"))
+/// Whether a row is a header row: as written, else its live flag, which a
+/// `header` written as a reference makes (CORE-REQUESTS row 135).
+fn row_header(r: &mut super::read::Reader<'_>, row: CompIdx) -> bool {
+    match r.doc.attr_through(row, "header") {
+        Some(h) => !h.trim().eq_ignore_ascii_case("false"),
+        None => r.prop_cell(row, "headerFlag").is_some() && r.bool(row, "headerFlag"),
+    }
 }
 
 /// A cell's settings, in PreTeXt's order: alignment from the cell, its
@@ -556,6 +564,7 @@ pub(crate) fn cell_props(
     let doc = r.doc;
     let prefilled = prefilled_text(r, cell);
     let row = parent_of_type(doc, cell, "row");
+    let header = row.is_some_and(|row| row_header(r, row));
     let t = row.and_then(|r| parent_of_type(doc, r, "tabular"));
     let cols = t.map(|t| column_attributes(doc, t)).unwrap_or_default();
     let col_span = col_span_of(doc, cell);
@@ -585,7 +594,7 @@ pub(crate) fn cell_props(
         // shrinks with its columns' width; none outside a row.
         ("columnIndex", column_index.map_or(Value::Null, Value::from)),
         ("hAlign", halign.into()),
-        ("header", row.is_some_and(|r| row_header(doc, r)).into()),
+        ("header", header.into()),
     ]
     .into_iter()
     .chain(prefilled)
@@ -923,10 +932,16 @@ pub(crate) fn spreadsheet_props(
         if row >= num_rows || col >= num_cols {
             continue;
         }
+        // Its row's header and its own `fixed` or `disabled`, as written
+        // or as a reference makes them now (CORE-REQUESTS row 135).
         in_header[row][col] = parent_of_type(doc, cell, "row")
-            .is_some_and(|row| row_header(doc, row))
+            .is_some_and(|row| row_header(r, row))
             .into();
-        fixed[row][col] = (held_in_sheet(doc, cell, s) || all_fixed).into();
+        fixed[row][col] = (held_in_sheet(doc, cell, s)
+            || all_fixed
+            || r.bool(cell, "fixed")
+            || r.bool(cell, "disabled"))
+        .into();
     }
     // How many rows and columns stay in view as it scrolls: a whole
     // number, 0 or more, 0 unless written (the current core's integer,

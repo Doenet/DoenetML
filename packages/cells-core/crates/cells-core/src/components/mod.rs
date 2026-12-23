@@ -1335,6 +1335,13 @@ impl ComponentType {
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
     }
 
+    /// Whether prop `pi` is an output of a component of this type drawn in
+    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    pub fn is_value_prop(self, pi: usize) -> bool {
+        self.def().flags.value_in_text
+            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+    }
+
     /// Whether prop `pi` of an element with `n_props` public props is one
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so, or a graphical type's hold flag (`fixed`,
@@ -1423,19 +1430,6 @@ impl ComponentType {
             .enumerate()
             .filter(|(_, d)| d.choices.is_some())
             .map(|(i, _)| i)
-    }
-
-    /// The prop a renderer reads of a type drawn only in a graph, when it
-    /// is in text instead: a function's or a derivative's formula, drawn
-    /// as its LaTeX (function.text, CORE-REQUESTS rows 123, 143). None for
-    /// a type with no view in text.
-    pub fn text_prop(self) -> Option<usize> {
-        match self {
-            ComponentType::Function
-            | ComponentType::Derivative
-            | ComponentType::PiecewiseFunction => self.prop_index("expr"),
-            _ => None,
-        }
     }
 
     /// Whether prop `pi` is one the core reads whether or not the
