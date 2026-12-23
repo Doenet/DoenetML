@@ -98,6 +98,9 @@ component! {
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -161,10 +164,45 @@ component! {
     actions {
         updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
+        focusChanged: crate::components::inputs::focus_changed [Edit],
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX, ENTERED }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX, ENTERED, FOCUSED }
     children: Value,
     planner: Plan(plan),
+}
+
+/// A plain input bound to a list, by `bindValueTo` or by its content of
+/// one reference (`<mathInput>$l</mathInput>`), holds one math, which a
+/// list is not (LISTS-1.7): it is bound to a blank instead, an input of its
+/// own, with a warning that suggests `list` (doenet-w0203, as the current
+/// core's `mathInputBoundToList`).
+fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) {
+    if matches!(attrs.list, Some(Some(true))) {
+        return;
+    }
+    let bound = attrs
+        .bindValueTo
+        .or(match (&attrs.children.value, &attrs.prefill) {
+            (ChildValue::Reference(p), None) => Some(*p),
+            _ => None,
+        });
+    let Some(p) = bound else {
+        return;
+    };
+    if ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List) {
+        return;
+    }
+    let source = ctx.ref_shown(p);
+    let message = format!(
+        "A `<mathInput>` holds one math, and `{source}` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{source}</mathInput>`."
+    );
+    ctx.type_mix(Some(p), &message);
+    if attrs.bindValueTo == Some(p) {
+        attrs.bindValueTo = None;
+    } else {
+        attrs.children.value = ChildValue::Blank;
+        attrs.children.references = 0;
+    }
 }
 
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
@@ -179,7 +217,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let default_digits = ctx.written_attr_nodes("displayDigits").is_none()
         && ctx.written_attr_nodes("displayDecimals").is_none();
     let at = Props::PORTS;
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
@@ -216,6 +255,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+    // Bound to an expression (`bindValueTo="$a+$b"`): that math, its
+    // expression the input's, which typing writes through to the values it
+    // reads, a sum's one changeable term taking the entry (INTERACTION-1.3,
+    // CORE-REQUESTS row 168).
+    if attrs.bindValueTo.is_none()
+        && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
+        && let Some(id) = ctx.content_math(&nodes)
+    {
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+            default_digits,
+        );
+        return Ok(wiring);
+    }
     // A list input bound to a list: the list of its entries, which typing
     // writes as a whole (INTERACTION-1.7), entry by entry where the counts
     // agree, and not at all where they don't.
@@ -708,6 +764,7 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         vector: Wire::own(at.expr),
         numItems: Wire::computed(OpSpec::Sub, vec![count, blank_count]),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         value,
         expr,
         immediateValue: Source::vector(

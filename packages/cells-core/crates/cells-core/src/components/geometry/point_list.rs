@@ -76,7 +76,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let pieces = attrs.children;
     let points = ctx.point_entries(pieces.clone(), attrs.maxNumber?)?;
     let n = points.len();
-    ctx.element_rows(&pieces, n);
+    ctx.element_rows(&pieces, n, true);
     let mut wiring = ElemWiring::with_list(ComponentType::PointList, n);
     let mut list = Vec::with_capacity(n);
     for (k, p) in points.iter().enumerate() {

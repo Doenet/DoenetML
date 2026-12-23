@@ -153,6 +153,7 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("showTicks", true),
         ("showControls", false),
         ("showValue", true),
+        ("rotateTickLabels", false),
     ] {
         out.insert(
             name.into(),
@@ -733,7 +734,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(is_name) = doc.attr_text(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
     {
-        return name_as_label(doc, c);
+        return written_label(r, c).unwrap_or_else(|| name_as_label(doc, c));
     }
     if let Some(referent) = doc.components.referent(c) {
         return label_of(r, referent);
@@ -751,7 +752,18 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(answer) = sole_input_of(doc, c) {
         return label_of(r, answer);
     }
-    String::new()
+    written_label(r, c).unwrap_or_default()
+}
+
+/// A button's or an input's `label` property, where its label is a value
+/// an `updateValue` may change (#2984): its name made a label, or empty
+/// where nothing else gives one (`plan_label`).
+fn written_label(r: &mut Reader<'_>, c: CompIdx) -> Option<String> {
+    let ty = r.doc.component_type(c);
+    if !(ty.is_button() || ty.is_input()) || ty.prop_index("label").is_none() {
+        return None;
+    }
+    Some(r.text(c, "label"))
 }
 
 /// The component whose own `<label>` child is `c`'s label, as `label_of`
@@ -844,9 +856,8 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
 
 pub(crate) use crate::program::text_ops::label_has_latex;
 
-/// A name shown as a label (`labelIsName`): `x_axis` as `x axis`,
-/// `firstName` as `first name`, `FirstName` as `First Name`; none for a
-/// name the author did not give.
+/// A name shown as a label (`labelIsName`): its own, else its
+/// referent's, in words (`text_ops::name_as_label`).
 fn name_as_label(doc: &Document, c: CompIdx) -> String {
     let mut name = String::new();
     let mut k = Some(c);
@@ -861,31 +872,7 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
         }
         k = doc.components.referent(at);
     }
-    if name.is_empty() || name.starts_with('_') {
-        return String::new();
-    }
-    if name.contains(['_', '-']) {
-        return name.replace(['_', '-'], " ");
-    }
-    let has_upper = name.chars().any(|ch| ch.is_ascii_uppercase());
-    let has_lower = name.chars().any(|ch| ch.is_ascii_lowercase());
-    let spaced = |s: &str| {
-        let mut out = String::new();
-        for ch in s.chars() {
-            if ch.is_ascii_uppercase() {
-                out.push(' ');
-            }
-            out.push(ch);
-        }
-        out
-    };
-    if name.starts_with(|ch: char| ch.is_ascii_lowercase()) && has_upper {
-        return spaced(&name).to_lowercase();
-    }
-    if name.starts_with(|ch: char| ch.is_ascii_uppercase()) && has_lower {
-        return spaced(&name).chars().skip(1).collect();
-    }
-    name
+    crate::program::text_ops::name_as_label(&name)
 }
 
 /// An input's short description: its own, or the answer's for the input

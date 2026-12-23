@@ -882,3 +882,20 @@ fn a_style_0_the_doenetml_decides_through_a_reference_is_a_warning() {
         .is_empty()
     );
 }
+
+/// A size that can't be read is an error at the attribute, read as not
+/// written: the input is drawn at its default, with no error box (#2995).
+#[test]
+fn a_size_that_cant_be_read_is_an_error_with_no_box() {
+    let doc = load(
+        r#"<p><mathInput minWidth="abc"><label>a</label></mathInput><textInput width="-20px"><label>t</label></textInput></p>"#,
+    )
+    .unwrap();
+    let sizes = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-bad-size")
+        .count();
+    assert_eq!(sizes, 2);
+    assert!(doc.error_boxes().is_empty());
+}

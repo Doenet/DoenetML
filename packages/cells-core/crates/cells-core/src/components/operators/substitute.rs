@@ -55,6 +55,11 @@ component! {
         r#match: Content,
         replacement: Content,
         simplify: Text,
+        // How a text substitute matches: a math one replaces a symbol as
+        // it is, so they change nothing here, as in the current core.
+        matchCase: Bool(false),
+        matchWholeWord: Bool(false),
+        preserveCase: Bool(false),
     }
     children: Value,
     planner: Plan(plan),

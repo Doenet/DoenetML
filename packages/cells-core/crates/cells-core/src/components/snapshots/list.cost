@@ -4,7 +4,7 @@ a constraint written in a list of numbers is left out, with a warning: cells 23 
 a module's list attribute replaced by a copy: cells 13 · essential 0 · constant 13 · instrs 0 · components 18
 a literal type names the entry type: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 points written in it make a list of points: cells 17 · essential 4 · constant 13 · instrs 0 · components 5
-a property of an entry written as a component is that component's (LISTS-1.5): cells 17 · essential 2 · constant 15 · instrs 0 · components 7
+a property of an entry written as a component is that component's (LISTS-1.5): cells 18 · essential 3 · constant 15 · instrs 0 · components 7
 every comma separates two entries (LISTS-1.6): cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6): cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 entries inside its extend come after the source's (REFERENCES-1.6): cells 19 · essential 0 · constant 19 · instrs 0 · components 10
