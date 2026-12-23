@@ -220,12 +220,28 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         }
         d
     };
+    let editing = prop_cell(r.doc, c, "immediateValue").filter(|&cell| {
+        let v = r.cell(cell);
+        !v.is_nan() && v.to_bits() != handle.to_bits()
+    });
     let (text, latex) = match (&typing, expr) {
         _ if prefill_latex.is_some() => {
             let l = prefill_latex.clone().unwrap_or_default();
             (l.clone(), l)
         }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
+        // An edit typed and not entered (`updateImmediateValue`, its
+        // `immediateValue` while it is typed over the current
+        // expression): the box shows it as typed, the LaTeX the bridge
+        // sent, unrounded and even where it can't be read, as the current
+        // core's does (#3627); else as read.
+        (None, _) if let Some(cell) = editing => match r.text(c, "typedLatex") {
+            typed if !typed.is_empty() => (typed.clone(), typed),
+            _ => (
+                r.doc.display_plain_text(cell, &display),
+                r.doc.display_latex(cell, &display),
+            ),
+        },
         (_, Some(cell)) if !handle.is_nan() => (
             r.doc.display_plain_text(cell, &display),
             r.doc.display_latex(cell, &display),

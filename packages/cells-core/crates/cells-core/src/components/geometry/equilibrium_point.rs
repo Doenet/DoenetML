@@ -42,7 +42,7 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
-    presentation { switchable, markerStyle, markerSize }
+    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     sticky: Shape::Point,
     attributes {
         coords: Point,

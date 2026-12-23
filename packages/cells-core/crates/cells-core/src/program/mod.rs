@@ -7,6 +7,7 @@ use crate::index::CellIdx;
 pub mod card_sort;
 pub mod constrain;
 pub(crate) mod dists;
+pub(crate) mod formula;
 mod instr;
 // markup-text group
 pub mod lorem;
@@ -939,6 +940,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
         }
+        SymKind::ListAsTuple => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::list_as_tuple(engine, h).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::SetToList => {
             out[0] = match handle(v(0)) {
                 Some(h) => crate::sym::math_ops::set_to_list(engine, h).to_value(),
@@ -1008,6 +1015,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
         | SymKind::TextItemsNamed { .. }
+        | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
@@ -1439,6 +1447,23 @@ fn run_text(
                 (0..n as usize)
                     .find(|&i| text_of(v(1 + i)).trim().to_lowercase() == written)
                     .map_or(0.0, |i| (i + 1) as f64)
+            };
+        }
+        SymKind::SheetEvaluated => {
+            let grid = if is_missing(v(0)) {
+                ""
+            } else {
+                texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("")
+            };
+            let (row, col) = (v(1), v(2));
+            let shown = if row >= 0.0 && col >= 0.0 {
+                formula::evaluated(grid, row as usize, col as usize)
+            } else {
+                String::new()
+            };
+            out[0] = match texts.as_deref_mut() {
+                Some(t) => t.intern(&shown),
+                None => f64::NAN,
             };
         }
         SymKind::TextItemsNamed { n } => {

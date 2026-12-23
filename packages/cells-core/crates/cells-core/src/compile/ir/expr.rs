@@ -81,6 +81,10 @@ pub(crate) enum LeafShape {
         /// one.
         tuple: bool,
     },
+    /// One math cell holding a list (a repeat's or a collect's values),
+    /// alone in parentheses: the tuple of its entries when more than one
+    /// (`SymKind::ListAsTuple`), bound as one math leaf.
+    ListTuple,
     /// A list of entries, `width` cells each.
     List {
         /// Cells per entry: a tuple of them when more than one.
@@ -189,6 +193,7 @@ impl LeafShape {
             }
             LeafShape::List { width, bracket } => (usize::from(width.max(1)), bracket),
             LeafShape::Live { width, .. } => (usize::from(width.max(1)), Bracketed::None),
+            LeafShape::ListTuple => return cells.pop(),
         };
         let entry = |cells: Vec<Tree<L>>| match <[Tree<L>; 1]>::try_from(cells) {
             Ok([one]) => one,
@@ -234,6 +239,7 @@ impl LeafShape {
         match self {
             LeafShape::Tuple { len } => named.min(usize::from(len)),
             LeafShape::List { .. } | LeafShape::Live { .. } => named,
+            LeafShape::ListTuple => named.min(1),
         }
     }
 }

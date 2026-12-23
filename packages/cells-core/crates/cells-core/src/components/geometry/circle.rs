@@ -137,6 +137,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let blank = || Source::constant(crate::program::MISSING);
             Some(GivenPoint::Tuple([blank(), blank()]))
         }
+        // A center of three coordinates loses its third: a circle is drawn
+        // in the plane (#2989, #4072), with a warning at the attribute.
+        Some(PointAttr::OtherDims(ref coords, _)) if coords.len() == 3 => {
+            let _ = ctx.warn_at_attribute(
+                "center",
+                "cells-dropped-coordinate",
+                "the center's third coordinate is dropped: a circle is in the plane",
+                &[],
+            );
+            Some(GivenPoint::Tuple([coords[0].clone(), coords[1].clone()]))
+        }
         // Not a point (`center="A"`): no center.
         Some(
             PointAttr::NotAPoint(Error::BadMath { .. })

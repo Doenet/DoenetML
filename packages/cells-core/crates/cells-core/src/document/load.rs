@@ -436,13 +436,47 @@ impl Document {
         self.session.counts = Arc::new(counts.clone());
         // The build borrows the document's math, which a failed rebuild
         // may have added to and leaves valid: it only grows.
-        let (built, session, passes) =
+        let (built, mut session, passes) =
             settle(&compiled, &self.session, &mut self.math, counts, false)?;
+        self.forget_dropped(&built, &mut session);
         // Replace what one build made; the session is the one the build
         // returned.
         self.built = built;
         self.session = session;
         Ok(passes)
+    }
+}
+
+impl Document {
+    /// The iterations `built` drops of a type that forgets them
+    /// ([`ComponentType::forgets_dropped_iterations`]): what was written
+    /// to them is forgotten in `session`, so one brought back is made
+    /// anew (#3799).
+    fn forget_dropped(&self, built: &Built, session: &mut Session) {
+        let scopes = |b: &Built| -> crate::fx::HashSet<ScopeId> {
+            b.structure
+                .essential_slots
+                .iter()
+                .map(|&(s, _)| s)
+                .collect()
+        };
+        let alive = scopes(built);
+        let comps = &self.built.components;
+        #[allow(clippy::iter_over_hash_type, reason = "each forgets its own scope")]
+        for scope in scopes(&self.built) {
+            if alive.contains(&scope) || scope == ScopeId::NONE {
+                continue;
+            }
+            let node = session.scopes[scope].1;
+            let forgets = comps
+                .dast_node
+                .iter()
+                .zip(&comps.component_type)
+                .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations());
+            if forgets {
+                session.forget(scope);
+            }
+        }
     }
 }
 

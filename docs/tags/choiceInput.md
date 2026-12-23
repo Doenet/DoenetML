@@ -357,20 +357,6 @@ steps:
       name: so
       text: mouse
       expect: { showsOf: [{ name: p, shows: "false false true false|3 true false false" }] }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> or a <sort> among the choices is an error, and there is no choice input, so the indexOf reading its choices is refused"
-        fails:
-            - "after the load (variant 1): p shows"
-            - 'unexpected error cells-unsupported at "<choiceInput name=\"sh\"><shuffle><choice name=\"e1\"'
-            - 'unexpected error cells-unsupported at "<choiceInput name=\"so\"><sort sortByProp=\"text\"'
-            - 'unexpected error cells-unsupported at "<indexOf type=\"text\" target=\"$sh\">'
-            - 'after step 1 (choose) (variant 1): Error: "sh" is a <_error>: a choose step chooses in a choice input'
-            - "after the load (variant 2): p shows"
-            - 'after step 1 (choose) (variant 2): Error: "sh" is a <_error>: a choose step chooses in a choice input'
-            - "after the load (variant 3): p shows"
-            - 'after step 1 (choose) (variant 3): Error: "sh" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ```yaml case

@@ -128,3 +128,26 @@ fn a_repeat_in_a_math_and_beside_items_of_a_typed_list() {
         doc.diagnostics()
     );
 }
+
+/// A repeat's values alone in parentheses in a math are the tuple of
+/// them; one value is itself (LISTS-2.9).
+#[test]
+fn a_repeat_alone_in_parentheses_is_a_tuple() {
+    let two =
+        load(r#"<math name="m">(<repeat for="2 3" valueName="v">$v</repeat>)</math>"#).unwrap();
+    assert_eq!(two.rendered_text(two.resolve_path("m").unwrap()), "(2, 3)");
+    let one = load(r#"<math name="m">(<repeat for="2" valueName="v">$v</repeat>)</math>"#).unwrap();
+    assert_eq!(one.rendered_text(one.resolve_path("m").unwrap()), "2");
+}
+
+/// A function of several variables given one list takes its entries as
+/// its arguments (LISTS-1.7).
+#[test]
+fn a_function_given_a_list_takes_its_entries() {
+    let doc = load(
+        r#"<setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math name="m" simplify>$$f($l)</math>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "3");
+}
