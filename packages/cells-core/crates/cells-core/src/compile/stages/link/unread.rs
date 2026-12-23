@@ -166,8 +166,14 @@ fn unread_attributes(
             Some(_) => &["fixed", "fixLocation", "hide"],
             None => &[],
         };
+        // The compare attributes, on what compares nothing by them.
+        let of_compare: &[&str] = match ty.filter(|k| k.def().flags.compares_nothing) {
+            Some(_) => crate::components::COMPARE_ATTRS,
+            None => &[],
+        };
         crate::components::PRESENTATION_ATTRS
             .iter()
+            .chain(of_compare)
             .chain(of_type)
             .chain(of_anchor)
             .chain(of_owned)

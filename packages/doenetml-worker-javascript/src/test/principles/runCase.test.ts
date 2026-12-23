@@ -2404,6 +2404,19 @@ describe("a click step's action", () => {
             ),
         ).toThrow("no click for a <angle>");
     });
+
+    it("sends nothing for a click on an error box, on both cores", () => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(
+                stepActions(
+                    core,
+                    { do: "click", name: "x", expect: {} },
+                    7,
+                    "_error",
+                ),
+            ).toEqual([]);
+        }
+    });
 });
 
 describe("an open or a close step on a hint the host hides", () => {

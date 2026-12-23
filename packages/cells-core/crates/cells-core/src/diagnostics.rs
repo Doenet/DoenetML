@@ -450,6 +450,8 @@ impl Error {
             ExtendAnswerChildren => "doenet-e0084",
             // repeat-for-items-of-several-types
             RepeatForTypes { .. } => "doenet-e0081",
+            // answer-responses-of-several-types
+            ResponseTypesInCases { .. } => "doenet-e0082",
             TypeCycle(_) => "cells-type-cycle",
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
