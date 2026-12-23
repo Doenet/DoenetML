@@ -3146,12 +3146,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[2] [] [answer] [answer] 1 1 | 0 1" } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "an input referencesAreResponses names that no when reads is a response all the same, so the answer records it and gives no credit while it is empty"
-        fails:
-            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
