@@ -138,6 +138,11 @@ pub mod boolean_input {
             labelIsName: echo("false"),
             asToggleButton: echo("false"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            // Where it sits in a graph, as a text's (#4153).
+            ..anchor
+        }
+        combined_props {
+            anchor: [anchorX, anchorY],
         }
         alternate_names {
             immediateValueChanged: valueChanged,

@@ -521,6 +521,10 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Math,
     ComponentType::Evaluate,
     ComponentType::Text,
+    // An input placed at an anchor in a graph (#4153).
+    ComponentType::MathInput,
+    ComponentType::TextInput,
+    ComponentType::BooleanInput,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
     ComponentType::ClampNumber,

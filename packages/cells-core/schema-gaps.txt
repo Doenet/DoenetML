@@ -134,7 +134,6 @@
 *.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
-*.limits                           #2866
 *.list                             #2866
 *.margins                          #2866
 *.matrix                           #2866
@@ -245,10 +244,6 @@ bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
 bestFitLine.text                   #2866
 bestFitLine.variables              #2866
-booleanInput@anchor                #2866
-booleanInput@draggable             #2866
-booleanInput@positionFromAnchor    #2866
-booleanInput.draggable             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
@@ -507,10 +502,6 @@ list@splitSymbols                  #2866
 list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
-mathInput@anchor                   #2866
-mathInput@draggable                #2866
-mathInput@positionFromAnchor       #2866
-mathInput.draggable                #2866
 mathInput.prefill                  #2866
 matrix@assumptions                 #2866
 matrix@createIntervals             #2866
@@ -723,10 +714,6 @@ sum@splitSymbols                   #2866
 sum@unordered                      #2866
 sum.unordered                      #2866
 tally.numItems                     #2866
-textInput@anchor                   #2866
-textInput@draggable                #2866
-textInput@positionFromAnchor       #2866
-textInput.draggable                #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
 triggerSet@positionFromAnchor      #2866

@@ -278,8 +278,10 @@ impl SourceReader<'_> {
                 _ => false,
             };
         }
-        ComponentType::from_tag(d.str(n))
-            .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
+        // A select is its pick or picks (#3668).
+        d.str(n) == "select"
+            || ComponentType::from_tag(d.str(n))
+                .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
     }
 
     /// Whether `n` is a content element no group of `decl` takes, with a

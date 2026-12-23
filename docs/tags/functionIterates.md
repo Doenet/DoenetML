@@ -638,7 +638,7 @@ expectedFailures:
             - 'after the load: no error at "<functionIterates name=\"fi\" function=\"$f\" initialValue=\"1\" numIterates=\"\"/>"'
     cells:
         ref: "#4299"
-        reason: "an error for the empty value, with no warning, and one blank iterate"
+        reason: "cells-bad-attribute-value for an empty numeric attribute: the shared attribute parser boxes the element, where an empty numIterates is a warning, as if not written"
         fails:
             - 'after the load: p shows "[＿] ＿", expected "[] 0"'
             - 'after the load: no warning at "numIterates=\"\""'
@@ -738,8 +738,8 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "numIterates=\"$n\""'
     cells:
-        ref: "#4299"
-        reason: "no info"
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after step 1 (typeMath): no info at "numIterates=\"$n\""'
 ```
@@ -876,8 +876,8 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
     cells:
-        ref: "#4299"
-        reason: "an initial value of another size gives iterates of blank pairs, not blanks, with no info"
+        ref: "#4299, ADR 0126"
+        reason: "an initial value of another size gives iterates of blank pairs, not blanks (#4299); and no info, an accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5)"
         fails:
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
