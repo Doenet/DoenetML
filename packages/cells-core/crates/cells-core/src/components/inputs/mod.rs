@@ -431,8 +431,13 @@ pub mod choice {
             )),
             _ => Wire::from(Source::constant(0.0)),
         };
-        // Held from 0 to 1, as the current core caps a choice's credit.
-        let written = attrs.credit.unwrap_or(Source::given(0.0));
+        // Held from 0 to 1, as the current core caps a choice's credit. One
+        // written as a condition (`$animal=cat`) is 1 or 0 as it holds
+        // (#3759).
+        let written = match ctx.condition_attr_nodes("credit") {
+            Some(nodes) => Source::own(ctx.condition(&nodes, &mut wiring)?),
+            None => attrs.credit.unwrap_or(Source::given(0.0)),
+        };
         let lo = wiring.hidden(Source::constant(0.0));
         let hi = wiring.hidden(Source::constant(1.0));
         let credit = Source::computed(
