@@ -87,10 +87,9 @@ expect: { shows: "(1, 2, 3)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a <repeat> inside a math is cells-unsupported: an error box"
+        reason: "a <repeat> in a math is the list of its items: in brackets, not yet a tuple"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>(<repeat for=\"1 2 3\"'
 ```
 
 ```yaml case
@@ -99,11 +98,11 @@ doenetML: <list type="number"><repeat for="1 2" valueName="v"><number>$v</number
 expect: { shows: "1, 2, 5" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <repeat> in a typed <list> is cells-no-default-prop: an error box"
+        ref: "#4176"
+        reason: "a <repeat> beside other items of a typed <list> is refused: its count is known only when built"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"number\"><repeat for=\"1'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"number\"><repeat for=\"1'
 ```
 
 ```yaml case
@@ -451,6 +450,27 @@ expect: { shows: apple pear pear }
 name: a supplied value replaces the default's whole value, keeping its other attributes
 doenetML: <module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>
 expect: { shows: "(1, 2) (3.1, 4)" }
+```
+
+```yaml case
+name: a supplied value replaces a default's value however it is written, with a warning only for the default's own unused content
+doenetML: <module name="m"><moduleAttributes><point name="B" x="1" y="2"/><point name="C" coords="(1,2)"/><point name="D" x="1">(5,6)</point><point name="E" xs="1 2" displayDigits="1">(5,6)</point><vector name="F" displacement="(1,2)"/><vector name="G" xs="1 2"/><vector name="H" x="1" y="2"/></moduleAttributes><p>$B $C $D $E $F $G $H</p></module><module copy="$m" B="(3,4)" C="(3,4)" D="(3,4)" E="(3.14,4)" F="(3,4)" G="(3,4)" H="(3,4)"/>
+expect:
+    shows: "(1, 2) (1, 2) (1, 6) (1, 2) (1, 2) (1, 2) (1, 2) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4) (3, 4)"
+    diagnostics:
+        - { level: warning, marks: "<point name=\"E\" xs=\"1 2\" displayDigits=\"1\">(5,6)</point>", code: doenet-w0202 }
+expectedFailures:
+    cells:
+        ref: "#4459"
+        reason: "a vector default written with `displacement` keeps it"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a supplied value replaces a default whose content is a reference or a tag
+doenetML: <point name="A">(5,6)</point><module name="m"><moduleAttributes><point name="P">$A</point><point name="Q"><math>(1,2)</math></point><vector name="W">$A</vector></moduleAttributes><p>$P $Q $W</p></module><module copy="$m" P="(3,4)" Q="(3,4)" W="(3,4)"/>
+expect: { shows: "(5, 6) (5, 6) (1, 2) (5, 6) (3, 4) (3, 4) (3, 4)" }
 ```
 
 ```yaml case

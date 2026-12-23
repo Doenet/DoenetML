@@ -128,7 +128,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point of one coordinate as a target takes no number (as $Q does not): the click changes nothing, with a warning"
+        reason: "a point of one coordinate as a target takes no number (as $Q does not): its target expression ($Q.xs read as math) is built as the constant blank, so the click changes nothing, with a warning"
         fails:
             - "after step 1 (click): $Q.x is"
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$Q.xs\" newValue=\"10\"/>"'

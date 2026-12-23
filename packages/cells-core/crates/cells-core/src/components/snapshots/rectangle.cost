@@ -1,8 +1,8 @@
 no attributes: the unit square: cells 29 · essential 8 · constant 17 · instrs 2 · components 3
-a corner and a size: a point on a vertex keeps the size or the anchor: cells 32 · essential 8 · constant 20 · instrs 2 · components 6
+a corner and a size: a point on a vertex holds the opposite vertex: cells 32 · essential 8 · constant 20 · instrs 2 · components 6
 a center and a size: cells 32 · essential 8 · constant 20 · instrs 2 · components 4
 a center alone: a unit square about it: cells 29 · essential 8 · constant 17 · instrs 2 · components 3
-a vertex and a center: a point on the vertex holds the center: cells 32 · essential 8 · constant 20 · instrs 1 · components 5
+a vertex and a center: a point on a vertex holds the opposite vertex: cells 32 · essential 8 · constant 20 · instrs 1 · components 5
 two vertices, from points: cells 32 · essential 8 · constant 20 · instrs 1 · components 5
 a whole-rectangle drag and a center request translate it: cells 34 · essential 8 · constant 20 · instrs 3 · components 4
 the width and height, bound to inputs, keep the center: cells 50 · essential 18 · constant 20 · instrs 9 · components 5

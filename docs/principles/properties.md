@@ -96,12 +96,6 @@ expect: { shows: '[graph] label "", style 1' }
 name: a slider's items are a list, which an index reads
 doenetML: <slider name="s"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>
 expect: { shows: "1, 5 5" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a slider has no items property"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -336,17 +330,6 @@ steps:
           references:
               - { ref: $coords.text, value: "(3, 2)" }
               - { ref: $A1.text, value: "(3, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3444, #3367"
-        reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $coords.text is"
-            - "after step 1 (typeMath): $A1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 
 ```yaml case
@@ -421,6 +404,29 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "$m.x4"'
 ```
 
+```yaml case
+principle: [point.properties, math.function-symbols]
+name: a property that is a list of values is shown with the component's settings, and a value typed into an entry of a list extending it reaches the component
+doenetML: |
+    <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
+    <setup><math name="m" functionSymbols="f g h"/></setup>
+    <p>$P.xs | $m.functionSymbols</p>
+    <p><list name="l" extend="$P.xs"/></p>
+    <mathInput name="mi" bindValueTo="$l[2]"/>
+expect: { shows: "(1.2, 2.3) 1.2, 2.3 | f, g, h 1.2, 2.3 [2.34567]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "(1.2, 7) 1.2, 7 | f, g, h 1.2, 7 [7]" } }
+expectedFailures:
+    cells:
+        ref: "#2989, #4469"
+        reason: "a point has no xs property, and a math no functionSymbols property; the list extending xs shows nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.functionSymbols"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.functionSymbols"'
+```
+
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
 
 **Rule.** Each step after a property reads a property of the value the reference has reached:
@@ -469,26 +475,12 @@ expectedFailures:
 name: a property after a point of a line is that point's
 doenetML: <graph><line name="l" through="(1,2) (3,4)"/></graph><p>$l.points[1].coords</p>
 expect: { shows: "[graph] (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case
 name: a property after a vector's head is that point's
 doenetML: <vector name="v" head="(3,4)" tail="(1,1)"/><p>$v.head.xs</p>
 expect: { shows: "(2, 3) 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$v.head.xs"'
 ```
 
 ```yaml case
@@ -520,17 +512,6 @@ steps:
       name: mi
       value: "3"
       expect: { shows: "[graph] [3] (3, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case
@@ -1369,6 +1350,52 @@ doenetML: |
     <cascade><section name="g"/></cascade><section name="h"/>
     <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber $g.sectionNumber $h.sectionNumber</p>
 expect: { showsOf: [{ name: p, shows: "2.1 2.2 2.3 2.4 2.5 2.6 3 4" }] }
+```
+
+```yaml case
+name: in a cascade, a problem is its section's first titled block and a subsection with includeParentNumber its first subsection
+doenetML: |
+    <section name="first"><title>First</title></section>
+    <section name="second"><title>Second</title><cascade><problem name="p"><p>a</p></problem><subsection name="ss" includeParentNumber><title>Inner</title></subsection></cascade></section>
+    <p name="n">$second.sectionNumber $p.sectionNumber $ss.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "2 1 2.1" }] }
+```
+
+```yaml case
+name: sections in a cascade around the document's content are numbered as its top-level sections, a figure before them taking no place
+principle: section.number
+doenetML: |
+    <figure name="f"><caption>before</caption></figure>
+    <cascade><section name="a"><title>A</title><subsection name="aa"><title>AA</title></subsection></section><section name="b"><title>B</title></section></cascade>
+    <p name="n">$a.sectionNumber $aa.sectionNumber $b.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 1.1 2" }] }
+```
+
+```yaml case
+name: problems in a problems are numbered on through a cascade, before, between and after them
+principle: problem.number
+doenetML: |
+    <problems><cascade><problem name="a"><p>a</p></problem><problem name="b"><p>b</p></problem></cascade><problem name="c"><p>c</p></problem><cascade><problem name="d"><p>d</p></problem></cascade><problem name="e"><p>e</p></problem></problems>
+    <p name="n">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 2 3 4 5" }] }
+```
+
+```yaml case
+name: exercises in an exercises are numbered on through cascades nested two deep
+principle: problem.number
+doenetML: |
+    <exercises><exercise name="a"><p>a</p></exercise><cascade><exercise name="b"><p>b</p></exercise><cascade><exercise name="c"><p>c</p></exercise><exercise name="d"><p>d</p></exercise></cascade><exercise name="e"><p>e</p></exercise></cascade><cascade><cascade><exercise name="f"><p>f</p></exercise></cascade></cascade><exercise name="g"><p>g</p></exercise></exercises>
+    <p name="n">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber $g.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 2 3 4 5 6 7" }] }
+```
+
+```yaml case
+name: the parts of a problem are numbered on through a cascade
+principle: problem.parts
+doenetML: |
+    <problem><cascade><part name="a"><p>a</p></part><part name="b"><p>b</p></part></cascade><part name="c"><p>c</p></part></problem>
+    <p name="n">$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 2 3" }] }
 ```
 
 ```yaml case

@@ -42,6 +42,8 @@ component! {
         maskLabel: echo("false"),
         labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         switchable: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     list {
         names: [points, endpoints],
@@ -52,6 +54,11 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
+    alternate_names {
+        // As the current core spells them.
+        coeffVar1: coeffvar1,
+        coeffVar2: coeffvar2,
+    }
     presentation { switchable, lineWidth }
     // A point constrained to it is projected onto it.
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }

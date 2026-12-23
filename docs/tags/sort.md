@@ -198,8 +198,11 @@ expectedFailures:
 **Statement.** Points sort by one coordinate, the first unless `sortByComponent="k"` names the
 k-th; points whose coordinate is equal keep the order they were written in (`sort.ascending`).
 Vectors sort the same way by a coordinate of their displacements, or, with `sortVectorsBy="tail"`,
-of their tails. `sortByProp` sorts any items by the property it names, compared as values. What is
-sorted is the item itself: it shows as it would unsorted (LISTS-2.2).
+of their tails. `sortByProp` sorts any items by the property it names, compared as values. Items
+that don't have the property keep the order they were written in, as ties do, with a warning at
+the attribute, or an error when the DoenetML proves no item can have it (DIAGNOSTICS-2.7), as when
+the items are maths and the property is no math's. What is sorted is the item itself: it shows as
+it would unsorted (LISTS-2.2).
 
 ```yaml case
 name: points sort by their first coordinate, and equal ones keep the order written
@@ -248,14 +251,36 @@ expectedFailures:
         reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point coords'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
             - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
+            - "after the load: unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: sortByProp naming a property no item can have keeps the written order, with an error at the attribute, in a sort and a sortIndices
+doenetML: |
+    <setup><cumulativeSum name="c3">9.5 0.5 -2</cumulativeSum></setup>
+    <p><sort sortByProp="nope">$c3 <math>0</math></sort>|<sortIndices sortByProp="nope">$c3</sortIndices></p>
+expect:
+    shows: "9.5, 10, 8, 0|1, 2, 3"
+    diagnostics:
+        - { level: error, marks: sortByProp="nope", code: doenet-w0198 }
+        - { level: error, marks: sortByProp="nope", code: doenet-w0198 }
+expectedFailures:
+    js:
+        ref: "#4503"
+        reason: "a warning, not an error"
+        fails:
+            - 'after the load: no error at "sortByProp=\"nope\""'
+            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"nope\""'
+    cells:
+        ref: "#4503"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "sortByProp=\"nope\""'
 ```
 
 ## As the document runs
@@ -457,8 +482,7 @@ expectedFailures:
         ref: "#3075"
         reason: "no info"
         fails:
-            - 'after the load: no info at "$l[$i]"'
-            - 'after step 2 (typeMath): no info at "$l[$i]"'
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ```yaml case
@@ -497,13 +521,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-path-too-deep at "$s['
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
             - 'after step 1 (drag): shows'
             - 'after step 1 (drag): unexpected error cells-path-too-deep at "$s['
-            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at ""'
             - 'after step 2 (drag): shows'
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$s['
-            - 'after step 2 (drag): unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ```yaml case

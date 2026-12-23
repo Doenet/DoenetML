@@ -415,6 +415,19 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// Which of the `n` texts after input 0 an item of the text of input
+    /// 0, split at its commas, names, letter case and the spaces around
+    /// each ignored: bit `i` of the number is set when the text `i + 1`
+    /// is named. The choices a `selectMultiple` choice input bound to a
+    /// text shows chosen (choiceInput.bind). Every input is a string id;
+    /// a missing one reads as the empty text, which names none. Reads the
+    /// strings and makes none. The inverse writes to input 0 the texts
+    /// whose bits are set, in order, joined by `, ` (it makes that
+    /// string); a number that is no set of the places is refused.
+    TextItemsNamed {
+        /// How many texts follow input 0.
+        n: u8,
+    },
     /// The place, from 1, of the first of the `n` expressions after input
     /// 0 that is input 0 as written (`EqualsSyntax`), else 0: the choice
     /// a choice input bound to a math shows chosen, each choice's text
@@ -1192,6 +1205,8 @@ impl SymKind {
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
             }
+            // The texts named, joined, to what it reads.
+            SymKind::TextItemsNamed { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A number read as math writes the number it evaluates to.
@@ -1262,6 +1277,7 @@ impl SymKind {
                 | SymKind::TextChoice { .. }
                 | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
+                | SymKind::TextItemsNamed { .. }
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
@@ -1531,6 +1547,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
@@ -1593,6 +1610,10 @@ impl OpSpec {
             ) => true,
             // A math's written text last, where it has one (#3471).
             OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
+            // A math, then, where it may be lowered to one, its number.
+            OpSpec::Sym(SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. }) => {
+                n == 1 || n == 2
+            }
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
@@ -1851,6 +1872,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
@@ -2109,13 +2131,14 @@ mod arity {
                     SymKind::SequenceTerm => 108,
                     SymKind::MatrixLines { .. } => 110,
                     SymKind::StyleText { .. } => 111,
+                    SymKind::TextItemsNamed { .. } => 112,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 140;
+    const N_TAGS: usize = 141;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2184,6 +2207,9 @@ mod arity {
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
+                OpSpec::Sym(
+                    SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. },
+                ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };

@@ -47,6 +47,12 @@ component! {
         addControls: echo_choice(&["center", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // How a drag may move it, as `rigid` decides them over what is
+        // written (`plan_vertices`).
+        preserveSimilarity: by_planner { boolean },
+        allowDilation: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -63,6 +69,8 @@ component! {
     alternate_names {
         centerX1: cx,
         centerX2: cy,
+        // A side for each vertex, as the current core counts them.
+        numSides: numVertices,
     }
     // Its style overrides (ADR 0084), over its style's.
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }

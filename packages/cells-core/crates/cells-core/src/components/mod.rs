@@ -938,14 +938,17 @@ impl ComponentType {
         }
     }
 
-    /// Where an answer keeps the digits its credit shows, when `sel` is
-    /// its credit (`displayDigitsForCreditAchieved`, #3760).
+    /// Where an answer, a scored item or a container of them keeps the
+    /// digits its credit shows, when `sel` is its credit
+    /// (`displayDigitsForCreditAchieved`, #3760): `credit`,
+    /// `creditAchieved` or `percentCreditAchieved`.
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
-        let credit = self.prop_index("credit")?;
-        (self.def().machinery == Some(Machinery::Answer)
-            && sel == PropSel::At(PropAt::Position(credit)))
-        .then(|| self.prop_index("displayDigitsForCreditAchieved"))
-        .flatten()
+        let digits = self.prop_index("displayDigitsForCreditAchieved")?;
+        ["credit", "creditAchieved", "percentCreditAchieved"]
+            .iter()
+            .filter_map(|n| self.prop_index(n))
+            .any(|i| sel == PropSel::At(PropAt::Position(i)))
+            .then_some(digits)
     }
 
     /// Whether the prop at `sel` is one its element types
@@ -1859,6 +1862,20 @@ impl ComponentType {
         }
     }
 
+    /// Whether a bare reference to a component of the type, holding one
+    /// component, stands for that component (ACTIONS-1.6, LISTS-2.4): a
+    /// group of one, a pick of one, a conditional content of one case and
+    /// that case.
+    pub fn stands_for_its_one(self) -> bool {
+        matches!(
+            self,
+            ComponentType::Group
+                | ComponentType::Select
+                | ComponentType::ConditionalContent
+                | ComponentType::Case
+        )
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -2379,6 +2396,8 @@ mod tests {
         // constraint, one per iteration (#3380).
         // `choice_runs`: the choices a choice input's `<shuffle>` or
         // `<sort>` orders, which the outline makes its own (#3694).
+        // `math_read_with` reads a math input's prefill as a `<math>`'s
+        // own text, with the input's reading options (#2996).
         // `child_literal_text`: a card's text as written, for a card
         // sort's warning that one text is in two piles (`doenet-w0248`).
         // `shows_correctness` is gone: a matching and a card sort take
@@ -2388,7 +2407,17 @@ mod tests {
         // `reads_as`: what a bare reference to the element reads as, where
         // its type says nothing (a letters `<selectFromSequence>` that picks
         // one, a text: CORE-REQUESTS row 71).
-        const PLAN_CTX_METHODS: usize = 128;
+        // `only_child_math`: a `<choice>`'s `math`, its one child's value
+        // read as math where it is a math or a number.
+        // `as_number`: one reference read as a number, a text as the math
+        // it writes, a math list's entry as its number: a point's
+        // coordinate's (moved from the point's planner) and a selection's
+        // exclude's and combination entry's (#3892).
+        // `through_one`: a bare reference to a wrapper of one as one to the
+        // component it stands for, an action's target (#4096).
+        // `written_as_value` and `notation_math`: an `<m>` written in a
+        // math or a list of maths is read as its math (#3163).
+        const PLAN_CTX_METHODS: usize = 134;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

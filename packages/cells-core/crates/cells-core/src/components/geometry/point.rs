@@ -161,6 +161,33 @@ pub(super) fn plan_as(
     // of `x`, `y` and `z` given; two when nothing gives them.
     let children_leaf = |j: usize| GivenId::Children(j as u32);
     let (has_coords, has_xs) = (attrs.coords.is_some(), !attrs.xs.is_empty());
+    // Coordinates (`coords`, else the content) that are one reference to a
+    // math input's value: the point's
+    // dimension is the value's as the document runs (1 while it is blank,
+    // so the point shows its one coordinate, the blank), and its third
+    // coordinate the value's third entry (#2989).
+    let lone = match (&attrs.coords, &attrs.children) {
+        (Some(PointAttr::Point(GivenPoint::Ref(p))), _) => Some(*p),
+        (None, Some(nodes)) if !has_xs => match ctx.math_tokens(nodes).ok() {
+            Some((toks, _)) => match toks[..] {
+                [Token::Cell(p)] => Some(p),
+                _ => None,
+            },
+            None => None,
+        },
+        _ => None,
+    };
+    let follows = match lone {
+        Some(p)
+            if any_dims
+                && attrs.z.is_none()
+                && ctx.ref_kind(p) == Some(ValueKind::Math)
+                && ctx.reference_type(p)? == Some(ComponentType::MathInput) =>
+        {
+            Some(p)
+        }
+        _ => None,
+    };
     let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
@@ -187,7 +214,7 @@ pub(super) fn plan_as(
         };
         let coords = coords
             .into_iter()
-            .map(|c| as_number(ctx, &mut wiring, c))
+            .map(|c| ctx.as_number(&mut wiring, c))
             .collect();
         Some(given_coords(coords, children_leaf))
     } else {
@@ -272,8 +299,12 @@ pub(super) fn plan_as(
             .or(from_base)
             .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
-    let [ox, oy, oz] = overrides.map(|o| o.map(|o| as_number(ctx, &mut wiring, o)));
+    let [ox, oy, oz] = overrides.map(|o| o.map(|o| ctx.as_number(&mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
+    let (z, num_dimensions) = match follows {
+        Some(p) => (Wire::from(Source::coord(p, 2)), Wire::from(Source::dims(p))),
+        None => (z, Wire::constant(n as f64)),
+    };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
@@ -313,7 +344,7 @@ pub(super) fn plan_as(
         // Planned after (`plan_display`).
         labelPosition: Wire::absent(),
         z,
-        numDimensions: Wire::constant(n as f64),
+        numDimensions: num_dimensions,
         label: Wire::absent(),
     };
     wiring.set_public(
@@ -345,18 +376,6 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
             other => other.into(),
         })
         .collect()
-}
-
-/// A coordinate that is one reference, read as a number: a math list's
-/// entry (`($l[2], 1)`) holds a handle, the number its expression is
-/// (#3818).
-fn as_number(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
-    match coord {
-        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
-            ctx.entry_number(wiring, p)
-        }
-        coord => coord,
-    }
 }
 
 /// The point's coordinates as its constraints make them, and whether any

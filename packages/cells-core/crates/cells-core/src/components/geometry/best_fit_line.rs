@@ -38,6 +38,8 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     list {
         names: [points],
@@ -46,6 +48,11 @@ component! {
     }
     // A point constrained to it is projected onto it.
     // Its style overrides (ADR 0084), over its style's.
+    alternate_names {
+        // As the current core spells them.
+        coeffVar1: coeffvar1,
+        coeffVar2: coeffvar2,
+    }
     presentation { lineStyle, lineWidth }
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {

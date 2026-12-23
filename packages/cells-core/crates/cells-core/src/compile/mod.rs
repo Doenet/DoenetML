@@ -74,6 +74,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
+pub(crate) use stages::plan::constant_math;
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
@@ -615,6 +616,12 @@ pub(crate) fn name_read(name: &str) -> bool {
 
 /// Whether derived prop `def` goes unread in the document being compiled
 /// (ADR 0127).
+/// Whether the document reads a prop by `name` anywhere (`$x.name`), as
+/// [`unread_derived`] decides; true where nothing tracks the names read.
+pub(crate) fn reads_name(name: &str) -> bool {
+    READ_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
+}
+
 pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
     def.derived
         && READ_NAMES.with(|r| {

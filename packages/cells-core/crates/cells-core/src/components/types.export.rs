@@ -142,6 +142,28 @@ const UNIVERSAL_ATTRS: &[&str] = &["name", "extend", "copy", "copyWithState"];
 /// the core, so this table and what the core reads can't drift
 /// (`tests/schema.rs`).
 const READ_BY_NAME: &[(&str, &[&str])] = &[
+    // An answer's kind, its hand grading, how it reads the maths in it,
+    // and the choices it is sugar for (compile/read/answer.rs, variants).
+    (
+        "answer",
+        &[
+            "type",
+            "handGraded",
+            "splitSymbols",
+            "parseScientificNotation",
+            "matchPartial",
+            "selectMultiple",
+            "shuffleOrder",
+            "preserveLastChoice",
+        ],
+    ),
+    // How an award or a when compares, over its answer (`compare_attrs`),
+    // and how an award reads its content (`math_read_over`).
+    (
+        "award",
+        &["matchPartial", "splitSymbols", "parseScientificNotation"],
+    ),
+    ("when", &["matchPartial"]),
     (
         "aside",
         &[
@@ -340,6 +362,11 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
         add("referencesAreFunctionSymbols", None);
     }
+    // The digits its credit shows, read where a reference reads the
+    // credit (`credit_digits`).
+    if t.prop_index("displayDigitsForCreditAchieved").is_some() {
+        add("displayDigitsForCreditAchieved", None);
+    }
     // Whether it is hidden: a type with a `hide` prop reads it from its
     // attribute, whatever its planner (`plan_display`).
     if t.prop_index("hide").is_some() {
@@ -385,12 +412,28 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
             .filter(|d| d.of_type(t))
             .map(|d| d.name),
     );
+    // An answer's responses, records a reference reaches by name
+    // (ANSWERS-1.2), not props of its table.
+    let records: &[&'static str] = if def.machinery == Some(crate::components::Machinery::Answer) {
+        &["currentResponses", "submittedResponses"]
+    } else {
+        &[]
+    };
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
-        let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);
+        // An alternate name resolves as a reference reads it: as the
+        // prop it names (`values`, a choice input's `selectedValues`).
+        let keep = !n.starts_with('_')
+            && t.resolve_prop(t.canonical_prop(n)).is_some()
+            && !seen.contains(n);
         seen.push(n);
         keep
     });
+    for &n in records {
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
     names
 }
 

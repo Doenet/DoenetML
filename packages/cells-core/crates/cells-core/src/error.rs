@@ -379,6 +379,13 @@ pub enum Error {
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
+    /// An index on a component whose entries are reached through a prop
+    /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
+    /// nothing, a warning (NAMES-1.3, `doenet-w0182`).
+    #[error(
+        "'${0}' indexes a <{1}>, whose entries are reached through '{2}': write '${3}.{2}[…]'; it names nothing"
+    )]
+    IndexThroughProp(String, String, String, String),
     /// A literal index that names none of the entries its referent is
     /// written with: the reference can never give anything (DIAGNOSTICS-2.7; a
     /// well-formedness check, ADR 0105 §3).
@@ -519,6 +526,19 @@ pub enum Error {
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
     ListTypeUnknown(String),
+    /// An `<updateValue type>` that disagrees with its target's type
+    /// (`doenet-e0096`): the target's is used.
+    #[error(
+        "This `<updateValue>` has `type=\"{written}\"`, but its `target` is a `<{target_tag}>`, so `newValue` is read as a `{ty}`. The `type` is ignored: remove it."
+    )]
+    UpdateValueTypeDisagrees {
+        /// The `type` as written, trimmed.
+        written: String,
+        /// The tag the target is written with.
+        target_tag: String,
+        /// The target's type, which `newValue` is read as.
+        ty: String,
+    },
     /// A select's options name a variant in a number of options other than
     /// it picks (`doenet-e0032`, ADR 0085).
     #[error(

@@ -632,6 +632,18 @@ steps:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.justSubmitted", value: true }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0]" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] [answer], [answer]"
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r[1].ans.justSubmitted", value: true }
 ```
 
 ```yaml case
@@ -770,6 +782,7 @@ expectedFailures:
         reason: "the first iteration is a blank: ＿, 6"
         fails:
             - "after the load: shows"
+            - "after the load: unexpected error doenet-e0081 at \"for=\\\"1 $t\\\"\""
 ```
 
 ```yaml case
@@ -784,8 +797,8 @@ doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" 
 expect: { shows: "ab item: ab" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a group of several in for is iterated child by child"
+        ref: "#4057"
+        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
         fails:
             - "after the load: shows"
 ```

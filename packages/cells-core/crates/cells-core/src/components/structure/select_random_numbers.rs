@@ -48,6 +48,12 @@ component! {
         to: echo("1"),
         step: echo("1"),
         r#type: echo_choice(&["uniform", "discreteuniform=discreteUniform", "gaussian", "lognormal=logNormal", "normalmixture=normalMixture", "hypergeometric", "binomial", "poisson"]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [numbers, values],
@@ -509,14 +515,23 @@ pub(super) fn plan_draws_avoiding(
         .chain(&excludes)
         .map(|s| !s.gives_document_constant())
         .collect();
+    let excludes: Vec<Source> = excludes
+        .into_iter()
+        .map(|s| ctx.as_number(&mut wiring, s))
+        .collect();
     let inputs: Vec<Port> = params
         .into_iter()
         .chain(excludes)
         .map(|s| wiring.hidden(param(s)))
         .collect();
+    // A combination's entry, as an exclude, read from a text or a list's
+    // entry is the number it is (#3892).
     let avoided: Vec<Port> = combos
         .into_iter()
-        .map(|s| wiring.hidden(param(s)))
+        .map(|s| {
+            let s = ctx.as_number(&mut wiring, s);
+            wiring.hidden(param(s))
+        })
         .collect();
     // A count read from elsewhere: the live length of a capped list of
     // `n` (ADR 0129), how many it draws, each past it missing and its row

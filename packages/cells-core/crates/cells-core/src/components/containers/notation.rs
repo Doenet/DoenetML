@@ -12,6 +12,29 @@ use crate::program::{OpSpec, SymKind};
 /// rows read apart with their numbers when it has rows (an `<md>`'s); both
 /// made only when the document reads either (ADR 0127). Neither, with a
 /// warning, where only a build knows the LaTeX.
+/// An `<m>`'s LaTeX read as math (#3163), what a `<math>` reads of it: its
+/// LaTeX in a hidden port of its own, which no unread `latex` drops.
+pub(crate) fn math_of_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<Wire> {
+    // Planned where something reads it: a math or a list of maths it is
+    // written in, or a reference naming it.
+    let in_maths = ctx
+        .enclosing_type()
+        .is_some_and(|ty| ty.list_entry() == Some(crate::components::EntryKind::Math));
+    if !ctx.written_as_value() && !in_maths && !crate::compile::reads_name("math") {
+        return Ok(Wire::absent());
+    }
+    match ctx.notation_latex(wiring, None)? {
+        Some((latex, _)) => {
+            let latex = wiring.hidden(latex);
+            Ok(Wire::computed(
+                OpSpec::Sym(SymKind::LatexAsMath),
+                vec![latex],
+            ))
+        }
+        None => Ok(Wire::absent()),
+    }
+}
+
 pub(crate) fn latex_and_text(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,

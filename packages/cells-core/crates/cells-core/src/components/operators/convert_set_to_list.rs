@@ -36,8 +36,7 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: echo("true"),
-        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
-        ..anchor
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),        ..anchor
     }
     children: Value,
     planner: Plan(plan),

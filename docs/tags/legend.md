@@ -134,6 +134,67 @@ steps:
                       - { label: the line }
 ```
 
+```yaml case
+name: a function, a circle and a vector are paired as lines, and a label showing points is typeset
+doenetML: |
+    <graph>
+        <function styleNumber="3">(x+5)^2</function>
+        <point name="P1" displayDigits="2">(-3,2)</point>
+        <circle styleNumber="3" center="(5,-8)"/>
+        <vector styleNumber="2" head="(-3,1)" tail="(2,2)"/>
+        <point name="P2" displayDigits="2">(-5,6)</point>
+        <legend name="lg"><label>parabola and circle</label><label>$P1 and $P2</label><label>vector</label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: parabola and circle, labelHasLatex: false, style: { lineColor: "#a6510c" } }
+                - swatch: marker
+                  label: '\(\left( -3, 2 \right)\) and \(\left( -5, 6 \right)\)'
+                  labelHasLatex: true
+                  style: { markerColor: "#1f5dff" }
+                - { swatch: line, label: vector, labelHasLatex: false, style: { lineColor: "#D4042D" } }
+expectedFailures:
+    cells:
+        ref: "#4068"
+        reason: "a label's math is sent as text"
+        fails:
+            - "after the load: renders lg: entry 2: label is"
+            - "after the load: renders lg: entry 2: labelHasLatex"
+```
+
+```yaml case
+name: a swatch carries its style's colors in both themes
+principle: [legend.entries, INHERITANCE-1.11]
+doenetML: |
+    <setup>
+        <styleDefinition styleNumber="1" lineColor="#1f5dff" lineColorDarkMode="#ffcc00" markerColor="#1f5dff" markerColorDarkMode="#ffcc00" fillColor="#c0d0ff" fillColorDarkMode="#553300"/>
+    </setup>
+    <graph>
+        <function name="f">x^2</function>
+        <point name="P">(1,2)</point>
+        <circle name="c" filled/>
+        <legend name="lg" displayClosedSwatches><label forObject="$f">parabola</label><label forObject="$P">point</label><label forObject="$c">circle</label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: parabola, style: { lineColor: "#1f5dff", lineColorDarkMode: "#ffcc00" } }
+                - { swatch: marker, label: point, style: { markerColor: "#1f5dff", markerColorDarkMode: "#ffcc00" } }
+                - swatch: rectangle
+                  label: circle
+                  style: { lineColor: "#1f5dff", lineColorDarkMode: "#ffcc00", fillColor: "#c0d0ff", fillColorDarkMode: "#553300" }
+expectedFailures:
+    cells:
+        ref: "#4068"
+        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
+        fails:
+            - "after the load: renders lg: entries has"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
+```
+
 ### legend.hidden-objects: a hidden object keeps its label, and its entry isn't drawn
 
 **Statement.** Hiding an object changes only whether it is drawn (INHERITANCE-1.12), so the labels
@@ -253,6 +314,69 @@ expectedFailures:
             - 'after the load: no info at "<label>b</label>"'
 ```
 
+```yaml case
+name: entries follow the styles of objects that come and go, and a label mixing text and math is typeset
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <graph>
+        <repeatForSequence length="$n" valueName="v">
+            <function styleNumber="floor($v/2+1/2)">sin(x)+$v</function>
+        </repeatForSequence>
+        <legend name="lg"><label>hi</label><label><m>\int_a^b f(x) \,dx</m> is it!</label><label>only this</label><label><m>x^2</m></label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: hi }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          renders:
+              lg:
+                  entries:
+                      - { swatch: line, label: hi }
+                      - { swatch: line, label: '\(\int_a^b f(x) \,dx\) is it!', labelHasLatex: true }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          renders:
+              lg:
+                  entries:
+                      - { swatch: line, label: hi }
+                      - { swatch: line, label: '\(\int_a^b f(x) \,dx\) is it!' }
+    - do: typeMath
+      name: n
+      value: "8"
+      expect:
+          renders:
+              lg:
+                  entries:
+                      - { swatch: line, label: hi }
+                      - { swatch: line, label: '\(\int_a^b f(x) \,dx\) is it!' }
+                      - { swatch: line, label: only this }
+                      - { swatch: line, label: '\(x^2\)', labelHasLatex: true }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          renders:
+              lg:
+                  entries:
+                      - { swatch: line, label: hi }
+expectedFailures:
+    cells:
+        ref: "#4068"
+        reason: "the entries of objects that come after the load are left out"
+        fails:
+            - "after step 1 (typeMath): renders lg: entries has"
+            - "after step 2 (typeMath): renders lg: entries has"
+            - "after step 3 (typeMath): renders lg: entries has"
+```
+
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
 
 **Statement.** With `displayClosedSwatches`, closed shapes (a circle, a polygon) are paired apart
@@ -282,6 +406,31 @@ expect:
             entries:
                 - { swatch: line, label: line }
                 - { swatch: rectangle, label: circle, style: { filled: true } }
+```
+
+```yaml case
+name: a closed shape in a line's style is paired apart with displayClosedSwatches
+doenetML: |
+    <graph>
+        <function styleNumber="3">(x+5)^2</function>
+        <circle styleNumber="3" center="(5,-8)"/>
+        <vector styleNumber="2" head="(-3,1)" tail="(2,2)"/>
+        <legend name="lg" displayClosedSwatches><label>parabola</label><label>circle</label><label>vector</label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: parabola, style: { lineColor: "#a6510c" } }
+                - { swatch: rectangle, label: circle, style: { lineColor: "#a6510c" } }
+                - { swatch: line, label: vector, style: { lineColor: "#D4042D" } }
+expectedFailures:
+    cells:
+        ref: "#4068"
+        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
+        fails:
+            - "after the load: renders lg: entries has"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
 ```
 
 ### legend.for-object: a label with `forObject` is for that object
@@ -331,7 +480,10 @@ expect:
 **Statement.** A legend is drawn in the graph's upper right corner, unless `position` is
 `upperLeft`, `lowerRight` or `lowerLeft`; the keyword is read without case (ATTRIBUTES-1.1), may
 come from a reference, which it follows (ATTRIBUTES-1.2), and is a property of the legend
-(PROPERTIES-2.1). With `boxed`, it is drawn in an opaque box; without it, over the graph.
+(PROPERTIES-2.1). A reference that is blank for now (a text input left empty) is read as not
+written: the legend is drawn upper right, with an info at `position` while it is blank, which goes
+once it has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9), as for a line's `labelPosition`
+(line.label-position). With `boxed`, it is drawn in an opaque box; without it, over the graph.
 
 ```yaml case
 name: upper right and not boxed by default
@@ -387,6 +539,51 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a corner from an empty input is read as not written, with an info until it has a value
+principle: [legend.position, DIAGNOSTICS-2.8]
+doenetML: |
+    <textInput name="ti"/>
+    <graph>
+        <line through="(0,0) (1,1)"/>
+        <legend name="lg" position="$ti"><label>a</label></legend>
+    </graph>
+expect:
+    renders:
+        lg: { position: upperright }
+    references:
+        - { ref: $lg.position, value: upperright }
+    diagnostics:
+        - { level: info, marks: position="$ti" }
+steps:
+    - do: typeText
+      name: ti
+      value: lowerLeft
+      expect:
+          renders:
+              lg: { position: lowerleft }
+          references:
+              - { ref: $lg.position, value: lowerleft }
+expectedFailures:
+    js:
+        ref: "#4210"
+        reason: "an info at the whole legend, not at the attribute, which stays once the input has a value"
+        fails:
+            - 'after the load: no info at "position=\"$ti\""'
+            - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
+    cells:
+        ref: "#3989"
+        reason: "position is refused, with an error box"
+        fails:
+            - "after the load: $lg.position is"
+            - 'after the load: no info at "position=\"$ti\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
+            - "after step 1 (typeText): renders lg: position"
+            - "after step 1 (typeText): $lg.position is"
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
+```
+
+```yaml case
 name: a corner it can't read is an error at the attribute, and the legend is drawn upper right
 principle: DIAGNOSTICS-2.8
 doenetML: |
@@ -414,7 +611,8 @@ expectedFailures:
         ref: "#3989"
         reason: "position is refused, with an error box at the whole legend"
         fails:
-            - "after the load: $lg.position is"
+            - "after the load: shows"
+            - "after the load: no error at \"position=\\\"middle\\\"\""
 ```
 
 ## What a legend holds

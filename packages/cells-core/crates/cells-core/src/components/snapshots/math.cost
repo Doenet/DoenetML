@@ -44,3 +44,5 @@ an index or an entry's name is that entry: cells 39 · essential 7 · constant 2
 a literal index past its entries names none: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 a point's coordinates from a math are its entries, which a drag writes: cells 45 · essential 12 · constant 25 · instrs 4 · components 12
 valueOnBlank: cells 36 · essential 6 · constant 15 · instrs 15 · components 9
+its shape reads back as a list and a matrix: cells 35 · essential 0 · constant 35 · instrs 0 · components 14
+an m in a math or a list of maths is its math: cells 22 · essential 0 · constant 22 · instrs 0 · components 9

@@ -3,10 +3,6 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'line1' has no prop 'data'"
     },
-    "reference/bestFitLine.mdx#249835da9a": {
-        "ref": "#3163",
-        "reason": "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-    },
     "reference/bestFitLine.mdx#2fc40efb28": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'line1' has no prop 'latex'"

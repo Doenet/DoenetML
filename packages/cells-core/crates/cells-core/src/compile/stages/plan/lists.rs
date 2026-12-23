@@ -128,9 +128,15 @@ impl<'a> Planning<'a> {
                 }
             }
         }
-        let Some(x) = last else {
+        let Some(mut x) = last else {
             return Splice::Value;
         };
+        // A wrapper of one read whole is its component (LISTS-2.4).
+        if plan.prop.is_none() && plan.entries.is_empty() {
+            while let Some(k) = self.rd.one_held(rt, x) {
+                x = k;
+            }
+        }
         let ty = self.rd.referent_row(rt, x).component_type;
         // A choice input's `choiceTexts` (or `choiceOrder`), one per
         // choice: as many entries as the choices written in it, when
@@ -368,6 +374,26 @@ impl<'a> Planning<'a> {
         // by what is written in it (LISTS-2.5): a group holding a list is
         // an error there too (LISTS-2.11).
         let lists = converts || own.type_decl() == TypeDecl::ByElement;
+        // A repeat or a collect beside other items of a typed list: as many
+        // entries as it makes, known only when built, among entries the
+        // list fixes (#4176). Refused, not read as one entry.
+        if converts && pieces.len() > 1 {
+            for piece in &pieces {
+                if let ListPiece::Element(p) = piece {
+                    let plan = &self.ar.refs[p.index()];
+                    if let Some(&Step::Elem(x)) = plan.steps.last() {
+                        let rt = self.rd.template_up(t, plan.hops);
+                        let row = self.rd.referent_row(rt, x);
+                        if matches!(row.body, Body::Repeat { .. } | Body::Collect { .. }) {
+                            return Err(Error::Unsupported(format!(
+                                "a <{}> beside other items of a typed <list>: write it alone in the list",
+                                self.rd.dast.str(row.node)
+                            )));
+                        }
+                    }
+                }
+            }
+        }
         for (k, piece) in pieces.into_iter().enumerate() {
             let piece_kind = match &piece {
                 ListPiece::Element(p) => ListPiece::Element(*p),
@@ -375,7 +401,9 @@ impl<'a> Planning<'a> {
             };
             match piece {
                 ListPiece::Text(text) => entries.push(ListEntry::Text(k as u32, text)),
-                ListPiece::Math(frags) => entries.push(ListEntry::Math(self.piece_math(&frags)?)),
+                ListPiece::Math(frags) => {
+                    entries.push(ListEntry::Math(self.piece_math(t, e, &frags)?))
+                }
                 // An input written as an item stands for a value, which it
                 // isn't: an error at the input, which shows the blank
                 // (REFERENCES-1.11), as written alone or as a group's one
@@ -427,6 +455,22 @@ impl<'a> Planning<'a> {
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
+                    // A group whose one reference names a repeat or a
+                    // collect is a list (LISTS-2.11): an error at the
+                    // group, which shows the blank.
+                    None if matches!(piece_kind, ListPiece::Element(_))
+                        && self.group_names_collection(t, p) =>
+                    {
+                        let plan = &self.ar.refs[p.index()];
+                        if let Some(&Step::Elem(x)) = plan.steps.last() {
+                            let rt = self.rd.template_up(t, plan.hops);
+                            let node = self.rd.referent_row(rt, x).node;
+                            if node != NodeId::NONE {
+                                self.ar.error_at(node, &Error::ListOfLists);
+                            }
+                        }
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
                     // A reference to a repeat whose iterations each hold a
                     // collection would make its items lists: an error at
                     // the reference, which shows the blank (LISTS-2.11).
@@ -446,6 +490,43 @@ impl<'a> Planning<'a> {
         }
         entries.truncate(cut_at(entries.len(), max));
         Ok(entries)
+    }
+
+    /// Whether element reference `p` names a `<group>` whose one child is a
+    /// reference to a repeat or a collect (`<group>$r</group>`).
+    fn group_names_collection(&mut self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let el = self.rd.referent_row(rt, x);
+        if el.component_type.type_decl() != TypeDecl::ByElement
+            || el.component_type.structure_kind().is_none()
+            || !matches!(el.body, Body::Plain)
+        {
+            return false;
+        }
+        let mut kids = el.children.iter().filter(|c| match c {
+            Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return false;
+        };
+        let node = self.rd.ref_children(rt)[id.index()].node;
+        let Ok(q) = self.rd.plan_ref(&mut self.ar, rt, x, node) else {
+            return false;
+        };
+        let q = &self.ar.refs[q.index()];
+        if q.prop.is_some() || !q.entries.is_empty() {
+            return false;
+        }
+        let Some(&Step::Elem(y)) = q.steps.last() else {
+            return false;
+        };
+        let qt = self.rd.template_up(rt, q.hops);
+        self.is_collection(self.rd.referent_row(qt, y))
     }
 
     /// A reference like `p` that names nothing: one blank entry (ADR 0046).
@@ -504,6 +585,19 @@ impl<'a> Planning<'a> {
         };
         let rt = self.rd.template_up(t, plan.hops);
         let el = self.rd.referent_row(rt, x);
+        // A list of components holding a group of several is a list of
+        // lists where values are read (LISTS-2.11).
+        if el.component_type.plays(Role::ItemList)
+            && el.children.iter().any(|c| match c {
+                Child::Elem(y) => matches!(
+                    self.group_holds(rt, self.rd.referent_row(rt, *y)),
+                    Some(GroupItem::Several { .. })
+                ),
+                _ => false,
+            })
+        {
+            return Some(GroupItem::Several { collection: true });
+        }
         self.group_holds(rt, el)
     }
 
@@ -538,6 +632,17 @@ impl<'a> Planning<'a> {
                     Some(several) => several,
                     None => GroupItem::One(vec![*y]),
                 })
+            }
+            // Text that would split into several pieces is a list
+            // (LISTS-2.11): `<group>a, b, c</group>`.
+            (Some(Child::Text(id)), None)
+                if crate::components::values::list::split_pieces(self.rd.dast.strings.get(*id))
+                    .iter()
+                    .filter(|p| !p.trim().is_empty())
+                    .count()
+                    > 1 =>
+            {
+                Some(GroupItem::Several { collection: true })
             }
             // One `$ref` child: what it names is decided when it resolves.
             (Some(Child::Macro(_) | Child::Text(_)), None) => None,
@@ -895,7 +1000,29 @@ impl<'a> Planning<'a> {
     }
 
     /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
+    /// Bare reference `p`, planned from template `t`, to a wrapper of one,
+    /// as a reference to the component the wrapper stands for (ACTIONS-1.6,
+    /// LISTS-2.4); None for any other reference.
+    pub(in crate::compile) fn through_one(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let mut plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let &Step::Elem(mut x) = plan.steps.last()? else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let before = plan.steps.len();
+        while let Some(k) = self.rd.one_held(rt, x) {
+            plan.steps.push(Step::Elem(k));
+            x = k;
+        }
+        (plan.steps.len() > before).then(|| self.ar.push_ref(plan))
+    }
+
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+        // An entry of a wrapper of one is its component's (LISTS-2.4).
+        let p = self.through_one(t, p).unwrap_or(p);
         let mut plan = self.ar.refs[p.index()].clone();
         // A `<functionIterates>`' entry `k` is entry `k` inside the list
         // its iterates (or them after its initial value) hold.
@@ -941,7 +1068,7 @@ impl<'a> Planning<'a> {
 
     /// Math text with references inside its brackets (`($a, 2)`) as an
     /// expression, its references its leaves.
-    fn piece_math(&mut self, frags: &[PieceFrag]) -> Result<ExprId> {
+    fn piece_math(&mut self, t: TemplateId, e: ElemId, frags: &[PieceFrag]) -> Result<ExprId> {
         let mut toks = Vec::new();
         let mut spelled = String::new();
         for frag in frags {
@@ -964,8 +1091,53 @@ impl<'a> Planning<'a> {
             }
         }
         let id = self.rd.parse_tokens(&mut self.ar, &toks, MathSrc(&[]))?;
-        self.ar.sym_text.insert(id, SymText::Spelled(spelled));
+        let text = match self.piece_read_opts(t, e, frags) {
+            Some(opts) => SymText::SpelledAs(spelled, Box::new(opts)),
+            None => SymText::Spelled(spelled),
+        };
+        self.ar.sym_text.insert(id, text);
         Ok(id)
+    }
+
+    /// How a math list's entry mixing text and references, `frags`, is
+    /// read (#2986): as its list's `splitSymbols` and `functionSymbols`
+    /// say, as its text entries are, with the references its
+    /// `referencesAreFunctionSymbols` names function symbols. None for an
+    /// entry of another element's list, or read by default.
+    fn piece_read_opts(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        frags: &[PieceFrag],
+    ) -> Option<crate::sym::ParseOpts> {
+        use crate::compile::spell_math;
+        let row = self.rd.own_row(t, e);
+        if row.component_type.list_entry() != Some(crate::components::EntryKind::Math) {
+            return None;
+        }
+        let d = self.rd.dast;
+        let mut opts = self.rd.list_read_opts(row.node).unwrap_or_default();
+        if row.node != NodeId::NONE
+            && let Some(a) = d.attr(row.node, "referencesAreFunctionSymbols")
+        {
+            let listed: Vec<String> = d
+                .attr_children(a)
+                .iter()
+                .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                .map(|&n| spell_math(d, &[n]))
+                .collect();
+            opts.ref_functions = frags
+                .iter()
+                .filter_map(|f| match f {
+                    PieceFrag::Ref(p) => Some(self.ar.refs[p.index()].node),
+                    PieceFrag::Text(_) => None,
+                })
+                .enumerate()
+                .filter(|&(_, n)| n != NodeId::NONE && listed.contains(&spell_math(d, &[n])))
+                .map(|(i, _)| i as u32)
+                .collect();
+        }
+        (!opts.is_default()).then_some(opts)
     }
 
     /// A piece of text parsed as math, as written (`1+1`, `pi`, `x`); None

@@ -228,6 +228,15 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
             }
+            // `content` (LISTS-2.8): a list of components of any kind,
+            // each its own item, shown one after another.
+            None if w.eq_ignore_ascii_case("content") => {
+                if w != "content" {
+                    out.case_warning = Some("content".into());
+                }
+                out.ty = ComponentType::ItemList;
+                return Ok(out);
+            }
             // Any other tag of an object or of content (LISTS-2.8): a list of
             // those components; its items must be of it.
             None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
@@ -312,6 +321,11 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
+    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
+    // reads it (#3163).
+    if *t == "math" && item.def().default_prop.is_none() && item.prop_index("math").is_some() {
+        return None;
+    }
     let refused = !is_read_as_entry(item)
         && item.typing().is_some_and(|ty| {
             !matches!(ty.stands_in, Some(StandsIn::IsItsValue { .. }))

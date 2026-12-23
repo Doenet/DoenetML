@@ -422,15 +422,7 @@ expectedFailures:
         ref: "#2991"
         reason: "numResponses is unknown; no warning at a forAnswer naming what isn't an answer (#3686)"
         fails:
-            - "after the load: n shows"
             - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'unexpected error cells-unknown-prop at "$o.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$f.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$r.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$v.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c.numResponses"'
             - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
             - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
             - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
@@ -444,9 +436,7 @@ expectedFailures:
             - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
             - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
             - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
-            - "after step 14 (setBoolean): n shows"
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
-            - "after step 15 (submit): n shows"
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
@@ -876,11 +866,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3746"
-        reason: "the submitted fields show blanks, before and after the reload (it once stopped the core at load)"
+        ref: "#4604"
+        reason: "a choice input's submitted response before any submission is the empty text, shown as nothing, not the blank"
         fails:
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (reload): shows"
+            - "after the load: shows"
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input
@@ -2561,7 +2550,7 @@ answer that makes its own input, it describes that input: `description.written`.
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
 through to the source's), #4249 (an answer's `<shortDescription>` and `<description>` go to no
-input written in it, with no warning), #4134 (on the cells core, a reference to a `<description>` written in an input is refused).
+input written in it, with no warning).
 
 **Cases.**
 
@@ -3329,7 +3318,6 @@ expectedFailures:
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a5\">$c</answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a6\">$g3</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"a7\"><award><group><'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
@@ -3816,12 +3804,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$c</award>'
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$r</award>'
             - 'after the load: unexpected error cells-unsupported at "<award><sequence type=\"letters\"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select'
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$gc</award>'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
 ```
@@ -3848,17 +3834,17 @@ expect:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a group or select in an award is cells-unsupported, and a collect can't be copied, so no warning at the list"
+        reason: "a group or select in an award is cells-unsupported, and a group holding a copy of a text collect is no value (cells-no-default-prop), so no warning at the list"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<list type=\"text\">a b</list>"'
             - 'after the load: no warning at "<list type=\"text\">c d</list>"'
             - 'after the load: no warning at "<list type=\"text\">e f</list>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
+            - "after the load: unexpected error cells-no-default-prop at \"<award>$gr</award>\""
 ```
 
 ```yaml case
@@ -3911,7 +3897,6 @@ expectedFailures:
             - 'after the load: no error at "<collect from=\"$g\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><list type=\"point\">'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
 ```
@@ -3988,12 +3973,9 @@ expectedFailures:
         ref: "#3668"
         reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"a\"><award><'
-            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"b\"><award><'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award matchPartial'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award matchPartial'
-            - 'after step 4 (submit): Error: the cells bridge has no renderer action _error.'
+            - "after step 14 (submit): $a.submittedResponse[1] is [\"<_error> with no value\"], expected \"x+y\""
+            - "after step 14 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected \"z\""
+            - "after step 14 (submit): $c.submittedResponse[2] is [\"<_error> with no value\"], expected true"
 ```
 
 ```yaml case
@@ -4049,10 +4031,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a <list> inside a <when> is cells-unsupported"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"a\"><award><'
-            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"b\"><award><'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.'
+            - "after step 32 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected 2"
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit
@@ -4229,8 +4208,7 @@ expectedFailures:
         ref: "#4338"
         reason: "the selectedValue the award reads isn't recorded as the response: it stays a blank"
         fails:
-            - "after step 2 (submit): p shows"
-            - "after step 4 (submit): p shows"
+            - "after the load: p shows \" 0\", expected \"＿ 0\""
 ```
 
 ```yaml case
@@ -4493,71 +4471,10 @@ expectedFailures:
         ref: "#3705"
         reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c1\"><award copy=\"$aw1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c2\"><award copy=\"$aw2\"'
             - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c4\"><award copy=\"$aw4\"'
             - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w6\"><award referencesAreResponses=\"$mi\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"c6\"><award copy=\"$aw6\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"e6s\"><award referencesAreResponses=\"$mi\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"s6\"><award referencesAreResponses=\"$mi\">'
-            - 'unexpected error cells-banned at "<answer name=\"e1\" extend=\"$e1s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e2\" extend=\"$e2s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e3\" extend=\"$e3s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e4\" extend=\"$e4s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e5\" extend=\"$e5s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e6\" extend=\"$e6s\" />"'
-            - 'unexpected error cells-unknown-prop at "$w1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w6.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c6.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e6.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s6.numSubmittedResponses"'
             - "after the load: nr shows"
-            - 'unexpected error cells-unknown-prop at "$w1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w6.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c6.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e6.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s6.numResponses"'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 11 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
@@ -4611,34 +4528,27 @@ expectedFailures:
         ref: "#3705"
         reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"w1\"><award referencesAreResponses=\"$r[1'
-            - 'unexpected error cells-unsupported at "<answer name=\"c1\"><award copy=\"$aw1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w2\"><award referencesAreResponses=\"$r[$i'
-            - 'unexpected error cells-unsupported at "<answer name=\"c2\"><award copy=\"$aw2\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"e1s\"><award referencesAreResponses=\"$r[1'
-            - 'unexpected error cells-unsupported at "<answer name=\"e2s\"><award referencesAreResponses=\"$r[$i'
-            - 'unexpected error cells-unsupported at "<answer name=\"s1\"><award referencesAreResponses=\"$r[1'
-            - 'unexpected error cells-unsupported at "<answer name=\"s2\"><award referencesAreResponses=\"$r[$i'
-            - 'unexpected error cells-banned at "<answer name=\"e1\" extend=\"$e1s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e2\" extend=\"$e2s\" />"'
-            - 'unexpected error cells-unknown-prop at "$w1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s2.numSubmittedResponses"'
-            - "after the load: nr shows"
-            - 'unexpected error cells-unknown-prop at "$w1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s2.numResponses"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after the load: unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 1 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 2 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 3 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 4 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 5 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 6 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 7 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 8 (submit): p1 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
+            - "after step 8 (submit): p2 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
+            - "after step 8 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 9 (typeMath): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 10 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 11 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 12 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 13 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 14 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 15 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 16 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - "after step 17 (submit): p1 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
+            - "after step 17 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
 ```
 
 ```yaml case
@@ -4676,16 +4586,8 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><award copy=\"$aw\"'
             - 'unexpected error cells-unsupported at "<answer name=\"es\"><award referencesAreResponses=\"$s.x\">'
             - 'unexpected error cells-unsupported at "<answer name=\"t\"><award referencesAreResponses=\"$s.x\">'
-            - 'unexpected error cells-banned at "<answer name=\"e\" extend=\"$es\" />"'
-            - 'unexpected error cells-unknown-prop at "$w.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.t.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.t.numSubmittedResponses"'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after the load: unexpected error cells-boxed-referent at \"<answer name=\\\"e\\\" extend=\\\"$es\\\" />\""
 ```
 
 ```yaml case
@@ -4796,95 +4698,14 @@ expectedFailures:
         ref: "#3705"
         reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c1\"><award copy=\"$aw1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d1\"><award copy=\"$bw1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c2\"><award copy=\"$aw2\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d2\"><award copy=\"$bw2\"'
             - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
             - 'unexpected error cells-unsupported at "<answer name=\"d3\"><award copy=\"$bw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w4\"><award referencesAreResponses=\"$sl\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"c4\"><award copy=\"$aw4\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d4\"><award copy=\"$bw4\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w5\"><award referencesAreResponses=\"$sl\">'
             - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
             - 'unexpected error cells-unsupported at "<answer name=\"d5\"><award copy=\"$bw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w6\"><award referencesAreResponses=\"$sl\">'
             - 'unexpected error cells-unsupported at "<answer name=\"c6\"><award copy=\"$aw6\"'
             - 'unexpected error cells-unsupported at "<answer name=\"d6\"><award copy=\"$bw6\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"e4s\"><award referencesAreResponses=\"$sl\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"e5s\"><award referencesAreResponses=\"$sl\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"e6s\"><award referencesAreResponses=\"$sl\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"s4\"><award referencesAreResponses=\"$sl\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"s5\"><award referencesAreResponses=\"$sl\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"s6\"><award referencesAreResponses=\"$sl\">'
-            - 'unexpected error cells-banned at "<answer name=\"e1\" extend=\"$e1s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e2\" extend=\"$e2s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e3\" extend=\"$e3s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e4\" extend=\"$e4s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e5\" extend=\"$e5s\" />"'
-            - 'unexpected error cells-banned at "<answer name=\"e6\" extend=\"$e6s\" />"'
-            - 'unexpected error cells-unknown-prop at "$w1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$d1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$d2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s2.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$d3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s3.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$d4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s4.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$d5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s5.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$w6.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$c6.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$d6.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e6.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s6.numSubmittedResponses"'
             - "after the load: nr shows"
-            - 'unexpected error cells-unknown-prop at "$w1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s2.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s3.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s4.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s5.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$w6.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$c6.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d6.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e6.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s6.numResponses"'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 12 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
@@ -4924,21 +4745,18 @@ expectedFailures:
         ref: "#3705"
         reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"w1\"><award referencesAreResponses=\"$l[$i]\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d1\"><award copy=\"$bw1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"e1s\"><award referencesAreResponses=\"$l[$i]'
-            - 'unexpected error cells-unsupported at "<answer name=\"s1\"><award referencesAreResponses=\"$l[$i]\"'
-            - 'unexpected error cells-banned at "<answer name=\"e1\" extend=\"$e1s\" />"'
-            - 'unexpected error cells-unknown-prop at "$w1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$d1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numSubmittedResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numSubmittedResponses"'
-            - "after the load: nr shows"
-            - 'unexpected error cells-unknown-prop at "$w1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$d1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$e1.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$sec2.s1.numResponses"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 1 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 2 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 3 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 4 (submit): p1 shows \"4 1 0 | 4 1 0 | ＿ 1 0 | ＿ 1 0\", expected \"4 1 0 | 4 1 0 | 4 1 0 | 4"
+            - "after step 4 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 6 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 7 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 8 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - "after step 9 (submit): p1 shows \"5 1 0 | 5 1 0 | ＿ 1 0 | ＿ 1 0\", expected \"5 1 0 | 5 1 0 | 5 1 0 | 5"
+            - "after step 9 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ```yaml case

@@ -124,12 +124,6 @@ expect: { shows: "0, 4, 9 1, 3, 4" }
 name: a target written as several values gives one place for each, among a sort referenced or with allowUnsorted
 doenetML: <setup><list type="number" name="v">30 10 20 10</list><sort name="s">$v</sort></setup><p><searchSorted target="5 10 25 99">$s</searchSorted></p><p><searchSorted allowUnsorted target="5 10 25 99">$v</searchSorted></p>
 expect: { shows: "1, 1, 4, 5 1, 1, 4, 5" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "one place for the whole target, 5, as if one value"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

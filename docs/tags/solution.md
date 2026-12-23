@@ -58,6 +58,59 @@ steps:
     - { do: close, name: sol, expect: { shows: "[false]", renders: { sol: { open: false } } } }
 ```
 
+### solution.display-mode: the host's display mode opens every solution, or draws none
+
+**Statement.** How a host lets a reader open a solution is the host's `solutionDisplayMode`
+(PLACEMENT-1.5's exceptions), which a case sets in its `flags`. With `button`, the default, a
+solution is as `solution.open` states. With `displayed`, every solution is drawn open from the load,
+its content shown, and a reload keeps it so. With `none`, no solution is drawn, so a reader can't
+open one, and its content is never shown. How `buttonRequirePermission` asks the host is the
+host's, which a case can't give.
+
+```yaml case
+name: with the button mode, a solution opens and closes as it does by default
+flags: { solutionDisplayMode: button }
+doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
+expect: { shows: q, renders: { sol: { heading: Solution, open: false } } }
+steps:
+    - { do: open, name: sol, expect: { shows: q A, renders: { sol: { open: true } } } }
+    - { do: close, name: sol, expect: { shows: q, renders: { sol: { open: false } } } }
+```
+
+```yaml case
+name: with the displayed mode, a solution is open from the load, its content shown
+flags: { solutionDisplayMode: displayed }
+doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
+expect:
+    shows: q A
+    renders: { sol: { heading: Solution, open: true } }
+    references:
+        - { ref: $sol.open, value: true }
+steps:
+    - do: reload
+      expect:
+          shows: q A
+          renders: { sol: { open: true } }
+          references:
+              - { ref: $sol.open, value: true }
+expectedFailures:
+    cells:
+        ref: "#4529"
+        reason: "open reads 0, though the solution is drawn open"
+        fails:
+            - "after the load: $sol.open is"
+            - "after step 1 (reload): $sol.open is"
+```
+
+```yaml case
+name: with the none mode, a solution's content is never shown
+flags: { solutionDisplayMode: none }
+doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
+expect: { shows: q }
+steps:
+    - { do: reload, expect: { shows: q } }
+```
+
 ## Extending
 
 ### solution.extend: a solution made by `extend` opens and closes on its own, and shows the same content
@@ -132,4 +185,20 @@ expectedFailures:
         fails:
             - "after step 1 (open): shows"
             - "after step 1 (open): renders sec.dv.sol: open"
+```
+
+```yaml case
+name: an extended solution shows its own paragraph after the source's, each reached through its name
+doenetML: <solution name="s"><p name="p1">x</p></solution><solution name="t" extend="$s"><p name="p2">y</p></solution><p name="q1" extend="$t.p1"/><p name="q2" extend="$t.p2"/>
+expect: { renders: { t: { open: false } } }
+steps:
+    - { do: open, name: t, expect: { showsOf: [{ name: t, shows: x y }, { name: q1, shows: x }, { name: q2, shows: y }] } }
+```
+
+```yaml case
+name: a paragraph in a solution in an extended section is reached through the extend's name
+doenetML: <section name="sec"><solution name="sol"><p name="p1">x</p></solution></section><section name="sec2" extend="$sec"/><p name="q" extend="$sec2.sol.p1"/>
+expect: { renders: { sec2.sol: { open: false } } }
+steps:
+    - { do: open, name: sec2.sol, expect: { showsOf: [{ name: q, shows: x }] } }
 ```

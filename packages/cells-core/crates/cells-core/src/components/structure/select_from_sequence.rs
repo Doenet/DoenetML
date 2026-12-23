@@ -42,6 +42,12 @@ component! {
         numItems: list_len { rendered },
         value: by_planner,
         hide: by_planner { rendered },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [values, selectedValues, numbers],
@@ -594,6 +600,8 @@ fn one_pick(
     let n_exclude = byte(exclude.len());
     let mut args = vec![draw, from, step, to];
     for x in exclude {
+        // One read from a text is the number it is (#3892).
+        let x = ctx.as_number(&mut wiring, x);
         args.push(wiring.hidden(param(x)));
     }
     wiring.set_entries(vec![

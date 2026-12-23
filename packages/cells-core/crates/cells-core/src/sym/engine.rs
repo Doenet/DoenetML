@@ -762,6 +762,47 @@ impl Engine {
             .collect()
     }
 
+    /// [`Self::template_binds`] entry by entry, when `template` and
+    /// `desired` are tuples (or lists) of as many entries: each entry's
+    /// binds, a leaf alone bound to its entry, and None for an entry that
+    /// runs no way back (a power) or matches no other way. None when they
+    /// are not such tuples (INTERACTION-2.4: a tuple writes the
+    /// coordinates that run backward).
+    #[allow(
+        clippy::type_complexity,
+        reason = "per entry, the binds template_binds gives"
+    )]
+    pub fn template_entry_binds(
+        &mut self,
+        template: Handle,
+        desired: Handle,
+    ) -> Option<Vec<Option<Vec<(u32, bool, Handle)>>>> {
+        let t = self.exprs[template.index()].clone();
+        let d = self.exprs.get(desired.index())?.clone();
+        let (Expr::Seq(tk, ts), Expr::Seq(dk, ds)) = (&t, &d) else {
+            return None;
+        };
+        if tk != dk || ts.len() != ds.len() {
+            return None;
+        }
+        Some(
+            ts.iter()
+                .zip(ds)
+                .map(|(te, de)| {
+                    let dh = self.push(de.clone());
+                    if let Expr::Sym(sym) = te
+                        && let Some((cell, math)) = leaf_of(&sym.name())
+                    {
+                        return (math || self.evaluate(dh, None).is_finite())
+                            .then(|| vec![(cell, math, dh)]);
+                    }
+                    let th = self.push(te.clone());
+                    self.template_binds(th, dh)
+                })
+                .collect(),
+        )
+    }
+
     /// The entries of `h`, by row, when it is a `rows` by `cols` matrix.
     pub fn matrix_entries(&mut self, h: Handle, rows: u32, cols: u32) -> Option<Vec<Handle>> {
         let Expr::Matrix(m) = &self.exprs[h.index()] else {

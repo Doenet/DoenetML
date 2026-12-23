@@ -60,6 +60,8 @@ component! {
         addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     combined_props {
         center: [cx, cy],
@@ -70,6 +72,8 @@ component! {
         numSides: numVertices,
         radius: circumradius,
         apothem: inradius,
+        circumRadius: circumradius,
+        inRadius: inradius,
     }
     // Its style overrides (ADR 0084), over its style's.
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }

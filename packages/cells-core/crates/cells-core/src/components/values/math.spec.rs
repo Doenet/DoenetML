@@ -497,4 +497,29 @@ spec! {
         request { "mi.expr" = "3x" }
         expect { "m.expr" = "3 x", "p.expr" = "3 x + x" }
     }
+
+    // Its shape, as the current core's (#2987): its entries as a list (a
+    // tuple's, anything else one item); it as a
+    // matrix (a tuple a column), its rows and columns, and its size. A
+    // math lowered to a number is that number's.
+    case "its shape reads back as a list and a matrix" {
+        doenet r#"<math name="m">(1,x)</math><math name="n">3</math>
+                  <list name="l">$m.list</list><list name="k">$n.list</list>
+                  <number name="c" extend="$m.numListItems"/>
+                  <math name="a" extend="$m.matrix"/><math name="b" extend="$n.matrix"/>
+                  <list name="s" type="number">$m.matrixSize</list>"#;
+        expect {
+            "l.numItems" = 2, "k.numItems" = 1, "c.value" = 2,
+            "a.expr" = "[[1], [x]]", "b.expr" = "[[3]]", "s.numItems" = 2,
+        }
+    }
+
+    // An `<m>` written in a math, or in a list of maths, is the math its
+    // LaTeX writes (#3163).
+    case "an m in a math or a list of maths is its math" {
+        doenet r#"<math name="a"><m>x^2</m></math>
+                  <math name="b"><m>y</m>+1</math>
+                  <list name="l" type="math"><m>x^2</m> 2</list>"#;
+        expect { "a.expr" = "x^2", "b.expr" = "y + 1", "l.numItems" = 2 }
+    }
 }

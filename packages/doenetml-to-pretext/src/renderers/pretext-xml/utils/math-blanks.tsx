@@ -10,6 +10,19 @@ import { MATH_BLANK_LATEX } from "@doenet/utils";
  */
 const BLANK_CHARACTERS = 8;
 
+/** The LaTeX the cells core sends for a math whose value is missing
+ * (REFERENCES-1.1): `＿`, as the viewer shows it. */
+const MISSING_MATH_LATEX = "＿";
+
+/**
+ * A math's LaTeX, or the missing value's when the core sends none (a tag
+ * the core has no contract for yet), so one such tag shows as missing
+ * where it is written and does not stop the whole document's export.
+ */
+export function latexOf(props: { latex?: string }): string {
+    return props.latex ?? MISSING_MATH_LATEX;
+}
+
 /**
  * Turn an expression's LaTeX into PreTeXt math content, with `<fillin>` where
  * an embedded input was left empty.

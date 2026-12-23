@@ -7,7 +7,7 @@
 
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
-use crate::components::{AttrKind, ChildrenKind};
+use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
@@ -324,6 +324,21 @@ impl<'a> Planning<'a> {
         let echo_type = self.echo_referent_type(t, e, referent);
         let echoes_referent =
             |i: usize, name: &str| echo_type.is_some_and(|ty| ty.prop_index(name) == Some(i));
+        // A referent of another type of its own: no composite or option,
+        // which the build reads through to what it holds.
+        // Told only along elements and iterations, whose types outlining
+        // knows; a pick's are its option's, which the build reads.
+        let plain_path = self.ar.refs[extend.index()]
+            .steps
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
+        let other_type = plain_path
+            && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
+                ty != component_type
+                    && ty.structure_kind().is_none()
+                    && ty.type_decl() != crate::components::TypeDecl::ByElement
+            })
+            && !of_prop;
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -338,6 +353,11 @@ impl<'a> Planning<'a> {
                     Source::absent()
                 }
                 _ if when == Some(i) => Source::constant(0.0),
+                // An extend of a component of another type is refused
+                // (doenet-e0065): its ports are another type's, which no
+                // prop aliases by position; each is the missing value
+                // (#4579).
+                _ if other_type => Source::constant(f64::NAN),
                 _ => Source::port_of(extend, i),
             })
             .collect();
@@ -436,11 +456,35 @@ impl<'a> Planning<'a> {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
+        // An extend that writes only `fixed` or `fixLocation`, as true,
+        // and no children: a bare copy, held (#4557). It is its referent
+        // again, so it follows it; its hold copies what it aliases
+        // (`holds`), so a change through it is refused, and one to its
+        // referent is not. Its flags are constants, which a copy built
+        // whole from its referent keeps: so only where no reference names
+        // the flag, which none could then set (ATTRIBUTES-2.4).
+        if extend.is_some_and(|p| self.extend_referent(t, p).is_some())
+            && !has_children
+            && bare
+            && !own_number
+            && !own_attrs.is_empty()
+            && own_attrs.iter().all(|o| {
+                (o.eq_ignore_ascii_case("fixed") || o.eq_ignore_ascii_case("fixLocation"))
+                    && self.rd.attr_flag(el, o)
+                    && HOLD_PROPS
+                        .iter()
+                        .position(|h| h.eq_ignore_ascii_case(o))
+                        .is_some_and(|k| !self.flags_named[k])
+            })
+        {
+            self.plan_bare_copy(t, e);
+            return Ok(());
+        }
         // An extend of what names no one element (a name in a pick, read
         // through the choice's interface) that writes display settings
-        // alone (`hide`): a bare copy, those settings its own, which
-        // display planning reads from its attributes (INHERITANCE-2.4,
-        // #3894).
+        // and style settings alone (`hide`, `styleNumber`): a bare copy,
+        // those settings its own, which display and style planning read
+        // from its attributes (INHERITANCE-2.4, #3894, #3163).
         if let Some(p) = extend
             && !has_children
             && bare
@@ -451,9 +495,10 @@ impl<'a> Planning<'a> {
             let display: Vec<usize> = own_attrs
                 .iter()
                 .filter_map(|o| {
-                    ty.prop_defs()
-                        .iter()
-                        .position(|d| d.from == PropFrom::Display && d.name.eq_ignore_ascii_case(o))
+                    ty.prop_defs().iter().position(|d| {
+                        matches!(d.from, PropFrom::Display | PropFrom::Style)
+                            && d.name.eq_ignore_ascii_case(o)
+                    })
                 })
                 .collect();
             if display.len() == own_attrs.len() {

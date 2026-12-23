@@ -44,6 +44,14 @@ pub struct PointRequest {
     pub values: [f64; 2],
 }
 
+/// Whether point request `p` asks for the point where it is.
+fn at_rest(cells: &[f64], p: &PointRequest) -> bool {
+    p.cells
+        .iter()
+        .zip(p.values)
+        .all(|(c, v)| cells.get(c.index()).is_some_and(|&now| now == v))
+}
+
 /// Tolerance for "this point landed where it was asked to".
 const REALIZED_TOL: f64 = 1e-6;
 
@@ -328,6 +336,17 @@ impl RequestEngine<'_> {
                 &mut realized,
             );
             if inv.conflicting {
+                // A point held where it is is kept only where it can be:
+                // the points moved without it (a vector whose tail reads
+                // its own displacement, #3369).
+                let moved: Vec<PointRequest> = pts
+                    .iter()
+                    .copied()
+                    .filter(|p| !at_rest(self.cells, p))
+                    .collect();
+                if !moved.is_empty() && moved.len() < pts.len() {
+                    return self.push_group(moved, origin, top);
+                }
                 self.inversion.dropped.push(origin);
                 return;
             }
@@ -354,7 +373,9 @@ impl RequestEngine<'_> {
                 && sx.is_finite()
                 && sy.is_finite()
             {
-                for p in &mut pts {
+                // A point asked where it is (the end a drag of the other
+                // holds, #3369) stays: the shift carries the points moved.
+                for p in pts.iter_mut().filter(|p| !at_rest(self.cells, p)) {
                     p.values[0] += sx;
                     p.values[1] += sy;
                 }
@@ -500,6 +521,46 @@ impl RequestEngine<'_> {
                             true
                         }
                         None => false,
+                    }
+                }
+                // The texts an item of a text names (a `selectMultiple`
+                // choice input bound to a text, choiceInput.bind): the
+                // texts whose bits are set, in order, joined by `, `,
+                // written to the text; a number that is no set of the
+                // places refused.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextItemsNamed { .. }
+                    ) =>
+                {
+                    let SymKind::TextItemsNamed { n } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, 1 + n as usize);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let whole = d.fract() == 0.0 && d >= 0.0 && d < 2f64.powi(i32::from(n));
+                    let named: Option<Vec<String>> = whole
+                        .then(|| {
+                            let texts = self.sym.texts.as_ref()?;
+                            Some(
+                                (0..n as usize)
+                                    .filter(|&i| (d / 2f64.powi(i as i32)).floor() % 2.0 == 1.0)
+                                    .map(|i| {
+                                        let x = self.value_after(inputs[1 + i]);
+                                        texts.get(x).unwrap_or("").to_string()
+                                    })
+                                    .collect(),
+                            )
+                        })
+                        .flatten();
+                    match (named, self.sym.texts.as_mut()) {
+                        (Some(named), Some(texts)) => {
+                            let joined = texts.intern(&named.join(", "));
+                            produced.write(inputs[0], joined);
+                            true
+                        }
+                        _ => false,
                     }
                 }
                 // A subset of the reals: the desired subset, as the
@@ -691,7 +752,22 @@ impl RequestEngine<'_> {
                         false
                     } else {
                         let engine = &mut *self.sym.engine;
-                        match engine.template_binds(template, Handle::from_value(d)) {
+                        let desired = Handle::from_value(d);
+                        // A tuple that matches only entry by entry writes
+                        // the entries that run backward; a leaf two
+                        // entries bind takes the first (INTERACTION-2.4).
+                        let binds = engine.template_binds(template, desired).or_else(|| {
+                            let entries = engine.template_entry_binds(template, desired)?;
+                            let mut seen = HashSet::default();
+                            let binds: Vec<_> = entries
+                                .into_iter()
+                                .flatten()
+                                .flatten()
+                                .filter(|&(cell, _, _)| seen.insert(cell))
+                                .collect();
+                            (!binds.is_empty()).then_some(binds)
+                        });
+                        match binds {
                             Some(binds) => {
                                 for (cell, math, w) in binds {
                                     let cell = CellIdx::new(cell);
@@ -886,7 +962,10 @@ impl RequestEngine<'_> {
                 {
                     let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
                     let inputs = self.program.operands_at(start, 2);
-                    let (h, k) = (self.cells[inputs[0].index()], self.cells[inputs[1].index()]);
+                    // The value as the writes before this one left it: a
+                    // point's two coordinates, each an entry of one math,
+                    // both land (#3444).
+                    let (h, k) = (self.value_after(inputs[0]), self.cells[inputs[1].index()]);
                     let d = desired[0].expect("the first output is asked: checked above");
                     let written = (!h.is_nan() && !d.is_nan())
                         .then(|| {

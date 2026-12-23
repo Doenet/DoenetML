@@ -320,6 +320,10 @@ pub(crate) struct Made {
     /// The component it belongs to without being its child: a stand-in's
     /// choice.
     pub(crate) owner: Option<Comp>,
+    /// The collect it copies, whose gathered items are its children, as
+    /// the build gives a copy of a collect copies of them (CORE-REQUESTS
+    /// row 97).
+    pub(crate) gathers_of: Option<Comp>,
 }
 
 /// A component as the stamping knows it: an element of a template, or a
@@ -358,6 +362,10 @@ pub(crate) struct TemplateGraph {
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
     pub(crate) counted: Vec<GraphNode>,
+    /// The spreadsheet cells a later cell at their place displaces, where
+    /// every build places them alike: nothing in their spreadsheet is
+    /// looked through.
+    pub(crate) displaced_cells: Vec<NodeId>,
     /// The nodes whose plan gives a document constant if they are one.
     pub(crate) document: Vec<GraphNode>,
     /// The symbolic templates, by [`GraphOp::Template`].
@@ -976,6 +984,7 @@ impl<'c> Stamp<'c> {
             kind,
             children: Vec::new(),
             owner: None,
+            gathers_of: None,
         });
         m
     }
@@ -1579,9 +1588,19 @@ impl<'c> Stamp<'c> {
                 // One math whose tuple is known only as the document runs
                 // (a math input, an entry an input chooses): its entry
                 // `j + 1`, the blank past its entries (#3444).
-                if let &[Some(node)] = nodes.as_slice()
-                    && let Some(expr) = self.math_target(node)
-                {
+                // A text is the math it writes, parsed in the tick, as a
+                // `<point>` reads it (CORE-REQUESTS row 152), as the build
+                // reads it.
+                let one = match *nodes.as_slice() {
+                    [Some(node)] if self.value_type(node) == PortType::Text => {
+                        let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![node]);
+                        self.label(parsed, node, &label);
+                        Some(parsed)
+                    }
+                    [Some(node)] => self.math_target(node),
+                    _ => None,
+                };
+                if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
                     let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
                     self.label(s, expr, &label);
@@ -1598,6 +1617,18 @@ impl<'c> Stamp<'c> {
                     });
                 }
                 (nodes.get(j as usize).copied().flatten(), label)
+            }
+            Arg::Ref(p, Sel::Dims) => {
+                let (nodes, label) = self.resolve_ref(p, t, Some(2));
+                // One math whose tuple is known only as the document runs:
+                // its count.
+                if let &[Some(node)] = nodes.as_slice()
+                    && let Some(expr) = self.math_target(node)
+                {
+                    return (self.op(t, OpSpec::Sym(SymKind::Count), vec![expr]), None);
+                }
+                let n = self.constant(nodes.len() as f64);
+                (Some(n), label)
             }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let (items, label) = self.resolve_items(p, t);
@@ -1760,6 +1791,9 @@ impl<'c> Stamp<'c> {
     pub(super) fn children(&self, c: Comp) -> Vec<Comp> {
         let Comp::Elem(t, e) = c else {
             let Comp::Made(m) = c else { unreachable!() };
+            if let Some(of) = self.g.made[m as usize].gathers_of {
+                return self.children(of);
+            }
             return self.g.made[m as usize].children.clone();
         };
         let row = self.c.plans.templates[t.index()].row(e);

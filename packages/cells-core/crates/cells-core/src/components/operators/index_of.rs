@@ -39,6 +39,12 @@ component! {
     value: Number,
     props {
         value: by_planner { rendered },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
         ..anchor
     }
     attributes {
