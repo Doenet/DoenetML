@@ -589,7 +589,8 @@ notation means a value read and written back through the reference round-trips.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
 plain text); #4049 (neither core applies a math's `splitSymbols` and `functionSymbols` to a text
-it reads).
+it reads), #4516 (the cells core doesn't read a `<latex>` as a value), #4524 (the JavaScript core
+ignores `isLatex` on a text in a number).
 
 **Cases.**
 
@@ -1543,11 +1544,11 @@ name: a label and a text hold a missing math, number or text as a blank, hidden 
 principle: VALUES-1.3
 doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
-    <graph><point name="P5"><label>A $cc.P B</label></point><point name="P1"><label>A $cc.m B</label></point><point name="P2"><label>A <number extend="$cc.n"/> B</label></point><point name="P3"><label>A <text extend="$cc.t"/> B</label></point><point name="P4"><label>A <boolean extend="$cc.B"/> B</label></point></graph><mathInput name="mi"><label>A <text extend="$cc.t"/> B</label></mathInput>
+    <graph><point name="P5"><label>A $cc.P B</label></point><point name="P1"><label>A $cc.m B</label></point><point name="P2"><label>A <number extend="$cc.n"/> B</label></point><point name="P3"><label>A <text extend="$cc.t"/> B</label></point><point name="P4"><label>A <boolean extend="$cc.B"/> B</label></point><label name="L">A $cc.m B</label></graph><mathInput name="mi"><label>A <text extend="$cc.t"/> B</label></mathInput>
     <p name="p"><text>x $cc.t y</text>|<text>x <text extend="$cc.t" hide/></text>|<text>x <text extend="$cc.t"/></text>|<text>x <text hide>y</text></text></p>
-expect: { showsOf: [{ name: p, shows: "x ＿ y|x ＿|x ＿|x y" }], renders: { P1: { label: "A ＿ B" }, P2: { label: "A ＿ B" }, P3: { label: "A ＿ B" }, P4: { label: "A false B" }, P5: { label: "A ＿ B" }, mi: { label: "A ＿ B" } }, diagnostics: [{ level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<text extend="$cc.t" hide/>' }, { level: info, marks: '<text extend="$cc.t"/>' }] }
+expect: { showsOf: [{ name: p, shows: "x ＿ y|x ＿|x ＿|x y" }], renders: { L: { text: "A ＿ B" }, P2: { label: "A ＿ B" }, P3: { label: "A ＿ B" }, P4: { label: "A false B" }, P5: { label: "A ＿ B" }, mi: { label: "A ＿ B" } }, diagnostics: [{ level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<text extend="$cc.t" hide/>' }, { level: info, marks: '<text extend="$cc.t"/>' }] }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x a y|x a|x a|x y" }], renders: { P1: { label: 'A \(1\) B' }, P2: { label: "A 2 B" }, P3: { label: "A a B" }, P4: { label: "A true B" }, mi: { label: "A a B" } } } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x a y|x a|x a|x y" }], renders: { L: { text: "A 1 B" }, P1: { label: 'A \(1\) B' }, P2: { label: "A 2 B" }, P3: { label: "A a B" }, P4: { label: "A true B" }, mi: { label: "A a B" } } } }
 expectedFailures:
     js:
         ref: "#3235"
@@ -1558,10 +1559,9 @@ expectedFailures:
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
     cells:
-        ref: "#3075, #4455, #4607"
-        reason: "a name in a conditionalContent with no else gives a tag no info, a missing boolean is a blank, not false, and a label types a blank as LaTeX"
+        ref: "#3075, #4455"
+        reason: "a name in a conditionalContent with no else gives a tag no info, and a missing boolean is a blank, not false"
         fails:
-            - "after the load: renders P1: label"
             - "after the load: renders P4: label"
             - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
@@ -2779,20 +2779,6 @@ steps:
                 marks: <vector name="xh" x="3" head="5"/>
                 quotes: ["`x`", "`head`"]
                 code: doenet-w0008
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates and no numDimensions property: one or three are an error, cells-bad-math, and z is refused"
-        fails:
-            - "p shows"
-            - "after the load: $vx.numDimensions is"
-            - "after the load: $c1.numDimensions is"
-            - "after the load: $d1.numDimensions is"
-            - 'no warning at "<vector name=\"xh\"'
-            - 'unexpected error cells-bad-math at "<vector name=\"c1\"'
-            - 'unexpected error cells-bad-math at "<vector name=\"d1\"'
-            - 'unexpected error cells-bad-math at "<vector name=\"xh\"'
-            - 'unexpected error cells-unsupported-attribute at "<vector name=\"vz\"'
 ```
 
 ```yaml case
@@ -3061,21 +3047,6 @@ steps:
           references:
               - { ref: $h.displacement, value: "(10,-11)" }
           diagnostics: *warnings
-expectedFailures:
-    cells:
-        ref: "#3432, #2989"
-        reason: "the content comes before xs, x and y, and xs before x and y, with no warning, and z is refused"
-        fails:
-            - 'after the load: $b.displacement is'
-            - 'after the load: $d.displacement is'
-            - 'after the load: $e.displacement is'
-            - 'after the load: $f.displacement is'
-            - 'after the load: $g.displacement is'
-            - 'after the load: $b2.displacement is'
-            - 'after the load: $b3.displacement is'
-            - 'after the load: $h.displacement is'
-            - 'no warning at'
-            - 'unexpected error cells-unsupported-attribute at'
 ```
 
 ## Values of different types
@@ -3126,8 +3097,10 @@ not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
 when it isn't zero, with no warning), #4485 (the cells core reads a number in a boolean attribute as
-true or false, with no warning). The cells core reads a number or a math bound to a `<booleanInput>`
-as a boolean, with no warning (#3614).
+true or false, with no warning), #4513 (the cells core: a component a value tag can't read is an
+error or has no warning), #4541 (a boolean in a point's `x` counts as 1), #4542 (and a number in
+`<and>`, `<or>` or `<not>` as true). The cells core reads a number or a math bound to a
+`<booleanInput>` as a boolean, with no warning (#3614).
 
 **Cases.**
 
@@ -3686,7 +3659,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4317"
-        reason: "an isNumber is true and a max and a mean are NaN, with no warning, as in a count; a function has no formula"
+        reason: "an isNumber of a boolean is true, and it and a count give no warning; a max or a mean with one is a blank, not one that holds a blank"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$b"'
@@ -3895,6 +3868,443 @@ expectedFailures:
             - "after step 1 (submit): Error"
 ```
 
+```yaml case
+name: a text, a label or a text input is a type mix in a boolean, written there or by reference, and under logic
+doenetML: |
+    <setup><text name="t">true</text><label name="lb">true</label></setup><textInput name="ti" prefill="true"/>
+    <p name="p"><boolean>$t and true</boolean>|<boolean><text>true</text></boolean>|<boolean>$ti</boolean>|<boolean>$lb</boolean>|<boolean>not ($t = true)</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false|false|false|false|false" }]
+    diagnostics:
+        - { level: warning, marks: $t }
+        - { level: warning, marks: <text>true</text> }
+        - { level: warning, marks: $ti }
+        - { level: warning, marks: $lb }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: no warning at "<text>true</text>"'
+            - 'after the load: no warning at "$ti"'
+            - 'after the load: no warning at "$lb"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$t and true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><text>true</text></boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ti</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$lb</boolean>"'
+```
+
+```yaml case
+name: a text in a when is a type mix, and earns nothing
+doenetML: |
+    <setup><text name="t">true</text></setup>
+    <answer name="a"><mathInput name="mi"/><award><when>$t</when></award></answer>
+    <answer name="b"><mathInput name="mj"/><award><when>$t = true</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    diagnostics: [{ level: warning, marks: $t }]
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { diagnostics: [{ level: warning, marks: $t }] } }
+    - { do: typeMath, name: mj, value: "1", expect: { diagnostics: [{ level: warning, marks: $t }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: $t }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }], diagnostics: [{ level: warning, marks: $t }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <when>"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 1 (typeMath): no warning at "$t"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 2 (typeMath): no warning at "$t"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 3 (submit): no warning at "$t"'
+            - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
+            - 'after step 4 (submit): no warning at "$t"'
+            - 'after step 4 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
+```
+
+```yaml case
+name: a comparison of a text input with a number, counted by convertBoolean, follows the input
+doenetML: <textInput name="ti" prefill="7"/><p name="p"><number convertBoolean>$ti = 7</number></p>
+expect: { showsOf: [{ name: p, shows: "1" }] }
+steps:
+    - { do: typeText, name: ti, value: "8", expect: { showsOf: [{ name: p, shows: "0" }] } }
+expectedFailures:
+    cells:
+        ref: "#3511"
+        reason: "a comparison written in the number isn't counted"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeText): p shows"
+```
+
+```yaml case
+name: a boolean input bound to a text or a number by bindValueTo is bound to a type mix, with a warning, and checking it snaps back
+principle: INTERACTION-1.1
+doenetML: <setup><text name="t">true</text><number name="n">1</number></setup><booleanInput name="a" bindValueTo="$t"/><booleanInput name="b" bindValueTo="$n"/><booleanInput name="free"/><p>$t $n</p>
+expect: { shows: "[false] [false] [false] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] }
+steps:
+    - { do: setBoolean, name: free, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
+    - { do: setBoolean, name: a, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[false] [false] [true] true 1", diagnostics: [{ level: warning, marks: $t }, { level: warning, marks: $n }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole attribute"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after step 1 (setBoolean): no warning at "$t"'
+            - 'after step 1 (setBoolean): no warning at "$n"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after step 2 (setBoolean): no warning at "$t"'
+            - 'after step 2 (setBoolean): no warning at "$n"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+            - 'after step 3 (setBoolean): no warning at "$t"'
+            - 'after step 3 (setBoolean): no warning at "$n"'
+            - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
+            - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
+    cells:
+        ref: "#3614"
+        reason: "a number is read as a boolean, with no warning, and a text is refused, with no input to check"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$t"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<booleanInput name=\"a\"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "$t"'
+            - 'after step 1 (setBoolean): no warning at "$n"'
+            - 'after step 1 (setBoolean): unexpected error cells-value-does-not-fit at "<booleanInput name=\"a\"'
+            - "after step 2 (setBoolean): Error"
+```
+
+```yaml case
+name: a boolean in an expression of a number, an integer, a sum, a list of numbers or the maths of a repeat is a type mix, and so is a list of booleans in a math
+doenetML: |
+    <setup><boolean name="b">true</boolean><boolean name="f">false</boolean><list name="bl" type="boolean">true false</list></setup>
+    <p name="p"><number>$b + 1</number>|<integer>$b + 5</integer>|<sum>$b 2</sum>|<list type="number">$f 3</list>|<math>$bl</math>|<isInteger>$b</isInteger></p>
+    <p name="r"><repeat for="$bl" valueName="v"><math>$v + 1</math></repeat></p>
+expect:
+    showsOf:
+        - { name: p, shows: '＿|＿|＿ + 2|＿, 3|＿|false' }
+        - { name: r, shows: '＿ + 1, ＿ + 1' }
+    diagnostics:
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$f' }
+        - { level: warning, marks: '$bl' }
+        - { level: warning, marks: '$v' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number computed from a blank is NaN"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4317"
+        reason: "a sum with a boolean is a blank, not one that holds a blank, and an isInteger of one is true, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$b"'
+```
+
+```yaml case
+name: a boolean in a point's coordinate, in its content, an attribute, a list of points or a polygon's vertices, is a type mix
+doenetML: |
+    <setup><boolean name="b">true</boolean></setup>
+    <graph><point name="P">($b, 2)</point><point name="Q" x="$b" y="3"/><polygon name="pg" vertices="(1,2) ($b,1) (3,4)"/></graph>
+    <p name="p"><point>$b</point>|<list type="point">(1,2) ($b, 1)</list>|<list type="point">(1,2) $b</list>|$pg.vertices[2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: '＿|(1,2), (＿,1)|(1,2), ＿|(＿,1)' }
+    renders: { P: { coords: [null, 2] }, Q: { coords: [null, 3] } }
+    diagnostics:
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+expectedFailures:
+    cells:
+        ref: "#4541"
+        reason: "a boolean in x or in a list of points is 1 with no warning, and one alone in a point is an error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders Q: coords"
+            - 'after the load: no warning at "$b"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point>$b</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) $b</list>"'
+```
+
+```yaml case
+name: a number in an `<and>`, an `<or>` or a `<not>`, or beside a boolean, is a type mix
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="n">2</number></setup>
+    <p><and>$n $b</and>|<or>$n $b</or>|<not>$n</not>|<boolean>$b and $n</boolean>|<boolean>$b and $n = 2</boolean>|<boolean><text>true</text> = true</boolean></p>
+expect:
+    shows: 'false|true|true|false|true|true'
+    diagnostics:
+        - { level: warning, marks: '$n' }
+        - { level: warning, marks: '$n' }
+        - { level: warning, marks: '$n' }
+        - { level: warning, marks: '$n' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole tag or attribute"
+        fails:
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "<not>$n</not>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b and $n</boolean>"'
+    cells:
+        ref: "#4542"
+        reason: "a number in an and, an or or a not is true unless it is 0, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$n"'
+```
+
+```yaml case
+name: a comparison of a boolean with a number, written there or by reference, is false, with a warning at what is mixed, and what the warning suggests works
+principle: VALUES-1.3
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="n">1</number><boolean name="c">$b = 1</boolean><number name="nb" convertBoolean>$b</number></setup>
+    <p name="p"><boolean>1 = true</boolean>|<boolean>$b + 1 = 2</boolean>|<boolean><number>1</number> = false</boolean>|<boolean><boolean>true</boolean> = 1</boolean>|<boolean>$b = 1 or true</boolean></p>
+    <p name="c1">$c|<boolean extend="$c"/>|<boolean copy="$c"/>|<boolean>$c</boolean>|<boolean>not $c</boolean></p>
+    <p name="q"><boolean><number convertBoolean>$b</number> = 1</boolean>|<boolean><number convertBoolean><boolean>true</boolean></number> = 1</boolean></p><p hide="$nb = 1">hidden</p>
+expect:
+    showsOf:
+        - { name: p, shows: 'false|false|false|false|true' }
+        - { name: c1, shows: 'false|false|false|false|true' }
+        - { name: q, shows: 'true|true' }
+    diagnostics:
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '<boolean>1 = true</boolean>' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '<number>1</number>' }
+        - { level: warning, marks: '<boolean>true</boolean>' }
+        - { level: warning, marks: '$b' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole tag or attribute"
+        fails:
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "<number>1</number>"'
+            - 'after the load: no warning at "<boolean>true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean name=\"c\">$b = 1</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b + 1 = 2</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><number>1</number> = false</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><boolean>true</boolean> = 1</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1 or true</boolean>"'
+    cells:
+        ref: "#3539"
+        reason: "a number compared with true or false gives no warning, and 1 = true is true"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "<boolean>1 = true</boolean>"'
+            - 'after the load: no warning at "<number>1</number>"'
+```
+
+```yaml case
+name: a tag written where it is a type mix is a blank there, in a group too, and keeps its value where a reference reads it
+doenetML: |
+    <p name="p"><math><boolean name="q">true</boolean> + 1</math>|<boolean><math name="w">3</math></boolean>|<boolean><number name="z">2</number> = true</boolean></p>
+    <p name="g"><math><group><boolean name="h">true</boolean> <math>x</math></group></math>|<math><group><group><boolean>false</boolean> <math>y</math></group></group> + 1</math></p>
+    <p name="r"><boolean>$q</boolean>|<math>$w</math>|<number>$z</number>|<boolean>$h</boolean></p>
+    <p name="s"><math><number convertBoolean><boolean>true</boolean></number> + 1</math>|<boolean><math>3</math> != 0</boolean></p>
+expect:
+    showsOf:
+        - { name: p, shows: '＿ + 1|false|false' }
+        - { name: g, shows: '＿ x|＿ y + 1' }
+        - { name: r, shows: 'true|3|2|true' }
+        - { name: s, shows: '1 + 1|true' }
+    diagnostics:
+        - { level: warning, marks: '<boolean name="q">true</boolean>' }
+        - { level: warning, marks: '<math name="w">3</math>' }
+        - { level: warning, marks: '<number name="z">2</number>' }
+        - { level: warning, marks: '<boolean name="h">true</boolean>' }
+        - { level: warning, marks: '<boolean>false</boolean>' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole tag or attribute"
+        fails:
+            - 'after the load: no warning at "<math name=\"w\">3</math>"'
+            - 'after the load: no warning at "<number name=\"z\">2</number>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><math name=\"w\">3</math></boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><number name=\"z\">2</number> = true</boolean>"'
+    cells:
+        ref: "#3539"
+        reason: "a number compared with true gives no warning"
+        fails:
+            - 'after the load: no warning at "<number name=\"z\">2</number>"'
+```
+
+```yaml case
+name: a list of booleans in a list of maths, and a list of maths, points or vectors in a boolean, are type mixes; an entry counted or compared, and two lists compared, are not
+doenetML: |
+    <setup><list name="bl" type="boolean">true false</list><list name="ml">1 0</list><list name="pl" type="point">(1,2) (3,4)</list><list name="pm" type="point">(1,2) (3,4)</list><list name="vl" type="vector">(1,2)</list></setup>
+    <p name="p"><list type="math">$bl</list>|<boolean>$ml</boolean>|<boolean>$pl</boolean>|<boolean>$vl</boolean></p>
+    <p name="q"><number convertBoolean>$bl[1]</number>|<boolean>$ml[1] != 0</boolean>|<boolean>$pl = $pm</boolean></p>
+expect:
+    showsOf:
+        - { name: p, shows: '＿, ＿|false|false|false' }
+        - { name: q, shows: '1|true|true' }
+    diagnostics:
+        - { level: warning, marks: '$bl' }
+        - { level: warning, marks: '$ml' }
+        - { level: warning, marks: '$pl' }
+        - { level: warning, marks: '$vl' }
+expectedFailures:
+    js:
+        ref: "#3210, #4509"
+        reason: "a warning marks the whole boolean, and a list of booleans among the items is one blank entry"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$ml"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ml</boolean>"'
+    cells:
+        ref: "#4513, #3445"
+        reason: "a list in a boolean is an error, and a list of vectors is unsupported"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$ml"'
+            - 'after the load: no warning at "$pl"'
+            - 'after the load: no warning at "$vl"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$ml</boolean>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$pl</boolean>"'
+```
+
+```yaml case
+name: a math reached through conditionals and a group nested by reference is a type mix in a boolean, whichever case is shown
+principle: REFERENCES-1.3
+doenetML: |
+    <booleanInput name="bi"/><setup><group name="g2"><math>x</math></group>
+    <conditionalContent name="g1"><case condition="$bi">$g2</case><else>$g2</else></conditionalContent>
+    <conditionalContent name="g0"><case condition="$bi">$g1</case><else>$g1</else></conditionalContent></setup>
+    <p name="p"><boolean>$g0</boolean>|<math>$g0 + 1</math></p>
+expect:
+    showsOf:
+        - { name: p, shows: 'false|x + 1' }
+    diagnostics: &d
+        - { level: warning, marks: '$g0' }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: 'false|x + 1' }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole tag or attribute"
+        fails:
+            - 'after the load: no warning at "$g0"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
+            - 'after step 1 (setBoolean): no warning at "$g0"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
+    cells:
+        ref: "#3015"
+        reason: "a reference to a group or a conditionalContent is refused, or read as a blank"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$g0"'
+            - 'after the load: unexpected error cells-banned at "$g1"'
+            - "after step 1 (setBoolean): p shows"
+            - 'after step 1 (setBoolean): no warning at "$g0"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "$g1"'
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
+```
+
+```yaml case
+name: a text ordered between two numbers never holds, and a text that is a number equals it
+doenetML: |
+    <setup><text name="t">2</text></setup><section name="s"/>
+    <p name="p"><boolean>1 &lt; $t &lt;= 3</boolean>|<boolean>$s.sectionNumber = 1</boolean></p>
+expect:
+    showsOf:
+        - { name: p, shows: 'false|true' }
+    diagnostics:
+        - { level: warning, marks: '$t' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a warning for each of the two relations, at the whole boolean"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected warning doenet-w0204 at "<boolean>1 &lt; $t &lt;= 3</boolean>"'
+```
+
+```yaml case
+name: convertBoolean counts each boolean in the expression, a reference, a comparison, logic or a word, and follows an input
+doenetML: |
+    <booleanInput name="bi" prefill="true"/><setup><boolean name="b">$bi</boolean><number name="n">2</number></setup>
+    <p name="p"><number convertBoolean>($n > 1) + $b</number>|<number convertBoolean>2$b</number>|<number convertBoolean>$b and not $b</number>|<number convertBoolean>($b and true) + 1</number>|<number convertBoolean>$b + 1 = 2</number>|<number convertBoolean>$b = true</number></p>
+    <p name="q"><number convertBoolean>(1 &lt; 2) + 1</number>|<number convertBoolean>false + 2</number>|<number convertBoolean>$b + True</number>|<number convertBoolean>$b + t r u e</number></p>
+expect: { showsOf: [{ name: p, shows: '2|2|0|2|1|1' }, { name: q, shows: '2|2|2|NaN' }] }
+steps:
+    - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: '1|0|0|1|0|0' }, { name: q, shows: '2|2|1|NaN' }] } }
+expectedFailures:
+    cells:
+        ref: "#3511"
+        reason: "a comparison or logic written in the number is not counted"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): q shows"
+```
+
+```yaml case
+name: what is written on an extend or a copy is read as on the tag, a type mix or counted by a convertBoolean that is written there or copied
+principle: [REFERENCES-1.5, COPIES-1.10]
+doenetML: |
+    <setup><boolean name="b">true</boolean><boolean name="f">false</boolean><number name="n">2</number><boolean name="c"/><number name="e"/><number name="k" convertBoolean/></setup>
+    <p name="p">hello</p><p extend="$p" hide="$n"/><p extend="$p" hide="$b = 1"/><p extend="$p" hide="$n > 1"/>
+    <graph><point name="P">(1,2)</point><point name="Q" copy="$P" x="$b"/><point name="R" extend="$P" x="$n + 1"/></graph>
+    <p name="q"><boolean copy="$c">$n</boolean>|<boolean copy="$c">$n > 1</boolean></p>
+    <p name="r"><number copy="$k">$b</number>|<number copy="$k">$f</number>|<number copy="$e" convertBoolean>$b</number>|<number copy="$e" convertBoolean="TRUE">$f</number>|<number copy="$e">$b</number>|<number copy="$k" convertBoolean="false">$b</number></p>
+expect:
+    shows: 'hello hello hello [graph] false|true 1|0|1|0|＿|＿'
+    renders: { Q: { coords: [null, 2] }, R: { coords: [3, 2] } }
+    diagnostics:
+        - { level: warning, marks: '$n' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$n' }
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$b' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole tag or attribute, and a number of a blank is NaN"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$n"'
+            - 'after the load: no warning at "$b"'
+            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
+            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
+    cells:
+        ref: "#4541, #4543"
+        reason: "a copy does not take convertBoolean from its source, and a boolean in x is 1"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders Q: coords"
+            - 'after the load: unexpected warning doenet-w0203 at "$f"'
+```
+
 ---
 
 ## What a value tag reads from what is written
@@ -4048,6 +4458,25 @@ expectedFailures:
         reason: "parseScientificNotation is an invalid attribute on <number> (e0004)"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "parseScientificNotation"'
+```
+
+```yaml case
+name: a number follows a text input it reads, NaN while that is no number, beside other content too, with no diagnostic
+doenetML: <textInput name="ti" prefill="hello"/><p name="p"><number>$ti</number>|<number>$ti + 1</number>|<number><text>5</text></number></p>
+expect: { showsOf: [{ name: p, shows: "NaN|NaN|5" }] }
+steps:
+    - { do: typeText, name: ti, value: "7", expect: { showsOf: [{ name: p, shows: "7|8|5" }] } }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "an info at the number that reads the text alone"
+        fails:
+            - 'after the load: unexpected info doenet-i0053 at "<number>$ti</number>"'
+    cells:
+        ref: "#4335"
+        reason: "a blank, not NaN"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written

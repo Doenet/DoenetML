@@ -150,16 +150,6 @@ steps:
               g2.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
               g3.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
 expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "vertices gives one coordinate, not points"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
-            - "after step 1 (typeMath): p1 shows"
-            - "after step 1 (typeMath): p2 shows"
-            - "after step 1 (typeMath): p3 shows"
     js:
         ref: "#4408"
         reason: "a vertex with a blank coordinate is sent with both coordinates null"
@@ -206,13 +196,6 @@ steps:
       expect:
           references:
               - { ref: $c.length, value: 11 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "vertices gives one coordinate, not points"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $c.vertices[2] is"
 ```
 
 ```yaml case

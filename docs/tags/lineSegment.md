@@ -289,8 +289,6 @@ expectedFailures:
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.endpoints[2] is"
             - "after the load: $s.midpoint is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"T\">'
 ```
 
 ## Midpoint, slope and length
@@ -976,6 +974,12 @@ expectedFailures:
         ref: "#3447"
         reason: "an index into endpoints gives that endpoint's first coordinate, not the endpoint"
         fails:
+            - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[$n]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
 ```
@@ -2219,19 +2223,6 @@ steps:
       expect:
           renders:
               s: { endpoints: [[-4, 1], [-10, -1]] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and endpointsDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $s.draggable is"
-            - "after the load: $s.endpointsDraggable is"
-            - "after step 4 (setBoolean): $s.draggable is"
-            - "after step 4 (setBoolean): $s.endpointsDraggable is"
-            - "after step 8 (setBoolean): $s.draggable is"
-            - "after step 8 (setBoolean): $s.endpointsDraggable is"
-            - "after step 12 (setBoolean): $s.draggable is"
-            - "after step 12 (setBoolean): $s.endpointsDraggable is"
 ```
 
 ```yaml case
