@@ -238,6 +238,16 @@ impl Reader<'_> {
         let display = self.display(c);
         let missing = self.missing(c, "value");
         let value = self.num(c, "value");
+        // The exact number a reader typed, beside its number (ADR 0141).
+        if let Some(cell) = prop_cell(self.doc, c, "value")
+            && let Some(&h) = self.doc.exact.get(&cell)
+        {
+            return self
+                .doc
+                .math
+                .engine
+                .display_latex(crate::sym::Handle::new(h), &display);
+        }
         let expr = prop_cell(self.doc, c, "expr");
         if let Some(cell) = expr
             && !self.cell(cell).is_nan()

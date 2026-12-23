@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 53,
-            "computed": 237,
+            "computed": 203,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 305,
+        "missing_properties": 271,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 536,
+        "refused_attributes": 517,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -369,7 +369,6 @@
                     "xLabel",
                     "yLabel",
                     "hasAuthorAnnotations",
-                    "categories",
                     "showLegend",
                     "xMin",
                     "xMax",
@@ -383,13 +382,8 @@
             "properties": 38,
             "refused": [
                 "disabled",
-                "bins",
                 "legend",
                 "legendPosition",
-                "xMin",
-                "xMax",
-                "yMin",
-                "yMax",
                 "displayValues",
                 "markers"
             ]
@@ -445,20 +439,10 @@
                     "variables",
                     "latex",
                     "text",
-                    "numMinima",
-                    "minima",
                     "minimumLocations",
                     "minimumValues",
-                    "globalMinimum",
-                    "globalInfimum",
-                    "numMaxima",
-                    "maxima",
                     "maximumLocations",
                     "maximumValues",
-                    "globalMaximum",
-                    "globalSupremum",
-                    "numExtrema",
-                    "extrema",
                     "extremumLocations",
                     "extremumValues"
                 ],
@@ -469,7 +453,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "xScale",
                 "yScale",
                 "numInputs",
                 "numOutputs",
@@ -697,19 +680,7 @@
             ],
             "attributes": 34,
             "missing": {
-                "computed": [
-                    "hiddenControls",
-                    "extrapolateBackwardMode",
-                    "extrapolateForwardMode",
-                    "fs",
-                    "numXCriticalPoints",
-                    "xCriticalPoints",
-                    "numYCriticalPoints",
-                    "yCriticalPoints",
-                    "numCurvatureChangePoints",
-                    "curvatureChangePoints",
-                    "f"
-                ]
+                "computed": ["fs", "f"]
             },
             "properties": 47,
             "property_errors": [
@@ -1831,15 +1802,11 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 41,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 42,
             "refused": [
                 "disabled",
                 "rotationHandleVertices",
-                "allowRotation",
-                "allowReflection",
                 "addControls",
                 "controlOrder"
             ]
@@ -1884,25 +1851,9 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 47,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 45,
-            "refused": [
-                "disabled",
-                "rigid",
-                "rotationHandleVertices",
-                "rotateAround",
-                "rotationCenter",
-                "rotationVertex",
-                "allowRotation",
-                "allowTranslation",
-                "allowDilation",
-                "minShrink",
-                "allowReflection",
-                "addControls",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "repeat": {
             "attributes": 9,
@@ -2494,20 +2445,10 @@
                     "variables",
                     "latex",
                     "text",
-                    "numMinima",
-                    "minima",
                     "minimumLocations",
                     "minimumValues",
-                    "globalMinimum",
-                    "globalInfimum",
-                    "numMaxima",
-                    "maxima",
                     "maximumLocations",
                     "maximumValues",
-                    "globalMaximum",
-                    "globalSupremum",
-                    "numExtrema",
-                    "extrema",
                     "extremumLocations",
                     "extremumValues"
                 ],
@@ -2518,7 +2459,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "xScale",
                 "yScale",
                 "numInputs",
                 "numOutputs",
