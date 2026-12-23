@@ -344,7 +344,9 @@ pub enum SymKind {
     /// The number in input 0 as an expression: what a choice's stand-in
     /// for a math reads from a case whose math is lowered, or a number
     /// (ADR 0076 §5), so a math leaf reading it has the number; the
-    /// missing value stays missing. One-way.
+    /// missing value stays missing; a sort's number operand among maths
+    /// (#3859). Its inverse writes the number the expression written
+    /// evaluates to, and drops one that evaluates to none.
     NumberAsMath,
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
@@ -1149,6 +1151,8 @@ impl SymKind {
             }
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
+            // A number read as math writes the number it evaluates to.
+            SymKind::NumberAsMath => 1,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },

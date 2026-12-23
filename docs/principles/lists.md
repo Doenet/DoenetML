@@ -547,9 +547,8 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #3859 (on the cells core, with a list among a sort's operands, a
-value written to a sorted entry showing a `<number>` is dropped), #4313 (on the cells core an index
-into a sort of points is a number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
+**Status.** Known violations: #4313 (on the cells core an index into a sort of points is a
+number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
 of the drag moves the neighbor).
 
 **Cases.**
@@ -884,14 +883,6 @@ steps:
       value: "4"
       expect:
           shows: "5 4 3, 8 3, 4, 5, 8 [3] [8]"
-expectedFailures:
-    cells:
-        ref: "#3859"
-        reason: "with a list among them the operands are maths, and a math made from a number has no way back to it: the write to $b is dropped (one to the list's entry lands)"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after a save and reload"
 ```
 
 ```yaml case

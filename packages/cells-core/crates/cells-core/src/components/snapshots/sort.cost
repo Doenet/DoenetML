@@ -1,6 +1,7 @@
 numbers in increasing order: cells 37 · essential 0 · constant 37 · instrs 0 · components 9
 an operand from an input moves in the order: cells 24 · essential 1 · constant 15 · instrs 5 · components 9
 a write to a sorted entry lands on its operand, and the sort sorts again: cells 32 · essential 7 · constant 16 · instrs 7 · components 8
+a write to a sorted number among maths lands on the number: cells 35 · essential 7 · constant 18 · instrs 8 · components 11
 a write to a shuffled entry lands on the operand it shows: cells 43 · essential 7 · constant 24 · instrs 10 · components 11
 a shuffle holds every operand once, in the order the seed drew: cells 43 · essential 0 · constant 43 · instrs 0 · components 13
 a shuffled value follows its operand, in the place drawn: cells 32 · essential 1 · constant 22 · instrs 7 · components 11
