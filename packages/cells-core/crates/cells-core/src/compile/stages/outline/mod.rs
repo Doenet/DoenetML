@@ -50,6 +50,9 @@ struct Outlining<'a> {
     /// By (template, element), the container copies expanding now and
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
+    /// The container copies expanding now, in the order they started:
+    /// those from one reached again on are the copies on its loop.
+    expanding_stack: Vec<(TemplateId, ElemId)>,
     expanded: HashSet<(TemplateId, ElemId)>,
     /// The copies of repeats (`<repeat copy="$r"/>`, a bare `$r`) whose
     /// bodies are rebuilt from their referents' DoenetML once every name
@@ -170,6 +173,7 @@ impl<'a> Outlining<'a> {
             grid_copies: Vec::new(),
             grids_made: false,
             expanding: HashSet::default(),
+            expanding_stack: Vec::new(),
             expanded: HashSet::default(),
             repeat_copies: Vec::new(),
             repeat_items: Vec::new(),

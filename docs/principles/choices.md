@@ -137,7 +137,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
             - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
-            - 'unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
 ```
 
 ```yaml case

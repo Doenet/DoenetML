@@ -74,6 +74,10 @@ impl<'a> Boxes<'a> {
                     self.errors.push(Diagnostic::error(Some(m), error));
                 }
             }
+            // A reader boxed because what it names is a box reports
+            // nothing: the referent's error was reported, where its
+            // cause is written (DIAGNOSTICS-2.4, ADR 0027 as amended).
+            Error::BoxedReferent(_) => {}
             _ => self.errors.push(Diagnostic::error(Some(node), error)),
         }
         self.here.insert(node);

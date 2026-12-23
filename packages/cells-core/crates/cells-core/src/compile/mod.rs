@@ -372,7 +372,10 @@ fn plan_and_check<T>(
                     errors.push(Diagnostic::error(Some(*mark), &f.error));
                     continue;
                 }
-                errors.push(Diagnostic::error(node, &f.error));
+                // A reader of a box reports nothing (DIAGNOSTICS-2.4).
+                if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
+                    errors.push(Diagnostic::error(node, &f.error));
+                }
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);
                 }

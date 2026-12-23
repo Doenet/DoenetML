@@ -2358,7 +2358,6 @@ expectedFailures:
         fails:
             - "after the load: $l.numItems is"
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"addU\"'
             - "after step 1 (click): Error: no click for a <_error>"
 ```
 
@@ -3344,15 +3343,9 @@ expectedFailures:
         ref: "#3445"
         reason: 'unsupported: a <list type="vector">, so the point list set from one is blank and the other target is in error'
         fails:
-            - "after the load: v shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
-            - "after step 1 (click): v shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
-            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
-            - "after step 2 (click): Error: no click for a <_error>"
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u1\" target=\"$pl\" newValue=\"$vl0\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -3541,12 +3534,10 @@ expectedFailures:
         reason: 'unsupported: a <list type="vector">; a point has two coordinates, so the piece 2 is (2, ＿)'
         fails:
             - "after the load: v shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
             - "after step 1 (click): v shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
-            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
             - "after step 2 (click): Error: no click for a <_error>"
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
+            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
 ```
 
 ```yaml case
@@ -3592,15 +3583,12 @@ expectedFailures:
             - "after the load: v shows"
             - 'after the load: no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
             - "after step 1 (click): v shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
-            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
             - "after step 2 (reload): v shows"
             - 'after step 2 (reload): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 2 (reload): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
-            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
@@ -4288,7 +4276,6 @@ expectedFailures:
         reason: "a group of one as a target is refused as having no value: the animateFromSequence is an error box, and the callAction naming it one too"
         fails:
             - 'unexpected error cells-no-default-prop at "<animateFromSequence name=\"a1\"'
-            - 'unexpected error cells-boxed-referent at "<callAction name=\"s1\"'
             - "after step 2 (click): Error: no click for a <_error>"
 ```
 
@@ -4326,10 +4313,9 @@ expectedFailures:
         reason: "the error (cells-unknown-prop) doesn't quote $r.m"
         fails:
             - 'after the load: no error at "$r.m" quoting'
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "<animateFromSequence name=\"a2\" target=\"$r.m\" from=\"1\" to=\"5\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"s2\" target=\"$a2\" actionName=\"startAnimation\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after the load: unexpected error cells-unknown-prop at "$r.m"'
+            - 'after step 1 (click): no error at "$r.m"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.m"'
 ```
 
 ```yaml case

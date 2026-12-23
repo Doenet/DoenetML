@@ -250,12 +250,7 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "tail=\"[1,2]\""'
             - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
-            - 'after the load: no warning at "<vector name=\"v2\"'
-            - 'after the load: no warning at "<vector copy=\"$w\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"v2\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$v2\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$w\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<vector extend=\"$v2\"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector copy=\"$v2\"/>"'
 ```
 
 ```yaml case

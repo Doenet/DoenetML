@@ -651,12 +651,9 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
-            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" valueName=\"v\">$v.value</repeat></list>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\">'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\">'
 ```
 
 ```yaml case
@@ -3682,10 +3679,7 @@ expectedFailures:
         ref: "#3444"
         reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\" type=\"point\">$mi'
-            - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$l[1]\"/>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - "after step 1 (drag): shows"
 ```
 
 ```yaml case

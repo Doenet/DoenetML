@@ -1383,7 +1383,5 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipP\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipR\"'
             - "after step 1 (click): Error: no click for a <_error>"
 ```

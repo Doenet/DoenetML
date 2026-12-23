@@ -326,7 +326,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><booleanInput name=\"bi\"/>'
-            - 'unexpected error cells-boxed-referent at "<boolean extend=\"$b.submittedResponse\" />"'
             - 'unexpected error doenet-e0065 at "<boolean extend=\"$b\" />"'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
@@ -1564,10 +1563,9 @@ expectedFailures:
         ref: "#3665"
         reason: 'an answer type=" videoWatched " is cells-unsupported'
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer type=\" videoWatched \" video=\"'
             - 'after the load: unexpected error cells-unknown-prop at "$v'
-            - 'after the load: unexpected error cells-boxed-referent at "'
 ```
 
 ```yaml case
@@ -2972,8 +2970,7 @@ expectedFailures:
         ref: "#3668"
         reason: "groups that reference each other in a cycle aren't reported as a cycle"
         fails:
-            - 'after the load: no error at "$h"'
-            - 'after the load: no error at "$g"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3035,9 +3032,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a reference to a math in error is boxed, not missing"
         fails:
-            - 'after the load: shows'
-            - 'after step 4 (submit): shows'
-            - 'unexpected error cells-boxed-referent at "<math copy=\"$m\" name=\"c\"/>'
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
 ```
 
 ```yaml case

@@ -518,17 +518,12 @@ expectedFailures:
         ref: "#3444"
         reason: "a center from a math input is an arity error: the circle and its extend aren't drawn, and a drag of it throws"
         fails:
-            - "after the load: renders c: it is not drawn"
-            - "after the load: renders e: it is not drawn"
-            - 'after the load: unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<circle name=\"e\"'
-            - "after step 1 (typeMath): renders c: it is not drawn"
-            - "after step 1 (typeMath): renders e: it is not drawn"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<circle name=\"e\"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<circle name=\"e\"'
-            - "after step 3 (drag): Error: no drag for a <_error>"
+            - "after step 3 (drag): renders c: center"
+            - "after step 3 (drag): renders e: center"
+            - "after step 3 (drag): $mc is"
+            - "after step 5 (drag): renders c: center"
+            - "after step 5 (drag): renders e: center"
+            - "after step 5 (drag): $mc is"
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
