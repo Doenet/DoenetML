@@ -428,6 +428,9 @@ scored_container! {
     p: {
         /// `<p>`, in its line of a list item (ADR 0084).
         "p" => .list_item(ListItemRole::Baseline),
+        /// `<cascadeMessage>`: a `<p>` a cascade shows for a gap between
+        /// its steps (`cascade.rs`).
+        "cascadeMessage",
     } {
         hide: display,
         // Its content's text, as it shows (#3837).

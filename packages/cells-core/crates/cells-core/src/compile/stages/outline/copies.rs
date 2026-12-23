@@ -251,7 +251,11 @@ impl Outlining<'_> {
                     // gathering from what its `from` names there (#3868).
                     let collect = component_type.def().machinery == Some(Machinery::Collect);
                     let collect_body = el.body.clone();
-                    if (repeat && !rebuilt) || choice == Some(false) {
+                    // A select cloned through a pick's path is outlined
+                    // again from its DoenetML and takes its original's
+                    // draws (#3894); any other would draw again.
+                    let follower = choice == Some(false) && path.is_some();
+                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -341,6 +345,24 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    if follower {
+                        let source = self.source_node(ft, c);
+                        {
+                            let el = &mut self.outlined_mut(t).elems[ne.index()];
+                            el.cloned = false;
+                            el.source = source;
+                            el.extend = None;
+                        }
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
+                        self.add_choice(t, ne, source)?;
+                        if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body {
+                            self.settled.choices[cid.index()].follows = Some(ep);
+                        }
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;

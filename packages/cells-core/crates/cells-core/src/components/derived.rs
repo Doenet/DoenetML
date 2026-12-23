@@ -148,6 +148,75 @@ const NUMBER_SHOWN: &[&str] = &[
     "displayBlanks",
 ];
 
+/// A math's value and display settings, as `SymKind::MathText` reads them.
+const MATH_SHOWN: &[&str] = &[
+    "expr",
+    "value",
+    "displayDigits",
+    "displayDecimals",
+    "displaySmallAsZero",
+    "padZeros",
+    "avoidScientificNotation",
+    "displayBlanks",
+];
+
+/// The operators over math with display settings of their own, whose
+/// text, LaTeX, number and the rest the current core gives as a `<math>`'s
+/// (`MathBaseOperator`), each made only where a reference reads it.
+const MATH_VALUED_OPERATORS: &[ComponentType] = &[
+    ComponentType::Abs,
+    ComponentType::Ceil,
+    ComponentType::ConvertSetToList,
+    ComponentType::Count,
+    ComponentType::ExtractMath,
+    ComponentType::Floor,
+    ComponentType::Gcd,
+    ComponentType::Lcm,
+    ComponentType::Max,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::Min,
+    ComponentType::Mod,
+    ComponentType::Product,
+    ComponentType::Round,
+    ComponentType::SetSmallToZero,
+    ComponentType::Sign,
+    ComponentType::StandardDeviation,
+    ComponentType::Sum,
+    ComponentType::Variance,
+];
+
+/// Those whose text and LaTeX show by the defaults a `<math>` shows by: not
+/// a `<round>`, which shows 14 digits by default, which `MathText` does
+/// not know.
+const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
+    ComponentType::Abs,
+    ComponentType::Ceil,
+    ComponentType::ConvertSetToList,
+    ComponentType::Count,
+    ComponentType::ExtractMath,
+    ComponentType::Floor,
+    ComponentType::Gcd,
+    ComponentType::Lcm,
+    ComponentType::Max,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::Min,
+    ComponentType::Mod,
+    ComponentType::Product,
+    ComponentType::SetSmallToZero,
+    ComponentType::Sign,
+    ComponentType::StandardDeviation,
+    ComponentType::Sum,
+    ComponentType::Variance,
+];
+
+/// The operators over numbers with display settings of their own.
+const NUMBER_VALUED_OPERATORS: &[ComponentType] = &[
+    ComponentType::ClampNumber,
+    ComponentType::WrapNumberPeriodic,
+];
+
 /// The empty text.
 const NOTHING_WRITTEN: OpSpec = OpSpec::Sym(SymKind::EmptyText);
 
@@ -354,6 +423,84 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // An operator's value shown as a `<math>`'s (or a `<number>`'s) is,
+    // and a math one's number, whether it is one, and its entries' count.
+    Derived {
+        of: MATH_SHOWN_OPERATORS,
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: false,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: MATH_SHOWN_OPERATORS,
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+        }),
+        args: MATH_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: MATH_VALUED_OPERATORS,
+        name: "number",
+        spec: OpSpec::Sym(SymKind::MathNumber),
+        args: &["expr", "value"],
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: MATH_VALUED_OPERATORS,
+        name: "isNumber",
+        spec: OpSpec::Sym(SymKind::MathIs { numeric: false }),
+        args: &["expr", "value"],
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: MATH_VALUED_OPERATORS,
+        name: "isNumeric",
+        spec: OpSpec::Sym(SymKind::MathIs { numeric: true }),
+        args: &["expr", "value"],
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: MATH_VALUED_OPERATORS,
+        name: "numDimensions",
+        spec: OpSpec::Sym(SymKind::Count),
+        args: &["expr"],
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: NUMBER_VALUED_OPERATORS,
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+        }),
+        args: NUMBER_SHOWN,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: NUMBER_VALUED_OPERATORS,
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+        }),
+        args: NUMBER_SHOWN,
+        echo: None,
+        up: None,
+    },
     // A boolean input's value as the word it shows, `true` or `false`, as
     // a `<boolean>`'s `text`.
     Derived {
@@ -535,14 +682,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(MATH_OPERATORS, "splitSymbols", "true"),
     echo(MATH_OPERATORS, "parseScientificNotation", "false"),
     echo(
-        &[
-            ComponentType::Abs,
-            ComponentType::ArgMax,
-            ComponentType::ArgMin,
-            ComponentType::Ceil,
-            ComponentType::Floor,
-            ComponentType::Sign,
-        ],
+        &[ComponentType::ArgMax, ComponentType::ArgMin],
         "displayBlanks",
         "true",
     ),
@@ -611,11 +751,6 @@ pub(crate) const DERIVED: &[Derived] = &[
         "true",
     ),
     echo(&[ComponentType::BooleanInput], "prefill", "false"),
-    echo(
-        &[ComponentType::CascadeMessage],
-        "sectionWideCheckWork",
-        "false",
-    ),
     echo(
         &[
             ComponentType::CascadeMessage,
@@ -875,6 +1010,20 @@ pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static
     by_type[ty as usize]
         .iter()
         .map(|&i| (i, &DERIVED[i as usize]))
+}
+
+/// What derived prop `name` of `ty` holds where its operator says more
+/// than [`super::types`]' `COMMON` does: a test of whether it is a number a
+/// boolean, a number as math a math. None for any other.
+pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<ComponentType> {
+    let d = DERIVED
+        .iter()
+        .find(|d| d.echo.is_none() && !d.of.is_empty() && d.of_type(ty) && d.name == name)?;
+    match d.spec {
+        OpSpec::Sym(SymKind::MathIs { .. }) => Some(ComponentType::Boolean),
+        OpSpec::Sym(SymKind::MathNumber) => Some(ComponentType::Math),
+        _ => None,
+    }
 }
 
 /// The echo of `ty` named `name`, if it has one.

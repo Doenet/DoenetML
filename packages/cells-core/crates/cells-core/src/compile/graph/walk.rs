@@ -45,6 +45,10 @@ impl<'c> Stamp<'c> {
         for (si, step) in plan.steps.iter().enumerate() {
             let to_iface = matches!(plan.steps.get(si + 1), Some(Step::Iface(..)));
             self.next_elem = matches!(plan.steps.get(si + 1), Some(Step::Elem(_)));
+            self.next_pick = matches!(
+                plan.steps.get(si + 1),
+                Some(Step::Item(Collection::Picks, _))
+            );
             cur = self.step(cur, step, t, src_depth, to_iface, &mut label, true);
             // A walk of an index cell walked another plan.
             self.walking = p;
@@ -155,6 +159,18 @@ impl<'c> Stamp<'c> {
                 At::Comp(_) => {
                     let def = &self.c.plans.choices[cid.index()];
                     let u = def.used_at[id].index();
+                    // A select a pick is taken of, in a select of one
+                    // option: that option's element, as the build reads it.
+                    if self.next_pick
+                        && let [b] = def.branches[..]
+                        && let Some((_, elems)) = def.iface.get(&def.used[u])
+                        && let [x] = elems[..]
+                    {
+                        if push {
+                            label.push(Coord::Reset);
+                        }
+                        return At::Comp(Comp::Elem(b, x));
+                    }
                     At::Comp(Comp::Made(self.iface[&(*cid, u)]))
                 }
                 _ => At::Missing,
@@ -768,6 +784,19 @@ impl<'c> Stamp<'c> {
                 Some(c) => c,
                 None => return none(label),
             },
+        };
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let c = match self.children(c)[..] {
+            [one]
+                if prop.is_none()
+                    && self.component_type(c).value_sel().is_none()
+                    && self.component_type(one).default_prop().is_none()
+                    && self.component_type(one).value_sel().is_some() =>
+            {
+                one
+            }
+            _ => c,
         };
         let ty = self.component_type(c);
         // An error box (an element boxed on a later compile) has no props:
