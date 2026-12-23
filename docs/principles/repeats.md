@@ -1145,6 +1145,88 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"v\" indexName=\"i\">[$i: $v]</repeat>"'
 ```
 
+```yaml case
+name: a name after a repeat's value, in a list, reports nothing more when the repeat's for is the error, and with a type written is an error of its own
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <text name="t">a</text><list name="l">1 a</list>
+    <p><repeat for="1 $t" valueName="d"><list>$d.P</list></repeat></p>
+    <p><repeat for="$l" type="text" valueName="e"><list>$e.P</list></repeat></p>
+expect:
+    diagnostics:
+        - { level: error, marks: for="1 $t", code: doenet-e0081 }
+        - { level: error, marks: $e.P, quotes: [$e.P], code: doenet-e0106 }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "a type written on a repeat doesn't convert: e0081 at its for, and nothing at `$e.P`"
+        fails:
+            - 'after the load: no error at "$e.P" quoting ["$e.P"]'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$l\""'
+    cells:
+        ref: "#3826"
+        reason: "type on a repeat is refused, and a name after the value is an unknown property"
+        fails:
+            - 'after the load: no error at "$e.P" quoting ["$e.P"]'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$l\" type=\"text\" valueName=\"e\"><list>$e.P</list></repeat>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.P"'
+```
+
+```yaml case
+name: a type written on a repeat converts an empty list of another type, which makes no iterations
+principle: LISTS-1.8
+doenetML: |
+    <list name="tl" type="text"/><list name="ml" type="math"/><list name="e"/>
+    <p>[<repeat for="$tl" type="math" valueName="v"><point extend="$v"/></repeat>]</p>
+    <p>[<repeat for="$ml" type="text" valueName="w"><point extend="$w"/></repeat>]</p>
+    <p>[<repeat for="$e" type="text" valueName="u"><point extend="$u"/></repeat>]</p>
+expect: { shows: "[] [] []" }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "a type written on a repeat doesn't convert: e0081 at each for"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$tl\""'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$ml\""'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$e\""'
+    cells:
+        ref: "#4577"
+        reason: "a repeat over an empty list of texts stops the load"
+        fails:
+            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
+```
+
+```yaml case
+name: a repeat's for holding a reference that names nothing gives only the reference's error, whatever type says
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.7]
+doenetML: |
+    <list name="e"/>
+    <group name="g">$nothing</group>
+    <repeat for="$nothing" type="text" valueName="v"><point extend="$v"/></repeat>
+    <repeat for="$g" type="text" valueName="x"><point extend="$x"/></repeat>
+    <repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat>
+expect:
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "a type written on a repeat doesn't convert: e0081 at the for of the empty list and the blank"
+        fails:
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$e $nothing\""'
+    cells:
+        ref: "#3825"
+        reason: "a repeat's for of a reference that names nothing, of a group or of two references is refused"
+        fails:
+            - 'after the load: no error at "$nothing"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nothing\" type=\"text\" valueName=\"v\"><point extend=\"$v\"/></repeat>"'
+            - 'after the load: unexpected error doenet-w0104 at "<repeat for=\"$g\" type=\"text\" valueName=\"x\"><point extend=\"$x\"/></repeat>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e $nothing\" type=\"text\" valueName=\"w\"><point extend=\"$w\"/></repeat>"'
+```
+
 ---
 
 ## Tier 3

@@ -464,6 +464,42 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
 ```
 
+```yaml case
+principle: LISTS-1.8
+name: asList on a list is still read, with a deprecation warning, on a list of values, of objects and of content
+doenetML: |
+    <p><list asList="false">1 2 3</list>|<list type="text" asList="false">a b</list>|<list asList="false"><number>1</number><number>2</number></list>|<list asList="false"><point>(1,2)</point><point>(3,4)</point></list>|<list>1 2 3</list>|<list asList><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></list>|<mathList asList="false">x y</mathList></p>
+expect:
+    shows: "123|ab|12|(1, 2)(3, 4)|1, 2, 3|1 2, 3 4|xy"
+    diagnostics:
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: <mathList asList="false">x y</mathList>, code: doenet-w0267 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: no warning at "asList"'
+    cells:
+        ref: "#2957"
+        reason: "the warning marks the whole list, not asList"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: no warning at "asList"'
+            - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\">1 2 3</list>": '
+            - 'after the load: unexpected warning doenet-w0108 at "<list type=\"text\" asList=\"false\">a b</'
+            - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\"><number>1</number><'
+            - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\"><point>(1,2)</point><'
+            - 'after the load: unexpected warning doenet-w0108 at "<list asList><group><math>1</math><math>2</'
+            - 'after the load: unexpected warning doenet-w0267 at "<mathList asList=\"false\">x y</mathList>"'
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
@@ -3237,8 +3273,10 @@ tag that reads its children rather than showing them (REFERENCES-1.3).
 | `<sort><p>b</p><p>a</p></sort>`                                                                                                                        | shows an error box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
 | `<sort sortByProp="text"><p>b</p><p>a</p></sort>`                                                                                                      | shows `a b`                                                                                  |
 | `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and an error box; an error at `$nothing`                                    |
-| `<list><mathInput/></list>`                                                                                                                            | shows `＿` and an error box; an error at `<mathInput/>` (today `e0100`)                      |
-| `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                             |
+| `<list><mathInput/></list>`                                                                                                                            | shows `＿` and an error box; an error at `<mathInput/>` (today `e0100`)                       |
+| `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
+| `<list name="l"><text>a</text> $k[1]</list><list name="k"><math>1</math> $l[1]</list>`                                                                  | two error boxes; an error at each list, each holding a text and a math                |
+| `<list name="k"><math><bogus/></math> 3</list><list>$k <text>a</text></list>`                                                                           | an error at `<bogus/>`, and at the second list: `$k` is a list of maths               |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
 LISTS-1.6. A list's own `type`, and the entries of another type it reads: LISTS-2.8.
@@ -3265,7 +3303,10 @@ an item of another type, and a `<median>` misplaces a `<text>` among its numbers
 core: a boolean among a `<sum>`'s items gives `NaN`), #4395 (the cells core: a point among the
 items of a `<sum>`, `<mean>`, `<min>` or `<max>` is an arity error), #4396 and #4397 (the cells
 core, and the JavaScript core in an `<indexOf>`, `<searchSorted>`, `<argMin>` or `<argMax>`: items
-of two types with no `type` written are no error).
+of two types with no `type` written are no error), #4617 and #4618 (two lists of different
+types reading each other's entries: the JavaScript core reports only the first, the cells core
+neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
+mix).
 
 **Cases.**
 
@@ -3873,6 +3914,197 @@ expectedFailures:
 ```
 
 ```yaml case
+name: i has no real value, so it goes after the numbers, and equal values keep the order written, in each tag that orders, through a reload
+doenetML: |
+    <p><sort>3 i 2 1</sort> | <sortIndices>3 i 2 1</sortIndices> | <argMax>1 i 3</argMax> | <indexOf target="i">1 i 3</indexOf> | <searchSorted target="2">1 3 i</searchSorted></p>
+    <p><sortIndices>2 4/2 x 2</sortIndices> | <sort>2 4/2 x 2</sort> | <argMin>4/2 2 x</argMin> | <argMax>x 4/2 2</argMax></p>
+expect: { shows: "1, 2, 3, i | 4, 3, 1, 2 | 2 | 2 | 2 1, 2, 4, 3 | 2, \\frac{4}{2}, 2, x | 1 | 1" }
+steps:
+    - { do: reload, expect: { shows: "1, 2, 3, i | 4, 3, 1, 2 | 2 | 2 | 2 1, 2, 4, 3 | 2, \\frac{4}{2}, 2, x | 1 | 1" } }
+expectedFailures:
+    cells:
+        ref: "#4535"
+        reason: "an argMin of equal values gives the second, 2"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (reload): shows"
+```
+
+```yaml case
+principle: [tally.categories, indexOf.first-position]
+name: values compare pair by pair, by value when both have one, by text when neither has, whatever else is among the items, through a reload
+doenetML: |
+    <p><indexOf target="0.5">1/2 x</indexOf> <indexOf target="0.5">1/2 3</indexOf> <indexOf target="4/2">1 2 x</indexOf> <searchSorted target="4/2">1 2 x</searchSorted> <indexOf target="x">1/2 x</indexOf></p>
+    <p><tally>1/2 0.5 x</tally> | <tally categories="x 1">x 1 x</tally> | <tally categories="0.5 x">1/2 x x</tally> | <tally type="text" categories="1 x">1 x 1.0</tally></p>
+expect:
+    shows: "1 1 2 2 2 2, 1 | 2, 1 | 1, 2 | 1, 1"
+    diagnostics:
+        - { level: info, marks: <tally type="text" categories="1 x">1 x 1.0</tally>, code: doenet-i0050 }
+steps:
+    - do: reload
+      expect:
+          shows: "1 1 2 2 2 2, 1 | 2, 1 | 1, 2 | 1, 1"
+          diagnostics:
+              - { level: info, marks: <tally type="text" categories="1 x">1 x 1.0</tally>, code: doenet-i0050 }
+expectedFailures:
+    cells:
+        ref: "#4180, #4535"
+        reason: "a piece written as a fraction in an indexOf is refused, 0.5 doesn't equal 1/2, and a tally gives no info for an unmatched item"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<tally type=\"text\" categories=\"1 x\">1 x '
+            - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
+            - "after step 1 (reload): shows"
+            - 'after step 1 (reload): no info at "<tally type=\"text\" categories=\"1 x\">1 x '
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
+```
+
+```yaml case
+principle: [VALUES-1.2, tally.categories, searchSorted.place]
+name: a blank equals nothing, another blank and itself included, is in no category, and goes after every other value, blanks in the order written, through a reload
+doenetML: |
+    <setup><math name="e"/><math name="ab">a + $e</math><tally name="t1">$e $e x</tally></setup>
+    <mathInput name="mi"/>
+    <p name="pi"><indexOf target="$e">$e y</indexOf> <indexOf target="$mi">$mi y</indexOf> <indexOf target="$ab">$ab y</indexOf> <indexOf target="y $e">$e y</indexOf></p>
+    <p name="pt">$t1 | $t1.categories | <tally>$e $ab $ab</tally></p>
+    <p name="pc"><tally categories="$e">x $e</tally> | <tally categories="x $e">x $e x</tally> | <tally categories="$e $e">$e</tally></p>
+    <p name="ps1"><searchSorted target="$e" side="right" allowUnsorted>$ab 1 $e</searchSorted></p>
+    <p name="ps2"><searchSorted target="1" side="right">1 1 $e</searchSorted></p>
+    <p name="po1"><sort>$ab 1 $e a</sort> | <sortIndices>$ab 1 $e a</sortIndices> | <sort>$ab b</sort></p>
+    <p name="po2"><sortIndices>$e $ab x b</sortIndices></p>
+expect:
+    showsOf:
+        - { name: pi, shows: "0 0 0 2, 0" }
+        - { name: pt, shows: "1 | x |" }
+        - { name: pc, shows: "0 | 2, 0 | 0, 0" }
+        - { name: ps1, shows: "0" }
+        - { name: ps2, shows: "3" }
+        - { name: po1, shows: "1, a, a + ＿, ＿ | 2, 4, 1, 3 | b, a + ＿" }
+        - { name: po2, shows: "4, 3, 1, 2" }
+    diagnostics:
+        - { level: info, marks: '<tally categories="$e">x $e</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="x $e">x $e x</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="$e $e">$e</tally>', code: doenet-i0050 }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: pi, shows: "0 0 0 2, 0" }
+              - { name: pt, shows: "1 | x |" }
+              - { name: pc, shows: "0 | 2, 0 | 0, 0" }
+              - { name: ps1, shows: "0" }
+              - { name: ps2, shows: "3" }
+              - { name: po1, shows: "1, a, a + ＿, ＿ | 2, 4, 1, 3 | b, a + ＿" }
+              - { name: po2, shows: "4, 3, 1, 2" }
+          diagnostics:
+              - { level: info, marks: '<tally categories="$e">x $e</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="x $e">x $e x</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="$e $e">$e</tally>', code: doenet-i0050 }
+expectedFailures:
+    js:
+        ref: "#1965, #4537"
+        reason: "a blank target is placed past the end, 2, and a sortIndices whose first item is a blank reference drops an item"
+        fails:
+            - 'after the load: ps1 shows'
+            - 'after the load: po2 shows'
+            - 'after step 1 (reload): ps1 shows'
+            - 'after step 1 (reload): po2 shows'
+    cells:
+        ref: "#4180, #1965, #4535, #4624"
+        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally counts a blank and gives no info for an unmatched item; a blank target is placed; a target of a value and a blank is refused"
+        fails:
+            - 'after the load: pi shows'
+            - 'after the load: pt shows'
+            - 'after the load: ps1 shows'
+            - 'after the load: po1 shows'
+            - 'after the load: po2 shows'
+            - 'after the load: no info at "<tally categories=\"$e\">x $e</tally>"'
+            - 'after the load: no info at "<tally categories=\"x $e\">x $e x</tally>"'
+            - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
+            - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
+            - 'after step 1 (reload): pi shows'
+            - 'after step 1 (reload): pt shows'
+            - 'after step 1 (reload): ps1 shows'
+            - 'after step 1 (reload): po1 shows'
+            - 'after step 1 (reload): po2 shows'
+            - 'after step 1 (reload): no info at "<tally categories=\"$e\">x $e</tally>"'
+            - 'after step 1 (reload): no info at "<tally categories=\"x $e\">x $e x</tally>"'
+            - 'after step 1 (reload): no info at "<tally categories=\"$e $e\">$e</tally>"'
+            - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
+```
+
+```yaml case
+principle: [VALUES-2.3, tally.counts]
+name: a number with no value is NaN, which has no numerical value, so it compares by its text, equal to another NaN; a number made from a blank is a blank, through a reload
+doenetML: |
+    <setup><math name="e"/><number name="n">x</number><number name="m">$e</number></setup>
+    <p name="po"><sort>x $n 1</sort> | <sort>$n x 1 $e</sort> | <sortIndices>x $n 1</sortIndices></p>
+    <p name="pm"><sort>$m 2 $n 1</sort></p>
+    <p name="pi"><indexOf target="$n">$n y</indexOf> <indexOf target="$n">1 $n</indexOf></p>
+    <p name="pb"><indexOf target="$m">$m y</indexOf></p>
+    <p name="pa"><argMin>$n x 1</argMin> <argMax>$n x 1</argMax></p>
+    <p name="ps"><searchSorted target="2">1 $n x</searchSorted></p>
+    <p name="pt"><tally categories="$n">$n $n 1</tally></p>
+expect:
+    showsOf:
+        - { name: po, shows: "1, NaN, x | 1, NaN, x, ＿ | 3, 2, 1" }
+        - { name: pm, shows: "1, 2, NaN, ＿" }
+        - { name: pi, shows: "1 2" }
+        - { name: pb, shows: "0" }
+        - { name: pa, shows: "3 2" }
+        - { name: ps, shows: "2" }
+        - { name: pt, shows: "2" }
+    diagnostics:
+        - { level: info, marks: '<tally categories="$n">$n $n 1</tally>', code: doenet-i0050 }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: po, shows: "1, NaN, x | 1, NaN, x, ＿ | 3, 2, 1" }
+              - { name: pm, shows: "1, 2, NaN, ＿" }
+              - { name: pi, shows: "1 2" }
+              - { name: pb, shows: "0" }
+              - { name: pa, shows: "3 2" }
+              - { name: ps, shows: "2" }
+              - { name: pt, shows: "2" }
+          diagnostics:
+              - { level: info, marks: '<tally categories="$n">$n $n 1</tally>', code: doenet-i0050 }
+expectedFailures:
+    js:
+        ref: "#4540, #3210, #4341"
+        reason: "a number with no value is compared as a blank: after x, equal to nothing, not counted; a number made from a blank is NaN"
+        fails:
+            - 'after the load: po shows'
+            - 'after the load: pm shows'
+            - 'after the load: pi shows'
+            - 'after the load: pa shows'
+            - 'after the load: ps shows'
+            - 'after the load: pt shows'
+            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
+            - 'after step 1 (reload): po shows'
+            - 'after step 1 (reload): pm shows'
+            - 'after step 1 (reload): pi shows'
+            - 'after step 1 (reload): pa shows'
+            - 'after step 1 (reload): ps shows'
+            - 'after step 1 (reload): pt shows'
+            - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
+    cells:
+        ref: "#4342, #4624"
+        reason: "a blank goes before NaN, a blank equals itself and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
+        fails:
+            - 'after the load: pm shows'
+            - 'after the load: pi shows'
+            - 'after the load: pb shows'
+            - 'after the load: pt shows'
+            - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
+            - 'after step 1 (reload): pm shows'
+            - 'after step 1 (reload): pi shows'
+            - 'after step 1 (reload): pb shows'
+            - 'after step 1 (reload): pt shows'
+            - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
+```
+
+```yaml case
 name: a number beside a text is an error in a tally and in a slider's markers, written there or in a group; words among the numbers of a tally written as text are maths
 doenetML: |
     <p name="p1"><tally><number>1</number><text>a</text></tally></p><slider name="s1"><markers><number>1</number><text>a</text></markers></slider>
@@ -3888,6 +4120,305 @@ doenetML: |
     <p name="p1"><sort>$c1<number>9</number></sort></p><p name="p2"><sort>$sl<number>2</number></sort></p><p name="p3"><shuffle>$st<text>x</text></shuffle></p><p name="p4"><repeat for="$ci $n" valueName="v">$v</repeat></p>
 expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "2, 3" }, { name: p3, shows: "x, x" }, { name: p4, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<sort>$c1<number>9</number></sort>' }, { level: error, marks: 'for="$ci $n"' }] }
 ```
+
+```yaml case
+name: a reference to a slider or a choice input in a list is its value, whose type the list takes, also through an extend
+doenetML: |
+    <slider name="s"/><slider name="s2" extend="$s"/>
+    <choiceInput name="ci" preselectChoice="1"><choice>red</choice><choice>green</choice></choiceInput>
+    <choiceInput name="cm" preselectChoice="2"><choice><math>x</math></choice><choice><math>y</math></choice></choiceInput>
+    <choiceInput name="ce" extend="$ci"/>
+    <slider name="st" type="text"><text>a</text><text>b</text></slider>
+    <p><list>$s 3</list> | <list>$ci</list> | <list>$ci blue</list> | <list>$cm 3</list> | <list>$ce</list> | <list>$st</list> | <list>$s2 3</list></p>
+    <p><list>$ci <math>2</math></list></p>
+    <p><list>$s2 <text>q</text></list></p>
+expect:
+    shows: "[red] [y] [red] 0, 3 | red | red, blue | y, 3 | red | a | 0, 3 ⟦e0076⟧ ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <list>$ci <math>2</math></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$s2 <text>q</text></list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#2997"
+        reason: "a slider's type is refused, so the text slider is a slider of numbers"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\" type=\"text\"><text>a</text><text>b</text></slider>"'
+```
+
+```yaml case
+name: an input referenced in a list, a sort or a repeat's for is its value, and a choice input whose choice holds an entry of a list is read once that list is typed
+doenetML: |
+    <slider name="s"/><slider name="s2" extend="$s"/><mathInput name="mi" prefill="x"/>
+    <p><list>$s2 3</list> | <sort>$s 3 1</sort> | <repeat for="$s 3" valueName="v"><number>$v+1</number></repeat> | <list>$mi 3</list> | <mathList>$mi 3</mathList></p>
+    <p><list>$ci</list></p>
+    <choiceInput name="ci" preselectChoice="1"><choice><math>$m[1]</math></choice></choiceInput>
+    <list name="m">1 2</list>
+expect:
+    shows: "[x] 0, 3 | 0, 1, 3 | 1, 4 | x, 3 | x, 3 1 [1] 1, 2"
+    diagnostics:
+        - { level: warning, marks: <mathList>$mi 3</mathList>, code: doenet-w0267 }
+```
+
+```yaml case
+name: an input written in a list, a typed list or a shuffle is an error at the input, naming both tags, its item a blank and the box after the list
+principle: [REFERENCES-1.11, DIAGNOSTICS-2.3]
+doenetML: |
+    <slider name="s"/>
+    <p name="p1"><list><slider/> <text>q</text></list></p>
+    <p name="p2"><list><choiceInput><choice>red</choice></choiceInput></list></p>
+    <p name="p3"><list name="l3"><mathInput prefill="x"/> 3</list> $l3.numItems</p>
+    <p name="p4"><list type="text"><textInput/> a</list></p>
+    <p name="p5"><numberList><slider/> 3</numberList></p>
+    <p name="p6"><shuffle><textInput/></shuffle></p>
+    <p name="p7"><list><booleanInput/> <matrixInput/></list></p>
+    <p name="p8"><list><slider name="s2" extend="$s"/> 3</list></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "＿, q ⟦e0100⟧" }
+        - { name: p2, shows: "＿ ⟦e0100⟧" }
+        - { name: p3, shows: "＿, 3 ⟦e0100⟧ 2" }
+        - { name: p4, shows: "＿, a ⟦e0100⟧" }
+        - { name: p5, shows: "＿, 3 ⟦e0100⟧" }
+        - { name: p6, shows: "＿ ⟦e0100⟧" }
+        - { name: p7, shows: "＿, ＿ ⟦e0100⟧ ⟦e0100⟧" }
+        - { name: p8, shows: "＿, 3 ⟦e0100⟧" }
+    diagnostics:
+        - { level: error, marks: <slider/>, quotes: [<slider>, <list>], code: doenet-e0100 }
+        - { level: error, marks: <choiceInput><choice>red</choice></choiceInput>, quotes: [<choiceInput>, <list>], code: doenet-e0100 }
+        - { level: error, marks: <mathInput prefill="x"/>, quotes: [<mathInput>, <list>], code: doenet-e0100 }
+        - { level: error, marks: <textInput/>, quotes: [<textInput>, <list>], code: doenet-e0100 }
+        - { level: error, marks: <slider/>, quotes: [<slider>, <numberList>], code: doenet-e0100 }
+        - { level: error, marks: <textInput/>, quotes: [<textInput>, <shuffle>], code: doenet-e0100 }
+        - { level: error, marks: <booleanInput/>, quotes: [<booleanInput>, <list>], code: doenet-e0100 }
+        - { level: error, marks: <matrixInput/>, quotes: [<matrixInput>, <list>], code: doenet-e0100 }
+        - { level: error, marks: <slider name="s2" extend="$s"/>, quotes: [<slider>, <list>], code: doenet-e0100 }
+        - { level: warning, marks: <numberList><slider/> 3</numberList>, code: doenet-w0267 }
+expectedFailures:
+    js:
+        ref: "#2857, #4622"
+        reason: "the error box takes the input's place among the items, with no `＿`, the list is the error (its numItems is `＿`), and the error in a `<numberList>` names it `<list>`"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: p4 shows'
+            - 'after the load: p5 shows'
+            - 'after the load: p6 shows'
+            - 'after the load: p7 shows'
+            - 'after the load: p8 shows'
+            - 'after the load: no error at "<slider/>" quoting ["<slider>","<numberList>"]'
+            - 'after the load: unexpected error doenet-e0100 at "<slider/>"'
+    cells:
+        ref: "#4575, #4583"
+        reason: "an input written in a list is shown with no error, or makes the list a type mix (e0076 at the list); the error in a `<list type=\"text\">` names it `<textList>`"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: p7 shows'
+            - 'after the load: p8 shows'
+            - 'after the load: no error at "<slider/>" quoting ["<slider>","<list>"]'
+            - 'after the load: no error at "<choiceInput><choice>red</choice></choiceInput>" quoting ["<choiceInput>","<list>"]'
+            - 'after the load: no error at "<mathInput prefill=\"x\"/>" quoting ["<mathInput>","<list>"]'
+            - 'after the load: no error at "<textInput/>" quoting ["<textInput>","<list>"]'
+            - 'after the load: no error at "<booleanInput/>" quoting ["<booleanInput>","<list>"]'
+            - 'after the load: no error at "<matrixInput/>" quoting ["<matrixInput>","<list>"]'
+            - 'after the load: no error at "<slider name=\"s2\" extend=\"$s\"/>" quoting ["<slider>","<list>"]'
+            - 'after the load: unexpected error doenet-e0076 at "<list><slider/> <text>q</text></list>"'
+            - 'after the load: unexpected error doenet-e0100 at "<textInput/>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list><booleanInput/> <matrixInput/></list>"'
+```
+
+```yaml case
+name: a slider, or an extend of a math input, in a sort or a shuffle beside a text is an item of another type
+doenetML: |
+    <slider name="s"/><mathInput name="m" prefill="x"/><mathInput name="m2" extend="$m"/>
+    <p><sort><text>z</text>$s</sort></p>
+    <p><shuffle><text>z</text>$s</shuffle></p>
+    <p><sort><text>z</text>$m2</sort></p>
+expect:
+    shows: "[x] [x] ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <sort><text>z</text>$s</sort>, code: doenet-e0076 }
+        - { level: error, marks: <shuffle><text>z</text>$s</shuffle>, code: doenet-e0076 }
+        - { level: error, marks: <sort><text>z</text>$m2</sort>, code: doenet-e0076 }
+```
+
+```yaml case
+name: an empty list takes part in the type of a tally, a shuffle and a repeat's for
+principle: [LISTS-1.8, REPEATS-2.1]
+doenetML: |
+    <list name="tl" type="text"/>
+    <p><tally><list type="text"/><number>3</number></tally></p>
+    <p><repeat for="$tl 3" valueName="v"><text>[$v]</text></repeat></p>
+    <p><shuffle><atom symbol="C"/><list/></shuffle></p>
+expect:
+    shows: "⟦e0076⟧ ⟦e0081⟧ ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <tally><list type="text"/><number>3</number></tally>, code: doenet-e0076 }
+        - { level: error, marks: for="$tl 3", code: doenet-e0081 }
+        - { level: error, marks: <shuffle><atom symbol="C"/><list/></shuffle>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4396"
+        reason: "an empty list of texts beside a number in a tally is no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<tally><list type=\"text\"/><number>3</number></tally>"'
+```
+
+```yaml case
+name: a list made from an atom in a nested repeat is a list of atoms, and an atom beside a math is a type mix
+principle: LISTS-1.8
+doenetML: |
+    <repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
+    <p name="p1"><list name="w" extend="$r[1].inner[1].a"/> $w.numItems</p>
+    <p name="p2"><list name="l">3 $l[1] $r[1].inner[1].a</list></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "\\text{H} 1" }
+        - { name: p2, shows: "⟦e0076⟧" }
+    diagnostics:
+        - { level: error, marks: '<list name="l">3 $l[1] $r[1].inner[1].a</list>', code: doenet-e0076 }
+expectedFailures:
+    js:
+        ref: "#4582"
+        reason: "the atom's type isn't read at load: a warning (w0213) at the list made from it and at the reference, and the list beside a math is read as maths"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: no error at "<list name=\"l\">3 $l[1] $r[1].inner[1].a</list>"'
+            - 'after the load: unexpected warning doenet-w0213 at "<list name=\"w\" extend=\"$r[1].inner[1].a\"/>"'
+            - 'after the load: unexpected warning doenet-w0213 at "$r[1].inner[1].a"'
+    cells:
+        ref: "#4579"
+        reason: "the core stops: memory access out of bounds"
+        fails:
+            - 'does not load: RuntimeError: unreachable: The cells core stopped: memory access '
+```
+
+```yaml case
+principle: NAMES-1.7
+name: two lists of different types reading each other's entries are each an error at the list
+doenetML: |
+    <p name="p1"><list name="l"><text>a</text> $k[1]</list></p>
+    <p name="p2"><list name="k"><math>1</math> $l[1]</list></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦e0076⟧" }
+        - { name: p2, shows: "⟦e0076⟧" }
+    diagnostics:
+        - { level: error, marks: '<list name="l"><text>a</text> $k[1]</list>', code: doenet-e0076 }
+        - { level: error, marks: '<list name="k"><math>1</math> $l[1]</list>', code: doenet-e0076 }
+expectedFailures:
+    js:
+        ref: "#4617"
+        reason: "only the first list is an error"
+        fails:
+            - 'after the load: p2 shows'
+            - 'after the load: no error at "<list name=\"k\"><math>1</math> $l[1]</list>"'
+    cells:
+        ref: "#4618"
+        reason: "neither list is an error"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: no error at "<list name=\"l\"><text>a</text> $k[1]</list>"'
+            - 'after the load: no error at "<list name=\"k\"><math>1</math> $l[1]</list>"'
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, VALUES-1.4, REPEATS-2.1]
+name: a list or a math holding an item in error keeps its type, so beside a text it is a type mix, a repeat of type text converts it, and compared with true it is a type mix
+doenetML: |
+    <setup><list name="k1"><math><bogus/></math> 3</list><math name="k2"><mathInput/></math><list name="k3"><math><group><bogus/></group></math> 3</list></setup>
+    <p name="a1"><list>$k1 <text>a</text></list></p>
+    <p name="a2"><list>$k2 <text>a</text></list></p>
+    <p name="a3"><list>$k3 <text>a</text></list></p>
+    <p name="b1"><sort>$k1 <text>a</text></sort></p>
+    <p name="b2"><sort>$k2 <text>a</text></sort></p>
+    <p name="b3"><sort>$k3 <text>a</text></sort></p>
+    <p name="c1"><tally>$k1 <text>a</text></tally></p>
+    <p name="c2"><tally>$k2 <text>a</text></tally></p>
+    <p name="c3"><tally>$k3 <text>a</text></tally></p>
+    <p name="d1">[<repeat for="$k1" type="text" valueName="v"><text>$v</text></repeat>]</p>
+    <p name="d2">[<repeat for="$k2" type="text" valueName="v"><text>$v</text></repeat>]</p>
+    <p name="d3">[<repeat for="$k3" type="text" valueName="v"><text>$v</text></repeat>]</p>
+    <p name="e"><boolean>$k1 = true</boolean> <boolean>$k2 = true</boolean> <boolean>$k3 = true</boolean></p>
+expect:
+    showsOf:
+        - { name: a1, shows: "⟦e0076⟧" }
+        - { name: a2, shows: "⟦e0076⟧" }
+        - { name: a3, shows: "⟦e0076⟧" }
+        - { name: b1, shows: "⟦e0076⟧" }
+        - { name: b2, shows: "⟦e0076⟧" }
+        - { name: b3, shows: "⟦e0076⟧" }
+        - { name: c1, shows: "⟦e0076⟧" }
+        - { name: c2, shows: "⟦e0076⟧" }
+        - { name: c3, shows: "⟦e0076⟧" }
+        - { name: d1, shows: "[＿, 3]" }
+        - { name: d2, shows: "[＿]" }
+        - { name: d3, shows: "[＿, 3]" }
+        - { name: e, shows: "false false false" }
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+        - { level: error, marks: <list>$k1 <text>a</text></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$k2 <text>a</text></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$k3 <text>a</text></list>, code: doenet-e0076 }
+        - { level: error, marks: <sort>$k1 <text>a</text></sort>, code: doenet-e0076 }
+        - { level: error, marks: <sort>$k2 <text>a</text></sort>, code: doenet-e0076 }
+        - { level: error, marks: <sort>$k3 <text>a</text></sort>, code: doenet-e0076 }
+        - { level: error, marks: <tally>$k1 <text>a</text></tally>, code: doenet-e0076 }
+        - { level: error, marks: <tally>$k2 <text>a</text></tally>, code: doenet-e0076 }
+        - { level: error, marks: <tally>$k3 <text>a</text></tally>, code: doenet-e0076 }
+        - { level: warning, marks: $k1, code: doenet-w0203 }
+        - { level: warning, marks: $k2, code: doenet-w0203 }
+        - { level: warning, marks: $k3, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#4619, #2857"
+        reason: "a list or a math holding an item in error is no type mix beside a text and gives no warning compared with true; a repeat over the list reads one blank"
+        fails:
+            - 'after the load: a1 shows'
+            - 'after the load: a2 shows'
+            - 'after the load: a3 shows'
+            - 'after the load: b1 shows'
+            - 'after the load: b2 shows'
+            - 'after the load: b3 shows'
+            - 'after the load: c1 shows'
+            - 'after the load: c2 shows'
+            - 'after the load: c3 shows'
+            - 'after the load: d1 shows'
+            - 'after the load: no error at "<list>$k1 <text>a</text></list>"'
+            - 'after the load: no error at "<list>$k2 <text>a</text></list>"'
+            - 'after the load: no error at "<list>$k3 <text>a</text></list>"'
+            - 'after the load: no error at "<sort>$k1 <text>a</text></sort>"'
+            - 'after the load: no error at "<sort>$k2 <text>a</text></sort>"'
+            - 'after the load: no error at "<sort>$k3 <text>a</text></sort>"'
+            - 'after the load: no error at "<tally>$k1 <text>a</text></tally>"'
+            - 'after the load: no error at "<tally>$k2 <text>a</text></tally>"'
+            - 'after the load: no error at "<tally>$k3 <text>a</text></tally>"'
+            - 'after the load: no warning at "$k1"'
+            - 'after the load: no warning at "$k2"'
+            - 'after the load: no warning at "$k3"'
+    cells:
+        ref: "#3826, #3539"
+        reason: "type on a repeat is refused, and a list or a math compared with true gives no warning"
+        fails:
+            - 'after the load: d1 shows'
+            - 'after the load: d2 shows'
+            - 'after the load: d3 shows'
+            - 'after the load: no warning at "$k1"'
+            - 'after the load: no warning at "$k2"'
+            - 'after the load: no warning at "$k3"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$k1\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$k2\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$k3\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
+```
+
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
@@ -4075,7 +4606,10 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`),
   takes its items as its arguments. An entry, a property of one value, a math, a tuple and a
   wrapper of one are each one argument. A `<group>` of several is not a value: given to a function
-  it is a type mismatch, a blank with a warning; collect its maths into a list first. Too many or
+  it is a type mismatch, a blank with a warning; collect its maths into a list first. An atom, an
+  ion, a function and an interval aren't arguments either, though a `<math>` may hold an atom or an
+  ion (REFERENCES-2.2): given to a function, alone or in a list, each is a blank with a warning at
+  the reference. Too many or
   too few arguments is a warning, or an info when a value decides the count.
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
   plain `<mathInput>`, an entry with a comma outside brackets is a blank, with an info at the input;
@@ -4104,7 +4638,10 @@ with special cases in every list, operator and answer.
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
 **Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
-a math), #2764 (`list` on an extend or copy of an input).
+a math), #2764 (`list` on an extend or copy of an input), #4656 (the JavaScript core gives a
+function an atom's or an ion's symbol, a function or an interval as a value, with no warning), #4655
+(the cells core gives a function a function or an interval as a value, with no warning), #4581
+(the cells core refuses a function given an atom, an ion or a list of functions).
 
 **Cases.**
 
@@ -4392,6 +4929,402 @@ doenetML: |
     <setup><convertSetToList name="lm">{1, 2, 3}</convertSetToList><list name="alone" type="math">$lm</list><list name="aloneN" type="number">$lm</list></setup><p>$alone | $alone[1] | $alone.numItems | $aloneN.numItems</p>
 expect: { shows: "1, 2, 3 | 1, 2, 3 | 1 | 1" }
 ```
+```yaml case
+name: a reference to a math written with a comma is one blank entry, and a math with commas inside brackets is one entry
+doenetML: |
+    <math name="m">2, 3</math>
+    <p><list name="l">1 $m 4</list> $l.numItems</p>
+    <p><list name="tl"><math>(1, 2)</math><math>[0, 1)</math><math>f(x, y)</math><math>{1, 2}</math></list> $tl.numItems</p>
+expect:
+    shows: "⟦e0098⟧ 1, ＿, 4 3 (1, 2), [0, 1), f(x, y), \\{1, 2\\} 4"
+    diagnostics:
+        - { level: error, marks: '<math name="m">2, 3</math>', code: doenet-e0098 }
+```
+
+```yaml case
+name: a function given a list takes its items, beside other arguments too, and a math whose value is a list is one argument
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="g">x^2</function><list name="l">2 5</list><list name="nl" type="number">2 5</list><list name="one">3</list><convertSetToList name="m">{2, 5}</convertSetToList></setup>
+    <p>$$f($l) | $$f($nl) | $$f( $l ) | $$f($one, 1) | $$f($l[1], 3) | $$f($m) | <evaluate function="$f" input="$l"/> | $$g($l) | <evaluate function="$g" input="$l"/> | $$g($one)</p>
+expect:
+    shows: "7 | 7 | 7 | 4 | 5 | ＿ | 7 | ＿ | ＿ | 9"
+    diagnostics:
+        - { level: warning, marks: "$$f($m)", code: doenet-w0249 }
+        - { level: warning, marks: "$$g($l)", code: doenet-w0249 }
+        - { level: warning, marks: '<evaluate function="$g" input="$l"/>', code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#4295, #4534"
+        reason: "a math whose value is a list gives its items, 7, and no count of arguments warns"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$$f($m)"'
+            - 'after the load: no warning at "$$g($l)"'
+            - 'after the load: no warning at "<evaluate function=\"$g\" input=\"$l\"/>"'
+```
+
+```yaml case
+name: a property holding several values given to a function gives its items, wherever it is among the arguments, and a property of one value is one argument
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="h" variables="x y z">x+2y+3z</function><function name="g">x^2</function><point name="P">(2,5)</point></setup>
+    <p>$$f($P.xs) | $$f( $Q.xs ) | <evaluate function="$f" input="$P.xs"/> | $$h($P.xs, 1) | $$h(1, $P.xs) | $$f($P.x, 1) | $$f($P.xs[2], 1) | $$f($P.x) | $$g($P.xs)</p>
+    <setup><point name="Q">(1,3)</point></setup>
+expect:
+    shows: "7 | 4 | 7 | 15 | 20 | 3 | 6 | ＿ | ＿"
+    diagnostics:
+        - { level: warning, marks: "$$f($P.x)", code: doenet-w0249 }
+        - { level: warning, marks: "$$g($P.xs)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#2989, #4295"
+        reason: "a point has no xs property, and no count of arguments warns"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$$f($P.x)"'
+            - 'after the load: no warning at "$$g($P.xs)"'
+```
+
+```yaml case
+principle: [LISTS-1.3, LISTS-2.4]
+name: a sequence, a collect, a sort, a shuffle, a repeat and a select of several given to a function give their items; a group of several is a type mismatch
+doenetML: |
+    <setup><function name="f" variables="x y">x+10y</function><sequence name="s" from="2" to="3"/><group name="g"><math>2</math><math>3</math></group><collect name="c" from="$g" componentType="math"/><sort name="so">3 2</sort><shuffle name="sh"><math>4</math><math>4</math></shuffle><repeat name="r" for="2 3" valueName="v"><math>$v</math></repeat><select name="sel" numToSelect="2"><option><math>4</math></option><option><math>4</math></option></select></setup>
+    <p>$$f($s) | $$f($c) | $$f($so) | $$f($sh) | $$f($r) | $$f($sel) | $$f($g) | <evaluate function="$f" input="$s"/></p>
+expect:
+    shows: "32 | 32 | 32 | 44 | 32 | 44 | ＿ | 32"
+    diagnostics:
+        - { level: warning, marks: $g, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3847, #3822, #4534"
+        reason: "a collect, a repeat, a select of several and a group given to a function are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$g"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($c)": ''c'' has no default prop, so a bare '
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($r)": ''r'' has no default prop, so a bare '
+            - 'after the load: unexpected error cells-banned at "$$f($sel)": not allowed: ''$sel'' needs an '
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($g)": ''g'' has no default prop, so a bare '
+```
+
+```yaml case
+name: an empty list where one value is read is a blank, with a warning, false as a boolean's content, whatever its type
+doenetML: |
+    <list name="bl" type="boolean"/><list name="nl" type="number"/><list name="e"/>
+    <p><math>$bl + 1</math> <boolean>$nl</boolean> <boolean><list type="number"/></boolean> <boolean><list/></boolean> <boolean>$e</boolean></p>
+expect:
+    shows: "＿ + 1 false false false false"
+    diagnostics:
+        - { level: warning, marks: $bl, code: doenet-w0203 }
+        - { level: warning, marks: $nl, code: doenet-w0203 }
+        - { level: warning, marks: <list type="number"/>, code: doenet-w0203 }
+        - { level: warning, marks: <list/>, code: doenet-w0203 }
+        - { level: warning, marks: $e, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#2747"
+        reason: "the warning marks the `<boolean>`, not the list in it"
+        fails:
+            - 'after the load: no warning at "$nl"'
+            - 'after the load: no warning at "<list type=\"number\"/>"'
+            - 'after the load: no warning at "<list/>"'
+            - 'after the load: no warning at "$e"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$nl</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><list type=\"number\"/></boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean><list/></boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
+    cells:
+        ref: "#3536, #4458"
+        reason: "an empty list in a boolean, written or referenced, is an arity error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$nl"'
+            - 'after the load: no warning at "<list type=\"number\"/>"'
+            - 'after the load: no warning at "<list/>"'
+            - 'after the load: no warning at "$e"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$nl</boolean>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<boolean><list type=\"number\"/></boolean>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<boolean><list/></boolean>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$e</boolean>"'
+```
+
+```yaml case
+name: a list of what aren't values given to a function is a blank with a warning at the reference, beside another argument, in an evaluate and in brackets, and one object is the same
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="g">x^2</function><circle name="c"/></setup>
+    <list name="cl"><circle/><circle/></list>
+    <list name="pp"><p>a</p><p>b</p></list>
+    <list name="gg"><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></list>
+    <list name="pg"><polygon vertices="(0,0) (1,0) (0,1)"/><polygon vertices="(0,0) (2,0) (0,1)"/></list>
+    <list name="lb"><label>a</label><label>b</label></list>
+    <list name="g1"><group><math>1</math><math>2</math></group></list>
+    <p>$$f($cl) | $$f($cl, 3) | <evaluate function="$f" input="$cl"/> | $$f($pp) | $$f($gg) | $$f($pg) | $$f($lb) | $$f($g1) | $g1.numItems</p>
+    <p>$$g($c) | <evaluate function="$g" input="$c"/> | $$g(($cl)) | <evaluate function="$g" input="($cl)"/></p>
+expect:
+    shows: "ab 1234 ab 12 ＿ | ＿ + 3 | ＿ | ＿ | ＿ | ＿ | ＿ | ＿ | 1 ＿^{2} | ＿^{2} | ＿^{2} | ＿^{2}"
+    diagnostics:
+        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+        - { level: warning, marks: "$pp", quotes: ["$pp"], code: doenet-w0203 }
+        - { level: warning, marks: "$gg", quotes: ["$gg"], code: doenet-w0203 }
+        - { level: warning, marks: "$pg", quotes: ["$pg"], code: doenet-w0203 }
+        - { level: warning, marks: "$lb", quotes: ["$lb"], code: doenet-w0203 }
+        - { level: warning, marks: "$g1", quotes: ["$g1"], code: doenet-w0203 }
+        - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
+        - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
+        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+        - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4581"
+        reason: "a function given an object, content or a list of them is refused (cells-no-default-prop), not a blank with a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$cl" quoting ["$cl"]'
+            - 'after the load: no warning at "$cl" quoting ["$cl"]'
+            - 'after the load: no warning at "$cl" quoting ["$cl"]'
+            - 'after the load: no warning at "$pp" quoting ["$pp"]'
+            - 'after the load: no warning at "$gg" quoting ["$gg"]'
+            - 'after the load: no warning at "$pg" quoting ["$pg"]'
+            - 'after the load: no warning at "$lb" quoting ["$lb"]'
+            - 'after the load: no warning at "$g1" quoting ["$g1"]'
+            - 'after the load: no warning at "$c" quoting ["$c"]'
+            - 'after the load: no warning at "$c" quoting ["$c"]'
+            - 'after the load: no warning at "$cl" quoting ["$cl"]'
+            - 'after the load: no warning at "$cl" quoting ["$cl"]'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($cl)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($cl, 3)"'
+            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cl\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($pp)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($gg)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($pg)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($lb)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($g1)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$g($c)"'
+            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$c\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$g(($cl))"'
+            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"($cl)\"/>"'
+```
+
+```yaml case
+name: what works in its place, an item's property or a name in an item of several, gives a value; a repeat of iterations of several is a blank with a warning
+doenetML: |
+    <setup><function name="h">x+1</function></setup>
+    <list name="cl"><circle radius="2"/><circle radius="3"/></list>
+    <list name="pp"><p>3</p><p>4</p></list>
+    <list name="gg"><group><math name="P">1</math><math>2</math></group></list>
+    <repeat name="r" for="1 2" valueName="v"><math name="P">$v</math><math>2$v</math></repeat>
+    <p>$$h($cl[1].radius) | $$h($pp[1].text) | $$h($gg[1].P) | $$h($r[1].P) | $$h($r)</p>
+expect:
+    shows: "34 12 12 1, 22 2 3 | 4 | 2 | 2 | ＿ + 1"
+    diagnostics:
+        - { level: warning, marks: "$r", quotes: ["$r"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4534"
+        reason: "a function given a repeat is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$r" quoting ["$r"]'
+            - 'after the load: unexpected error cells-no-default-prop at "$$h($r)"'
+```
+
+```yaml case
+name: a list of booleans given to a function is a blank, with a warning
+principle: VALUES-1.4
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function></setup>
+    <list name="bl"><boolean>true</boolean><boolean>false</boolean></list>
+    <booleanInput name="b1"/><booleanInput name="b2"/>
+    <list name="bi">$b1 $b2</list>
+    <booleanList name="bb">true false</booleanList>
+    <p>$$f($bl) | <evaluate function="$f" input="$bi"/> | $$f($bb)</p>
+expect:
+    shows: "true, false [false][false] false, false true, false ＿ | ＿ | ＿"
+    diagnostics:
+        - { level: warning, marks: "<booleanList name=\"bb\">true false</booleanList>", code: doenet-w0267 }
+        - { level: warning, marks: "$bl", quotes: ["$bl"], code: doenet-w0203 }
+        - { level: warning, marks: "$bi", quotes: ["$bi"], code: doenet-w0203 }
+        - { level: warning, marks: "$bb", quotes: ["$bb"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4581"
+        reason: "a list of booleans given to a function is read as numbers, 1 and 0, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$bl" quoting ["$bl"]'
+            - 'after the load: no warning at "$bi" quoting ["$bi"]'
+            - 'after the load: no warning at "$bb" quoting ["$bb"]'
+```
+
+```yaml case
+name: a list of points, vectors or m's given to a function gives their values, a point is one argument
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><point name="P">(1,2)</point></setup>
+    <list name="pl"><point>(1,2)</point><point>(3,4)</point></list>
+    <list name="vl"><vector>(1,2)</vector><vector>(3,4)</vector></list>
+    <list name="ml"><m>x</m><m>y</m></list>
+    <p>$$f($pl) | $$f($P) | $$f($vl) | $$f($ml)</p>
+expect:
+    shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
+    diagnostics:
+        - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#4581"
+        reason: "a point given to a function of two variables is two arguments, 3, with no warning, and a list of vectors or of m's is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$$f($P)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($vl)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($ml)"'
+```
+
+```yaml case
+name: an atom, an ion, a function or an interval given to a function is a blank with a warning at the reference, alone or in a list; an atom's property is a value
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="g">10x</function>
+    <atom name="a" symbol="H"/><ion name="i" symbol="Na" charge="1"/><function name="h">x^2</function><interval name="iv">(1,2)</interval>
+    <list name="at"><atom symbol="H"/><atom symbol="C"/></list>
+    <list name="fl"><function>x^2</function><function>x</function></list>
+    <list name="il"><interval>(1,2)</interval><interval>(3,4)</interval></list></setup>
+    <p>$$f($at) | $$g($a) | $$g($i) | $$g($h) | $$g($iv) | $$f($fl) | $$f($il) | $$f($at[1].atomicNumber, $at[2].atomicNumber)</p>
+expect:
+    shows: "＿ | 10 ＿ | 10 ＿ | 10 ＿ | 10 ＿ | ＿ | ＿ | 7"
+    diagnostics:
+        - { level: warning, marks: "$at", quotes: ["$at"], code: doenet-w0203 }
+        - { level: warning, marks: "$a", quotes: ["$a"], code: doenet-w0203 }
+        - { level: warning, marks: "$i", quotes: ["$i"], code: doenet-w0203 }
+        - { level: warning, marks: "$h", quotes: ["$h"], code: doenet-w0203 }
+        - { level: warning, marks: "$iv", quotes: ["$iv"], code: doenet-w0203 }
+        - { level: warning, marks: "$fl", quotes: ["$fl"], code: doenet-w0203 }
+        - { level: warning, marks: "$il", quotes: ["$il"], code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#4656"
+        reason: "each is given as a value, with no warning: `C + H | 10 H | 10 Na⁺ | 10 x² | 10 (1, 2) | x² + x | (1, 2) + (3, 4)`"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$at" quoting ["$at"]'
+            - 'after the load: no warning at "$a" quoting ["$a"]'
+            - 'after the load: no warning at "$i" quoting ["$i"]'
+            - 'after the load: no warning at "$h" quoting ["$h"]'
+            - 'after the load: no warning at "$iv" quoting ["$iv"]'
+            - 'after the load: no warning at "$fl" quoting ["$fl"]'
+            - 'after the load: no warning at "$il" quoting ["$il"]'
+    cells:
+        ref: "#4581, #4655"
+        reason: "an atom, an ion or a list of functions given to a function is refused (cells-no-default-prop); a function, an interval or a list of intervals is given as a value, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$at" quoting ["$at"]'
+            - 'after the load: no warning at "$a" quoting ["$a"]'
+            - 'after the load: no warning at "$i" quoting ["$i"]'
+            - 'after the load: no warning at "$h" quoting ["$h"]'
+            - 'after the load: no warning at "$iv" quoting ["$iv"]'
+            - 'after the load: no warning at "$fl" quoting ["$fl"]'
+            - 'after the load: no warning at "$il" quoting ["$il"]'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($at)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$g($a)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$g($i)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($fl)"'
+```
+
+```yaml case
+name: a group of several, and a conditional showing several, given to a function is a blank with a warning, pointing to a collect; a collect of their maths gives its items
+principle: [LISTS-2.4, CHOICES-1.8]
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="f1">x^2</function></setup>
+    <group name="g"><math>1</math><math>2</math></group>
+    <conditionalContent name="cc"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>
+    <conditionalContent name="cc2"><case condition="true"><math>1</math><math>2</math></case></conditionalContent>
+    <collect name="co" componentType="math" from="$g"/>
+    <collect name="cco" componentType="math" from="$cc"/>
+    <collect name="cco2" componentType="math" from="$cc2"/>
+    <p>$$f($g) | $$f1($g) | <evaluate function="$f" input="$g"/> | $$f($cc) | <evaluate function="$f" input="$cc"/> | $$f($co) | $$f($cco) | $$f($cc2) | <evaluate function="$f" input="$cc2"/> | $$f($cco2)</p>
+expect:
+    shows: "12 12 12 1, 2 1, 2 1, 2 ＿ | ＿^{2} | ＿ | ＿ | ＿ | 3 | 3 | ＿ | ＿ | 3"
+    diagnostics:
+        - { level: warning, marks: "$g", quotes: ["$g"], code: doenet-w0203 }
+        - { level: warning, marks: "$g", quotes: ["$g"], code: doenet-w0203 }
+        - { level: warning, marks: "$g", quotes: ["$g"], code: doenet-w0203 }
+        - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
+        - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
+        - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
+        - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4534, #4581"
+        reason: "a function given a group, a conditionalContent or a collect is refused (cells-no-default-prop)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$g" quoting ["$g"]'
+            - 'after the load: no warning at "$g" quoting ["$g"]'
+            - 'after the load: no warning at "$g" quoting ["$g"]'
+            - 'after the load: no warning at "$cc" quoting ["$cc"]'
+            - 'after the load: no warning at "$cc" quoting ["$cc"]'
+            - 'after the load: no warning at "$cc2" quoting ["$cc2"]'
+            - 'after the load: no warning at "$cc2" quoting ["$cc2"]'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($g)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f1($g)"'
+            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$g\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
+            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($co)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($cco)"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc2)"'
+            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc2\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($cco2)"'
+```
+
+```yaml case
+name: an input or slider given to a function is its value, also as what a group or a conditional shows
+principle: [CHOICES-1.8, LISTS-2.4]
+doenetML: |
+    <setup><function name="f">x^2</function></setup>
+    <slider name="s" from="2" to="5"/>
+    <choiceInput name="ci" preselectChoice="1"><choice>3</choice><choice>4</choice></choiceInput>
+    <group name="g"><slider from="2" to="5"/></group>
+    <conditionalContent name="cc"><case condition="true"><slider from="2" to="5"/></case></conditionalContent>
+    <p>$$f($s) | <evaluate function="$f" input="$s"/> | $$f($ci) | <evaluate function="$f" input="$ci"/> | $$f($g) | $$f($cc)</p>
+expect:
+    shows: "[3] 4 | 4 | 9 | 9 | 4 | 4"
+expectedFailures:
+    cells:
+        ref: "#4581"
+        reason: "a function given a conditionalContent is refused"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
+```
+
+```yaml case
+name: a name in an iteration gives a list's items or a math to a function, and an iteration of several is a blank with a warning
+principle: LISTS-2.5
+doenetML: |
+    <setup><function name="f">x^2</function><function name="g" variables="x y">x+y</function></setup>
+    <setup><repeatForSequence name="r" length="2" valueName="v"><list name="l" type="math">$v 5</list><math name="m">$v+1</math></repeatForSequence><repeatForSequence name="r2" length="2"><math>1</math><math>2</math></repeatForSequence></setup>
+    <p>$$g($r[2].l) | <evaluate function="$g" input="$r[2].l"/> | $$f($r[2].m) | $$f($r2[1]) | <evaluate function="$f" input="$r2[1]"/></p>
+expect:
+    shows: "7 | 7 | 9 | ＿^{2} | ＿^{2}"
+    diagnostics:
+        - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
+        - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4534"
+        reason: "an iteration of several given to a function is an error that the math can't be parsed, not a blank with a warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$r2[1]" quoting ["$r2[1]"]'
+            - 'after the load: no warning at "$r2[1]" quoting ["$r2[1]"]'
+            - 'after the load: unexpected error cells-bad-math at "$$f($r2[1])"'
+            - 'after the load: unexpected error cells-bad-math at "<evaluate function=\"$f\" input=\"$r2[1]\"/>"'
+```
+
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
 
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
@@ -4417,6 +5350,14 @@ name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always
 - **Hints:** an info when a math list's pieces are runs of letters, which a math reads as products
   (`red` is `r e d`), suggesting `type="text"`; and one for a math list of tuples in a `<graph>`,
   which draws nothing, suggesting `type="point"`. Where a list sits never changes its type.
+- **A text entry holding a comma** is still one entry, but shown among the list's commas it reads as
+  several: an info, naming the entry. It is at the list that shows it, naming its tag as written (a
+  `<list>`, a `<sort>`), and at the outer list for a list written as another's item. A list a
+  property makes (`$ci.choiceTexts`) has no tag written: the info is at the reference, naming no
+  tag. A list in a `<setup>` has none there, and one where it is shown: at a reference that shows
+  it, or, in a copy of what holds it, at the list as written. `hide` doesn't take the info away:
+  content hidden with `hide` still counts as shown (DIAGNOSTICS-2.9). Text split at its commas, an
+  entry with none, and a list shown without commas (`displayWithCommas="false"`) give none.
 
 **Examples.**
 
@@ -4430,6 +5371,7 @@ name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always
 | `<list type="content"><p>a</p><p>b</p></list>`                                          | shows `a b`                                                         |
 | `<list><li>a</li></list>`                                                               | shows nothing, with a warning at `<li>a</li>`                       |
 | `<list>red, green</list>`                                                               | shows `r e d, g r e e n`, with an info at the `<list>`              |
+| `<list type="text"><text>red, green</text> blue</list>`                                 | shows `red, green, blue`, with an info at the `<list>`              |
 
 **Exceptions.** How text is split: LISTS-1.6. Items of one type: LISTS-2.5. A list in brackets:
 LISTS-2.9.
@@ -4439,7 +5381,9 @@ so authors had no tag for a list of components.
 
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
-**Status.** Holds.
+**Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
+comma), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown),
+#4622 (the JavaScript core's info names a `<textList>` `<list>`).
 
 **Cases.**
 
@@ -4468,11 +5412,14 @@ doenetML: <list name="e"/><list>$e <text>hi</text></list>
 expect:
     shows: ⟦e0076⟧
     diagnostics:
-        - {
-              level: error,
-              marks: <list>$e <text>hi</text></list>,
-              code: doenet-e0076,
-          }
+        - { level: error, marks: <list>$e <text>hi</text></list>, code: doenet-e0076 }
+steps:
+    - do: load
+      doenetML: <list name="n"><list><list name="n2"/></list></list><list>$n2 <text>hi</text></list>
+      expect:
+          shows: ⟦e0076⟧
+          diagnostics:
+              - { level: error, marks: <list>$n2 <text>hi</text></list>, code: doenet-e0076 }
 ```
 
 ```yaml case
@@ -4495,6 +5442,13 @@ expect:
     shows: ""
     diagnostics:
         - { level: warning, marks: <li>a</li>, code: doenet-w0212 }
+steps:
+    - do: load
+      doenetML: <p><list>1 <li>a</li> 2</list></p>
+      expect:
+          shows: "1, 2"
+          diagnostics:
+              - { level: warning, marks: <li>a</li>, code: doenet-w0212 }
 ```
 
 ```yaml case
@@ -4504,6 +5458,159 @@ expect:
     shows: r e d, g r e e n
     diagnostics:
         - { level: info, marks: "<list>red, green</list>", code: doenet-i0062 }
+```
+
+```yaml case
+name: a text entry holding a comma is an info at the list that shows it, naming the entry and the tag
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <p><list type="text"><text>red, green</text> blue</list></p>
+    <p><textList><text>x,y</text> z</textList></p>
+    <p><sort><text>b, c</text><text>a</text></sort></p>
+expect:
+    shows: "red, green, blue x,y, z a, b, c"
+    diagnostics:
+        - { level: info, marks: '<list type="text"><text>red, green</text> blue</list>', quotes: ["red, green", "<list>"], code: doenet-i0065 }
+        - { level: info, marks: "<textList><text>x,y</text> z</textList>", quotes: ["x,y", "<textList>"], code: doenet-i0065 }
+        - { level: warning, marks: "<textList><text>x,y</text> z</textList>", code: doenet-w0267 }
+        - { level: info, marks: "<sort><text>b, c</text><text>a</text></sort>", quotes: ["b, c", "<sort>"], code: doenet-i0065 }
+expectedFailures:
+    js:
+        ref: "#4622"
+        reason: "the info at the `<textList>` names it `<list>`"
+        fails:
+            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
+            - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
+    cells:
+        ref: "#4653"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "<list type=\"text\"><text>red, green</text> blue</list>" quoting ["red, green","<list>"]'
+            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
+            - 'after the load: no info at "<sort><text>b, c</text><text>a</text></sort>" quoting ["b, c","<sort>"]'
+```
+
+```yaml case
+name: a text entry holding a comma in a list a property makes is an info at the reference; a list extending it has its own
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <choiceInput name="ci"><choice>a, b</choice><choice>c</choice></choiceInput>
+    <p>$ci.choiceTexts</p>
+    <p><list extend="$ci.choiceTexts"/></p>
+expect:
+    shows: "[] a, b, c a, b, c"
+    diagnostics:
+        - { level: info, marks: "$ci.choiceTexts", quotes: ["a, b"], code: doenet-i0065 }
+        - { level: info, marks: '<list extend="$ci.choiceTexts"/>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+expectedFailures:
+    cells:
+        ref: "#4653"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "$ci.choiceTexts" quoting ["a, b"]'
+            - 'after the load: no info at "<list extend=\"$ci.choiceTexts\"/>" quoting ["a, b","<list>"]'
+```
+
+```yaml case
+name: no info for text split at its commas, entries with no comma, a list shown without commas, or a math list
+doenetML: |
+    <p><list type="text">red, green blue</list></p>
+    <p><list type="text"><text>red</text> <text>green</text></list></p>
+    <p><list type="text" displayWithCommas="false"><text>q, r</text> s</list></p>
+    <p><list><math>(1,2)</math> 3</list></p>
+expect:
+    shows: "red, green blue red, green q, rs ( 1, 2 ), 3"
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, the commas stay, and the entry holding a comma is an info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+            - 'after the load: unexpected info doenet-i0065 at "<list type=\"text\" displayWithCommas=\"false\">'
+```
+
+```yaml case
+name: a text entry holding a comma in a list in a setup is an info where the list is shown; in a list that is another's item, at the outer list
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <setup>
+      <list name="l" type="text"><text>a, b</text> c</list>
+      <module name="m"><p name="mp"><list type="text"><text>d, e</text></list></p></module>
+    </setup>
+    <p>$l[1].text</p>
+    <p>$l</p>
+    <module name="m2" copy="$m"/>
+    <repeat name="r" for="1" valueName="v"><p><list type="text"><text>f, g</text></list></p></repeat>
+expect:
+    shows: "a, b a, b, c d, e f, g"
+    diagnostics:
+        - { level: info, marks: "$l", quotes: ["a, b"], code: doenet-i0065 }
+        - { level: info, marks: '<list type="text"><text>d, e</text></list>', quotes: ["d, e", "<list>"], code: doenet-i0065 }
+        - { level: info, marks: '<list type="text"><text>f, g</text></list>', quotes: ["f, g", "<list>"], code: doenet-i0065 }
+steps:
+    - do: load
+      doenetML: |
+          <textInput name="ti" prefill="a, b"/>
+          <p><list><list type="text">$ti c</list></list></p>
+          <p><list><list type="text"><text>e, f</text></list> g</list></p>
+      expect:
+          shows: "[a, b] a, b, c e, f, g"
+          diagnostics:
+              - { level: info, marks: '<list><list type="text">$ti c</list></list>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+              - { level: info, marks: '<list><list type="text"><text>e, f</text></list> g</list>', quotes: ["e, f", "<list>"], code: doenet-i0065 }
+expectedFailures:
+    cells:
+        ref: "#4653"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "$l" quoting ["a, b"]'
+            - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>" quoting ["d, e","<list>"]'
+            - 'after the load: no info at "<list type=\"text\"><text>f, g</text></list>" quoting ["f, g","<list>"]'
+            - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>" quoting ["a, b","<list>"]'
+            - 'after step 1 (load): no info at "<list><list type=\"text\"><text>e, f</text></list> g</list>" quoting ["e, f","<list>"]'
+```
+
+```yaml case
+name: a text entry holding a comma in a list hidden with hide is an info, before and after the list is shown
+principle: [DIAGNOSTICS-2.3, DIAGNOSTICS-2.9]
+doenetML: |
+    <textInput name="ti" prefill="a, b"/>
+    <list type="text" hide>$ti d</list>
+    <booleanInput name="b"/>
+    <textList hide="!$b"><text>c, d</text></textList>
+expect:
+    shows: "[a, b] [false]"
+    diagnostics:
+        - { level: info, marks: '<list type="text" hide>$ti d</list>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+        - { level: info, marks: '<textList hide="!$b"><text>c, d</text></textList>', quotes: ["c, d"], code: doenet-i0065 }
+        - { level: warning, marks: '<textList hide="!$b"><text>c, d</text></textList>', code: doenet-w0267 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[a, b] [true] c, d"
+          diagnostics:
+              - { level: info, marks: '<list type="text" hide>$ti d</list>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+              - { level: info, marks: '<textList hide="!$b"><text>c, d</text></textList>', quotes: ["c, d"], code: doenet-i0065 }
+              - { level: warning, marks: '<textList hide="!$b"><text>c, d</text></textList>', code: doenet-w0267 }
+expectedFailures:
+    js:
+        ref: "#4659"
+        reason: "no info for a list hidden with `hide` until it is shown, and none for one never shown"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+            - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
+            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+    cells:
+        ref: "#4653"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+            - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
+            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+            - 'after step 1 (setBoolean): no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
 ```
 
 ```yaml case
@@ -4517,6 +5624,217 @@ doenetML: |
     <p><list type="boolean"><boolean>false</boolean><boolean>not false</boolean></list></p>
     <p><list type="boolean"> false true <boolean>not false</boolean> true <boolean>not true</boolean></list></p>
 expect: { shows: "false, true false, true false, true false, true, true, true, false" }
+```
+
+```yaml case
+name: text beside a reference is read as the type of what it names, a point, a number, a text, an entry of a list of points or a list of texts
+doenetML: |
+    <setup><point name="P">(1,2)</point><number name="n">3</number><text name="t">hello</text><polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><list name="tl" type="text">a b</list></setup>
+    <p><list>$P (7,8)</list> | <list>$n 1/4</list> | <list>$t red</list> | <list><math>x</math> 1/4</list> | <list>$poly.vertices[2] (0,0)</list> | <list>$tl red</list></p>
+expect: { shows: "(1, 2), (7, 8) | 3, 0.25 | hello, red | x, \\frac{1}{4} | (3, 4), (0, 0) | a, b, red" }
+```
+
+```yaml case
+name: an empty list two deep in a list of a type takes it, in a typed list too, read through a reference before it, and after a reload
+doenetML: |
+    <list name="first">$k2 <text>c</text></list>
+    <list name="k"><text>a</text> <list><list name="k2"/></list></list>
+    <list type="text">b <list name="t1"/></list><list>$t1 <text>d</text></list>
+    <list type="boolean">true <list><list name="b2"/></list></list><list>$b2 <boolean>false</boolean></list>
+    <list type="point">(1,2) <list><list name="q2"> </list></list></list><list>$q2 <point>(3,4)</point></list>
+    <textList>e <list name="t3"/></textList><list>$t3 <text>f</text></list>
+expect:
+    shows: "c a b d true false (1, 2) (3, 4) e f"
+    diagnostics:
+        - { level: warning, marks: <textList>e <list name="t3"/></textList>, code: doenet-w0267 }
+steps:
+    - do: reload
+      expect:
+          shows: "c a b d true false (1, 2) (3, 4) e f"
+          diagnostics:
+              - { level: warning, marks: <textList>e <list name="t3"/></textList>, code: doenet-w0267 }
+expectedFailures:
+    cells:
+        ref: "#4332, #4536"
+        reason: "an empty list written in a list stays a list of maths, an error at each list of texts or booleans; in a list of points an arity error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
+            - 'after the load: unexpected error doenet-e0076 at "<list>$t1 <text>d</text></list>": a <list> '
+            - 'after the load: unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
+            - 'after the load: unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
+            - 'after the load: unexpected error doenet-e0076 at "<list>$t3 <text>f</text></list>": a <list> '
+            - "after step 1 (reload): shows"
+            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
+            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
+            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$t1 <text>d</text></list>": a <list> '
+            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
+            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
+            - 'after step 1 (reload): unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
+            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$t3 <text>f</text></list>": a <list> '
+```
+
+```yaml case
+principle: [LISTS-2.5, TYPES-2.1]
+name: an empty list keeps its own type where it is named, where its type is written and where it holds content
+doenetML: |
+    <text name="a">x</text><text name="b">y</text>
+    <list>$a $b $e</list>
+    <list type="line">$e</list>
+    <list name="e"/>
+    <list type="line"><list type="math"/></list>
+    <list>$a <list type="math"/></list>
+    <list>$a <list><sequence length="0"/></list></list>
+    <p><list>$a <list name="l2"/></list></p><list>$l2 <math>1</math></list>
+expect:
+    shows: "x y ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ x ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <list>$a $b $e</list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="line">$e</list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="line"><list type="math"/></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$a <list type="math"/></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$a <list><sequence length="0"/></list></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$l2 <math>1</math></list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4332"
+        reason: "the empty list written in a list of texts stays a list of maths: the error is at that list, not at the list reading it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<list>$l2 <math>1</math></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list>$a <list name=\"l2\"/></list>": a <'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: an empty list written in a list of objects or content takes its type, and in a sort, a shuffle, a group, a math or a tally stays a list of maths
+doenetML: |
+    <text name="a">x</text>
+    <p><list><atom symbol="N"/><list name="l1"/></list></p>
+    <p><list>$l1 <atom symbol="H"/></list></p>
+    <list>$l1 <math>1</math></list>
+    <sort>$l1 <math>1</math></sort>
+    <list><p>hi</p><list name="c1"/></list>
+    <list>$c1 <math>1</math></list>
+    <sort>$a <list/></sort>
+    <shuffle>$a <list/></shuffle>
+    <list>$a <group><list/></group></list>
+    <sort><list name="s1"/></sort><list>$s1 <text>q</text></list>
+    <math><list name="m1"/></math><list>$m1 <text>q</text></list>
+    <tally><list name="u1"/></tally><list>$u1 <text>q</text></list>
+expect:
+    shows: "x \\text{N} \\text{H} ⟦e0076⟧ ⟦e0076⟧ hi ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ＿ ⟦e0076⟧ ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <list>$l1 <math>1</math></list>, code: doenet-e0076 }
+        - { level: error, marks: <sort>$l1 <math>1</math></sort>, code: doenet-e0076 }
+        - { level: error, marks: <list>$c1 <math>1</math></list>, code: doenet-e0076 }
+        - { level: error, marks: <sort>$a <list/></sort>, code: doenet-e0076 }
+        - { level: error, marks: <shuffle>$a <list/></shuffle>, code: doenet-e0076 }
+        - { level: error, marks: <list>$a <group><list/></group></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$s1 <text>q</text></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$m1 <text>q</text></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$u1 <text>q</text></list>, code: doenet-e0076 }
+        - { level: warning, marks: <list name="m1"/>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4332, #4315"
+        reason: "an empty list written in a list of objects or content stays a list of maths, and a list written in a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<list>$l1 <math>1</math></list>"'
+            - 'after the load: no error at "<list>$c1 <math>1</math></list>"'
+            - 'after the load: no error at "<sort>$a <list/></sort>"'
+            - 'after the load: no error at "<shuffle>$a <list/></shuffle>"'
+            - 'after the load: no error at "<list>$m1 <text>q</text></list>"'
+            - 'after the load: no warning at "<list name=\"m1\"/>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list><atom symbol=\"N\"/><list name=\"l1\"/>'
+            - 'after the load: unexpected error doenet-e0076 at "<list>$l1 <atom symbol=\"H\"/></list>": a <'
+            - 'after the load: unexpected error doenet-e0076 at "<list><p>hi</p><list name=\"c1\"/></list>": '
+            - 'after the load: unexpected error cells-unsupported at "<math><list name=\"m1\"/></math>": '
+            - 'after the load: unexpected error doenet-w0104 at "$m1": unknown reference ''$m1'''
+```
+
+```yaml case
+name: a list with no type is typed by its other items while an entry reads an entry of its own list or of another
+doenetML: |
+    <p><list name="l">3 $l[1]</list> | <list name="t"><text>xy</text> $t[1]</list> | <list name="n">3 <list>$n[1]</list></list></p>
+    <p><list name="k1">3 $k2[1]</list> | <list name="k2">5 $k1[1]</list></p>
+    <p><list name="a"><text>xy</text> $b[1]</list> | <list name="m">$b[1]</list> | <list name="b">$a[1] yz</list></p>
+expect: { shows: "3, 3 | xy, xy | 3, 3 3, 5 | 5, 3 xy, xy | xy | xy, yz" }
+```
+
+```yaml case
+name: an empty list with no type is a list of maths beside other items, written in a list of objects it takes their type, and a list that may hold items adds its type
+principle: LISTS-2.5
+doenetML: |
+    <list name="a"><atom symbol="C"/><atom symbol="O"/></list><list name="e"/><list name="t" type="text">x y</list>
+    <setup><number name="n">0</number><list name="se"><sequence length="$n"/></list><list name="m1"><math>1</math></list></setup>
+    <p><list>$a $e</list></p>
+    <p><list>$t $e</list></p>
+    <p><list><atom symbol="N"/><list/></list></p>
+    <p><sort sortByProp="atomicNumber"><atom symbol="O"/><list/><atom symbol="C"/></sort></p>
+    <p><list name="l7">$e 1</list> $e.numItems $l7.numItems</p>
+    <p><list><atom symbol="N"/> <mathList/></list></p>
+    <p><sort sortByProp="atomicNumber"><atom symbol="O"/><textList/><atom symbol="C"/></sort></p>
+    <p><list><atom symbol="C"/> $se</list></p>
+    <p><list><atom symbol="C"/> $m1</list></p>
+    <p><list>$nl $ml</list> <list>$ml $nl</list> <list>$nl <numberList/></list></p>
+    <setup><numberList name="nl"/><mathList name="ml"/></setup>
+expect:
+    shows: "\\text{C}, \\text{O} x, y ⟦e0076⟧ ⟦e0076⟧ \\text{N} ⟦e0076⟧ 1 0 1 ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <list>$a $e</list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$t $e</list>, code: doenet-e0076 }
+        - { level: error, marks: <sort sortByProp="atomicNumber"><atom symbol="O"/><list/><atom symbol="C"/></sort>, code: doenet-e0076 }
+        - { level: error, marks: <list><atom symbol="N"/> <mathList/></list>, code: doenet-e0076 }
+        - { level: error, marks: <sort sortByProp="atomicNumber"><atom symbol="O"/><textList/><atom symbol="C"/></sort>, code: doenet-e0076 }
+        - { level: error, marks: <list><atom symbol="C"/> $se</list>, code: doenet-e0076 }
+        - { level: error, marks: <list><atom symbol="C"/> $m1</list>, code: doenet-e0076 }
+        - { level: warning, marks: <mathList/>, code: doenet-w0267 }
+        - { level: warning, marks: <textList/>, code: doenet-w0267 }
+        - { level: warning, marks: <numberList/>, code: doenet-w0267 }
+        - { level: warning, marks: <numberList name="nl"/>, code: doenet-w0267 }
+        - { level: warning, marks: <mathList name="ml"/>, code: doenet-w0267 }
+expectedFailures:
+    cells:
+        ref: "#4332, #4580"
+        reason: "an empty list written in a list of atoms stays a list of maths, an error at that list, and a list of atoms shows no commas"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0076 at "<list><atom symbol=\"N\"/><list/></list>"'
+```
+
+```yaml case
+name: an empty list that says its type is of that type beside other items, alone, beside text, and as a repeat's for
+principle: LISTS-2.5
+doenetML: |
+    <list name="tl" type="text"/><list name="t" type="math"/><list name="nl" type="number"/><list name="pl" type="point"/>
+    <p><list><atom symbol="C"/> $t</list></p>
+    <p><list type="math">$tl 1</list></p>
+    <p><list>$tl <boolean>true</boolean></list></p>
+    <p><list>$tl <point>(1,2)</point></list></p>
+    <p><list><list type="text"/> <point>(1,2)</point></list></p>
+    <p><list>$pl <text>a</text></list></p>
+    <p><list>$tl $nl</list></p>
+    <p>[<list>$tl</list>] <list>a b $tl</list></p>
+    <p>[<repeat for="$tl" valueName="v"><text>$v</text></repeat>]</p>
+expect:
+    shows: "⟦e0076⟧ 1 ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ [] a, b []"
+    diagnostics:
+        - { level: error, marks: <list><atom symbol="C"/> $t</list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$tl <boolean>true</boolean></list>, code: doenet-e0076 }
+        - { level: error, marks: "<list>$tl <point>(1,2)</point></list>", code: doenet-e0076 }
+        - { level: error, marks: '<list><list type="text"/> <point>(1,2)</point></list>', code: doenet-e0076 }
+        - { level: error, marks: <list>$pl <text>a</text></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$tl $nl</list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4577"
+        reason: "a repeat over an empty list of texts stops the load"
+        fails:
+            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
@@ -4636,6 +5954,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a type that names no type is an error at it, and the list's type is decided from what it holds
+doenetML: |
+    <p name="p1"><list name="l1" type="banana">a b</list></p>
+    <p name="p2"><list name="l2" type="banana"><point>(1,2)</point><point>(3,4)</point></list></p>
+    <p name="r">$l1 | $l2 | $l2[2].x</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "a, b ⟦e0099⟧" }
+        - { name: p2, shows: "(1, 2), (3, 4) ⟦e0099⟧" }
+        - { name: r, shows: "a, b | (1, 2), (3, 4) | 3" }
+    diagnostics:
+        - { level: error, marks: type="banana", code: doenet-e0099 }
+        - { level: error, marks: type="banana", code: doenet-e0099 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the attribute's error shows no box"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+```
+
+```yaml case
 principle: TYPES-2.5
 name: a type in another letter case is applied, with a warning
 doenetML: <list type="Text">a b</list>
@@ -4643,6 +5984,13 @@ expect:
     shows: a, b
     diagnostics:
         - { level: warning, marks: type="Text", code: doenet-w0197 }
+steps:
+    - do: load
+      doenetML: <list type="Text">red green</list>
+      expect:
+          shows: red, green
+          diagnostics:
+              - { level: warning, marks: type="Text", code: doenet-w0197 }
 ```
 
 ```yaml case
@@ -4975,11 +6323,11 @@ doenetML: <list name="ml"><math/><math/></list><list extend="$ml"><point/></list
 expect:
     shows: ＿, ＿ ⟦e0076⟧ c
     diagnostics:
-        - {
-              level: error,
-              marks: <list extend="$ml"><point/></list>,
-              code: doenet-e0076,
-          }
+        - { level: error, marks: <list extend="$ml"><point/></list>, code: doenet-e0076 }
+steps:
+    - do: load
+      doenetML: <list name="ml">1, 2</list><list extend="$ml"><math>3</math></list><p>c</p>
+      expect: { shows: "1, 2 1, 2, 3 c" }
 ```
 
 ```yaml case
@@ -5904,6 +7252,22 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<list name=\"tr\" type=\"text\">x <repeat for=\"u v\" valueName=\"w\"><text>$w</text> q</repeat>'
 ```
 
+```yaml case
+principle: [LISTS-1.3, LISTS-1.2]
+name: a list, a select of several and a collect written in a list give their entries one by one, and an entry of a list of texts is a text there
+doenetML: |
+    <list name="t" type="text">x y</list>
+    <p><list name="l3">1 <list>2, 3</list> 4</list> | <list><list type="text">a b</list> c</list> | <list>$t[2] red</list> | <list name="l4"><select numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select> <collect from="$l3" componentType="math"/> 5</list> | $l4.numItems</p>
+expect: { shows: "x, y 1, 2, 3, 4 | a, b, c | y, red | 1, 1, 1, 2, 3, 4, 5 | 7" }
+expectedFailures:
+    cells:
+        ref: "#4531"
+        reason: "a select of several written in a list is read as a group, an error at the list (e0076)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l4\"><select numToSelect=\"2\"><'
+```
+
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry
 
 **Rule.** An operator that takes one value (`<floor>`, `<ceil>`, `<abs>`, `<round>`, `<sign>`, …),
@@ -5993,7 +7357,9 @@ expectedFailures:
 `<indexOf>` the place of the target among the items, both counted from 1. A target that has no
 place gives `0`: for `<indexOf>`, one that isn't among the items; for `<searchSorted>`, one that
 takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>` target written in
-the DoenetML that can never have a place is a warning at load, at `target`.
+the DoenetML that can never have a place is a warning at load, at `target`. A target of either tag
+that doesn't parse (TYPES-2.6) has one warning, at `target`, the text that causes it: having no
+place follows from that one cause (DIAGNOSTICS-2.4).
 
 **Examples.**
 
