@@ -476,6 +476,38 @@ expectedFailures:
             - "after step 6 (reload): shows"
 ```
 
+```yaml case
+name: a copy of a substitute written with another type is its source's DoenetML read as that type
+doenetML: |
+    <substitute name="t" type="text" match="x" replacement="y">x+1</substitute>
+    <substitute name="s" type="math" match="x" replacement="y">x+1</substitute>
+    <p name="q"><substitute name="c1" copy="$t" type="math"/>|<substitute name="c2" copy="$s" type="text"/>|<substitute name="c3" copy="$s" type="text" replacement="z"/></p>
+expect:
+    showsOf: [{ name: q, shows: "y + 1|y+1|z+1" }]
+    references:
+        - { ref: $c1, value: "y+1" }
+        - { ref: $c2, value: "y+1" }
+        - { ref: $c3, value: "z+1" }
+expectedFailures:
+    js:
+        ref: "C4D-4"
+        reason: "a copy of a math substitute written with type text is the math's value as text, y + 1, not the source's content read as text"
+        fails:
+            - "after the load: $c2 is"
+            - "after the load: $c3 is"
+    cells:
+        ref: "#4754"
+        reason: "a copy of a substitute is refused (e0065)"
+        fails:
+            - "after the load: q shows"
+            - "after the load: $c1 is"
+            - "after the load: $c2 is"
+            - "after the load: $c3 is"
+            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c1\" copy=\"$t\" type=\"math\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c2\" copy=\"$s\" type=\"text\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<substitute name=\"c3\" copy=\"$s\" type=\"text\" replacement=\"z\"/>"'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -2206,7 +2238,8 @@ expect: { shows: "(1, 2) (1, 2) A B" }
 **Rule.** A copy is written again, so it may change what an `extend` can't (REFERENCES-1.9): a
 `<module>`'s declared attributes, and the attributes that decide a repeat's iterations (`for`,
 `from`, `to`, `valueName`, `indexName`) or a `<conditionalContent>`'s case (`condition`). A
-`condition` written on a copy is the condition of the one case a `condition` makes; on a copy of a
+`condition` written on a copy is the condition of the one case a `condition` makes, and children
+written in that copy join the case, after the source's (COPIES-1.10); on a copy of a
 `<conditionalContent>` written with several `<case>`s it is ignored, with a warning, as it is when
 written on such a tag (the conditions are its cases').
 
@@ -2216,6 +2249,7 @@ written on such a tag (the conditions are its cases').
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module copy="$m" item="banana"/>` | shows `I like apple. I like banana.` |
 | `<p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>` | shows `1, 2 1, 2, 3` |
 | `<conditionalContent name="cc" condition="true"><p>shown</p></conditionalContent><conditionalContent copy="$cc" condition="false"/>` | shows `shown` |
+| `<booleanInput name="b"/><conditionalContent name="c" condition="$b"><text>yes</text></conditionalContent><p><conditionalContent copy="$c" condition="true"><text>more</text></conditionalContent></p>` | shows `[false]`, then `yesmore`, whatever `b` is |
 | `<module extend="$m" item="banana"/>` | an error at load (REFERENCES-1.9) |
 
 **Exceptions.** On a `copyWithState`, an attribute that decides a random choice is an error:
@@ -2325,6 +2359,33 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"not $b\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copyWithState=\"$c\" condition=\"true\"/>"'
+```
+
+```yaml case
+principle: COPIES-1.10
+name: children written in a copy of a conditionalContent of one case join that case, under the copy's condition
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="c" condition="$b"><text>yes</text></conditionalContent>
+    <p name="q"><conditionalContent copy="$c" condition="true"><text>more</text></conditionalContent></p>
+expect: { showsOf: [{ name: q, shows: "yesmore" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "yesmore" }] } }
+expectedFailures:
+    js:
+        ref: "C4D-3"
+        reason: "the written child makes a case of its own, shown while b is false, and the source's case keeps its own condition"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (setBoolean): q shows"
+    cells:
+        ref: "#4752"
+        reason: "a copy of a conditionalContent is refused"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"><text>more</text></conditionalContent>"'
+            - "after step 1 (setBoolean): q shows"
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"><text>more</text></conditionalContent>"'
 ```
 
 ```yaml case
@@ -2534,8 +2595,7 @@ doenetML: |
         <math name="m" hide displayDigits="5">1.23456789</math>
     </setup>
     <p name="pa"><list extend="$ml" name="le"/>|<list copy="$le" name="c"/>|<list extend="$P" name="eP"/>|<list copy="$eP" name="cP"/></p>
-    <p name="pb"><list copy="$mf" name="d"/>|<list copy="$d" name="dd"/>|<list copy="$pl" name="cpl"/>|<list copy="$cpl" name="ccpl"/>|<point copy="$ccpl[1]" name="Q"/></p>
-    <p><list extend="$dd" name="edd"/></p>
+    <p name="pb"><list copy="$mf" name="d"/>|<list copy="$d" name="dd"/>|<list copy="$pl" name="cpl"/>|<list copy="$cpl" name="ccpl"/>|<point copy="$ccpl[1]" name="Q"/>|<list extend="$dd" name="edd"/></p>
     <p name="pg"><list name="ge">$g</list>|<list copy="$g" name="gc"/>|<list copy="$gc" name="gcc"/>|<list extend="$gh" name="eh"/>|<list copy="$gh" name="ch"/>|<list copy="$ch" name="cch"/></p>
     <p name="p1"><list copy="$m5" name="k"/>|<list copy="$m5" name="ks" hide="false"/>|<math copy="$m" name="cm"/></p>
     <booleanInput name="bl"/>
@@ -2557,16 +2617,17 @@ steps:
       expect:
           showsOf:
               - { name: pa, shows: "1.2, 2|1.2, 2||" }
-              - { name: pb, shows: "1.2, 2|1.2, 2|( 1, 2 ), ( 3, 4 )|( 1, 2 ), ( 3, 4 )|( 1, 2 )" }
+              - { name: pb, shows: "1.2, 2|1.2, 2|( 1, 2 ), ( 3, 4 )|( 1, 2 ), ( 3, 4 )|( 1, 2 )|1.2, 2" }
               - { name: v, shows: "false false true|false true false true false true true true true|false false false true true true|true true 2 false" }
     - { do: setBoolean, name: bh, value: true, expect: { showsOf: [{ name: u, shows: "true false true false false|false false" }] } }
     - { do: setBoolean, name: bm, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|false false" }] } }
     - { do: setBoolean, name: bl, value: true, expect: { showsOf: [{ name: u, shows: "true false true true false|true true" }] } }
 expectedFailures:
     cells:
-        ref: "#2982, #4597, #4747, #4749"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a point or from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090)"
+        ref: "#2982, #4597, #4747, #4749, C4D-5"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a point or from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
         fails:
+            - 'after step 1 (setBoolean): pb shows'
             - 'after the load: pa shows'
             - 'after the load: v shows'
             - 'after the load: u shows'

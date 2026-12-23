@@ -3623,7 +3623,12 @@ Any other pair is an error at load at the tag, whose message gives the clearer f
 - **a `<group>` from anything but a composite:** from a collection (a list, a repeat, a
   `<collect>`, a selection of several), which keeps its kind (LISTS-1.3): "write `<group>$r</group>`,
   or `<repeat extend="$r"/>`"; from one component that isn't a composite (a value, an input, an
-  object, a container): "write `<group>$m</group>`, or `<math extend="$m"/>`";
+  object, a container, a `<module>` among them, or a `<substitute>`, which makes one component):
+  "write `<group>$m</group>`, or `<math extend="$m"/>`" (for a module, `<module extend="$mod"/>`).
+  A chooser that makes its values (`<selectFromSequence>`, `<selectRandomNumbers>`,
+  `<sampleRandomNumbers>`) and picks one is a value, where a one-pick `<select>` shows what an
+  option holds; so is one pick of a chooser that picks several (`$sfs[2]`): a `<group>` from
+  either is an error;
 - **a `<label>` from a value:** "write `<label>$m</label>`";
 - **a tag that makes its own content from anything but the very same tag** (`<repeat extend="$n"/>`,
   a property, an entry, a branch that can name different written tags): REFERENCES-1.9;
@@ -3660,6 +3665,8 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<point name="P">(1,2)</point><angle extend="$P"/>` | shows `(1, 2)`, then an error box; an error at the `<angle>` |
 | `<math name="m">x</math><label extend="$m"/>` | shows `x`, then an error box; an error at the `<label>` |
 | `<math name="m">x</math><group extend="$m"/>` | shows `x`, then an error box; an error at the `<group>` |
+| `<module name="mod"><math>1</math></module><group extend="$mod"/>` | shows `1`, then an error box; an error at the `<group>` |
+| `<selectFromSequence name="sfs" from="3" to="3"/><group extend="$sfs"/>` | shows `3`, then an error box; an error at the `<group>` |
 | `<list name="l">1 2</list><group extend="$l"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
 | `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
 | `<number name="n">3</number><repeat extend="$n"/>` | shows `3`, then an error box; an error at the `<repeat>` (today `e0071`) |
@@ -4780,6 +4787,106 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a group made from a module or a substitute is an error at load, by extend, copy or copyWithState, the same after a reload; a group holding one, and a group made from a repeat's value that is a group, are not
+doenetML: |
+    <setup>
+        <module name="mod"><math>1</math></module>
+        <substitute name="sub" match="x" replacement="y"><math>x+1</math></substitute>
+        <group name="h"><math>1</math><math>2</math></group>
+        <repeat name="r" for="$h" valueName="v"><p>$v</p></repeat>
+    </setup>
+    <p name="q"><group extend="$mod"/>|<group copy="$mod"/>|<group copyWithState="$mod"/>|<group extend="$sub"/>|<group copy="$sub"/>|after</p>
+    <p name="ok"><module extend="$mod"/>|<group>$mod</group>|<group>$sub</group>|<group extend="$r[1].v"/></p>
+expect:
+    showsOf: &m1 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }, { name: ok, shows: "1|1|y + 1|12" }]
+    diagnostics: &m1d
+        - { level: error, marks: '<group extend="$mod"/>', quotes: ['$mod', '<group>', '<module>'] }
+        - { level: error, marks: '<group copy="$mod"/>', quotes: ['$mod', '<group>', '<module>'] }
+        - { level: error, marks: '<group copyWithState="$mod"/>', quotes: ['$mod', '<group>', '<module>'] }
+        - { level: error, marks: '<group extend="$sub"/>', quotes: ['$sub', '<group>'] }
+        - { level: error, marks: '<group copy="$sub"/>', quotes: ['$sub', '<group>'] }
+steps:
+    - { do: reload, expect: { showsOf: *m1, diagnostics: *m1d } }
+expectedFailures:
+    js:
+        ref: "C4D-1"
+        reason: "a group made from a module or a substitute is no error: it shows what they show"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "<group extend=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after the load: no error at "<group copy=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after the load: no error at "<group copyWithState=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after the load: no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
+            - 'after the load: no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
+            - "after step 1 (reload): q shows"
+            - 'after step 1 (reload): no error at "<group extend=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after step 1 (reload): no error at "<group copy=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after step 1 (reload): no error at "<group copyWithState=\"$mod\"/>" quoting ["$mod","<group>","<module>"]'
+            - 'after step 1 (reload): no error at "<group extend=\"$sub\"/>" quoting ["$sub","<group>"]'
+            - 'after step 1 (reload): no error at "<group copy=\"$sub\"/>" quoting ["$sub","<group>"]'
+    cells:
+        ref: "#4732"
+        reason: "a group made from a repeat's value that is a group is an error (e0065)"
+        fails:
+            - "after the load: ok shows"
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+            - "after step 1 (reload): ok shows"
+            - 'after step 1 (reload): unexpected error doenet-e0065 at "<group extend=\"$r[1].v\"/>"'
+```
+
+```yaml case
+name: a group made from a chooser that makes its values and picks one, or from one pick of one that picks several, is an error at load, in a case not shown too, the same after a reload; a group holding one is not
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <selectFromSequence name="sfs" from="3" to="3"/>
+        <selectFromSequence name="sl" type="letters" from="c" to="c" numToSelect="1"/>
+        <selectRandomNumbers name="srn"/>
+        <sampleRandomNumbers name="san"/>
+        <selectFromSequence name="t" copy="$sfs"/>
+        <selectFromSequence name="sfs2" from="4" to="5" numToSelect="2"/>
+    </setup>
+    <p name="q"><group extend="$sfs"/>|<group copy="$sl"/>|<group extend="$srn"/>|<group copyWithState="$san"/>|<group extend="$t"/>|<group extend="$sfs2[2]"/>|<conditionalContent><case condition="$b"><group extend="$sfs"/></case></conditionalContent>|after</p>
+    <p name="ok"><group>$sfs</group>|<group>$sl</group></p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }, { name: ok, shows: "3|c" }]
+    diagnostics: &c1
+        - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
+        - { level: error, marks: '<group copy="$sl"/>', quotes: ['$sl', '<group>'] }
+        - { level: error, marks: '<group extend="$srn"/>', quotes: ['$srn', '<group>'] }
+        - { level: error, marks: '<group copyWithState="$san"/>', quotes: ['$san', '<group>'] }
+        - { level: error, marks: '<group extend="$t"/>', quotes: ['$t', '<group>'] }
+        - { level: error, marks: '<group extend="$sfs2[2]"/>', quotes: ['$sfs2[2]', '<group>'] }
+        - { level: error, marks: '<group extend="$sfs"/>', quotes: ['$sfs', '<group>'] }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||after" }], diagnostics: *c1 } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c1 } }
+expectedFailures:
+    js:
+        ref: "C4D-2"
+        reason: "a group made from one pick of a chooser that picks several is no error: it shows the pick"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - "after step 1 (reload): q shows"
+            - 'after step 1 (reload): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - "after step 2 (setBoolean): q shows"
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+    cells:
+        ref: "#3894, #4594"
+        reason: "an extend of a pick is refused (cells-path-too-deep); a group in error in a case not shown is drawn as an error box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - "after step 1 (reload): q shows"
+            - 'after step 1 (reload): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+            - 'after step 2 (setBoolean): no error at "<group extend=\"$sfs2[2]\"/>" quoting ["$sfs2[2]","<group>"]'
+            - 'after step 2 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sfs2[2]\"/>"'
+```
+
+```yaml case
 name: a group made from a property, a coordinate, a vertex, or an entry of a list, a sequence, a collect, a sort or a shuffle is an error at load, in a case not shown too, the same after a reload
 doenetML: |
     <booleanInput name="b"/>
@@ -5759,6 +5866,24 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
             - 'after step 2 (reload): unexpected error cells-unknown-prop at "$sec2.s"'
+```
+
+```yaml case
+principle: REFERENCES-1.9
+name: a repeat made from a name a case shows, that also writes for or sits in that case, gets one error at load
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat></case><else><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+    <p name="p"><repeat name="r2" extend="$cc.r" for="7 8"/>|after</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|after" }]
+    diagnostics:
+        - { level: error, marks: '<repeat name="r2" extend="$cc.r" for="7 8"/>' }
+steps:
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" extend="$cc.r"/></case><else><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent><p>after</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<repeat name="r" extend="$cc.r"/>' }
 ```
 
 ## References inside an extend
