@@ -130,7 +130,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 reason: "a number is no point".into(),
             };
             ctx.error_not_boxing(&error.at_attr("center"));
-            Some(GivenPoint::Tuple([Source::absent(), Source::absent()]))
+            // The blank, which shows as one (ADR 0046).
+            let blank = || Source::constant(crate::program::MISSING);
+            Some(GivenPoint::Tuple([blank(), blank()]))
         }
         // Not a point (`center="A"`): no center.
         Some(

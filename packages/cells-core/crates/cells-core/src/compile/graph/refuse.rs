@@ -84,7 +84,7 @@ impl Graph for Cells<'_> {
 
     fn inputs(&self, node: GraphNode) -> impl Iterator<Item = GraphNode> + '_ {
         let inputs: &[GraphNode] = match &self.g.defs[node.index()] {
-            Def::Op(_, inputs) => inputs,
+            Def::Op(o) => o.inputs(),
             _ => &[],
         };
         inputs.iter().map(|&s| self.d.cell_of(s))
@@ -96,7 +96,7 @@ impl Graph for Cells<'_> {
 
     fn output_reads(&self, node: GraphNode) -> impl Iterator<Item = (GraphNode, u64)> + '_ {
         let vec = match &self.g.defs[node.index()] {
-            Def::Op(op, _) => match **op {
+            Def::Op(op) => match **op {
                 GraphOp::Spec(OpSpec::Vec(v)) => Some(v),
                 _ => None,
             },
@@ -114,7 +114,7 @@ impl Graph for Cells<'_> {
 
     fn writes(&self, node: GraphNode) -> u64 {
         match &self.g.defs[node.index()] {
-            Def::Op(op, _) => match **op {
+            Def::Op(op) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
                 // A `<matrix>`'s template writes its entries (ADR 0060), a
                 // `<math>`'s its leaves (CORE-REQUESTS row 77).
@@ -127,7 +127,7 @@ impl Graph for Cells<'_> {
 
     fn kind(&self, node: GraphNode) -> RefuseKind {
         match &self.g.defs[node.index()] {
-            Def::Op(op, _) => match **op {
+            Def::Op(op) => match **op {
                 GraphOp::Spec(OpSpec::Vec(_)) => RefuseKind::Vector,
                 GraphOp::Spec(OpSpec::Sym(_)) | GraphOp::Template(_) => RefuseKind::Symbolic,
                 GraphOp::Spec(_) => RefuseKind::Scalar,
@@ -146,7 +146,7 @@ impl Graph for Cells<'_> {
     fn joint(&self, node: GraphNode) -> bool {
         matches!(
             &self.g.defs[node.index()],
-            Def::Op(op, _) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. })))
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. })))
         )
     }
 

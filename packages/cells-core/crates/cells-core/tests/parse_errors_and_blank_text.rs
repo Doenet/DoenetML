@@ -96,10 +96,11 @@ fn a_mismatched_closing_tag_boxes_the_element_that_cannot_show_it() {
 }
 
 #[test]
-fn a_box_made_for_a_parser_error_keeps_its_children() {
+fn a_graph_holding_a_parser_error_leaves_it_out() {
     // `</grap` is no closing tag: the graph holds the parser's error and
-    // cannot show it, so it is an `_error`, which keeps its points, as
-    // the current core's does. They are planned and built as usual.
+    // leaves it out, drawn with its points, as the current core's
+    // (`leavesOutChildErrors`, CORE-REQUESTS row 61). They are planned
+    // and built as usual.
     let mut doc = load(
         "<graph><ray name=\"ray1\" /></graph>\n\
          <graph name=\"g\">\n\
@@ -110,7 +111,7 @@ fn a_box_made_for_a_parser_error_keeps_its_children() {
     )
     .unwrap();
     let g = doc.resolve_path("g").unwrap();
-    assert_eq!(doc.component_type(g), ComponentType::Error);
+    assert_eq!(doc.component_type(g), ComponentType::Graph);
     let kids: Vec<ComponentType> = doc
         .children(g)
         .filter_map(|ch| match ch {
@@ -130,7 +131,7 @@ fn a_box_made_for_a_parser_error_keeps_its_children() {
             ComponentType::Vector
         ]
     );
-    // The box reports nothing of its own: the parser's errors are the
+    // The graph reports nothing of its own: the parser's errors are the
     // findings.
     assert!(
         doc.diagnostics()

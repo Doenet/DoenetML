@@ -408,7 +408,8 @@ impl ComponentType {
         use ComponentType::*;
         match self {
             Document => &[("title", Is(Text))],
-            Tabular | Col => &[("width", Is(Text))],
+            Tabular => &[("width", Is(Text)), ("height", Is(Text))],
+            Col => &[("width", Is(Text))],
             P
             | Error
             | Hint
@@ -590,6 +591,14 @@ impl ComponentType {
                 ("width", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
+                // What its player reports (#3002).
+                ("stateCode", Is(Integer)),
+                ("state", Is(Text)),
+                ("time", Is(Number)),
+                ("duration", Is(Number)),
+                ("secondsWatched", Is(Number)),
+                ("fractionWatched", Is(Number)),
+                ("segments", ListOf(Number)),
             ],
 
             Graph => &[
@@ -633,6 +642,7 @@ impl ComponentType {
             ],
             Aside => &[
                 ("label", Code),
+                ("sectionNumber", Is(Text)),
                 ("title", Is(Text)),
                 ("collapsible", Is(Boolean)),
                 ("openState", Is(Boolean)),
@@ -685,6 +695,7 @@ impl ComponentType {
                 ("minNumRows", Is(Integer)),
                 ("minNumColumns", Is(Integer)),
                 ("width", Is(Text)),
+                ("height", Is(Text)),
                 ("rowHeaders", Is(Boolean)),
                 ("columnHeaders", Is(Boolean)),
                 ("fixedRowsTop", Is(Integer)),
@@ -931,6 +942,7 @@ impl ComponentType {
                 ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
+                ("rawRendererValue", Is(Text)),
             ],
             MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[

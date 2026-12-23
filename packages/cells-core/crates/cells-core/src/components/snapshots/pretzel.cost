@@ -1,13 +1,13 @@
-a numbering consistent up to an offset earns full credit, once submitted: cells 51 · essential 14 · constant 17 · instrs 19 · components 18
-a distractor is marked x, in any case: cells 51 · essential 14 · constant 17 · instrs 19 · components 18
-a pretzel of distractors alone needs every one marked x: cells 41 · essential 11 · constant 14 · instrs 15 · components 13
-a circuit keeps the first problem first, its box holding 1, and steps by one: cells 39 · essential 11 · constant 14 · instrs 13 · components 16
-a circuit's numbering must step by one, not any offset: cells 51 · essential 14 · constant 19 · instrs 17 · components 18
-a circuit of one problem: cells 31 · essential 8 · constant 15 · instrs 7 · components 8
-the order drawn is a permutation, the same at each load: cells 61 · essential 17 · constant 20 · instrs 23 · components 23
-attempts, a disabled pretzel and a hand-graded one: cells 77 · essential 24 · constant 20 · instrs 31 · components 22
-a section-wide check work submits its pretzels, and scores them: cells 92 · essential 21 · constant 25 · instrs 41 · components 11
-a problem without a statement or an answer: cells 41 · essential 11 · constant 14 · instrs 15 · components 12
-a circuit whose first problem is a distractor: cells 39 · essential 11 · constant 14 · instrs 13 · components 13
-the most problems, shuffled: cells 245 · essential 65 · constant 71 · instrs 108 · components 104
+a numbering consistent up to an offset earns full credit, once submitted: cells 60 · essential 14 · constant 26 · instrs 19 · components 18
+a distractor is marked x, in any case: cells 60 · essential 14 · constant 26 · instrs 19 · components 18
+a pretzel of distractors alone needs every one marked x: cells 47 · essential 11 · constant 20 · instrs 15 · components 13
+a circuit keeps the first problem first, its box holding 1, and steps by one: cells 45 · essential 11 · constant 20 · instrs 13 · components 16
+a circuit's numbering must step by one, not any offset: cells 60 · essential 14 · constant 28 · instrs 17 · components 18
+a circuit of one problem: cells 34 · essential 8 · constant 18 · instrs 7 · components 8
+the order drawn is a permutation, the same at each load: cells 73 · essential 17 · constant 32 · instrs 23 · components 23
+attempts, a disabled pretzel and a hand-graded one: cells 86 · essential 24 · constant 29 · instrs 31 · components 22
+a section-wide check work submits its pretzels, and scores them: cells 95 · essential 21 · constant 28 · instrs 41 · components 11
+a problem without a statement or an answer: cells 44 · essential 11 · constant 17 · instrs 15 · components 12
+a circuit whose first problem is a distractor: cells 45 · essential 11 · constant 20 · instrs 13 · components 13
+the most problems, shuffled: cells 305 · essential 65 · constant 131 · instrs 108 · components 104
 one problem more than it holds: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

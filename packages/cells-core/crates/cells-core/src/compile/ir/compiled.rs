@@ -35,6 +35,9 @@ pub(crate) struct CompiledRef<'a> {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// The style table of each scope (ADR 0084), which a style's text
+    /// props read where a reference to one is built (ADR 0126).
+    pub(crate) styles: Arc<crate::style::StyleTables>,
     /// The echoes elements write, by DAST node and echo row, as the hidden
     /// ports holding them; and each read row's default (ADR 0124, 0127):
     /// see [`crate::compile::ir::planned::Planned::echoes`].
