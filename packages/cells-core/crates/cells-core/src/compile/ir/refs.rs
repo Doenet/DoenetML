@@ -227,12 +227,19 @@ pub(crate) struct ValueText {
     /// Not its text: a math's number, as a math (`$c[2].number`, #3646,
     /// #4378).
     pub(crate) number: bool,
+    /// Not its value: the `hide` of an entry the list made from its own
+    /// text or values, which has no `hide` attribute, so false
+    /// (`$s[1].hide`, #4378).
+    pub(crate) hide: bool,
 }
 
 impl ValueText {
-    /// The type of what it reads: a math for a number, else a text.
+    /// The type of what it reads: a boolean for a hide, a math for a
+    /// number, else a text.
     pub(crate) fn role(&self) -> crate::components::Role {
-        if self.number {
+        if self.hide {
+            crate::components::Role::BooleanValue
+        } else if self.number {
             crate::components::Role::MathValue
         } else {
             crate::components::Role::TextValue

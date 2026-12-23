@@ -920,6 +920,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Point], "applyStyleToLabel", "false"),
     echo(&[ComponentType::Point], "maskLabel", "false"),
     echo(&[ComponentType::Point], "showCoordsWhenDragging", "true"),
+    // Whether the renderer leaves out the mark at the graph's edge that
+    // points to it while it is off the graph, as written.
+    echo(&[ComponentType::Point], "hideOffGraphIndicator", "false"),
     echo_choice(
         &[ComponentType::Point],
         "addControls",

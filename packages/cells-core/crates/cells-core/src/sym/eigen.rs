@@ -81,7 +81,9 @@ fn numbers(e: &Expr) -> Option<(usize, Vec<C>)> {
     let entries = m
         .entries()
         .iter()
-        .map(|x| me::evaluate_to_constant(x).filter(|z| z.re.is_finite() && z.im.is_finite()))
+        .map(|x| {
+            super::engine::evaluate_to_constant(x).filter(|z| z.re.is_finite() && z.im.is_finite())
+        })
         .collect::<Option<Vec<C>>>()?;
     Some((m.rows() as usize, entries))
 }

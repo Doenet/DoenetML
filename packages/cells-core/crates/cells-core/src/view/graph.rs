@@ -232,6 +232,15 @@ fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
     })
 }
 
+/// Whether the renderer leaves out the mark at the graph's edge that
+/// points to `c` while it is off the graph: its `hideOffGraphIndicator`,
+/// as written.
+fn off_graph_indicator(doc: &Document, c: CompIdx, out: &mut Props) {
+    if flag_or(doc, c, "hideOffGraphIndicator", false) {
+        out.insert("hideOffGraphIndicator".into(), true.into());
+    }
+}
+
 /// Whether a reader may drag `c` (ADR 0070), which a line's, a ray's and
 /// a circle's renderers read, where its type has the flag. A curve's is
 /// not sent: it is drawn as a polyline through its samples, which a
@@ -298,6 +307,7 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !flag_or(doc, c, "showCoordsWhenDragging", true) {
         out.insert("showCoordsWhenDragging".into(), false.into());
     }
+    off_graph_indicator(doc, c, &mut out);
     let text = label(r, c);
     if !text.is_empty() {
         let text_style = label_text_style(r, c);
@@ -846,6 +856,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     out.insert("filled".into(), true.into());
                 }
                 draggable_prop(r, c, &mut out);
+                off_graph_indicator(r.doc, c, &mut out);
                 out
             }),
         ),
