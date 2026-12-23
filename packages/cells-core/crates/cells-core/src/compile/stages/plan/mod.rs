@@ -79,7 +79,7 @@ struct Planning<'a> {
     /// The `<cell>`s that extend a place of a spreadsheet's grid
     /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
     /// that place's text, which its planner reads as its content.
-    place_texts: std::collections::HashMap<(TemplateId, ElemId), RefId>,
+    place_texts: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),

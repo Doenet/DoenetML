@@ -19,10 +19,10 @@
         "fails": [
             "after the load: shows",
             "after step 1 (typeText): shows",
-            "unexpected error cells-unsupported-attribute at \"<image",
-            "unexpected error cells-unsupported-attribute at \"<textInput anchor",
-            "unexpected error cells-unsupported-attribute at \"<booleanInput anchor",
-            "unexpected error cells-unsupported-attribute at \"<callAction"
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,-4)\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,3)\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(5,5)\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(5,-3)\\\"\""
         ]
     }
 }

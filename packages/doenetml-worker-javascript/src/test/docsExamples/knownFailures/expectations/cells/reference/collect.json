@@ -34,17 +34,15 @@
         "reason": "a collect can't be a polygon's vertices, and the callAction's anchor and addChildren are unsupported",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<callAction",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction",
             "after the load: unexpected error cells-no-default-prop at \"<polygon",
             "after step 1 (click): shows",
-            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<callAction",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction",
             "after step 1 (click): unexpected error cells-no-default-prop at \"<polygon",
             "after step 2 (click): shows",
-            "after step 2 (click): unexpected error cells-unsupported-attribute at \"<callAction",
             "after step 2 (click): unexpected warning cells-action-unsupported at \"<callAction",
-            "after step 2 (click): unexpected error cells-no-default-prop at \"<polygon"
+            "after step 2 (click): unexpected error cells-no-default-prop at \"<polygon",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(8,1)\\\"\""
         ]
     },
     "reference/collect.mdx#f97b8f1e44": {

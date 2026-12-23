@@ -16,7 +16,7 @@
 //! `"m"` (an expression as text), and a value is restored only into a cell
 //! of its kind.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -43,7 +43,7 @@ impl Document {
         let mut scratch = crate::sym::Engine::new();
         // A made copy's snapshot where it differs from its source, and
         // which copies are made (ADR 0056, decision 6).
-        let mut snapshots = std::collections::HashSet::new();
+        let mut snapshots = crate::fx::HashSet::default();
         let mut made = Vec::new();
         for copy in self.copies_made() {
             if !self.copy_is_made(copy.key) {

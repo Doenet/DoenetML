@@ -110,60 +110,63 @@ const _: () = assert!(
     "a segment's endpoints must be x1 y1 x2 y2"
 );
 
-/// Says, as an info, what placing attributes the segment does not use,
-/// as the current core does: `slope`, `length`, `midpoint` and
-/// `midpointOffset` beside two endpoints (`doenet-i0001`), `slope` and
-/// `length` beside one endpoint and a midpoint (`doenet-i0003`), and a
-/// `midpointOffset` with no midpoint (`doenet-i0002`).
+/// Warns at each placing attribute the segment does not use, which the
+/// DoenetML shows is ignored (DIAGNOSTICS-2.8, #4071): `slope`, `length`,
+/// `midpoint` and `midpointOffset` beside two endpoints, `slope` and
+/// `length` beside one endpoint and a midpoint, a `midpointOffset` with
+/// no midpoint, and endpoints past the second.
 fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     let (n_ends, midpoint) = (attrs.endpoints.len(), attrs.midpoint.is_some());
     let (slope, length) = (attrs.slope.is_some(), attrs.length.is_some());
     let offset = attrs.midpointOffset.is_some();
-    let named = |names: &[(&'static str, bool)]| -> Vec<&'static str> {
-        names
+    let (ignored, when): (Vec<&'static str>, &str) = if (slope || length || midpoint) && n_ends >= 2
+    {
+        (
+            [
+                ("slope", slope),
+                ("length", length),
+                ("midpoint", midpoint),
+                ("midpointOffset", offset),
+            ]
             .iter()
             .filter(|(_, on)| *on)
             .map(|(n, _)| *n)
-            .collect()
-    };
-    let (code, ignored, when) = if (slope || length || midpoint) && n_ends >= 2 {
-        let ignored = named(&[
-            ("slope", slope),
-            ("length", length),
-            ("midpoint", midpoint),
-            ("midpointOffset", offset),
-        ]);
-        ("doenet-i0001", ignored, "two endpoints are specified")
+            .collect(),
+            "two endpoints place the segment",
+        )
     } else if !midpoint && offset {
-        ctx.warn(
-            "doenet-i0002",
-            "midpointOffset has no effect without a midpoint",
-        );
-        return;
-    } else if n_ends == 1 && midpoint && (slope || length) {
-        let ignored = named(&[("slope", slope), ("length", length)]);
         (
-            "doenet-i0003",
-            ignored,
-            "an endpoint and a midpoint are both specified",
+            vec!["midpointOffset"],
+            "there is no midpoint for it to place",
+        )
+    } else if n_ends == 1 && midpoint && (slope || length) {
+        (
+            [("slope", slope), ("length", length)]
+                .iter()
+                .filter(|(_, on)| *on)
+                .map(|(n, _)| *n)
+                .collect(),
+            "an endpoint and a midpoint place the segment",
         )
     } else {
-        return;
+        (Vec::new(), "")
     };
-    let list = match ignored.as_slice() {
-        [one] => one.to_string(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-        [] => return,
-    };
-    let verb = if ignored.len() == 1 { "is" } else { "are" };
-    ctx.warn_with(
-        code,
-        &format!("{list} {verb} ignored when {when}"),
-        &[
-            ("attributes", list.clone()),
-            ("attributesCount", ignored.len().to_string()),
-        ],
-    );
+    for name in ignored {
+        ctx.warn_at_attribute(
+            name,
+            "cells-ignored-attribute",
+            &format!("{name} is ignored: {when}"),
+            &[("attribute", name.to_string())],
+        );
+    }
+    if n_ends > 2 {
+        ctx.warn_at_attribute(
+            "endpoints",
+            "cells-ignored-attribute",
+            "only the first two endpoints are used: a segment has two",
+            &[("attribute", "endpoints".to_string())],
+        );
+    }
 }
 
 /// Plans a segment from its `endpoints`: the first two points it names,
@@ -240,7 +243,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let [mx, my] = ElemWiring::vector([at.mx, at.my], VecOp::Centroid { n: 2 }, ends.clone());
     let [slope, length] = ElemWiring::vector([at.slope, at.length], VecOp::SegmentMeasures, ends);
     let [draggable, endpoints_draggable] = super::drag::flags(
-        attrs.draggable,
+        ctx.draggable(attrs.draggable)?,
         attr::draggable,
         attrs.endpointsDraggable,
         attr::endpointsDraggable,

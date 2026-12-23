@@ -214,6 +214,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ),
     ("image", &["displayMode", "horizontalAlign"]),
     ("video", &["displayMode", "horizontalAlign"]),
+    // Its mode, a setting read in the tick (ADR 0089).
+    ("animateFromSequence", &["animationMode"]),
     ("parsons", &["horizontalAlign"]),
     // Its `animationMode`, a setting read in the tick (ADR 0089).
     ("animateFromSequence", &["animationMode"]),
@@ -311,6 +313,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
             PropFrom::Style => add(p.name, Some(AttrKind::Scalar)),
             // A value drawn in a graph sits at its `anchor` (ADR 0047).
             PropFrom::Anchor { .. } => add("anchor", Some(AttrKind::Point)),
+            // A keyword setting an action reads (`animationMode`): its
+            // attribute of the same name.
+            PropFrom::Display if p.choices.is_some() && p.read_by_action => add(p.name, None),
             _ => {
                 if let Some(a) = p.attr {
                     add(a, None);

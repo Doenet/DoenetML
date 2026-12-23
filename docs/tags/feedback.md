@@ -179,12 +179,17 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$mi = y\" updateWith=\"$ans\"><p>You '
             - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
             - "after step 3 (typeMath): shows"
             - "after step 4 (reload): shows"
             - "after step 5 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -202,8 +207,9 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"true\" updateWith=\"$ans\"><p>Checked<'
             - "after step 1 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -237,8 +243,6 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$got1 and not $got2\" updateWith=\"$'
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$got2 and not $got1\" updateWith=\"$'
             - "after step 1 (submit): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (submit): shows"
@@ -246,6 +250,14 @@ expectedFailures:
             - "after step 5 (submit): shows"
             - "after step 6 (typeMath): shows"
             - "after step 7 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -268,13 +280,18 @@ expectedFailures:
         reason: "updateWith is refused, and a feedback with no condition too"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$mi = x\" updateWith=\"$mi\"><p>x!</p>'
             - 'unexpected error cells-unsupported at "<feedback updateWith=\"$mi\"><p>You typed something!</p></'
             - "after step 1 (editMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (reload): shows"
             - "after step 4 (editMath): shows"
             - "after step 5 (typeMath): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 1 (editMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 3 (reload): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 4 (editMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
 ```
 
 ### feedback.host-flag: the host's `showFeedback` flag set false hides every feedback
@@ -332,9 +349,13 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$mi = y\" updateWith=\"$ans\"><p>You '
             - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -645,14 +666,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0.2 Moo" } }
     - { do: choose, name: ci, text: banana, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0 Huh?" } }
-expectedFailures:
-    cells:
-        ref: "#3694, #3755"
-        reason: "a shuffle among the choices is refused, and a choice has no submitted"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\">\n  <choiceInput name=\"ci\">\n    <'
-            - "after step 1 (choose): Error:"
 ```
 
 ```yaml case

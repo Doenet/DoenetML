@@ -201,7 +201,7 @@ impl Outlining<'_> {
                 }
             }
         }
-        let mut made = HashSet::new();
+        let mut made = HashSet::default();
         for (t, e, m) in writers {
             let scope = self.outlined(t).elems[e.index()].name_scope;
             let rd = Reader::new(self.dast, &self.settled);
@@ -226,7 +226,16 @@ impl Outlining<'_> {
                 continue;
             }
             let el = &self.outlined(t).elems[x.index()];
-            let Some(over) = el.component_type.over_value() else {
+            // A list of texts or booleans written whole holds what is
+            // written, a text (#4107).
+            let written_over = if el.component_type == Role::TextValues.ty() {
+                Some(Role::WrittenTexts.ty())
+            } else if el.component_type == Role::BooleanValues.ty() {
+                Some(Role::WrittenBooleans.ty())
+            } else {
+                None
+            };
+            let Some(over) = el.component_type.over_value().or(written_over) else {
                 continue;
             };
             // Its own pieces alone: text, no reference, element or extend,

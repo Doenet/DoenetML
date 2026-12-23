@@ -3,7 +3,7 @@ only the components of its type: cells 36 · essential 15 · constant 20 · inst
 nothing of its type: none: cells 28 · essential 11 · constant 16 · instrs 1 · components 5
 through a repeat, following its growth: cells 50 · essential 12 · constant 34 · instrs 4 · components 17
 a collected copy is its original: a drag of either moves both: cells 30 · essential 10 · constant 20 · instrs 0 · components 6
-its count is counted, not state: a request on it is dropped: cells 38 · essential 12 · constant 23 · instrs 3 · components 8
+its count is counted, not state: a request on it is dropped: cells 39 · essential 13 · constant 23 · instrs 3 · components 8
 an index into it reads the collected component: cells 10 · essential 0 · constant 10 · instrs 0 · components 8
 paragraphs are gathered with what they hold: cells 26 · essential 1 · constant 25 · instrs 0 · components 12
-an answer in a gathered paragraph counts once: cells 78 · essential 21 · constant 24 · instrs 29 · components 11
+an answer in a gathered paragraph counts once: cells 80 · essential 23 · constant 24 · instrs 29 · components 11

@@ -2,9 +2,10 @@ sections show their parent's number: cells 27 · essential 4 · constant 23 · i
 sections and titled blocks are numbered on two counters (PROPERTIES-2.2): cells 65 · essential 9 · constant 56 · instrs 0 · components 10
 each tag's label names its title: cells 85 · essential 12 · constant 73 · instrs 0 · components 13
 boxed is the renderer's: cells 18 · essential 2 · constant 16 · instrs 0 · components 4
+boxed reads back: cells 83 · essential 15 · constant 68 · instrs 0 · components 37
 a division given by its type: cells 18 · essential 2 · constant 16 · instrs 0 · components 3
 only a section shows its parent's number by default: cells 54 · essential 8 · constant 46 · instrs 0 · components 9
-questions and activities aggregate scores; theorems do not: cells 121 · essential 25 · constant 41 · instrs 47 · components 10
+questions and activities aggregate scores; theorems do not: cells 123 · essential 27 · constant 41 · instrs 47 · components 10
 problems and exercises are numbered among the divisions, their problems among themselves: cells 48 · essential 6 · constant 42 · instrs 0 · components 7
 problems and exercises take includeParentNumber: cells 54 · essential 7 · constant 47 · instrs 0 · components 8
 the parts of a problem count from 1: cells 50 · essential 7 · constant 43 · instrs 0 · components 8
@@ -22,17 +23,17 @@ a part inside a div is counted among the div's children: cells 38 · essential 5
 a part shows no parent number: cells 23 · essential 3 · constant 20 · instrs 0 · components 4
 the problems of a problems are its list items: cells 59 · essential 8 · constant 51 · instrs 0 · components 11
 a problems not as a list numbers its problems as divisions: cells 36 · essential 4 · constant 32 · instrs 0 · components 6
-numbers follow a count of divisions that changes at runtime: cells 93 · essential 16 · constant 60 · instrs 17 · components 21
-parts follow a count that changes at runtime: cells 59 · essential 12 · constant 34 · instrs 13 · components 14
+numbers follow a count of divisions that changes at runtime: cells 94 · essential 17 · constant 60 · instrs 17 · components 21
+parts follow a count that changes at runtime: cells 60 · essential 13 · constant 34 · instrs 13 · components 14
 a title and a number read as values, and a copy overwrites the title: cells 32 · essential 2 · constant 30 · instrs 0 · components 14
 an automatic title is the word and the full number: cells 89 · essential 14 · constant 75 · instrs 0 · components 15
-a title and a number follow counts that change at runtime: cells 82 · essential 13 · constant 50 · instrs 19 · components 18
+a title and a number follow counts that change at runtime: cells 83 · essential 14 · constant 50 · instrs 19 · components 18
 nested sections number through their parents: cells 37 · essential 6 · constant 31 · instrs 0 · components 7
 problems, exercises and examples share one counter: cells 55 · essential 7 · constant 48 · instrs 0 · components 8
 every division names its title by its tag: cells 102 · essential 15 · constant 87 · instrs 0 · components 19
 sections in inactive cases take no number: cells 48 · essential 7 · constant 31 · instrs 10 · components 13
 hidden sections keep their number: cells 27 · essential 3 · constant 24 · instrs 0 · components 6
 repeated sections number in order: cells 31 · essential 4 · constant 27 · instrs 0 · components 6
-sections aggregate only when asked and are transparent otherwise: cells 285 · essential 75 · constant 59 · instrs 133 · components 20
-inactive answers do not count: cells 168 · essential 42 · constant 38 · instrs 83 · components 18
+sections aggregate only when asked and are transparent otherwise: cells 292 · essential 82 · constant 59 · instrs 133 · components 20
+inactive answers do not count: cells 172 · essential 46 · constant 38 · instrs 83 · components 18
 refused: a flag given by a reference: cells 10 · essential 2 · constant 8 · instrs 0 · components 4

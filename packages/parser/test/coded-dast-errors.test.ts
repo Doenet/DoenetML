@@ -210,7 +210,8 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
     it("select sugar with a type it can't read its text as", () => {
         const errors = [
             ...normalizedErrors(`<select type="banana">x y</select>`),
-            // reported once, with the brackets that don't match
+            // a type in another case is applied, with a warning, and
+            // reported with the brackets that don't match
             ...normalizedErrors(`<select type="Math">a) b</select>`),
             // `type` is not read: options, or no text at all
             ...normalizedErrors(
@@ -219,8 +220,8 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
             ...normalizedErrors(`<select type="banana" />`),
         ];
         expect(codedErrors(errors).map((error) => error.code)).toEqual([
-            "doenet-w0145",
-            "doenet-w0145",
+            "doenet-e0099",
+            "doenet-w0197",
             "doenet-i0058",
         ]);
         expectRoundTrip(errors);
