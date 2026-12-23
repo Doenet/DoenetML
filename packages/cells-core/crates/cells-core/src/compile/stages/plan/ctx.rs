@@ -3803,6 +3803,12 @@ impl PlanCtx<'_, '_> {
         self.p.host.max_num_attempts
     }
 
+    /// Whether the document may write a `maxNumAttempts`: some reference
+    /// names the prop (#3678). Only then is an unwritten one stored.
+    pub(crate) fn attempts_may_be_written(&self) -> bool {
+        self.p.rd.dast.mentions_part("maxNumAttempts")
+    }
+
     /// The element's place, from 1, among its parent's children whose
     /// type plays `role` (a `<choice>` among its input's, ADR 0077); None
     /// when its parent is not in its template. A dependency in the tree
