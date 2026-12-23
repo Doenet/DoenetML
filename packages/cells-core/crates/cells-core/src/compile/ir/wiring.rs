@@ -451,6 +451,16 @@ impl ElemWiring {
                 .take()
                 .expect("an entry planned before a value is written over it");
             let held = self.hidden(planned);
+            // An output of a vector the entry held (a select's draws, whose
+            // other picks are its outputs) is the hidden port's now, not
+            // the value written over it (CORE-REQUESTS row 183).
+            for source in self.props.iter_mut().flatten() {
+                if let Source::Flow(Flow::VecOut(p, _)) = source
+                    && *p == port
+                {
+                    *p = held;
+                }
+            }
             // A given leaf the entry held is the hidden port's now.
             #[allow(clippy::iter_over_hash_type, reason = "each moves its own port")]
             for p in self.given.values_mut() {
