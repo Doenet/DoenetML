@@ -80,9 +80,16 @@ function casesWithReferences(): Source[] {
 /**
  * The differences from the `<setup>` route that are expected, by the case's
  * name and then by `${when}: ${ref} at ${at}`, with the reason: the
- * `<setup>` route is the wrong one there.
+ * `<setup>` route is the wrong one there, or an open issue of the core makes
+ * the loads differ (named, with the case's expected failure citing it).
  */
-const EXPECTED_MISMATCHES: Record<string, Record<string, string>> = {};
+const EXPECTED_MISMATCHES: Record<string, Record<string, string>> = {
+    "principles/copies.md: copies of a repeatForSequence of answers, of a section holding it and of a copy of the repeat each keep their own answers, through a reload":
+        {
+            "after step 12 (reload): $sec4.r[1].ans.submittedResponse":
+                "#4628: with a copy in the document, the save right after a submission can miss it, so whether the reload keeps the last submission differs from one load of the document to another; the case expects the failure on the JavaScript core",
+        },
+};
 
 /** `doenetML` with `sites` written in, each span drawn: the `<setup>`
  * route's source without the `<setup>`s around the spans. */
