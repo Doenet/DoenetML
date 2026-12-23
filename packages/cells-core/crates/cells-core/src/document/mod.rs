@@ -75,6 +75,9 @@ pub struct Document {
     pub math: MathStore,
     /// What the load settled.
     pub loaded: Loaded,
+    /// The style tables with a reader's overrides over them
+    /// (`set_style_overrides`, INHERITANCE-1.13); none without any.
+    reader_styles: Option<std::sync::Arc<crate::style::StyleTables>>,
     /// How a tick recomputes.
     recompute: Recompute,
     /// The host's `readOnly` flag: every tick is refused.
@@ -373,6 +376,7 @@ impl Document {
             session,
             math,
             loaded,
+            reader_styles: None,
             recompute: Recompute::default(),
             read_only: false,
             auto_submit: false,

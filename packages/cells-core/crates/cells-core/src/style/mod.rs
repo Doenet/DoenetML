@@ -20,7 +20,10 @@ pub(crate) mod color;
 mod headings;
 mod names;
 mod palettes;
+mod reader;
 mod table;
+
+pub(crate) use reader::ReaderOverrides;
 
 pub(crate) use table::{Key, Style, Val};
 
