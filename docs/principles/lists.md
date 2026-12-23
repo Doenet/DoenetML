@@ -4698,7 +4698,7 @@ expect:
         - { level: warning, marks: $e, code: doenet-w0203 }
 expectedFailures:
     js:
-        ref: "#NEW-empty-list-in-abs-js"
+        ref: "#4668"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "$e"'

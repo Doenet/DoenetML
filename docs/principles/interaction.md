@@ -3744,7 +3744,7 @@ steps:
     - { do: typeMath, name: free, value: "2", expect: { shows: "6 6[6][6][2]", diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#NEW-max-fixed-invert-js, #3178"
+        ref: "#4667, #3178"
         reason: "the entry is passed to the changeable value, and no warning"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
