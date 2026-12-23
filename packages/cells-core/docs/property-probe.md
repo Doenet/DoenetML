@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   668 | 6164 |   11% |
+| properties missing                                  |   665 | 6164 |   11% |
 | … attribute echo                                    |    87 |      |       |
-| … computed                                          |   516 |      |       |
+| … computed                                          |   513 |      |       |
 | … meta                                              |    56 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   711 | 4863 |   15% |
+| attributes refused                                  |   709 | 4863 |   15% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -65,7 +65,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `ceil`                           |          6/50 |    1 |     0 |    2 |        3 |          6/28 |
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           0/9 |    0 |     0 |    0 |        0 |           0/8 |
-| `chart`                          |         18/38 |    0 |     0 |    0 |       18 |         20/27 |
+| `chart`                          |         15/38 |    0 |     0 |    0 |       15 |         18/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          3/29 |    0 |     0 |    0 |        3 |          0/17 |
 | `circle`                         |          3/43 |    0 |     0 |    0 |        3 |         13/38 |
