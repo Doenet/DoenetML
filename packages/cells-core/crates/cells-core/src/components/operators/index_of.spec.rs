@@ -15,6 +15,30 @@ spec! {
         expect { "lo.value" = 2, "hi.value" = 6, "none.value" = 0 }
     }
 
+    // #3984: a list target, whatever its count, gives a list of
+    // positions, one per target entry; an action's target is what it
+    // writes, an indexOf's what it reads, so the list stays as written.
+    case "an indexOf of a list target is a list of positions" {
+        doenet r#"<list name="t">30 10 5</list><list name="one">20</list><list name="w" type="text">b z</list>
+                  <indexOf name="i" target="$t">10 20 30</indexOf>
+                  <indexOf name="j" target="$one">10 20 30</indexOf>
+                  <indexOf name="k" target="$w">a b c</indexOf>"#;
+        expect {
+            "i.numItems" = 3, "i.number1" = 3, "i.number2" = 1, "i.number3" = 0,
+            "j.numItems" = 1, "j.number1" = 2,
+            "k.numItems" = 2, "k.number1" = 2, "k.number2" = 0,
+        }
+    }
+
+    // #3984: targets written as several pieces, or none, are a list too;
+    // one piece is one target, one value.
+    case "targets written as several pieces, or none, give a list" {
+        doenet r#"<indexOf name="i" target="3 1">1 3 5</indexOf>
+                  <indexOf name="e" target="">1 2</indexOf>
+                  <indexOf name="one" target="3">1 3 5</indexOf>"#;
+        expect { "i.numItems" = 2, "i.number1" = 2, "i.number2" = 1, "e.numItems" = 0, "one.value" = 2 }
+    }
+
     case "the first equal to the target, or 0" {
         doenet r#"<indexOf name="i" target="20">10 20 30 20</indexOf>
                   <indexOf name="j" target="99">10 20 30</indexOf>"#;

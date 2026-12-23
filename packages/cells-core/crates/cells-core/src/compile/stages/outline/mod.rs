@@ -208,6 +208,9 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         crate::trace::span("lists").run(|| self.settle_lists());
+        // Once lists are settled, an `<indexOf>` of a list target is a list
+        // too (#3984), before any reference reads its props.
+        self.settle_index_of_lists();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {

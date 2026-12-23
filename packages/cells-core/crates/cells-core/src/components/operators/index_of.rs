@@ -292,6 +292,171 @@ fn target_port(
     }))
 }
 
+/// An `<indexOf>` whose `target` is a list (#3984): a list of positions,
+/// one per target entry, as the current core answers a list of targets.
+pub(crate) mod list {
+    use super::*;
+
+    component! {
+        /// `<indexOf target="$t">` with `$t` a list, as outlining settles
+        /// it: `numbers` (`number1`, ...), entry k the position of the
+        /// first operand equal to the target's entry k, 0 when none is;
+        /// `numComponents` the target's count. Drawn as the number list it
+        /// is.
+        tags: ["numberList"],
+        flags: [copyable, internal],
+        roles: [IndexPositions],
+        default_prop: numbers,
+        props {
+            numComponents: list_len { rendered },
+            // Shown neither drawn nor in its parent's text; planned as a
+            // display setting is (ADR 0071).
+            hide: display,
+        }
+        list {
+            names: [numbers, values],
+            item: number,
+            values: number of Number, max_by: maxNumber, entries: children,
+            rendered: true,
+        }
+        alternate_names {
+            numItems: numComponents,
+            numValues: numComponents,
+        }
+        attributes {
+            target: Entries,
+            r#type: Text,
+            maxNumber: Literal(f64::INFINITY),
+        }
+        children: List,
+        planner: Plan(plan),
+    }
+
+    /// One position per entry of its target, each over the same operand
+    /// ports, compared as one `<indexOf>` compares (texts as text,
+    /// booleans as booleans, else numbers).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let ty = ctx.component_type();
+        let attrs = Attrs::of(ctx.record());
+        // The target list's entries: a reference to a list, its entries.
+        let mut targets = Vec::new();
+        for entry in ctx.list_entries(attrs.target, attrs.maxNumber?)? {
+            match entry {
+                ListEntry::Ref(p) => match ctx.reference_entries(p) {
+                    Some(entries) => targets.extend(entries),
+                    None => targets.push(ListEntry::Ref(p)),
+                },
+                other => targets.push(other),
+            }
+        }
+        let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+        let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, false);
+        let ops = operands_of(ctx, pieces.clone(), read)?;
+        let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
+        let as_boolean = !as_text && read == Pieces::Boolean;
+        let mode = if as_text {
+            Mode::Text
+        } else if as_boolean {
+            Mode::Boolean
+        } else {
+            Mode::Number
+        };
+        if ops.len() >= crate::limits::MAX_VEC_IN {
+            return Err(Error::Unsupported(format!(
+                "<indexOf> of more than {} operands",
+                crate::limits::MAX_VEC_IN - 2
+            )));
+        }
+        let n = targets.len();
+        let mut wiring = ElemWiring::with_list(ty, n);
+        let operand_args = match mode {
+            Mode::Number => operands(ctx, &mut wiring, pieces, PieceKind::Number, false)?,
+            _ => operand_ports(ctx, &mut wiring, &ops, mode, false)?,
+        };
+        let mut entries = Vec::with_capacity(n);
+        for (k, target) in targets.into_iter().enumerate() {
+            // A piece written in the attribute, a given of it.
+            let p = match target {
+                ListEntry::Ref(p) => p,
+                ListEntry::Text(_, text) => {
+                    let id = GivenId::Attr(attr::target, k as u32);
+                    let wire = match mode {
+                        Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
+                        Mode::Boolean => Wire::given(
+                            id,
+                            f64::from(u8::from(text.trim().eq_ignore_ascii_case("true"))),
+                        ),
+                        _ => Wire::given(
+                            id,
+                            text.trim()
+                                .parse::<f64>()
+                                .unwrap_or(crate::program::MISSING),
+                        ),
+                    };
+                    let target = wiring.hidden_wire(wire);
+                    entries.push(position(target, &operand_args, as_text));
+                    continue;
+                }
+                ListEntry::Math(_) => {
+                    return Err(Error::Unsupported(
+                        "<indexOf> of a target list holding math text".into(),
+                    ));
+                }
+            };
+            // An entry of the list named, read as the operands are.
+            let kind = ctx
+                .entry_kind(&ListEntry::Ref(p))
+                .unwrap_or(ValueKind::Number);
+            let target = if mode == Mode::Number {
+                let number = ctx.entry_number(&mut wiring, p);
+                wiring.hidden(number)
+            } else {
+                operand_ports(
+                    ctx,
+                    &mut wiring,
+                    &[Operand {
+                        entry: ListEntry::Ref(p),
+                        kind,
+                    }],
+                    mode,
+                    false,
+                )?[0]
+            };
+            entries.push(position(target, &operand_args, as_text));
+        }
+        wiring.set_entries(entries);
+        wiring.set_planned(Planned {});
+        Ok(wiring)
+    }
+
+    /// The position of the first operand equal to `target`, 0 when none
+    /// is: compared as text, or as numbers (booleans read as 0 and 1).
+    fn position(target: Port, operands: &[Port], as_text: bool) -> Wire {
+        let mut args = vec![target];
+        args.extend(operands.iter().copied());
+        if as_text {
+            Source::computed(
+                OpSpec::Sym(SymKind::TextFind {
+                    n: byte(args.len()),
+                    kinds: 0,
+                    find: TextFind::Equal,
+                }),
+                args,
+            )
+            .into()
+        } else {
+            Source::vector(
+                VecOp::Reduce {
+                    op: Reduction::IndexOf,
+                    n: byte(args.len()),
+                },
+                args,
+            )
+            .into()
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "index_of.spec.rs"]
 mod spec;

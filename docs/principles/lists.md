@@ -1167,14 +1167,6 @@ expectedFailures:
 name: an indexOf of a list target is a list, whatever its count
 doenetML: <list name="t">20</list><setup><indexOf name="i" target="$t">10 20 30</indexOf></setup><p>$i[1] $i.numItems</p>
 expect: { shows: "20 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "a list target of one is read as one value: an index or numItems is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$i[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.numItems"'
 ```
 
 ```yaml case

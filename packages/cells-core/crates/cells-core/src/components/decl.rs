@@ -549,6 +549,9 @@ pub enum Role {
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
+    /// What an `<indexOf>` whose `target` is a list settles as (#3984):
+    /// a number list, one position per target entry.
+    IndexPositions,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -634,6 +637,7 @@ impl Role {
         Role::CappedTextValues,
         Role::CappedBooleanValues,
         Role::PointValues,
+        Role::IndexPositions,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
