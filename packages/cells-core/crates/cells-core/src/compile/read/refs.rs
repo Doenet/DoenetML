@@ -1052,6 +1052,9 @@ impl<'a> SourceReader<'a> {
         }
         let mut prop = None;
         let mut entries = Vec::new();
+        // Whether the prop is an entry a math holds (`$m[2]`), which a
+        // further index reads inside.
+        let mut held_entry = false;
         // Past an interface name only props follow, and names inside it,
         // which lengthen its path (`$cc.h.P`).
         let mut after_iface = false;
@@ -2024,6 +2027,21 @@ impl<'a> SourceReader<'a> {
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
                     prop = Some(self.held_entry(index, n, (cur_t, e), display, &mut entries)?);
+                    held_entry = true;
+                    continue;
+                }
+                // `$m[2][1]`: an entry inside the value an entry a math
+                // holds (a tuple of tuples), a projection inside its handle
+                // (#3163, ADR 0041, decision 2).
+                if held_entry {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    entries.push(EntryIndex {
+                        index,
+                        width: EntryIndex::IN_HANDLE,
+                    });
                     continue;
                 }
                 // `$m[2]`, `$m[1][2]`: an entry of the value a math or a

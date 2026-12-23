@@ -1,18 +1,8 @@
 {
-    "reference/mathInput.mdx#139439f0db": {
-        "ref": "#2996",
-        "reason": "prefillLatex is an unsupported attribute, and rawRendererValue an unknown prop, on <mathInput>",
-        "fails": ["after the load: shows"]
-    },
     "reference/mathInput.mdx#22c4fb2fcd": {
-        "ref": "#2996, #3557",
-        "reason": "format is unsupported on <mathInput>, so the LaTeX prefill is an error; a blank in a prefill is a warning",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-bad-math at \"<mathInput name=\\\"fraction1\\\"",
-            "unexpected warning cells-bad-math at \"<mathInput name=\\\"fraction2\\\"",
-            "after step 1 (typeMath): Error"
-        ]
+        "ref": "#3630",
+        "reason": "the box shows the value in text notation (＿/＿, 1/2), where the JS core shows its LaTeX",
+        "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
     },
     "reference/mathInput.mdx#3fe5105af5": {
         "ref": "#3630, #3557",
