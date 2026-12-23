@@ -2687,6 +2687,19 @@ impl<'a> PlanCtx<'_, 'a> {
             .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
     }
 
+    /// A prop of the element whose prop the element extends
+    /// (`<vector extend="$v.displacement"/>` reads `$v`'s `name`): a
+    /// setting the value it extends drops (#3428). None when it extends
+    /// no prop, or the element has none of that name.
+    pub(crate) fn extend_prop(&mut self, name: &str) -> Option<RefId> {
+        let p = self.elem().extend?;
+        let of = self.p.ar.refs[p.index()].prop?.of;
+        let sel = of.resolve_prop(name)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(of, sel));
+        Some(self.p.ar.push_ref(plan))
+    }
+
     /// The last of the element's element children written with tag `tag`
     /// (a graph's `<xLabel>`, #3000): a copy's clone, written nowhere, is
     /// none.
