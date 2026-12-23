@@ -165,12 +165,7 @@ const TEXT_STYLE_KEYS: [&str; 4] = [
 /// list the core resolves that default as style 1, the list's `marker`
 /// counting as graphical (#4042, comment 7939327234).
 pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    let mut reads = Vec::new();
-    let written = r.doc.writes_style_number(c, &mut reads);
-    for cell in reads {
-        r.cell(cell);
-    }
-    if !written {
+    if !r.doc.writes_style_number(c) {
         return;
     }
     let style = style_of(r, c);
