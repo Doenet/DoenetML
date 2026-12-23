@@ -3152,15 +3152,28 @@ impl<'a> Planning<'a> {
             .collect();
         if let [n] = kept[..] {
             match d.kind(n) {
-                crate::dast::NodeKind::Element => {
-                    return crate::components::ComponentType::from_tag(d.str(n))
-                        .is_some_and(crate::components::values::list::is_list);
-                }
+                crate::dast::NodeKind::Element => return self.written_math_list(n),
                 crate::dast::NodeKind::Macro => {
-                    return self
-                        .rd
-                        .plan_ref(&mut self.ar, t, scope, n)
-                        .is_ok_and(|p| self.rd.names_a_list(&self.ar, t, p));
+                    let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, n) else {
+                        return false;
+                    };
+                    if self.rd.names_a_list(&self.ar, t, p) {
+                        return true;
+                    }
+                    // A collection of maths, or a group of one, named
+                    // whole (#3668).
+                    let plan = &self.ar.refs[p.index()];
+                    return plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && self
+                            .rd
+                            .static_target(&self.ar, t, p)
+                            .is_some_and(|(rt, re)| {
+                                let node = self.rd.referent_row(rt, re).node;
+                                node != NodeId::NONE
+                                    && d.str(node) != "list"
+                                    && self.written_math_list(node)
+                            });
                 }
                 _ => {}
             }
@@ -3174,6 +3187,40 @@ impl<'a> Planning<'a> {
             }
         }
         crate::components::one_value::comma_outside_brackets(&text)
+    }
+
+    /// Whether element `n`, written as an answer's or an award's content,
+    /// is a list of maths: a typed list, a `<collect>` of maths or
+    /// numbers, or a `<group>` of one of those (ANSWERS-1.8, #3668).
+    fn written_math_list(&self, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        if d.kind(n) != crate::dast::NodeKind::Element {
+            return false;
+        }
+        match d.str(n) {
+            "collect" => d
+                .attr_peek(n, "componentType")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|ty| {
+                    matches!(
+                        ty.trim().to_ascii_lowercase().as_str(),
+                        "math" | "number" | "integer"
+                    )
+                }),
+            "group" if d.attrs(n).next().is_none() => {
+                let mut kids = d
+                    .children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| !self.rd.is_blank(c));
+                match (kids.next(), kids.next()) {
+                    (Some(one), None) => self.written_math_list(one),
+                    _ => false,
+                }
+            }
+            tag => crate::components::ComponentType::from_tag(tag)
+                .is_some_and(crate::components::values::list::is_list),
+        }
     }
 
     fn plan_implicit_input(&mut self, t: TemplateId, e: ElemId) -> Result<ElemId> {

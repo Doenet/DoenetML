@@ -595,8 +595,8 @@ steps:
     - { do: typeMath, name: "r[2].mi", value: "8", expect: { shows: "[true] [], [8] [], [7]" } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a repeat is cells-banned: an error box in place of the copy"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
@@ -631,8 +631,8 @@ steps:
               - { ref: "$outer[1].r2[1].Q", value: "(5,5)" }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a <repeatForSequence> is refused (cells-banned): an error box"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
@@ -975,8 +975,8 @@ expectedFailures:
         fails:
             - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a repeat is refused"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - 'after the load: unexpected error cells-banned at ""'
             - 'after step 1 (setBoolean): unexpected error cells-banned at ""'

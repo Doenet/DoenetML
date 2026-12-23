@@ -1240,6 +1240,18 @@ pub(crate) fn indexed_in_handle(op: u8) -> bool {
     matrix_line(op).is_some() || holds(op) == 1
 }
 
+/// The operator derived prop `op` is read through when `entries` indices
+/// follow it: a matrix's (`$mi.matrix[2]`) one index names a row, a 1 by
+/// n matrix, as its `rows` does (#2996); any other prop, its own.
+pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
+    match DERIVED[op as usize].spec {
+        OpSpec::Sym(SymKind::AsMatrix) if entries == 1 => {
+            OpSpec::Sym(SymKind::MatrixLines { cols: false })
+        }
+        spec => spec,
+    }
+}
+
 /// How derived prop `op` breaks its text when it is a text's piece prop
 /// (`$t.words[2]`, #2988): an index takes that piece (`SplitPiece`).
 pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> {

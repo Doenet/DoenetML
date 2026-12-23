@@ -107,6 +107,12 @@ fn sites_change_nothing_the_document_shows_saves_or_reports() {
         &[("$s", None), ("$m", Some("$m"))],
         Some(2.0),
     );
+    // A site reading a number sends it no style: no element writes one.
+    same_with_sites(
+        r#"<number name="n">5</number><repeatForSequence name="r" length="3" valueName="v"><p name="q">$v</p></repeatForSequence>"#,
+        &[("$n", None), ("$v", Some("$r[2]")), ("$nope", None)],
+        None,
+    );
 }
 
 /// What site `site` makes where it stands in `at` (a path from the root;

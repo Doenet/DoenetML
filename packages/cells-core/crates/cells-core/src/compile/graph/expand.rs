@@ -574,6 +574,13 @@ impl<'c> Stamp<'c> {
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
+            // The collect's style, where its source writes none (#2983).
+            if let Comp::Elem(ft, fe) = f
+                && let Some((pi, at)) = c.plans.collect_style_port(c.dast, (ft, fe), (t, e))
+            {
+                let (s, around) = (self.slot(copy, pi), self.g.port(t, e, at));
+                self.set(s, Def::Alias(around));
+            }
         }
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it

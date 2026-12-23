@@ -147,14 +147,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3709"
-        reason: "an award in a composite in an answer is cells-unsupported, and the answer is boxed"
+        reason: "an award in a select, a repeat or a case in an answer is not the answer's: the select's is a warning (w0203), and the other two answers are cells-unsupported and boxed (one in a group is the answer's)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a4\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'unexpected warning doenet-w0203 at "<select numToSelect=\"1\"><option><award>'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
+            - "(submit): shows"
+            - "after step 5 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -165,14 +165,6 @@ expect: { shows: "[answer] 0" }
 steps:
     - { do: typeText, name: a, value: hello, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3709"
-        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children
