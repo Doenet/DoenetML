@@ -159,63 +159,78 @@ steps:
 ```yaml case
 principle: COPIES-1.7
 name: a point in a module and in a copy takes typing and drags on its own, the copy's writing to what it was given
-doenetML: <module name="m"><moduleAttributes><math name="x">3</math><math name="y">5</math></moduleAttributes><graph><point name="p" x="$x" y="$y"/></graph><mathInput name="x2">$p.x</mathInput></module><mathInput name="px" prefill="7"/><module name="m2" copy="$m" x="$px"/>
+doenetML: <module name="m"><moduleAttributes><math name="x">3</math><math name="y">5</math></moduleAttributes><graph><point name="p" x="$x" y="$y"/></graph><mathInput name="x2">$p.x</mathInput></module><mathInput name="px" prefill="7"/><mathInput name="py" prefill="-7"/><module name="m2" copy="$m" x="$px" y="$py"/>
 expect:
-    shows: "[graph] [3] [7] [graph] [7]"
-    renders: { m.p: { coords: [3, 5] }, m2.p: { coords: [7, 5] } }
+    shows: "[graph] [3] [7] [-7] [graph] [7]"
+    renders: { m.p: { coords: [3, 5] }, m2.p: { coords: [7, -7] } }
 steps:
     - do: typeMath
       name: m.x2
       value: "-6"
       expect:
-          shows: "[graph] [-6] [7] [graph] [7]"
-          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [7, 5] } }
+          shows: "[graph] [-6] [7] [-7] [graph] [7]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [7, -7] } }
+    - do: typeMath
+      name: px
+      value: "1"
+      expect:
+          shows: "[graph] [-6] [1] [-7] [graph] [1]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [1, -7] } }
+    - do: typeMath
+      name: py
+      value: "2"
+      expect:
+          shows: "[graph] [-6] [1] [2] [graph] [1]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [1, 2] } }
     - do: typeMath
       name: m2.x2
       value: "-3"
       expect:
-          shows: "[graph] [-6] [-3] [graph] [-3]"
-          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [-3, 5] } }
+          shows: "[graph] [-6] [-3] [2] [graph] [-3]"
+          renders: { m.p: { coords: [-6, 5] }, m2.p: { coords: [-3, 2] } }
     - do: drag
       name: m.p
       to: [-8, 9]
       expect:
-          shows: "[graph] [-8] [-3] [graph] [-3]"
-          renders: { m.p: { coords: [-8, 9] }, m2.p: { coords: [-3, 5] } }
+          shows: "[graph] [-8] [-3] [2] [graph] [-3]"
+          renders: { m.p: { coords: [-8, 9] }, m2.p: { coords: [-3, 2] } }
     - do: drag
       name: m2.p
       to: [6, -10]
       expect:
-          shows: "[graph] [-8] [6] [graph] [6]"
+          shows: "[graph] [-8] [6] [-10] [graph] [6]"
           renders: { m.p: { coords: [-8, 9] }, m2.p: { coords: [6, -10] } }
 ```
 
 ```yaml case
 principle: ATTRIBUTES-1.2
 name: a graph's size and aspectRatio given by a copy follow their inputs
-doenetML: <setup><module name="m"><moduleAttributes><text name="size">medium</text><number name="aspectRatio">1</number></moduleAttributes><graph name="g" size="$size" aspectRatio="$aspectRatio"/></module></setup><textInput name="s" prefill="small"/><mathInput name="ar" prefill="1/2"/><module name="m2" copy="$m" size="$s" aspectRatio="$ar"/>
+doenetML: <module name="m"><moduleAttributes><text name="size">medium</text><number name="aspectRatio">1</number></moduleAttributes><graph name="g" size="$size" aspectRatio="$aspectRatio"/></module><textInput name="s" prefill="small"/><mathInput name="ar" prefill="1/2"/><module name="m2" copy="$m" size="$s" aspectRatio="$ar"/>
 expect:
-    renders: { m2.g: { width: 255px, aspectRatio: 0.5 } }
+    renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 255px, aspectRatio: 0.5 } }
 steps:
     - do: typeText
       name: s
       value: large
       expect:
-          renders: { m2.g: { width: 595px, aspectRatio: 0.5 } }
+          renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 0.5 } }
     - do: typeMath
       name: ar
       value: "3/2"
       expect:
-          renders: { m2.g: { width: 595px, aspectRatio: 1.5 } }
+          renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 1.5 } }
 expectedFailures:
     cells:
         ref: "#4077"
         reason: "a reference in size is an error, and the graph isn't drawn"
         fails:
+            - "after the load: renders m.g: it is not drawn"
             - "after the load: renders m2.g: it is not drawn"
             - 'after the load: unexpected error doenet-e0090 at "size=\"$size\""'
+            - "after step 1 (typeText): renders m.g: it is not drawn"
             - "after step 1 (typeText): renders m2.g: it is not drawn"
             - 'after step 1 (typeText): unexpected error doenet-e0090 at "size=\"$size\""'
+            - "after step 2 (typeMath): renders m.g: it is not drawn"
             - "after step 2 (typeMath): renders m2.g: it is not drawn"
             - 'after step 2 (typeMath): unexpected error doenet-e0090 at "size=\"$size\""'
 ```
