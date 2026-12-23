@@ -107,6 +107,11 @@ component! {
         // where none is written; mathInput.min-width).
         minWidth: by_planner { text, rendered },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it sits in a graph, as a text's (#2996, #4153).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     attributes {
         prefill: Content,

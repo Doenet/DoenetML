@@ -2338,6 +2338,9 @@ impl<'a> Planning<'a> {
                     labelIsName: Source::absent(),
                     asToggleButton: Source::absent(),
                     positionFromAnchor: Source::absent(),
+                    // Placed nowhere: at the origin, as unwritten.
+                    anchorX: Source::constant(0.0),
+                    anchorY: Source::constant(0.0),
                 }
                 .into_vec();
                 bi
