@@ -5,6 +5,7 @@ import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { Element } from "../element";
 import { InputLabelProps, ownLabel } from "./_labeled-input";
+import { MathBoxContext } from "./math-input";
 import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
 import "@doenet/ui-components/style.css";
@@ -166,7 +167,9 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                     }
                     aria-details={descriptionId}
                 >
-                    <tbody>{matrixInputs}</tbody>
+                    <MathBoxContext.Provider value={true}>
+                        <tbody>{matrixInputs}</tbody>
+                    </MathBoxContext.Provider>
                 </table>
             </div>
             <div style={{ marginInlineEnd: "4px" }}></div>

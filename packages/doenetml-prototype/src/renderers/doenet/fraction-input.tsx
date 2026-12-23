@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { InputLabelProps, ownLabel } from "./_labeled-input";
+import { MathBoxContext } from "./math-input";
 import {
     useDelegatedCheckWork,
     useInputValidationState,
@@ -69,23 +70,31 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
             }}
         >
             <div className="fraction-input" id={htmlId}>
-                <table
-                    aria-labelledby={labelledBy || undefined}
-                    aria-label={labelledBy ? undefined : shortDescription}
-                    aria-description={labelledBy ? shortDescription : undefined}
-                >
-                    <tbody>
-                        <tr>
-                            <td className="fractionNumerator">{boxes[0]}</td>
-                        </tr>
-                        <tr>
-                            <td className="fractionVinculum"></td>
-                        </tr>
-                        <tr>
-                            <td className="fractionDenominator">{boxes[1]}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                <MathBoxContext.Provider value={true}>
+                    <table
+                        aria-labelledby={labelledBy || undefined}
+                        aria-label={labelledBy ? undefined : shortDescription}
+                        aria-description={
+                            labelledBy ? shortDescription : undefined
+                        }
+                    >
+                        <tbody>
+                            <tr>
+                                <td className="fractionNumerator">
+                                    {boxes[0]}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td className="fractionVinculum"></td>
+                            </tr>
+                            <tr>
+                                <td className="fractionDenominator">
+                                    {boxes[1]}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </MathBoxContext.Provider>
             </div>
             <div style={{ marginInlineEnd: "4px" }}></div>
             {checkWork}
