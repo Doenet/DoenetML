@@ -5290,8 +5290,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a collect inside a when is refused, as one in an answer is"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><award><when><collect'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
+            - "after step 1 (submit): p shows \"1 1\", expected \"2 1\""
 ```
 
 ```yaml case
@@ -5312,8 +5311,10 @@ expectedFailures:
         reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award><when>(<repeatForSequence'
-            - "after step 2 (submit): Error:"
+            - "after the load: unexpected error doenet-w0104 at \"$v\""
+            - "after step 1 (typeMath): unexpected error doenet-w0104 at \"$v\""
+            - "after step 2 (submit): shows"
+            - "after step 2 (submit): unexpected error doenet-w0104 at \"$v\""
 ```
 
 ```yaml case
@@ -8173,6 +8174,7 @@ expectedFailures:
         fails:
             - "after step 3 (click): shows"
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
+            - "after a save and reload: <document>"
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit

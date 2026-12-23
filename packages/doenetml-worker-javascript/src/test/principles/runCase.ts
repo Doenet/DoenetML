@@ -144,6 +144,27 @@ function clickAction(componentType: string): string {
     }
 }
 
+/** A click step's actions. A component a core refused (`_error`, an
+ * error box with no button) takes none: a reader's click on the box does
+ * nothing, so a case may click an action it expects boxed, and its
+ * expectations after the step are checked as after any other. */
+function clickActions(
+    componentIdx: number,
+    componentType: string,
+): HeadlessAction[] {
+    if (componentType === "_error") {
+        return [];
+    }
+    return [
+        {
+            componentIdx,
+            actionName: clickAction(componentType),
+            // An object's click names the object clicked.
+            args: CLICKED_OBJECTS.has(componentType) ? { componentIdx } : {},
+        },
+    ];
+}
+
 /** The graphical objects a click step clicks, whose click names the object
  * clicked (`{ componentIdx }`), as their renderers' clicks do: a core acts
  * on a click only with it. A button's click carries nothing. */
@@ -752,16 +773,7 @@ const DRIVERS: Record<
                 args: { boolean: value },
             },
         ],
-        click: (componentIdx, componentType) => [
-            {
-                componentIdx,
-                actionName: clickAction(componentType),
-                // An object's click names the object clicked.
-                args: CLICKED_OBJECTS.has(componentType)
-                    ? { componentIdx }
-                    : {},
-            },
-        ],
+        click: clickActions,
         submit: submitAnswer,
         typeCell: typeCell,
         drag: drag(
@@ -788,16 +800,7 @@ const DRIVERS: Record<
                 args: { boolean: value },
             },
         ],
-        click: (componentIdx, componentType) => [
-            {
-                componentIdx,
-                actionName: clickAction(componentType),
-                // An object's click names the object clicked.
-                args: CLICKED_OBJECTS.has(componentType)
-                    ? { componentIdx }
-                    : {},
-            },
-        ],
+        click: clickActions,
         submit: submitAnswer,
         typeCell: typeCell,
         drag: drag("move", ([x, y]) => ({ x, y }), false),
