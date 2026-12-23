@@ -1631,23 +1631,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4437, #3015"
-        reason: "a name inside a copy or an extend of a list is an unknown property, an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
+        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$c2.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q3.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ce.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cce.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pcc.A"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$r[2].d.h"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c2.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q3.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ce.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cce.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pcc.A"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
+            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[2].d.h"'
 ```
 
@@ -1704,7 +1692,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4437, #4663"
-        reason: "a name inside a copy of a list is an unknown property, an error box, and the copy of the list in the case shows nothing"
+        reason: "a name inside a list copy in a conditionalContent's case is an unknown property (#4437: read through the case, not yet), and the copy of the list in the case shows nothing"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$cc.d.h"'
@@ -1776,32 +1764,24 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
     cells:
         ref: "#4437, principles-alignment.md §4.3"
-        reason: "a name inside a copy of a list is an unknown property, and no value-driven diagnostic: an index past a repeat's end from an input reports nothing"
+        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), and no value-driven diagnostic: an index past a repeat's end from an input reports nothing"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$r[3].d.h"'
             - 'after the load: no info at "$r[3].dd.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$dd.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "$r[3].d.h"'
             - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
@@ -1809,20 +1789,14 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "$r[3].d.h"'
             - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 6 (reload): shows"
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
@@ -1851,16 +1825,6 @@ steps:
               - { name: before, shows: "y y y y (1, 2)" }
               - { name: after, shows: "y y y y (1, 2)" }
               - { name: inRepeat, shows: "y y" }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside a copy or an extend of a list is an unknown property: an error box for each"
-        fails:
-            - "after the load: before shows"
-            - "after the load: after shows"
-            - "after the load: inRepeat shows"
-            - "after the load: unexpected error cells-unknown-prop"
-            - "after step 1 (typeMath)"
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written

@@ -2977,17 +2977,6 @@ steps:
       value: "z"
       expect:
           shows: "[z] z 3 a true (1, 2) (1, 2) (7, 8) (5, 6) z z, 2 z, 2 z, 2 z z z z z [z]"
-expectedFailures:
-    cells:
-        ref: "#4437, #3445"
-        reason: "a name inside an extend of a list is an unknown property, and a list of vectors is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e2.h"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
 ```
 
 ```yaml case
@@ -3016,7 +3005,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4437, #3893"
-        reason: "a name inside an extend of a list is an unknown property (#4437), and an extend of a conditional or a select is refused (cells-banned, #3893)"
+        reason: "a name inside a list in a conditional's or a select's case is an unknown property (#4437: read through a case, not yet), and an extend of a select is refused (cells-banned, #3893)"
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-unknown-prop"
@@ -3051,21 +3040,17 @@ steps:
     - { do: typeMath, name: k, value: "0", expect: { shows: "[y][0] y, 3 y, 3 y, 2 y 1 1 1 1 y, 5 1 y, 5 1 y2 y, 5 2 y, 5 2 y y | y, 3 | y | y | 1 | 1 | 2 y" } }
 expectedFailures:
     cells:
-        ref: "#4176, #4437"
-        reason: "the sequence whose length an input gives is refused among the list's items, and a name inside an extend of a list is an unknown property"
+        ref: "#4176"
+        reason: "an extend of a list whose sequence's length an input gives is refused (cells-arity-mismatch)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$ne2.n"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
 ```
 
 ```yaml case
@@ -3103,8 +3088,8 @@ steps:
     - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y, 1 y, 2 y, 2 y, 3 y, 1 y, 2 y, 2 y, 3 y | 2 y | 2 y | y, 1 y, 2 y, 2 y, 3" } }
 expectedFailures:
     cells:
-        ref: "#3822, #4437"
-        reason: "the repeat in the list is refused (cells-no-default-prop), and a name inside an extend of a list is an unknown property"
+        ref: "#3822"
+        reason: "the repeat in the list is refused (cells-unsupported), so the list and its extend show nothing"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
