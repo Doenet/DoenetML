@@ -55,16 +55,15 @@ impl Document {
     }
 
     /// Whether `c`, what it refers to, or what is around it, writes a
-    /// `styleNumber`: a literal, or one its cell holds (`styleNumber="$sn"`,
-    /// #4227), with the cells read recorded in `reads`.
-    pub(crate) fn writes_style_number(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> bool {
+    /// `styleNumber`: a literal, or a reference (`styleNumber="$sn"`,
+    /// #4227). A style number planned from no attribute (a default, or
+    /// one the walk gives) is not written.
+    pub(crate) fn writes_style_number(&self, c: CompIdx) -> bool {
         let mut at = Some(c);
         while let Some(p) = at {
             let mut k = Some(p);
             while let Some(r) = k {
-                if self.own_style_number(r, reads).is_some()
-                    || self.attr_text(r, "styleNumber").is_some()
-                {
+                if self.attr_text(r, "styleNumber").is_some() || self.references_style(r) {
                     return true;
                 }
                 k = self.components.referent(r);
@@ -72,6 +71,17 @@ impl Document {
             at = self.parent(p);
         }
         false
+    }
+
+    /// Whether `c`'s node writes a `styleNumber` that is no literal.
+    fn references_style(&self, c: CompIdx) -> bool {
+        self.components
+            .dast_node
+            .get(c.index())
+            .is_some_and(|&node| {
+                node != crate::dast::NodeId::NONE
+                    && self.loaded.literal_attrs.references_style(node)
+            })
     }
 
     /// `styleNumber` as `k` has it: its cell where it has one that holds a

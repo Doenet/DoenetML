@@ -184,20 +184,20 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of an extend of what holds it is cells-uncopyable-type"
+        reason: "a repeat with a select in its iterations, referenced bare or in an extend of what holds it, is refused (cells-unsupported): rebuilt, it would draw again, and a select in an iteration is not linked to its counterpart (ADR 0128, decision 3)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "$r"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p2\"/>"'
             - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\"/>"'
             - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\"/>"'
             - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\"/>"'
 ```
 
 ```yaml case
