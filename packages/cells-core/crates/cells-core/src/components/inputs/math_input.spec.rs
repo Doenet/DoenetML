@@ -41,6 +41,13 @@ spec! {
         expect { "a.expr" = "c" }
     }
 
+    // One index on its matrix names a row, a 1 by n matrix, as `rows`
+    // does (#2996).
+    case "an index on its matrix is a row" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="r" extend="$mi.matrix[2]"/>"#;
+        expect { "r.expr" = "[[2]]" }
+    }
+
     case "matrix and matrixSize read its value as a matrix" {
         doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="m" extend="$mi.matrix"/>
                   <list name="s" type="number">$mi.matrixSize</list>"#;

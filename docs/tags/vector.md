@@ -225,12 +225,11 @@ expect:
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
 expectedFailures:
     cells:
-        ref: "#3327, #2989"
-        reason: "an array is read as coordinates, with no warning, and three coordinates are an error, cells-bad-math"
+        ref: "#3327"
+        reason: "an array is read as coordinates, with no warning (doenet-i0053)"
         fails:
             - 'after the load: no warning at "tail=\"[1,2]\""'
             - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
-            - "after the load: unexpected warning doenet-w0008 at \"<vector copy=\\\"$v2\\\"/>\""
 ```
 
 ```yaml case

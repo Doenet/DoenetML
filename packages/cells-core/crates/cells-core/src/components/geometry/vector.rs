@@ -335,7 +335,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (draggable, head_draggable, tail_draggable)
     };
     if let Some((first, first_count, second, second_count)) = mismatch {
-        warn_mismatch(ctx, first, &written, first_count, second, second_count);
+        // One cause, one diagnostic (DIAGNOSTICS-2.4): at the vector that
+        // writes a piece, not at a copy or an extend sharing them.
+        let writes_a_piece = has_content
+            || ["tail", "head", "displacement", "xs", "x", "y", "z"]
+                .iter()
+                .any(|a| ctx.written_attr_nodes(a).is_some());
+        if writes_a_piece {
+            warn_mismatch(ctx, first, &written, first_count, second, second_count);
+        }
         let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
         wiring.set_planned(Planned {
             tailX: Wire::missing(),

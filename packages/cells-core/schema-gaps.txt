@@ -32,7 +32,6 @@
 *@allowedErrorIsAbsolute           #2866
 *@angleThreshold                   #2866
 *@asFileName                       #2866
-*@barWidth                         #2866
 *@caseInsensitiveMatch             #2866
 *@componentType                    #2866
 *@condition                        #2866
@@ -100,7 +99,6 @@
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.assumptions                      #2866
-*.barWidth                         #2866
 *.binCounts                        #2866
 *.binEdges                         #2866
 *.buffer                           #2866
@@ -297,7 +295,6 @@ ceil.draggable                     #2866
 ceil.unordered                     #2866
 ceil.x                             #2866
 ceil.y                             #2866
-chart@aspectRatio                  #2866
 chart@bins                         #2866
 chart@closed                       #2866
 chart@decorative                   #2866
@@ -311,10 +308,8 @@ chart@xMax                         #2866
 chart@xMin                         #2866
 chart@yMax                         #2866
 chart@yMin                         #2866
-chart.aspectRatio                  #2866
 chart.categories                   #2866
 chart.size                         #2866
-chart.title                        #2866
 chart.width                        #2866
 chart.xMax                         #2866
 chart.xMin                         #2866

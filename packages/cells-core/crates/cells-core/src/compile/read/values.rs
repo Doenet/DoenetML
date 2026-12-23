@@ -142,6 +142,22 @@ impl<'a> SourceReader<'a> {
             return !self.draws_one(ar, t, p);
         }
         let plan = &ar.refs[p.index()];
+        // A point's or a vector's `xs`, its coordinates: several values,
+        // unless the DoenetML fixes it one (#2989, LISTS-1.7).
+        if let Some(rp) = plan.prop
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::Parts { .. })
+            && RefProp::named(rp.of, "xs") == Some(rp)
+            && matches!(
+                rp.of.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        {
+            return match self.static_target(ar, t, p) {
+                Some((rt, re)) => self.written_dims(rt, re) != Some(1),
+                None => true,
+            };
+        }
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
