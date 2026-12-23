@@ -370,14 +370,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'no warning at "asList=\"false\""'
-    cells:
-        ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'no warning at "asList=\"false\""'
-            - 'unexpected error cells-banned at "<select extend=\"$s\" asList=\"false\"/>"'
 ```
 
 ```yaml case
