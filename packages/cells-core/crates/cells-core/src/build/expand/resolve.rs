@@ -131,6 +131,20 @@ impl<'c> Builder<'c> {
                 }
             }
             Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
+            // The pick when it is this option's, else nothing (#3894).
+            Step::InOption(b) => match cur {
+                Resolved::Iter(c, s) => {
+                    let inst = &self.choice_insts[self.comp_choice[&c]];
+                    let def = &self.compiled.plans.choices[inst.cid.index()];
+                    let this = inst
+                        .scopes
+                        .iter()
+                        .position(|&x| x == s)
+                        .is_some_and(|j| def.branches[inst.branch_of[j]] == *b);
+                    if this { cur } else { Resolved::Missing }
+                }
+                _ => Resolved::Missing,
+            },
             // A name in a gathered item: in its original, the element of
             // that name planning found for the original's element.
             Step::Named(map) => {

@@ -88,6 +88,15 @@ spec! {
         expect { "P.y" = 2.9 }
     }
 
+    // A coordinate that is a math list's entry is the number that entry
+    // is, not its handle (#3818); a drag writes the entry.
+    case "a coordinate read from a math list's entry is its number" {
+        doenet r#"<list name="l">1 4 5</list><graph><point name="P">($l[2], $l[3])</point><point name="Q" x="$l[2]" y="2"/></graph>"#;
+        expect { "P.x" = 4, "P.y" = 5, "Q.x" = 4 }
+        request { "P.x" = 6, "P.y" = 5 }
+        expect { "P.x" = 6, "Q.x" = 6 }
+    }
+
     // A constraint in a case applies while its case is shown (ADR 0135).
     case "a constraint in a case applies while its case is shown" {
         doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>
@@ -436,12 +445,13 @@ spec! {
 
     // LISTS-1.7 (CORE-REQUESTS row 12): a coordinate given a list, one
     // reference naming several values, is the blank, with a warning at
-    // the reference; one item of it is a value.
+    // the reference; one item of it is a value (a number: a math list's
+    // entry is read as the number it is, #3818).
     case "a coordinate given a list is the blank, with a warning" {
         doenet r#"<list name="l">1 2</list>
                   <graph decorative><point name="P" x="$l" y="3"/><point name="Q" x="$l[2]" y="3"/></graph>
                   <math name="px">$P.x</math><math name="qx">$Q.x</math>"#;
-        expect { "px.expr" = "＿", "P.y" = 3, "qx.expr" = "2" }
+        expect { "px.expr" = "＿", "P.y" = 3, "Q.x" = 2 }
         diagnostics["doenet-w0203"]
     }
 }
