@@ -2124,7 +2124,7 @@ doenetML: |
     <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
 expect:
     showsOf:
-        - { name: p, shows: "" }
+        - { name: p, shows: "⟦⟧" }
     diagnostics:
         - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
 steps:
@@ -2133,7 +2133,7 @@ steps:
           <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><collect name="x" from="$g"/></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           showsOf:
-              - { name: p, shows: "" }
+              - { name: p, shows: "⟦⟧" }
           diagnostics:
               - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
               - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
@@ -2142,7 +2142,7 @@ steps:
           <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><conditionalContent><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="text">a</list></else></conditionalContent></case><else><list name="x" type="text">b</list></else></conditionalContent></case><else><list name="x" type="text">c</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           showsOf:
-              - { name: p, shows: "" }
+              - { name: p, shows: "⟦⟧" }
           diagnostics:
               - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
     - do: load
@@ -2216,12 +2216,15 @@ steps:
 expectedFailures:
     js:
         ref: "#3872, #4683"
-        reason: "a collect with no componentType is a warning (w0252), not an error, and a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
+        reason: "a collect with no componentType is a warning (w0252), not an error, with no box for it or a reference to it, and a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
         fails:
+            - 'after the load: p shows'
             - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
             - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 1 (load): p shows'
             - 'after step 1 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
             - 'after step 1 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 2 (load): p shows'
             - 'after step 2 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
             - 'after step 2 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
             - 'after step 3 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
@@ -2250,13 +2253,10 @@ expectedFailures:
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
     cells:
         ref: "#4671, #3847"
-        reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows an error box; a repeat over the collect, and an index into it, are refused"
+        reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows an error box, also where the case shows a count, nothing or blanks; a repeat over the collect, and an index into it, are refused"
         fails:
-            - 'after the load: p shows'
             - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - 'after step 1 (load): p shows'
             - "after step 1 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <collect> in a branch interface ('x')"
-            - 'after step 2 (load): p shows'
             - "after step 2 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
             - 'after step 3 (load): p shows'
             - "after step 3 (load): unexpected error doenet-e0094 at \"$cc.x.numItems\": 'x' changes type with the branch of 'cc': 'x' is"
