@@ -372,7 +372,7 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     names.extend(
         crate::components::derived::DERIVED
             .iter()
-            .filter(|d| d.of.contains(&t))
+            .filter(|d| d.of_type(t))
             .map(|d| d.name),
     );
     let mut seen: Vec<&'static str> = Vec::new();
