@@ -241,21 +241,18 @@ pub(super) fn plan_as(
             None
         };
         if let Some((reason, message)) = unused {
-            let mut args = vec![
+            let args = [
                 ("componentType", tag.to_string()),
                 ("reason", reason.to_string()),
             ];
+            // The attributes go as a list, which the caller joins and
+            // counts (`attributesCount`) in its own language.
+            let mut lists = Vec::new();
             if reason == "coordinates" {
-                let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
-                let attributes = match &names[..] {
-                    [one] => one.to_string(),
-                    [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-                    [] => String::new(),
-                };
-                args.push(("attributes", attributes));
-                args.push(("attributesCount", content_dims.to_string()));
+                let names = ["`x`", "`y`", "`z`"][..content_dims].iter();
+                lists.push(("attributes", names.map(|s| s.to_string()).collect()));
             }
-            ctx.warn_with("doenet-w0202", &message, &args);
+            ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
         }
     }
     // A coordinate nothing gives is the element's own state at 0; one past
@@ -760,16 +757,17 @@ fn angles(
             "{} {verb}, so the `<{tag}>` ignores {one}. Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.",
             dropped.join(", ")
         );
-        ctx.warn_at_member(
-            member,
+        // What is dropped goes as a list, which the caller joins and
+        // counts (`droppedCount`) in its own language.
+        ctx.warn_listing(
+            Some(member),
             "doenet-w0222",
             &message,
             &[
                 ("componentType", tag.to_string()),
                 ("reason", "text".to_string()),
-                ("dropped", dropped.join(", ")),
-                ("droppedCount", dropped.len().to_string()),
             ],
+            vec![("dropped", dropped.iter().map(|s| s.to_string()).collect())],
         );
     }
     Ok(out)

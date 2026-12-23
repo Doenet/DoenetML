@@ -32,6 +32,71 @@ pub enum Kind {
     Accessibility,
 }
 
+/// The value that fills one of a coded message's blanks: a text, or a
+/// list the caller joins in its own language and counts, filling
+/// `<name>Count` (`@doenet/i18n`'s `lowerArgs`, CORE-REQUESTS row 94).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(untagged)]
+pub enum Arg {
+    /// A text, filled in as it is.
+    Text(String),
+    /// A list, joined per locale (`slope` and `length`, `slope y length`).
+    List(Vec<String>),
+}
+
+impl From<String> for Arg {
+    fn from(s: String) -> Arg {
+        Arg::Text(s)
+    }
+}
+
+impl From<&str> for Arg {
+    fn from(s: &str) -> Arg {
+        Arg::Text(s.to_string())
+    }
+}
+
+impl From<Vec<String>> for Arg {
+    fn from(list: Vec<String>) -> Arg {
+        Arg::List(list)
+    }
+}
+
+impl PartialEq<str> for Arg {
+    fn eq(&self, other: &str) -> bool {
+        matches!(self, Arg::Text(s) if s == other)
+    }
+}
+
+impl PartialEq<&str> for Arg {
+    fn eq(&self, other: &&str) -> bool {
+        self == *other
+    }
+}
+
+impl std::fmt::Display for Arg {
+    /// A text as it is; a list joined in English, as its English message
+    /// joins it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Arg::Text(s) => f.write_str(s),
+            Arg::List(list) => match &list[..] {
+                [] => Ok(()),
+                [one] => f.write_str(one),
+                [rest @ .., last] => write!(f, "{} and {last}", rest.join(", ")),
+            },
+        }
+    }
+}
+
+/// The values that fill a coded message's blanks, by name.
+pub(crate) type Args = BTreeMap<&'static str, Arg>;
+
+/// `args`, each a text.
+pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> Args {
+    args.into_iter().map(|(k, v)| (k, Arg::Text(v))).collect()
+}
+
 /// A finding about the source, of a [`Kind`] (an error, a warning, a note or
 /// an accessibility issue), at the node it is about.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -53,7 +118,7 @@ pub struct Diagnostic {
     /// The values that fill the coded message's blanks, for a caller that
     /// renders the code in another language.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub args: BTreeMap<&'static str, String>,
+    pub args: Args,
     /// The attribute of `node`, an element, the diagnostic is about, as
     /// written: a viewer marks the attribute, not the element
     /// (`variantsToInclude=""`). None for one about the node itself.
@@ -70,7 +135,7 @@ impl Diagnostic {
             code: error.code(),
             message: error.to_string(),
             node,
-            args: error.args(),
+            args: texts(error.args()),
             attribute: error.attribute().map(str::to_string),
         }
     }
@@ -116,7 +181,7 @@ impl Diagnostic {
             code,
             message,
             node: Some(node),
-            args,
+            args: texts(args),
             attribute: None,
         }
     }
@@ -151,7 +216,7 @@ impl Diagnostic {
             code: code.unwrap_or("cells-parse-error"),
             message: e.message.clone(),
             node: Some(e.node),
-            args,
+            args: texts(args),
             attribute: None,
         }
     }

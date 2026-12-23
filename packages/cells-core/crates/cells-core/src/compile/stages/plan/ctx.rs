@@ -824,23 +824,29 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
-    /// [`Self::warn_with`], about member `member` of the element (a
-    /// point's constraint): a viewer marks the member, not the element.
-    /// At the element when the member has no node.
-    pub(crate) fn warn_at_member(
+    /// [`Self::warn_with`] with values that are lists (`attributes`:
+    /// `x` and `y`), sent as lists so a caller joins them in its own
+    /// language (CORE-REQUESTS row 94), about member `member` of the
+    /// element when one is given.
+    pub(crate) fn warn_listing(
         &mut self,
-        member: &record::Member,
+        member: Option<&record::Member>,
         code: &'static str,
         message: &str,
         args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
     ) -> Warned {
-        let node = if member.node != NodeId::NONE {
-            member.node
-        } else {
-            self.node()
+        let node = match member {
+            Some(m) if m.node != NodeId::NONE => m.node,
+            _ => self.node(),
         };
-        let args = args.iter().cloned().collect();
-        self.p.ar.warn_with(node, code, message, args)
+        let mut all = crate::diagnostics::texts(args.iter().cloned());
+        all.extend(
+            lists
+                .into_iter()
+                .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
+        );
+        self.p.ar.warn_with_args(node, code, message, all)
     }
 
     /// Parameters written as literals that describe no distribution: an
