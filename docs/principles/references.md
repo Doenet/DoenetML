@@ -2522,15 +2522,6 @@ expect:
     references:
         - { ref: "$rc[2].s[2].P", value: "(7,0)" }
         - { ref: "$rc[1].s[1].P", value: "(-9,0)" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $rc[2].s[2].P is [null], expected "(7,0)"'
-            - 'after the load: $rc[1].s[1].P is [null], expected "(-9,0)"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat extend=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case
