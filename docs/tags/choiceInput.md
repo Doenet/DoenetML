@@ -1437,8 +1437,8 @@ expectedFailures:
 ### choiceInput.choice-reference: a bare `$c` of a choice is whether it was submitted, so among a choice input's children it adds no choice, with a warning
 
 **Statement.** A bare reference to a `<choice>`, `$c`, is whether the choice was submitted, `true` or
-`false`, not the choice (ANSWERS-2.2 makes a choice only by `copy`). So `$c` written among a choice
-input's children adds no choice and nothing in its place: the input has the choices written in it
+`false`, not the choice (REFERENCES-1.3; ANSWERS-2.2 makes a choice only by `copy`). So `$c`
+written among a choice input's children adds no choice: the input has the choices written in it
 and those made by `copy`. It is a warning at `$c` saying to write `<choice copy="$c"/>` (#2097).
 
 ```yaml case

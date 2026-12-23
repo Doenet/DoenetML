@@ -4005,7 +4005,7 @@ author to the component they meant.
 cells core refuses a wrapper of one as a target); #3045 (the cells core's error at a wrapper of
 several doesn't quote the target); #4571 (the JavaScript core: a `<callAction>` target that names a
 property is a warning, `w0211`, with no error box); #4573 (the cells core's error at it quotes an
-empty `target`).
+empty `target`); #4572 (the cells core: a `<callAction>` that moves a point is a warning, `w0102`).
 
 **Cases.**
 
@@ -4014,9 +4014,10 @@ name: a callAction's target that names a property is an error at load, an error 
 doenetML: |
     <number name="n">0</number><updateValue name="uv" target="$n" newValue="$n+1"><label>U</label></updateValue>
     <point name="p">(1,2)</point>
-    <p name="btn"><callAction name="cx" target="$p.x" actionName="movePoint"><label>X</label></callAction> <callAction name="cc" target="$p.coords" actionName="movePoint"><label>C</label></callAction> <callAction name="ca" target="$uv" actionName="updateValue"><label>A</label></callAction> <updateValue name="ux" target="$p.x" newValue="5"><label>V</label></updateValue></p>
+    <list name="pl"><point>(1,2)</point><point>(3,4)</point></list> <group name="g"><point name="q"/></group>
+    <p name="btn"><callAction name="cx" target="$p.x" actionName="movePoint"><label>X</label></callAction> <callAction name="cc" target="$p.coords" actionName="movePoint"><label>C</label></callAction> <callAction name="ca" target="$uv" actionName="updateValue"><label>A</label></callAction> <updateValue name="ux" target="$p.x" newValue="5"><label>V</label></updateValue> <callAction name="k3" target="$p" actionName="movePoint"><label>P</label></callAction> <callAction name="k4" target="$pl[2]" actionName="movePoint"><label>L</label></callAction> <callAction name="k5" target="$g.q" actionName="movePoint"><label>G</label></callAction></p>
 expect:
-    shows: "0 U (1, 2) ⟦⟧ ⟦⟧ A V"
+    shows: "0 U (1, 2) (1, 2), (3, 4) (0, 0) ⟦⟧ ⟦⟧ A V P L G"
     diagnostics:
         - { level: error, marks: '<callAction name="cx" target="$p.x" actionName="movePoint"><label>X</label></callAction>', quotes: [$p.x] }
         - { level: error, marks: '<callAction name="cc" target="$p.coords" actionName="movePoint"><label>C</label></callAction>', quotes: [$p.coords] }
@@ -4024,14 +4025,14 @@ steps:
     - do: click
       name: ca
       expect:
-          shows: "1 U (1, 2) ⟦⟧ ⟦⟧ A V"
+          shows: "1 U (1, 2) (1, 2), (3, 4) (0, 0) ⟦⟧ ⟦⟧ A V P L G"
           diagnostics:
               - { level: error, marks: '<callAction name="cx" target="$p.x" actionName="movePoint"><label>X</label></callAction>', quotes: [$p.x] }
               - { level: error, marks: '<callAction name="cc" target="$p.coords" actionName="movePoint"><label>C</label></callAction>', quotes: [$p.coords] }
     - do: click
       name: ux
       expect:
-          shows: "1 U (5, 2) ⟦⟧ ⟦⟧ A V"
+          shows: "1 U (5, 2) (1, 2), (3, 4) (0, 0) ⟦⟧ ⟦⟧ A V P L G"
           diagnostics:
               - { level: error, marks: '<callAction name="cx" target="$p.x" actionName="movePoint"><label>X</label></callAction>', quotes: [$p.x] }
               - { level: error, marks: '<callAction name="cc" target="$p.coords" actionName="movePoint"><label>C</label></callAction>', quotes: [$p.coords] }
@@ -4056,8 +4057,8 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0211 at "<callAction name=\"cx\" target=\"$p.x\"'
             - 'after step 2 (click): unexpected warning doenet-w0211 at "<callAction name=\"cc\" target=\"$p.coords\"'
     cells:
-        ref: "#4573"
-        reason: "an error box (cells-unsupported) whose message quotes an empty target"
+        ref: "#4573, #4572"
+        reason: "an error box (cells-unsupported) whose message quotes an empty target; a movePoint on a point, or on a point in a group, is a warning (w0102, #4572)"
         fails:
             - 'after the load: no error at "<callAction name=\"cx\" target=\"$p.x\"'
             - 'after the load: no error at "<callAction name=\"cc\" target=\"$p.coords\"'
@@ -4071,6 +4072,12 @@ expectedFailures:
             - 'after step 2 (click): no error at "<callAction name=\"cc\" target=\"$p.coords\"'
             - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"cx\" target=\"$p.x\"'
             - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"cc\" target=\"$p.coords\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"k5\" target=\"$g.q\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"k5\" target=\"$g.q\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"k5\" target=\"$g.q\"'
 ```
 
 ```yaml case

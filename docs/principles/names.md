@@ -365,7 +365,8 @@ CHOICES-1.8, DIAGNOSTICS-2.7.
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an
 action's target with an index after a property, an index then a property, a vector's value),
 #2854 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix
-is a 1×n matrix, not a vector).
+is a 1×n matrix, not a vector), #4572 (the cells core: a `<callAction>` that moves a point, named
+through an extend or a copy too, is a warning, `w0102`).
 
 **Cases.**
 
