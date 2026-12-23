@@ -1254,9 +1254,9 @@ impl<'a> SourceReader<'a> {
                     && let Some(sheet) =
                         crate::components::containers::spreadsheet::placement::Sheet::of(sheet_ty)
                     && sheet_ty.prop_index(name).is_none()
-                    && let Some((address, evaluated)) = GridAddress::of(name)
-                        .map(|a| (a, false))
-                        .or_else(|| GridAddress::evaluated(name).map(|a| (a, true)))
+                    && let Some((address, read_as)) = GridAddress::of(name)
+                        .map(|a| (a, None))
+                        .or_else(|| GridAddress::read_as(name).map(|(a, r)| (a, Some(r))))
                 {
                     let mut indices = Vec::new();
                     for expr in d.part_indices(part) {
@@ -1268,7 +1268,7 @@ impl<'a> SourceReader<'a> {
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
                     let whole = placed.is_none()
-                        && !evaluated
+                        && read_as.is_none()
                         && ar.whole_grid
                         && unindexed
                         && i + 1 == parts.len();
@@ -1345,7 +1345,20 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(item);
                     // An evaluated cell (#2970): the place's text once its
                     // formula is computed, its `text`, or that as a number.
-                    if evaluated {
+                    // A point in a cell: the place's text read as a point.
+                    if read_as == Some(ReadAs::Point) {
+                        if parts.len() > i + 1 {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': a name after a point in a cell"
+                            )));
+                        }
+                        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+                        prop = Some(RefProp::named(place_ty, "point").ok_or_else(|| {
+                            Error::Internal("a spreadsheet's place has its point".into())
+                        })?);
+                        break;
+                    }
+                    if read_as == Some(ReadAs::Evaluated) {
                         let place_ty = self.outlined(cols).elems[item.index()].component_type;
                         let field = match names.get(i + 1).map(|&n| d.strings.get(n).trim()) {
                             None => "evaluated",
@@ -2483,7 +2496,9 @@ impl<'a> SourceReader<'a> {
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
-        self.iface_stand_in(&steps)?;
+        if prop.is_none() {
+            self.iface_stand_in(&steps)?;
+        }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,
@@ -3831,6 +3846,15 @@ enum GridAddress {
     Range((i64, i64), (i64, i64)),
 }
 
+/// How a spreadsheet's place is read through a prefixed address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReadAs {
+    /// Its formula computed (`evaluatedCellB1`).
+    Evaluated,
+    /// Its text as a point (`pointsInCellA1`).
+    Point,
+}
+
 /// The places a whole row, column, range or grid of a spreadsheet names
 /// (`SourceReader::grid_lines`): the part they make, and their places row
 /// by row, each a row and column from 1.
@@ -4192,11 +4216,21 @@ impl GridAddress {
     /// The address `name` spells after `evaluated` (`evaluatedCellB1`,
     /// `evaluatedRows`), a place once its formula is computed (#2970); a
     /// whole row, column or range is no evaluated cell yet.
-    fn evaluated(name: &str) -> Option<GridAddress> {
-        let rest = name
-            .get(9..)
-            .filter(|_| name[..9].eq_ignore_ascii_case("evaluated"))?;
-        GridAddress::of(rest)
+    /// And after `pointsIn` (`pointsInCellA1`), a place read as a point.
+    fn read_as(name: &str) -> Option<(GridAddress, ReadAs)> {
+        for (prefix, read_as) in [
+            ("evaluated", ReadAs::Evaluated),
+            ("pointsIn", ReadAs::Point),
+        ] {
+            let n = prefix.len();
+            if let Some(rest) = name
+                .get(n..)
+                .filter(|_| name[..n].eq_ignore_ascii_case(prefix))
+            {
+                return GridAddress::of(rest).map(|a| (a, read_as));
+            }
+        }
+        None
     }
 
     /// The address `name` spells, in any case; none for any other name.

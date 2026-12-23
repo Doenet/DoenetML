@@ -517,13 +517,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$v</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
 ```
 
 ### repeat.index: the index is an integer, generated, and fixed
@@ -644,13 +637,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
 ```
 
 ```yaml case
@@ -741,18 +727,6 @@ steps:
                 }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding to a fixed value: the input snaps back silently"
         fails:
@@ -863,12 +837,6 @@ expect: { shows: "(1,2), (2,4), (3,6) (1,2), (2,4), (3,6) 2, 4, 6 12" }
 name: a repeat of numbers is shown, summed and maxed as the list of them
 doenetML: <p><repeatForSequence name="r" from="1" to="4" valueName="i"><number>$i^2</number></repeatForSequence></p><p>$r</p><p><sum>$r</sum> <max>$r</max></p>
 expect: { shows: "1, 4, 9, 16 1, 4, 9, 16 30 16" }
-expectedFailures:
-    cells:
-        ref: "#3015, #3822"
-        reason: "$r is cells-uncopyable-type, and <sum>$r</sum>, <max>$r</max> are cells-no-default-prop: error boxes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

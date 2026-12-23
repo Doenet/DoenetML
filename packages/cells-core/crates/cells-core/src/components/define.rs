@@ -521,6 +521,7 @@ pub(super) const fn definition(
             internal: false,
             owned: false,
             owner_reads_hide: false,
+            passes_disabled: false,
             not_extendable: false,
             located: false,
             style_scope: false,
@@ -530,6 +531,7 @@ pub(super) const fn definition(
             collapsible: false,
             no_num_values: false,
             takes_no_whole_write: false,
+            drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
@@ -541,6 +543,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            evaluated_numerically: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -612,7 +615,7 @@ impl ComponentDef {
     /// Whether its table ends with `disabled` (ADR 0122): what a reader
     /// works, and a container, which passes it on.
     pub(super) const fn has_disabled(&self) -> bool {
-        self.flags.worked || self.flags.container
+        self.flags.worked || self.flags.container || self.flags.passes_disabled
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;
@@ -845,6 +848,10 @@ impl ComponentDef {
         self.flags.style_scope = true;
         self
     }
+    pub(super) const fn passes_disabled(mut self) -> Self {
+        self.flags.passes_disabled = true;
+        self
+    }
     pub(super) const fn owner_reads_hide(mut self) -> Self {
         self.flags.owner_reads_hide = true;
         self
@@ -888,6 +895,12 @@ impl ComponentDef {
         self.flags.shows_rounded_digits = true;
         self
     }
+
+    /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
+    pub(super) const fn evaluated_numerically(mut self) -> Self {
+        self.flags.evaluated_numerically = true;
+        self
+    }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
@@ -896,6 +909,12 @@ impl ComponentDef {
     /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
     pub(super) const fn takes_no_whole_write(mut self) -> Self {
         self.flags.takes_no_whole_write = true;
+        self
+    }
+    /// An extend of it that writes only how it is drawn is bare
+    /// ([`super::Flags::drawn_extend_is_bare`]).
+    pub(super) const fn drawn_extend_is_bare(mut self) -> Self {
+        self.flags.drawn_extend_is_bare = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).

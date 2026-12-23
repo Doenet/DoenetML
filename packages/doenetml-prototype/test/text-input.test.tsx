@@ -142,4 +142,83 @@ describe("the textInput renderer", () => {
         expect(input.value).toBe("y");
         await act(() => root.unmount());
     });
+
+    // DoenetViewer's core ignores a commit that changes nothing, so a blur
+    // that changes nothing triggers no `triggerWith` (CORE-REQUESTS row
+    // 145): here no commit is sent for it.
+    describe("a blur commits only what was typed since the last commit", () => {
+        const blur = (input: HTMLInputElement) =>
+            act(() => {
+                input.dispatchEvent(
+                    new FocusEvent("focusout", { bubbles: true }),
+                );
+            });
+        const enter = (input: HTMLInputElement) =>
+            act(() => {
+                input.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        key: "Enter",
+                        bubbles: true,
+                    }),
+                );
+            });
+
+        it("sends nothing for a blur with nothing typed", async () => {
+            const { root, render, sent } = setup();
+            await render("x");
+            const input = container.querySelector("input")!;
+            await blur(input);
+            expect(sent()).toBe(0);
+            await act(() => root.unmount());
+        });
+
+        it("commits what was typed, once", async () => {
+            const { root, render, sent } = setup();
+            await render("x");
+            const input = container.querySelector("input")!;
+            await act(() => typeInto(input, "xy"));
+            expect(sent()).toBe(1);
+            await blur(input);
+            expect(sent()).toBe(2);
+            // Blurred again with nothing typed since: nothing more.
+            await blur(input);
+            expect(sent()).toBe(2);
+            await act(() => root.unmount());
+        });
+
+        it("sends nothing for a blur after Enter has committed", async () => {
+            const { root, render, sent } = setup();
+            await render("x");
+            const input = container.querySelector("input")!;
+            await act(() => typeInto(input, "x+1"));
+            await enter(input);
+            expect(sent()).toBe(2);
+            await blur(input);
+            expect(sent()).toBe(2);
+            await act(() => root.unmount());
+        });
+
+        it("sends nothing for a blur after a change typed and undone", async () => {
+            const { root, render, sent } = setup();
+            await render("x");
+            const input = container.querySelector("input")!;
+            await act(() => typeInto(input, "xa"));
+            await act(() => typeInto(input, "x"));
+            expect(sent()).toBe(2);
+            await blur(input);
+            expect(sent()).toBe(2);
+            await act(() => root.unmount());
+        });
+
+        it("does not commit again a change the core made on its own", async () => {
+            const { root, render, sent } = setup();
+            await render("x");
+            const input = container.querySelector("input")!;
+            await render("from the core");
+            expect(input.value).toBe("from the core");
+            await blur(input);
+            expect(sent()).toBe(0);
+            await act(() => root.unmount());
+        });
+    });
 });

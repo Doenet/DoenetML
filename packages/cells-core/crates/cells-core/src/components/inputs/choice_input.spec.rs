@@ -216,4 +216,14 @@ spec! {
                   <list type="text" name="l">$ci.choiceTexts</list>"#;
         expect { "b.value" = 1, "t.value" = "a, b", "l.numItems" = 2 }
     }
+
+    // `choiceMaths` is each choice's math in the order shown, a blank for
+    // a choice with none: a math an entry, the whole a list of maths.
+    case "choiceMaths entries are maths, a blank for a choice with none" {
+        doenet r#"<choiceInput name="ci"><choice><math>x^2</math></choice><choice><math>2x</math></choice><choice>c</choice></choiceInput>
+                  <boolean name="b">$ci.choiceMaths[1] = x^2 and $ci.choiceMaths[2] = 2x</boolean>
+                  <boolean name="blank">isBlank($ci.choiceMaths[3])</boolean>
+                  <list type="math" name="l">$ci.choiceMaths</list>"#;
+        expect { "b.value" = 1, "blank.value" = 1, "l.numItems" = 3 }
+    }
 }

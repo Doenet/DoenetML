@@ -808,16 +808,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$n"'
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -2532,15 +2522,6 @@ expect:
     references:
         - { ref: "$rc[2].s[2].P", value: "(7,0)" }
         - { ref: "$rc[1].s[1].P", value: "(-9,0)" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $rc[2].s[2].P is [null], expected "(7,0)"'
-            - 'after the load: $rc[1].s[1].P is [null], expected "(-9,0)"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat extend=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case

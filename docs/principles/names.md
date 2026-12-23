@@ -155,13 +155,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "goalX=\"3\""'
             - 'after the load: unexpected warning doenet-w0197 at "<moduleAttributes>'
-    cells:
-        ref: "#4462"
-        reason: "the attribute is refused, an error at the tag, and the default kept"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "goalX=\"3\""'
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" goalX=\"3\"/>"'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase

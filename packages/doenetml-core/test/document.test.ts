@@ -528,6 +528,64 @@ describe("property requests", () => {
     });
 
     // #3597: what a math input's editor holds, read as the input reads it.
+    // The LaTeX typed goes with the edit (#3627): the box holds it as
+    // typed, even where it can't be read, which is the blank, and
+    // unrounded. (`rawRendererValue` is planned where it is read.)
+    it("sends the LaTeX typed into a math input with its edit, which the box holds as typed", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<mathInput name="mi" displayDigits="5"/><p>$mi.rawRendererValue</p>`,
+        });
+        const mi = idOf(doc, "mi");
+        const read = () =>
+            doc.readProperties(mi, ["rawRendererValue", "immediateValue"]);
+        doc.request([
+            { component: mi, prop: "immediateValue", value: { latex: "x-y@" } },
+        ]);
+        expect(read()).toEqual({
+            rawRendererValue: "x-y@",
+            immediateValue: "＿",
+        });
+        doc.request([
+            {
+                component: mi,
+                prop: "immediateValue",
+                value: { latex: "345.15389319x" },
+            },
+        ]);
+        expect(read().rawRendererValue).toBe("345.15389319x");
+        doc.dispose();
+    });
+
+    // An input bound to a math that is constant (a formula with nothing to
+    // change it) takes what is typed as its edit, as any math input does;
+    // only one bound to a number has none (#3627).
+    it("takes a typed edit into an input bound to a constant formula", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<math name="m" simplify>1+<math>3x</math></math><mathInput name="mi" bindValueTo="$m"/><number name="n">1</number><mathInput name="mn" bindValueTo="$n"/>`,
+        });
+        const mi = idOf(doc, "mi");
+        doc.request([
+            { component: mi, prop: "immediateValue", value: { latex: "xy" } },
+        ]);
+        expect(doc.readProperties(mi, ["value", "immediateValue"])).toEqual({
+            value: "3 x + 1",
+            immediateValue: "x y",
+        });
+        const mn = idOf(doc, "mn");
+        expect(
+            doc.request([
+                {
+                    component: mn,
+                    prop: "immediateValue",
+                    value: { latex: "5" },
+                },
+            ]).stateChanged,
+        ).toBe(false);
+        doc.dispose();
+    });
+
     it("takes a math as the LaTeX a math input's editor holds", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
