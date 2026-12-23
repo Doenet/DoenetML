@@ -64,7 +64,14 @@ component! {
         colorCorrectness: by_planner { boolean },
         colorCorrectnessWritten: by_planner { private, boolean },
     }
-    presentation { postponeRendering, colorAnswersSeparately, submitLabel, submitLabelNoCorrectness }
+    presentation {
+        postponeRendering,
+        // Whether its heading bar shows its credit rather than its progress.
+        completedColorRequiresCredit,
+        colorAnswersSeparately,
+        submitLabel,
+        submitLabelNoCorrectness,
+    }
     attributes {
         includeParentNumber: LiteralFlag,
         // Which words its untitled heading shows (ADR 0058), as a
@@ -76,6 +83,9 @@ component! {
         noAutoTitle: LiteralFlag,
         collapsible: Flag(true),
         startOpen: Flag(false),
+        // Off unless written: the sections inside it are no list's items
+        // (a literal on is refused, the planner's).
+        asList: LiteralFlag,
         weight: Value,
         aggregateScores: LiteralFlag,
         sectionWideCheckWork: OptFlag,
@@ -110,6 +120,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     };
+    super::section::refuse_as_list(attrs.asList, "aside")?;
     let mut wiring = ElemWiring::of(ComponentType::Aside);
     if let Some(boxed) = super::section::unwritten_boxed(ctx, "aside", false)? {
         wiring.replace(Props::PORTS.boxed, Source::constant(boxed));

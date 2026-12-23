@@ -322,6 +322,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     Collection::PlacedCells
                 )
                 | (AggOp::Texts, Collection::Iterations)
+                | (
+                    AggOp::Values { .. },
+                    Collection::Iterations | Collection::Gathered
+                )
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -534,6 +538,7 @@ pub(super) const fn definition(
             navigation: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
+            shows_rounded_digits: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -874,6 +879,11 @@ impl ComponentDef {
     /// ([`super::Flags::warns_at_blank_content`]).
     pub(super) const fn warns_at_blank_content(mut self) -> Self {
         self.flags.warns_at_blank_content = true;
+        self
+    }
+    /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
+    pub(super) const fn shows_rounded_digits(mut self) -> Self {
+        self.flags.shows_rounded_digits = true;
         self
     }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
@@ -2446,6 +2456,13 @@ macro_rules! component {
     };
     (@prop attr_or $name:ident ($or:ident)) => {
         $crate::components::define::attr_or(stringify!($name), stringify!($or))
+    };
+    (@prop aggregate $name:ident ($op:ident { $($f:tt)* }, $over:ident)) => {
+        $crate::components::define::aggregate(
+            stringify!($name),
+            $crate::components::AggOp::$op { $($f)* },
+            $crate::components::Collection::$over,
+        )
     };
     (@prop aggregate $name:ident ($op:ident, $over:ident)) => {
         $crate::components::define::aggregate(
