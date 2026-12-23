@@ -1077,11 +1077,21 @@ impl Document {
 }
 
 impl Document {
-    /// What `c` refers to, and what that refers to in turn: a click on a
-    /// reference is a click on each.
+    /// What `c` refers to, and what that refers to in turn, while each is
+    /// a reference written as a macro (`$t`), which a click on stands for
+    /// a click on what it shows. An element of its own, an extend
+    /// (`<point extend="$P"/>`), is a component a click on is its own
+    /// (REFERENCES-2.3), and the chain stops there.
     fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
-        std::iter::successors(self.components.referent(c), |&r| {
-            self.components.referent(r)
+        let mut at = Some(c);
+        std::iter::from_fn(move || {
+            let cur = at.take()?;
+            if self.written_tag(cur).is_some_and(|t| !t.is_empty()) {
+                return None;
+            }
+            let next = self.components.referent(cur)?;
+            at = Some(next);
+            Some(next)
         })
         .take(64)
     }
