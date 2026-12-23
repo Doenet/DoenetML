@@ -22,6 +22,7 @@
  *   npm run benchmark -w @doenet/memory-benchmark
  *   node src/measure.mjs [--counts 1,4] [--sizes 25,250]
  *                        [--doenetml path/to/doc.doenetml] [--only regex]
+ *                        [--shared-core]
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -88,6 +89,7 @@ function parseArgs() {
         sizes: [25, 250],
         doenetML: DEFAULT_DOENETML,
         only: null,
+        sharedCore: false,
     };
     for (let i = 0; i < args.length; i++) {
         if (args[i] === "--counts") {
@@ -96,6 +98,9 @@ function parseArgs() {
             opts.sizes = args[++i].split(",").filter(Boolean).map(Number);
         } else if (args[i] === "--doenetml") {
             opts.doenetML = fs.readFileSync(args[++i], "utf8");
+        } else if (args[i] === "--shared-core") {
+            // Also run `shared-core-N`: the iframes' cores on one worker.
+            opts.sharedCore = true;
         } else if (args[i] === "--only") {
             // Regex over scenario names; non-matching scenarios are skipped.
             opts.only = new RegExp(args[++i]);
@@ -378,6 +383,11 @@ const scenarios = [
     ...opts.counts.map((n) => ({
         name: `iframe-${n}`,
         url: `${base}/cells-iframes.html?n=${n}`,
+        expectInitialized: n,
+    })),
+    ...(opts.sharedCore ? opts.counts : []).map((n) => ({
+        name: `shared-core-${n}`,
+        url: `${base}/cells-iframes.html?n=${n}&sharedCore=parent`,
         expectInitialized: n,
     })),
     ...opts.sizes.map((size) => ({
