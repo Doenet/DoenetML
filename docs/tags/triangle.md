@@ -150,6 +150,15 @@ expect:
         - { ref: $t.area, value: 6 }
         - { ref: $t.perimeter, value: 12 }
         - { ref: "$t.vertices[2]", value: "(4,0)" }
+steps:
+    - do: drag
+      name: t
+      part: 2
+      to: [8, 0]
+      expect:
+          references:
+              - { ref: $t.area, value: 12 }
+              - { ref: $t.perimeter, value: 18 }
 expectedFailures:
     cells:
         ref: "#3447, #4059"
@@ -214,11 +223,14 @@ doenetML: |
     <graph>
       <triangle name="t" vertices="(-8,5) (6,2)"/>
       <point name="A" extend="$t.vertices[1]"/>
+      <point name="B" extend="$t.vertices[2]"/>
       <point name="C" extend="$t.vertices[3]"/>
     </graph>
 expect:
     renders:
         t: { vertices: [[-8, 5], [6, 2], [0, 0]] }
+        A: { coords: [-8, 5] }
+        B: { coords: [6, 2] }
         C: { coords: [0, 0] }
 steps:
     - do: drag
@@ -227,6 +239,7 @@ steps:
       expect:
           renders:
               A: { coords: [-5, 7] }
+              B: { coords: [9, 4] }
               C: { coords: [3, 2] }
     - do: drag
       name: A
@@ -235,11 +248,53 @@ steps:
           renders:
               t: { vertices: [[7, -4], [9, 4], [3, 2]] }
     - do: drag
+      name: B
+      to: [-5, -9]
+      expect:
+          renders:
+              t: { vertices: [[7, -4], [-5, -9], [3, 2]] }
+    - do: drag
       name: C
       to: [-1, 8]
       expect:
           renders:
-              t: { vertices: [[7, -4], [9, 4], [-1, 8]] }
+              t: { vertices: [[7, -4], [-5, -9], [-1, 8]] }
+```
+
+```yaml case
+name: a rigid triangle dragged whole, then by a point extending its first vertex, turns about its center
+doenetML: |
+    <graph>
+      <triangle name="t" rigid vertices="(0,6) (3,0)"/>
+      <point name="A" extend="$t.vertices[1]"/>
+      <point name="B" extend="$t.vertices[2]"/>
+      <point name="C" extend="$t.vertices[3]"/>
+    </graph>
+expect:
+    renders:
+        t: { vertices: [[0, 6], [3, 0], [0, 0]] }
+        A: { coords: [0, 6] }
+        B: { coords: [3, 0] }
+        C: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: t
+      to: [[3, 8], [6, 2], [3, 2]]
+      expect:
+          renders:
+              t: { vertices: [[3, 8], [6, 2], [3, 2]] }
+              A: { coords: [3, 8] }
+              B: { coords: [6, 2] }
+              C: { coords: [3, 2] }
+    - do: drag
+      name: A
+      to: [-12, 0]
+      expect:
+          renders:
+              t: { vertices: [[0, 3], [6, 6], [6, 3]] }
+              A: { coords: [0, 3] }
+              B: { coords: [6, 6] }
+              C: { coords: [6, 3] }
 ```
 
 ## Drawing

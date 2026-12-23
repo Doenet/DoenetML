@@ -4654,6 +4654,47 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a polygon's vertices written as vectors are the points at their displacements, and a drag runs back through them
+doenetML: |
+    <math name="m" fixed>(-3,2)</math>
+    <graph>
+      <point name="P">(2,1)</point>
+      <polygon name="pg" vertices="$v1 $v2 $v3"/>
+      <vector name="v1">2(2,-3)+(3,4)</vector>
+      <vector name="v2">3$P</vector>
+      <vector name="v3">$P+2$m</vector>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[7, -2], [6, 3], [-4, 5]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [3, 5]
+      expect:
+          renders:
+              pg: { vertices: [[3, 5], [6, 3], [-4, 5]] }
+              v1: { tail: [0, 0], head: [3, 5] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [-9, -6]
+      expect:
+          renders:
+              P: { coords: [-3, -2] }
+              pg: { vertices: [[3, 5], [-9, -6], [-9, 2]] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [-3, 1]
+      expect:
+          renders:
+              P: { coords: [3, -3] }
+              pg: { vertices: [[3, 5], [9, -9], [-3, 1]] }
+```
+
+```yaml case
 name: points and vectors with no type are an error
 doenetML: <list><point>(1,2)</point><vector>(3,4)</vector></list>
 expect:
@@ -5277,6 +5318,36 @@ expectedFailures:
 name: an entry has its source's fixed
 doenetML: <list name="l"><point fixed>(1,2)</point></list><p>$l[1].fixed</p>
 expect: { shows: "(1, 2) true" }
+```
+
+```yaml case
+principle: LISTS-1.5
+name: an entry has its source's anchor, draggable and fixed, and a fixed list's fixed fills in its entries'
+doenetML: |
+    <list name="nl" type="number"><number anchor="(1,2)" draggable="false" fixed>5</number> 3</list>
+    <number name="n" anchor="(3,4)">5</number>
+    <list name="nlFixed" type="number" fixed>$n 3</list>
+expect:
+    references:
+        - { ref: "$nl[1].anchor", value: "(1,2)" }
+        - { ref: "$nl[1].draggable", value: false }
+        - { ref: "$nl[1].fixed", value: true }
+        - { ref: "$nl[2].fixed", value: false }
+        - { ref: "$nlFixed[1].anchor", value: "(3,4)" }
+        - { ref: "$nlFixed[1].fixed", value: true }
+        - { ref: "$nlFixed[2].fixed", value: true }
+        - { ref: "$n.fixed", value: false }
+expectedFailures:
+    cells:
+        ref: "#3508, #4378"
+        reason: "a number's anchor and draggable have no value, and a property after an index into a list whose entry is written as text, or comes from a reference, is too deep"
+        fails:
+            - "after the load: $nl[1].anchor is"
+            - "after the load: $nl[1].draggable is"
+            - "after the load: $nl[2].fixed is"
+            - "after the load: $nlFixed[1].anchor is"
+            - "after the load: $nlFixed[1].fixed is"
+            - "after the load: $nlFixed[2].fixed is"
 ```
 
 ```yaml case
