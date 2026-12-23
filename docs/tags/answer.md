@@ -2225,14 +2225,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3640"
-        reason: "caseInsensitiveMatch on a math answer or an award is refused, and isn't read on a <when> (#3710)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award>x+Y</award><award '
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2271,17 +2263,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3640"
-        reason: "caseInsensitiveMatch on an award is refused, and isn't read on a <when> (#3710)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer type=\"text\" name=\"c\"><award>'
-            - "after step 3 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
-            - 'after the load: unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
 ```
 
 ```yaml case
@@ -4795,15 +4776,6 @@ steps:
     - { do: typeMath, name: b, value: "4E3", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3749"
-        reason: "an award's splitSymbols is refused and its parseScientificNotation isn't read"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ### answer.credit-formula: an award's `credit` may be computed from the responses
