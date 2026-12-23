@@ -360,6 +360,8 @@ macro_rules! scored_container {
                 attributes {
                     weight: Value,
                     aggregateScores: LiteralFlag,
+                    // The digits its credit shows where a reference reads it.
+                    displayDigitsForCreditAchieved: Text,
                     sectionWideCheckWork: OptFlag,
                     maxNumAttempts: Value,
                     showCorrectness: OptFlag,

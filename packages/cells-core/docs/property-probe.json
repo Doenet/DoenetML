@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 95,
-            "computed": 632,
+            "computed": 630,
             "meta": 61,
             "style": 41
         },
-        "missing_properties": 829,
+        "missing_properties": 827,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 939,
+        "refused_attributes": 938,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -1001,7 +1001,7 @@
             "attributes": 11,
             "missing": {},
             "properties": 16,
-            "refused": ["xmlns"]
+            "refused": []
         },
         "eigenDecomposition": {
             "attributes": 11,
@@ -2286,7 +2286,7 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["parMax", "parMin", "throughPoints"],
+                "computed": ["throughPoints"],
                 "meta": ["draggable"]
             },
             "properties": 37,

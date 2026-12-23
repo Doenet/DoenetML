@@ -1243,13 +1243,6 @@ steps:
       expect:
           renders:
               s: { endpoints: [[1, 1], [4.5, 1]] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one endpoint translates a segment placed by its midpoint"
-        fails:
-            - "after step 1 (drag): renders s: endpoints"
-            - "after step 1 (drag): $s.length is"
 ```
 
 ```yaml case
@@ -1277,13 +1270,6 @@ steps:
               s: { endpoints: [[0, 0], [4, 2]] }
           references:
               - { ref: $s.slope, value: 0.5 }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the first endpoint translates a segment placed by an endpoint and a slope"
-        fails:
-            - "after step 2 (drag): renders s: endpoints"
-            - "after step 2 (drag): $s.slope is"
 ```
 
 ```yaml case
@@ -1598,13 +1584,6 @@ steps:
           references:
               - { ref: $Q, value: "(-1,0)" }
               - { ref: $T, value: "(3,0.5)" }
-expectedFailures:
-    cells:
-        ref: "#3369, #4125"
-        reason: "a drag of the first endpoint translates a segment placed by an endpoint and a slope, and the slope written back as Infinity reloads as NaN"
-        fails:
-            - "after step 2 (drag): renders s: endpoints"
-            - "after step 2 (drag): $m is"
 ```
 
 ```yaml case
@@ -1857,12 +1836,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): renders l: endpoints"
             - "after step 3 (drag): renders a: endpoints"
-    cells:
-        ref: "#4406"
-        reason: "a drag of a point extending the first endpoint translates the whole segment"
-        fails:
-            - "after step 1 (drag): renders l: endpoints"
-            - "after step 3 (drag): renders a: endpoints"
 ```
 
 ```yaml case
@@ -1932,13 +1905,6 @@ steps:
               - { ref: $L, value: 2.8284271247461903 }
 expectedFailures:
     js:
-        ref: "#4406"
-        reason: "a drag of a point extending the first endpoint translates the whole segment, and its midpoint's point with it"
-        fails:
-            - "after step 3 (drag): renders d: endpoints"
-            - "after step 3 (drag): $U is"
-            - "after step 3 (drag): $d.length is"
-    cells:
         ref: "#4406"
         reason: "a drag of a point extending the first endpoint translates the whole segment, and its midpoint's point with it"
         fails:

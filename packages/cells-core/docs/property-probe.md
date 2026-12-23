@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   829 | 6164 |   13% |
+| properties missing                                  |   827 | 6164 |   13% |
 | … attribute echo                                    |    95 |      |       |
-| … computed                                          |   632 |      |       |
+| … computed                                          |   630 |      |       |
 | … meta                                              |    61 |      |       |
 | … style                                             |    41 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   939 | 4865 |   19% |
+| attributes refused                                  |   938 | 4865 |   19% |
 | property references failing otherwise               |    15 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -99,7 +99,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `differences`                    |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `displayDoenetML`                |          0/11 |    0 |     0 |    0 |        0 |           1/6 |
 | `div`                            |          1/19 |    0 |     0 |    0 |        1 |          0/15 |
-| `document`                       |          0/16 |    0 |     0 |    0 |        0 |          1/11 |
+| `document`                       |          0/16 |    0 |     0 |    0 |        0 |          0/11 |
 | `eigenDecomposition`             |          0/15 |    0 |     0 |    0 |        0 |          1/11 |
 | `electronConfiguration`          |         18/50 |    1 |     0 |    2 |       15 |         11/28 |
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -193,7 +193,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `page`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `paginator`                      |           0/9 |    0 |     0 |    0 |        0 |           0/7 |
 | `paginatorControls`              |          4/11 |    0 |     0 |    0 |        4 |          0/10 |
-| `parabola`                       |          4/37 |    1 |     0 |    0 |        3 |         13/30 |
+| `parabola`                       |          2/37 |    1 |     0 |    0 |        1 |         13/30 |
 | `paragraphs`                     |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
 | `parsons`                        |          3/27 |    0 |     0 |    0 |        3 |          1/13 |
 | `part`                           |          1/33 |    0 |     1 |    0 |        0 |          0/33 |
