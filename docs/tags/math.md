@@ -645,7 +645,7 @@ expect:
         - { ref: $mod2s.isNumber, value: true }
 expectedFailures:
     cells:
-        ref: "#4740, #NEW-minisnum-cells"
+        ref: "#4740, #4760"
         reason: "min and max of numbers written inside side by side are a blank, with a warning that they don't take 1 argument, and a computed min or max of numbers inside or references isn't a number"
         fails:
             - "after the load: shows"
