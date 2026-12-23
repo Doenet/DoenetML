@@ -611,6 +611,30 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// How many entries the literal tuple `text` writes (`(4, 5, 6)`: 3),
+/// counting commas outside inner brackets; None for text that is no tuple
+/// in parentheses.
+pub(crate) fn tuple_dims(text: &str) -> Option<usize> {
+    let inner = text.trim().strip_prefix('(')?.strip_suffix(')')?;
+    if inner.trim().is_empty() {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut n = 1;
+    for c in inner.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => n += 1,
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    (depth == 0).then_some(n)
+}
+
 /// Whether a reference in the document being compiled names a derived
 /// prop of `name` (ADR 0127); outside a compile, every name is read.
 pub(crate) fn name_read(name: &str) -> bool {

@@ -1693,14 +1693,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the click is refused with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1733,18 +1725,6 @@ steps:
               - { level: error, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "no error at load: each click is refused with a warning"
-        fails:
-            - "after the load: btn shows"
-            - 'after the load: no error at "<updateValue name=\"uvd\"'
-            - 'after the load: no error at "<updateValue name=\"uvh\"'
-            - 'after the load: no error at "<updateValue name=\"uvt\"'
-            - "after step 1 (click): btn shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uvd\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uvh\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uvt\"'
-    cells:
         ref: "#4120"
         reason: "no error at load: each click is refused with a warning"
         fails:
