@@ -1918,7 +1918,15 @@ impl<'a> Planning<'a> {
                 Some(x) => self.rd.plan_value_elem(&mut self.ar, x, n),
                 None => return Ok(None),
             },
-            NodeKind::Macro => self.rd.plan_ref(&mut self.ar, t, scope, n)?,
+            // What no plan names (a select of several, read as its picks,
+            // #3668) is no text list.
+            NodeKind::Macro => match self.rd.plan_ref(&mut self.ar, t, scope, n) {
+                Ok(p) => p,
+                Err(_) if self.rd.select_picks(&mut self.ar, t, scope, n).is_some() => {
+                    return Ok(None);
+                }
+                Err(error) => return Err(error),
+            },
             _ => return Ok(None),
         };
         let texts = self
@@ -3159,6 +3167,25 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 crate::dast::NodeKind::Element => return self.written_math_list(n),
                 crate::dast::NodeKind::Macro => {
+                    // A select picking several maths, named whole (#3668).
+                    if self.rd.select_picks(&mut self.ar, t, scope, n).is_some() {
+                        return self
+                            .rd
+                            .plan_whole_select(&mut self.ar, t, scope, n)
+                            .is_some_and(|(_, cid)| {
+                                self.rd.option_types(cid).iter().all(|ty| {
+                                    ty.and_then(|ty| ty.text_kind()).is_some_and(|k| {
+                                        matches!(
+                                            k,
+                                            crate::components::TextKind::Number(_)
+                                                | crate::components::TextKind::Grouped(_)
+                                                | crate::components::TextKind::Math(..)
+                                                | crate::components::TextKind::Held(_)
+                                        )
+                                    })
+                                })
+                            });
+                    }
                     let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, n) else {
                         return false;
                     };
@@ -3179,12 +3206,38 @@ impl<'a> Planning<'a> {
                         && let Body::Choice(cid) = self.rd.referent_row(t, x).body
                     {
                         let branches = self.rd.choice(cid).branches.clone();
-                        return !branches.is_empty()
+                        if !branches.is_empty()
                             && branches.iter().all(|&b| {
                                 self.rd.one_elem(b).is_some_and(|k| {
                                     let node = self.rd.referent_row(b, k).node;
                                     node != NodeId::NONE && self.written_math_list(node)
                                 })
+                            })
+                        {
+                            return true;
+                        }
+                        // Options of text alone, each a math with a comma
+                        // outside brackets (`<option>1, 2</option>`).
+                        let sel = self.rd.referent_row(t, x).node;
+                        let options: Vec<NodeId> = d
+                            .children(sel)
+                            .iter()
+                            .copied()
+                            .filter(|&o| d.kind(o) == crate::dast::NodeKind::Element)
+                            .collect();
+                        return sel != NodeId::NONE
+                            && !options.is_empty()
+                            && options.iter().all(|&o| {
+                                d.str(o) == "option"
+                                    && d.children(o)
+                                        .iter()
+                                        .all(|&c| d.kind(c) == crate::dast::NodeKind::Text)
+                                    && crate::components::one_value::comma_outside_brackets(
+                                        &d.children(o)
+                                            .iter()
+                                            .map(|&c| d.str(c))
+                                            .collect::<String>(),
+                                    )
                             });
                     }
                     // A collection of maths, or a group of one, named
@@ -3225,6 +3278,12 @@ impl<'a> Planning<'a> {
             return false;
         }
         match d.str(n) {
+            // A select of a literal number of several picks: the list of
+            // them (#3668).
+            "select" => d
+                .attr_peek(n, "numToSelect")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1)),
             "collect" => d
                 .attr_peek(n, "componentType")
                 .and_then(|a| self.rd.attr_text(a))
@@ -3234,7 +3293,33 @@ impl<'a> Planning<'a> {
                         "math" | "number" | "integer"
                     )
                 }),
-            "group" if d.attrs(n).next().is_none() => {
+            // A `<list>` with no type is one of maths (LISTS-1.8).
+            "list" => d.attr_peek(n, "type").is_none_or(|a| {
+                self.rd.attr_text(a).is_some_and(|ty| {
+                    matches!(
+                        ty.trim().to_ascii_lowercase().as_str(),
+                        "math" | "number" | "integer" | "point" | "vector" | "tuple"
+                    )
+                })
+            }),
+            // A conditional whose every case holds one list (#3668).
+            "conditionalContent" => {
+                let cases: Vec<NodeId> = d
+                    .children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| d.kind(c) == crate::dast::NodeKind::Element)
+                    .collect();
+                !cases.is_empty()
+                    && cases.iter().all(|&c| {
+                        matches!(d.str(c), "case" | "else") && {
+                            let mut kids =
+                                d.children(c).iter().copied().filter(|&k| !self.rd.is_blank(k));
+                            matches!((kids.next(), kids.next()), (Some(one), None) if self.written_math_list(one))
+                        }
+                    })
+            }
+            "group" if d.attrs(n).all(|a| d.attr_name(a) == "name") => {
                 let mut kids = d
                     .children(n)
                     .iter()

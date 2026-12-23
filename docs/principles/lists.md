@@ -4103,11 +4103,10 @@ expectedFailures:
             - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#4235, #4192, #4563"
-        reason: "a sum and a count of an empty list are NaN, and the sum has no warning; a text holding the empty list of texts is a blank, ＿ (#4563)"
+        ref: "#4563"
+        reason: "a text holding the empty list of texts is a blank, ＿"
         fails:
             - "after the load: t shows"
-            - "after the load: c shows"
 ```
 
 ```yaml case
@@ -6062,12 +6061,6 @@ through a reference in another list, and an extend of a list shows its hidden en
 name: a hidden entry isn't drawn but counts as a value
 doenetML: <list name="l"><number hide>1</number><number>2</number></list><text>$l</text><p>$l[1]</p>
 expect: { shows: "2 1, 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$l[1] of a hidden entry is placed as a value, which shows"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

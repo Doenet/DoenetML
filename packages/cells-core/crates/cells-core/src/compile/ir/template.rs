@@ -187,17 +187,6 @@ pub(in crate::compile) fn elem_label(dast: &Dast, el: &Elem) -> String {
     }
 }
 
-/// What an entry of a list stands as (`ElemPlan::entry_elems`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum EntryOf {
-    /// The list's element child as it stands.
-    Elem(ElemId),
-    /// A made row, whose `styleNumber` is that of the component the
-    /// reference names, where it is of the row's type: an entry is a copy
-    /// of what it names (INHERITANCE-1.7, #2983).
-    StyleOf(RefId),
-}
-
 /// What planning makes of one element, indexed by [`ElemId`] in its
 /// template.
 #[derive(Debug, Clone, Default)]
@@ -228,10 +217,8 @@ pub(crate) struct ElemPlan {
     /// The entries of its list that are its element children as they
     /// stand (ADR 0041, decision 4): (entry, 0-based; the child), for a
     /// child of the type an entry's row is that contributes that one
-    /// entry. Every other entry's row is made when built, and one a
-    /// reference gives takes the style of the component it names
-    /// ([`EntryOf::StyleOf`]).
-    pub(crate) entry_elems: Vec<(u32, EntryOf)>,
+    /// entry. Every other entry's row is made when built.
+    pub(crate) entry_elems: Vec<(u32, ElemId)>,
     /// Its children are its rows as they stand, none made: a `<sort>` or
     /// `<shuffle>` of components, which are its children, written or
     /// copied (LISTS-2.5).

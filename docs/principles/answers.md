@@ -3286,14 +3286,6 @@ steps:
       name: a
       expect:
           shows: "[answer] [answer], [answer] 0 1 1"
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <select> in an answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\" unorderedCompare><'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -3350,14 +3342,6 @@ steps:
     - do: submit
       name: a7
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a bare reference to a select whose options hold text is no list in math (cells-bad-math)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
-            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -3821,11 +3805,9 @@ expectedFailures:
         ref: "#3668"
         reason: "a <collect>, <select> or bare reference to a composite in an award is cells-unsupported"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$r</award>'
             - 'after the load: unexpected error cells-unsupported at "<award><sequence type=\"letters\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
             - "after the load: unexpected error cells-no-default-prop at \"<award><collect from=\\\"$g\\\" componentType=\\\"text\\\"/></award>\""
@@ -3855,14 +3837,14 @@ expect:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a group or select in an award is cells-unsupported, and a group holding a copy of a text collect is no value (cells-no-default-prop), so no warning at the list"
+        reason: "a select in an award is cells-unsupported, and a group of a text collection or a text list read in an award is no text value (cells-no-default-prop, cells-unsupported), so no warning at the list"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<list type=\"text\">a b</list>"'
             - 'after the load: no warning at "<list type=\"text\">c d</list>"'
             - 'after the load: no warning at "<list type=\"text\">e f</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
+            - 'after the load: unexpected error cells-no-default-prop at "<award><group><group><collect from=\"$g\" componentType=\"text\"/></group></group></award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award><group><list type=\"text\">a b</list></group></award>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$gr</award>"'
             - 'after the load: unexpected error cells-unsupported at "<award><select><option><list type=\"text\">c d</list></option></select></award>"'
