@@ -273,7 +273,7 @@ impl<'a> Planning<'a> {
                 let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
                     continue;
                 };
-                let n = n as usize;
+                let n = n;
                 let Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k))))) =
                     self.tables[t.index()].plans[e.index()].props.get(n)
                 else {
