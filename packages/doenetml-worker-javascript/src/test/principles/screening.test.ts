@@ -253,7 +253,7 @@ describe("The screening check (fixtures)", () => {
                 { ...context, readTestFile: () => withIndex },
             ),
         ).eqls([
-            "thing.test.ts:12: a test whose name isn't a string, a template or a variable, which a record can't list",
+            "thing.test.ts:12: a test whose name isn't a string, a template, a variable or a conditional of them, which a record can't list",
         ]);
     });
 
@@ -277,6 +277,38 @@ describe("The screening check (fixtures)", () => {
                 ctx,
             ).join("\n"),
         ).toMatch(/line 11/);
+    });
+
+    it("lists a test whose name is a conditional of names as written, and refuses one with a branch that isn't a name", () => {
+        const withConditional = [
+            source,
+            'for (const gap of [undefined, "g"]) {', // 11
+            '    const title = "t";', // 12
+            "    it(", // 13
+            "        gap ? `${title} [gap: ${gap}]` : title,", // 14
+            "        async () => {},", // 15
+            "    );", // 16
+            "}", // 17
+        ].join("\n");
+        expect(testsInSource(withConditional, testFile)).toMatchObject({
+            unnamed: [],
+        });
+        expect(testsInSource(withConditional, testFile).tests.at(-1)).eqls({
+            line: 13,
+            name: "gap ? `${title} [gap: ${gap}]` : title",
+            tags: [],
+        });
+        const row =
+            "| 13 | gap ? `${title} [gap: ${gap}]` : title | open: needs a format feature | `theme` | why |  |";
+        expect(
+            checkScreeningRecord(
+                [...header, ...Object.values(good), row].join("\n"),
+                recordFile,
+                { ...context, readTestFile: () => withConditional },
+            ),
+        ).eqls([]);
+        const withIndex = `${source}\nconst names = ["a"];\nit(flag ? names[0] : "b", async () => {});`;
+        expect(testsInSource(withIndex, testFile).unnamed).eqls([12]);
     });
 
     it("lists a test whose name is written with a type by the name inside it", () => {
