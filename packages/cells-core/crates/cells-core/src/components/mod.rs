@@ -2238,7 +2238,9 @@ mod tests {
         // `referent_without_commas`: a text of a list written
         // `displayWithCommas="false"` joins its items with nothing between
         // them (LISTS-1.1, #4311).
-        const PLAN_CTX_METHODS: usize = 118;
+        // `repeat_objects` reads a repeat of objects written in a
+        // constraint, one per iteration (#3380).
+        const PLAN_CTX_METHODS: usize = 119;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
