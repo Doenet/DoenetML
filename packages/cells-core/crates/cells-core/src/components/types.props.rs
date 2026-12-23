@@ -585,6 +585,7 @@ impl ComponentType {
             ],
             Aside => &[
                 ("label", Code),
+                ("title", Is(Text)),
                 ("collapsible", Is(Boolean)),
                 ("openState", Is(Boolean)),
                 ("notCollapsible", Is(Boolean)),
