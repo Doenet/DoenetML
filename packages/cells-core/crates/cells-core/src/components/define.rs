@@ -4,7 +4,8 @@
 //! by name).
 
 use super::{
-    AggOp, Aggregate, ArgFrom, Args, Collection, ComponentDef, Flags, MAX_ARGS, PropDef, PropFrom,
+    AggOp, Aggregate, ArgFrom, Args, Collection, ComponentDef, Flags, Lit, MAX_ARGS, PropDef,
+    PropFrom,
 };
 pub(super) use crate::compile::api::NO_VALUE;
 pub(super) use crate::program::OpSpec;
@@ -471,7 +472,7 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
                 while j < args.len() {
                     resolved[j] = match args[j] {
                         DeclaredArg::Prop(name) => ArgFrom::Prop(at(&out, name) as u8),
-                        DeclaredArg::Const(k) => ArgFrom::Const(k),
+                        DeclaredArg::Const(k) => ArgFrom::Const(Lit::of(k)),
                     };
                     j += 1;
                 }

@@ -1845,8 +1845,47 @@ pub struct Args {
 pub enum ArgFrom {
     /// The component's own prop at this position.
     Prop(u8),
-    /// A literal: the build's constant for it.
-    Const(f64),
+    /// A literal: the build's constant for it, by its place in [`LITS`].
+    Const(Lit),
+}
+
+/// A computed prop's literal, by its place in [`LITS`]: a byte, so a
+/// prop's inputs stay small in every type's table (each [`PropDef`] holds
+/// [`MAX_ARGS`] of them inline).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Lit(u8);
+
+/// The literals a computed prop's inputs name. A declaration naming any
+/// other fails to compile: add it here.
+const LITS: [f64; 10] = [
+    0.0,
+    1.0,
+    2.0,
+    10.0,
+    10000.0,
+    1e-10,
+    1.0000000001,
+    std::f64::consts::TAU,
+    f64::INFINITY,
+    f64::NEG_INFINITY,
+];
+
+impl Lit {
+    /// The literal `k`'s place in [`LITS`].
+    pub(super) const fn of(k: f64) -> Lit {
+        let mut i = 0;
+        while i < LITS.len() {
+            if LITS[i].to_bits() == k.to_bits() {
+                return Lit(i as u8);
+            }
+            i += 1;
+        }
+        panic!("a computed prop's literal is not in LITS")
+    }
+    /// The literal's value.
+    pub fn value(self) -> f64 {
+        LITS[self.0 as usize]
+    }
 }
 
 /// The most inputs a computed prop's operator takes.

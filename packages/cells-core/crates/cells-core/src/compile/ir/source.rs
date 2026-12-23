@@ -315,7 +315,7 @@ impl Source {
     pub(crate) fn from_def(op: OpSpec, args: &[ArgFrom]) -> Self {
         let arg = |&a: &ArgFrom| match a {
             ArgFrom::Prop(p) => Arg::Own(Port::table(p as usize)),
-            ArgFrom::Const(k) => Arg::Const(k),
+            ArgFrom::Const(k) => Arg::Const(k.value()),
         };
         Source::op(op, args.iter().map(arg).collect())
     }
