@@ -2332,6 +2332,7 @@ impl<'a> Planning<'a> {
                     labelPosition: Source::absent(),
                     label: Source::absent(),
                     labelIsName: Source::absent(),
+                    focused: Source::absent(),
                     asToggleButton: Source::absent(),
                     positionFromAnchor: Source::absent(),
                     // Placed nowhere: at the origin, as unwritten.
@@ -2614,7 +2615,30 @@ impl<'a> Planning<'a> {
                 // 0130): the when is its source's, planned there.
                 if form.copied_when() {
                     let nodes = self.rd.value_content_nodes(t, w_el);
-                    self.plan_condition_content(t, form.e, &nodes, compare, &mut wiring)?
+                    // A `<math simplify>` read as its content (ADR 0130)
+                    // changes nothing an equality by value compares, but
+                    // what a symbolic one does: refused there.
+                    let d = self.rd.dast;
+                    let mut stack = vec![w_el];
+                    let mut simplified = false;
+                    while let Some(n) = stack.pop() {
+                        for &k in d.children(n) {
+                            if self.rd.transparent_in_copied_when(k) {
+                                simplified |= d.attr(k, "simplify").is_some();
+                                stack.push(k);
+                            }
+                        }
+                    }
+                    if compare.syntactic && simplified {
+                        return Err(Error::Unsupported(
+                            "a copy of an award whose <when> holds a <math simplify>, compared symbolically"
+                                .into(),
+                        ));
+                    }
+                    let was = std::mem::replace(&mut self.ar.copied_when, true);
+                    let port = self.plan_condition_content(t, form.e, &nodes, compare, &mut wiring);
+                    self.ar.copied_when = was;
+                    port?
                 } else {
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
@@ -2829,6 +2853,9 @@ impl<'a> Planning<'a> {
             .collect();
         for &n in d.attr_children(a) {
             match d.kind(n) {
+                // One a `<list>` in the when holds alone: the list is its
+                // response (#3668).
+                NodeKind::Macro if self.rd.response_as_list(n) => {}
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, form.e, n)?;
                     let named = self.rd.input_named(&self.ar, t, p);
@@ -3054,6 +3081,10 @@ impl<'a> Planning<'a> {
     /// point's the tuple of its coordinates), the submitted copy one of
     /// the same, and the copy's value.
     fn plan_value_response(&mut self, t: TemplateId, r: ElemId, p: RefId) -> Result<()> {
+        if let Some(items) = self.rd.entry_response(t, r) {
+            self.plan_entry_response(t, r, items);
+            return Ok(());
+        }
         let at = response::Props::PORTS;
         let props = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
@@ -3090,6 +3121,44 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[r.index()].props = props.into_vec();
         Ok(())
+    }
+
+    /// Response `r` for a list of texts marked isResponse, written as the
+    /// references `items` (#3668): its entries, live and as submitted (the
+    /// missing text until a submit), one cell each, and its `response` and
+    /// `submitted` the entries joined by commas, as the texts of several
+    /// choices are.
+    fn plan_entry_response(&mut self, t: TemplateId, r: ElemId, items: &[RefId]) {
+        let n = items.len();
+        let mut w = ElemWiring::with_list(Role::Response.ty(), n);
+        w.set_sequence(
+            "responseEntries",
+            items.iter().map(|&q| Source::reference(q).into()).collect(),
+        );
+        w.set_sequence(
+            "submittedEntries",
+            (0..n)
+                .map(|_| Source::Leaf(Leaf::missing_text()).into())
+                .collect(),
+        );
+        let join = OpSpec::Sym(SymKind::JoinWith {
+            n: n as u8,
+            kinds: 0,
+            sep: crate::program::texts::Sep::Commas,
+        });
+        let live = w.sequence_ports("responseEntries");
+        let submitted = w.sequence_ports("submittedEntries");
+        let at = response::Props::PORTS;
+        w.set_public_sources(response::Props {
+            response: Source::computed(join, live),
+            submitted: Source::computed(join, submitted),
+            value: Source::own(at.submitted),
+            creditAchieved: Source::absent(),
+        });
+        let (props, list) = w.finish();
+        let plan = &mut self.tables[t.index()].plans[r.index()];
+        plan.props = props;
+        plan.list = list;
     }
 
     /// Response `r` for the input plan `p` names: its live expression (or

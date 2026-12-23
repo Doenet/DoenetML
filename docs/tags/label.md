@@ -49,8 +49,8 @@ expect:
         - { level: warning, marks: "<label for=\"$a\">Speed <m>v</m></label>", code: doenet-w0024 }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused: an error in the label's place, and the label isn't drawn"
+        ref: "#4128"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
@@ -65,8 +65,8 @@ expect:
         - { level: warning, marks: <label for="$i $j">B</label> }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused, and the label isn't drawn"
+        ref: "#4128"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label for=\"$t\">A</label>"'
             - 'after the load: no warning at "<label for=\"$i $j\">B</label>"'
@@ -86,8 +86,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<label for=\"$i\">D</label>"'
     cells:
-        ref: "#3982"
-        reason: "for is refused"
+        ref: "#4128"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label for=\"$i\">C</label>"'
             - 'after the load: no warning at "<label for=\"$i\">D</label>"'
@@ -117,7 +117,7 @@ expectedFailures:
             - 'after the load: no warning at "<label>A label</label>"'
     cells:
         ref: "#4128"
-        reason: "the label isn't drawn (#3982), and no warning (#4128)"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label>A label</label>"'
 ```
@@ -137,7 +137,7 @@ expectedFailures:
             - 'after the load: no warning at "<label>In a div</label>"'
     cells:
         ref: "#4128"
-        reason: "the label isn't drawn (#3982), and no warning (#4128)"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label>In a div</label>"'
 ```

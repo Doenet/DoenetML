@@ -874,7 +874,12 @@ impl<'a> Planning<'a> {
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
             // anything plans it (ADR 0034).
-            ElemShape::ByType(Some(_)) if component_type.def().flags.not_extendable => {
+            // A select outlined again from its referent's DoenetML, with
+            // its picks (ADR 0140), is planned as written.
+            ElemShape::ByType(Some(_))
+                if component_type.def().flags.not_extendable
+                    && !matches!(self.rd.own_row(t, e).body, Body::Choice(_)) =>
+            {
                 Err(Error::Banned(format!(
                     "extend on a <{}>: reference its interface names instead",
                     component_type.tag()
@@ -1207,6 +1212,14 @@ impl<'a> Planning<'a> {
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.
             let row = self.rd.own_row(t, e);
+            // A conditional following another, made for a copy of an
+            // interface name (#3840): planned by type, its case that one's.
+            if let Body::Choice(c) = row.body
+                && self.rd.choice(c).follows.is_some()
+                && self.rd.choice(c).reactive
+            {
+                return Ok(ElemShape::ByType(None));
+            }
             // A conditional rebuilt in a copied container (#3839) is its
             // own, planned from its DoenetML where it stands.
             if row.source != NodeId::NONE
@@ -1400,9 +1413,10 @@ mod tests {
     }
 
     /// A type that cannot be extended (`flags: [not_extendable]`) is
-    /// refused before anything plans it.
+    /// refused before anything plans it, but a select is made again from
+    /// its referent's DoenetML, with its picks (ADR 0140).
     #[test]
-    fn an_extend_of_a_choice_is_refused() {
+    fn an_extend_of_a_select_is_made_again_with_its_picks() {
         let doc = load(document([
             el("select")
                 .name("s")
@@ -1411,7 +1425,7 @@ mod tests {
         ]))
         .unwrap();
         assert!(
-            doc.diagnostics()
+            !doc.diagnostics()
                 .iter()
                 .any(|d| d.message.contains("extend on a <select>")),
             "{:?}",

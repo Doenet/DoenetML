@@ -2075,6 +2075,45 @@ impl ComponentType {
     }
 }
 
+/// Whether attribute `attr` of a `<tag>` takes one number, math or point:
+/// written empty, it is read as not written, with a warning at it
+/// (DIAGNOSTICS-2.8, #3250). A boolean written empty is true, and a text,
+/// a list or a keyword written empty is a value of its own.
+pub(crate) fn attr_takes_one_value(tag: &str, attr: &str) -> bool {
+    use crate::compile::api::ValueKind as K;
+    let Some(ty) = ComponentType::from_tag(tag) else {
+        return false;
+    };
+    // The prop the attribute gives, or the props it combines (a circle's
+    // `center`): one a display setting reads, or a style, has its own
+    // reading of a bare attribute (a flag's on).
+    let name = match ty
+        .prop_defs()
+        .iter()
+        .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
+    {
+        Some(def)
+            if matches!(
+                def.from,
+                PropFrom::Attribute | PropFrom::AttributeOr { .. } | PropFrom::ByPlanner
+            ) =>
+        {
+            def.name
+        }
+        Some(_) => return false,
+        None => match ty.combined_names().find(|n| n.eq_ignore_ascii_case(attr)) {
+            Some(n) => n,
+            None => return false,
+        },
+    };
+    match ty.prop_type(name) {
+        Some(t @ PropType::Is(_)) => {
+            matches!(t.value_kind(), Some(K::Number | K::Math | K::Point))
+        }
+        _ => false,
+    }
+}
+
 /// Of a copy of a choice input that aliases its referent's ports (a bare
 /// extend, `ListLen::AsReferent`), the `inline` it writes itself, which
 /// is its own and not its referent's (#3692): its position and value, when
@@ -2543,7 +2582,18 @@ mod tests {
         // cell, an entry of a capped list over it (ADR 0129, amended).
         // `children_as_text`: a label's `text` and `latex`, its children
         // with each math's own text or LaTeX (#4614).
-        const PLAN_CTX_METHODS: usize = 154;
+        // `written_text`: content or an attribute written as an array, a
+        // set or an interval isn't a point's coordinates (#3327).
+        // `warn_decided`: such content written literally is a warning,
+        // though its code is the current core's info (#3327).
+        // `ref_function_symbols`: the references a one-input operator
+        // over math reads as function symbols in its text, as a
+        // `<math>`'s `referencesAreFunctionSymbols` (#2986).
+        // `read_as`: an operator's expression read as its text operands
+        // are, a `<sum splitSymbols="false">`'s.
+        // `operator_attr_text`: how an operator over math reads its text,
+        // as written or as an operator it is written in says.
+        const PLAN_CTX_METHODS: usize = 159;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

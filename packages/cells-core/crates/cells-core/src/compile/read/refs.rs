@@ -8,6 +8,11 @@ use crate::compile::*;
 /// them, when the parent's type has no prop of the name (ADR 0075).
 const CHILD_PROPS: &[&str] = &["label", "title", "caption", "shortDescription"];
 
+/// The inputs an `<m>` draws in its expression (`view::values::embedded_input`).
+const EMBEDDED: &[&str] = &["mathInput", "textInput", "choiceInput"];
+/// What draws an input written in it as a gap in its expression.
+const MATH_DISPLAYS: &[&str] = &["m", "me", "md", "men", "mdn", "mrow"];
+
 /// What a reference names, as far as the templates tell: its type, and
 /// the last element its path named.
 pub(in crate::compile) type RefTarget = (Option<ComponentType>, Option<(TemplateId, ElemId)>);
@@ -194,6 +199,48 @@ impl<'a> SourceReader<'a> {
             }
         }
         last.map(|e| (self.template_up(t, plan.hops), e))
+    }
+
+    /// Refuses `$i.shortDescription` of an input that writes no
+    /// `<shortDescription>` when the current core gives it one that is not
+    /// the empty text its derived prop holds (ADR 0075): an extend's or a
+    /// copy's, which is its referent's, and an input written in an `<m>`,
+    /// `<me>` or `<md>` with no label, which the current core describes by
+    /// the expression it is a gap in.
+    fn short_description_is_empty(&self, t: TemplateId, e: ElemId, display: &str) -> Result<()> {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        let refuse = |why: &str| {
+            Err(Error::Unsupported(format!(
+                "{display}: the short description of {why}"
+            )))
+        };
+        if el.node == NodeId::NONE || el.cloned || el.extend.is_some() {
+            return refuse("an extend or a copy that writes none of its own");
+        }
+        let node = el.node;
+        let labeled = d.attr(node, "label").is_some()
+            || d.attr(node, "labelIsName").is_some_and(|a| {
+                self.attr_text(a)
+                    .is_none_or(|v| !v.trim().eq_ignore_ascii_case("false"))
+            })
+            || d.children(node)
+                .iter()
+                .any(|&k| d.kind(k) == NodeKind::Element && d.str(k) == "label");
+        if labeled || !EMBEDDED.contains(&el.component_type.tag()) {
+            return Ok(());
+        }
+        let in_math = (0..d.len()).map(NodeId::from_index).any(|p| {
+            d.kind(p) == NodeKind::Element
+                && MATH_DISPLAYS.contains(&d.str(p))
+                && d.children(p).contains(&node)
+        });
+        if in_math {
+            return refuse(
+                "an input written in math with no label, which reads the expression it is a gap in",
+            );
+        }
+        Ok(())
     }
 
     /// The last `<name>` child of element `e` of template `t`, as written,
@@ -727,10 +774,134 @@ impl<'a> SourceReader<'a> {
                 }
                 self.check_grid_address(ar, t, r, m);
                 self.check_coord_index(ar, t, r, m);
+                self.spatial_coord(ar, t, r, m);
                 Ok(r)
             }
             other => other,
         }
+    }
+
+    /// A point's third coordinate in a shape in space (`$pg.vertices[2][3]`,
+    /// `$l.points[$k].z`, ADR 0137): entry `k` of the shape's `zs`, the
+    /// tuple of its points' third coordinates, where the DoenetML writes
+    /// the shape with a point of three.
+    /// A point of such a shape read whole is refused, an error at the
+    /// reference: its points are two cells (ADR 0137).
+    fn spatial_coord(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) {
+        let plan = &ar.refs[r.index()];
+        let Some(rp) = plan.prop else {
+            return;
+        };
+        let Some(zs) = rp.of.prop_index("zs") else {
+            return;
+        };
+        let pair = |sel: PropSel| {
+            let parts = sel.parts();
+            rp.of
+                .table_point_positions()
+                .iter()
+                .position(|pair| parts.len() == 2 && pair[..] == parts[..])
+        };
+        // A point, or the points, read whole.
+        let whole = match (rp.sel, &plan.entries[..]) {
+            (PropSel::At(PropAt::Item(_) | PropAt::List) | PropSel::TableList, []) => true,
+            (PropSel::At(PropAt::List), [e]) => e.width == 2,
+            (sel @ PropSel::Parts { list: false, .. }, []) => pair(sel).is_some(),
+            _ => false,
+        };
+        let third = match plan.entries.split_last() {
+            Some((last, _)) => last.width == 1 && last.index.constant_value() == Some(3),
+            None => false,
+        };
+        if !whole && !third {
+            return;
+        }
+        // The shape, through elements alone.
+        let mut target = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => target = Some(*e),
+                _ => return,
+            }
+        }
+        let Some(e) = target else {
+            return;
+        };
+        if !self.written_spatial(self.template_up(t, plan.hops), e) {
+            return;
+        }
+        if whole {
+            ar.error_at(
+                m,
+                &Error::Unsupported(format!(
+                    "'${}' reads a point of a shape in three dimensions whole: read its coordinates by index",
+                    self.dast.macro_written(m)
+                )),
+            );
+            return;
+        }
+        let plan = &ar.refs[r.index()];
+        let rest = &plan.entries[..plan.entries.len() - 1];
+        let k = match (rp.sel, rest) {
+            (PropSel::At(PropAt::Item(k)), []) => IndexPlan::constant(k as i64),
+            (PropSel::At(PropAt::List), [e]) if e.width == 2 => e.index.clone(),
+            (sel @ PropSel::Parts { list: false, .. }, []) => match pair(sel) {
+                Some(k) => IndexPlan::constant(k as i64 + 1),
+                None => return,
+            },
+            _ => return,
+        };
+        let plan = &mut ar.refs[r.index()];
+        plan.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(zs))));
+        plan.entries = vec![EntryIndex {
+            index: k,
+            width: EntryIndex::IN_HANDLE,
+        }];
+    }
+
+    /// Whether element `e` of template `t` writes a point of three
+    /// coordinates in an attribute that keeps them (ADR 0137).
+    fn written_spatial(&self, t: TemplateId, e: ElemId) -> bool {
+        let d = self.dast;
+        let el = self.elem(t, e);
+        // An element no source writes (a copy's clone) writes no point.
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        el.component_type.def().attributes.iter().any(|decl| {
+            matches!(
+                decl.kind,
+                crate::components::AttrKind::Points { spatial: true, .. }
+            ) && d.attr_peek(el.node, decl.name).is_some_and(|a| {
+                let Ok(mt) = self.math_text(d.attr_children(a)) else {
+                    return false;
+                };
+                let toks = &mt.toks;
+                let (mut i, mut depth, mut start) = (0, 0i32, 0);
+                while i < toks.len() {
+                    match toks[i] {
+                        Token::LParen => {
+                            if depth == 0 {
+                                start = i;
+                            }
+                            depth += 1;
+                        }
+                        Token::RParen => {
+                            depth -= 1;
+                            if depth == 0
+                                && expr::tuple_entries(&toks[start..=i])
+                                    .is_some_and(|entries| entries.len() == 3)
+                            {
+                                return true;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                false
+            })
+        })
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
@@ -962,7 +1133,9 @@ impl<'a> SourceReader<'a> {
 
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         match self.walk_ref_upto(ar, t, scope, m, None) {
-            Err(e @ Error::PathTooDeep(_)) => self.walk_value_text(ar, t, scope, m).ok_or(e),
+            Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => {
+                self.walk_value_text(ar, t, scope, m).ok_or(e)
+            }
             other => other,
         }
     }
@@ -970,8 +1143,9 @@ impl<'a> SourceReader<'a> {
     /// A path too deep that ends on names of a math's or a number's
     /// own (`$Q.x.latex`, `$Q.x.latex.text`, `$Q.x.value`): the path
     /// before them, then its value's text or LaTeX (PROPERTIES-1.3,
-    /// #4417). None where the path before them is no math, number or
-    /// text, or a name after a text is no text's.
+    /// #4417). A point has no `latex` or `text` prop of its own: `$Q.latex`
+    /// is its coordinates' (#2987). None where the path before them is no
+    /// math, number or text, or a name after a text is no text's.
     fn walk_value_text(
         &self,
         ar: &mut Arenas,
@@ -991,13 +1165,33 @@ impl<'a> SourceReader<'a> {
                     && matches!(d.strings.get(n).trim(), "latex" | "text" | "value")
             })
             .count();
-        // The path before them names a prop.
-        for k in 1..=trailing.min(names.len().saturating_sub(2)) {
+        for k in 1..=trailing.min(names.len().saturating_sub(1)) {
             let Ok(r) = self.walk_ref_upto(ar, t, scope, m, Some(names.len() - k)) else {
                 continue;
             };
-            ar.refs[r.index()].prop?;
-            let of_text = match self.ref_value_kind(ar, t, r)? {
+            // The path before them names a prop, or is a point.
+            let bare = ar.refs[r.index()].prop.is_none();
+            if bare && k != names.len() - 1 {
+                return None;
+            }
+            let kind = self.ref_value_kind(ar, t, r)?;
+            if bare {
+                // A point named directly: its default prop, its coordinates.
+                if kind != ValueKind::Point {
+                    return None;
+                }
+                let plan = &ar.refs[r.index()];
+                let Some(Step::Elem(e)) = plan.steps.last() else {
+                    return None;
+                };
+                if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                    return None;
+                }
+                let ty = self.elem(self.template_up(t, plan.hops), *e).component_type;
+                let prop = RefProp::named(ty, ty.def().default_prop?)?;
+                ar.refs[r.index()].prop = Some(prop);
+            }
+            let of_text = match kind {
                 // A point's coordinates are the tuple of them.
                 ValueKind::Math | ValueKind::Number | ValueKind::Point => false,
                 ValueKind::Text => true,
@@ -1295,16 +1489,36 @@ impl<'a> SourceReader<'a> {
                         if x != e {
                             steps.push(Step::Elem(x));
                         }
-                        prop = Some(RefProp::of(
-                            self.outlined(cur_t).elems[x.index()].component_type,
-                            sel,
-                        ));
+                        let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
+                        // A list of texts: its entries, one cell each, live
+                        // or as submitted (#3668).
+                        let entry_seq = self
+                            .settled
+                            .entry_responses
+                            .contains_key(&(cur_t, x))
+                            .then(|| {
+                                let name = if record.1 {
+                                    "submittedEntries"
+                                } else {
+                                    "responseEntries"
+                                };
+                                x_ty.shape().sequence_position(name)
+                            })
+                            .flatten();
+                        // A text has no entries, and an entry's entry is
+                        // none: an error at the reference (NAMES-1.3).
+                        let textual = entry_seq.is_none() && self.response_is_text(ar, cur_t, e, x);
+                        if textual || d.part_indices(part).count() > 1 {
+                            return Err(Error::NotIndexable(display.to_string()));
+                        }
+                        let (sel, width) = match entry_seq {
+                            Some(s) => (PropSel::At(PropAt::Sequence(s)), 1),
+                            None => (sel, EntryIndex::IN_HANDLE),
+                        };
+                        prop = Some(RefProp::of(x_ty, sel));
                         for expr in d.part_indices(part) {
                             let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                            entries.push(EntryIndex {
-                                index,
-                                width: EntryIndex::IN_HANDLE,
-                            });
+                            entries.push(EntryIndex { index, width });
                         }
                         at = At::Elem(x);
                         break;
@@ -1724,6 +1938,16 @@ impl<'a> SourceReader<'a> {
                             // `$l.points[1]`, `$l.points[$k][2]`, `$l.points[2].y`:
                             // points of a list, by any index (ADR 0041). The prop is
                             // found once per type and spelling (`prop_sel`).
+                            // An input's short description where it writes
+                            // none is the empty text, unless it is one the
+                            // cells core does not make.
+                            if name == "shortDescription"
+                                && crate::components::derived::input_short_description(
+                                    component_type,
+                                )
+                            {
+                                self.short_description_is_empty(cur_t, e, &display.to_string())?;
+                            }
                             let sel = ar.prop_sel(self.dast, component_type, names[i]);
                             let prop_of = |sel| RefProp::of(component_type, sel);
                             // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
@@ -2370,8 +2594,12 @@ impl<'a> SourceReader<'a> {
                         .plan_index(ar, t, scope, expr, display)?
                         .entry_in(kids.len())
                     && (i + 1 < parts.len() || {
+                        // Not a sort's or a shuffle's, whose entries are
+                        // its children in another order.
                         let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
-                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
+                        !ek.def().flags.takes_no_whole_write
+                            && node != NodeId::NONE
+                            && self.dast.attr_peek(node, "hide").is_some()
                     })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
@@ -2604,6 +2832,7 @@ impl<'a> SourceReader<'a> {
         if let (At::Elem(e), None, false) = (at, &prop, after_iface)
             && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
             && !self.choice(cid).reactive
+            && !ar.whole_select
         {
             self.picks_one(cid, &display.to_string())?;
             steps.push(Step::Item(
@@ -3529,6 +3758,9 @@ impl<'a> SourceReader<'a> {
             // copied, is sealing's to decide.
             && !ty.plays(crate::components::Role::Group)
             && !self.iface_is_choice(*cid, id)
+            // A container is copied case by case by outlining (#3840);
+            // read whole anywhere else, sealing refuses it.
+            && !ty.container()
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -3578,6 +3810,43 @@ impl<'a> SourceReader<'a> {
                 .through_unnamed_choice(b, path)
                 .map_or(other, NameHit::One),
         }
+    }
+
+    /// The conditional and the element each of its cases names, when
+    /// reference `p` reads interface name of a reactive choice whole, with
+    /// no prop or index, and every case names an element at its root
+    /// level (`$cc.p`, #3840): what a copy of it copies, case by case.
+    pub(in crate::compile) fn iface_cases(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if path.is_empty() || !self.choice(*cid).reactive {
+            return None;
+        }
+        // Every case's stands as one type that is no value (a paragraph,
+        // a group of two): one that is a value is read through the
+        // interface's stand-in, and cases that differ are refused there.
+        if self.iface_stand_type(*cid, path)?.copyable() {
+            return None;
+        }
+        let xs: Option<Vec<ElemId>> = self
+            .choice(*cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            })
+            .collect();
+        Some((*cid, xs?))
     }
 
     /// The unnamed choice branch `b` holds as its one element, when the one
@@ -3955,6 +4224,39 @@ impl SourceReader<'_> {
                 .map_or_else(|| prop_of(e), Ok);
         }
         by_path().map_or_else(|| Err(none()), prop_of)
+    }
+
+    /// Whether response `x` of answer `e` of template `t` (the answer
+    /// itself for its own response) records a text: a text answer's own,
+    /// a text input's, or a value that is a text.
+    fn response_is_text(&self, ar: &Arenas, t: TemplateId, e: ElemId, x: ElemId) -> bool {
+        if x == e {
+            let node = self.outlined(t).elems[e.index()].node;
+            return node != NodeId::NONE && matches!(self.answer_is_text(t, e, node), Ok(true));
+        }
+        if let Some(&((hops, input), _)) = self
+            .settled
+            .answer_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(_, r)| r == x)
+        {
+            let it = self.template_up(t, hops);
+            return matches!(
+                self.outlined(it).elems[input.index()]
+                    .component_type
+                    .response(),
+                Some(ResponseKind::Text(_))
+            );
+        }
+        self.settled
+            .value_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(_, r)| r == x)
+            .is_some_and(|&(p, _)| self.ref_value_kind(ar, t, p) == Some(ValueKind::Text))
     }
 
     /// The text answer `e` of template `t` records of a choice input of

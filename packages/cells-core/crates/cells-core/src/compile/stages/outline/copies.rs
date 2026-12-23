@@ -147,6 +147,22 @@ impl Outlining<'_> {
             None if let Some((st, x, k)) = self.several_options_pick(t, p) => {
                 return self.copy_pick_of_several(t, e, p, (st, x), k);
             }
+            // An interface name of a conditional read whole (`<p
+            // copy="$cc.p"/>`): the copy holds a conditional following
+            // that one, each case a copy of what that case names (#3840).
+            None if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) => {
+                // The reference reads the conditional now, as `follows`.
+                self.ar.ref_mut(p).steps.pop();
+                let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+                let ne = self.copy_cases(t, e, p, cid, &xs, unlinked)?;
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.children.insert(0, Child::Elem(ne));
+                el.extend = None;
+                // A `$cc.g` made a group: it holds the conditional, and
+                // copies nothing itself.
+                el.cloned = false;
+                return Ok(());
+            }
             None => {
                 let plan = &self.ar.refs[p.index()];
                 let ends_at_elem =
@@ -338,6 +354,7 @@ impl Outlining<'_> {
             used_at: HashMap::default(),
             follows: Some(follows),
             follow_pick: Some(k),
+            follow_held: false,
         });
         self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches);
@@ -346,6 +363,96 @@ impl Outlining<'_> {
         el.children.insert(0, Child::Elem(ne));
         el.extend = None;
         Ok(())
+    }
+
+    /// A conditional under element `e` of template `t` following
+    /// conditional `cid`, which reference `p` reads: case k a copy of
+    /// element `xs[k]` of that conditional's case k, read through it
+    /// (`Item(Picks, k)`, `InOption`). A case's element that is itself a
+    /// conditional is followed the same way, its cases each holding one
+    /// element (#3840). Its case is the followed one's, held at load when
+    /// `held` (a `copy`, COPIES-1.1).
+    fn copy_cases(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        cid: ChoiceId,
+        xs: &[ElemId],
+        held: bool,
+    ) -> Result<ElemId> {
+        let def = self.settled.choices[cid.index()].clone();
+        let cc_ty = self.outlined(def.at.0).elems[def.at.1.index()].component_type;
+        let scope = self.rd().child_scope(t, e);
+        let ne = self.push_elem_visible_to(t, NodeId::NONE, cc_ty, StrId::NONE, scope, e)?;
+        let plan = self.ar.refs[p.index()].clone();
+        let mut branches = Vec::with_capacity(def.branches.len());
+        for (k, (&b, &x)) in def.branches.iter().zip(xs).enumerate() {
+            let bt = self.push_template(Some((t, ne)));
+            // The path, from one level down: case k of the conditional,
+            // its element x.
+            let mut through = plan.clone();
+            through.hops += 1;
+            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            through.steps.push(Step::Item(
+                Collection::Picks,
+                IndexPlan::constant(k as i64 + 1),
+            ));
+            through.steps.push(Step::InOption(b));
+            through.steps.push(Step::Elem(x));
+            let rp = self.ar.push_ref(through);
+            let x_el = &self.outlined(b).elems[x.index()];
+            let r = match x_el.body {
+                Body::Choice(icid) if self.settled.choices[icid.index()].reactive => {
+                    let inner = self.settled.choices[icid.index()].branches.clone();
+                    let ixs: Option<Vec<ElemId>> =
+                        inner.iter().map(|&ib| self.rd().one_elem(ib)).collect();
+                    let Some(ixs) = ixs else {
+                        return Err(Error::Unsupported(
+                            "a copy of a conditional whose case holds more than one component"
+                                .into(),
+                        ));
+                    };
+                    let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
+                    let inner_ne = self.copy_cases(bt, r, rp, icid, &ixs, held)?;
+                    self.outlined_mut(bt).elems[r.index()].children = vec![Child::Elem(inner_ne)];
+                    self.work.to_plan.push((bt, r));
+                    r
+                }
+                _ => {
+                    let ty = x_el.component_type;
+                    let r = self.add_synthetic(bt, ty, StrId::NONE);
+                    self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
+                    self.expand_container_copy(bt, r)?;
+                    self.work.to_plan.push((bt, r));
+                    r
+                }
+            };
+            self.outlined_mut(bt).children = vec![Child::Elem(r)];
+            branches.push(bt);
+        }
+        let id = self.settled.choices.len();
+        self.settled.choices.push(ChoiceDef {
+            at: (t, ne),
+            reactive: true,
+            branches: branches.clone(),
+            branch_keys: def.branch_keys.clone(),
+            conditions: def.conditions.clone(),
+            num_to_select: def.num_to_select,
+            with_replacement: false,
+            weights: def.weights.clone(),
+            for_variants: Vec::new(),
+            iface: HashMap::default(),
+            used: Vec::new(),
+            used_at: HashMap::default(),
+            follows: Some(p),
+            follow_pick: None,
+            follow_held: held,
+        });
+        self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.register_branch_names(t, ne, &branches);
+        self.work.to_plan.push((t, ne));
+        Ok(ne)
     }
 
     /// The cycle copy `key` closes, reached again while it expands: marked
@@ -755,8 +862,11 @@ impl Outlining<'_> {
             let ty = self.outlined(t).elems[e.index()].component_type;
             self.ar.whole_grid = matches!(part_of(ty), Part::Block | Part::Row | Part::Column);
         }
+        // A select extended is shown again whole (ADR 0140).
+        self.ar.whole_select = self.dast.str(node) == "select";
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
         self.ar.whole_grid = false;
+        self.ar.whole_select = false;
         let p = p?;
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,
@@ -1118,6 +1228,30 @@ impl Outlining<'_> {
                     return None;
                 }
                 b = pt;
+            }
+            // An interface name of a conditional each case of which names
+            // a container, or a conditional (`$cc.g`, #3840): a group
+            // copying it case by case, where its owner shows its children.
+            if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) {
+                let shown = owner.is_none_or(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    ty.container() || ty.plays(Role::Root)
+                });
+                let def = &self.settled.choices[cid.index()];
+                let all = def.branches.iter().zip(&xs).all(|(&b, &x)| {
+                    let el = &self.outlined(b).elems[x.index()];
+                    let ty = el.component_type;
+                    match el.body {
+                        Body::Choice(c) => self.settled.choices[c.index()].reactive,
+                        _ => {
+                            ty.container()
+                                && !ty.copyable()
+                                && ty.def().machinery.is_none()
+                                && !self.tables[b.index()].is_box(x)
+                        }
+                    }
+                });
+                return (shown && all).then_some((p, Role::Group.ty()));
             }
             let (rt, r) = self.rd().static_target(&self.ar, t, p)?;
             let el = &self.outlined(rt).elems[r.index()];

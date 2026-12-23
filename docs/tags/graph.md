@@ -2776,10 +2776,10 @@ expectedFailures:
         ref: "#3579, #3488"
         reason: "a text's anchor and draggable have no value; a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - "after the load: renders t: positionFromAnchor is"
-            - "after step 5 (setBoolean): renders u: movable is"
-            - "after step 6 (setBoolean): renders t: movable is"
-            - "after step 11 (drag): renders t: anchor is"
+            - 'after the load: renders t: positionFromAnchor is'
+            - 'after step 5 (setBoolean): renders u: movable is'
+            - 'after step 6 (setBoolean): renders t: movable is'
+            - 'after step 11 (drag): renders t: anchor is'
 ```
 
 ```yaml case
@@ -3162,22 +3162,22 @@ expectedFailures:
         ref: "#4414, #4237"
         reason: "an m, an me and an md take no positionFromAnchor from an input and have no anchor or positionFromAnchor property (an error at each reference, and the bound inputs are empty); fixed and fixLocation don't hold them"
         fails:
-            - "after the load: renders m: positionFromAnchor"
-            - "after step 2 (typeText): renders m2: positionFromAnchor"
-            - "after step 4 (typeText): renders e: positionFromAnchor"
-            - "after step 6 (typeText): renders d: positionFromAnchor"
-            - "after step 8 (typeMath): renders m2: anchor"
-            - "after step 9 (typeText): renders m2: positionFromAnchor"
-            - "after step 10 (typeMath): renders e: anchor"
-            - "after step 11 (typeText): renders e: positionFromAnchor"
-            - "after step 12 (typeMath): renders d: anchor"
-            - "after step 13 (typeText): renders d: positionFromAnchor"
-            - "after step 15 (typeText): renders m: positionFromAnchor"
-            - "after step 18 (typeMath): renders m2: anchor"
-            - "after step 19 (typeText): renders m2: positionFromAnchor"
-            - "after step 20 (typeMath): renders e: anchor"
-            - "after step 21 (typeMath): renders d: anchor"
-            - "after step 23 (typeText): renders m: positionFromAnchor"
+            - 'after the load: renders m: positionFromAnchor'
+            - 'after step 2 (typeText): renders m2: positionFromAnchor'
+            - 'after step 4 (typeText): renders e: positionFromAnchor'
+            - 'after step 6 (typeText): renders d: positionFromAnchor'
+            - 'after step 8 (typeMath): renders m2: anchor'
+            - 'after step 9 (typeText): renders m2: positionFromAnchor'
+            - 'after step 10 (typeMath): renders e: anchor'
+            - 'after step 11 (typeText): renders e: positionFromAnchor'
+            - 'after step 12 (typeMath): renders d: anchor'
+            - 'after step 13 (typeText): renders d: positionFromAnchor'
+            - 'after step 15 (typeText): renders m: positionFromAnchor'
+            - 'after step 18 (typeMath): renders m2: anchor'
+            - 'after step 19 (typeText): renders m2: positionFromAnchor'
+            - 'after step 20 (typeMath): renders e: anchor'
+            - 'after step 21 (typeMath): renders d: anchor'
+            - 'after step 23 (typeText): renders m: positionFromAnchor'
 ```
 
 ```yaml case
@@ -3234,21 +3234,21 @@ expectedFailures:
         ref: "#4414, #4237"
         reason: "an m, an me and an md have no draggable property (an error at each reference), and a bound input's draggable, fixLocation or fixed doesn't stop a drag"
         fails:
-            - "after step 1 (setBoolean): p shows"
-            - "after step 1 (setBoolean): renders m: movable"
-            - "after step 2 (drag): renders m: anchor"
-            - "after step 6 (drag): renders m: anchor"
-            - "after step 9 (drag): renders m: anchor"
-            - "after step 11 (setBoolean): p shows"
-            - "after step 11 (setBoolean): renders e: movable"
-            - "after step 12 (drag): renders e: anchor"
-            - "after step 16 (drag): renders e: anchor"
-            - "after step 19 (drag): renders e: anchor"
-            - "after step 21 (setBoolean): p shows"
-            - "after step 21 (setBoolean): renders d: movable"
-            - "after step 22 (drag): renders d: anchor"
-            - "after step 26 (drag): renders d: anchor"
-            - "after step 29 (drag): renders d: anchor"
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): renders m: movable'
+            - 'after step 2 (drag): renders m: anchor'
+            - 'after step 6 (drag): renders m: anchor'
+            - 'after step 9 (drag): renders m: anchor'
+            - 'after step 11 (setBoolean): p shows'
+            - 'after step 11 (setBoolean): renders e: movable'
+            - 'after step 12 (drag): renders e: anchor'
+            - 'after step 16 (drag): renders e: anchor'
+            - 'after step 19 (drag): renders e: anchor'
+            - 'after step 21 (setBoolean): p shows'
+            - 'after step 21 (setBoolean): renders d: movable'
+            - 'after step 22 (drag): renders d: anchor'
+            - 'after step 26 (drag): renders d: anchor'
+            - 'after step 29 (drag): renders d: anchor'
 ```
 
 ```yaml case
@@ -3918,9 +3918,9 @@ expectedFailures:
         ref: "#2985, #4153"
         reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
-            - "renders ti"
-            - "renders u"
-            - "after step 1 (drag): a shows"
+            - 'renders ti'
+            - 'renders u'
+            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case
@@ -4138,9 +4138,9 @@ expectedFailures:
         ref: "#2985, #4153"
         reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
-            - "renders ti"
-            - "renders u"
-            - "after step 1 (drag): a shows"
+            - 'renders ti'
+            - 'renders u'
+            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case

@@ -44,7 +44,12 @@ component! {
         valueChanged: by_planner { interactive, boolean },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Its label as text (INHERITANCE-1.9; `plan_label`).
+        label: display { text },
         labelIsName: echo("false"),
+        // Whether it has focus: the core follows no focus, as an answer's
+        // `focused` says, so never; no attribute gives it.
+        focused: echo("false"),
         showSizeControls: echo("true"),
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
@@ -113,7 +118,12 @@ pub(crate) mod bound {
             valueChanged: by_planner { interactive, boolean },
             // Attributes read back as the current core shows them (ADR 0124).
             labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+            // Its label as text (INHERITANCE-1.9; `plan_label`).
+            label: display { text },
             labelIsName: echo("false"),
+            // Whether it has focus: the core follows no focus, as an answer's
+            // `focused` says, so never; no attribute gives it.
+            focused: echo("false"),
             showSizeControls: echo("true"),
             format: echo_choice(&["text", "latex"]),
             splitSymbols: echo("true"),

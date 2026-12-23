@@ -51,7 +51,14 @@ impl Document {
             }
             for &(cell, source) in &copy.seeds {
                 let (a, b) = (self.cells[cell.index()], self.cells[source.index()]);
-                if a != b && !(a.is_nan() && b.is_nan()) {
+                // Two NaNs differ only as the maths two symbolic numbers
+                // stand for (ADR 0139).
+                let differ = if a.is_nan() && b.is_nan() {
+                    crate::program::symbolic_handle(a) != crate::program::symbolic_handle(b)
+                } else {
+                    a != b
+                };
+                if differ {
                     snapshots.insert(cell.index() - self.n_const);
                 }
             }
@@ -102,6 +109,14 @@ impl Document {
             let as_text = self.loaded.keys.key_type(key).saved_as_text(&prop);
             let (kind, value) = match self.value_types[c] {
                 _ if let Some(name) = entered => ("e", json!(name)),
+                // A coordinate that is no number, as the math it stands
+                // for (ADR 0139).
+                _ if let Some(h) = crate::program::symbolic_handle(v) => (
+                    "s",
+                    self.math
+                        .engine
+                        .saved_form(crate::sym::Handle::new(h), &mut scratch),
+                ),
                 _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
                 // A string id in a number cell, as its text.
                 _ if as_text => ("t", json!(self.text_value(cell))),
@@ -195,7 +210,7 @@ impl Document {
             let kind = e.get(3).and_then(Value::as_str).ok_or_else(bad)?;
             let raw = e.get(4).ok_or_else(bad)?;
             let ty = match kind {
-                "n" | "e" => ValueType::Number,
+                "n" | "e" | "s" => ValueType::Number,
                 "t" => ValueType::Text,
                 "m" => ValueType::Math,
                 _ => return Err(bad()),
@@ -260,6 +275,21 @@ impl Document {
                     crate::program::MISSING
                 }
                 _ if raw.is_null() => f64::NAN,
+                // A symbolic number, from the math it stands for.
+                _ if kind == "s" => {
+                    let h = match raw.get("tree") {
+                        Some(tree) => self
+                            .math
+                            .engine
+                            .from_saved_tree(tree)
+                            .map_err(Error::Unsupported)?
+                            .to_value(),
+                        None => self
+                            .parse_saved_math(raw.as_str().ok_or_else(bad)?)
+                            .map_err(Error::Unsupported)?,
+                    };
+                    crate::program::symbolic(h as u32)
+                }
                 _ if as_text => self.intern(raw.as_str().ok_or_else(bad)?),
                 ValueType::Number => raw.as_f64().unwrap_or(f64::NAN),
                 ValueType::Text => self.intern(raw.as_str().ok_or_else(bad)?),

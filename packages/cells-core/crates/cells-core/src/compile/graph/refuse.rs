@@ -419,6 +419,12 @@ pub(crate) fn refuse_warnings(
                         owner[at].0
                     },
                 )
+                // A reader in an iteration. One outside, bound through an
+                // entry, may name past the repeat's end (`$r[3].x` of a
+                // repeat of two, values.md), which the analysis can't tell
+                // from an iteration there (`$r[2]`).
+                && (at >= n_reader_asked
+                    || g.comps[owner[at].0].elem.is_some_and(|(t, _)| t.index() != 0))
             {
                 *finding = Finding::Nowhere;
             }
@@ -582,13 +588,13 @@ pub(crate) fn refuse_warnings(
                         let def = &g.defs[p.index()];
                         // The number of a math made of several: a list
                         // input's value over a `<collect>`'s list (#3178).
-                        from_several(def)
+                        from_several(&cells, def)
                             || matches!(def, Def::Op(op) if matches!(**op,
                                 GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Evaluate)))
                                 && op.inputs().len() == 1
                                 && cells
                                     .producer(d.cell_of(op.inputs()[0]))
-                                    .is_some_and(|q| from_several(&g.defs[q.index()])))
+                                    .is_some_and(|q| from_several(&cells, &g.defs[q.index()])))
                     }) =>
             {
                 Finding::Unwritable { drops: true }
@@ -720,8 +726,9 @@ fn binds(ty: crate::components::ComponentType, pi: usize) -> bool {
 
 /// Whether `def` computes one value from several with no way back to any:
 /// the max or min of several values, a text joined from several pieces, or
-/// the value a repeat's iteration takes from a generated sequence (#3178).
-fn from_several(def: &Def) -> bool {
+/// the value a repeat's iteration takes from a generated sequence, whose
+/// entries are all constants (#3178).
+fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
     use crate::program::{Reduction, SymKind, VecOp};
     let Def::Op(op) = def else {
         return false;
@@ -732,7 +739,14 @@ fn from_several(def: &Def) -> bool {
             n,
         })) => n >= 2,
         GraphOp::Spec(OpSpec::Sym(SymKind::JoinWith { n, .. })) => n >= 2,
-        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => true,
+        // A value an iteration takes from a generated sequence: every
+        // entry the choose picks among a constant. One from literal text
+        // (`for="1 2"`) or a selection takes a change through its entry.
+        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => op
+            .inputs()
+            .iter()
+            .skip(1)
+            .all(|&s| cells.constant(cells.d.cell_of(s)).is_some()),
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
         GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,

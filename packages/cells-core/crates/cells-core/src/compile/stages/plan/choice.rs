@@ -30,6 +30,42 @@ impl<'a> Planning<'a> {
             component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
+        // A conditional following another (a copy of an interface name,
+        // #3840): its case is that one's, held at load for a copy.
+        if let Some(f) = self.rd.choice(cid).follows
+            && self.rd.choice(cid).reactive
+        {
+            let held = self.rd.choice(cid).follow_held;
+            let prop = self
+                .rd
+                .prop_named(&self.ar, t, f, "choice")?
+                .expect("a conditional has its choice");
+            let mut plan = self.ar.refs[f.index()].clone();
+            plan.prop = Some(prop);
+            let q = self.ar.push_ref(plan);
+            let choice = if held {
+                Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))))
+            } else {
+                Source::reference(q)
+            };
+            let mut wiring = ElemWiring::of(own_type);
+            let hide = Source::constant(0.0);
+            let at = conditional_content::Props::PORTS;
+            let zero = wiring.hidden(Source::constant(0.0));
+            wiring.set_public_sources(conditional_content::Props {
+                choice,
+                // A follower is never pressed: what holds now is no matter.
+                liveChoice: Source::constant(0.0),
+                updatesWith: Source::constant(0.0),
+                triggerWhen: Source::constant(0.0),
+                hide,
+                notChosen: Source::computed(OpSpec::Not, vec![at.choice]),
+                hideWritten: Source::computed(OpSpec::NanTo, vec![at.hide, zero]),
+                hidden: Source::computed(OpSpec::Max, vec![at.notChosen, at.hideWritten]),
+            });
+            self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+            return Ok(());
+        }
         // One rebuilt in a copied container reads its source's (#3839).
         let node = match node {
             NodeId::NONE => self.rd.own_row(t, e).source,
@@ -129,8 +165,20 @@ impl<'a> Planning<'a> {
         ));
         let at = conditional_content::Props::PORTS;
         let zero = wiring.hidden(Source::constant(0.0));
+        // With `updateWith`, the case shown is state, which
+        // its press sets from the case that holds then: hidden until the
+        // first, and kept through a reload.
+        let updates_with = d.attr(node, "updateWith").is_some();
+        let choice = if updates_with {
+            Source::Leaf(Leaf::Given(0.0))
+        } else {
+            Source::own(first)
+        };
         wiring.set_public_sources(conditional_content::Props {
-            choice: Source::own(first),
+            choice,
+            liveChoice: Source::own(first),
+            updatesWith: Source::constant(f64::from(u8::from(updates_with))),
+            triggerWhen: Source::constant(0.0),
             hide,
             // Whether it shows nothing (#2982).
             notChosen: Source::computed(OpSpec::Not, vec![at.choice]),

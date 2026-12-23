@@ -292,7 +292,7 @@ steps:
       value: x
       expect:
           renders: { s: { value: 2 } }
-          showsOf: [{ name: mi, shows: "[x]" }]
+          showsOf: [{ name: mi, shows: "[x]" }, { name: p, shows: "2" }]
     - do: slide
       name: s
       to: 6
@@ -360,6 +360,14 @@ steps:
       name: s
       to: 6
       expect: { shows: "[6] [6]", renders: { s: { value: 6 } } }
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect: { shows: "[6] [6]", renders: { s: { value: 6 } } }
+    - do: typeMath
+      name: mi0
+      value: "x"
+      expect: { shows: "[x] [0]", renders: { s: { value: 0 } } }
 ```
 
 ```yaml case
@@ -407,6 +415,18 @@ steps:
       expect:
           renders: { s: { value: 4 } }
           showsOf: [{ name: mi, shows: "[4]" }]
+    - do: typeMath
+      name: mi
+      value: "2.5"
+      expect:
+          renders: { s: { value: 3 } }
+          showsOf: [{ name: mi, shows: "[3]" }]
+    - do: typeMath
+      name: mi
+      value: "-103.9"
+      expect:
+          renders: { s: { value: 0 } }
+          showsOf: [{ name: mi, shows: "[0]" }]
     - do: click
       name: u
       expect: { renders: { s: { value: 10 } } }
@@ -857,11 +877,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3636"
-        reason: "the name is shown in lowercase"
-        fails:
-            - "after the load: renders mySlider: label"
-    cells:
-        ref: "#4350"
         reason: "the name is shown in lowercase"
         fails:
             - "after the load: renders mySlider: label"

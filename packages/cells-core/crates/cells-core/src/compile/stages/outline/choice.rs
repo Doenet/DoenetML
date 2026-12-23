@@ -48,6 +48,34 @@ impl Outlining<'_> {
         })
     }
 
+    /// Whether select `el`, every option of it text alone, is named whole
+    /// by a bare `$name` somewhere: each option is then a `<text>` of its
+    /// own, so the pick is one component, shown where it is named
+    /// (CHOICES-1.8).
+    fn text_options_named_whole(
+        &self,
+        el: NodeId,
+        branches: &[(Option<AttrId>, Vec<NodeId>, f64)],
+    ) -> bool {
+        let d = self.dast;
+        if d.str(el) != "select" || branches.is_empty() {
+            return false;
+        }
+        let text_alone = branches.iter().all(|(_, nodes, _)| {
+            nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+                && nodes.iter().any(|&n| !d.str(n).trim().is_empty())
+        });
+        let Some(name) = self.rd().attr_name_str(el, "name").filter(|_| text_alone) else {
+            return false;
+        };
+        let name = d.strings.get(name).trim();
+        NodeId::below(d.len()).any(|m| {
+            d.kind(m) == NodeKind::Macro
+                && !d.macro_has_index(m)
+                && matches!(d.macro_path(m), [part] if d.strings.get(*part) == name)
+        })
+    }
+
     pub(super) fn add_choice(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
         let d = self.dast;
         // A choice a prop picks among is reactive; one with none is made at
@@ -58,13 +86,15 @@ impl Outlining<'_> {
             .is_some();
         let tag = d.str(el).to_string();
         let extends = d.extend_attr_count(el) > 0 && self.choice_own.is_none();
-        if d.attr(el, "copySource").is_some() || (!reactive && extends) {
+        if d.attr(el, "copySource").is_some() {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its interface names instead"
             )));
         }
         // An extend or a copy of a reactive choice is its referent's
-        // DoenetML outlined again, once names resolve (#3767).
+        // DoenetML outlined again, once names resolve (#3767); so is one
+        // of a select, which an extend shows with its referent's picks
+        // (ADR 0140).
         if extends {
             self.choice_extends.push((t, e));
             return Ok(());
@@ -116,6 +146,12 @@ impl Outlining<'_> {
             branch_keys.push("body".into());
             keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
         } else {
+            // A `condition` written beside cases is read, so that it is
+            // ignored with the warning planning gives at it, not refused
+            // as unread (conditionalContent.md).
+            if reactive {
+                d.attr(el, "condition");
+            }
             let want = if reactive {
                 "<case> or <else>"
             } else {
@@ -135,8 +171,15 @@ impl Outlining<'_> {
                             .filter(|_| {
                                 d.children(el).iter().filter(|&&k| is_branch(k)).count() == 1
                             });
-                        let condition = own_condition.or_else(|| d.attr(n, "condition"));
-                        branches.push((condition, self.branch_body(n), 1.0));
+                        // A case or an else written with `copy` is the one it
+                        // names, less what it writes itself (#3836).
+                        let source = self.copied_branch(n, d.str(n))?;
+                        let condition = own_condition
+                            .or_else(|| d.attr(n, "condition"))
+                            .or_else(|| source.and_then(|s| d.attr(s, "condition")));
+                        let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
+                        body.extend(self.branch_body(n));
+                        branches.push((condition, body, 1.0));
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
                         written_in.push(Some(n));
@@ -228,7 +271,22 @@ impl Outlining<'_> {
             .get(&el)
             .copied()
             .or_else(|| self.math_reader_of(el, &branches));
-        for (((_, nodes, _), &keep), &case) in branches.iter().zip(&keeps_blank).zip(&written_in) {
+        // The options, in order, where each branch is one.
+        let options: Vec<NodeId> = d
+            .children(el)
+            .iter()
+            .copied()
+            .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "option")
+            .collect();
+        let text_whole = math_owner.is_none()
+            && options.len() == branches.len()
+            && self.text_options_named_whole(el, &branches);
+        for (k, (((_, nodes, _), &keep), &case)) in branches
+            .iter()
+            .zip(&keeps_blank)
+            .zip(&written_in)
+            .enumerate()
+        {
             let sub = self.push_template(Some((t, e)));
             // A case's `fixed` and `fixLocation` hold what it holds, as
             // any container's do (INHERITANCE-1.1): read, even where its
@@ -272,6 +330,20 @@ impl Outlining<'_> {
                 templates.push(sub);
                 continue;
             }
+            if text_whole {
+                let ty = ComponentType::from_tag("text").expect("a tag");
+                let x = self.add_synthetic(sub, ty, StrId::NONE);
+                let kids = self.add_children(sub, Some(x), ROOT_SCOPE, nodes, keep);
+                {
+                    let el = &mut self.outlined_mut(sub).elems[x.index()];
+                    el.children = kids;
+                    el.source = options[k];
+                }
+                self.work.to_plan.push((sub, x));
+                self.outlined_mut(sub).children = vec![Child::Elem(x)];
+                templates.push(sub);
+                continue;
+            }
             let kids = self.add_children(sub, None, ROOT_SCOPE, nodes, keep);
             self.outlined_mut(sub).children = kids;
             templates.push(sub);
@@ -303,6 +375,7 @@ impl Outlining<'_> {
             used_at: HashMap::default(),
             follows: None,
             follow_pick: None,
+            follow_held: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -359,13 +432,20 @@ impl Outlining<'_> {
     /// option written without copy; an error for one whose path names no
     /// one `<option>` this way.
     fn copied_option(&self, n: NodeId) -> Result<Option<NodeId>> {
+        self.copied_branch(n, "option")
+    }
+
+    /// The `<tag>` branch `n` names with `extend` or `copy` (an option's,
+    /// a case's or an else's, #3836), by its names; None when it names
+    /// none.
+    fn copied_branch(&self, n: NodeId, tag: &str) -> Result<Option<NodeId>> {
         let d = self.dast;
-        let Some(a) = d.attr(n, "extend") else {
+        let Some(a) = d.attr(n, "extend").or_else(|| d.attr(n, "copy")) else {
             return Ok(None);
         };
         let refused = || {
             Error::Unsupported(format!(
-                "<option {}=\"{}\"> that names no one <option> by its names",
+                "<{tag} {}=\"{}\"> that names no one <{tag}> by its names",
                 d.attr_name(a),
                 self.rd().attr_text(a).unwrap_or_default()
             ))
@@ -410,7 +490,7 @@ impl Outlining<'_> {
             at = Some(named(at, name).ok_or_else(refused)?);
         }
         match at {
-            Some(o) if o != n && d.str(o) == "option" => Ok(Some(o)),
+            Some(o) if o != n && d.str(o) == tag => Ok(Some(o)),
             _ => Err(refused()),
         }
     }
@@ -463,7 +543,8 @@ impl Outlining<'_> {
     }
 
     /// The extend a bare `$ref` child `id` makes when it names a reactive
-    /// choice (no prop, no index): an element of the choice's type where
+    /// choice or a select of several (no prop, no index): an element of
+    /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
     fn choice_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(ElemId, RefId)> {
         let site = self
@@ -481,9 +562,12 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
+        // A select of several named bare is shown again whole (ADR 0140).
+        self.ar.whole_select = true;
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok();
+        self.ar.whole_select = false;
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
@@ -494,9 +578,13 @@ impl Outlining<'_> {
             let Body::Choice(cid) = el.body else {
                 return None;
             };
-            // A `<group>` is looked through, never rebuilt.
-            (self.settled.choices[cid.index()].reactive && !el.component_type.plays(Role::Group))
-                .then_some((p, el.component_type))
+            // A `<group>` is looked through, never rebuilt. A select of
+            // several is shown again with its picks (ADR 0140); one of one
+            // stands in as its pick.
+            let def = &self.settled.choices[cid.index()];
+            ((def.reactive || def.num_to_select != Some(1))
+                && !el.component_type.plays(Role::Group))
+            .then_some((p, el.component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);
@@ -549,6 +637,7 @@ impl Outlining<'_> {
             used_at: HashMap::default(),
             follows: None,
             follow_pick: None,
+            follow_held: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -587,6 +676,27 @@ impl Outlining<'_> {
                 }
                 return self.add_prop_choice(t, e, p);
             }
+            // An extend of a select that picks one reads as its pick; made
+            // again, it is of the select itself (ADR 0140).
+            let p = match self.ar.refs[p.index()].steps.last() {
+                Some(Step::Item(crate::components::Collection::Picks, _)) => {
+                    let mut whole = self.ar.refs[p.index()].clone();
+                    whole.steps.pop();
+                    let q = self.ar.push_ref(whole);
+                    match self.rd().static_target(&self.ar, t, q) {
+                        Some((qt, qe))
+                            if matches!(
+                                self.outlined(qt).elems[qe.index()].body,
+                                Body::Choice(_)
+                            ) =>
+                        {
+                            q
+                        }
+                        _ => p,
+                    }
+                }
+                _ => p,
+            };
             let (rt, re) = self
                 .rd()
                 .static_target(&self.ar, t, p)
@@ -598,8 +708,23 @@ impl Outlining<'_> {
             let Body::Choice(cid) = referent.body else {
                 return Err(refused());
             };
-            if !self.settled.choices[cid.index()].reactive {
-                return Err(refused());
+            let reactive = self.settled.choices[cid.index()].reactive;
+            // A copy with state keeps the draw: options of its own would
+            // draw again (COPIES-1.3).
+            if !reactive && self.outlined(t).elems[e.index()].copy == CopyKind::CopyWithState {
+                let d = self.dast;
+                let own = self.outlined(t).elems[e.index()].node;
+                if own != NodeId::NONE
+                    && d.children(own).iter().any(|&k| match d.kind(k) {
+                        NodeKind::Text => !d.str(k).trim().is_empty(),
+                        NodeKind::Other => false,
+                        _ => true,
+                    })
+                {
+                    return Err(Error::CopyWithStateAddsOptions {
+                        referent: self.ar.ref_display(d, p).to_string(),
+                    });
+                }
             }
             // An extend of a feedback extending a prop (`$f1` of `<feedback
             // name="f1" extend="$aw.feedback"/>`): an extend of that prop.
@@ -620,6 +745,16 @@ impl Outlining<'_> {
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
             self.choice_own = was_own;
+            // A select made again takes its referent's picks, as one in an
+            // extended container does (ADR 0140); a `copy` draws its own
+            // (COPIES-1.1).
+            if r.is_ok()
+                && !reactive
+                && self.outlined(t).elems[e.index()].copy != CopyKind::Copy
+                && let Body::Choice(own) = self.outlined(t).elems[e.index()].body
+            {
+                self.settled.choices[own.index()].follows = Some(p);
+            }
             r
         })();
         if let Err(error) = r {

@@ -818,6 +818,17 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     {
         read.push(name);
     }
+    // A math as written, which a comparison as written reads of each
+    // math it names (`symbolicEquality`, #3471).
+    let as_written = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && dast.attr_peek(n, "symbolicEquality").is_some()
+        });
+    if as_written && let Some(&name) = all.iter().find(|&&a| a == "asWritten") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;

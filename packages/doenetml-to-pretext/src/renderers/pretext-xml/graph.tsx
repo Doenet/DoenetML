@@ -3,14 +3,21 @@ import { BasicComponent } from "../types";
 import { generateHtmlId } from "../utils";
 
 export const Graph: BasicComponent<{
-    props: { prefigureXML: string | null };
+    props: { prefigureXML?: string | null; shortDescription?: string };
 }> = ({ node, annotation, ancestors }) => {
     const prefigureXML = node.data.props.prefigureXML;
     if (!prefigureXML) {
-        console.warn(
-            "Graph component missing prefigureXML prop, rendering nothing",
+        // A core that computes no PreFigure XML (the cells core, until
+        // PreFigure output exists, #2925): a visible placeholder, named by
+        // the graph's short description where it has one (#2952).
+        const description = node.data.props.shortDescription?.trim();
+        return (
+            <p>
+                {description
+                    ? `[Graph: ${description}]`
+                    : "[Graph not exported]"}
+            </p>
         );
-        return null;
     }
 
     const id = generateHtmlId(node, annotation, ancestors);

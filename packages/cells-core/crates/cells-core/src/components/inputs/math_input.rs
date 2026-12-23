@@ -39,6 +39,10 @@ component! {
             attribute: prefill, bind: bindValueTo, interactive, rendered, infinite, expr_of: expr
         },
         expr: by_planner { interactive, rendered, expr_of: expr },
+        // What it follows until the reader enters a value (ADR 0012,
+        // amended): its prefill where that names a value, or where
+        // `$mi.prefill` is read, else not planned (#2996, #3602).
+        prefill: by_planner { expr_of: prefill },
         // How many entries its value holds (ADR 0041, inside the handle).
         numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
         // The expression being typed, the expression it was typed over,
@@ -94,6 +98,9 @@ component! {
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
+        // Whether it has focus: the core follows no focus, as an answer's
+        // `focused` says, so never; no attribute gives it.
+        focused: echo("false"),
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -158,9 +165,43 @@ component! {
         updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX, ENTERED }
     children: Value,
     planner: Plan(plan),
+}
+
+/// A plain input bound to a list, by `bindValueTo` or by its content of
+/// one reference (`<mathInput>$l</mathInput>`), holds one math, which a
+/// list is not (LISTS-1.7): it is bound to a blank instead, an input of its
+/// own, with a warning that suggests `list` (doenet-w0203, as the current
+/// core's `mathInputBoundToList`).
+fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) {
+    if matches!(attrs.list, Some(Some(true))) {
+        return;
+    }
+    let bound = attrs
+        .bindValueTo
+        .or(match (&attrs.children.value, &attrs.prefill) {
+            (ChildValue::Reference(p), None) => Some(*p),
+            _ => None,
+        });
+    let Some(p) = bound else {
+        return;
+    };
+    if ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List) {
+        return;
+    }
+    let source = ctx.ref_shown(p);
+    let message = format!(
+        "A `<mathInput>` holds one math, and `{source}` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{source}</mathInput>`."
+    );
+    ctx.type_mix(Some(p), &message);
+    if attrs.bindValueTo == Some(p) {
+        attrs.bindValueTo = None;
+    } else {
+        attrs.children.value = ChildValue::Blank;
+        attrs.children.references = 0;
+    }
 }
 
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
@@ -175,7 +216,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let default_digits = ctx.written_attr_nodes("displayDigits").is_none()
         && ctx.written_attr_nodes("displayDecimals").is_none();
     let at = Props::PORTS;
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
@@ -278,17 +320,43 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
+    // A prefill naming a value is followed until a value is written to the
+    // input (ADR 0012, amended; #3602): the value's expression, a number's
+    // as math, is the input's until the reader enters one, and an entry is
+    // the input's own. Where the prefill names a value no write reaches, a
+    // seed of it at load was all there was.
     if attrs.bindValueTo.is_none()
         && blank
         && let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value)
     {
+        let p = *p;
+        // The value planned from the prefill, an alias of what it names:
+        // its expression, or where it has none (a number, a `<math>`
+        // lowered to one) its number as math.
+        let number = Source::op(
+            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            vec![match ctx.with_prop(p, "value") {
+                Ok(v) => Arg::Ref(v, crate::compile::ir::Sel::Whole),
+                Err(_) => Arg::Ref(p, crate::compile::ir::Sel::Whole),
+            }],
+        );
+        let source: Wire = match ctx.operand_expr(&value) {
+            Some(id) => {
+                let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                let number = wiring.hidden(number);
+                Source::computed(OpSpec::NanTo, vec![expr, number]).into()
+            }
+            None => number.into(),
+        };
+        let expr = following(&mut wiring);
         planned(
             &mut wiring,
             min_width,
             evaluated().into(),
-            Source::Leaf(Leaf::Scope(ScopeConst::Seed(*p))).into(),
+            expr,
             default_digits,
         );
+        wiring.set_planned([(at.prefill, source)]);
         return Ok(wiring);
     }
     // Bound to a point (or a vector's tail, head or displacement), a
@@ -426,6 +494,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         }
     };
+    // A literal prefill a document reads (`$mi.prefill`) is one it may
+    // write: followed until the reader enters a value (ADR 0012, amended).
+    if matches!(given, GivenId::Attr(..)) && crate::compile::name_read("prefill") {
+        let expr = following(&mut wiring);
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr,
+            default_digits,
+        );
+        wiring.set_planned([(at.prefill, Wire::given_math(given, tree))]);
+        return Ok(wiring);
+    }
     planned(
         &mut wiring,
         min_width,
@@ -678,7 +760,23 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
         typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
         rawRendererValue: raw,
+        prefill: Wire::absent(),
     });
+}
+
+/// The expression of an input that follows its `prefill` until a value is
+/// written to it (ADR 0012, amended): the prefill until then, else what
+/// was written, a given math of its own; both it and whether one was
+/// written (`ENTERED`, not `valueChanged`: an entry equal to the value
+/// ends the following and changes nothing, INTERACTION-1.8) are saved.
+/// Any write, the reader's entry or another's, lands there and sets the
+/// flag (`VecOp::Follow`); the prefill, planned by the caller after
+/// [`planned`], is never written through it.
+fn following(wiring: &mut ElemWiring) -> Wire {
+    let at = Props::PORTS;
+    let entered = wiring.hidden_wire(Wire::param(param::ENTERED, 0.0));
+    let held = wiring.hidden_wire(Wire::given_math(GivenId::Children(0), None));
+    Source::vector(VecOp::Follow, vec![entered, at.prefill, held]).into()
 }
 
 /// `rawRendererValue`, where the document reads it (CORE-REQUESTS row
@@ -791,9 +889,21 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let (edit, expr) = (view.value(at.immediateEdit), view.value(at.expr));
-    if view.value(at.immediateBase).to_bits() != expr.to_bits() || edit.to_bits() == expr.to_bits()
-    {
+    if view.value(at.immediateBase).to_bits() != expr.to_bits() {
         return Vec::new();
+    }
+    // An entry equal to the value changes nothing, but is an entry: an
+    // input following its prefill (one whose `prefill` is planned) follows
+    // it no more (INTERACTION-1.8), as the write lands in what it holds
+    // (`VecOp::Follow`). Any other has nothing to do, and triggers nothing.
+    if edit.to_bits() == expr.to_bits() {
+        if view.value(at.prefill).is_nan() {
+            return Vec::new();
+        }
+        return vec![
+            view.request(at.expr, edit),
+            view.request(at.immediateBase, -1.0),
+        ];
     }
     // The edit is done with: its base is -1, which no value is (as at
     // load), so `immediateValue` is `expr` again: the edit where the

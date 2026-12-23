@@ -861,6 +861,8 @@ pub(crate) enum GivenPoint {
     Ref(RefId),
     /// `(a, b)`: two scalar sources.
     Tuple([Source; 2]),
+    /// `(a, b, c)`: three, a point of a shape in space (ADR 0137).
+    Tuple3([Source; 3]),
     /// Item `i` of a list prop: `$l.points` contributes one per item.
     Item(RefId, usize),
 }
@@ -870,7 +872,17 @@ impl GivenPoint {
         match self {
             GivenPoint::Ref(p) => Source::coord(*p, j),
             GivenPoint::Tuple(xy) => xy[j].clone(),
+            GivenPoint::Tuple3(xyz) => xyz[j].clone(),
             GivenPoint::Item(p, i) => Source::item(*p, *i, j),
+        }
+    }
+
+    /// Its third coordinate, in a shape in space (ADR 0137): None for a
+    /// point the list gives two, or a reference.
+    pub(crate) fn z(&self) -> Option<Source> {
+        match self {
+            GivenPoint::Tuple3(xyz) => Some(xyz[2].clone()),
+            _ => None,
         }
     }
 }

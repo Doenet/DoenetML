@@ -56,7 +56,7 @@ fn a_label_without_a_child_follows_its_source_or_its_name() {
     assert_eq!(plain(&doc, "q"), "A");
     assert_eq!(plain(&doc, "pt"), "Pt");
     assert_eq!(plain(&doc, "r"), "Pt");
-    assert_eq!(plain(&doc, "mp"), "my point");
+    assert_eq!(plain(&doc, "mp"), "my Point");
     assert_eq!(plain(&doc, "n"), "[]");
 }
 
@@ -166,4 +166,44 @@ fn a_literal_label_takes_a_change_through_a_reference() {
     let out = doc.request(&[cells_core::Request { cell, value: typed }]);
     assert!(out.dropped.is_empty(), "{:?}", out.dropped);
     assert_eq!(text(&doc, "q"), "B");
+}
+
+/// An input's `label`, `focused` and `shortDescription` (#2866): a matrix,
+/// a fraction input and a slider have a label as every input does; an
+/// input never has focus; and its short description with none written is
+/// the empty text, refused where the current core gives it another (an
+/// extend's, its source's; an input in an `<m>` with no label, the
+/// expression it is a gap in).
+#[test]
+fn an_inputs_label_focus_and_short_description_are_props() {
+    let doc = load(
+        r#"<matrixInput name="mx" label="M"/><fractionInput name="fi" labelIsName/>
+           <slider name="s"><label>S</label></slider><mathInput name="mi"><label>x</label></mathInput>
+           <textInput name="ti"><label>t</label></textInput>
+           <p name="p">$mx.label|$fi.label|$s.label|$mi.focused|$ti.focused|[$mi.shortDescription]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(plain(&doc, "p"), "M|fi|S|false|false|[]");
+
+    for (inputs, read) in [
+        (
+            r#"<textInput name="t"><shortDescription>A</shortDescription></textInput><textInput name="n" extend="$t"/>"#,
+            "$n",
+        ),
+        (r#"<m>x + <mathInput name="n"/></m>"#, "$n"),
+    ] {
+        let doc = load(&format!("{inputs}<p>{read}.shortDescription</p>")).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unsupported"),
+            "{inputs}: {:?}",
+            doc.diagnostics()
+        );
+    }
+    let doc =
+        load(r#"<m>x + <mathInput name="n" label="y"/></m><p name="p">[$n.shortDescription]</p>"#)
+            .unwrap();
+    assert_eq!(plain(&doc, "p"), "[]");
 }

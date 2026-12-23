@@ -77,6 +77,11 @@ component! {
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks, written]
         ) { text, derived },
+        // What a comparison as written reads of it (#3471): planned only
+        // where a document compares as written (`compile::read_names`).
+        asWritten: computed(OpSpec::Sym(SymKind::AsWritten), [written, expr, value]) {
+            private, derived
+        },
         // Its value as a number, as math, and whether it is a number as it
         // stands or evaluates to a real one: derived (#3646, ADR 0127).
         number: computed(OpSpec::Sym(SymKind::MathNumber), [expr, value]) {

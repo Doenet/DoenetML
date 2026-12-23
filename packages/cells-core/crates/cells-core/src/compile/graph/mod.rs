@@ -362,6 +362,10 @@ pub(crate) struct TemplateGraph {
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
     pub(crate) counted: Vec<GraphNode>,
+    /// Each section's or equation's number with the counts of the
+    /// repeats and load-time choices before it in its sequence, which
+    /// decide it: a count that reads it is a loop (#4346).
+    pub(crate) number_counts: Vec<(GraphNode, Vec<GraphNode>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -1406,11 +1410,6 @@ impl<'c> Stamp<'c> {
                     self.g.scope_leaves.insert(from, ScopeLeaf::Draw);
                     Def::Const(None)
                 }
-                Leaf::Scope(ScopeConst::Seed(p)) => {
-                    let target = self.one_cell(*p, t, e, pi).0;
-                    self.g.seeds.push((from, target));
-                    Def::Given(Some(f64::NAN))
-                }
                 // One stamped box stands for every entry: it reads both.
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
                     let matrix = self.one_cell(*p, t, e, pi).0;
@@ -1465,6 +1464,7 @@ impl<'c> Stamp<'c> {
                         // compares only through the planned `Eq` of own ports.
                         if let Arg::Ref(p, _) = a
                             && self.value_type(input) == PortType::Text
+                            && !matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
                         {
                             self.fail(Error::Unsupported(format!(
                                 "a text value (${}) used as a number",
@@ -1963,7 +1963,7 @@ impl<'c> Stamp<'c> {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
-                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow)) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {

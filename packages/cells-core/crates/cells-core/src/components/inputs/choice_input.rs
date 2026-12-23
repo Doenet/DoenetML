@@ -98,6 +98,9 @@ component! {
         numFeedbacks: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
+        // Whether it has focus: the core follows no focus, as an answer's
+        // `focused` says, so never; no attribute gives it.
+        focused: echo("false"),
         matchPartial: echo("false"),
         shuffleOrder: echo("false"),
         preserveLastChoice: echo("false"),

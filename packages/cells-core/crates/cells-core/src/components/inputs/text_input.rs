@@ -57,6 +57,9 @@ component! {
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
+        // Whether it has focus: the core follows no focus, as an answer's
+        // `focused` says, so never; no attribute gives it.
+        focused: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         // Where it sits in a graph, as a text's (#4153).
         ..anchor
