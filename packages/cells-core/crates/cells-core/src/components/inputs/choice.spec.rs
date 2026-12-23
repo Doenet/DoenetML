@@ -50,7 +50,7 @@ spec! {
     }
 
     // A choice's `math`: its one child's value where that is a math or a
-    // number, else none, as the current core reads it.
+    // number, else a blank math, as the current core reads it.
     case "a choice's math" {
         doenet r#"<math name="y">y^2</math>
                   <choiceInput name="ci">

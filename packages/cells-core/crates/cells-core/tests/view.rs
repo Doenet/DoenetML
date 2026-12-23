@@ -903,6 +903,36 @@ fn a_prefill_latex_is_the_raw_renderer_value_until_a_value_is_entered() {
     assert_eq!(doc.rendered_text(t), "x");
 }
 
+/// A choice that holds no one math has a blank `math`, which a
+/// reference draws as a blank, not NaN, as the current core does (#2995).
+#[test]
+fn a_choice_with_no_math_has_a_blank_math() {
+    let doc = load(
+        r#"<choiceInput name="ci"><shortDescription>d</shortDescription><choice name="c1">cat <math>x^2</math></choice><choice name="c2"><math>y</math></choice></choiceInput>
+<p><math name="m1">$c1.math</math> <math name="m2">$c2.math</math></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let latex = |name: &str| props(element(&root, &view, &doc, name))["latex"].clone();
+    assert_eq!(latex("m1"), "＿");
+    assert_eq!(latex("m2"), "y");
+}
+
+/// A `<choice disabled>` is drawn disabled: its input's
+/// `choicesDisabled` says so, in the order shown (#3693).
+#[test]
+fn a_disabled_choice_is_sent_disabled() {
+    let doc = load(
+        r#"<choiceInput name="ci"><shortDescription>d</shortDescription><choice>cat</choice><choice disabled>dog</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "ci"))["choicesDisabled"],
+        serde_json::json!([false, true])
+    );
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.
