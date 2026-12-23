@@ -2483,7 +2483,9 @@ mod tests {
         // around writes it (a section's `completedColorRequiresCredit`).
         // `ref_written_choice_texts`: the choices a literal newValue of an
         // updateValue must name (#4120).
-        const PLAN_CTX_METHODS: usize = 147;
+        // `written_text`: content or an attribute written as an array, a
+        // set or an interval isn't a point's coordinates (#3327).
+        const PLAN_CTX_METHODS: usize = 148;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
