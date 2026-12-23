@@ -415,6 +415,17 @@ impl Outlining<'_> {
             Some(AuthorType::Tag(x) | AuthorType::List(x)) => Some(x),
             _ => None,
         };
+        // An empty list with no `type`, written in a list: of that list's
+        // type, which it adds nothing to (LISTS-1.8).
+        if written.is_none()
+            && self.is_empty_untyped_list(t, e)
+            && let Some(parent) = self.parent_list(t, e)
+        {
+            return settle(None, &[]).map(|mut s| {
+                s.ty = self.outlined(t).elems[parent.index()].component_type;
+                s
+            });
+        }
         let mut items = Vec::new();
         // A list of components among its children counts as its items
         // (LISTS-2.5).
@@ -428,6 +439,10 @@ impl Outlining<'_> {
             for c in children {
                 if let Child::Elem(c) = c {
                     let kid = &rd.outlined(t).elems[c.index()];
+                    // An empty list with no `type` adds no type.
+                    if empty_untyped(rd, kid) {
+                        continue;
+                    }
                     if kid.component_type.plays(Role::ItemList) {
                         elem_items(rd, t, &kid.children, entry, items);
                         continue;
@@ -459,6 +474,26 @@ impl Outlining<'_> {
             }
         }
         settle(written.as_deref(), &items)
+    }
+
+    /// Whether element `e` of template `t` is a `<list>` with no `type`,
+    /// no `extend` and nothing written in it.
+    fn is_empty_untyped_list(&self, t: TemplateId, e: ElemId) -> bool {
+        empty_untyped(self.rd(), &self.outlined(t).elems[e.index()])
+    }
+
+    /// The list element `e` of template `t` is written in, when it is a
+    /// `<list>`'s child.
+    fn parent_list(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let tpl = self.outlined(t);
+        let p = ElemId::below(tpl.elems.len()).find(|&p| {
+            tpl.elems[p.index()]
+                .children
+                .iter()
+                .any(|c| matches!(c, Child::Elem(x) if *x == e))
+        })?;
+        let node = tpl.elems[p.index()].node;
+        (node != NodeId::NONE && self.dast.str(node) == "list").then_some(p)
     }
 
     /// The references `<list>` `e` of template `t` reads as items: its
@@ -500,4 +535,18 @@ fn is_component(ty: ComponentType) -> bool {
             && ty
                 .typing()
                 .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content)))
+}
+
+/// Whether `el` is a `<list>` with no `type`, no `extend` and nothing
+/// written in it (LISTS-1.8): it adds no type to a list it is in.
+fn empty_untyped(rd: Reader<'_>, el: &Elem) -> bool {
+    let d = rd.dast;
+    el.node != NodeId::NONE
+        && d.kind(el.node) == NodeKind::Element
+        && d.str(el.node) == "list"
+        && d.attr_peek(el.node, "type").is_none()
+        && d.attr_peek(el.node, "extend").is_none()
+        && d.children(el.node)
+            .iter()
+            .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
 }

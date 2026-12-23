@@ -3595,14 +3595,6 @@ expect:
 name: an empty list written in a list takes its type
 doenetML: <list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>b</text></list>
 expect: { shows: a b }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the empty list stays a list of maths: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><text>a</text> <list'
-            - 'after the load: unexpected error doenet-e0076 at "<list>$l2 <text>b</text></list>"'
 ```
 
 ```yaml case
@@ -3610,13 +3602,6 @@ principle: LISTS-2.8
 name: a list of content shows its items one after another
 doenetML: <list type="content"><p>a</p><p>b</p></list>
 expect: { shows: a b }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: '`type="content"` is e0099'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case
@@ -3898,13 +3883,6 @@ expect:
     shows: false, true
     diagnostics:
         - { level: warning, marks: <number>1</number>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the warning marks the list, not the `<number>`"
-        fails:
-            - 'after the load: no warning at "<number>1</number>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<list type=\"boolean\"><number>1</'
 ```
 
 ```yaml case
@@ -4930,13 +4908,6 @@ expect: { shows: 1 x 1 }
 name: a group of several in a list of content is one content item
 doenetML: <list name="l" type="content"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>
 expect: { shows: 1 x 1 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: '`type="content"` is e0099'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case

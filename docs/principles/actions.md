@@ -2376,13 +2376,12 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
 expectedFailures:
     cells:
-        ref: "#4332"
-        reason: "the list is a list of two types, an error at load, so the updateValue is an error box"
+        ref: "#4107"
+        reason: "the list reads the list written in it as one entry, its text as written, not the entries it holds"
         fails:
             - "after the load: $l.numItems is"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"addU\"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 2 (click): u shows"
+            - "after step 3 (reload): u shows"
 ```
 
 ```yaml case

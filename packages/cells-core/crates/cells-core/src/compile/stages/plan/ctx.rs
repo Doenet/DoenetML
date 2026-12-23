@@ -2188,8 +2188,17 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn type_mix(&mut self, at: Option<RefId>, message: &str) -> Source {
         // A reference the compile made itself (an element child's) is
         // warned at the element.
-        let node = match at.map(|p| self.p.ar.refs[p.index()].node) {
-            Some(node) if node != NodeId::NONE => node,
+        let node = match at.map(|p| &self.p.ar.refs[p.index()]) {
+            Some(plan) if plan.node != NodeId::NONE => plan.node,
+            // An element child, written in the element (a `<number>` in a
+            // list of booleans): warned where it is written.
+            Some(plan)
+                if let [Step::Elem(x)] = plan.steps[..]
+                    && plan.hops == 0
+                    && self.p.rd.own_row(self.t, x).node != NodeId::NONE =>
+            {
+                self.p.rd.own_row(self.t, x).node
+            }
             _ => self.node(),
         };
         self.p.ar.type_mix(node, message)
