@@ -1659,17 +1659,10 @@ expectedFailures:
             - "after step 5 (typeMath): b shows"
             - "after step 6 (typeMath): c shows"
     cells:
-        ref: "#3600, #2996, #2987"
-        reason: "an entry that is a formula is refused, and hideNaN and valueOnNaN are unsupported attributes"
+        ref: "#3600"
+        reason: "after a save and reload, the input whose number has valueOnNaN shows 0, not the entry it kept (0.5)"
         fails:
-            - "after step 1 (typeMath): a shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): b shows"
-            - "after step 3 (typeMath): c shows"
-            - "after step 4 (typeMath): a shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 5 (typeMath): b shows"
-            - "after step 6 (typeMath): c shows"
+            - "after a save and reload"
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to
