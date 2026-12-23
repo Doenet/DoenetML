@@ -4958,7 +4958,9 @@ another elsewhere before.
 **Related.** LISTS-1.8, TYPES-2.6, REPEATS-2.1, DIAGNOSTICS-2.2.
 
 **Status.** Known violations: #2747 (an entry that is half an expression is silent, except in
-`<constrainToAngles>`; an empty angle entry and a `<number>` child among angles).
+`<constrainToAngles>`; an empty angle entry and a `<number>` child among angles), #3072, #4708 and
+#4690 (a value the ignored brackets leave unusable is a warning, not an error, beside the bracket
+warning, a grid's at the whole graph).
 
 **Cases.**
 
@@ -5316,7 +5318,7 @@ and `<integer>`, the content and `coords` of `<point>`, `<vector>` and `<interva
 attribute) with a comma outside brackets is an error at load, at the tag, which suggests a
 `<list>`, brackets for a tuple, or, for a number, writing it without a thousands separator. For a
 math attribute (`<mathInput prefill="1, 2"/>`), the error is at the attribute, and the tag is made
-as if it weren't written, with an error box after it (DIAGNOSTICS-2.8). A
+as if the attribute weren't written, with an error box after it (DIAGNOSTICS-2.8). A
 comma in `assumptions` is the error too, suggesting `and`. A `<math>` in error is not a list.
 
 Several values are a `<list>`, and each math in a list is one entry, whatever its value.
@@ -5367,7 +5369,8 @@ with special cases in every list, operator and answer.
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
 **Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
-a math), #2764 (`list` on an extend or copy of an input), #4656 (the JavaScript core gives a
+a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in error shows no
+error box), #4702 (an empty list input given as all of a function's arguments gives no info), #4656 (the JavaScript core gives a
 function an atom's or an ion's symbol, a function or an interval as a value, with no warning), #4655
 (the cells core gives a function a function or an interval as a value, with no warning), #4581
 (the cells core refuses a function given an atom, an ion or a list of functions).
@@ -5514,6 +5517,32 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: a plain math input bound to a math in error is bound to a blank, and a list entered is a blank with an info
+doenetML: <math name="m">1, 2</math><p>c</p><mathInput name="bound" bindValueTo="$m"/><p>$bound</p>
+expect:
+    shows: ⟦e0098⟧ c [] ＿
+    diagnostics:
+        - { level: error, marks: "<math name=\"m\">1, 2</math>", code: doenet-e0098 }
+steps:
+    - do: typeMath
+      name: bound
+      value: "3, 4"
+      expect:
+          shows: ⟦e0098⟧ c [3, 4] ＿
+          diagnostics:
+              - { level: error, marks: "<math name=\"m\">1, 2</math>", code: doenet-e0098 }
+              - { level: info, marks: '<mathInput name="bound" bindValueTo="$m"/>', code: doenet-i0066 }
+expectedFailures:
+    cells:
+        ref: "#3780, #3630"
+        reason: "the entry is the blank, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"bound\" bindValueTo=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -7051,9 +7080,9 @@ expectedFailures:
 
 With a value type, `point`, `vector` or `interval`, an entry of another type is read as if wrapped
 in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what that tag reads
-(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`), as a
-`<line>`, read only as a math, is in a list of numbers or of texts. A `<group>`
-of several, as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
+(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`), such as a
+`<line>` in a list of numbers or of texts (a line is read only as a math). A `<group>` of several,
+as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
 the type keeps its identity, with its properties, and a change made through an entry, such as a
 drag, goes back through the tag. Only a `type` converts: one written on the list, or on a
 `<sort>` or another list operator that takes one, or the type a tag that does arithmetic already
@@ -7068,7 +7097,8 @@ whose type was decided from its items, an added child of another type is an erro
 
 Anything else is an error at the attribute, and the list's type is decided from what it holds.
 The error suggests `number` for `integer` and `content` for a content tag such as `p`; for anything
-else (`group`, an input, `banana`) it lists the types there are. `type` in another letter case is applied, with a warning at it.
+else (`group`, an input, `banana`) it lists the types there are. `type` in another letter case is
+applied, with a warning at it.
 
 **Examples.**
 
@@ -7148,11 +7178,12 @@ expectedFailures:
 
 ```yaml case
 name: a content tag's name is an error
-doenetML: <list type="p"><p>a</p></list>
+doenetML: <list type="p"><p>a</p></list><list type="section"><section><p>s</p></section></list>
 expect:
-    shows: a ⟦e0099⟧
+    shows: a ⟦e0099⟧ s ⟦e0099⟧
     diagnostics:
         - { level: error, marks: type="p", quotes: ['type="content"'], code: doenet-e0099 }
+        - { level: error, marks: type="section", quotes: ['type="content"'], code: doenet-e0099 }
 expectedFailures:
     js:
         ref: "#2825"
@@ -7165,6 +7196,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "type=\"p\""'
+            - 'after the load: no error at "type=\"section\""'
 ```
 
 ```yaml case
@@ -8027,7 +8059,7 @@ expectedFailures:
   the next. Beside an operator or a value (`($l + 1)`, `(5$l 1, 4)`) it is a list in an expression,
   a blank with a warning at the list (LISTS-1.7).
 - **An interval has two endpoints:** one written with another count (`[1, 2, 7)`) is a blank, with
-  one warning at the math.
+  one warning at the `<math>` (or `<interval>`) it is written in.
 
 The LaTeX spellings of the brackets (`\{ \}`, `\langle \rangle`, `\left( \right)`) are LaTeX, read
 only where LaTeX is read: in a `<math format="latex">`, a text with `isLatex` or a `.latex`
@@ -8129,18 +8161,18 @@ expect:
 name: a written {} is the empty set, in every spelling, nested, as an endpoint and in a relation, equal to {$l} of an empty list, and an answer to it
 doenetML: |
     <list name="l" type="math"/>
-    <p><math name="s">{$l}</math>|<math>{}</math>|<math>{ }</math>|<math format="latex">\{\}</math>|<math format="latex">\left\{ \right\}</math>|<math>{x, {}}</math>|<math>[{}, 2)</math>|<math>{} &lt; x &lt;= 2</math>|<boolean>$s = {}</boolean>|<math displayDigits="20">{35203423.0235234, {}}</math></p>
+    <p><math name="s">{$l}</math>|<math>{}</math>|<math>{ }</math>|<math format="latex">\{\}</math>|<math format="latex">\left\{ \right\}</math>|<math>{x, {}}</math>|<math>[{}, 2)</math>|<math>{} &lt; x &lt;= 2</math>|<boolean>$s = {}</boolean>|<math displayDigits="20">{35203423.0235234, {}}</math>|<math format="latex" displayDigits="20">\{35203423.0235234, \{\}\}</math></p>
     <answer name="ans">$s</answer><p>$ans.creditAchieved</p>
 expect:
-    shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\} [answer]0"
+    shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\}|\\{35203423.0235234, \\{\\}\\} [answer]0"
 steps:
     - do: typeMath
       name: ans
       value: "\\{\\}"
-      expect: { shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\} [answer]0" }
+      expect: { shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\}|\\{35203423.0235234, \\{\\}\\} [answer]0" }
     - do: submit
       name: ans
-      expect: { shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\} [answer]1" }
+      expect: { shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\}|\\{35203423.0235234, \\{\\}\\} [answer]1" }
 expectedFailures:
     cells:
         ref: "#4705"
