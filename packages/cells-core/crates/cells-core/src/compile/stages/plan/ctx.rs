@@ -3139,6 +3139,20 @@ impl PlanCtx<'_, '_> {
         self.p.submit_label(self.t, self.e, false)
     }
 
+    /// Flag attribute `name` as it applies to the element: as written on
+    /// it, else on the nearest element around it that writes it, as
+    /// `showCorrectness` is inherited; false when none does, or the
+    /// nearest writes it with a reference.
+    pub(crate) fn inherited_flag(&self, name: &str) -> bool {
+        let rd = &self.p.rd;
+        match rd.nearest_attr(self.t, self.e, name, true) {
+            Some(giver) if rd.attr_text(giver.attr).is_some() => {
+                rd.attr_flag(giver.case.unwrap_or(giver.row.node), name)
+            }
+            _ => false,
+        }
+    }
+
     /// The host's word for catalog message `id` in the document's language
     /// (`HostSettings::words`, #2945); None for the core's English.
     pub(crate) fn host_word(&self, id: &str) -> Option<String> {

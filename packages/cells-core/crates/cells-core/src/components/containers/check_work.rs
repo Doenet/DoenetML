@@ -350,6 +350,8 @@ macro_rules! scored_container {
                     showCorrectness: by_planner { boolean },
                     colorCorrectness: by_planner { boolean },
                     colorCorrectnessWritten: by_planner { private, boolean },
+                    // What its check-work button says (answer.submit-label).
+                    submitLabel: by_planner { text, derived },
                     $($($props)*)?
                 }
                 presentation {
@@ -412,6 +414,7 @@ macro_rules! scored_container {
                     showCorrectness: correctness.show.into(),
                     colorCorrectness: correctness.color.into(),
                     colorCorrectnessWritten: correctness.color_written.into(),
+                    submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
                     sectionWideCheckWork: w.section_wide,
                     numSubmissions: w.num_submissions,
                     maxNumAttempts: w.max_num_attempts,

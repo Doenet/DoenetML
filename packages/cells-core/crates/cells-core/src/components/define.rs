@@ -313,6 +313,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     | Collection::Gathered
                     | Collection::Equations
                     | Collection::Figures
+                    | Collection::Footnotes
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
