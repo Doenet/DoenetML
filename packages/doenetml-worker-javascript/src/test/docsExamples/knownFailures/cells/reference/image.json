@@ -1,6 +1,0 @@
-{
-    "reference/image.mdx#9e9e00c76e": {
-        "ref": "#3002",
-        "reason": "cells-unknown-prop: component 'temple' has no prop 'licenseNames'"
-    }
-}

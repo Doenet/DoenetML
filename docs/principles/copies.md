@@ -298,24 +298,65 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy of a repeat and a copy of a section holding it each keep their own answers
+name: a copy of a repeat, a copy of a section holding it and a copy of that copy each keep their own right and wrong answers, through a reload
 doenetML: |
     <section name="sec1"><mathInput name="n" prefill="1" /><setup><sequence name="s" length="$n"/></setup><repeat for="$s" valueName="v" name="r"><answer name="ans">2$v</answer></repeat></section>
     <section name="sec2"><repeat copy="$sec1.r" name="r" /></section>
     <section name="sec3" copy="$sec1" />
-    <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved</p>
-expect: { shows: "[1] [answer] [answer] [1] [answer] 0 0 0" }
+    <section name="sec4" copy="$sec2" />
+    <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
+expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0" }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
-    - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 0" } }
+    - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
+    - { do: typeMath, name: "sec2.r[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "sec2.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
     - { do: typeMath, name: "sec3.r[1].ans", value: "2", expect: {} }
-    - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 1" } }
-    - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
-    - { do: reload, expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
+    - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 1 0" } }
+    - { do: typeMath, name: "sec4.r[1].ans", value: "32", expect: {} }
+    - { do: submit, name: "sec4.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 1 0" } }
+    - { do: typeMath, name: sec1.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [1] [answer] [answer], [answer] 1 0 1 0" } }
+    - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [2] [answer], [answer] [answer], [answer] 1 0 1 0" } }
+    - { do: typeMath, name: "sec2.r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: "sec2.r[2].ans"
+      expect:
+          references:
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$sec1.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "sec4.r[2].ans", value: "14", expect: {} }
+    - do: submit
+      name: "sec4.r[2].ans"
+      expect:
+          references:
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+    - do: reload
+      expect:
+          shows: "[2] [answer], [answer] [answer], [answer] [2] [answer], [answer] [answer], [answer] 1 0 1 0"
+          references:
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec4.r[2].ans.submittedResponse", value: 14 }
+              - { ref: "$sec2.r[1].ans.submittedResponse", value: 12 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a section copy holding a sequence, or a repeat, is uncopyable: typing into sec3's answer throws"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\"'
+            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
+            - 'after step 5 (typeMath): Error: "sec3.r[1].ans" does not resolve'
 ```
 
 ```yaml case
-name: a copy of a repeat of answers has answers of its own, and reads the same values
+name: a copy of a repeat of answers has answers of its own, right and wrong, and reads the same values
 doenetML: |
     <mathInput name="n" prefill="1" />
     <repeatForSequence length="$n" name="r" valueName="v"><answer name="ans">2$v</answer></repeatForSequence>
@@ -332,10 +373,76 @@ steps:
           references:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r2[1].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "r2[1].ans", value: "3", expect: {} }
+    - do: submit
+      name: r2[1].ans
+      expect:
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[1].ans.creditAchieved", value: 0 }
     - do: typeMath
       name: n
       value: "2"
       expect: { shows: "[2] [answer], [answer] [answer], [answer]" }
+    - { do: typeMath, name: "r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: r[2].ans
+      expect:
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "r2[2].ans", value: "6", expect: {} }
+    - do: submit
+      name: r2[2].ans
+      expect:
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+```
+
+```yaml case
+name: copies of a repeatForSequence of answers, of a section holding it and of a copy of the repeat each keep their own answers, through a reload
+doenetML: |
+    <section name="sec1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></section>
+    <section name="sec2"><repeatForSequence copy="$sec1.r" name="r"/></section>
+    <section name="sec3" copy="$sec1"/>
+    <section name="sec4" copy="$sec2"/>
+    <p name="c">$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec1.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 0 0 0" }] } }
+    - { do: typeMath, name: "sec2.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec2.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - { do: typeMath, name: "sec3.r[1].ans", value: "22", expect: {} }
+    - { do: submit, name: "sec3.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - { do: typeMath, name: sec3.n, value: "2", expect: {} }
+    - { do: typeMath, name: "sec3.r[2].ans", value: "4", expect: {} }
+    - { do: submit, name: "sec3.r[2].ans", expect: { references: [{ ref: "$sec3.r[2].ans.creditAchieved", value: 1 }] } }
+    - { do: typeMath, name: "sec4.r[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "sec4.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - do: reload
+      expect:
+          showsOf: [{ name: c, shows: "1 1 0 0" }]
+          references:
+              - { ref: "$sec4.r[1].ans.submittedResponse", value: 12 }
+              - { ref: "$sec3.r[1].ans.submittedResponse", value: 22 }
+              - { ref: "$sec3.r[2].ans.creditAchieved", value: 1 }
+expectedFailures:
+    js:
+        ref: "#4628"
+        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
+        fails:
+            - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
+    cells:
+        ref: "#3015, #4645"
+        reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
+        fails:
+            - "c shows"
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec2\"/>"'
+            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
+            - 'after step 8 (typeMath): Error: "sec3.r[2].ans" does not resolve'
+            - "after a save and reload: "
 ```
 
 ```yaml case
@@ -821,136 +928,112 @@ expectedFailures:
         ref: "#4444, #4498"
         reason: "a math made with state from a list entry is refused (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
         fails:
-            - "after the load: shows"
-            - "after the load: $m1c.hide is"
-            - "after the load: $m2c.hide is"
-            - "after the load: $m3c.hide is"
-            - "after the load: $c1.hide is"
-            - "after the load: $c2.hide is"
-            - "after the load: $c3.hide is"
-            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after the load: shows'
+            - 'after the load: $m1c.hide is'
+            - 'after the load: $m2c.hide is'
+            - 'after the load: $m3c.hide is'
+            - 'after the load: $c1.hide is'
+            - 'after the load: $c2.hide is'
+            - 'after the load: $c3.hide is'
             - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 1 (setBoolean): $p1.hide is"
-            - "after step 1 (setBoolean): $m1c.hide is"
-            - "after step 1 (setBoolean): $m2c.hide is"
-            - "after step 1 (setBoolean): $m3c.hide is"
-            - "after step 1 (setBoolean): $c1.hide is"
-            - "after step 1 (setBoolean): $c2.hide is"
-            - "after step 1 (setBoolean): $c3.hide is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 1 (setBoolean): $p1.hide is'
+            - 'after step 1 (setBoolean): $m1c.hide is'
+            - 'after step 1 (setBoolean): $m2c.hide is'
+            - 'after step 1 (setBoolean): $m3c.hide is'
+            - 'after step 1 (setBoolean): $c1.hide is'
+            - 'after step 1 (setBoolean): $c2.hide is'
+            - 'after step 1 (setBoolean): $c3.hide is'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 2 (setBoolean): $p1.hide is"
-            - "after step 2 (setBoolean): $p2.hide is"
-            - "after step 2 (setBoolean): $m1c.hide is"
-            - "after step 2 (setBoolean): $m2c.hide is"
-            - "after step 2 (setBoolean): $m3c.hide is"
-            - "after step 2 (setBoolean): $c1.hide is"
-            - "after step 2 (setBoolean): $c2.hide is"
-            - "after step 2 (setBoolean): $c3.hide is"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 2 (setBoolean): $p1.hide is'
+            - 'after step 2 (setBoolean): $p2.hide is'
+            - 'after step 2 (setBoolean): $m1c.hide is'
+            - 'after step 2 (setBoolean): $m2c.hide is'
+            - 'after step 2 (setBoolean): $m3c.hide is'
+            - 'after step 2 (setBoolean): $c1.hide is'
+            - 'after step 2 (setBoolean): $c2.hide is'
+            - 'after step 2 (setBoolean): $c3.hide is'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 3 (setBoolean): $p1.hide is"
-            - "after step 3 (setBoolean): $p2.hide is"
-            - "after step 3 (setBoolean): $m1c.hide is"
-            - "after step 3 (setBoolean): $m2c.hide is"
-            - "after step 3 (setBoolean): $m3c.hide is"
-            - "after step 3 (setBoolean): $c1.hide is"
-            - "after step 3 (setBoolean): $c2.hide is"
-            - "after step 3 (setBoolean): $c3.hide is"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 3 (setBoolean): $p1.hide is'
+            - 'after step 3 (setBoolean): $p2.hide is'
+            - 'after step 3 (setBoolean): $m1c.hide is'
+            - 'after step 3 (setBoolean): $m2c.hide is'
+            - 'after step 3 (setBoolean): $m3c.hide is'
+            - 'after step 3 (setBoolean): $c1.hide is'
+            - 'after step 3 (setBoolean): $c2.hide is'
+            - 'after step 3 (setBoolean): $c3.hide is'
             - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 4 (setBoolean): $p1.hide is"
-            - "after step 4 (setBoolean): $p2.hide is"
-            - "after step 4 (setBoolean): $m1c.hide is"
-            - "after step 4 (setBoolean): $m2c.hide is"
-            - "after step 4 (setBoolean): $m3c.hide is"
-            - "after step 4 (setBoolean): $c1.hide is"
-            - "after step 4 (setBoolean): $c2.hide is"
-            - "after step 4 (setBoolean): $c3.hide is"
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 4 (setBoolean): $p1.hide is'
+            - 'after step 4 (setBoolean): $p2.hide is'
+            - 'after step 4 (setBoolean): $m1c.hide is'
+            - 'after step 4 (setBoolean): $m2c.hide is'
+            - 'after step 4 (setBoolean): $m3c.hide is'
+            - 'after step 4 (setBoolean): $c1.hide is'
+            - 'after step 4 (setBoolean): $c2.hide is'
+            - 'after step 4 (setBoolean): $c3.hide is'
             - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 5 (setBoolean): shows"
-            - "after step 5 (setBoolean): $p1.hide is"
-            - "after step 5 (setBoolean): $p2.hide is"
-            - "after step 5 (setBoolean): $p3.hide is"
-            - "after step 5 (setBoolean): $m1c.hide is"
-            - "after step 5 (setBoolean): $m2c.hide is"
-            - "after step 5 (setBoolean): $m3c.hide is"
-            - "after step 5 (setBoolean): $c1.hide is"
-            - "after step 5 (setBoolean): $c2.hide is"
-            - "after step 5 (setBoolean): $c3.hide is"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): $p1.hide is'
+            - 'after step 5 (setBoolean): $p2.hide is'
+            - 'after step 5 (setBoolean): $p3.hide is'
+            - 'after step 5 (setBoolean): $m1c.hide is'
+            - 'after step 5 (setBoolean): $m2c.hide is'
+            - 'after step 5 (setBoolean): $m3c.hide is'
+            - 'after step 5 (setBoolean): $c1.hide is'
+            - 'after step 5 (setBoolean): $c2.hide is'
+            - 'after step 5 (setBoolean): $c3.hide is'
             - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 6 (reload): shows"
-            - "after step 6 (reload): $p1.hide is"
-            - "after step 6 (reload): $p2.hide is"
-            - "after step 6 (reload): $p3.hide is"
-            - "after step 6 (reload): $m1c.hide is"
-            - "after step 6 (reload): $m2c.hide is"
-            - "after step 6 (reload): $m3c.hide is"
-            - "after step 6 (reload): $c1.hide is"
-            - "after step 6 (reload): $c2.hide is"
-            - "after step 6 (reload): $c3.hide is"
-            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 6 (reload): shows'
+            - 'after step 6 (reload): $p1.hide is'
+            - 'after step 6 (reload): $p2.hide is'
+            - 'after step 6 (reload): $p3.hide is'
+            - 'after step 6 (reload): $m1c.hide is'
+            - 'after step 6 (reload): $m2c.hide is'
+            - 'after step 6 (reload): $m3c.hide is'
+            - 'after step 6 (reload): $c1.hide is'
+            - 'after step 6 (reload): $c2.hide is'
+            - 'after step 6 (reload): $c3.hide is'
             - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 7 (setBoolean): $p2.hide is"
-            - "after step 7 (setBoolean): $p3.hide is"
-            - "after step 7 (setBoolean): $m1c.hide is"
-            - "after step 7 (setBoolean): $m2c.hide is"
-            - "after step 7 (setBoolean): $m3c.hide is"
-            - "after step 7 (setBoolean): $c1.hide is"
-            - "after step 7 (setBoolean): $c2.hide is"
-            - "after step 7 (setBoolean): $c3.hide is"
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 7 (setBoolean): $p2.hide is'
+            - 'after step 7 (setBoolean): $p3.hide is'
+            - 'after step 7 (setBoolean): $m1c.hide is'
+            - 'after step 7 (setBoolean): $m2c.hide is'
+            - 'after step 7 (setBoolean): $m3c.hide is'
+            - 'after step 7 (setBoolean): $c1.hide is'
+            - 'after step 7 (setBoolean): $c2.hide is'
+            - 'after step 7 (setBoolean): $c3.hide is'
             - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 8 (setBoolean): $p3.hide is"
-            - "after step 8 (setBoolean): $m1c.hide is"
-            - "after step 8 (setBoolean): $m2c.hide is"
-            - "after step 8 (setBoolean): $m3c.hide is"
-            - "after step 8 (setBoolean): $c1.hide is"
-            - "after step 8 (setBoolean): $c2.hide is"
-            - "after step 8 (setBoolean): $c3.hide is"
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 8 (setBoolean): $p3.hide is'
+            - 'after step 8 (setBoolean): $m1c.hide is'
+            - 'after step 8 (setBoolean): $m2c.hide is'
+            - 'after step 8 (setBoolean): $m3c.hide is'
+            - 'after step 8 (setBoolean): $c1.hide is'
+            - 'after step 8 (setBoolean): $c2.hide is'
+            - 'after step 8 (setBoolean): $c3.hide is'
             - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 9 (setBoolean): $p3.hide is"
-            - "after step 9 (setBoolean): $m1c.hide is"
-            - "after step 9 (setBoolean): $m2c.hide is"
-            - "after step 9 (setBoolean): $m3c.hide is"
-            - "after step 9 (setBoolean): $c1.hide is"
-            - "after step 9 (setBoolean): $c2.hide is"
-            - "after step 9 (setBoolean): $c3.hide is"
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 9 (setBoolean): $p3.hide is'
+            - 'after step 9 (setBoolean): $m1c.hide is'
+            - 'after step 9 (setBoolean): $m2c.hide is'
+            - 'after step 9 (setBoolean): $m3c.hide is'
+            - 'after step 9 (setBoolean): $c1.hide is'
+            - 'after step 9 (setBoolean): $c2.hide is'
+            - 'after step 9 (setBoolean): $c3.hide is'
             - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 10 (setBoolean): $p3.hide is"
-            - "after step 10 (setBoolean): $m1c.hide is"
-            - "after step 10 (setBoolean): $m2c.hide is"
-            - "after step 10 (setBoolean): $m3c.hide is"
-            - "after step 10 (setBoolean): $c1.hide is"
-            - "after step 10 (setBoolean): $c2.hide is"
-            - "after step 10 (setBoolean): $c3.hide is"
-            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 10 (setBoolean): $p3.hide is'
+            - 'after step 10 (setBoolean): $m1c.hide is'
+            - 'after step 10 (setBoolean): $m2c.hide is'
+            - 'after step 10 (setBoolean): $m3c.hide is'
+            - 'after step 10 (setBoolean): $c1.hide is'
+            - 'after step 10 (setBoolean): $c2.hide is'
+            - 'after step 10 (setBoolean): $c3.hide is'
             - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 11 (setBoolean): shows"
-            - "after step 11 (setBoolean): $m1c.hide is"
-            - "after step 11 (setBoolean): $m2c.hide is"
-            - "after step 11 (setBoolean): $m3c.hide is"
-            - "after step 11 (setBoolean): $c1.hide is"
-            - "after step 11 (setBoolean): $c2.hide is"
-            - "after step 11 (setBoolean): $c3.hide is"
-            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 11 (setBoolean): shows'
+            - 'after step 11 (setBoolean): $m1c.hide is'
+            - 'after step 11 (setBoolean): $m2c.hide is'
+            - 'after step 11 (setBoolean): $m3c.hide is'
+            - 'after step 11 (setBoolean): $c1.hide is'
+            - 'after step 11 (setBoolean): $c2.hide is'
+            - 'after step 11 (setBoolean): $c3.hide is'
             - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
 ```
 
 ```yaml case
@@ -1500,8 +1583,8 @@ a reference in it keeps its referent (COPIES-1.6).
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #3982 (the cells core doesn't draw a label in a paragraph), #4477 (the cells core: a number
-copied from a blank is `NaN`), #4418 (and a copy of a tag made from a property keeps following it).
+value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy of
+a tag made from a property keeps following it).
 
 **Cases.**
 
@@ -1745,7 +1828,7 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #3982 (the cells core refuses `for`).
+**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
 
 **Cases.**
 
@@ -1770,8 +1853,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/
 expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused, and a label isn't drawn in a paragraph"
+        ref: "#4649"
+        reason: "the label in the <setup> still labels the input, so it isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
@@ -2178,13 +2261,6 @@ steps:
       name: a
       value: "3"
       expect: { shows: "[3] y = 3 x" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

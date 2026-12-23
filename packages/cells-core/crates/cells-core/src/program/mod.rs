@@ -28,7 +28,10 @@ pub use instr::{
 pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
-pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
+pub use scalar::{
+    EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round, symbolic, symbolic_handle,
+    unsymbolic,
+};
 pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;
@@ -241,7 +244,11 @@ impl Holds {
 
 #[inline(always)]
 fn differs(new: f64, old: f64) -> bool {
-    new != old && !(new.is_nan() && old.is_nan() && is_missing(new) == is_missing(old))
+    new != old
+        && !(new.is_nan()
+            && old.is_nan()
+            && is_missing(new) == is_missing(old)
+            && symbolic_handle(new) == symbolic_handle(old))
 }
 
 impl Program {
@@ -451,6 +458,14 @@ impl Program {
                 run_text(sym.engine, sym.texts.as_mut(), kind, cells, inputs, outs);
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
+            }
+            // Only a coordinate makes a symbolic number; a NaN any other
+            // instruction computes is the plain one, whatever bits the
+            // arithmetic left in it (ADR 0139).
+            if !matches!(kind, SymKind::Coordinate) {
+                for o in outs.iter_mut() {
+                    *o = scalar::unsymbolic(*o);
+                }
             }
         }
         match changed {
@@ -668,6 +683,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         // A missing or blank expression evaluates to the missing value: a
         // number cannot hold a blank (VALUES-2.3, ADR 0046).
         SymKind::Evaluate => out[0] = handle(v(0)).map_or(MISSING, |h| engine.evaluate(h, None)),
+        SymKind::Coordinate => {
+            out[0] = handle(v(0)).map_or(MISSING, |h| {
+                let x = engine.evaluate(h, None);
+                if x.is_nan() && !is_missing(x) && !engine.is_blank(h) {
+                    scalar::symbolic(h.get())
+                } else {
+                    x
+                }
+            })
+        }
         SymKind::Subset { part, inequalities } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| {
                 engine
@@ -758,15 +783,26 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
-        SymKind::LineEquation => {
+        SymKind::LineEquation { coeffs } => {
             let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let at = if coeffs { 3 } else { 4 };
             let (vx, vy) = (
-                name(4).unwrap_or_else(|| "x".into()),
-                name(5).unwrap_or_else(|| "y".into()),
+                name(at).unwrap_or_else(|| "x".into()),
+                name(at + 1).unwrap_or_else(|| "y".into()),
             );
-            out[0] = engine
-                .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
-                .to_value();
+            let same = |a: f64, b: f64| a == b || (a.is_nan() && b.is_nan());
+            let written = coeffs && (0..3).all(|k| same(v(k), v(6 + k)));
+            out[0] = if written && handle(v(5)).is_some() {
+                v(5)
+            } else if coeffs {
+                engine
+                    .line_equation_of([v(0), v(1), v(2)], &vx, &vy)
+                    .to_value()
+            } else {
+                engine
+                    .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
+                    .to_value()
+            };
         }
         SymKind::MathNumber => {
             out[0] = match handle(v(0)) {

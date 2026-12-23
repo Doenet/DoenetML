@@ -10,8 +10,6 @@
         "fails": [
             "after the load: shows",
             "after step 1 (typeText): shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,3)\\\"\"",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(5,5)\\\"\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(5,-3)\\\"\""
         ]
     }

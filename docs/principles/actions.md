@@ -473,11 +473,6 @@ expectedFailures:
         reason: "choosing the choice it has fires the trigger"
         fails:
             - "after step 3 (choose): shows"
-    cells:
-        ref: "#3726"
-        reason: "choosing the choice it has fires the trigger"
-        fails:
-            - "after step 3 (choose): shows"
 ```
 
 ```yaml case

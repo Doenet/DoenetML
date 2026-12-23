@@ -65,4 +65,13 @@ spec! {
         diagnostics["doenet-w0135"]
         expect { "n.value" = 0, "s.numCategories" = 0 }
     }
+
+    // How many are in each category, as a list (#2866).
+    case "its categories read back" {
+        doenet r#"<sampleMultivariateRandomNumber name="a" type="hypergeometric" numInCategories="5 3" numDraws="2"/>
+                  <sampleMultivariateRandomNumber name="b" type="hypergeometric" numInCategories="4 1"/>
+                  <text name="t">$a.numInCategories|$b.numInCategories</text>"#;
+        expect { "t.value" = "5, 3|4, 1" }
+        diagnostics []
+    }
 }

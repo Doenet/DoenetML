@@ -2614,7 +2614,30 @@ impl<'a> Planning<'a> {
                 // 0130): the when is its source's, planned there.
                 if form.copied_when() {
                     let nodes = self.rd.value_content_nodes(t, w_el);
-                    self.plan_condition_content(t, form.e, &nodes, compare, &mut wiring)?
+                    // A `<math simplify>` read as its content (ADR 0130)
+                    // changes nothing an equality by value compares, but
+                    // what a symbolic one does: refused there.
+                    let d = self.rd.dast;
+                    let mut stack = vec![w_el];
+                    let mut simplified = false;
+                    while let Some(n) = stack.pop() {
+                        for &k in d.children(n) {
+                            if self.rd.transparent_in_copied_when(k) {
+                                simplified |= d.attr(k, "simplify").is_some();
+                                stack.push(k);
+                            }
+                        }
+                    }
+                    if compare.syntactic && simplified {
+                        return Err(Error::Unsupported(
+                            "a copy of an award whose <when> holds a <math simplify>, compared symbolically"
+                                .into(),
+                        ));
+                    }
+                    let was = std::mem::replace(&mut self.ar.copied_when, true);
+                    let port = self.plan_condition_content(t, form.e, &nodes, compare, &mut wiring);
+                    self.ar.copied_when = was;
+                    port?
                 } else {
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);

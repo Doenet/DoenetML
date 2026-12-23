@@ -492,7 +492,16 @@ impl RequestEngine<'_> {
                     let cur: Vec<f64> = (0..n_out)
                         .map(|k| self.cells[ins.out.index() + k])
                         .collect();
-                    v.invert(inputs, &inp, &cur, &desired, &mut produced)
+                    let ok = v.invert(inputs, &inp, &cur, &desired, &mut produced);
+                    // What it computes is no symbolic number, even where its
+                    // arithmetic left one's bits, a vertex `a` moved by `dx`
+                    // (ADR 0139).
+                    let writes = produced.writes.iter_mut().map(|(_, x)| x);
+                    let points = produced.groups.iter_mut().flatten();
+                    for x in writes.chain(points.flat_map(|p| &mut p.values)) {
+                        *x = crate::program::unsymbolic(*x);
+                    }
+                    ok
                 }
                 // A symbolic operator of several outputs asked through
                 // others than its first (a line's coefficients, ADR 0083):
@@ -500,11 +509,17 @@ impl RequestEngine<'_> {
                 _ if desired.first().copied().flatten().is_none() => false,
                 // A math input's value: write the constant expression.
                 Op::Sym(_, _, s, start)
-                    if self.program.syms[s.index()].kind == SymKind::Evaluate =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Evaluate | SymKind::Coordinate
+                    ) =>
                 {
                     let expr = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
-                    let h = if d.is_nan() {
+                    let h = if let Some(h) = crate::program::symbolic_handle(d) {
+                        // A coordinate that is no number: its math.
+                        f64::from(h)
+                    } else if d.is_nan() {
                         f64::NAN
                     } else {
                         self.sym.engine.num(d).to_value()
@@ -918,6 +933,23 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A text read as math (a spreadsheet's cell, #3444): the
+                // math asked, as text, to the text it reads.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::TextAsMath) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let text = self.sym.engine.text(Handle::from_value(d));
+                    match self.sym.texts.as_mut() {
+                        Some(texts) => {
+                            let id = texts.intern(&text);
+                            produced.write(input, id);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // A math's text or LaTeX (#2987): the text written, read as
                 // math as a `<math>`'s text or LaTeX is, to its expression;
                 // dropped when it reads as no math.
@@ -1046,6 +1078,34 @@ impl RequestEngine<'_> {
                         produced.write(input, d);
                     }
                     fits
+                }
+                // A math's entries as a list (#2987): the math with those
+                // entries, its shape kept, to its expression; dropped for
+                // another count of entries, or a math lowered to a number.
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::EntriesList =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let (h, d) = (
+                        self.value_after(input),
+                        desired[0].expect("the first output is asked: checked above"),
+                    );
+                    let written = (!h.is_nan() && !d.is_nan())
+                        .then(|| {
+                            crate::sym::math_ops::with_entries_list(
+                                self.sym.engine,
+                                Handle::from_value(h),
+                                Handle::from_value(d),
+                            )
+                        })
+                        .flatten();
+                    match written {
+                        Some(w) => {
+                            produced.write(input, w.to_value());
+                            true
+                        }
+                        None => false,
+                    }
                 }
                 // An entry inside a math handle (ADR 0041): the value
                 // with that entry replaced, its head kept, to what it

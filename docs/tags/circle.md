@@ -577,12 +577,6 @@ expect:
     references:
         - { ref: $c.center, value: "(a,2)" }
         - { ref: $c.radius, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $c.center is"
 ```
 
 ```yaml case
