@@ -1920,8 +1920,8 @@ iteration), #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
 the whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document),
-BATCH2-5 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its
-pieces as text), BATCH2-6 (the cells core: a repeat over that `<tally>` reads three items, and its
+#4620 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its
+pieces as text), #4621 (the cells core: a repeat over that `<tally>` reads three items, and its
 `categories` is `1`).
 
 **Cases.**
@@ -2123,7 +2123,7 @@ expect:
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
 expectedFailures:
     js:
-        ref: "BATCH2-5"
+        ref: "#4620"
         reason: "the tally is the error and shows its pieces as text, a repeat over it reads one blank, and its categories are an error"
         fails:
             - 'after the load: t shows'
@@ -2131,7 +2131,7 @@ expectedFailures:
             - 'after the load: c shows'
             - 'after the load: unexpected error doenet-e0091 at "$l7.categories"'
     cells:
-        ref: "BATCH2-6"
+        ref: "#4621"
         reason: "a repeat over the tally reads three items, and its categories are 1"
         fails:
             - 'after the load: r shows'

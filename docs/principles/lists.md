@@ -3351,9 +3351,9 @@ an item of another type, and a `<median>` misplaces a `<text>` among its numbers
 core: a boolean among a `<sum>`'s items gives `NaN`), #4395 (the cells core: a point among the
 items of a `<sum>`, `<mean>`, `<min>` or `<max>` is an arity error), #4396 and #4397 (the cells
 core, and the JavaScript core in an `<indexOf>`, `<searchSorted>`, `<argMin>` or `<argMax>`: items
-of two types with no `type` written are no error), BATCH2-2 and BATCH2-3 (two lists of different
+of two types with no `type` written are no error), #4617 and #4618 (two lists of different
 types reading each other's entries: the JavaScript core reports only the first, the cells core
-neither), BATCH2-4 (the JavaScript core: a list holding an item in error, beside a text, is no type
+neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
 mix).
 
 **Cases.**
@@ -4081,7 +4081,7 @@ expectedFailures:
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po2 shows'
     cells:
-        ref: "#4180, #1965, #4535, BATCH2-9"
+        ref: "#4180, #1965, #4535, #4624"
         reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally counts a blank and gives no info for an unmatched item; a blank target is placed; a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
@@ -4160,7 +4160,7 @@ expectedFailures:
             - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
     cells:
-        ref: "#4342, BATCH2-9"
+        ref: "#4342, #4624"
         reason: "a blank goes before NaN, a blank equals itself and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
         fails:
             - 'after the load: pm shows'
@@ -4275,7 +4275,7 @@ expect:
         - { level: warning, marks: <numberList><slider/> 3</numberList>, code: doenet-w0267 }
 expectedFailures:
     js:
-        ref: "#2857, BATCH2-7"
+        ref: "#2857, #4622"
         reason: "the error box takes the input's place among the items, with no `＿`, the list is the error (its numItems is `＿`), and the error in a `<numberList>` names it `<list>`"
         fails:
             - 'after the load: p1 shows'
@@ -4392,13 +4392,13 @@ expect:
         - { level: error, marks: '<list name="k"><math>1</math> $l[1]</list>', code: doenet-e0076 }
 expectedFailures:
     js:
-        ref: "BATCH2-2"
+        ref: "#4617"
         reason: "only the first list is an error"
         fails:
             - 'after the load: p2 shows'
             - 'after the load: no error at "<list name=\"k\"><math>1</math> $l[1]</list>"'
     cells:
-        ref: "BATCH2-3"
+        ref: "#4618"
         reason: "neither list is an error"
         fails:
             - 'after the load: p1 shows'
@@ -4458,7 +4458,7 @@ expect:
         - { level: warning, marks: $k3, code: doenet-w0203 }
 expectedFailures:
     js:
-        ref: "BATCH2-4, #2857"
+        ref: "#4619, #2857"
         reason: "a list or a math holding an item in error is no type mix beside a text and gives no warning compared with true; a repeat over the list reads one blank"
         fails:
             - 'after the load: a1 shows'

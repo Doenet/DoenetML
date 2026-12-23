@@ -1367,7 +1367,7 @@ is never such a mix.
 **Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core reads the pieces
 in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them
 shows nothing; a number beside a text in a `<tally>` is counted, not an error), #2581 (the
-JavaScript core gives no warning for a piece that doesn't parse), BATCH2-1 (the cells core: no
+JavaScript core gives no warning for a piece that doesn't parse), #4616 (the cells core: no
 warning for a piece that doesn't parse in a `<tally>` or a `<sort>`, and a warning for `＿` in an
 `<indexOf>` or a `<searchSorted>`).
 
@@ -1656,7 +1656,7 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
-        ref: "#4180, #4535, BATCH2-1, BATCH2-9"
+        ref: "#4180, #4535, #4616, #4624"
         reason: "a blank equals a blank in an indexOf and is not put after every other value; a tally counts a blank, gives no info for an unmatched item and takes two blanks as one category; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿"
         fails:
             - 'after the load: i1 shows'

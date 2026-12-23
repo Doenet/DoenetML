@@ -1252,7 +1252,7 @@ keeps one mistake from stopping the document.
 independent one at load, stops the document), #2854 (`disabled` and `styleNumber` cycles report one
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs),
-#3233 (`xmin="$m4.xmin"` on a copy of a module stops the document), BATCH2-8 (the JavaScript
+#3233 (`xmin="$m4.xmin"` on a copy of a module stops the document), #4623 (the JavaScript
 core: `$l.numItems` written in `l` is a cycle).
 
 **Cases.**
@@ -1997,7 +1997,7 @@ expect:
         - { level: error, marks: $a, code: doenet-e0005 }
 expectedFailures:
     js:
-        ref: "BATCH2-8"
+        ref: "#4623"
         reason: "a list's own numItems written in it is a cycle"
         fails:
             - 'after the load: p1 shows'
@@ -2005,7 +2005,7 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "$l.numItems"'
             - 'after the load: unexpected error doenet-e0005 at "$m.numItems"'
     cells:
-        ref: "BATCH2-12"
+        ref: "#4627"
         reason: "two lists reading each other are boxes with no error"
         fails:
             - 'after the load: no error at "$b"'

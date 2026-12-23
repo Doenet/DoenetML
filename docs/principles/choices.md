@@ -2932,7 +2932,7 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<mathList extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<textList extend=\"$cc.x\"/>"'
     cells:
-        ref: "BATCH2-10, #4597"
+        ref: "#4625, #4597"
         reason: "the every-branch error doesn't quote the reference, and a list made from the name is e0065 at the tag with a warning at the reference"
         fails:
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
@@ -3039,7 +3039,7 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$r[1].cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$sec2.cc.x\"/>"'
     cells:
-        ref: "#4597, BATCH2-11"
+        ref: "#4597, #4626"
         reason: "a list made from the name is e0065 at the tag with a warning at the reference, and a choice input whose choices don't type it is no error"
         fails:
             - 'after the load: no error at "$r[1].cc.x"'
@@ -3103,7 +3103,7 @@ expectedFailures:
             - 'after the load: no error at "$cl.x" quoting ["$cl.x"]'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cl.x\"/>"'
     cells:
-        ref: "BATCH2-10"
+        ref: "#4625"
         reason: "the every-branch error doesn't quote the reference"
         fails:
             - 'after the load: no error at "$cl.x" quoting ["$cl.x"]'
@@ -3135,7 +3135,7 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$r[1].cc.x\"/>"'
     cells:
-        ref: "BATCH2-10"
+        ref: "#4625"
         reason: "the every-branch error doesn't quote the reference"
         fails:
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
