@@ -943,11 +943,9 @@ expectedFailures:
         ref: "#3536"
         reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$n[$five]"'
             - 'after the load: no info at "$m[$five]"'
             - 'after the load: no info at "$t[$five]"'
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case

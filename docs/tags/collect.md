@@ -385,14 +385,8 @@ expectedFailures:
     reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 1 (typeMath): shows"
-      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
       - "after step 2 (typeMath): shows"
       - 'after step 2 (typeMath): no info at "$c[3]"'
-      - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 3 (typeMath): shows"
-      - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
 ```
 
 

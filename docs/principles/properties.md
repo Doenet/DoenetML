@@ -266,14 +266,11 @@ expectedFailures:
         reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $coords.text is"
             - "after step 1 (typeMath): $ss.cellA1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
             - "after step 2 (reload): shows"
             - "after step 2 (reload): $coords.text is"
-            - 'after step 2 (reload): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 
 ```yaml case
@@ -303,11 +300,8 @@ expectedFailures:
         reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
-            - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $coords.text is"
             - "after step 1 (typeMath): $A1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 
 ```yaml case
@@ -1023,6 +1017,13 @@ expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
+expectedFailures:
+    cells:
+        ref: "#1499"
+        reason: "an index into a repeat whose length a reader enters is an info at load (i0054), though it is within it"
+        fails:
+            - 'unexpected info doenet-i0054 at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'unexpected info doenet-i0054 at "$r[2].x.sectionNumber"'
 ```
 
 ```yaml case

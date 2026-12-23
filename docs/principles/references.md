@@ -1542,28 +1542,11 @@ expectedFailures:
         ref: "#4102, #2999"
         reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
         fails:
-            - "after the load: $g3.l.equation is"
             - "after the load: $g3.l.coeffVar1 is"
             - "after the load: $g3.l.coeffVar2 is"
-            - "after the load: $g3.l.xIntercept is"
-            - "after the load: $g3.l.yIntercept is"
             - "after the load: $g3.l.variables is"
-            - "after the load: $g3.k.equation is"
-            - "after step 1 (drag): $g1.l.equation is"
-            - "after step 1 (drag): $g3.l.equation is"
             - "after step 1 (drag): $g1.l.coeffVar1 is"
             - "after step 1 (drag): $g1.l.coeffVar2 is"
-            - "after step 1 (drag): $g1.l.xIntercept is"
-            - "after step 1 (drag): $g3.l.yIntercept is"
-            - "after step 2 (drag): $g1.l.equation is"
-            - "after step 2 (drag): $g2.l.equation is"
-            - "after step 2 (drag): $g2.l.xIntercept is"
-            - "after step 3 (drag): $g2.l.equation is"
-            - "after step 3 (drag): $g3.l.equation is"
-            - "after step 3 (drag): $g3.l.yIntercept is"
-            - "after step 4 (drag): $g1.k.equation is"
-            - "after step 4 (drag): $g2.k.equation is"
-            - "after step 4 (drag): $g1.k.yIntercept is"
 ```
 
 ```yaml case
@@ -1998,10 +1981,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label extend=\"$l\" for=\"$ti\"/>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+            - "after the load: no accessibility level 1 at \"<mathInput\""
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
@@ -3301,12 +3281,6 @@ name: simplify written on an extend of a math's value
 principle: REFERENCES-1.5
 doenetML: <setup><math name="m">x+x</math></setup><p><math extend="$m.value"/>|<math extend="$m.value" simplify/></p>
 expect: { shows: "x + x|2 x" }
-expectedFailures:
-    cells:
-        ref: "#4316"
-        reason: "the simplify written on it does nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ---

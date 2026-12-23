@@ -369,12 +369,6 @@ expect:
 name: splitSymbols applies to LaTeX content
 doenetML: <p><math format="latex" simplify>xyx</math>|<math format="latex" simplify splitSymbols="false">xyx</math>|<math format="latex" splitSymbols="false">xy+uv</math></p>
 expect: { shows: 'x^{2} y|\operatorname{xyx}|\operatorname{xy} + \operatorname{uv}' }
-expectedFailures:
-    cells:
-        ref: "#3481"
-        reason: "LaTeX is split whatever splitSymbols says: x^{2} y"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -392,12 +386,6 @@ doenetML: |
     <p><math format="latex" splitSymbols="false">xy_uv</math>|<math format="latex" splitSymbols="false">2x_x2</math>|<math format="latex" splitSymbols="false">3^x2</math>|<math format="latex" splitSymbols="false">x^23</math>|<math format="latex" splitSymbols="false">x2_2x</math>|<math format="latex" splitSymbols="false">xy x2y 2x</math></p>
 expect:
     shows: '\operatorname{xyz}|\operatorname{xyz}|\operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}} x y_{u} v|2 x_{x} 2|2 x_{\operatorname{x2}}|3^{x} 2|x^{2} 3|\operatorname{x2}_{2} x|x y \operatorname{x2y} 2 x \operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}}|3^{\operatorname{x2}}|x^{2} 3|\operatorname{x2}_{2} x|\operatorname{xy} \operatorname{x2y} 2 x'
-expectedFailures:
-    cells:
-        ref: "#3481"
-        reason: "LaTeX is split into letters and digits, whatever splitSymbols says"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.function-symbols: which letters are functions
@@ -477,12 +465,6 @@ name: in LaTeX, and with a plus sign, E is a letter unless parseScientificNotati
 doenetML: |
     <p><math>2E+3</math>|<math parseScientificNotation>2E+3</math>|<math format="latex">2E3</math>|<math format="latex">2E+3</math>|<math format="latex" parseScientificNotation>2E3</math>|<math format="latex" parseScientificNotation>2E+3</math></p>
 expect: { shows: '2 E + 3|2000|2 \operatorname{E3}|2 E + 3|2000|2000' }
-expectedFailures:
-    cells:
-        ref: "#4319"
-        reason: "2E3 in LaTeX is split into E 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1722,7 +1704,6 @@ expectedFailures:
             - "after the load: $im.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
             - "after step 1 (typeMath): $t.anchor is"
-            - "after step 1 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"
