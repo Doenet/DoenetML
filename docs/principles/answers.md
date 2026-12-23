@@ -866,8 +866,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3746"
-        reason: "the submitted fields show blanks, before and after the reload (it once stopped the core at load)"
+        ref: "#4604"
+        reason: "the submitted fields show blanks, before and after the reload, where the answer also holds a choice input that selects several"
         fails:
             - "after step 4 (typeMath): shows"
             - "after step 5 (reload): shows"

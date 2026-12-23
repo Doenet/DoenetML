@@ -107,6 +107,99 @@ expectedFailures:
             - 'after the load: no warning at "<cascadeMessage>early</cascadeMessage>"'
 ```
 
+```yaml case
+name: a step's own message shows while it is next, again after a wrong answer takes it back, and the cascade's after it
+principle: cascade.num-completed
+doenetML: <cascade name="w"><problem><p>q1 <answer name="a1">2</answer></p></problem><problem><cascadeMessage>finish 1</cascadeMessage><p>q2 <answer name="a2">7</answer></p></problem><cascadeMessage>keep going</cascadeMessage><problem><p>q3 <answer name="a3">-1</answer></p></problem></cascade><p>$w.numCompleted</p>
+expect: { shows: "q1 [answer] finish 1 0" }
+steps:
+    - { do: typeMath, name: a1, value: "2", expect: { shows: "q1 [answer] finish 1 0" } }
+    - { do: submit, name: a1, expect: { shows: "q1 [answer] q2 [answer] keep going 1" } }
+    - { do: typeMath, name: a2, value: "7", expect: { shows: "q1 [answer] q2 [answer] keep going 1" } }
+    - { do: submit, name: a2, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] 2" } }
+    - { do: typeMath, name: a3, value: "-1", expect: { shows: "q1 [answer] q2 [answer] q3 [answer] 2" } }
+    - { do: submit, name: a3, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] 3" } }
+    - { do: typeMath, name: a1, value: "3", expect: { shows: "q1 [answer] q2 [answer] q3 [answer] 3" } }
+    - { do: submit, name: a1, expect: { shows: "q1 [answer] finish 1 0" } }
+```
+
+```yaml case
+name: each step's own message shows while it is next, one at a time, going back with a wrong answer
+principle: [cascade.num-completed, answer.hand-graded]
+doenetML: |
+    <cascade name="w">
+    <section boxed name="s1"><title>One</title><p>q1 <answer name="a1">2</answer></p><p>q2 <answer name="a2">0</answer></p><cascadeMessage>never</cascadeMessage></section>
+    <section boxed name="s2"><title>Two</title><p>q3 <answer name="a3">7</answer></p><cascadeMessage>finish one</cascadeMessage></section>
+    <section boxed name="s3"><title>Three</title><cascadeMessage>finish two</cascadeMessage><p>q4 <answer name="a4">-1</answer></p></section>
+    </cascade>
+    <p>$w.numCompleted of 3</p>
+expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3", renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3", renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: a1, value: "3", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3", renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: a2, value: "-1", expect: {} }
+    - do: submit
+      name: a2
+      expect:
+          shows: "One q1 [answer] q2 [answer] Two finish one Three 0 of 3"
+          renders: { s1: { titleColor: "var(--mainGray)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--mainGray)" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 2 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeMath, name: a4, value: "-1", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--lightGreen)" } } } }
+    - { do: typeMath, name: a3, value: "11", expect: {} }
+    - do: submit
+      name: a3
+      expect:
+          shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three finish two 1 of 3"
+          renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--mainGray)" }, s3: { titleColor: "var(--lightGreen)" } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "One q1 [answer] q2 [answer] Two q3 [answer] Three q4 [answer] 3 of 3", renders: { s1: { titleColor: "var(--lightGreen)" }, s2: { titleColor: "var(--lightGreen)" }, s3: { titleColor: "var(--lightGreen)" } } } }
+```
+
+```yaml case
+name: a message at the end comes back when a wrong answer holds a step back, a step of two answers completing once both are right
+principle: [cascade.steps, cascade.num-completed]
+doenetML: |
+    <cascade name="w">
+    <div><p>q1 <answer name="a1">2</answer></p><p>q2 <answer name="a2">0</answer></p></div>
+    <p>q3 <answer name="a3">7</answer></p>
+    <p>q4 <answer name="a4">-1</answer></p>
+    <cascadeMessage>continued</cascadeMessage>
+    </cascade>
+    <p>$w.numCompleted of 3</p>
+expect: { shows: "q1 [answer] q2 [answer] continued 0 of 3" }
+steps:
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "q1 [answer] q2 [answer] continued 0 of 3" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] continued 1 of 3" } }
+    - { do: typeMath, name: a1, value: "3", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "q1 [answer] q2 [answer] continued 0 of 3" } }
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] continued 1 of 3" } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] q4 [answer] 2 of 3" } }
+    - { do: typeMath, name: a2, value: "-1", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "q1 [answer] q2 [answer] continued 0 of 3" } }
+    - { do: typeMath, name: a2, value: "0", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] q4 [answer] 2 of 3" } }
+    - { do: typeMath, name: a4, value: "-1", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] q4 [answer] 3 of 3" } }
+    - { do: typeMath, name: a3, value: "11", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] continued 1 of 3" } }
+    - { do: typeMath, name: a3, value: "7", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "q1 [answer] q2 [answer] q3 [answer] q4 [answer] 3 of 3" } }
+```
+
 ## Placement
 
 ### cascadeMessage.placement: a message anywhere but in a cascade or directly in a step of one isn't drawn, with a warning

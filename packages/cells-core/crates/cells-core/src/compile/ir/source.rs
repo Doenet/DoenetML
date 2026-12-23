@@ -30,6 +30,11 @@ pub(crate) enum Sel {
     Coord(u8),
     Item(u8, u8),
     Port(u16),
+    /// How many coordinates: of one math whose tuple is known only as the
+    /// document runs, its count (`SymKind::Count`, 1 while it is blank, as
+    /// the current core counts it); else as many as the referent has
+    /// (#2989).
+    Dims,
 }
 
 /// A value not given (yet): an attribute's default when it has no value
@@ -263,6 +268,10 @@ impl Source {
     }
     pub(crate) fn coord(p: RefId, j: usize) -> Self {
         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Coord(byte(j)))))
+    }
+    /// How many coordinates `p` gives ([`Sel::Dims`]).
+    pub(crate) fn dims(p: RefId) -> Self {
+        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Dims)))
     }
     pub(crate) fn item(p: RefId, i: usize, j: usize) -> Self {
         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Item(byte(i), byte(j)))))

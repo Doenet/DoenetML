@@ -11,7 +11,8 @@ core.
 
 ### description.stray: a description written where nothing takes it isn't drawn, with a warning
 
-**Statement.** A `<description>` written directly where nothing takes it, as in a `<p>`, is a child that isn't taken: it isn't drawn, with a warning at the tag it is in
+**Statement.** A `<description>` written directly where nothing takes it, as in a `<p>` or directly in a
+`<document>`, is a child that isn't taken: it isn't drawn, with a warning at the tag it is in
 (DIAGNOSTICS-2.1). A reference to a description where nothing takes one acts exactly as a
 description written there, whatever it holds: it isn't drawn, with a warning at the reference.
 
@@ -33,6 +34,27 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<p>And <description>A desc</description> here.</p>"'
+```
+
+```yaml case
+name: a description directly in a document isn't drawn, with a warning at the document
+doenetML: <document><title>T</title><description>A desc</description><p>b</p></document>
+expect:
+    shows: T b
+    diagnostics:
+        - { level: warning, marks: "<document><title>T</title><description>A desc</description><p>b</p></document>", code: doenet-w0107 }
+expectedFailures:
+    js:
+        ref: "#4127"
+        reason: "the description is drawn, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<document><title>T</title><description>A desc</description><p>b</p></document>"'
+    cells:
+        ref: "#4128"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<document><title>T</title><description>A desc</description><p>b</p></document>"'
 ```
 
 ```yaml case
@@ -96,13 +118,6 @@ doenetML: <setup><description name="d"><p>A long description</p></description></
 expect:
     renders:
         ci: { description: A long description }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "the reference among the choices is refused: an error in the input's place"
-        fails:
-            - "after the load: renders ci: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\">'
 ```
 
 ```yaml case
@@ -134,15 +149,6 @@ expectedFailures:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
             - "after the load: renders ti: it is drawn as a textInput, which has no description"
             - 'after the load: unexpected warning doenet-w0107 at "$d"'
-    cells:
-        ref: "#4134"
-        reason: "the reference is refused as the input's value: an error in each input's place"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders mi:"
-            - "after the load: renders ti:"
-            - "after the load: unexpected error cells-no-default-prop"
-            - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
 ```yaml case

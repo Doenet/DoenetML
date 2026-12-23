@@ -2141,6 +2141,12 @@ impl<'a> Planning<'a> {
                     } else {
                         let correct =
                             self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
+                        // Without regard to case as the award, else its
+                        // answer, says.
+                        let equals = OpSpec::Sym(SymKind::TextEquals {
+                            case_insensitive: self.compare_attrs(&els)?.case_insensitive,
+                            exact: false,
+                        });
                         award_wiring.hidden(Source::op(
                             equals,
                             vec![

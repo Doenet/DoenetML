@@ -519,6 +519,19 @@ pub enum Error {
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
     ListTypeUnknown(String),
+    /// An `<updateValue type>` that disagrees with its target's type
+    /// (`doenet-e0096`): the target's is used.
+    #[error(
+        "This `<updateValue>` has `type=\"{written}\"`, but its `target` is a `<{target_tag}>`, so `newValue` is read as a `{ty}`. The `type` is ignored: remove it."
+    )]
+    UpdateValueTypeDisagrees {
+        /// The `type` as written, trimmed.
+        written: String,
+        /// The tag the target is written with.
+        target_tag: String,
+        /// The target's type, which `newValue` is read as.
+        ty: String,
+    },
     /// A select's options name a variant in a number of options other than
     /// it picks (`doenet-e0032`, ADR 0085).
     #[error(
