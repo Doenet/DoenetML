@@ -234,22 +234,11 @@ ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
 chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@closed                       #2866
-chart@decorative                   #2866
-chart@displayMode                  #2866
-chart@horizontalAlign              #2866
-chart@layout                       #2866
-chart@showBorder                   #2866
-chart@size                         #2866
-chart@width                        #2866
 chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
-chart.shortDescription             #2866
-chart.size                         #2866
-chart.width                        #2866
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -664,9 +653,7 @@ xLabel@anchor                      #2866
 xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
-xLabel.latex                       #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
-yLabel.latex                       #2866

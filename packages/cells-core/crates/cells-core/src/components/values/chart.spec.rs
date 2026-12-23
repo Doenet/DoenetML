@@ -34,4 +34,15 @@ spec! {
         expect { "t.value" = "0.5 2 [Sales]|0.8 1.5 []|0.3" }
         diagnostics ["doenet-w0143"]
     }
+
+    // Its size and width as a graph's, its short description, and the
+    // drawing's settings read back as written (#2866).
+    case "a chart's size, width and short description read back" {
+        doenet r#"<chart name="c" type="bar" width="300px" showBorder="false" horizontalAlign="left"><shortDescription>sales</shortDescription>1 2</chart>
+                  <chart name="d" type="bar" decorative>1 2</chart>
+                  <text name="t">$c.size $c.width $c.shortDescription $c.showBorder $c.horizontalAlign</text>
+                  <text name="u">$d.size $d.width [$d.shortDescription]</text>"#;
+        expect { "t.value" = "small 255 sales false left", "u.value" = "medium 425 []" }
+        diagnostics []
+    }
 }
