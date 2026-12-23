@@ -267,30 +267,6 @@ steps:
           references:
               - { ref: $cc.ans.creditAchieved, value: 0.5 }
               - { ref: $cc.ans.numSubmissions, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "an <answer> in a branch interface is refused, an error at the reference: o is an error box, and $cc.ans reads nothing"
-        fails:
-            - "after the load: o shows"
-            - 'after the load: unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 1 (submit): o shows"
-            - "after step 1 (submit): $cc.ans.creditAchieved is"
-            - "after step 1 (submit): $cc.ans.numSubmissions is"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 2 (setBoolean): o shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 3 (setBoolean): o shows"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 4 (submit): o shows"
-            - "after step 4 (submit): $cc.ans.numSubmissions is"
-            - 'after step 4 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 5 (typeMath): o shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 6 (submit): o shows"
-            - "after step 6 (submit): $cc.ans.creditAchieved is"
-            - "after step 6 (submit): $cc.ans.numSubmissions is"
-            - 'after step 6 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
 ```
 
 ### SAVING-2.1: a reload restores exactly what the reader saw
@@ -637,21 +613,6 @@ steps:
       expect: { shows: "1, 3, 5 1, 3, 5 [1]" }
     - { do: typeMath, name: mi, value: "7", expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
     - { do: reload, expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
-expectedFailures:
-    cells:
-        ref: "#3859"
-        reason: "the change is dropped, with a warning at the input (cells-request-lands-nowhere)"
-        fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - 'after step 3 (load): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 5 (reload): shows"
-            - 'after step 5 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -820,16 +781,6 @@ steps:
               - { ref: $c1.submitted, value: false }
               - { ref: $c2.submitted, value: true }
               - { ref: $c3.submitted, value: false }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> among a choice input's choices is an error: the input has no choices"
-        fails:
-            - "after the load: $c1.submitted is"
-            - "after the load: $c2.submitted is"
-            - "after the load: $c3.submitted is"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"'
-            - 'after step 1 (choose): Error: "ci" does not resolve'
 ```
 
 ### SAVING-2.3: saved state is keyed by what is written, not by build order

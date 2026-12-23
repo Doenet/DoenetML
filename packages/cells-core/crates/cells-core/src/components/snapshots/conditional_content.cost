@@ -27,3 +27,4 @@ a path inside an interface name follows the branch: cells 58 · essential 18 · 
 a boolean drives its choice: cells 15 · essential 1 · constant 10 · instrs 4 · components 7
 a condition reads another choice's interface read outside too: cells 60 · essential 11 · constant 26 · instrs 23 · components 19
 a name through a boxed choice is the missing value: cells 22 · essential 5 · constant 13 · instrs 4 · components 5
+a prop of an answer or a paragraph in a case is read through the interface: cells 73 · essential 13 · constant 21 · instrs 37 · components 14
