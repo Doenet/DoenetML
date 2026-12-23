@@ -535,8 +535,8 @@ steps:
       expect: { shows: "[2] 2, 3, 4, 5 [3]" }
 expectedFailures:
     cells:
-        ref: "#3949"
-        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
         fails:
             - "unexpected info doenet-i0054"
 ```
@@ -596,8 +596,8 @@ steps:
       expect: { shows: "[3] [5] 5, 6, 7 [5] [7] [3] 1, 2, 3 [2]" }
 expectedFailures:
     cells:
-        ref: "#3949"
-        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
         fails:
             - "unexpected info doenet-i0054"
 ```
@@ -628,8 +628,8 @@ steps:
       expect: { shows: "[10] [19] 1, 3, 5, 7, 9, 11, 13, 15, 17, 19 [3]" }
 expectedFailures:
     cells:
-        ref: "#3949"
-        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
         fails:
             - "unexpected info doenet-i0054"
 ```
@@ -693,8 +693,8 @@ steps:
       expect: { shows: "[false] [1] 9, 2, 3, 4, 5, 6, 7 [9] [2]" }
 expectedFailures:
     cells:
-        ref: "#3949"
-        reason: "a permanent info (i0054) at an index into a sequence whose length reads an input, which the current core doesn't give"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
         fails:
             - "after the load: unexpected info doenet-i0054 at \"$s[1]\""
             - "after the load: unexpected info doenet-i0054 at \"$s[2]\""

@@ -102,6 +102,33 @@ impl SourceReader<'_> {
         Some(s)
     }
 
+    /// Whether `v`, the value planned for attribute `a` that takes one
+    /// value, is one reference alone to a group of several: no one value,
+    /// so a type mismatch, warned at the reference (VALUES-1.4, #3015).
+    pub(in crate::compile) fn several_in_one(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        a: AttrId,
+        v: &Source,
+    ) -> bool {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = *v else {
+            return false;
+        };
+        let Some(m) = self.single_macro(a) else {
+            return false;
+        };
+        if self.group_of_several(ar, t, p).is_none() {
+            return false;
+        }
+        let display = self.dast.macro_display(m);
+        ar.type_mix(
+            m,
+            &format!("{display} is a <group> of several components, not one value"),
+        );
+        true
+    }
+
     pub(in crate::compile) fn single_macro(&self, a: AttrId) -> Option<NodeId> {
         let d = self.dast;
         let mut found = None;

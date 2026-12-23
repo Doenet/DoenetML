@@ -164,11 +164,11 @@ const RESOLVE_FAILURES: &[Findings] = &[
         ],
     ),
     (
+        // A bare reference to a whole conditional is an extend of it,
+        // rebuilt from its DoenetML (#3767).
         "whole-conditional-copied",
         r#"<conditionalContent name="cc" condition="true"><number name="x">1</number></conditionalContent><p>$cc</p>"#,
-        &[
-            "not allowed: copying a whole <conditionalContent>: reference its interface names instead",
-        ],
+        &[],
     ),
     (
         // A line is made into what it stands in as, its equation, and

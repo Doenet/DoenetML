@@ -268,11 +268,12 @@ spec! {
         expect { "m.value" = crate::program::MISSING }
     }
 
-    case "an extend of it is refused" {
+    // Rebuilt from its source's DoenetML, a choice of its own (#3767).
+    case "an extend of it loads" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc" condition="$n>0"><number>1</number></conditionalContent>
                   <conditionalContent extend="$cc"/>"#;
-        diagnostics["cells-banned"]
+        diagnostics[]
     }
 
     case "hide hides what it shows" {
@@ -355,5 +356,17 @@ spec! {
                   </conditionalContent>
                   <math name="m">$cc.x</math>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    // A prop of an answer or a paragraph named in a case is read through
+    // the interface, the answer as itself, not as its response (#3840).
+    case "a prop of an answer or a paragraph in a case is read through the interface" {
+        doenet r#"<booleanInput name="b" prefill="true"/>
+                  <conditionalContent name="cc"><case condition="$b">
+                    <answer name="ans"><mathInput name="mj" prefill="3"/><award><when>$mj = 3</when></award></answer>
+                    <p name="p">x</p>
+                  </case></conditionalContent>
+                  <number name="n">$cc.ans.numSubmissions</number><boolean name="h">$cc.p.hidden</boolean>"#;
+        expect { "n.value" = 0, "h.value" = 0 }
     }
 }

@@ -446,7 +446,10 @@ a property of the operator, not of what asks it.
 
 - Orientation turns an author's `Add` or `Sub` (or `RSub`) both of whose
   inputs lead to state into `AddBoth` or `SubBoth` (`program/scalar.rs`):
-  the same value, an inverse that drops (`drops`, no input written).
+  the same value, an inverse that drops (`drops`, no input written). Both
+  orientations do: the compile's (`graph/define.rs`), which the refuse
+  analysis reads, and the build's (`build/orient.rs`), which the program
+  runs.
 - So a drag through one is dropped, its other coordinates landing as
   before, with no new diagnostic; a binding of an input to one can never
   land (`cells-request-lands-nowhere`, #3178); an action whose target
@@ -463,5 +466,7 @@ a property of the operator, not of what asks it.
 
 Tests: `update_value.spec` "a sum of two changeable values can't be an
 action's target", `point.spec` "a drag through a sum of two changeable
-values leaves that coordinate", and `matrix.spec` "a matrix times a
-point".
+values leaves that coordinate", `matrix.spec` "a matrix times a point",
+and `slider.spec` "bound to a sum of two inputs, one emptied". A midpoint
+`($P+$Q)/2` of two points neither of which a flag holds is not dragged
+(interaction.md, #3374).

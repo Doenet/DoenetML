@@ -141,6 +141,12 @@ fn context(tag: &str) -> Context {
             attrs: r#"function="$probeFunction" initialValue="1" numIterates="2""#,
             ..BARE
         },
+        // An action that can never act is an error at load (#4120): one
+        // with a target.
+        "updateValue" => Context {
+            attrs: r#"target="$probeNumber" newValue="2""#,
+            ..BARE
+        },
         "regionBetweenCurves" => Context {
             before: "<graph>",
             body: "<function>x</function><function>2x</function>",

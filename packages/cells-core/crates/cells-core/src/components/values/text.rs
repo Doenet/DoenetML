@@ -152,6 +152,11 @@ pub(crate) fn text_of_children(
         {
             match ctx.stand_in(p) {
                 Some(q) => of_reference(ctx, wiring, q),
+                // A group of several: its content (PLACEMENT-1.1).
+                None if ctx.group_of_several(p) => ctx
+                    .content_joined(children, wiring, text_of)?
+                    .ok_or_else(mixed)?
+                    .into(),
                 // A group of other content: the blank, with
                 // `doenet-w0203`, as any other component with no value.
                 None => valueless_any(ctx, p)

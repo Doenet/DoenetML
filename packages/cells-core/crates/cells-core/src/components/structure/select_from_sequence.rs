@@ -229,6 +229,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let params = vec![from, step, to];
         plan_draws_avoiding(ctx, dist, n, params, exclude, combos, DRAW_ON, live)?.0
     };
+    // With `fixed` written (`fixed="false"`, `fixed="$f"`), a value drawn
+    // takes a write, which its hold decides (INHERITANCE-2.3, #3892).
+    if ctx.written_attr_nodes("fixed").is_some() {
+        wiring.written_over_entries();
+    }
     let value = if n == 0 {
         Wire::absent()
     } else {
