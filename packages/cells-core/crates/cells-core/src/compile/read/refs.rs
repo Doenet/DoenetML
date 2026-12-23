@@ -2370,8 +2370,12 @@ impl<'a> SourceReader<'a> {
                         .plan_index(ar, t, scope, expr, display)?
                         .entry_in(kids.len())
                     && (i + 1 < parts.len() || {
+                        // Not a sort's or a shuffle's, whose entries are
+                        // its children in another order.
                         let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
-                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
+                        !ek.def().flags.takes_no_whole_write
+                            && node != NodeId::NONE
+                            && self.dast.attr_peek(node, "hide").is_some()
                     })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
