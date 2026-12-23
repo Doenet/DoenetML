@@ -2314,21 +2314,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "yes|yes||yes" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "yes||yes|yes" }] } }
-expectedFailures:
-    cells:
-        ref: "#4752"
-        reason: "a copy of a conditionalContent is refused"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"/>"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"not $b\"/>"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\"/>"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copyWithState=\"$c\" condition=\"true\"/>"'
-            - "after step 1 (setBoolean): q shows"
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"not $b\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copyWithState=\"$c\" condition=\"true\"/>"'
 ```
 
 ```yaml case
