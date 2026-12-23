@@ -875,13 +875,6 @@ expectedFailures:
             - 'after the load: no warning at "bindValueTo=\"$t\""'
             - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
             - 'after step 2 (choose): no warning at "bindValueTo=\"$t\""'
-    cells:
-        ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing, and takes the choice"
-        fails:
-            - 'after the load: no warning at "bindValueTo=\"$t\""'
-            - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
-            - 'after step 2 (choose): no warning at "bindValueTo=\"$t\""'
 ```
 
 ### choiceInput.write: a value written to a choice input from elsewhere chooses the choice it names
