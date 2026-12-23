@@ -1,6 +1,6 @@
 {
     "reference/answer.mdx#0e5abc8a4b": {
         "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'"
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it"
     }
 }
