@@ -308,6 +308,10 @@ and `length`:
 - `midpoint`, with or without `slope` and `length`: the segment of that slope (0) and length (1) is
   centered on it.
 
+A `slope` of `Infinity` points the segment up, and one of `-Infinity` points it down; a negative
+`length` turns either the other way. Whichever way it points, the segment's `slope` property reads
+`Infinity` (lineSegment.properties).
+
 `midpointOffset` (from -1 to 1, 0 by default, a value past either end taken as that end) moves the
 point `midpoint` names along the segment: at -1 it is the first endpoint, at 1 the second. With
 one endpoint written, `midpointOffset="1"` makes `midpoint` the second endpoint; at -1, where it
@@ -338,6 +342,54 @@ expect:
         - { ref: $s.slope, value: 1 }
         - { ref: $s.length, value: 2 }
         - { ref: $t.length, value: 3 }
+```
+
+```yaml case
+name: a slope of -Infinity points the segment down, and its slope reads Infinity
+doenetML: |
+    <graph>
+      <lineSegment name="a" slope="-Infinity"/>
+      <lineSegment name="b" slope="-Infinity" length="2"/>
+      <lineSegment name="c" endpoints="(1,2)" slope="-Infinity"/>
+      <lineSegment name="d" midpoint="(0,0)" slope="-Infinity" length="2"/>
+      <lineSegment name="e" slope="Infinity" length="-3"/>
+      <lineSegment name="f" slope="-Infinity" length="-3"/>
+    </graph>
+expect:
+    renders:
+        a: { endpoints: [[0, 0], [0, -1]] }
+        b: { endpoints: [[0, 0], [0, -2]] }
+        c: { endpoints: [[1, 2], [1, 1]] }
+        d: { endpoints: [[0, 1], [0, -1]] }
+        e: { endpoints: [[0, 0], [0, -3]] }
+        f: { endpoints: [[0, 0], [0, 3]] }
+    references:
+        - { ref: $a.slope, value: .inf }
+        - { ref: $b.slope, value: .inf }
+        - { ref: $c.slope, value: .inf }
+        - { ref: $d.slope, value: .inf }
+        - { ref: $e.slope, value: .inf }
+        - { ref: $f.slope, value: .inf }
+        - { ref: $e.length, value: 3 }
+expectedFailures:
+    js:
+        ref: "#4423"
+        reason: "the slope of a segment pointing down is -Infinity"
+        fails:
+            - "after the load: $a.slope is"
+            - "after the load: $b.slope is"
+            - "after the load: $c.slope is"
+            - "after the load: $d.slope is"
+            - "after the load: $e.slope is"
+    cells:
+        ref: "#4424"
+        reason: "the slope of a segment pointing down is -Infinity"
+        fails:
+            - "after the load: $a.slope is"
+            - "after the load: $b.slope is"
+            - "after the load: $c.slope is"
+            - "after the load: $d.slope is"
+            - "after the load: $e.slope is"
 ```
 
 ```yaml case
@@ -562,20 +614,23 @@ expectedFailures:
 **Statement.** A segment's properties (PROPERTIES-1.1) are `endpoints`, its endpoints as points, an
 index reaching one endpoint and a second index one coordinate (`$s.endpoints[2]`,
 `$s.endpoints[2][1]`, PROPERTIES-1.5); `numDimensions`; `length`, the distance between its
-endpoints; `slope`, the rise over the run from the first endpoint to the second (for a vertical
-segment, `Infinity` going up and `-Infinity` going down, and `NaN` for a segment of length 0, which
-has no direction, VALUES-2.3; a blank for a segment with a coordinate that is blank or isn't a
-number, VALUES-1.2); and `midpoint`, the point halfway between its endpoints. Whether a midpoint
-worked out from numbers is written exactly or as a decimal is open (#4066), so the cases check only
-midpoints that are the same either way. A segment has no `text`, `latex` or `value` of its own.
+endpoints; `slope`, the rise over the run between its endpoints, the same whichever is first (for a
+vertical segment `Infinity`, never `-Infinity`, whichever way it points; `NaN` for a segment of
+length 0, which has no direction, VALUES-2.3; a blank for a segment with a coordinate that is blank
+or isn't a number, VALUES-1.2); and `midpoint`, the point halfway between its endpoints. Whether a
+midpoint worked out from numbers is written exactly or as a decimal is open (#4066), so the cases
+check only midpoints that are the same either way. A segment has no `text`, `latex` or `value` of
+its own.
 
-A change to `slope` or `length` through a reference (an input bound to it) moves the endpoints:
-a new `slope` turns the segment about its midpoint, keeping its length, and a new `length` scales
-it about its midpoint, keeping its direction (INTERACTION-1.2). The `length` property is a
-distance, never negative: a negative length written this way is ignored, and an input bound to the
-length snaps back to it, as for any change refused (INTERACTION-1.1), with no diagnostic. A new `midpoint`
-written this way (an input bound to `$s.midpoint.x`) translates the segment so that its midpoint
-is the one written, as a point written from the midpoint, dragged, does (lineSegment.drag).
+A change to `slope` or `length` through a reference (an input bound to it) moves the endpoints: a
+new `slope` turns the segment about its midpoint, keeping its length, and a new `length` scales it
+about its midpoint, keeping its direction (INTERACTION-1.2). The `length` property is a distance,
+never negative: a negative length written to it this way is ignored, and an input bound to the
+length snaps back to it, as for any change refused (INTERACTION-1.1), with no diagnostic. (A drag
+can write a negative number back to the source of a `length` attribute, which gives the direction,
+lineSegment.drag; the property is still the distance.) A new `midpoint` written this way (an input
+bound to `$s.midpoint.x`) translates the segment so that its midpoint is the one written, as a point
+written from the midpoint, dragged, does (lineSegment.drag).
 
 ```yaml case
 name: the endpoints, the length, the slope and the midpoint
@@ -604,9 +659,7 @@ expectedFailures:
 ```
 
 ```yaml case
-# Pinning: no principle decides the slope of a vertical segment. Both cores give the rise over a run
-# of 0 the rise's sign.
-name: a vertical segment's slope is Infinity going up and -Infinity going down, and a segment of length 0 has none
+name: a vertical segment's slope is Infinity whichever way it points, and a segment of length 0 has none
 doenetML: |
     <graph>
       <lineSegment name="s" endpoints="(1,0) (1,3)"/>
@@ -619,8 +672,19 @@ expect:
         - { name: p, shows: "NaN" }
     references:
         - { ref: $s.slope, value: .inf }
-        - { ref: $t.slope, value: -.inf }
+        - { ref: $t.slope, value: .inf }
         - { ref: $u.length, value: 0 }
+expectedFailures:
+    js:
+        ref: "#4423"
+        reason: "the slope of a segment pointing down is -Infinity"
+        fails:
+            - "after the load: $t.slope is"
+    cells:
+        ref: "#4424"
+        reason: "the slope of a segment pointing down is -Infinity"
+        fails:
+            - "after the load: $t.slope is"
 ```
 
 ```yaml case
@@ -1181,22 +1245,26 @@ expectedFailures:
 
 **Statement.** A segment in a graph can be dragged two ways. Dragged by the line, the whole segment
 moves: both endpoints move by the same amount, rigidly or not at all (INTERACTION-1.4). Dragged by
-one endpoint, that endpoint moves where it is dropped and the other stays where it is, whatever
-the segment is written with: a segment placed by a `midpoint`, a `slope` or a `length` takes the
-two endpoints the drag leaves, and its midpoint, slope and length follow them. Where the drag lands
-is what every change does (INTERACTION-1.2): an endpoint written from a point moves that point, and
-a `midpoint`, `slope` or `length` written from another value is written back to it. A vertical
-segment placed by both a `slope` and a `length` is written back with the slope `Infinity` going up
-and `-Infinity` going down, and the length the distance between its endpoints, never negative. One
-whose second endpoint is dragged to the left of its first, where a slope points to the right, has
-its length written back negative, which points it the other way (lineSegment.defined-by), so the
-endpoint stays where it was dropped; its `length` property stays the distance. A point extending an endpoint (`<point extend="$s.endpoints[1]"/>`) is that endpoint, so dragging it
-is dragging that endpoint's handle: the endpoint moves alone and the other holds, also for a
-segment placed by a `slope`, a `length` or a `midpoint`. A whole drag of a segment whose endpoint
-is written from a point that is constrained moves the segment by where that point lands, and one
-whose endpoint is written from a fixed point doesn't move (INTERACTION-1.4); its other endpoint
-can still be dragged alone. A point written from the segment's `midpoint`, dragged, translates the
-segment so that its midpoint is where the point is dropped.
+one endpoint, that endpoint moves where it is dropped and the other stays where it is, whatever the
+segment is written with: a segment placed by a `midpoint`, a `slope` or a `length` takes the two
+endpoints the drag leaves, and its midpoint, slope and length follow them. Where the drag lands is
+what every change does (INTERACTION-1.2): an endpoint written from a point moves that point, and a
+`midpoint`, `slope` or `length` written from another value is written back to it. A segment placed
+by both a `slope` and a `length` is written back with the slope of its endpoints, `Infinity` when
+vertical, and the length signed for its direction: a slope points to the right, and `Infinity` up
+(lineSegment.defined-by), so where the drag leaves the second endpoint to the left of the first,
+or straight below it, whichever endpoint is dragged, the length is written back negative, which points the segment the other way, and
+the endpoint stays where it was dropped. With its second endpoint dragged 2 units straight below
+the first, it writes back the slope `Infinity` and the length -2. Its `length` property stays the distance
+(lineSegment.properties). A segment placed by a `slope` and no `length`, its second endpoint dragged
+straight below its first, writes back the slope `Infinity` too, and the dragged endpoint is kept,
+not placed again from the slope, through a reload as well. A point extending an endpoint (`<point extend="$s.endpoints[1]"/>`) is
+that endpoint, so dragging it is dragging that endpoint's handle: the endpoint moves alone and the
+other holds, also for a segment placed by a `slope`, a `length` or a `midpoint`. A whole drag of a
+segment whose endpoint is written from a point that is constrained moves the segment by where that
+point lands, and one whose endpoint is written from a fixed point doesn't move (INTERACTION-1.4);
+its other endpoint can still be dragged alone. A point written from the segment's `midpoint`,
+dragged, translates the segment so that its midpoint is where the point is dropped.
 Which parts a reader may drag: `draggable` holds the whole segment and `endpointsDraggable` each
 endpoint alone, `endpointsDraggable` being `draggable` unless written (INHERITANCE-1.3); `fixed`
 and `fixLocation` hold both (INHERITANCE-1.1, INHERITANCE-1.2). A reload restores the segment
@@ -1648,7 +1716,7 @@ steps:
 ```
 
 ```yaml case
-name: a vertical segment placed by a slope and a negative length, dragged, writes back the distance and puts the direction in the slope
+name: a vertical segment placed by a slope and a length, dragged, keeps the slope Infinity and puts the direction in the length's sign
 doenetML: |
     <number name="m">Infinity</number>
     <number name="L">-3</number>
@@ -1660,7 +1728,7 @@ expect:
         - { ref: $m, value: .inf }
         - { ref: $L, value: -3 }
         - { ref: $v.length, value: 3 }
-        - { ref: $v.slope, value: -.inf }
+        - { ref: $v.slope, value: .inf }
 steps:
     - do: drag
       name: v
@@ -1670,18 +1738,135 @@ steps:
           renders:
               v: { endpoints: [[0, 1], [0, -3]] }
           references:
-              - { ref: $m, value: -.inf }
-              - { ref: $L, value: 4 }
+              - { ref: $m, value: .inf }
+              - { ref: $L, value: -4 }
               - { ref: $v.length, value: 4 }
+    - do: drag
+      name: v
+      part: 2
+      to: [0, 3]
+      expect:
+          renders:
+              v: { endpoints: [[0, 1], [0, 3]] }
+          references:
+              - { ref: $m, value: .inf }
+              - { ref: $L, value: 2 }
+    - do: drag
+      name: v
+      part: 2
+      to: [0, -1]
+      expect:
+          renders:
+              v: { endpoints: [[0, 1], [0, -1]] }
+          references:
+              - { ref: $m, value: .inf }
+              - { ref: $L, value: -2 }
+              - { ref: $v.length, value: 2 }
+              - { ref: $v.slope, value: .inf }
+    - do: reload
+      expect:
+          renders:
+              v: { endpoints: [[0, 1], [0, -1]] }
+          references:
+              - { ref: $m, value: .inf }
+              - { ref: $L, value: -2 }
 expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the first endpoint translates a segment placed by a slope and a length"
+    js:
+        ref: "#4423"
+        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance"
         fails:
-            - "after step 1 (drag): renders v: endpoints"
+            - "after the load: $v.slope is"
             - "after step 1 (drag): $m is"
             - "after step 1 (drag): $L is"
+            - "after step 3 (drag): $m is"
+            - "after step 3 (drag): $L is"
+            - "after step 3 (drag): $v.slope is"
+            - "after step 4 (reload): $m is"
+            - "after step 4 (reload): $L is"
+    cells:
+        ref: "#4424, #3369, #4125"
+        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance; a drag of the first endpoint translates the segment, and a vertical segment reloads with no endpoints"
+        fails:
+            - "after the load: $v.slope is"
+            - "after step 1 (drag): renders v: endpoints"
+            - "after step 1 (drag): $L is"
             - "after step 1 (drag): $v.length is"
+            - "after step 3 (drag): $m is"
+            - "after step 3 (drag): $L is"
+            - "after step 3 (drag): $v.slope is"
+            - "after step 4 (reload): renders v: endpoints"
+            - "after step 4 (reload): $m is"
+            - "after step 4 (reload): $L is"
+```
+
+```yaml case
+name: a segment placed by a slope and no length, dragged straight down, writes back Infinity and keeps the drop through a reload
+doenetML: |
+    <number name="m">1</number>
+    <number name="n">1</number>
+    <graph>
+      <lineSegment name="s" slope="$m"/>
+      <lineSegment name="t" endpoints="(1,1)" slope="$n"/>
+    </graph>
+expect:
+    references:
+        - { ref: $m, value: 1 }
+        - { ref: $n, value: 1 }
+steps:
+    - do: drag
+      name: s
+      part: 2
+      to: [0, -3]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [0, -3]] }
+          references:
+              - { ref: $m, value: .inf }
+              - { ref: $s.slope, value: .inf }
+    - do: drag
+      name: t
+      part: 2
+      to: [1, -2]
+      expect:
+          renders:
+              t: { endpoints: [[1, 1], [1, -2]] }
+          references:
+              - { ref: $n, value: .inf }
+              - { ref: $t.slope, value: .inf }
+    - do: reload
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [0, -3]] }
+              t: { endpoints: [[1, 1], [1, -2]] }
+          references:
+              - { ref: $m, value: .inf }
+              - { ref: $n, value: .inf }
+              - { ref: $s.slope, value: .inf }
+expectedFailures:
+    js:
+        ref: "#4423"
+        reason: "a drag straight down writes back the slope -Infinity"
+        fails:
+            - "after step 1 (drag): $m is"
+            - "after step 1 (drag): $s.slope is"
+            - "after step 2 (drag): $n is"
+            - "after step 2 (drag): $t.slope is"
+            - "after step 3 (reload): $m is"
+            - "after step 3 (reload): $n is"
+            - "after step 3 (reload): $s.slope is"
+    cells:
+        ref: "#4424, #4125"
+        reason: "a drag straight down writes back the slope -Infinity, and a vertical segment reloads with no endpoints"
+        fails:
+            - "after step 1 (drag): $m is"
+            - "after step 1 (drag): $s.slope is"
+            - "after step 2 (drag): $n is"
+            - "after step 2 (drag): $t.slope is"
+            - "after step 3 (reload): renders s: endpoints"
+            - "after step 3 (reload): renders t: endpoints"
+            - "after step 3 (reload): $m is"
+            - "after step 3 (reload): $n is"
+            - "after step 3 (reload): $s.slope is"
 ```
 
 ```yaml case

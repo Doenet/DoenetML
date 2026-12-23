@@ -81,7 +81,9 @@ expectedFailures:
 **Statement.** A line always has two points to be drawn through. With nothing written, it is the
 x-axis, drawn through `(1,0)` and `(0,0)`. With one point written and no `slope`, the second is the
 origin. With `slope` written: through the point written, or through the origin when none is, the
-second point one unit from the first along the line, to the right.
+second point one unit from the first along the line, to the right; for a `slope` of `Infinity`,
+one unit above the first, and for `-Infinity`, one unit below. Either way the line's `slope` reads
+`Infinity` (line.properties).
 
 ```yaml case
 # Pinning: no principle decides where a line with nothing, or with one point, written is drawn;
@@ -108,6 +110,59 @@ expect:
         - { ref: $s.slope, value: 2 }
         - { ref: $ps.slope, value: 3 }
         - { ref: $n.slope, value: -3 }
+```
+
+```yaml case
+name: a slope of Infinity or -Infinity, written or typed, draws a vertical line whose slope reads Infinity
+doenetML: |
+    <mathInput name="mi" prefill="1"/>
+    <graph>
+      <line name="g" slope="-Infinity"/>
+      <line name="h" slope="Infinity"/>
+      <line name="i" through="(1,2)" slope="-Infinity"/>
+      <line name="l" through="(1,2)" slope="$mi"/>
+    </graph>
+expect:
+    renders:
+        g: { points: [[0, 0], [0, -1]] }
+        h: { points: [[0, 0], [0, 1]] }
+        i: { points: [[1, 2], [1, 1]] }
+    references:
+        - { ref: $g.slope, value: .inf }
+        - { ref: $h.slope, value: .inf }
+        - { ref: $i.slope, value: .inf }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-∞"
+      expect:
+          renders:
+              l: { points: [[1, 2], [1, 1]] }
+          references:
+              - { ref: $l.slope, value: .inf }
+    - do: typeMath
+      name: mi
+      value: "∞"
+      expect:
+          renders:
+              l: { points: [[1, 2], [1, 3]] }
+          references:
+              - { ref: $l.slope, value: .inf }
+expectedFailures:
+    js:
+        ref: "#4423"
+        reason: "a slope of -Infinity reads -Infinity"
+        fails:
+            - "after the load: $g.slope is"
+            - "after the load: $i.slope is"
+            - "after step 1 (typeMath): $l.slope is"
+    cells:
+        ref: "#4424"
+        reason: "a slope of -Infinity reads -Infinity"
+        fails:
+            - "after the load: $g.slope is"
+            - "after the load: $i.slope is"
+            - "after step 1 (typeMath): $l.slope is"
 ```
 
 ### line.equation: a line written as an equation
@@ -803,12 +858,13 @@ expectedFailures:
 
 **Statement.** A line's properties (PROPERTIES-1.1) are `points`, the two points it is written
 through, an index reaching one point and a second index one coordinate (`$l.points[2]`,
-`$l.points[2][1]`, PROPERTIES-1.5); `numDimensions`; `slope`, the rise over the run from the first
-point to the second (for a vertical line, `Infinity` going up and `-Infinity` going down);
-`equation`, an equation of the line; `xIntercept` and `yIntercept`; `coeff0`, `coeffVar1` and
-`coeffVar2`, the constant and the coefficients of the two variables of the equation written as
-`coeffVar1·x + coeffVar2·y + coeff0 = 0`; and `variables`. A line through two points has the
-equation `0 = A x + B y + C` (`0 = -3 x + 2 y - 1` through `(1,2)` and `(3,5)`). Whether a value
+`$l.points[2][1]`, PROPERTIES-1.5); `numDimensions`; `slope`, the rise over the run between its two
+points, the same whichever is first (a vertical line's is `Infinity`, never `-Infinity`, however the
+line is written: through two points in either order, or as any equation of it, since a line has no
+direction); `equation`, an equation of the line; `xIntercept` and `yIntercept`; `coeff0`,
+`coeffVar1` and `coeffVar2`, the constant and the coefficients of the two variables of the equation
+written as `coeffVar1·x + coeffVar2·y + coeff0 = 0`; and `variables`. A line through two points has
+the equation `0 = A x + B y + C` (`0 = -3 x + 2 y - 1` through `(1,2)` and `(3,5)`). Whether a value
 worked out from numbers is written exactly or as a decimal is open (#4066), so the cases check
 values compared as math, and equations shown only where both are written the same. A line has no
 `value`.
@@ -858,18 +914,38 @@ expectedFailures:
 ```
 
 ```yaml case
-# Pinning: no principle decides the slope of a vertical line. Both cores give the rise over a run
-# of 0 the rise's sign.
-name: a vertical line's slope is Infinity going up and -Infinity going down
+name: a vertical line's slope is Infinity however it is written
 doenetML: |
     <graph>
       <line name="u" through="(1,2) (1,5)"/>
       <line name="d" through="(1,5) (1,2)"/>
+      <line name="a" equation="x = 3"/>
+      <line name="b" equation="3 = x"/>
+      <line name="c" equation="-5x - 15 = 0"/>
+      <line name="e" equation="0 = x - 3"/>
     </graph>
 expect:
     references:
         - { ref: $u.slope, value: .inf }
-        - { ref: $d.slope, value: -.inf }
+        - { ref: $d.slope, value: .inf }
+        - { ref: $a.slope, value: .inf }
+        - { ref: $b.slope, value: .inf }
+        - { ref: $c.slope, value: .inf }
+        - { ref: $e.slope, value: .inf }
+expectedFailures:
+    js:
+        ref: "#4423"
+        reason: "the slope is -Infinity through two points going down, and for x = 3 and 0 = x - 3"
+        fails:
+            - "after the load: $d.slope is"
+            - "after the load: $a.slope is"
+            - "after the load: $e.slope is"
+    cells:
+        ref: "#4424"
+        reason: "the slope is -Infinity through two points going down, and for x = 3"
+        fails:
+            - "after the load: $d.slope is"
+            - "after the load: $a.slope is"
 ```
 
 ```yaml case
