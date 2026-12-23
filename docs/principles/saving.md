@@ -995,7 +995,7 @@ steps:
     - { do: reload, expect: { shows: "[false] [hello] hello" } }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4252"
         reason: "disabled on a <textInput> is an unsupported attribute: an error box"
         fails:
             - "after the load: shows"

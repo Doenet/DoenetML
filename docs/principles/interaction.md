@@ -828,8 +828,8 @@ check an answer or set off an action. An author who wants to follow each keystro
 binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
 value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3599 (the cells core never sets a math input's `valueChanged` or
 `immediateValueChanged`); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
-core: an edit comes back, and is entered, when its value returns to what the edit was typed over
-while its case is withheld).
+core: an edit comes back when its value returns to what the edit was typed over, and is entered
+while its case is withheld or at a reload).
 
 **Cases.**
 
@@ -1231,13 +1231,20 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
     - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
-    # the same through a reload while the case is withheld
+    # the same through a reload while the case is withheld, from an entered value
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
     - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
     - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
     - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
     - { do: reload, expect: { shows: "[false] [4] 4" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the value comes back while the input is shown, and through a reload
+    - { do: typeText, name: cc.w, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [1] [6] 1" } }
+    - { do: typeText, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: typeText, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
     # with an else, without a reload and through one
     - do: load
       doenetML: |
@@ -1251,6 +1258,7 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
     - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
     - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
     - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
@@ -1260,16 +1268,22 @@ steps:
 expectedFailures:
     cells:
         ref: "#4434"
-        reason: "the edit comes back, and is entered, when the value returns to what it was typed over while the case is withheld"
+        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
         fails:
             - "after step 4 (typeText): shows"
             - "after step 5 (setBoolean): shows"
             - "after step 10 (typeText): shows"
             - "after step 11 (setBoolean): shows"
-            - "after step 12 (editText): shows"
+            - "after step 16 (typeText): shows"
+            - "after step 17 (reload): shows"
+            - "after step 18 (setBoolean): shows"
             - "after step 22 (typeText): shows"
-            - "after step 23 (setBoolean): shows"
-            - "after step 24 (editText): shows"
+            - "after step 23 (reload): shows"
+            - "after step 28 (typeText): shows"
+            - "after step 29 (setBoolean): shows"
+            - "after step 34 (typeText): shows"
+            - "after step 35 (reload): shows"
+            - "after step 36 (setBoolean): shows"
 ```
 
 ```yaml case

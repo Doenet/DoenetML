@@ -1365,10 +1365,16 @@ steps:
     - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
     - { do: reload, expect: { shows: "[false] [4] no 4" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the value comes back while the input is shown, and through a reload
+    - { do: typeMath, name: cc.w, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [1] [6] 1" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: typeMath, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
 expectedFailures:
     cells:
         ref: "#3460, #4434"
-        reason: "a bound math input's box shows its value while an edit is typed; the edit comes back, and is entered, when the value returns to what it was typed over while the case is withheld"
+        reason: "a bound math input's box shows its value while an edit is typed; the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
         fails:
             - "after step 1 (editMath): shows"
             - "after step 6 (editMath): shows"
@@ -1392,6 +1398,8 @@ expectedFailures:
             - "after step 52 (typeMath): shows"
             - "after step 53 (reload): shows"
             - "after step 54 (setBoolean): shows"
+            - "after step 56 (editMath): shows"
+            - "after step 59 (reload): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
