@@ -634,8 +634,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\"$10\"'
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mj\" prefill=\"10%\"'
 ```
 
 ```yaml case
@@ -707,7 +705,8 @@ expect: { references: [{ ref: $mi, value: 10000 }] }
 
 **Statement.** A math input's value, `$mi` or `$mi.value`, is what the reader last entered (Enter,
 or leaving the input), or what it is bound to (INTERACTION-1.1); `immediateValue` is what is typed
-now, entered or not, and is the value again once it is entered or the value changes. A bound input
+now, entered or not, and is the value again once it is entered; a change to the value from
+elsewhere replaces an edit not entered (INTERACTION-1.8). A bound input
 writes what is entered, not what is typed (INTERACTION-1.1), and an action triggered with the input
 (`triggerWith="$mi"`) runs on an entry, not on a keystroke (ACTIONS-1.1). An index reaches an entry of the value
 (`$mi[2]`, NAMES-1.3), and the value's properties are a math's (`numDimensions`, `x`, `y`,
@@ -891,13 +890,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input's matrix can't be indexed: $mi.matrix[$i] is cells-path-too-deep, a blank"
+        reason: "an entry of a math input's matrix is its row as a tuple, ( 2 ), where the case shows a 1 by 1 matrix; and an index read from an input is an info"
         fails:
             - "after the load: p shows"
-            - 'unexpected error cells-path-too-deep at "$mi.matrix[$i]"'
             - "after step 1 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$mi.matrix[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.matrix[$i]"'
 ```
 
 ```yaml case
@@ -1161,6 +1161,120 @@ steps:
       expect:
           showsOf: [{ name: p, shows: "5, y, 7|5, NaN, 7" }]
           diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
+```
+
+```yaml case
+principle: SAVING-2.4
+name: an edit whose value changes from elsewhere is gone, and doesn't come back when its case, withheld, is shown again
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><mathInput name="w" bindValueTo="$x"/></case></conditionalContent>
+    <p>$x</p>
+expect: { shows: "[true] [1] [1] 1" }
+steps:
+    # an edit, withheld, whose value changes while the case is withheld
+    - { do: editMath, name: cc.w, value: "4", expect: { shows: "[true] [1] [4] 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [«a»] «a»" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[false] [8] 8" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [8] [8] 8" } }
+    # an edit whose value changes while it is shown, then comes back while the case is withheld
+    - { do: typeMath, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] 8" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the value changes to the edit itself, and the edit is the value
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the same through a reload while the case is withheld
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] 8" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: reload, expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: reload, expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # with an else
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><mathInput name="w" bindValueTo="$x"/></case><else>no</else></conditionalContent>
+          <p>$x</p>
+      expect: { shows: "[true] [1] [1] 1" }
+    - { do: editMath, name: cc.w, value: "4", expect: { shows: "[true] [1] [4] 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [«b»] no «b»" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[false] [8] no 8" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [8] [8] 8" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [8] [6] 8" } }
+    - { do: typeMath, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: reload, expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # with an else, without a reload: the value changes to the edit itself
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # with an else: the value changes while shown, then comes back while the case is withheld
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] no 8" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] no 8" } }
+    - { do: typeMath, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: reload, expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the value comes back while the input is shown, and through a reload
+    - { do: typeMath, name: cc.w, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: editMath, name: cc.w, value: "6", expect: { shows: "[true] [1] [6] 1" } }
+    - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: typeMath, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
+expectedFailures:
+    cells:
+        ref: "#3460, #4434"
+        reason: "a bound math input's box shows its value while an edit is typed; the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
+        fails:
+            - "after step 1 (editMath): shows"
+            - "after step 6 (editMath): shows"
+            - "after step 9 (typeMath): shows"
+            - "after step 10 (setBoolean): shows"
+            - "after step 11 (editMath): shows"
+            - "after step 16 (editMath): shows"
+            - "after step 19 (typeMath): shows"
+            - "after step 20 (reload): shows"
+            - "after step 21 (setBoolean): shows"
+            - "after step 22 (editMath): shows"
+            - "after step 26 (reload): shows"
+            - "after step 27 (setBoolean): shows"
+            - "after step 29 (editMath): shows"
+            - "after step 33 (editMath): shows"
+            - "after step 39 (editMath): shows"
+            - "after step 42 (typeMath): shows"
+            - "after step 43 (setBoolean): shows"
+            - "after step 44 (editMath): shows"
+            - "after step 49 (editMath): shows"
+            - "after step 52 (typeMath): shows"
+            - "after step 53 (reload): shows"
+            - "after step 54 (setBoolean): shows"
+            - "after step 56 (editMath): shows"
+            - "after step 59 (reload): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
@@ -1489,9 +1603,7 @@ expectedFailures:
         reason: "a prefill naming a computed math is unsupported; format and prefillLatex are unsupported (#2996)"
         fails:
             - "after the load: $u1 is"
-            - "after the load: $u4 is"
             - 'unexpected error cells-unsupported at "<mathInput name=\"u1\" prefill=\"$u\"/>"'
-            - 'unexpected error cells-bad-math at "<mathInput name=\"u4\"'
 ```
 
 ```yaml case

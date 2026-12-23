@@ -362,6 +362,11 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
         add("referencesAreFunctionSymbols", None);
     }
+    // The digits its credit shows, read where a reference reads the
+    // credit (`credit_digits`).
+    if t.prop_index("displayDigitsForCreditAchieved").is_some() {
+        add("displayDigitsForCreditAchieved", None);
+    }
     // Whether it is hidden: a type with a `hide` prop reads it from its
     // attribute, whatever its planner (`plan_display`).
     if t.prop_index("hide").is_some() {

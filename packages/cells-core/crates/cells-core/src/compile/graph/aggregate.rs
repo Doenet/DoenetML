@@ -336,13 +336,25 @@ impl crate::components::containers::spreadsheet::placement::PlaceTree for Stamp<
         Stamp::children(self, c)
     }
 
+    /// As written on it, else on what it extends, as the build's.
     fn attr(&self, c: Comp, name: &str) -> Option<String> {
-        let Comp::Elem(t, e) = c else { return None };
-        let node = self.c.plans.templates[t.index()].row(e).node;
-        if node == NodeId::NONE {
-            return None;
+        let mut c = c;
+        for _ in 0..64 {
+            let Comp::Elem(t, e) = c else { return None };
+            let node = self.c.plans.templates[t.index()].row(e).node;
+            if node != NodeId::NONE
+                && let Some(text) =
+                    crate::components::containers::spreadsheet::placement::written_attr(
+                        self.c.dast,
+                        node,
+                        name,
+                    )
+            {
+                return Some(text);
+            }
+            c = *self.extends.get(&(t, e))?;
         }
-        crate::components::containers::spreadsheet::placement::written_attr(self.c.dast, node, name)
+        None
     }
 }
 

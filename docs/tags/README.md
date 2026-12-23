@@ -528,6 +528,14 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a statistics table's drawn cells`: the text of each cell of the table a
   `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
   nothing for and `renders` describes only for what a graph draws.
+- `a step for <fractionInput>`: typing into a fraction input's numerator or denominator, entered
+  or not.
+- `the "answered" event`: the event a host receives when a value is entered in an input, by the
+  reader or by the core entering an edit for them, with the response.
+- `a reload with other flags`: a `reload` whose host gives other flags than the load's (a document
+  made `readOnly` after the reader worked in it); a case's `flags` are the same at every load.
+- `a drag of a <boolean> in a graph`: a drag of a `<boolean>` drawn in a graph, by its anchor,
+  which the `drag` step doesn't take.
 - `the whitespace between a container's children`: a space written between two children of a
   container that has no `text` to read (a `<blockQuote>`), which the core sends the renderer as a
   string between them; `shows` reads whitespace alike, space or none, and no `renders` field

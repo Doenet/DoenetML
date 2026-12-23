@@ -413,6 +413,12 @@ impl<'c> Stamp<'c> {
                         if !rows.is_empty() {
                             self.g.made[m as usize].children = rows;
                         }
+                        // A copy of a collect holds copies of what it
+                        // gathers, as the build makes them (CORE-REQUESTS
+                        // row 97): what reads it reads them.
+                        if rt.gathers() {
+                            self.g.made[m as usize].gathers_of = Some(referent);
+                        }
                     }
                 }
             }

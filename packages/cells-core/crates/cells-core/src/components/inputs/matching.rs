@@ -49,6 +49,9 @@ component! {
     sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
         written [matchState, submittedResponses],
     props {
+        // The digits its credit shows where it is referenced (ADR 0124,
+        // `credit_digits`).
+        displayDigitsForCreditAchieved: echo("3"),
         numPremises: by_planner,
         numResponses: by_planner { read_by_action },
         // Rendered: a renderer names a response by its place shown, which
@@ -90,6 +93,8 @@ component! {
     // What its Check Work button says, as written.
     presentation { submitLabel }
     attributes {
+        // The digits its credit shows where a reference reads it.
+        displayDigitsForCreditAchieved: Text,
         matchPartial: Bool(true),
         shuffleOrder: Bool(true),
         allowMultipleMatches: Bool(false),

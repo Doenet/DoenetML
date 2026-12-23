@@ -1535,20 +1535,6 @@ expect:
         - { ref: "$lx[1]", value: x+1 }
         - { ref: $lm.numItems, value: 1 }
         - { ref: "$mi.list[2]", value: 5 }
-expectedFailures:
-    cells:
-        ref: "#2987, #2996"
-        reason: "a math and a math input have no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$x.list"'
-            - "after the load: $l.numItems is"
-            - "after the load: $l[3] is"
-            - "after the load: $m.list[2] is"
-            - "after the load: $v.list[2] is"
-            - "after the load: $lx[1] is"
-            - "after the load: $mi.list[2] is"
 ```
 
 ```yaml case

@@ -261,6 +261,22 @@ impl SourceReader<'_> {
                 p
             };
             if let Some(bracket) = placeholder_bracket(toks, k) {
+                // A list written with nothing in it, all a pair of round,
+                // square or angle brackets holds: no tuple of no entries,
+                // the blank, with an info (doenet-i0064, LISTS-2.9).
+                if matches!(bracket, Bracketed::Alone(shape) if shape != crate::sym::Shape::Set)
+                    && self.names_empty_list(ar, t, p)
+                    && self.dast.kind(m) == NodeKind::Macro
+                {
+                    let display = self.dast.macro_display(m);
+                    ar.warn(
+                        m,
+                        "doenet-i0064",
+                        &format!(
+                            "`${display}` is an empty list: in brackets it gives no entries there"
+                        ),
+                    );
+                }
                 ar.list_brackets.insert(p, bracket);
             }
             plans.push(p);
@@ -906,6 +922,33 @@ impl SourceReader<'_> {
             }
             Error::BadMath { text, reason }
         })
+    }
+}
+
+impl SourceReader<'_> {
+    /// Whether reference `p`, planned from template `t`, names a `<list>`
+    /// written with nothing in it: no children, no `extend`.
+    fn names_empty_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((rt, x)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(rt).elems[x.index()];
+        el.node != NodeId::NONE
+            && (crate::components::values::list::is_list(el.component_type)
+                || matches!(
+                    el.component_type.type_decl(),
+                    crate::components::TypeDecl::ListOf(_)
+                ))
+            && el.extend.is_none()
+            && self
+                .dast
+                .children(el.node)
+                .iter()
+                .all(|&n| self.dast.kind(n) == NodeKind::Text && self.dast.str(n).trim().is_empty())
     }
 }
 

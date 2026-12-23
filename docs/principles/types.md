@@ -984,6 +984,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$d.submittedResponse\"/>"'
             - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$e.submittedResponse\"/>"'
             - "after step 1 (submit): Error"
+            - "after the load: unexpected error doenet-e0065 at \"<boolean extend=\\\"$cc\\\"/>\""
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load
