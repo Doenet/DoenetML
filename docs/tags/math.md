@@ -72,19 +72,6 @@ doenetML: |
     <p><math>$g</math>|<math>2$g</math>|<math>$g^2</math>|<math>($g, 1)</math>|<math>sin($g)</math>|<math>$w</math>|<math>2$s^2</math></p>
     <p><math><group><math>x</math><math>y</math></group></math>|<math>2<group><math>x</math><math>y</math></group>^2</math></p>
 expect: { shows: 'x y|2 x y|x y^{2}|(x y, 1)|\sin(x y)|a b c|2 (x + 1) y^{2} x y|2 x y^{2}' }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error at each math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g^2</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($g, 1)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>sin($g)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$w</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$s^2</math>"'
 ```
 
 ```yaml case
@@ -138,11 +125,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3015"
-        reason: "an extend of a group in a math is a blank or nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -162,11 +144,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3015, #2957"
-        reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -176,17 +153,6 @@ doenetML: <group name="g"><math>x</math> <mathInput name="i" prefill="y"/></grou
 expect: { showsOf: [{ name: p, shows: "x y|2 x y^{2}" }] }
 steps:
     - { do: typeMath, name: i, value: "z", expect: { showsOf: [{ name: p, shows: "x z|2 x z^{2}" }] } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error at each math"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
 ```
 
 ### math.notation: text notation
@@ -1414,12 +1380,6 @@ doenetML: |
     <setup><number name="a">2</number><number name="b">3</number><math name="x">x</math><matrix name="M"><row>1 2</row></matrix></setup>
     <p name="p"><sum name="s">$a $b</sum>|<sum name="t">$a $x</sum>|<sum name="u">$M[1][2] $b</sum></p><p name="q">$s.isNumber|$t.isNumber|$u.isNumber</p>
 expect: { showsOf: [{ name: p, shows: "5|2+x|5" }, { name: q, shows: "true|false|true" }] }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a sum has no isNumber property"
-        fails:
-            - "after the load: q shows"
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows

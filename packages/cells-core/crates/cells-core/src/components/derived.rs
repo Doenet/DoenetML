@@ -1129,6 +1129,12 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
     }
 }
 
+/// Whether the derived prop `name` of `ty` is a boolean its operator
+/// makes (a sum's `isNumber`, #2987), which a reference shows as one.
+pub(crate) fn derived_boolean(ty: ComponentType, name: &str) -> bool {
+    derived_type(ty, name) == Some(super::types::PropType::Is(ComponentType::Boolean))
+}
+
 /// The echo of `ty` named `name`, if it has one.
 pub(crate) fn echo_named(ty: ComponentType, name: &str) -> Option<Echo> {
     echoes_of(ty).find(|(_, d)| d.name == name)?.1.echo
@@ -1194,17 +1200,19 @@ pub(crate) fn matrix_line(op: u8) -> Option<bool> {
 pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)> {
     use ComponentType as C;
     Some(match ty {
-        C::Line => (StyleKind::Stroke, "line"),
+        // A type the current core makes as another's (a `<bestFitLine>`
+        // is a `<line>`) has its noun.
+        C::Line | C::BestFitLine | C::EquilibriumLine => (StyleKind::Stroke, "line"),
         C::LineSegment => (StyleKind::Stroke, "line segment"),
         C::Ray => (StyleKind::Stroke, "ray"),
         C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
-        C::Curve => (StyleKind::Stroke, "curve"),
+        C::Curve | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
         C::Function => (StyleKind::Stroke, "function"),
         C::SlopeField => (StyleKind::Stroke, "slope field"),
         C::VectorField => (StyleKind::Stroke, "vector field"),
         C::Parabola => (StyleKind::Stroke, "parabola"),
-        C::Polyline => (StyleKind::Stroke, "polyline"),
-        C::Point | C::PointList => (StyleKind::Marker, "point"),
+        C::Polyline | C::CobwebPolyline => (StyleKind::Stroke, "polyline"),
+        C::Point | C::PointList | C::Endpoint | C::EquilibriumPoint => (StyleKind::Marker, "point"),
         C::Circle => (StyleKind::ClosedShape, "circle"),
         C::Polygon => (StyleKind::ClosedShape, "polygon"),
         C::Triangle => (StyleKind::ClosedShape, "triangle"),
@@ -1220,18 +1228,24 @@ pub(crate) const DESCRIBED: &[ComponentType] = {
     use ComponentType as C;
     &[
         C::Line,
+        C::BestFitLine,
+        C::EquilibriumLine,
         C::LineSegment,
         C::Ray,
         C::Vector,
         C::VectorList,
         C::Curve,
+        C::EquilibriumCurve,
         C::Function,
         C::SlopeField,
         C::VectorField,
         C::Parabola,
         C::Polyline,
+        C::CobwebPolyline,
         C::Point,
         C::PointList,
+        C::Endpoint,
+        C::EquilibriumPoint,
         C::Circle,
         C::Polygon,
         C::Triangle,

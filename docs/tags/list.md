@@ -718,20 +718,15 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
             - 'after step 4 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
-            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -758,13 +753,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -849,44 +841,24 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after the load: unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after the load: unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
 ```
 
 ```yaml case

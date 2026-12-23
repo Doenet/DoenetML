@@ -48,3 +48,19 @@ fn an_extends_echo_is_its_referents() {
     assert_eq!(text(&doc, "pe"), "true false");
     assert_eq!(text(&doc, "pf"), "false false");
 }
+
+/// An operator over math takes a `<math>`'s `renderMode` and reads it back;
+/// a mode that is neither is an error at it, read as unwritten.
+#[test]
+fn an_operators_render_mode_is_read_back() {
+    let doc = load(
+        r#"<abs name="a" renderMode="display">x</abs><sum name="s"><math>x</math></sum>
+           <p name="p">$a.renderMode $s.renderMode</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "display inline");
+    let bad = load(r#"<abs renderMode="wide">x</abs>"#).unwrap();
+    let codes: Vec<&str> = bad.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["cells-bad-keyword"], "{:?}", bad.diagnostics());
+}

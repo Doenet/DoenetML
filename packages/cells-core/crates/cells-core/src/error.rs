@@ -526,6 +526,17 @@ pub enum Error {
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
     ListTypeUnknown(String),
+    /// An action whose target can never take a change, as the DoenetML
+    /// alone shows: fixed, or computed with no way back (#4120,
+    /// ACTIONS-1.2): an error at load, boxing the action.
+    #[error(
+        "this <{0}> can never act: its target can never take a change (it is fixed, or computed with no way back, as a sum of two values or a <sort>'s values are)"
+    )]
+    ActionNeverActs(String),
+    /// An action the DoenetML shows can never act, for the reason given
+    /// (#4120, ACTIONS-1.3, ACTIONS-1.6): an error at load, boxing it.
+    #[error("{0}")]
+    ActionCannotAct(String),
     /// An `<updateValue type>` that disagrees with its target's type
     /// (`doenet-e0096`): the target's is used.
     #[error(
@@ -623,6 +634,20 @@ pub enum Error {
         need: f64,
         /// How many values the sequence holds.
         length: f64,
+    },
+    /// A parameter of a load-time choice whose range the load can't
+    /// analyse (`$a^2`): `doenet-e0074` at the attribute, quoting `part`,
+    /// what it can't analyse (CHOICES-2.6, #3163).
+    #[error(
+        "`{attr}` of `<{tag}>` reads `{part}`, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`."
+    )]
+    ChoiceNotAnalysable {
+        /// The choice's tag.
+        tag: String,
+        /// The parameter's attribute.
+        attr: String,
+        /// What it can't analyse, as written.
+        part: String,
     },
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).

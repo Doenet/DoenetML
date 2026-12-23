@@ -1270,7 +1270,8 @@ where it lands: a copy is the source's DoenetML with its names still meaning wha
 
 **Related.** COPIES-1.4, COPIES-1.7, REFERENCES-1.8, NAMES-1.5.
 
-**Status.** Holds.
+**Status.** Known violations: #4474 (the JavaScript core: a copy of a number made while it is a blank
+doesn't follow what it reads), #3210 (and shows `NaN`).
 
 **Cases.**
 
@@ -1284,6 +1285,36 @@ expect: { shows: 1 1 2 1 }
 name: an outside referent is kept where two names would make it ambiguous
 doenetML: <section name="A"><number name="n">1</number><group name="g"><p>$n</p></group></section><section name="U"><group copy="$A.g"/></section><section><number name="n">2</number></section>
 expect: { shows: 1 1 1 2 }
+```
+
+```yaml case
+name: a copy made while its source is a blank follows what the source reads once there is a value, and a copy of the source's value stays a blank
+principle: COPIES-1.5
+doenetML: |
+    <mathInput name="mi"/><setup><number name="j">$mi</number><math name="m">$mi</math><number name="k">$mi+1</number><point name="P">($mi,2)</point></setup>
+    <p name="p"><number copy="$j"/>|<number copy="$k"/></p><p name="q"><math copy="$m"/>|<point copy="$P"/></p><p name="r"><number copy="$j.value"/></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|(＿,2)" }, { name: r, shows: "＿" }] }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7|8" }, { name: q, shows: "7|(7,2)" }, { name: r, shows: "＿" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "7|8" }, { name: q, shows: "7|(7,2)" }, { name: r, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#4474, #3210"
+        reason: "a copy of a number made while it is a blank stays NaN"
+        fails:
+            - "after the load: p shows"
+            - "after the load: r shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): r shows"
+            - "after step 2 (reload): p shows"
+            - "after step 2 (reload): r shows"
+    cells:
+        ref: "#4477"
+        reason: "a number copied from a blank value is NaN"
+        fails:
+            - "after the load: r shows"
+            - "after step 1 (typeMath): r shows"
+            - "after step 2 (reload): r shows"
 ```
 
 ```yaml case
@@ -1476,8 +1507,8 @@ a reference in it keeps its referent (COPIES-1.6).
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #3982 (the cells core doesn't draw a label in a paragraph), #4418 (the cells core: a copy of
-a tag made from a property keeps following it).
+value), #3982 (the cells core doesn't draw a label in a paragraph), #4477 (the cells core: a number
+copied from a blank is `NaN`), #4418 (and a copy of a tag made from a property keeps following it).
 
 **Cases.**
 
@@ -1719,12 +1750,6 @@ expect:
     shows: "(1, 2) (5, 2) 2"
     diagnostics:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -1771,8 +1796,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
-blank with no message), #4426 (the cells core doesn't add a `<choice>` written in a copy of a
-`<choiceInput>`).
+blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
+`y`, `xs` or `coords`), #4426 (and a `<choice>` written in a copy of a `<choiceInput>` isn't added).
 
 **Cases.**
 
@@ -1828,6 +1853,56 @@ doenetML: |
     <p><repeatForSequence copy="$rN"><text>x</text></repeatForSequence></p>
     <p><repeatForSequence copy="$r1"><text>y</text></repeatForSequence></p>
 expect: { shows: "1, 2 7, 7 1x, 2x 7x, 7x 1xy, 2xy" }
+```
+
+```yaml case
+name: content written on a copy replaces the x, y, xs, coords or displacement of its source, and an attribute written on the copy comes before it
+principle: VALUES-2.6
+doenetML: |
+    <graph><point name="S" x="1" y="2"/><point name="Q" xs="1 2"/><point name="R" coords="(1,2)"/><vector name="V" x="1" y="2"/><vector name="W" xs="1 2"/><vector name="D" displacement="(1,2)"/><point name="A" copy="$S">(3,4)</point><point name="B" copy="$Q">(3,4)</point><point name="C" copy="$R">(3,4)</point><vector name="E" copy="$V">(3,4)</vector><vector name="F" copy="$W"><point>(3,4)</point></vector><vector name="G" copy="$D">(3,4)</vector><point name="H" copy="$S" x="9">(3,4)</point><vector name="I" copy="$V" y="9">(3,4)</vector></graph><p name="p">$A|$B|$C|$E|$F|$G|$H|$I</p>
+expect: { showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(3,4)|(9,4)|(3,9)" }] }
+expectedFailures:
+    cells:
+        ref: "#4479"
+        reason: "the x, y, xs, coords or displacement of the source is kept, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"B\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"H\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"E\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"F\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"G\"'
+            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"I\"'
+```
+
+```yaml case
+name: an attribute written on a copy comes before the content written on it, with a warning, though its source was given by content
+principle: VALUES-2.6
+doenetML: |
+    <graph><point name="S">(1,2)</point><point name="T"><math>(1,2)</math></point><vector name="V">(1,2)</vector><vector name="W"><math>(1,2)</math></vector>
+    <point name="A" copy="$S" xs="7 8">(3,4)</point><point name="B" copy="$T" coords="(7,8)">(3,4)</point><vector name="C" copy="$V" xs="7 8">(3,4)</vector><vector name="D" copy="$W" displacement="(7,8)">(3,4)</vector></graph><p name="p">$A|$B|$C|$D</p>
+expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(7,8)" }], diagnostics: [{ level: warning, marks: '<point name="A" copy="$S" xs="7 8">(3,4)</point>' }, { level: warning, marks: '<point name="B" copy="$T" coords="(7,8)">(3,4)</point>' }, { level: warning, marks: '<vector name="C" copy="$V" xs="7 8">(3,4)</vector>' }, { level: warning, marks: '<vector name="D" copy="$W" displacement="(7,8)">(3,4)</vector>' }] }
+```
+
+```yaml case
+name: content written on a copy of a property that is a point or a vector replaces its value
+principle: COPIES-1.5
+doenetML: |
+    <graph><vector name="V">(1,2)</vector><polygon name="pg" vertices="(1,2) (3,4) (5,1)"/><point name="A" copy="$V.head">(7,8)</point><point name="B" copy="$pg.vertices[1]">(7,8)</point><vector name="C" copy="$V.displacement">(7,8)</vector><point name="D" copy="$V.head" x="9">(7,8)</point><point name="E" copyWithState="$V.head">(7,8)</point><point name="F" copy="$V.head"><label>L</label></point></graph><p name="p">$A|$B|$C|$D|$E|$F</p>
+expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(9,8)|(7,8)|(1,2)" }] }
+expectedFailures:
+    cells:
+        ref: "#4358"
+        reason: "a copy of a property that is a point is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\"'
+            - 'after the load: unexpected error cells-unsupported at "<vector name=\"C\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"D\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"E\"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"F\"'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's

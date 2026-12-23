@@ -1242,10 +1242,11 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
-    /// Bare reference `p` to a wrapper of one as a reference to the
+    /// Bare reference `p`, an action's target, to a wrapper of one (or a
+    /// conditional content of cases of one each) as a reference to the
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
     pub(crate) fn through_one(&mut self, p: RefId) -> Option<RefId> {
-        self.p.through_one(self.t, p)
+        self.p.target_through_one(self.t, p)
     }
 
     /// How a point is constrained to what `p` names: its type's
@@ -1861,6 +1862,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.item_refs(self.t, p)
     }
 
+    /// Whether reference `p` names a `<group>` holding several components,
+    /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
+    pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
+        self.p.names_group_of_several(self.t, p)
+    }
+
     /// How this list reads the text of its items: its literal
     /// `splitSymbols` and `functionSymbols` (#2986), read.
     pub(crate) fn list_read_opts(&self) -> Option<crate::sym::ParseOpts> {
@@ -2310,6 +2317,55 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
+    /// An info with code `code` about the element's attribute `attr`,
+    /// decided at compile and present for good (DIAGNOSTICS-2.2, #3949):
+    /// what a reader may enter there that the element can't use.
+    pub(crate) fn info_at_attribute(&mut self, attr: &str, code: &'static str, message: &str) {
+        let mut d = Diagnostic::info(code, Some(self.node()), message.into());
+        d.attribute = Some(attr.to_string());
+        self.p.ar.report(d);
+    }
+
+    /// The input a value `source` reads directly, by a reference written
+    /// in the attribute (`xMin="$n"` of a `<mathInput name="n">`), as the
+    /// reference shows it: what a reader enters reaches it as entered.
+    pub(crate) fn input_read_by(&mut self, source: &Source) -> Option<String> {
+        let refs: Vec<RefId> = match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, _))) => vec![*p],
+            Source::Flow(Flow::Op(_, args)) => args
+                .iter()
+                .filter_map(|a| match a {
+                    Arg::Ref(p, _) => Some(*p),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        refs.into_iter().find_map(|p| {
+            let ty = self.reference_type(p).ok().flatten()?;
+            ty.is_input().then(|| self.ref_shown(p))
+        })
+    }
+
+    /// [`Self::warn_at_attribute`], with arguments that are lists (a
+    /// catalog's `$attributes`, which a translation joins and counts).
+    pub(crate) fn warn_listing_at_attribute(
+        &mut self,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) -> Warned {
+        let node = self.node();
+        let args = lists
+            .into_iter()
+            .map(|(k, v)| (k, crate::diagnostics::Arg::List(v)))
+            .collect();
+        self.p
+            .ar
+            .warn_at_attribute_args(node, attr, code, message, args)
+    }
+
     /// [`Self::warn_at_attribute`], about attribute `attr` of the
     /// element's child `child` (a `<choice>`'s `preSelect`).
     pub(crate) fn warn_at_child_attribute(
@@ -2429,6 +2485,27 @@ impl<'a> PlanCtx<'_, 'a> {
         let id = ar.arena.push(Expr::Operator(args.to_vec()));
         ar.sym_text.insert(id, SymText::Spelled(text));
         id
+    }
+
+    /// Expression `id`, an operator over `operand` spelled as the operand
+    /// itself (`(text)`), read as the operand's text is read: its
+    /// `format`, `splitSymbols` and the like carried, where the operand
+    /// has them. A no-op for an operand read as text by default.
+    pub(crate) fn read_as_operand(&mut self, id: ExprId, operand: ExprId) {
+        let ar = &mut self.p.ar;
+        let Some(opts) = ar
+            .sym_text
+            .get(&operand)
+            .and_then(|t| t.opts())
+            .map(|o| o.into_owned())
+        else {
+            return;
+        };
+        if let Some(SymText::Spelled(text)) = ar.sym_text.get(&id) {
+            let text = text.clone();
+            ar.sym_text
+                .insert(id, SymText::SpelledAs(text, Box::new(opts)));
+        }
     }
 
     // The element's wiring.

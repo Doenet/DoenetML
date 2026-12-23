@@ -2282,12 +2282,6 @@ expect:
     shows: "a black"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
-expectedFailures:
-    cells:
-        ref: "#4198"
-        reason: 'no error at styleNumber="0" (#4198; ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2321,12 +2315,6 @@ expect:
     shows: "(1, 2) 3"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on an object drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -2344,12 +2332,6 @@ expect:
     shows: "[graph] 1"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: 'no error at styleNumber="0" on a graphical object (ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2381,8 +2363,8 @@ steps:
               - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
 expectedFailures:
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
             - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
@@ -2417,8 +2399,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$mi": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
@@ -2450,12 +2432,6 @@ expect:
         P: { style: { markerColor: "#1f5dff", markerColorDarkMode: "#648FFF" } }
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: 'a point is sent with no style; also no error at styleNumber="0" (#3163)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2486,8 +2462,8 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
 ```
@@ -2533,8 +2509,8 @@ expectedFailures:
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
     cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber from a reference that reads 0"
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
@@ -2593,13 +2569,6 @@ steps:
               - { ref: $P.textStyleDescription, value: red with a blue background }
           diagnostics:
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber outside a graph: the diagnostics of ADR 0126, decision 5, are not made yet; the colors are right"
-        fails:
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2648,17 +2617,6 @@ steps:
           diagnostics:
               - { level: info, marks: 'styleNumber="2"' }
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
-        fails:
-            - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3829,12 +3787,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "3, 2 [graph] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: 'fixed="false" on the sequence is ignored: the drag leaves the entry, (1, 4)'
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case

@@ -1822,6 +1822,7 @@ mod arity {
             OpSpec::Vec(VecOp::SequenceParams { given: 0b0110 }),
             OpSpec::Vec(VecOp::SequenceCount { n_exclude: 1 }),
             OpSpec::Vec(VecOp::SequenceEntry { n_exclude: 1 }),
+            OpSpec::Vec(VecOp::SequenceWritten),
             OpSpec::Vec(VecOp::BinCounts {
                 edges: 3,
                 values: 2,
@@ -2006,6 +2007,7 @@ mod arity {
                 VecOp::SequenceParams { .. } => 51,
                 VecOp::SequenceCount { .. } => 52,
                 VecOp::SequenceEntry { .. } => 53,
+                VecOp::SequenceWritten => 141,
                 // After the symbolic operators 54 and 55.
                 VecOp::Moments { .. } => 57,
                 // After the symbolic operators to 66.
@@ -2138,7 +2140,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 141;
+    const N_TAGS: usize = 142;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

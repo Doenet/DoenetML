@@ -210,6 +210,42 @@ impl Outlining<'_> {
                 }
                 continue;
             }
+            // Over a list of components, each of its items, objects of
+            // the one type they share (LISTS-2.5, REPEATS-2.1).
+            if self.outlined(rt).elems[re.index()]
+                .component_type
+                .plays(Role::ItemList)
+            {
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_none() && plan.entries.is_empty() {
+                    let items = self.rd().list_items(rt, re);
+                    let types: Vec<Option<ComponentType>> = items
+                        .iter()
+                        .map(|c| match c {
+                            Child::Elem(x) => {
+                                let el = &self.outlined(rt).elems[x.index()];
+                                let ty = el.component_type;
+                                (matches!(el.body, Body::Plain)
+                                    && ty.typing().is_some_and(|k| {
+                                        k.kind == crate::components::types::TypeKind::Object
+                                    }))
+                                .then_some(ty)
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    if let [Some(first), ..] = types[..]
+                        && types.iter().all(|&ty| ty == Some(first))
+                    {
+                        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                        let it = &mut self.outlined_mut(sub).elems[0];
+                        it.component_type = first;
+                        it.planned_as = first;
+                        self.ar.forget_walks();
+                    }
+                }
+                continue;
+            }
             // Over a `<collect>`, each component it gathers (REPEATS-2.1).
             // Not one of a type whose copy takes its referent's list (a
             // circle's points): such a copy is placed before collects

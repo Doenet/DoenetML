@@ -2110,7 +2110,7 @@ impl<'a> Planning<'a> {
                 ));
             }
             let mut award_wiring = ElemWiring::of(Role::Award.ty());
-            let credit = self.award_credit(t, a, &form.attr_els())?;
+            let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
             let (written, credit) = clamp_credit(&mut award_wiring, credit);
             let holds = match form.when {
                 // A condition, its `$ti` the submitted text (outlining's
@@ -2355,7 +2355,7 @@ impl<'a> Planning<'a> {
                         self.plan_condition_content(t, a, &form.nodes, compare, &mut award_wiring)?
                     }
                 };
-                let credit = self.award_credit(t, a, &form.attr_els())?;
+                let credit = self.award_credit(t, a, &form.attr_els(), &mut award_wiring)?;
                 let (written, credit) = clamp_credit(&mut award_wiring, credit);
                 let holds = award_wiring.hidden(Source::op(
                     OpSpec::Eq,
@@ -2508,7 +2508,7 @@ impl<'a> Planning<'a> {
     ) -> Result<Vec<(u32, ElemId)>> {
         let mut wiring = ElemWiring::of(Role::Award.ty());
         let mut reads = Vec::new();
-        let credit = self.award_credit(t, form.e, &form.attr_els())?;
+        let credit = self.award_credit(t, form.e, &form.attr_els(), &mut wiring)?;
         let (written, credit) = clamp_credit(&mut wiring, credit);
         // The nearest setting holds: the `<when>`'s own, then the award's,
         // then the answer's.
@@ -2855,7 +2855,13 @@ impl<'a> Planning<'a> {
 
     /// An award's `credit`: what the attribute says (1 without one), which
     /// is not state, so a literal is a constant.
-    fn award_credit(&mut self, t: TemplateId, a: ElemId, els: &[NodeId]) -> Result<Source> {
+    fn award_credit(
+        &mut self,
+        t: TemplateId,
+        a: ElemId,
+        els: &[NodeId],
+        wiring: &mut ElemWiring,
+    ) -> Result<Source> {
         let d = self.rd.dast;
         Ok(match els.iter().find_map(|&el| d.attr(el, "credit")) {
             // Literal math (`1/6`): its number, as the current core
@@ -2868,6 +2874,18 @@ impl<'a> Planning<'a> {
                     .and_then(|text| constant_number(text.trim())) =>
             {
                 Source::given(v)
+            }
+            // A comparison (`$mi > 2`): the boolean it is, 1 or 0, as the
+            // current core reads a credit (VALUES, "credit takes a
+            // boolean").
+            Some(c)
+                if d.attr_children(c).iter().any(|&n| {
+                    d.kind(n) == NodeKind::Text && d.str(n).contains(['<', '>', '=', '≠', '≤', '≥'])
+                }) =>
+            {
+                let nodes = d.attr_children(c).to_vec();
+                let port = self.plan_condition(t, a, wiring, &nodes)?;
+                Source::alias(Arg::Own(port))
             }
             Some(c) => {
                 self.rd
@@ -2965,7 +2983,8 @@ impl<'a> Planning<'a> {
             // text (ANSWERS-2.1).
             Some(ValueKind::Text) => response::Props {
                 response: Source::reference(p),
-                submitted: Source::Leaf(Leaf::GivenText(None)),
+                // Nothing submitted yet: the missing value, shown blank.
+                submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
             },
@@ -3018,8 +3037,10 @@ impl<'a> Planning<'a> {
             )
         } else if matches!(response, ResponseKind::Text(_)) || choice_text.is_some() {
             // A `<textInput>`'s submitted text (VALUES-1.4).
+            // Nothing submitted yet: the missing value, shown blank, as an
+            // unsubmitted math is.
             (
-                Source::Leaf(Leaf::GivenText(None)),
+                Source::Leaf(Leaf::missing_text()),
                 Source::own(submitted_port),
             )
         } else {
@@ -3090,6 +3111,7 @@ impl<'a> Planning<'a> {
         let min_width = crate::components::inputs::math_input::Texts {
             min_width: self.ar.intern_literal(self.rd.dast, "50px"),
             empty: self.ar.intern_literal(self.rd.dast, ""),
+            prefill_latex: None,
         };
         self.tables[t.index()].plans[mi.index()].props =
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())

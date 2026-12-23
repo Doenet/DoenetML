@@ -300,6 +300,7 @@ impl Error {
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
             Error::AttributeIgnored { attr, .. } => Some(attr),
             Error::ChoiceNotConstant(c) => Some(&c.attr),
+            Error::ChoiceNotAnalysable { attr, .. } => Some(attr),
             Error::UnsupportedAttribute { attr, .. }
             | Error::UndeclaredModuleAttribute { attr } => Some(attr),
             _ => None,
@@ -325,6 +326,12 @@ impl Error {
                 ("typeWritten", written.clone()),
                 ("targetTag", target_tag.clone()),
                 ("type", ty.clone()),
+            ]),
+            Error::ChoiceNotAnalysable { tag, attr, part } => BTreeMap::from([
+                ("through", "other".to_string()),
+                ("attribute", attr.clone()),
+                ("componentType", tag.clone()),
+                ("part", part.clone()),
             ]),
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
@@ -452,6 +459,7 @@ impl Error {
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
+            ActionNeverActs(_) | ActionCannotAct(_) => "cells-action-never-acts",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",
@@ -471,6 +479,7 @@ impl Error {
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            ChoiceNotAnalysable { .. } => "doenet-e0074",
             SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
             AttributeIgnored { .. } => "cells-attribute-ignored",

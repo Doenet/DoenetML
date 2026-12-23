@@ -361,6 +361,15 @@ pub(crate) mod abs {
             displayBlanks: display,
             ..anchor
         }
+        attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
+            // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+            format: Text,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
+        }
         children: Value,
         planner: Plan(plan),
     }
@@ -426,6 +435,13 @@ pub(crate) mod set_small_to_zero {
             ..anchor
         }
         attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
+            // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+            format: Text,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
             threshold: Scalar,
         }
         children: Value,
@@ -498,6 +514,10 @@ pub(crate) mod wrap_number_periodic {
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
+        }
+        attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         children: Value,
         planner: Props,

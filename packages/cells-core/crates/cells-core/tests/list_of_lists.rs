@@ -141,3 +141,50 @@ fn a_repeat_of_several_components_an_iteration_is_no_value() {
         doc.diagnostics()
     );
 }
+
+/// An index into a list of components naming a group of several is a
+/// copy of the group, whole (#3163 A, LISTS-2.5).
+#[test]
+fn an_index_naming_a_group_copies_it() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<list name="l"><group><math>1</math><math>x</math></group></list><p name="p">$l[1]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1x");
+}
+
+/// A group of several by reference in a list of points is an error at the
+/// reference, a missing point.
+#[test]
+fn a_group_of_several_in_a_list_of_points_is_an_error_at_it() {
+    let doc = load(
+        r#"<group name="g"><math>1</math><math>2</math></group><list name="l" type="point">$g</list>"#,
+    )
+    .unwrap();
+    assert_eq!(errors(&doc), ["cells-list-of-lists"]);
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "cells-list-of-lists")
+        .unwrap();
+    assert!(d.message.contains("<group>"), "{}", d.message);
+}
+
+/// A shuffle keeps a group of several whole, written in it or an item of
+/// a list of components it reads.
+#[test]
+fn a_shuffle_keeps_a_group_of_several_whole() {
+    let written = load(
+        r#"<shuffle name="s"><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>"#,
+    )
+    .unwrap();
+    assert!(errors(&written).is_empty(), "{:?}", errors(&written));
+    assert_eq!(shown(&written, "s"), "12, 12");
+    let listed = load(
+        r#"<list name="l"><group><math>1</math><math>x</math></group></list><shuffle name="s">$l</shuffle>"#,
+    )
+    .unwrap();
+    assert!(errors(&listed).is_empty(), "{:?}", errors(&listed));
+    assert_eq!(shown(&listed, "s"), "1x");
+}

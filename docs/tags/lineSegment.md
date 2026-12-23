@@ -1310,13 +1310,6 @@ steps:
               l: { endpoints: [[4, 3], [-4, -4]] }
               P: { coords: [4, 3] }
               Q: { coords: [-4, -4] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "the whole drag writes each endpoint, and the one from the free point goes where it was asked"
-        fails:
-            - "after step 1 (drag): renders l: endpoints"
-            - "after step 1 (drag): renders Q: coords"
 ```
 
 ```yaml case
@@ -1516,10 +1509,10 @@ steps:
               - { ref: $K, value: 2 }
 expectedFailures:
     cells:
-        ref: "#3369, #4125"
-        reason: "a drag of the first endpoint translates a segment placed by a slope, and a vertical segment reloads with no endpoints"
+        ref: "#4125"
+        reason: "a vertical segment reloads with no endpoints"
         fails:
-            - 'after a save and reload: <graph> (<document> (the document''s child 1)''s child 11)''s child 2 is {"element":"lineSegment","props":{"draggable":true,"endpointsDraggable":true,"labelForGraph":"","labelHasLatex":false,"labelPosition":"center","movable":true,"numericalEndpoints":[[null,null],[null,null]],"selectedStyle":{"backgroundColor":"","backgroundColorDarkMode":"","backgroundColorWord":"","backgroundColorWordDarkMode":"","fillColor":"#1f5dff","fillColorDarkMode":"#648FFF","fillColorWord":"blue","fillColorWordDarkMode":"blue","fillOpacity":0.3,"fillPatternOpacity":1,"fillStyle":"solid","fillStyleWord":"","highContrastColor":"#2963FF","highContrastColorDarkMode":"#92B4FF","highContrastColorWord":"blue","highContrastColorWordDarkMode":"blue","lineColor":"#1f5dff","lineColorDarkMode":"#648FFF","lineColorWord":"blue","lineColorWordDarkMode":"blue","lineOpacity":0.7,"lineStyle":"solid","lineStyleWord":"","lineWidth":4,"lineWidthWord":"thick","markerColor":"#1f5dff","markerColorDarkMode":"#648FFF","markerColorWord":"blue","markerColorWordDarkMode":"blue","markerFilled":true,"markerOpacity":0.7,"markerSize":5,"markerStyle":"circle","markerStyleWord":"point","textColor":"#2963FF","textColorDarkMode":"#92B4FF","textColorWord":"blue","textColorWordDarkMode":"blue"}},"children":[]}, was {"element":"lineSegment","props":{"draggable":true,"endpointsDraggable":true,"labelForGraph":"","labelHasLatex":false,"labelPosition":"center","movable":true,"numericalEndpoints":[[0,0],[0,-4]],"selectedStyle":{"backgroundColor":"","backgroundColorDarkMode":"","backgroundColorWord":"","backgroundColorWordDarkMode":"","fillColor":"#1f5dff","fillColorDarkMode":"#648FFF","fillColorWord":"blue","fillColorWordDarkMode":"blue","fillOpacity":0.3,"fillPatternOpacity":1,"fillStyle":"solid","fillStyleWord":"","highContrastColor":"#2963FF","highContrastColorDarkMode":"#92B4FF","highContrastColorWord":"blue","highContrastColorWordDarkMode":"blue","lineColor":"#1f5dff","lineColorDarkMode":"#648FFF","lineColorWord":"blue","lineColorWordDarkMode":"blue","lineOpacity":0.7,"lineStyle":"solid","lineStyleWord":"","lineWidth":4,"lineWidthWord":"thick","markerColor":"#1f5dff","markerColorDarkMode":"#648FFF","markerColorWord":"blue","markerColorWordDarkMode":"blue","markerFilled":true,"markerOpacity":0.7,"markerSize":5,"markerStyle":"circle","markerStyleWord":"point","textColor":"#2963FF","textColorDarkMode":"#92B4FF","textColorWord":"blue","textColorWordDarkMode":"blue"}},"children":[]}'
+            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -1677,18 +1670,18 @@ expectedFailures:
             - "after step 4 (reload): $m is"
             - "after step 4 (reload): $L is"
     cells:
-        ref: "#4424, #3369, #4125"
-        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance; a drag of the first endpoint translates the segment, and a vertical segment reloads with no endpoints"
+        ref: "#4424, #4125"
+        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance, and a vertical segment reloads with no endpoints"
         fails:
-            - 'after the load: $v.slope is'
-            - 'after step 1 (drag): $L is'
-            - 'after step 3 (drag): $m is'
-            - 'after step 3 (drag): $L is'
-            - 'after step 3 (drag): $v.slope is'
-            - 'after step 4 (reload): renders v: endpoints'
-            - 'after step 4 (reload): $m is'
-            - 'after step 4 (reload): $L is'
-            - 'after step 1 (drag): $m is'
+            - "after the load: $v.slope is"
+            - "after step 1 (drag): $m is"
+            - "after step 1 (drag): $L is"
+            - "after step 3 (drag): $m is"
+            - "after step 3 (drag): $L is"
+            - "after step 3 (drag): $v.slope is"
+            - "after step 4 (reload): renders v: endpoints"
+            - "after step 4 (reload): $m is"
+            - "after step 4 (reload): $L is"
 ```
 
 ```yaml case

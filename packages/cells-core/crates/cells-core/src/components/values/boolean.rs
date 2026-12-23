@@ -48,10 +48,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::Boolean);
     if let Some(tag) = &children.element {
         // A value alone that is not true or false is a type mix (VALUES-1.4), reported, and false (VALUES-1.3).
-        let kind = match ctx.lone_element(&children.nodes).as_deref() {
-            Some("text") => Some("a text"),
-            Some("math") => Some("a math"),
-            Some("number" | "integer") => Some("a number"),
+        let lone = ctx.lone_element(&children.nodes);
+        let kind = match lone.as_deref() {
+            Some("text") => Some("a text".to_string()),
+            Some("math") => Some("a math".to_string()),
+            Some("number" | "integer") => Some("a number".to_string()),
+            // An object or notation (a `<line>`, an `<m>`) is no value at
+            // all, so not true or false either (VALUES-1.4).
+            Some(t) if valueless(t) => Some(format!("a <{t}>")),
             _ => None,
         };
         let Some(kind) = kind else {
@@ -99,6 +103,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ctx.type_mix(Some(p), &message);
                 Source::constant(0.0).into()
             }
+            // An object or notation with no value (a `<line>`, an `<m>`)
+            // is not true or false either.
+            None if let Ok(Some(ty)) = ctx.reference_type(p)
+                && valueless(ty.tag()) =>
+            {
+                let message = format!(
+                    "{} is a <{}>, not true or false",
+                    ctx.ref_shown(p),
+                    ty.tag()
+                );
+                ctx.type_mix(Some(p), &message);
+                Source::constant(0.0).into()
+            }
             _ => Source::reference(p).into(),
         },
         // A condition: comparisons and connectives.
@@ -111,3 +128,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[cfg(all(test, feature = "testing"))]
 #[path = "boolean.spec.rs"]
 mod spec;
+
+/// Whether `tag` names an object or notation with no value of its own (a
+/// `<line>`, an `<m>`): what a `<boolean>` reads as a type mix, false.
+pub(crate) fn valueless(tag: &str) -> bool {
+    use crate::components::types::TypeKind;
+    ComponentType::from_tag(tag).is_some_and(|ty| {
+        ty.def().default_prop.is_none()
+            && ty.response().is_none()
+            && ty
+                .typing()
+                .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
+    })
+}

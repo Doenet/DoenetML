@@ -43,6 +43,13 @@ component! {
         ..anchor
     }
     attributes {
+        // How its value is typeset, as a `<math>`'s.
+        renderMode: Choice(&["inline", "display"]),
+        // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
         numDecimals: Scalar,
         numDigits: Scalar,
     }
