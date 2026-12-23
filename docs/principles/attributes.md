@@ -247,6 +247,25 @@ steps:
 ```
 
 ```yaml case
+name: an m's, an me's and an md's disabled is read, written by a bound input, and held once fixed
+principle: [ATTRIBUTES-2.1, PROPERTIES-2.1, INHERITANCE-1.1]
+doenetML: |
+    <m name="a" fixed="$fx">x</m><me name="b" fixed="$fx">y</me><md name="c" fixed="$fx"><mrow>z</mrow></md><m name="d" disabled>w</m>
+    <p>$a.disabled $b.disabled $c.disabled $d.disabled</p>
+    <booleanInput name="ia" bindValueTo="$a.disabled"/><booleanInput name="ib" bindValueTo="$b.disabled"/><booleanInput name="ic" bindValueTo="$c.disabled"/>
+    <booleanInput name="fx"/>
+expect: { shows: "x y \\notag z w false false false true [false] [false] [false] [false]" }
+steps:
+    - { do: setBoolean, name: ia, value: true, expect: { shows: "x y \\notag z w true false false true [true] [false] [false] [false]" } }
+    - { do: setBoolean, name: ib, value: true, expect: { shows: "x y \\notag z w true true false true [true] [true] [false] [false]" } }
+    - { do: setBoolean, name: ic, value: true, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [false]" } }
+    - { do: setBoolean, name: fx, value: true, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+    - { do: setBoolean, name: ia, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+    - { do: setBoolean, name: ib, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+    - { do: setBoolean, name: ic, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+```
+
+```yaml case
 name: a reader's change to a hide not written, or written with no value, is kept through a reload
 doenetML: |
     <p name="p">|<text name="t2">b</text>|<text name="t3" hide>c</text>|</p><booleanInput name="b2" bindValueTo="$t2.hide"/><booleanInput name="b3" bindValueTo="$t3.hide"/>
@@ -322,6 +341,19 @@ steps:
       name: b
       value: true
       expect: { shows: "[true]" }
+```
+
+```yaml case
+name: a hide that is one reference to a sibling's hidden follows it, in a list item
+doenetML: <ol><li><p name="a" hide="$b.hidden">a</p><p name="b" hide>b</p><p>c</p></li></ol>
+expect: { shows: "c" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a <p> has no hidden property, so the hide is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$b.hidden"'
 ```
 
 ```yaml case
