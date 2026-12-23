@@ -255,9 +255,16 @@ impl<'a> Planning<'a> {
         }
         // A hand-graded answer may have nothing to check: its response is
         // recorded, never credited (ADR 0098).
-        // One whose awards are boxed is the same: the error is at them.
+        // One whose awards are boxed is the same: the error is at them. So
+        // is one holding an input and nothing to check, which records what
+        // is typed and earns nothing, as the current core draws it (#2928).
         let nothing = text_nodes.is_empty() && awards.is_empty();
-        if nothing && !boxed_awards && !own_ignored && !self.rd.hand_graded(el)? {
+        if nothing
+            && inputs.is_empty()
+            && !boxed_awards
+            && !own_ignored
+            && !self.rd.hand_graded(el)?
+        {
             return Err(Error::Unsupported(
                 "an <answer> with nothing to check".into(),
             ));
@@ -1986,8 +1993,9 @@ impl<'a> Planning<'a> {
         let weight = self.plan_weight(t, e, el)?;
         if awards.is_empty() {
             // A hand-graded answer may have nothing to check (ADR 0098).
+            // So may one holding an input, which earns nothing (#2928).
             let nothing = content.is_empty() && text_child.is_none();
-            if nothing && !self.rd.hand_graded(el)? {
+            if nothing && inputs.is_empty() && !self.rd.hand_graded(el)? {
                 return Err(Error::Unsupported(
                     "an <answer type=\"text\"> with nothing to check".into(),
                 ));
@@ -2251,7 +2259,14 @@ impl<'a> Planning<'a> {
         } else {
             content
         };
-        let credit = if awards.is_empty() {
+        // One holding an input and nothing to check earns nothing (#2928).
+        let credit = if awards.is_empty()
+            && boolean_child.is_none()
+            && content.is_empty()
+            && !inputs.is_empty()
+        {
+            Source::constant(0.0)
+        } else if awards.is_empty() {
             let correct = match boolean_child {
                 Some(b) if content.is_empty() => {
                     wiring.hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value)))
@@ -2521,7 +2536,7 @@ impl<'a> Planning<'a> {
                 ))
             }
         };
-        self.check_references_are_responses(t, answer_e, form, responses)?;
+        self.check_references_are_responses(t, answer_e, form)?;
         let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
         let awarded = award_awarded(&mut wiring, answer_e, awards, j, credited);
         wiring.set_public_sources(award::Props {
@@ -2654,7 +2669,6 @@ impl<'a> Planning<'a> {
         t: TemplateId,
         answer_e: ElemId,
         form: &AwardForm,
-        responses: &[((u32, ElemId), ElemId)],
     ) -> Result<()> {
         let d = self.rd.dast;
         let Some(a) = form
@@ -2689,11 +2703,9 @@ impl<'a> Planning<'a> {
                     let named = self.rd.input_named(&self.ar, t, p);
                     // An input no when reads by a reference, as one a
                     // `<math extend>` in a when reads (#3679), is a response
-                    // outlining made all the same.
-                    let input = named.is_some_and(|(key, _)| {
-                        responses.iter().any(|(k, _)| *k == key)
-                            || self.rd.answer_response(t, answer_e, key).is_some()
-                    });
+                    // outlining made all the same; one no reference in a
+                    // when names is none, nor refused (#3705).
+                    let input = named.is_some();
                     let value = named.is_none()
                         && self
                             .rd

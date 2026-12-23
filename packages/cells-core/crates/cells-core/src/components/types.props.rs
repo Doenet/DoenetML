@@ -669,7 +669,7 @@ impl ComponentType {
                 ("inHeader", Is(Boolean)),
             ],
             // Its grid's size, as written and as placed, and its layout
-            // (ADR 0133).
+            // (ADR 0134).
             Spreadsheet => &[
                 ("minNumRows", Is(Integer)),
                 ("minNumColumns", Is(Integer)),
@@ -929,7 +929,7 @@ impl ComponentType {
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow | SpreadsheetGrid | SpreadsheetRow => &[],
-            // A place of a spreadsheet's grid, read as a cell (ADR 0133).
+            // A place of a spreadsheet's grid, read as a cell (ADR 0134).
             SpreadsheetPlace => &[("math", Is(Math)), ("number", Is(Number))],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
@@ -1236,7 +1236,9 @@ impl ComponentType {
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
-            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList => &[],
+            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList | IndexOfList => {
+                &[]
+            }
             Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn

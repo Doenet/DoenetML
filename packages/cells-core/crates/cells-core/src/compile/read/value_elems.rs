@@ -93,7 +93,21 @@ impl SourceReader<'_> {
                     && matches!(d.str(c), "case" | "else" | "option")
                     && branch_text(c))
         });
-        if def.children.kind == ChildrenKind::Math && cases_text {
+        // Each case one math, of which one is always shown: a select, or a
+        // conditional with an else (a case with no condition, as the
+        // normalizer writes it), so the math always reads one.
+        let branches: Vec<NodeId> = d
+            .children(n)
+            .iter()
+            .copied()
+            .filter(|&c| d.kind(c) == NodeKind::Element)
+            .collect();
+        let always_one = d.str(n) == "select"
+            || (d.attr_peek(n, "condition").is_none()
+                && branches
+                    .last()
+                    .is_some_and(|&b| d.attr_peek(b, "condition").is_none()));
+        if def.children.kind == ChildrenKind::Math && cases_text && always_one {
             return owner_node != NodeId::NONE && d.children(owner_node).contains(&n);
         }
         // The owner's whole content: nothing but space around it.

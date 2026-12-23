@@ -710,6 +710,13 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: it passed only while the input's accessibility diagnostic counted as one"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ```yaml case
@@ -1493,12 +1500,6 @@ doenetML: |
     <interval hide="false">[3,4]</interval><function hide="false">x^3</function>
     <p>$i.value $f.formula $$f(3)</p>
 expect: { shows: "[3, 4] x^{3} (1, 2) x^{2} 9" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a shown function's formula is drawn as a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

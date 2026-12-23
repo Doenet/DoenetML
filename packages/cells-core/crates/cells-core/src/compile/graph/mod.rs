@@ -190,6 +190,15 @@ pub(crate) struct TemplateOp {
     /// A lowered math's expression, made only while its value, the
     /// operator's first input before the leaves, is missing (ADR 0046).
     pub(crate) blank: bool,
+    /// The text is one reference alone: it writes nothing through.
+    pub(crate) lone: bool,
+}
+
+impl TemplateOp {
+    /// Whether a request on its value writes its leaves.
+    pub(crate) fn writes_through(&self) -> bool {
+        self.post.writes_through(self.blank || self.lone)
+    }
 }
 
 /// Where a math value a node holds comes from, which the compile has no
@@ -1183,11 +1192,14 @@ impl<'c> Stamp<'c> {
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
                 }
             };
-            // One kind of value in every branch, which the stand-in holds.
-            if self.value_type(first) == PortType::Text {
+            // One kind of value in every branch, which the stand-in holds:
+            // a text, or a math held as an expression (a math list's
+            // entries), else it is read as a number ("0, 1" for "1, 2").
+            let kind = self.value_type(first);
+            if matches!(kind, PortType::Text | PortType::Math) {
                 self.g
                     .typed
-                    .push((self.slot(Comp::Made(w), port), PortType::Text.value_type()));
+                    .push((self.slot(Comp::Made(w), port), kind.value_type()));
             }
             let s = self.slot(Comp::Made(w), port);
             self.set(s, def);

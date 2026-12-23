@@ -190,6 +190,25 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
+                    // One whose items show separated (a `<lorem>`): their
+                    // texts so joined, its `text` (CORE-REQUESTS row 79).
+                    if ty.def().default_prop.is_none()
+                        && matches!(
+                            ty.text_kind(),
+                            Some(crate::components::TextKind::Separated(_))
+                        )
+                        && let Some(sel) = ty.resolve_prop("text")
+                    {
+                        let p = self.p.ar.push_ref(RefPlan::made(
+                            0,
+                            vec![Step::Elem(k)],
+                            Some(crate::compile::ir::RefProp::of(ty, sel)),
+                            RefDisplay::Spelled("(a child)".into()),
+                        ));
+                        let source = self.joined_ref(wiring, p);
+                        parts.push(wiring.hidden(source));
+                        continue;
+                    }
                     // One with no value of its own as it shows in text:
                     // an `<em>` its children's text, a `<q>` that between
                     // its quotes (a choice of `dark <em>blue</em>` is
@@ -1107,6 +1126,12 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// For a `<cell>` that extends a place of a spreadsheet's grid, the
+    /// reference to that place's text, its content.
+    pub(crate) fn place_text(&self) -> Option<RefId> {
+        self.p.place_texts.get(&(self.t, self.e)).copied()
+    }
+
     /// The element's own children as written, blanks left out: what a
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.
@@ -1167,6 +1192,27 @@ impl<'a> PlanCtx<'_, 'a> {
             .map(|n| (OpSpec::RoundDigits, n))
     }
 
+    /// Whether reference `p` names a list written `displayWithCommas="false"`
+    /// (or `asList="false"`), whose items a text holds with nothing between
+    /// them (LISTS-1.1, #4311), as the view shows them.
+    pub(crate) fn referent_without_commas(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let rd = &self.p.rd;
+        let Some((rt, re)) = rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let node = rd.referent_row(rt, re).node;
+        node != NodeId::NONE
+            && rd
+                .dast
+                .attr_peek(node, "displayWithCommas")
+                .and_then(|a| rd.attr_text(a))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+    }
+
     /// The text attribute `name` holds as the element writes it, when it
     /// is text alone.
     pub(crate) fn written_attr_text(&self, name: &str) -> Option<String> {
@@ -1191,7 +1237,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether an element above the element, in its template or around
     /// it, is of a type `which` accepts: where it sits as written, no
-    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0133).
+    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0134).
     pub(crate) fn within(&self, which: impl Fn(ComponentType) -> bool) -> bool {
         let (mut t, mut e) = (self.t, self.e);
         for _ in 0..256 {
@@ -1208,7 +1254,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The element's content read as math: its one element child's value
     /// when that is all it holds, else its text and references as math
-    /// text. None when it holds nothing, or what it holds is no math.
+    /// text. None when it holds nothing, what it holds is no math, or it
+    /// is one reference to a text, which a cell draws and no math reads
+    /// (`$ci.choiceTexts`, CORE-REQUESTS row 121).
     pub(crate) fn content_math(&mut self, nodes: &[NodeId]) -> Option<ExprId> {
         let children = self.elem().children.clone();
         let mut elems = children.iter().filter_map(|c| match c {
@@ -1218,12 +1266,12 @@ impl<'a> PlanCtx<'_, 'a> {
         // White space around the one element is no content (a cell's
         // `<mathInput/>` on a line of its own).
         let d = self.p.rd.dast;
-        let content = children
+        let content: Vec<&Child> = children
             .iter()
             .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()))
-            .count();
+            .collect();
         if let (Some(k), None) = (elems.next(), elems.next())
-            && content == 1
+            && content.len() == 1
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
@@ -1241,6 +1289,24 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let scope = self.scope_for(nodes);
+        if let [Child::Macro(id)] = content[..] {
+            let (t, node) = (self.t, self.p.rd.ref_children(self.t)[id.index()].node);
+            // Planned to read its type only, and let go.
+            let n = self.p.ar.refs.len();
+            let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node).ok()?;
+            // A text, or a list of texts, by the type its path gives.
+            let text = match self.p.rd.ref_type(&self.p.ar, t, p) {
+                crate::compile::read::Typed::Is(crate::components::PropType::ListOf(ty)) => {
+                    crate::components::PropType::Is(ty).value_kind() == Some(ValueKind::Text)
+                }
+                crate::compile::read::Typed::Is(ty) => ty.value_kind() == Some(ValueKind::Text),
+                _ => false,
+            };
+            self.p.ar.truncate_refs(n);
+            if text {
+                return None;
+            }
+        }
         self.p
             .rd
             .plan_math(&mut self.p.ar, self.t, scope, nodes)
@@ -2162,7 +2228,7 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.list = list;
         let hold = self.p.plan_hold(self.t, inner.0)?;
         self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
-        // A repeat-like inner element (a spreadsheet's grid, ADR 0133):
+        // A repeat-like inner element (a spreadsheet's grid, ADR 0134):
         // its items, which its own wiring does not plan.
         if matches!(self.p.rd.own_row(self.t, inner.0).body, Body::Repeat { .. }) {
             self.p.plan_iteration_names(self.t, inner.0);
@@ -2474,7 +2540,7 @@ impl PlanCtx<'_, '_> {
     }
 
     /// The element being planned, as its template's element: what an
-    /// inner element it plans reads of it (`Arg::Elem`, ADR 0133).
+    /// inner element it plans reads of it (`Arg::Elem`, ADR 0134).
     pub(crate) fn own_elem(&self) -> ElemId {
         self.e
     }

@@ -68,7 +68,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// Every spreadsheet's placed cells, as a build places them (ADR
-    /// 0133): how far they reach, a counted value, placed over the one
+    /// 0134): how far they reach, a counted value, placed over the one
     /// iteration the graph stamps; and its grid's place's text, the one
     /// place standing for every place, any of the cells under the
     /// spreadsheet or the place's own `typed`, whichever a build places

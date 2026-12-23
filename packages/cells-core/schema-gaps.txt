@@ -911,9 +911,6 @@ graph.padZeros                     #2866
 hasSameFactoring.text              #2866
 hint.title                         #2866
 iff.text                           #2866
-image@anchor                       #2866
-image@draggable                    #2866
-image@positionFromAnchor           #2866
 image.draggable                    #2866
 implies.text                       #2866
 indexOf@asList                     #2866

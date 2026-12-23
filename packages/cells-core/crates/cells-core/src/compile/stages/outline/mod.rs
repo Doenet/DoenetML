@@ -42,6 +42,11 @@ struct Outlining<'a> {
     /// The container copies (`<graph extend="$g"/>`) the walk found, which
     /// get their clones once every name is in the table.
     container_copies: Vec<(TemplateId, ElemId)>,
+    /// The container copies of a spreadsheet's cell by its address
+    /// (`<cell extend="$s.cells[2][1]"/>`), expanded once the
+    /// spreadsheets' grids are made; and whether they are.
+    grid_copies: Vec<(TemplateId, ElemId)>,
+    grids_made: bool,
     /// By (template, element), the container copies expanding now and
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
@@ -152,6 +157,8 @@ impl<'a> Outlining<'a> {
             boxes,
             work: Outline::default(),
             container_copies: Vec::new(),
+            grid_copies: Vec::new(),
+            grids_made: false,
             expanding: HashSet::new(),
             expanded: HashSet::new(),
             repeat_copies: Vec::new(),
@@ -214,6 +221,9 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         crate::trace::span("lists").run(|| self.settle_lists());
+        // Once lists are settled, an `<indexOf>` of a list target is a list
+        // too (#3984), before any reference reads its props.
+        self.settle_index_of_lists();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
@@ -231,6 +241,12 @@ impl<'a> Outlining<'a> {
             self.ar.truncate_refs(n);
         }
         crate::trace::span("sheet grids").run(|| self.add_sheet_grids());
+        self.grids_made = true;
+        for (t, e) in std::mem::take(&mut self.grid_copies) {
+            // A failure is boxed in place: only a cycle is returned, which
+            // is reported where it is read.
+            let _ = self.expand_container_copy(t, e);
+        }
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
@@ -701,6 +717,15 @@ impl<'a> Outlining<'a> {
             },
             None => Error::UnsupportedTag(tag.to_string()),
         })?;
+        // A `<document>` inside another is a transparent container, the
+        // outer one the root (CORE-REQUESTS 54); refused when it writes a
+        // language other than the one around it.
+        let component_type = if component_type.plays(Role::Root) && parent.is_some() {
+            nested_document_lang(d, el)?;
+            Role::Group.ty()
+        } else {
+            component_type
+        };
         // `<group rendered="c">` is a conditional content with one case.
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR
@@ -1172,7 +1197,7 @@ impl<'a> Outlining<'a> {
                     None => return Err(Error::BadCollect),
                 };
                 ComponentType::from_tag(text.trim())
-                    .filter(|k| k.copyable())
+                    .filter(|k| k.copyable() || k.def().flags.gathered_whole)
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
             }
             Some(Settle::ListByEntry(settle)) => {
@@ -1465,6 +1490,58 @@ impl<'a> Outlining<'a> {
             &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
         );
     }
+}
+
+/// Check nested `<document>` `n`'s `lang`: none, or the language of the
+/// nearest `<document>` around it, which it then reads as its own. Another
+/// would be content in a language the core's words are not in (it has one
+/// set, the host's or the root's): refused rather than shown in the wrong
+/// language. Written around nothing (the host's language, unknown at
+/// compile), a language of its own is refused as well.
+fn nested_document_lang(d: &Dast, n: NodeId) -> Result<()> {
+    let lang_of = |k: NodeId| -> Option<String> {
+        let a = d.attr(k, "lang")?;
+        let text: String = d
+            .attr_children(a)
+            .iter()
+            .filter(|&&c| d.kind(c) == NodeKind::Text)
+            .map(|&c| d.str(c))
+            .collect();
+        let text = text.trim().to_ascii_lowercase();
+        (!text.is_empty()).then_some(text)
+    };
+    let Some(own) = lang_of(n) else {
+        return Ok(());
+    };
+    // The documents around `n`, outermost first, found from the root.
+    fn path_to(d: &Dast, at: NodeId, n: NodeId, docs: &mut Vec<NodeId>) -> bool {
+        if at == n {
+            return true;
+        }
+        let is_doc = at != Dast::ROOT && d.kind(at) == NodeKind::Element && d.str(at) == "document";
+        if is_doc {
+            docs.push(at);
+        }
+        for &k in d.children(at) {
+            if path_to(d, k, n, docs) {
+                return true;
+            }
+        }
+        if is_doc {
+            docs.pop();
+        }
+        false
+    }
+    let mut docs = Vec::new();
+    path_to(d, Dast::ROOT, n, &mut docs);
+    let around = docs.iter().rev().find_map(|&k| lang_of(k));
+    if around.as_deref() == Some(own.as_str()) {
+        return Ok(());
+    }
+    Err(Error::Unsupported(
+        "a nested document's lang must match its parent's; per-section languages are not supported yet"
+            .into(),
+    ))
 }
 
 /// Mark every attribute of element `n` and of the elements inside it read:

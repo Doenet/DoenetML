@@ -20,7 +20,7 @@ impl Outlining<'_> {
 
     /// Add the grid of each spreadsheet not written as an extend, before
     /// extends are planned: an extend may name a place of it
-    /// (`<cell extend="$s.cells[$i][2]"/>`, ADR 0133), and a grid reads
+    /// (`<cell extend="$s.cells[$i][2]"/>`, ADR 0134), and a grid reads
     /// nothing an extend settles. The rest wait for `add_inner_inputs`,
     /// which adds none twice.
     pub(super) fn add_sheet_grids(&mut self) {
@@ -47,7 +47,7 @@ impl Outlining<'_> {
                     && el.node != NodeId::NONE
                     // A linked extend that writes no element of its own is
                     // its referent again (a spreadsheet's extend shares its
-                    // grid, ADR 0133): it makes none.
+                    // grid, ADR 0134): it makes none.
                     && !(el.extend.is_some()
                         && el.copy == crate::dast::CopyKind::Extend
                         && !self.writes_elements(el.node))
@@ -74,7 +74,7 @@ impl Outlining<'_> {
                     .children
                     .insert(k, Child::Elem(x));
                 // A repeat-like inner element (a spreadsheet's grid, ADR
-                // 0133) gets its item's body, as a matrix input's row does.
+                // 0134) gets its item's body, as a matrix input's row does.
                 self.add_item_body(t, x);
             }
         }

@@ -401,6 +401,7 @@ impl Emit<'_> {
                     template,
                     post,
                     blank,
+                    ..
                 } => {
                     let tree = rebind(&self.x.sym_templates[template.index()], &slot_to_cell);
                     let template = self.x.engine.import(&tree);
