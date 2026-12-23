@@ -1286,3 +1286,33 @@ fn a_reference_to_an_answer_in_a_copied_section_is_typed_as_its_original() {
     doc.act(a, "submitAnswer", &[]);
     assert_eq!(common::v(&doc, "ny", "value"), 4.0);
 }
+
+/// A copy of an answer whose award records a value it names
+/// (`referencesAreResponses` naming no input), and the answer in an
+/// extend of a section holding one, record it at their own submit:
+/// their `submittedResponse` is the value (#3705).
+#[test]
+fn a_copied_or_extended_answer_records_the_value_its_award_names() {
+    let base = r#"<number name="k">4</number><mathInput name="m"/>"#;
+    let award = r#"<award referencesAreResponses="$k"><when>$k = $m</when></award>"#;
+    for (src, who) in [
+        (
+            format!(
+                r#"{base}<answer name="a">{award}</answer><answer name="b" copy="$a"/><number name="nx">$b.submittedResponse</number>"#
+            ),
+            "b",
+        ),
+        (
+            format!(
+                r#"{base}<setup><section name="s"><answer name="a">{award}</answer></section></setup><section name="s2" extend="$s"/><number name="nx">$s2.a.submittedResponse</number>"#
+            ),
+            "s2.a",
+        ),
+    ] {
+        let mut doc = load(&src).unwrap();
+        let a = doc.resolve_path(who).unwrap();
+        assert!(common::v(&doc, "nx", "value").is_nan(), "{who}");
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::v(&doc, "nx", "value"), 4.0, "{who}");
+    }
+}

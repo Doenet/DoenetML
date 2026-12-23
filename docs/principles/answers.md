@@ -4647,7 +4647,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
             - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
@@ -4703,30 +4703,10 @@ steps:
     - { do: submit, name: sec2.s2, expect: { showsOf: [{ name: p1, shows: "1 1 | 1 1 | 1 1 | 1 1" }, { name: p2, shows: "1 0 | 1 0 | 1 0 | 1 0" }, { name: nr, shows: "1 1 1 1 1 1 1 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
         fails:
-            - "after the load: unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 1 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 2 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 3 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 4 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 5 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 6 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 7 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 8 (submit): p1 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
-            - "after step 8 (submit): p2 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
-            - "after step 8 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 9 (typeMath): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 10 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 11 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 12 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 13 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 14 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 15 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 16 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 17 (submit): p1 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
-            - "after step 17 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case
@@ -4873,7 +4853,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
             - 'unexpected error cells-unsupported at "<answer name=\"d3\"><award copy=\"$bw3\"'
@@ -4919,21 +4899,10 @@ steps:
     - { do: submit, name: sec2.s1, expect: { showsOf: [{ name: p1, shows: "5 1 0 | 5 1 0 | 5 1 0 | 5 1 0" }, { name: nr, shows: "1 1 1 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "the answer in the extend of a section shows no submitted response (`sec2.s1`), and an index a reader enters gives an info (i0054) at each `$l[$i]`"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
         fails:
-            - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 1 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 2 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 3 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 4 (submit): p1 shows"
-            - "after step 4 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 6 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 7 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 8 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 9 (submit): p1 shows"
-            - "after step 9 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
