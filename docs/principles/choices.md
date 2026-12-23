@@ -2517,19 +2517,31 @@ expectedFailures:
 ```yaml case
 principle: LISTS-2.4
 name: "a group of one math and a text differ"
-doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><text name="x">a</text></else></conditionalContent><p>$cc.x</p><text extend="$cc.x"/>
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><text name="x">a</text></else></conditionalContent><p>$cc.x</p>
 expect:
-  shows: "true 1 ⟦e0094⟧ ⟦e0094⟧"
+  shows: "true 1 ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-    - { level: error, marks: $cc.x, code: doenet-e0094 }
+steps:
+  - do: load
+    doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><text name="x">a</text></else></conditionalContent><text extend="$cc.x"/>
+    expect:
+      shows: "true 1 ＿ ⟦e0094⟧"
+      diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
+    ref: "#3886, #2674"
+    reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
     fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
+      - 'after step 1 (load): shows'
+      - 'after step 1 (load): no error at "$cc.x"'
+      - 'after step 1 (load): unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
+  cells:
+    ref: "#4594"
+    reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
+    fails:
+      - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -2556,20 +2568,32 @@ expect:
 ```yaml case
 principle: LISTS-2.4
 name: "a group of one math and a group of two differ, bare, by index and in a tag made from it"
-doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><group name="x"><math>1</math></group></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p><math extend="$cc.x"/>
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><group name="x"><math>1</math></group></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p>
 expect:
-  shows: "true 1 2 ⟦e0094⟧ ⟦e0094⟧ ⟦e0094⟧"
+  shows: "true 1 2 ⟦e0094⟧ ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
-    - { level: error, marks: $cc.x, code: doenet-e0094 }
+steps:
+  - do: load
+    doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><group name="x"><math>1</math></group></else></conditionalContent><math extend="$cc.x"/>
+    expect:
+      shows: "true 1 2 ＿ ⟦e0094⟧"
+      diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
+    ref: "#3886, #2674"
+    reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
     fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
+      - 'after step 1 (load): shows'
+      - 'after step 1 (load): no error at "$cc.x"'
+      - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
+  cells:
+    ref: "#4594"
+    reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
+    fails:
+      - 'after step 1 (load): shows'
 ```
 
 ```yaml case

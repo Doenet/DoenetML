@@ -2316,7 +2316,9 @@ reference, decided at load, bare or on a tag. That covers a name with no referen
 ambiguous name, a property the component doesn't have, a literal index below 1 or past an end the
 DoenetML fixes (a coordinate past the dimension of a point written in two, `$P.xs[3]`,
 INTERACTION-1.6), an index into a group of several, a name or property after a collection, and a
-name or index whose meaning depends on the branch shown (CHOICES-1.5). A reference that may give
+name or index whose meaning depends on the branch shown (CHOICES-1.5). A tag made from such a
+reference is made without it: a tag of one component shows `＿`, then the error box; a `<list>`
+holds nothing, so only its error box shows, and its `numItems` is 0. A reference that may give
 something as the document runs is missing instead, with an info or a warning (DIAGNOSTICS-2.2): an
 index past the end of a list whose length can change, an index from an input, a case or iteration
 not made yet.
@@ -2333,6 +2335,7 @@ not made yet.
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
 | the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
 | `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing` |
+| `<p>[<list name="L" extend="$nothing"/>]</p><p>$L.numItems</p>` | the list is made without the reference and holds nothing: shows `[`, an error box, `]`, then `0`; `e0104` at `$nothing` |
 | `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error, since the length can change: shows `＿`, with an info at `$r[3]` while it is past the end |
 
 **Exceptions.**
@@ -2355,7 +2358,9 @@ two dimensions is an info when clicked), #3886 (it marks the error of a property
 doesn't have, on a tag made from it, at the tag). #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
 so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is an error box in place of
-the math, not the math as `＿` with its error box after it. #1499: an index past an end that can change
+the math, not the math as `＿` with its error box after it, and a `<list>` made from `$nothing` has
+`numItems` `＿`, not 0. #3075 (the cells core: a `<list>` made from a reference in error has
+`numItems` `＿`). #1499: an index past an end that can change
 is a silent `＿`, with no info.
 
 **Cases.**
@@ -2413,6 +2418,37 @@ expectedFailures:
         reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a list made from a reference in error holds nothing, so only its error box shows, and its numItems is 0
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent>
+    <p name="p1">[<list name="L1" extend="$nothing"/>]</p><p name="n1">$L1.numItems</p>
+    <p name="p2">[<list name="L2" extend="$cc.x"/>]</p><p name="n2">$L2.numItems</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "[⟦e0104⟧]" }
+        - { name: n1, shows: "0" }
+        - { name: p2, shows: "[⟦e0094⟧]" }
+        - { name: n2, shows: "0" }
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "a list made from a name with no referent is missing, so its numItems is ＿, not 0; the error of the reference on the list is marked at the tag"
+        fails:
+            - "after the load: n1 shows"
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list name=\"L2\" extend=\"$cc.x\"/>"'
+    cells:
+        ref: "#3075"
+        reason: "a list made from a reference in error is missing, so its numItems is ＿, not 0"
+        fails:
+            - "after the load: n1 shows"
+            - "after the load: n2 shows"
 ```
 
 ```yaml case
