@@ -84,4 +84,12 @@ spec! {
         expect { "s.expr" = "y + 1" }
         diagnostics["cells-bad-keyword"]
     }
+
+    // How a text substitute matches: a math one replaces the symbol as it
+    // is, so they change nothing there, as in the current core.
+    case "a math one takes matchCase, matchWholeWord and preserveCase and changes nothing" {
+        doenet r#"<substitute name="s" match="X" replacement="b" matchCase matchWholeWord preserveCase>X+x</substitute>
+                  <text name="p">$s.matchCase</text>"#;
+        expect { "s.expr" = "b + x", "p.value" = "true" }
+    }
 }

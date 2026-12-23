@@ -15,7 +15,9 @@ component! {
     /// places it chose in the order chosen (ADR 0077, amended): two named
     /// sequences, one cell a choice, `responseIndices` the input's
     /// `selectedIndices` and `submittedIndices` the essential copy a
-    /// submit takes, each the missing value past its length. `response`
+    /// submit takes, each the missing value past its length;
+    /// `responseTexts` and `submittedTexts` the texts of the choices at
+    /// those places, which `$a.submittedResponse[k]` reads (#4551). `response`
     /// and `submitted` are then their first entries. Every other answer's
     /// are empty.
     tags: ["answer"],
@@ -24,8 +26,8 @@ component! {
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(response, submitted, responseIndices, submittedIndices),
     default_prop: submitted,
-    sequence: [responseIndices, submittedIndices]
-        quiet [responseIndices, submittedIndices]
+    sequence: [responseIndices, submittedIndices, responseTexts, submittedTexts]
+        quiet [responseIndices, submittedIndices, responseTexts, submittedTexts]
         written [submittedIndices],
     props {
         response: attr(NO_VALUE) { ref_prop: expr, read_by_action, expr_when: submitted },

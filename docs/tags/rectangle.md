@@ -5773,20 +5773,6 @@ steps:
       expect:
           renders:
               s: { vertices: [[-2, -2], [2, -2], [2, 2], [-2, 2]] }
-expectedFailures:
-    cells:
-        ref: "#4063"
-        reason: "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "preserveSimilarity"'
-            - "after step 1 (drag): renders r: vertices"
-            - "after step 1 (drag): $r.width is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "preserveSimilarity"'
-            - "after step 2 (drag): renders s: vertices"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "preserveSimilarity"'
 ```
 
 ```yaml case
@@ -5826,37 +5812,6 @@ expectedFailures:
         reason: 'a corner drag with rotateAround="point" throws'
         fails:
             - 'after step 3 (drag): Error: The core refused the action "movePolygon"'
-    cells:
-        ref: "#4063"
-        reason: "preserveSimilarity, minShrink, rotateAround, rotationVertex and rotationCenter are unsupported on a rectangle: a corner drag resizes it, holding the opposite corner"
-        fails:
-            - "after step 1 (drag): renders s: vertices"
-            - "after step 2 (drag): renders t: vertices"
-            - "after step 3 (drag): renders u: vertices"
-            - 'after the load: unexpected error cells-unsupported-attribute at "preserveSimilarity"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "minShrink=\"1.4142135623730951\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "rotateAround=\"vertex\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "rotationVertex=\"2\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "rotateAround=\"point\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "rotationCenter=\"(2,0)\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "preserveSimilarity"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "minShrink=\"1.4142135623730951\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rotateAround=\"vertex\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rotationVertex=\"2\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rotateAround=\"point\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rotationCenter=\"(2,0)\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "preserveSimilarity"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "minShrink=\"1.4142135623730951\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rotateAround=\"vertex\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rotationVertex=\"2\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rotateAround=\"point\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rotationCenter=\"(2,0)\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "preserveSimilarity"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "minShrink=\"1.4142135623730951\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "rotateAround=\"vertex\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "rotationVertex=\"2\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "rotateAround=\"point\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "rotationCenter=\"(2,0)\""'
 ```
 
 ```yaml case
@@ -5882,16 +5837,6 @@ steps:
       expect:
           renders:
               r: { vertices: [[0, 0], [2, 0], [2, 2], [0, 2]] }
-expectedFailures:
-    cells:
-        ref: "#4063"
-        reason: "rigid is unsupported on a rectangle: the corner drag resizes it about the held corner, where it then stays"
-        fails:
-            - "after step 1 (drag): renders r: vertices"
-            - "after step 2 (drag): renders r: vertices"
-            - 'after the load: unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rigid"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rigid"'
 ```
 
 ## Drawing
