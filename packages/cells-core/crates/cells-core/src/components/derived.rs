@@ -90,18 +90,9 @@ const fn shape_row(
     }
 }
 
-/// A count that is 1 on `of`, whose value is a number held as a math's
-/// one entry (#2866).
-const fn shape_count(of: &'static [ComponentType], name: &'static str) -> Derived {
-    Derived {
-        of,
-        name,
-        spec: OpSpec::Same,
-        args: &["value", "value"],
-        echo: None,
-        up: None,
-    }
-}
+/// A number held as a math, then the number (a number-valued operator's
+/// `asMath` and `value`).
+const NUMBER_SHAPE_ARGS: &[&str] = &["asMath", "value"];
 
 /// A math, then its number where it is lowered to one.
 const SHAPE_ARGS: &[&str] = &["expr", "value"];
@@ -848,11 +839,82 @@ pub(crate) const DERIVED: &[Derived] = &[
     // them; `$m.x` names an entry through the reference (`named_entry`).
     shape_row(VECTOR_SHAPED, "vector", SymKind::EntriesVector, SHAPE_ARGS),
     shape_row(MATH_SHAPED, "numListItems", SymKind::Count, &["expr"]),
-    // A number held as a math's shape: one entry, 1 by 1, whatever its
-    // value (`Same` of a value and itself is 1, NaN included).
-    shape_count(NUMBER_SHAPED, "numRows"),
-    shape_count(NUMBER_SHAPED, "numColumns"),
-    shape_count(NUMBER_SHAPED, "numDimensions"),
+    // A number held as a math's shape, read off its value as a math
+    // (`asMath`): one entry, 1 by 1.
+    shape_row(
+        NUMBER_SHAPED,
+        "list",
+        SymKind::EntriesList,
+        NUMBER_SHAPE_ARGS,
+    ),
+    shape_row(NUMBER_SHAPED, "numListItems", SymKind::Count, &["asMath"]),
+    shape_row(
+        NUMBER_SHAPED,
+        "matrix",
+        SymKind::AsMatrix,
+        NUMBER_SHAPE_ARGS,
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "rows",
+        SymKind::MatrixLines { cols: false },
+        NUMBER_SHAPE_ARGS,
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "columns",
+        SymKind::MatrixLines { cols: true },
+        NUMBER_SHAPE_ARGS,
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "matrixSize",
+        SymKind::MatrixSizeList,
+        &["asMath"],
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "numRows",
+        SymKind::MatrixSize {
+            cols: false,
+            remembers: false,
+        },
+        &["asMath"],
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "numColumns",
+        SymKind::MatrixSize {
+            cols: true,
+            remembers: false,
+        },
+        &["asMath"],
+    ),
+    shape_row(NUMBER_SHAPED, "numDimensions", SymKind::Count, &["asMath"]),
+    shape_row(
+        NUMBER_SHAPED,
+        "vector",
+        SymKind::EntriesVector,
+        NUMBER_SHAPE_ARGS,
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "number",
+        SymKind::MathNumber,
+        NUMBER_SHAPE_ARGS,
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "isNumber",
+        SymKind::MathIs { numeric: false },
+        NUMBER_SHAPE_ARGS,
+    ),
+    shape_row(
+        NUMBER_SHAPED,
+        "isNumeric",
+        SymKind::MathIs { numeric: true },
+        NUMBER_SHAPE_ARGS,
+    ),
     // A matrix's entries as a list, and how many (its own `rows`,
     // `columns` and size are below and its planner's).
     shape_row(

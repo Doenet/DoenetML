@@ -986,6 +986,9 @@ pub(crate) mod clamp_number {
             upperValue: attr(1.0),
             atLeastLower: computed(OpSpec::Max, [unclamped, lowerValue]),
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
+            // Its value as a math, read by its math shape's props, as the
+            // current core's (a math there, #2866).
+            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false }), [value]) { private },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(crate::components::values::math::SIMPLIFY),

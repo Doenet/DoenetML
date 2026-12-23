@@ -39,6 +39,9 @@ component! {
     value: Number,
     props {
         value: by_planner { rendered },
+        // Its value as a math, read by its math shape's props, as the
+        // current core's (a math there, #2866).
+        asMath: computed(OpSpec::Sym(SymKind::NumberAsMath { writes: false }), [value]) { private },
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
         displayDecimals: display,
