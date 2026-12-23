@@ -2141,14 +2141,14 @@ mod arity {
                     SymKind::MatrixLines { .. } => 110,
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
-                    SymKind::ListAsTuple => 113,
+                    SymKind::ListAsTuple => 114,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 142;
+    const N_TAGS: usize = 143;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
