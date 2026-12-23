@@ -126,7 +126,6 @@ tagSpecific/dragLeftovers.test.ts
 tagSpecific/dragWholeObjectWritesDisagree.test.ts
 tagSpecific/dragWritesOneValueTwice.test.ts
 tagSpecific/editKeepsDimension.test.ts
-tagSpecific/emptyListTakesType.test.ts
 tagSpecific/endpoint.test.ts
 tagSpecific/evaluate.test.ts
 tagSpecific/expressionAttributes.test.ts
@@ -138,12 +137,9 @@ tagSpecific/functionoperators.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
-tagSpecific/list.test.ts
 tagSpecific/listInBrackets.test.ts
-tagSpecific/listMessagesAndArguments.test.ts
 tagSpecific/listOfObjects.test.ts
 tagSpecific/listSeparation.test.ts
-tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listentrytargets.test.ts
@@ -171,7 +167,6 @@ tagSpecific/solveequations.test.ts
 tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
-tagSpecific/textPiecesAreMaths.test.ts
 tagSpecific/when.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
