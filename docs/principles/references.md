@@ -48,7 +48,7 @@ info while a value decides it (DIAGNOSTICS-2.2).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p><math extend="$nothing"/></p><p>a</p>` | shows an error box, then `a`; an error at `$nothing` (today `e0104`) |
+| `<p><math extend="$nothing"/></p><p>a</p>` | shows `＿`, then an error box, then `a`; an error at `$nothing` (today `e0104`) |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
 | `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
 | `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
@@ -62,7 +62,8 @@ info while a value decides it (DIAGNOSTICS-2.2).
 - An entry that has no value yet but can be written (`<text extend="$ci.selectedValue"/>` before a
   choice, `<feedback extend="$aw.feedback"/>`) is linked to the entry, so a write reaches it, and is
   not missing; the bare `$ci.selectedValue` is `＿`.
-- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2).
+- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2). A `<group>` or
+  `<list>` made from a reference in error holds nothing too (DIAGNOSTICS-2.7).
 - Which pairs of types are allowed: REFERENCES-2.2.
 
 **Why.** An author who writes `<math>` needs to know it is a math. A value that is sometimes missing
@@ -83,13 +84,13 @@ conditionalContent of texts is `NaN` once its case changes).
 name: a tag whose referent can never be found is an error at the reference
 doenetML: <p><math extend="$nothing"/></p><p>a</p>
 expect:
-    shows: ⟦e0104⟧ a
+    shows: ＿ ⟦e0104⟧ a
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "a blank and the box, the error not marked as the bare one's"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
             - "after the load: shows"
 ```
@@ -392,7 +393,7 @@ once it has any of these it is no longer the bare form.
 | Written | Result |
 |---|---|
 | `<math name="m">x</math><p>$m</p><p><math extend="$m"/></p>` | shows `x x x` |
-| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows two error boxes; an error at each `$nothing` |
+| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows an error box, then `＿` and an error box; an error at each `$nothing` |
 | `<mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>` | shows `[x] x x`. Type `y` in `mi`: `[y] y y` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>` | shows `1, 2 [3] ＿`, with an info at `$l[$i]`. Type `1` in `i`: `1, 2 [1] 1` |
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>` | shows `a`, then an error box; an error at `$c` (today `e0061`) |
@@ -400,6 +401,9 @@ once it has any of these it is no longer the bare form.
 **Exceptions.**
 - A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
 - A name alone already changes the click identity: REFERENCES-2.3.
+- A reference in error: a tag of one component is made without it and shows `＿`, then its error
+  box, where the bare form is the box alone; a `<group>` or `<list>` holds nothing
+  (DIAGNOSTICS-2.7).
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 
@@ -417,18 +421,24 @@ expect: { shows: x x x }
 
 ```yaml case
 name: with no referent, the bare form and the tag report the same error
-doenetML: <p>$nothing</p><p><math extend="$nothing"/></p>
+doenetML: <p>$nothing</p>
 expect:
-    shows: ⟦e0104⟧ ⟦e0104⟧
+    shows: ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
-        - { level: error, marks: $nothing, code: doenet-e0104 }
+steps:
+    - do: load
+      doenetML: <p><math extend="$nothing"/></p>
+      expect:
+          shows: ＿ ⟦e0104⟧
+          diagnostics:
+              - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the tag shows a blank beside its box"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
-            - "after the load: shows"
+            - "after step 1 (load): shows"
 ```
 
 ```yaml case
