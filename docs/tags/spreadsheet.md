@@ -1278,16 +1278,6 @@ steps:
       expect:
           renders:
               s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", x]] }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
-            - "after step 1 (typeCell): shows"
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
 ```
 
 ```yaml case
@@ -1451,27 +1441,6 @@ steps:
               - { ref: $g.text, value: C }
           renders:
               s: { kind: spreadsheet, rows: [[A, ""], ["", C]] }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: $e.text is"
-            - "after the load: $f.text is"
-            - "after the load: $g.text is"
-            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
-            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
-            - "after step 1 (typeCell): $f.text is"
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
-            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
-            - "after step 2 (typeCell): $e.text is"
-            - "after step 2 (typeCell): $f.text is"
-            - "after step 2 (typeCell): $g.text is"
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
-            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
 ```
 
 ```yaml case

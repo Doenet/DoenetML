@@ -7,10 +7,6 @@
         "ref": "#3001",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/label.mdx#502675f207": {
-        "ref": "#3163",
-        "reason": "cells-unsupported: unsupported: <evaluate> among the constraints"
-    },
     "reference/label.mdx#69125c3e3e": {
         "ref": "#3001",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it"

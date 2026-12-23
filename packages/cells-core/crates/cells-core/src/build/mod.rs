@@ -192,6 +192,8 @@ pub struct BuildOutput {
     operands: Operands,
     value_types: Vec<ValueType>,
     tapes: Vec<crate::sym::tape::Tape>,
+    /// The words `StyleText` instructions pick among (ADR 0126).
+    style_texts: Vec<crate::style::describe::StyleTexts>,
     /// The cells a `fixed` holds.
     holds: crate::program::Holds,
     /// What a cell's owner is read from, for a cycle's error.
@@ -237,6 +239,7 @@ impl BuildOutput {
         let program = match Program::schedule(self.instrs, n, self.operands) {
             Ok(mut p) => {
                 p.tapes = self.tapes;
+                p.style_texts = self.style_texts;
                 p.holds = self.holds;
                 p
             }

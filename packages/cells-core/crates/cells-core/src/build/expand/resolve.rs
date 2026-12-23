@@ -490,6 +490,21 @@ impl<'c> Builder<'c> {
             }
             return Ok(vec![slot]);
         }
+        // A style's text prop (ADR 0126, decision 2): what reaches no
+        // element has no style to read.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(crate::components::derived::Up::Style(style)) =
+                crate::components::derived::up_of(op)
+        {
+            let Resolved::Comp(c) = target else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let slot = self.style_slot(c, style, scope);
+            self.derived.insert(slot, ValueType::Text);
+            self.typed_slots.push((slot, ValueType::Text));
+            return Ok(vec![slot]);
+        }
         // A derived prop read up the tree: `hidden`, or the `disabled` of
         // a type with no flag (ADR 0133).
         if let Some(RefProp { sel, .. }) = prop
@@ -719,6 +734,7 @@ impl Builder<'_> {
         while let Some(x) = here {
             let ty = self.components.component_type[x.index()];
             match up {
+                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
                 Up::Hidden => {
                     if let Some(pi) = ty.prop_index("hide") {
                         match self.const_of(x, pi) {
@@ -753,6 +769,92 @@ impl Builder<'_> {
             });
         }
         acc.unwrap_or_else(|| self.const_slot(0.0))
+    }
+
+    /// `style` of component `c` (ADR 0126, decision 2): a `StyleText`
+    /// over its `styleNumber`, and whether it is filled and its sides
+    /// where its words tell them, picking among the words of every style
+    /// the table of its scope gives, with the style attributes it, or the
+    /// nearest of its referents, writes over them. The template graph
+    /// reads the same ports (`port_targets` there).
+    fn style_slot(
+        &mut self,
+        c: CompIdx,
+        style: crate::style::describe::StyleProp,
+        scope: ScopeId,
+    ) -> SlotId {
+        use crate::aggregate::AggregateTree;
+        use crate::style::describe::{StyleTexts, overrides, reads};
+        let ty = self.components.component_type[c.index()];
+        let (filled, sides) = reads(ty, style);
+        let mut inputs = Vec::with_capacity(3);
+        for (name, wanted) in [
+            ("styleNumber", true),
+            ("filled", filled),
+            ("numSides", sides),
+        ] {
+            if !wanted {
+                continue;
+            }
+            let pi = match name {
+                "styleNumber" => ty.style_prop(),
+                _ => ty.prop_index(name),
+            };
+            // A style number planned as a constant is elided where
+            // nothing else reads it (ADR 0126, decision 3): its value.
+            let input = match pi {
+                Some(pi) if name == "styleNumber" => match self.const_of(c, pi) {
+                    Some(v) => self.const_slot(v),
+                    None => self.slot(c, pi),
+                },
+                Some(pi) => self.slot(c, pi),
+                None => self.const_slot(0.0),
+            };
+            inputs.push(input);
+        }
+        // The table of its nearest ancestor that is a scope, else the
+        // root's (`Document::style_scope`).
+        let tables = self.compiled.plans.styles.clone();
+        let mut at = Some(self.components.parent[c.index()]).filter(|p| *p != CompIdx::NONE);
+        let mut table = crate::dast::Dast::ROOT;
+        while let Some(p) = at {
+            let node = self.components.dast_node[p.index()];
+            if node != NodeId::NONE && tables.scope(node).is_some() {
+                table = node;
+                break;
+            }
+            at = Some(self.components.parent[p.index()]).filter(|q| *q != CompIdx::NONE);
+        }
+        let dast = self.compiled.dast;
+        let over = overrides(|name| {
+            let mut k = Some(c);
+            for _ in 0..64 {
+                let r = k?;
+                let node = self.components.dast_node[r.index()];
+                if node != NodeId::NONE
+                    && let Some(a) = dast.attr_peek(node, name)
+                {
+                    let mut text = String::new();
+                    for &ch in dast.attr_children(a) {
+                        match dast.kind(ch) {
+                            crate::dast::NodeKind::Text => text.push_str(dast.str(ch)),
+                            _ => return None,
+                        }
+                    }
+                    return Some(text);
+                }
+                k = Some(self.components.referent[r.index()]).filter(|x| *x != CompIdx::NONE);
+            }
+            None
+        });
+        let list = self.style_texts.len() as u32;
+        self.style_texts
+            .push(StyleTexts::of(&tables, table, over, style, ty));
+        self.op_slot(
+            OpSpec::Sym(crate::program::SymKind::StyleText { list }),
+            &inputs,
+            scope,
+        )
     }
 
     /// The items of list of components `c` (LISTS-2.5), in order: its

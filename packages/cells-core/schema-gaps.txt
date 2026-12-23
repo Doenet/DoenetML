@@ -111,11 +111,9 @@ matching@submitLabel               #3349
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.assumptions                      #2866
-*.backgroundColor                  #2866
 *.barWidth                         #2866
 *.binCounts                        #2866
 *.binEdges                         #2866
-*.borderStyleDescription           #2866
 *.buffer                           #2866
 *.caption                          #2866
 *.cells                            #2866
@@ -157,7 +155,6 @@ matching@submitLabel               #3349
 *.extremumValues                   #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
-*.fillStyleDescription             #2866
 *.focused                          #2866
 *.footnoteTag                      #2866
 *.fractionSatisfiedIfSubmit        #2866
@@ -235,8 +232,6 @@ matching@submitLabel               #3349
 *.styleDescriptionWithNoun         #2866
 *.submitLabel                      #2866
 *.submittedResponse                #2866
-*.textColor                        #2866
-*.textStyleDescription             #2866
 *.time                             #2866
 *.topBorder                        #2866
 *.vAligns                          #2866

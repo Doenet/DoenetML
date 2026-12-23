@@ -1,6 +1,0 @@
-{
-    "reference/circle.mdx#bd7aa0f657": {
-        "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'circle1' has no prop 'styleDescription'"
-    }
-}

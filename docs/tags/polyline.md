@@ -231,16 +231,6 @@ expect:
     showsOf:
         - { name: pa, shows: "thick blue | thick blue polyline" }
         - { name: pb, shows: "red polyline" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescriptionWithNoun"'
 ```
 
 ## Drawing
