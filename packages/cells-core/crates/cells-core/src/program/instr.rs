@@ -687,6 +687,10 @@ pub enum SymKind {
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
+    /// Input 0 a math: a list of more than one entry as the tuple of its
+    /// entries, anything else as it is: a repeat's or a collect's values
+    /// alone in parentheses, `(<repeat>…</repeat>)` (LISTS-2.9). One-way.
+    ListAsTuple,
     /// Input 0 a math: a tuple's or a vector's entries as a list, a list
     /// itself, anything else a list of it: a math input's `list` (#2996).
     /// One-way.
@@ -1346,6 +1350,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ListAsTuple
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
                 | SymKind::SequenceTerm
@@ -1581,6 +1586,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
             OpSpec::Sym(
                 SymKind::SetToList
+                | SymKind::ListAsTuple
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
@@ -1917,6 +1923,7 @@ mod arity {
                 opts: crate::program::text_ops::ReplaceOpts::default(),
             }),
             OpSpec::Sym(SymKind::SetToList),
+            OpSpec::Sym(SymKind::ListAsTuple),
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
@@ -2132,13 +2139,14 @@ mod arity {
                     SymKind::MatrixLines { .. } => 110,
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
+                    SymKind::ListAsTuple => 113,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 141;
+    const N_TAGS: usize = 142;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

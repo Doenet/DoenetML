@@ -939,6 +939,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
         }
+        SymKind::ListAsTuple => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::list_as_tuple(engine, h).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::SetToList => {
             out[0] = match handle(v(0)) {
                 Some(h) => crate::sym::math_ops::set_to_list(engine, h).to_value(),

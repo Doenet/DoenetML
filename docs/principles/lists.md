@@ -80,12 +80,6 @@ means its content.
 name: a repeat in brackets is a tuple of its items
 doenetML: <math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>
 expect: { shows: "(2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <repeat> in a math is the list of its items: in brackets, not yet a tuple"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -376,12 +370,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
