@@ -441,12 +441,6 @@ expectedFailures:
         reason: "a text is split at its commas: true|true|true|true|false|false"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -454,13 +448,6 @@ name: plain text beside a list of texts is one text, never split
 doenetML: |
     <p><boolean><list type="text">hello</list> = hello</boolean>|<boolean>hello = <list type="text">hello</list></boolean>|<boolean><list type="text">hello there</list> = hello there</boolean>|<boolean>hello there = <list type="text">hello there</list></boolean>|<boolean><list type="text">hello there</list> = hello, there</boolean>|<boolean><text>hello there</text> = hello there</boolean></p>
 expect: { shows: "true|true|false|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -483,13 +470,6 @@ name: with subset and superset a text is one entry
 doenetML: |
     <p><boolean><text>hello</text> subset <list type="text">there hello bye</list></boolean>|<boolean><text>hello there</text> subset <list type="text">there hello bye</list></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello there</text></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello</text></boolean></p>
 expect: { shows: "true|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -940,14 +920,12 @@ expectedFailures:
             - 'after the load: no info at "$m[$five]"'
             - 'after the load: no info at "$t[$five]"'
     cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info; the comparisons are right"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$n[$five]"'
             - 'after the load: no info at "$m[$five]"'
             - 'after the load: no info at "$t[$five]"'
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -963,12 +941,6 @@ expectedFailures:
         reason: "two empty lists aren't equal, and membership in a list of texts matches part of an entry"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case

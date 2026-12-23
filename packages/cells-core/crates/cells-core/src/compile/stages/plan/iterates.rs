@@ -562,7 +562,9 @@ impl<'a> Planning<'a> {
     fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
         let index = (1..body.len()).find(|&i| {
             let x = &body[i];
-            x.node == NodeId::NONE && x.component_type.plays(Role::Index)
+            x.node == NodeId::NONE
+                && x.source == NodeId::NONE
+                && x.component_type.plays(Role::Index)
         })?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
@@ -813,7 +815,9 @@ impl<'a> Planning<'a> {
                 // index outlining made beside the item.
                 let index = (1..body.len()).find(|&i| {
                     let x = &body[i];
-                    x.node == NodeId::NONE && x.component_type.plays(Role::Index)
+                    x.node == NodeId::NONE
+                        && x.source == NodeId::NONE
+                        && x.component_type.plays(Role::Index)
                 })?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
