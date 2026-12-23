@@ -4770,15 +4770,6 @@ steps:
     - { do: submit, name: c6, expect: {} }
     - { do: submit, name: e6, expect: {} }
     - { do: submit, name: sec2.s6, expect: { showsOf: [{ name: p1, shows: "x 1 1 | x 1 1 | x 1 1 | x 1 1" }, { name: p2, shows: "3 1 1 | 3 1 1 | 3 1 1 | 3 1 1" }, { name: p3, shows: "3 1 1 | 3 1 1 | 3 1 1 | 3 1 1" }, { name: p4, shows: "(1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1" }, { name: p5, shows: "(1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1" }, { name: p6, shows: "x 1 1 | x 1 1 | x 1 1 | x 1 1" }, { name: nr, shows: "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
-        fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
-            - "after the load: nr shows"
-            - "after step 11 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
@@ -4976,19 +4967,6 @@ steps:
     - { do: submit, name: d6, expect: {} }
     - { do: submit, name: e6, expect: {} }
     - { do: submit, name: sec2.s6, expect: { showsOf: [{ name: p1, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }, { name: p2, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p3, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }, { name: p4, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p5, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p6, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: nr, shows: "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
-        fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d3\"><award copy=\"$bw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d5\"><award copy=\"$bw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c6\"><award copy=\"$aw6\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d6\"><award copy=\"$bw6\"'
-            - "after the load: nr shows"
-            - "after step 12 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
