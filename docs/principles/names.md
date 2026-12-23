@@ -605,14 +605,6 @@ expect:
     shows: "|＿|a|"
     diagnostics:
         - { level: warning, marks: "$s[1]", code: doenet-w0182 }
-expectedFailures:
-    cells:
-        ref: "#4138, #3367"
-        reason: "an index on a spreadsheet is an error (cells-not-indexable)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$s[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
 ```
 
 ```yaml case
