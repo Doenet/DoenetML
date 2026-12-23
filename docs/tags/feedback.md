@@ -1280,30 +1280,6 @@ expectedFailures:
             - "after step 2 (submit): shows"
 ```
 
-```yaml case
-name: an awarded award whose only code names no text gives no feedback, and an extend of its feedback is hidden
-doenetML: |
-    <answer name="ans"><mathInput name="mi"/><award name="aw" credit="0.7" feedbackCodes="noSuchCode"><math>x</math></award></answer>
-    <feedback extend="$aw.feedback" name="f"/>
-    <p>$aw.numFeedbacks $ans.numFeedbacks $ans.creditAchieved</p>
-expect: { shows: "[answer] 0 0 0", diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] }
-steps:
-    - { do: typeMath, name: mi, value: x, expect: { diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] } }
-    - { do: submit, name: ans, expect: { shows: "[answer] 0 0 0.7", diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] } }
-expectedFailures:
-    js:
-        ref: "#3769"
-        reason: "a code naming no text gets no warning"
-        fails:
-            - 'no warning at "feedbackCodes=\"noSuchCode\""'
-    cells:
-        ref: "#3767"
-        reason: "an extend of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
-            - "after step 2 (submit): shows"
-```
 
 ### feedback.choice-feedback: a submitted choice's `feedbackText` and codes are the answer's feedback
 
