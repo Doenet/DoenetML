@@ -2425,10 +2425,12 @@ mod tests {
         // math or a list of maths is read as its math (#3163).
         // `names_group_of_several`: a shuffle keeps a group of several
         // whole, one operand (#3163).
+        // `group_of_several`: a group of several written with text and
+        // elements alone is its content in a text or a boolean (#3015).
         // `read_as_operand`: a one-input operator over math read as its
         // operand's text is, by the `format`, `splitSymbols` and the like
         // the operator writes, as a `<math>`'s are (#2986).
-        const PLAN_CTX_METHODS: usize = 139;
+        const PLAN_CTX_METHODS: usize = 140;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
