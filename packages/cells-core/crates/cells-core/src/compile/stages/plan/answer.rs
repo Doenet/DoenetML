@@ -3012,7 +3012,10 @@ impl<'a> Planning<'a> {
         );
         let expr = Source::Leaf(Leaf::given_math(None));
         // At the default least width (mathInput.min-width).
-        let min_width = self.ar.intern_literal(self.rd.dast, "50px");
+        let min_width = crate::components::inputs::math_input::Texts {
+            min_width: self.ar.intern_literal(self.rd.dast, "50px"),
+            empty: self.ar.intern_literal(self.rd.dast, ""),
+        };
         self.tables[t.index()].plans[mi.index()].props =
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()
