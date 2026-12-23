@@ -213,6 +213,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     // The flags that hold it, which every type has (ADR 0087).
     ("fixed", Is(C::Boolean)),
     ("fixLocation", Is(C::Boolean)),
+    // Its style number, which every type has (ADR 0126).
+    ("styleNumber", Is(C::Integer)),
     // Whether a drag may move it (ADR 0070).
     ("draggable", Is(C::Boolean)),
     ("verticesDraggable", Is(C::Boolean)),
@@ -285,6 +287,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("aggregateScores", Is(C::Boolean)),
     ("asList", Is(C::Boolean)),
     ("open", Is(C::Boolean)),
+    ("boxed", Is(C::Boolean)),
     // A random draw's parameters.
     ("mean", Is(C::Number)),
     ("variance", Is(C::Number)),
@@ -1022,10 +1025,12 @@ impl ComponentType {
             TriggerSet | CallAction => &[],
 
             // Shapes.
+            // A math, as the current core makes each (CORE-REQUESTS row
+            // 117).
             Circle => &[
-                ("radius", Is(Number)),
-                ("diameter", Is(Number)),
-                ("circumference", Is(Number)),
+                ("radius", Is(Math)),
+                ("diameter", Is(Math)),
+                ("circumference", Is(Math)),
                 ("centerX", Is(Number)),
                 ("centerY", Is(Number)),
                 ("numThroughPoints", Is(Integer)),
@@ -1041,6 +1046,9 @@ impl ComponentType {
                 ("endpoints", ListOf(Point)),
             ],
             LineSegment => &[
+                // A math, as the current core makes it (CORE-REQUESTS row
+                // 117; lineSegment.md's length of a symbolic endpoint).
+                ("length", Is(Math)),
                 ("mx", Is(Number)),
                 ("my", Is(Number)),
                 ("basedOnSlopeOrMidpoint", Is(Boolean)),

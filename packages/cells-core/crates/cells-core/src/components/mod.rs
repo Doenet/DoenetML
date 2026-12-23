@@ -916,6 +916,26 @@ impl ComponentType {
         }
     }
 
+    /// Whether the type declares the prop at `sel` a math (ADR 0076 §7):
+    /// one the current core makes a math of where a reference names it,
+    /// whatever cell holds it (a circle's radius, a list operator's
+    /// entry; CORE-REQUESTS row 117). Asked only where a reference shows
+    /// one value, so a list prop there is one of its entries.
+    pub fn declares_math(self, sel: PropSel) -> bool {
+        if matches!(sel, PropSel::Derived { .. }) {
+            return false;
+        }
+        match self.prop_type(&self.sel_name(sel)) {
+            Some(PropType::Is(ComponentType::Math)) => true,
+            // One entry of a list of maths, where a reference names the
+            // list with an index (`$total[4]`).
+            Some(PropType::ListOf(ComponentType::Math)) => {
+                matches!(sel, PropSel::At(PropAt::List) | PropSel::TableList)
+            }
+            _ => false,
+        }
+    }
+
     /// Where an answer keeps the digits its credit shows, when `sel` is
     /// its credit (`displayDigitsForCreditAchieved`, #3760).
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
@@ -1573,6 +1593,19 @@ impl ComponentType {
     /// `fixLocation` does not hold (ADR 0087).
     pub fn holds_a_boolean(self, name: &str) -> bool {
         self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
+    }
+
+    /// The table position of the style number every type has, before the
+    /// flags that hold it (ADR 0126); none on a type with no props (the
+    /// refused box).
+    pub fn style_prop(self) -> Option<usize> {
+        self.hold_prop(0).map(|pi| pi - 1)
+    }
+
+    /// Whether the style number every type has is the type's
+    /// `styleNumber`: it declares none of its own (a `<series>` does).
+    pub fn style_is_trailing(self) -> bool {
+        self.style_prop().is_some() && self.prop_index("styleNumber") == self.style_prop()
     }
 
     /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0),
@@ -2240,7 +2273,10 @@ mod tests {
         // `referent_without_commas`: a text of a list written
         // `displayWithCommas="false"` joins its items with nothing between
         // them (LISTS-1.1, #4311).
-        const PLAN_CTX_METHODS: usize = 118;
+        // `enclosing_attr` reads the `boxAll` a section's cascade writes,
+        // and `extends` says a section takes its `boxed` from its referent
+        // (#107, `SectioningComponent`'s `boxed`).
+        const PLAN_CTX_METHODS: usize = 120;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

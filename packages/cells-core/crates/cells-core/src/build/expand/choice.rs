@@ -61,6 +61,11 @@ impl<'c> Builder<'c> {
                     let flag = self.slot(case, at);
                     self.set_source(flag, BuiltSource::Const(0.0));
                 }
+                // Nor does it have a style of its own (ADR 0126).
+                if let Some(at) = Role::Case.ty().style_prop() {
+                    let style = self.slot(case, at);
+                    self.set_source(style, BuiltSource::Const(f64::NAN));
+                }
                 // Its `hide`, which every type has (ADR 0133): not given.
                 if let Some(at) = Role::Case.ty().prop_index("hide") {
                     let hide = self.slot(case, at);

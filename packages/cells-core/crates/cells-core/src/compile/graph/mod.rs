@@ -1025,6 +1025,11 @@ impl<'c> Stamp<'c> {
                     let flag = self.slot(Comp::Made(case), at);
                     self.set(flag, Def::Const(Some(0.0)));
                 }
+                // Nor does it have a style of its own (ADR 0126).
+                if let Some(at) = Role::Case.ty().style_prop() {
+                    let style = self.slot(Comp::Made(case), at);
+                    self.set(style, Def::Const(Some(f64::NAN)));
+                }
                 // Its `hide`, which every type has (ADR 0133): not given.
                 if let Some(at) = Role::Case.ty().prop_index("hide") {
                     let hide = self.slot(Comp::Made(case), at);
