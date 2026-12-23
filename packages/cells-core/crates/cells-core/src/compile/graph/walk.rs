@@ -246,7 +246,7 @@ impl<'c> Stamp<'c> {
     /// of `t` reading each cell with its label, as a build sums them
     /// (`Expander::dynamic_index`).
     fn dynamic_index(&mut self, ip: &IndexPlan, t: TemplateId) -> (Option<GraphNode>, Label) {
-        if let [IndexTerm::Cell(cell)] = ip.terms[..] {
+        if let [IndexTerm::Cell(cell, false)] = ip.terms[..] {
             return self.resolve_one(cell, t);
         }
         // The sum so far, and the label its reader reads it with: a cell's
@@ -255,13 +255,19 @@ impl<'c> Stamp<'c> {
         let mut k = 0i64;
         for term in &ip.terms {
             match term {
-                IndexTerm::Cell(cell) => {
+                IndexTerm::Cell(cell, neg) => {
                     let (node, label) = self.resolve_one(*cell, t);
                     let node = self.or_missing(node);
-                    index = Some(match index {
+                    // A cell subtracted first is subtracted from 0.
+                    let first = match (index.take(), neg) {
+                        (None, true) => Some((self.constant(0.0), Label::new())),
+                        (first, _) => first,
+                    };
+                    let op = if *neg { OpSpec::Sub } else { OpSpec::Add };
+                    index = Some(match first {
                         None => (node, label),
                         Some((a, a_label)) => {
-                            let s = self.op(t, OpSpec::Add, vec![a, node]);
+                            let s = self.op(t, op, vec![a, node]);
                             self.label(s, a, &a_label);
                             self.label(s, node, &label);
                             (s, Label::new())
@@ -298,7 +304,7 @@ impl<'c> Stamp<'c> {
                     }
                     self.position(s)
                 }
-                IndexTerm::Cell(_) => unreachable!("a cell index is a choose"),
+                IndexTerm::Cell(..) => unreachable!("a cell index is a choose"),
             };
         }
         total

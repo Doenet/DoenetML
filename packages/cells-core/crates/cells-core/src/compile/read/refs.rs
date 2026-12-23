@@ -624,7 +624,7 @@ impl<'a> SourceReader<'a> {
         let from_input = indices
             .flat_map(|ip| ip.terms.iter())
             .filter_map(|term| match term {
-                IndexTerm::Cell(c) => Some(*c),
+                IndexTerm::Cell(c, _) => Some(*c),
                 _ => None,
             })
             .find(|&c| {
@@ -1778,7 +1778,7 @@ impl<'a> SourceReader<'a> {
                     steps.push(Step::Item(
                         Collection::Items,
                         IndexPlan {
-                            terms: vec![IndexTerm::Cell(q)],
+                            terms: vec![IndexTerm::Cell(q, false)],
                         },
                     ));
                     continue;
@@ -2099,35 +2099,37 @@ impl<'a> SourceReader<'a> {
     ) -> Result<IndexPlan> {
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
-        // the document runs (`$P[$k]`, `$s[$i+$j]`, `$s[$i+1]`, row 8 of
-        // the viewer's core requests). A reference subtracted is
-        // unsupported.
+        // the document runs (`$P[$k]`, `$s[$i+$j]`, `$s[$i-1+1]`,
+        // `$s[$i-$j]`, row 8 of the viewer's core requests).
         if expr.iter().any(|&n| d.kind(n) == NodeKind::Macro) {
             let mut terms = Vec::new();
+            let mut neg = false;
             for &n in expr {
                 match d.kind(n) {
-                    NodeKind::Macro => terms.push(IndexTerm::Cell(self.plan_ref(ar, t, scope, n)?)),
+                    NodeKind::Macro => {
+                        terms.push(IndexTerm::Cell(self.plan_ref(ar, t, scope, n)?, neg));
+                        neg = false;
+                    }
                     NodeKind::Text => {
-                        let text: String = d
-                            .str(n)
-                            .chars()
-                            .filter(|c| !c.is_whitespace())
-                            .skip_while(|&c| c == '+')
-                            .collect();
+                        let text: String =
+                            d.str(n).chars().filter(|c| !c.is_whitespace()).collect();
                         if text.is_empty() {
                             continue;
                         }
-                        let text = text.strip_suffix('+').unwrap_or(&text);
-                        if text.ends_with('-') {
+                        let Some((k, before)) = index_sum(&text) else {
                             return Err(Error::DynamicIndex(display.to_string()));
+                        };
+                        if text.chars().any(|c| c.is_ascii_digit()) {
+                            terms.push(IndexTerm::Const(k));
                         }
-                        match parse_index(text.chars()) {
-                            Some(k) => terms.push(IndexTerm::Const(k)),
-                            None => return Err(Error::DynamicIndex(display.to_string())),
-                        }
+                        neg = before == Some('-');
                     }
                     _ => return Err(Error::DynamicIndex(display.to_string())),
                 }
+            }
+            // A sign with nothing after it.
+            if neg {
+                return Err(Error::DynamicIndex(display.to_string()));
             }
             return Ok(IndexPlan { terms });
         }
@@ -2166,6 +2168,7 @@ impl<'a> SourceReader<'a> {
         let d = self.dast;
         let mut terms = Vec::new();
         let mut nothing = false;
+        let mut neg = false;
         for &n in expr {
             match d.kind(n) {
                 NodeKind::Text => {
@@ -2180,13 +2183,17 @@ impl<'a> SourceReader<'a> {
                         .filter(|c| !c.is_whitespace())
                         .skip_while(|&c| c == '+');
                     let text: String = chars.collect();
-                    // A `+` alone joins the terms around it; a cell
-                    // subtracted is unsupported.
                     if text.is_empty() {
                         continue;
                     }
-                    if text.ends_with('-') {
-                        return Err(Error::DynamicIndex(display.to_string()));
+                    // Integers added and subtracted (`-1+1`), a sign
+                    // before what follows: `-` subtracts a cell after it.
+                    if let Some((k, before)) = index_sum(&text) {
+                        if text.chars().any(|c| c.is_ascii_digit()) {
+                            terms.push(IndexTerm::Const(k));
+                        }
+                        neg = before == Some('-');
+                        continue;
                     }
                     match parse_index(text.chars()).or_else(|| rounded_index(&text)) {
                         Some(k) => terms.push(IndexTerm::Const(k)),
@@ -2217,10 +2224,15 @@ impl<'a> SourceReader<'a> {
                         }
                         is_index
                     };
+                    // An iteration's position subtracted is unsupported.
+                    if index_name && neg {
+                        return Err(Error::DynamicIndex(display.to_string()));
+                    }
                     if !index_name {
                         let p = self.plan_ref(ar, t, scope, n)?;
-                        terms.push(IndexTerm::Cell(p));
+                        terms.push(IndexTerm::Cell(p, neg));
                     }
+                    neg = false;
                 }
                 // An element in the brackets (`$l[<number>2</number>]`) is
                 // refused, as an entry index refuses it, rather than read
@@ -2229,9 +2241,13 @@ impl<'a> SourceReader<'a> {
                 _ => {}
             }
         }
+        // A sign with nothing after it.
+        if neg {
+            return Err(Error::DynamicIndex(display.to_string()));
+        }
         // A cell beside an iteration's position is unsupported: which
         // position a build reads is the template graph's to check.
-        if terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+        if terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
             && terms.iter().any(|t| matches!(t, IndexTerm::Iter(_)))
         {
             return Err(Error::DynamicIndex(display.to_string()));
@@ -2296,6 +2312,39 @@ pub(super) fn rounded_index(text: &str) -> Option<i64> {
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
 /// leading whitespace, trailing whitespace allowed: one optional sign, then
 /// ASCII digits, within `i64`.
+/// Integers added and subtracted (`-1+1`, `2-`), with no whitespace: their
+/// sum, and the sign that ends it, which joins what follows (`$i-` then
+/// `$j`). None for anything else: a number with a point, a word.
+fn index_sum(text: &str) -> Option<(i64, Option<char>)> {
+    let mut sum = 0i64;
+    let mut sign = 1i64;
+    let mut digits: Option<i64> = None;
+    let mut pending = None;
+    for c in text.chars() {
+        match c {
+            '+' | '-' => {
+                if let Some(v) = digits.take() {
+                    sum = sum.checked_add(sign.checked_mul(v)?)?;
+                    sign = 1;
+                }
+                if c == '-' {
+                    sign = -sign;
+                }
+                pending = Some(if sign < 0 { '-' } else { '+' });
+            }
+            _ => {
+                let d = i64::from(c.to_digit(10)?);
+                digits = Some(digits.unwrap_or(0).checked_mul(10)?.checked_add(d)?);
+                pending = None;
+            }
+        }
+    }
+    if let Some(v) = digits {
+        sum = sum.checked_add(sign.checked_mul(v)?)?;
+    }
+    Some((sum, pending))
+}
+
 pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
     let mut first = chars.next()?;
     let negative = first == '-';
