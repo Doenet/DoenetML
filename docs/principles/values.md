@@ -3688,7 +3688,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4317"
-        reason: "an isNumber is true and a max and a mean are NaN, with no warning, as in a count; a function has no formula"
+        reason: "an isNumber of a boolean is true, and it and a count give no warning; a max or a mean with one is a blank, not one that holds a blank"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$b"'

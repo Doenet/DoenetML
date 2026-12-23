@@ -3902,7 +3902,7 @@ steps:
 ```
 
 ```yaml case
-name: an input of any kind from a value of any type, or from a point, is an error, before and after a reload
+name: a choice, boolean or math input from a value of another type, or from a point, is an error, before and after a reload
 principle: DIAGNOSTICS-2.6
 doenetML: |
     <setup><number name="n">2</number><math name="m">x</math><text name="t">hi</text><boolean name="b">true</boolean><point name="P">(1,2)</point></setup>

@@ -4429,12 +4429,12 @@ expect:
 ```
 
 ```yaml case
-name: a repeat or a selection of several in a number is a type mismatch, as in a math
+name: a repeat, a selection of several or a group holding a repeat in a number is a type mismatch, as in a math
 principle: VALUES-2.8
 doenetML: |
-    <setup><repeat name="r" for="1 2"><line through="(0,0) (1,2)"/></repeat><select name="s" numToSelect="2"><option><line through="(0,0) (1,2)"/></option><option><line through="(0,0) (1,2)"/></option></select><repeat name="q" for="1 2" valueName="v"><number>$v</number></repeat></setup>
-    <p><number>$r</number>|<number>$s</number>|<number>$q</number></p>
-expect: { shows: "＿|＿|＿", diagnostics: [{ level: warning, marks: $r }, { level: warning, marks: $s }, { level: warning, marks: $q }] }
+    <setup><repeat name="r" for="1 2"><line through="(0,0) (1,2)"/></repeat><select name="s" numToSelect="2"><option><line through="(0,0) (1,2)"/></option><option><line through="(0,0) (1,2)"/></option></select><repeat name="q" for="1 2" valueName="v"><number>$v</number></repeat><group name="g"><repeat for="1"><line through="(0,0) (1,2)"/></repeat></group></setup>
+    <p><number>$r</number>|<number>$s</number>|<number>$q</number>|<number>$g</number></p>
+expect: { shows: "＿|＿|＿|＿", diagnostics: [{ level: warning, marks: $r }, { level: warning, marks: $s }, { level: warning, marks: $q }, { level: warning, marks: $g }] }
 expectedFailures:
     js:
         ref: "#2747"
@@ -4444,17 +4444,20 @@ expectedFailures:
             - 'after the load: no warning at "$r"'
             - 'after the load: no warning at "$s"'
             - 'after the load: no warning at "$q"'
+            - 'after the load: no warning at "$g"'
     cells:
         ref: "#3015, #3796"
-        reason: "a reference to a repeat or a selection of several in a number is an error, with an error box"
+        reason: "a reference to a repeat, a selection of several or a group in a number is an error, with an error box"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$r"'
             - 'after the load: no warning at "$s"'
             - 'after the load: no warning at "$q"'
+            - 'after the load: no warning at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$r</number>"'
             - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$q</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
 ```
 
 ```yaml case

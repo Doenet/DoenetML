@@ -13,8 +13,8 @@ here:
   is an error (PLACEMENT-1.3, COPIES-1.12);
 - a supplied value replaces the default's whole value and keeps the default's other attributes, a
   reference in a supplied value resolves where the copy is written, a boolean written with no value
-  or empty is true, a number written empty is a warning, and each copy makes its own random choices
-  where `copyWithState` keeps the source's (PLACEMENT-1.3);
+  is true, a boolean or a number written empty is read as not written, with a warning, and each copy
+  makes its own random choices where `copyWithState` keeps the source's (PLACEMENT-1.3);
 - a module attribute that names itself is an error (NAMES-1.5).
 
 ## Attributes

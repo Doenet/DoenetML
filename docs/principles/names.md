@@ -1543,13 +1543,15 @@ expectedFailures:
 name: a row of a matrix refuses a number, or a row of another length, typed into an input bound to it (pinned; no principle states it)
 principle: [math.entries, INTERACTION-1.2]
 doenetML: |
-    <setup><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup><mathInput name="w1" bindValueTo="$mm[1]"/><mathInput name="w2" bindValueTo="$mm[2]"/>
-    <p name="p">$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]</p><p name="q"><boolean>$w1 = $mm[1]</boolean> <boolean>$w2 = $mm[2]</boolean></p>
-expect: { showsOf: [{ name: p, shows: '1 2 3 4' }, { name: q, shows: 'true true' }] }
+    <setup><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><list name="l"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math> 5</list></setup><mathInput name="w1" bindValueTo="$mm[1]"/><mathInput name="w2" bindValueTo="$mm[2]"/><mathInput name="w3" bindValueTo="$l[1][1]"/>
+    <p name="p">$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]|$l[1][1][1] $l[1][1][2] $l[1][2][1] $l[1][2][2]</p><p name="q"><boolean>$w1 = $mm[1]</boolean> <boolean>$w2 = $mm[2]</boolean> <boolean>$w3 = $l[1][1]</boolean></p>
+expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] }
 steps:
-    - { do: typeMath, name: w1, value: '(7,8,9)', expect: { showsOf: [{ name: p, shows: '1 2 3 4' }, { name: q, shows: 'true true' }] } }
-    - { do: typeMath, name: w2, value: '5', expect: { showsOf: [{ name: p, shows: '1 2 3 4' }, { name: q, shows: 'true true' }] } }
-    - { do: typeMath, name: w2, value: '(5,6)', expect: { showsOf: [{ name: p, shows: '1 2 5 6' }, { name: q, shows: 'true true' }] } }
+    - { do: typeMath, name: w1, value: '(7,8,9)', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w2, value: '5', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w3, value: '9', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w3, value: '(1,2,3)', expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
+    - { do: typeMath, name: w2, value: '(5,6)', expect: { showsOf: [{ name: p, shows: '1 2 5 6|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
 ```
 
 ---

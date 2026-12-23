@@ -5,8 +5,8 @@ otherwise; what a condition reads from an answer, an award or a choice; `updateW
 or hides it only when a target is submitted or entered; the host's `showFeedback` flag; a feedback
 referenced, copied or shuffled; and the feedback an award or a choice defines with `feedbackText`
 and `feedbackCodes`, with the `<feedbackDefinition>`s that give codes their text, shown through
-`$aw.feedback`, `$ans.feedbacks` and `$ci.feedbacks`. This is a tag spec ([README](README.md)):
-each statement has an id from what it says, `feedback.condition`, and under it the cases that check
+`$aw.feedback`, `$ans.feedbacks`, `$ci.feedbacks` and `$ch.feedbacks`. This is a tag spec
+([README](README.md)): each statement has an id from what it says, `feedback.condition`, and under it the cases that check
 it, run on the JavaScript core and the cells core. `<feedbackDefinition>` only gives a code its
 text, so it is stated here, in `feedback.codes`.
 
