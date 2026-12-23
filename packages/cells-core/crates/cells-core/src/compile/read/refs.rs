@@ -1062,7 +1062,7 @@ impl<'a> SourceReader<'a> {
                     }
                     let grid = grid.ok_or_else(|| {
                         Error::Unsupported(format!(
-                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written"
+                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written (an extend of a cell by its address: extend its `.text` instead)"
                         ))
                     })?;
                     let Body::Repeat { template: rows } =

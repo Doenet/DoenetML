@@ -301,6 +301,9 @@ pub(crate) mod group {
         props {
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+            // Its `styleNumber` written with a reference, which what it
+            // holds is drawn in (#3292), as a point's.
+            styleNumber: echo("NaN") { private },
         }
         presentation { asList }
         planner: Props,
