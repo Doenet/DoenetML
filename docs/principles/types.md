@@ -1369,7 +1369,7 @@ in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<inde
 shows nothing; a number beside a text in a `<tally>` is counted, not an error), #2581 (the
 JavaScript core gives no warning for a piece that doesn't parse), #4616 (the cells core: no
 warning for a piece that doesn't parse in a `<tally>` or a `<sort>`, and a warning for `＿` in an
-`<indexOf>` or a `<searchSorted>`).
+`<indexOf>` or a `<searchSorted>`), #1965 (both cores place a `<searchSorted>`'s blank target).
 
 **Cases.**
 
