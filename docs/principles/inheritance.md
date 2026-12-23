@@ -710,6 +710,13 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: it passed only while the input's accessibility diagnostic counted as one"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ```yaml case
