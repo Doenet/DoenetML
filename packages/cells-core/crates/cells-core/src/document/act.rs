@@ -183,6 +183,49 @@ impl ActionView<'_> {
         self.doc.components.referent(comp)
     }
 
+    /// The current values of named sequence `i` of another component,
+    /// `comp`, as [`Self::sequence`]'s.
+    pub fn sequence_of(&self, comp: CompIdx, i: usize) -> Vec<f64> {
+        let cells = self.doc.comp_cells(comp);
+        self.doc
+            .component_type(comp)
+            .sequence_slots(cells.len(), i)
+            .map(|pi| self.doc.cells[cells[pi].index()])
+            .collect()
+    }
+
+    /// A request the tick refuses, on a cell the document has not: an
+    /// action whose write nothing can take, which changes nothing and says
+    /// so (ACTIONS-1.4).
+    pub fn refused(&self) -> Request {
+        Request {
+            cell: CellIdx::new(u32::MAX),
+            value: f64::NAN,
+        }
+    }
+
+    /// The text a text value `v` names, "" for none.
+    pub fn text_of_value(&self, v: f64) -> String {
+        self.doc.text_of(v).unwrap_or_default().to_string()
+    }
+
+    /// The component of type `ty` whose prop `of` is the cell the
+    /// component's prop `prop` aliases: what an `<updateValue>`'s target
+    /// names (#3770). Looked for at the action, among every component.
+    pub fn owner_of(
+        &self,
+        prop: usize,
+        ty: crate::components::ComponentType,
+        of: usize,
+    ) -> Option<CompIdx> {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        (0..self.doc.n_components() as u32)
+            .map(CompIdx::new)
+            .find(|&k| {
+                self.doc.component_type(k) == ty && self.doc.comp_cells(k).get(of) == Some(&cell)
+            })
+    }
+
     /// The current values of named sequence `i` of the component
     /// ([`crate::components::ComponentType::sequence_slots`]).
     pub fn sequence(&self, i: usize) -> Vec<f64> {
