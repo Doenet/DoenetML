@@ -4274,3 +4274,40 @@ fn a_maths_list_among_pieces_is_its_entries() {
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(shown(&root).iter().filter(|n| *n == "number").count(), 4);
 }
+
+/// A style number read from an input colors a text's words, a function's
+/// drawn as text in a group it writes, and a point, and follows what is
+/// typed (#4227): its cell is kept though no renderer reads it.
+#[test]
+fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
+    let mut doc = load(
+        r#"<mathInput name="sn" prefill="2"/><graph><point name="P" styleNumber="$sn"/><point name="P2" styleNumber="2"/><point name="P3" styleNumber="3"/></graph>
+           <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>"#,
+    )
+    .unwrap();
+    let color = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let p = props(element(&root, &view, doc, name));
+        // What the renderer reads: where it is drawn first (a math), else
+        // its own.
+        let style = p.get("textStyleWhereDrawn").or(p.get("selectedStyle"));
+        style.unwrap_or_else(|| panic!("no text style on {name}: {p:?}"))["textColor"].clone()
+    };
+    assert_eq!(color(&doc, "t"), "#D4042D");
+    assert_eq!(color(&doc, "f"), "#D4042D");
+    let marker = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, name))["selectedStyle"]["markerColor"].clone()
+    };
+    assert_eq!(marker(&doc, "P"), marker(&doc, "P2"));
+    let sn = doc.cell("sn", "expr").unwrap();
+    let three = doc.parse_math("3").unwrap();
+    doc.request(&[Request {
+        cell: sn,
+        value: three,
+    }]);
+    assert_eq!(color(&doc, "t"), "#BE5A0E");
+    assert_eq!(color(&doc, "f"), "#BE5A0E");
+    assert_eq!(marker(&doc, "P"), marker(&doc, "P3"));
+    assert_ne!(marker(&doc, "P2"), marker(&doc, "P3"));
+}
