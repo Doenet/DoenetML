@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 104,
-            "computed": 1366,
+            "computed": 1363,
             "meta": 64,
             "style": 293
         },
-        "missing_properties": 1827,
+        "missing_properties": 1824,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
@@ -495,7 +495,7 @@
         "booleanInput": {
             "attributes": 15,
             "missing": {
-                "computed": ["shortDescription", "focused", "anchor", "text"],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 20,
@@ -2692,7 +2692,6 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "text",
-                    "matrix",
                     "columns",
                     "rows"
                 ]
@@ -4617,7 +4616,6 @@
                     "shortDescription",
                     "focused",
                     "anchor",
-                    "text",
                     "words",
                     "characters",
                     "list"

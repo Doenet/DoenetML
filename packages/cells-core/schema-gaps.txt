@@ -429,7 +429,6 @@ booleanInput@anchor                #2866
 booleanInput@draggable             #2866
 booleanInput@positionFromAnchor    #2866
 booleanInput.draggable             #2866
-booleanInput.text                  #2866
 c.text                             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
@@ -1608,7 +1607,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-textInput.text                     #2866
 title.text                         #2866
 triangle.avoidScientificNotation   #2866
 triangle.displayDecimals           #2866
