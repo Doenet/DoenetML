@@ -1899,13 +1899,6 @@ expect:
 steps:
     - { do: click, name: u1, expect: { showsOf: [ { name: pc, shows: "true" } ] } }
     - { do: click, name: u2, expect: { showsOf: [ { name: ps, shows: "b c" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4096"
-        reason: "a conditionalContent of several cases as a target is refused as having no value (cells-no-default-prop): an error box"
-        fails:
-            - "after the load: unexpected error cells-no-default-prop"
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case

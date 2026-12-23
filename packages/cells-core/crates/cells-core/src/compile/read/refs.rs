@@ -2895,6 +2895,30 @@ impl<'a> SourceReader<'a> {
         self.one_held(t, e)
     }
 
+    /// The choice element `e` of template `t` is, when it is a reactive one
+    /// (a `<conditionalContent>`) of two or more cases each holding one
+    /// element, all of one type: what its interface's empty path names in
+    /// whichever case is chosen (ADR 0076 §5).
+    pub(in crate::compile) fn reactive_choice_of_ones(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ChoiceId> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if !def.reactive || def.branches.len() < 2 {
+            return None;
+        }
+        let mut types = def.branches.iter().map(|&b| {
+            self.one_elem(b)
+                .map(|x| self.outlined(b).elems[x.index()].component_type)
+        });
+        let first = types.next()??;
+        types.all(|ty| ty == Some(first)).then_some(cid)
+    }
+
     /// The one element wrapper `e` of template `t` holds and stands for
     /// (ACTIONS-1.6, LISTS-2.4): a group, pick or case holding one element
     /// and nothing else.
