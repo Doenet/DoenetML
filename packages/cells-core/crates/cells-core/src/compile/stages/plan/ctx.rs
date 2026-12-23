@@ -1773,7 +1773,16 @@ impl<'a> PlanCtx<'_, 'a> {
             c.rd.parse_tokens(&mut c.ar, &sides[0], src)?,
             c.rd.parse_tokens(&mut c.ar, &sides[1], src)?,
         );
-        let diff = c.ar.arena.push(Expr::Sub(lhs, rhs));
+        // Everything moved to the left (`lhs - rhs`), as the current core
+        // reads the equation written; a zero side orients to the other, so
+        // `0 = a x + b y + c`, the form a line's equation is written in,
+        // keeps its coefficients.
+        let zero = |id| matches!(c.ar.arena.get(id), Expr::Num(v) if *v == 0.0);
+        let diff = if zero(lhs) && !zero(rhs) {
+            rhs
+        } else {
+            c.ar.arena.push(Expr::Sub(lhs, rhs))
+        };
         let diff = c.inline_symbolic_maths(t, e, diff)?;
         Ok(
             super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy).map(|[a, b, k]| {

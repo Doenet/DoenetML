@@ -455,8 +455,6 @@ lcm@functionSymbols                #2866
 lcm@parseScientificNotation        #2866
 lcm@splitSymbols                   #2866
 legend@applyStyleToLabel           #2866
-line.latex                         #2866
-line.text                          #2866
 line.variables                     #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
