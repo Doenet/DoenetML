@@ -713,21 +713,15 @@ expectedFailures:
         reason: "an extend of a <conditionalContent> is refused, and a <p> has no text property"
         fails:
             - "after the load: shows"
-            - "after the load: $pa.text is"
             - "after the load: $pPieces.text is"
             - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $pa.text is"
             - "after step 1 (typeMath): $pPieces.text is"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $pa.text is"
             - "after step 2 (typeMath): $pPieces.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
             - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
-            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
             - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
-            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
             - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
 ```

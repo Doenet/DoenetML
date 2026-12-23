@@ -251,9 +251,20 @@ impl<'a> Planning<'a> {
                                 },
                             );
                         let site = &sites[child_site];
-                        let source = self.plan_value_children(
-                            site.t, site.e, site.scope, &children, scientific,
-                        )?;
+                        let source = match self.plan_choice_value(
+                            site.t,
+                            site.e,
+                            site.scope,
+                            &children,
+                            component_type,
+                            pi,
+                            &mut hidden,
+                        )? {
+                            Some(source) => source,
+                            None => self.plan_value_children(
+                                site.t, site.e, site.scope, &children, scientific,
+                            )?,
+                        };
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden)
                     }
@@ -521,6 +532,107 @@ impl<'a> Planning<'a> {
                 }
             }
         })
+    }
+
+    /// A value whose children are one reactive choice and nothing else,
+    /// built as its component (`<integer><conditionalContent><case
+    /// condition="…">$a</case><else>$b</else></conditionalContent></integer>`,
+    /// [`is_value_choice`](crate::compile::read::SourceReader::is_value_choice)):
+    /// the value of the case shown, each case's content read as the
+    /// element's children are, picked by the choice's `choice`, and the
+    /// missing value while none holds. None for any other children, and
+    /// for a choice whose cases name elements of their own: read from
+    /// here, a reference couldn't reach what a case holds.
+    #[allow(clippy::too_many_arguments)]
+    fn plan_choice_value(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        v: &ValueChildren,
+        component_type: ComponentType,
+        pi: usize,
+        hidden: &mut Vec<Source>,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
+        let mut content = v.nodes.iter().copied().filter(|&n| match d.kind(n) {
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(n), None) = (content.next(), content.next()) else {
+            return Ok(None);
+        };
+        let Some(k) = self.rd.value_elem(t, n) else {
+            return Ok(None);
+        };
+        let row = self.rd.own_row(t, k);
+        let Body::Choice(cid) = row.body else {
+            return Ok(None);
+        };
+        let def = self.rd.choice(cid);
+        if !def.reactive || def.branches.len() + 2 > crate::limits::MAX_VEC_IN {
+            return Ok(None);
+        }
+        // Each case's content, as written: the cases' (`<case>`, `<else>`),
+        // or the choice's own for one with a `condition` of its own.
+        let branches: Vec<Vec<NodeId>> =
+            if def.branches.len() == 1 && d.attr_peek(n, "condition").is_some() {
+                vec![d.children(n).to_vec()]
+            } else {
+                d.children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| d.kind(c) == NodeKind::Element)
+                    .map(|c| d.children(c).to_vec())
+                    .collect()
+            };
+        if branches.len() != def.branches.len() {
+            return Ok(None);
+        }
+        // A named element in a case is the case's own, which a reference
+        // from here can't reach.
+        fn names_any(d: &crate::dast::Dast, nodes: &[NodeId]) -> bool {
+            nodes.iter().any(|&c| {
+                d.kind(c) == NodeKind::Element
+                    && (d.attr_peek(c, "name").is_some() || names_any(d, d.children(c)))
+            })
+        }
+        if branches.iter().any(|b| names_any(d, b)) {
+            return Ok(None);
+        }
+        let base = component_type.prop_defs().len();
+        let port = |hidden: &mut Vec<Source>, source: Source| {
+            hidden.push(source);
+            Port::table(base + hidden.len() - 1)
+        };
+        let ty = row.component_type;
+        let choice = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            RefProp::named(ty, "choice"),
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        let pick = port(
+            hidden,
+            Source::op(
+                OpSpec::Add,
+                vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
+            ),
+        );
+        let mut args = vec![
+            pick,
+            port(hidden, Source::constant(crate::program::MISSING)),
+        ];
+        for nodes in &branches {
+            let value = self
+                .rd
+                .value_children(&mut self.ar, t, scope, nodes.clone())?;
+            let source = self.plan_value_children(t, e, scope, &value, false)?;
+            let source = self.read_as_number(t, component_type, pi, source, hidden);
+            args.push(port(hidden, source));
+        }
+        let n = crate::limits::byte(args.len() - 1);
+        Ok(Some(Source::vector(VecOp::Choose { n }, args)))
     }
 
     /// Replace cell leaves that name a `<math>` element of this template

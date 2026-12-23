@@ -96,11 +96,21 @@ function post(host: HostSettings, message: Record<string, unknown>) {
     target.postMessage(message, "/");
 }
 
-/** A report of score and state, from the worker: to the host's callback,
- * else as `SPLICE.reportScoreAndState`. */
+/**
+ * A report of score and state, from the worker: to the host's callback,
+ * else as `SPLICE.reportScoreAndState`.
+ *
+ * `synchronous` is for a page that is going away (`flushPendingStateReport`),
+ * as `DocViewer`'s `deliverStateReport` takes it: a `postMessage` only queues
+ * a task, which a document being unloaded never runs, so the message is
+ * dispatched by hand instead, running the host's listeners at once with the
+ * `data`, `origin` and `source` a post would have given them. A page around
+ * of another origin can't be dispatched to; its message is posted.
+ */
 export function reportScoreAndState(
     host: HostSettings,
     report: ScoreAndStateReport,
+    { synchronous = false }: { synchronous?: boolean } = {},
 ) {
     const { activityId, docId } = host;
     if (host.reportScoreAndStateCallback) {
@@ -112,14 +122,75 @@ export function reportScoreAndState(
         });
         return;
     }
-    post(host, {
+    const message = {
         score: report.score,
         state: report.state,
         subject: "SPLICE.reportScoreAndState",
         activity_id: activityId,
         doc_id: docId,
         message_id: messageId(),
-    });
+    };
+    if (synchronous) {
+        const target =
+            host.messageParent && window.parent ? window.parent : window;
+        try {
+            target.dispatchEvent(
+                new MessageEvent("message", {
+                    data: message,
+                    origin: window.location.origin,
+                    source: window,
+                }),
+            );
+            return;
+        } catch (err) {
+            console.warn(
+                "Could not report the state at once; posting it instead",
+                err,
+            );
+        }
+    }
+    post(host, message);
+}
+
+/**
+ * Hand the host the report the worker's throttle is holding back
+ * (`DoenetInstance.pendingStateReport`), at once, as `DocViewer` does when
+ * the page hides or the viewer goes away (#1726). Taken before it is
+ * delivered, so it goes out once; a report the worker sends after carries
+ * the same state or newer. Synchronous throughout: a page being unloaded
+ * gives no time to ask the worker.
+ */
+export function flushPendingStateReport(instance: DoenetInstance) {
+    const pending = instance.pendingStateReport;
+    if (!pending) return;
+    instance.pendingStateReport = undefined;
+    try {
+        reportScoreAndState(instance.host, pending, { synchronous: true });
+    } catch (err) {
+        // A host's callback threw; there is nothing left to retry.
+        console.warn("Could not deliver the pending state report", err);
+    }
+}
+
+/**
+ * Report the pending state (`flushPendingStateReport`) when the page hides
+ * (`pagehide`: the tab is closed, a new address typed, a link followed) or
+ * is hidden (`visibilitychange`: a backgrounded tab can be discarded with no
+ * other event), as `DocViewer` does. The two overlap on an ordinary unload,
+ * and the second finds nothing left. Listens until the returned function is
+ * called.
+ */
+export function listenForPageHide(instance: DoenetInstance): () => void {
+    const flush = () => flushPendingStateReport(instance);
+    const onVisibility = () => {
+        if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+        window.removeEventListener("pagehide", flush);
+        document.removeEventListener("visibilitychange", onVisibility);
+    };
 }
 
 /** An event the document recorded: as `SPLICE.sendEvent`, which is how
