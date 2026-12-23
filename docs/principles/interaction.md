@@ -762,6 +762,59 @@ steps:
       expect: { shows: "y x [y]" }
 ```
 
+```yaml case
+name: a math input bound to an angle, or to a math made from one, changes the math the angle is made from, or its radians or degrees; one its points measure changes nothing
+principle: [REFERENCES-1.4, REFERENCES-2.2]
+doenetML: |
+    <setup><math name="m">pi/2</math><angle name="a" extend="$m"/><math name="m2">pi/3</math><angle name="a2" extend="$m2"/><math name="mm" extend="$a2"/>
+    <math name="r">pi/2</math><angle name="ar" radians="$r"/><math name="d">90</math><angle name="ad" degrees="$d"/><angle name="t" through="(1,0) (0,0) (0,1)"/></setup>
+    <mathInput name="i1">$a</mathInput><mathInput name="i2">$mm</mathInput><mathInput name="i3">$ar</mathInput><mathInput name="i4">$ad</mathInput><mathInput name="i5" bindValueTo="$t"/>
+    <p name="p">$m $a.radians|$m2 $a2.radians|$r|$d|$t.degrees</p>
+expect: { showsOf: [{ name: p, shows: '\frac{\pi}{2} \frac{\pi}{2}|\frac{\pi}{3} \frac{\pi}{3}|\frac{\pi}{2}|90|90' }] }
+steps:
+    - { do: typeMath, name: i1, value: "1", expect: {} }
+    - { do: typeMath, name: i2, value: "2", expect: {} }
+    - { do: typeMath, name: i3, value: "3", expect: {} }
+    - { do: typeMath, name: i4, value: "\\pi", expect: {} }
+    - { do: typeMath, name: i5, value: "1", expect: { showsOf: [{ name: p, shows: "1 1|2 2|3|180|90" }] } }
+expectedFailures:
+    cells:
+        ref: "#4371"
+        reason: "a typed π changes nothing back through the degrees"
+        fails:
+            - "after step 5 (typeMath): p shows"
+```
+
+```yaml case
+name: a number made from a text, or reading one, passes a typed number to the text, and refuses an entry that isn't a number
+principle: [REFERENCES-1.4, REFERENCES-2.2]
+doenetML: |
+    <textInput name="ti" prefill="3"/><setup><text name="t">4</text><number name="a" extend="$ti"/><number name="b">$ti</number><number name="c" extend="$t"/></setup>
+    <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/><mathInput name="ic" bindValueTo="$c"/>
+    <p name="p">$ti $a $b|$t $c</p>
+expect: { showsOf: [{ name: p, shows: "3 3 3|4 4" }] }
+steps:
+    - { do: typeMath, name: ia, value: "7", expect: { showsOf: [{ name: p, shows: "7 7 7|4 4" }] } }
+    - { do: typeMath, name: ib, value: "2", expect: { showsOf: [{ name: p, shows: "2 2 2|4 4" }] } }
+    - { do: typeMath, name: ic, value: "9", expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }] } }
+    - { do: typeMath, name: ib, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ib, shows: "[2]" }] } }
+    - { do: typeMath, name: ic, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ic, shows: "[9]" }] } }
+    - { do: typeMath, name: ic, value: "7", expect: { showsOf: [{ name: p, shows: "2 2 2|7 7" }] } }
+expectedFailures:
+    cells:
+        ref: "#4452"
+        reason: "a change back through a number that reads a text does nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 4 (typeMath): ib shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 5 (typeMath): ic shows"
+            - "after step 6 (typeMath): p shows"
+```
+
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
 
 **Rule.** An input the reader types into, a `<textInput>` or a `<mathInput>`, has two values. Its
@@ -1987,8 +2040,8 @@ ATTRIBUTES-2.2.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
 
-**Status.** Known violation: #4452 (the cells core: a change back through a math that reads a text
-does nothing).
+**Status.** Known violations: #4548 (the cells core: a drag that writes two entries of a list's entry
+keeps one), #4452 (and a change back through a math that reads a text does nothing).
 
 **Cases.**
 
