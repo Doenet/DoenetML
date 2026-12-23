@@ -5,14 +5,19 @@
 // `window.__rust`: load a source, say when it has rendered, resolve a name,
 // dispatch an action as a renderer would. Imports the prototype's sources so
 // the store is the viewer's own.
-// The prototype's entry first: its modules import one another in a cycle
-// that only resolves in the order the entry sets.
-import "../../../doenetml-prototype/src/index";
+// The prototype's viewer first, as its entry imports it: its modules import
+// one another in a cycle that only resolves in that order. Not the entry
+// itself, which also exports the editor, which a page that only views a
+// document does not load.
+import "../../../doenetml-prototype/src/styles/index.css";
+import "../../../doenetml-prototype/src/DoenetML";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import * as JSG from "jsxgraph";
 import { Provider } from "react-redux";
-import { MathJaxContext } from "better-react-mathjax";
+// The MathJax the prototype's `DoenetML` loads, with its configuration: the
+// version Doenet pins and Doenet's options, as the JS viewer's page has.
+import { MathJaxContext } from "@doenet/utils/mathjax";
+import { mathjaxConfig } from "@doenet/utils";
 import { PageViewer } from "../../../doenetml-prototype/src/viewer/page-viewer";
 import { createDoenetStore } from "../../../doenetml-prototype/src/state/store";
 import { defaultFlags } from "../../../doenetml-prototype/src/DoenetML";
@@ -82,13 +87,18 @@ function CommitProbe() {
 }
 // The prototype's graph renderers redraw their board as they render, each
 // with `updateRenderer`; a tick's redraw is every one of them it caused.
-const updateRenderer = JSG.Board.prototype.updateRenderer;
-JSG.Board.prototype.updateRenderer = function (this: JSG.Board) {
-    const start = performance.now();
-    const result = updateRenderer.call(this);
-    flushes.push({ start, end: performance.now() });
-    return result;
-};
+// JSXGraph loads with the graph renderers, in a chunk of their own, so a
+// page without a graph does not fetch it; this import, made first, is
+// patched before any board is made.
+void import("jsxgraph").then((JSG) => {
+    const updateRenderer = JSG.Board.prototype.updateRenderer;
+    JSG.Board.prototype.updateRenderer = function (this: JSG.Board) {
+        const start = performance.now();
+        const result = updateRenderer.call(this);
+        flushes.push({ start, end: performance.now() });
+        return result;
+    };
+});
 
 /** The workers whose actions are timed. (A Comlink proxy answers every
  * property, so a mark on the worker itself cannot say so.) */
@@ -137,7 +147,7 @@ const rust = {
         root.render(
             <Boundary>
                 <Provider store={store}>
-                    <MathJaxContext>
+                    <MathJaxContext config={mathjaxConfig} version={4}>
                         <PageViewer
                             source={source}
                             flags={flags}

@@ -139,4 +139,68 @@ spec! {
         doenet r#"<choiceInput name="ci" selectMultiple selectedIndex="1"><label>c</label><choice>a</choice><choice>b</choice></choiceInput>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // REFERENCES-1.9: an extend shares its referent's selection, so it
+    // takes neither choices of its own nor shuffleOrder.
+    case "choices written inside an extend are an error" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>"#;
+        diagnostics["doenet-e0058"]
+        expect { "ci.selectedIndex" = M }
+    }
+
+    case "shuffleOrder on an extend is an error" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>"#;
+        diagnostics["doenet-e0059"]
+        expect { "ci.selectedIndex" = M }
+    }
+
+    case "an extend writing a label is no error" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="e" extend="$ci"><label>again</label></choiceInput>"#;
+        act("e", "updateSelectedIndices", [2])
+        expect { "ci.selectedIndex" = 2 }
+    }
+
+    // A choice is submitted when its answer's last submission chose it,
+    // and a bare reference to it is that (#3755, #3979).
+    case "a choice is submitted once its answer submits it" {
+        doenet r#"<answer name="ans"><choiceInput name="ci"><choice name="c1" credit="1">A</choice><choice name="c2">B</choice></choiceInput></answer>
+                  <boolean name="b2">$c2</boolean>"#;
+        expect { "c2.submitted" = 0, "b2.value" = 0 }
+        request { "ci.selectedIndex" = 2 }
+        expect { "c2.selected" = 1, "c2.submitted" = 0, "b2.value" = 0 }
+        act("ans", "submitAnswer")
+        expect { "c2.submitted" = 1, "c1.submitted" = 0, "b2.value" = 1 }
+        request { "ci.selectedIndex" = 1 }
+        expect { "c1.selected" = 1, "c1.submitted" = 0, "c2.submitted" = 1 }
+    }
+
+    case "a choice of an input selecting several is submitted as chosen at its answer's submission (#3755)" {
+        doenet r#"<answer name="ans">
+                    <choiceInput name="ci" selectMultiple>
+                      <choice name="c1" credit="1">A</choice>
+                      <choice name="c2" feedbackText="B is good">B</choice>
+                      <choice name="c3">C</choice>
+                    </choiceInput>
+                  </answer>"#;
+        expect { "c1.submitted" = 0, "c2.submitted" = 0 }
+        act("ci", "updateSelectedIndices", [2, 3])
+        expect { "c2.submitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "c1.submitted" = 0, "c2.submitted" = 1, "c3.submitted" = 1, "ci.feedbacks" = "B is good" }
+        act("ci", "updateSelectedIndices", [1])
+        expect { "c2.submitted" = 1 }
+        act("ans", "submitAnswer")
+        expect { "c1.submitted" = 1, "c2.submitted" = 0, "ci.feedbacks" = "" }
+    }
+
+    // An entry of `choiceTexts` is a text a condition compares, and the
+    // whole sequence is every choice's text, spliced where a list is read
+    // (#2995).
+    case "choiceTexts entries compare as texts and the whole joins" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+                  <boolean name="b">$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b</boolean>
+                  <text name="t">$ci.choiceTexts</text>
+                  <list type="text" name="l">$ci.choiceTexts</list>"#;
+        expect { "b.value" = 1, "t.value" = "a, b", "l.numItems" = 2 }
+    }
 }

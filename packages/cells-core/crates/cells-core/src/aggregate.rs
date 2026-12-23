@@ -44,7 +44,7 @@ use std::hash::Hash;
 use crate::compile::ir::{Flow, Source};
 use crate::components::{
     AggOp, Aggregate, Collection, ComponentType, Numbered, Numbering, Scored, StepGate,
-    StructureKind,
+    StructureKind, TablePart,
 };
 use crate::limits::SCORE_CHUNK as CHUNK;
 use crate::limits::byte;
@@ -88,6 +88,15 @@ pub(crate) struct ScoredItem<N> {
     pub(crate) credit: N,
     pub(crate) progress: N,
 }
+
+/// What the equations' walk counts, each with the flag that says whether
+/// one is numbered, and whether one whose flag is given by a reference is
+/// counted behind it: the equations (ADR 0044, amended), and the figures
+/// and tables, which share a count (#3001).
+const COUNTED: [(Collection, &str, bool); 2] = [
+    (Collection::Equations, "numbered", false),
+    (Collection::Figures, "numbered", true),
+];
 
 /// Sections counted so far among one component's flattened children: a
 /// constant count of those outside any case, plus a node summing the gates
@@ -314,7 +323,8 @@ pub(crate) trait AggregateTree {
                 self.mark_counted(s);
                 self.mark_counted(p);
             }
-            let pairs = items.iter().map(|i| (i.weight, i.credit)).collect();
+            let pairs: Vec<_> = items.iter().map(|i| (i.weight, i.credit)).collect();
+            self.carried_weight(c, &pairs, deeper);
             match self.mean_credit(c, pairs) {
                 Some(mean) => {
                     self.fill(s, AggOp::Credit, Fill::Alias(mean));
@@ -334,6 +344,17 @@ pub(crate) trait AggregateTree {
         let Some(s) = self.progress_slot(c) else {
             return;
         };
+        // Nothing to score: no progress, its heading not started (row 2
+        // of the viewer's requests, as the current core draws it), though
+        // its credit is full. A count of a repeat decides which, so it
+        // follows the counts, as the credit does.
+        if deeper {
+            self.mark_counted(s);
+        }
+        if items.is_empty() {
+            self.fill(s, AggOp::ProgressCredit, Fill::Counted(0.0));
+            return;
+        }
         // The same as its credit while no item's progress differs from its
         // credit.
         if let Some(ci) = credit
@@ -354,19 +375,63 @@ pub(crate) trait AggregateTree {
         self.fill(s, AggOp::ProgressCredit, progress);
     }
 
-    /// A section that does not aggregate its scores: its credit 0, and its
-    /// progress the mean progress of what it holds, which a `<cascade>`
-    /// reads of it as a step (ANSWERS-1.5, amended by #2808: a cascade tracks its
-    /// steps' progress and does not make them aggregate).
+    /// A section that does not aggregate its scores: its credit the
+    /// weighted mean of what it holds, as an aggregating section's, which
+    /// its parent doesn't count as an item (ANSWERS-1.5: a section's
+    /// `creditAchieved` whether or not it aggregates); and its progress the
+    /// mean progress of what it holds, which a `<cascade>` reads of it as a
+    /// step (amended by #2808: a cascade tracks its steps' progress and
+    /// does not make them aggregate).
     fn untracked_credit(&mut self, c: Self::C) {
+        // It carries no weight (ANSWERS-1.5).
+        if let Some(w) = self
+            .type_of(c)
+            .aggregate_prop(AggOp::CarriedWeight, Collection::ScoredItems)
+        {
+            let s = self.port(c, w);
+            self.fill(s, AggOp::CarriedWeight, Fill::Const(0.0));
+        }
         let (s, p) = self.credit_slots(c);
-        self.fill(s, AggOp::Credit, Fill::Const(0.0));
-        self.fill(p, AggOp::PercentCredit, Fill::Const(0.0));
+        let mut items = Vec::new();
+        self.scored_items(c, None, c, &mut items);
+        let deeper = items.iter().any(|i| self.deeper(c, i.credit));
+        if deeper {
+            self.mark_counted(s);
+            self.mark_counted(p);
+        }
+        let pairs = items.iter().map(|i| (i.weight, i.credit)).collect();
+        match self.mean_credit(c, pairs) {
+            Some(mean) => {
+                self.fill(s, AggOp::Credit, Fill::Alias(mean));
+                let hundred = self.constant_node(100.0);
+                self.fill(
+                    p,
+                    AggOp::PercentCredit,
+                    Fill::Op(OpSpec::Mul, vec![s, hundred]),
+                );
+            }
+            None => {
+                self.fill(s, AggOp::Credit, Fill::Counted(1.0));
+                self.fill(p, AggOp::PercentCredit, Fill::Counted(100.0));
+            }
+        }
         let Some(ps) = self.progress_slot(c) else {
             return;
         };
-        let mut items = Vec::new();
-        self.scored_items(c, None, c, &mut items);
+        // Nothing to score: no progress, as above.
+        if deeper {
+            self.mark_counted(ps);
+        }
+        if items.is_empty() {
+            self.fill(ps, AggOp::ProgressCredit, Fill::Counted(0.0));
+            return;
+        }
+        // The same as its credit while no item's progress differs from its
+        // credit.
+        if items.iter().all(|i| i.progress == i.credit) {
+            self.fill(ps, AggOp::ProgressCredit, Fill::Alias(s));
+            return;
+        }
         if items.iter().any(|i| self.deeper(c, i.progress)) {
             self.mark_counted(ps);
         }
@@ -376,6 +441,51 @@ pub(crate) trait AggregateTree {
             None => Fill::Counted(1.0),
         };
         self.fill(ps, AggOp::ProgressCredit, progress);
+    }
+
+    /// The weight aggregating container `c` carries, when its type
+    /// declares one (ANSWERS-1.5, #3703): its written weight while its
+    /// scored items, (weight, credit) in `pairs`, weigh anything, else 0.
+    fn carried_weight(&mut self, c: Self::C, pairs: &[(Self::N, Self::N)], deeper: bool) {
+        let ty = self.type_of(c);
+        let Some(w) = ty.aggregate_prop(AggOp::CarriedWeight, Collection::ScoredItems) else {
+            return;
+        };
+        let written = ty
+            .prop_index("weightWritten")
+            .expect("a carried weight beside the weight written");
+        let (s, written) = (self.port(c, w), self.port(c, written));
+        if deeper {
+            self.mark_counted(s);
+        }
+        // The items' total weight, a sum of their weights alone, which
+        // folds to a constant where they are constants.
+        let mut weights: Vec<Self::N> = pairs.iter().map(|&(w, _)| w).collect();
+        while weights.len() > 1 {
+            weights = weights
+                .chunks(CHUNK)
+                .map(|chunk| match chunk {
+                    [one] => *one,
+                    _ => self.op_at(
+                        c,
+                        OpSpec::Vec(VecOp::Reduce {
+                            op: crate::program::Reduction::Sum,
+                            n: byte(chunk.len()),
+                        }),
+                        chunk.to_vec(),
+                    ),
+                })
+                .collect();
+        }
+        let fill = match weights.first() {
+            None => Fill::Counted(0.0),
+            Some(&total) => {
+                let zero = self.constant_node(0.0);
+                let weighs = self.op_at(c, OpSpec::Lt, vec![zero, total]);
+                Fill::Op(OpSpec::Mul, vec![written, weighs])
+            }
+        };
+        self.fill(s, AggOp::CarriedWeight, fill);
     }
 
     /// The weighted mean of `items`, the scored items inside `c`; None
@@ -812,16 +922,21 @@ pub(crate) trait AggregateTree {
                     None => self.item_credit(k, credit),
                 });
             }
-            Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => {
-                return self.progress_slot(k);
-            }
             _ => {}
+        }
+        // A step holding nothing scored is complete once reached, whatever
+        // progress it shows (none, its heading not started).
+        let mut items = Vec::new();
+        self.scored_items(k, None, k, &mut items);
+        if items.is_empty() {
+            return None;
+        }
+        if matches!(ty.scored(), Some(Scored::Aggregates { .. })) && self.aggregates_scores(k) {
+            return self.progress_slot(k);
         }
         if ty.step_gate().is_some() {
             return self.progress_slot(k);
         }
-        let mut items = Vec::new();
-        self.scored_items(k, None, k, &mut items);
         let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
         self.mean_credit(k, pairs)
     }
@@ -830,8 +945,8 @@ pub(crate) trait AggregateTree {
     fn number_all(&mut self, root: Self::C) {
         let mut seq = self.fresh_seq(root);
         self.number_sections(root, None, &mut seq);
-        let mut equations = Counter::default();
-        self.number_equations(root, None, &mut equations);
+        let mut counters = [Counter::default(), Counter::default()];
+        self.number_equations(root, None, &mut counters);
     }
 
     /// The sequences `c` numbers its children in, from 1: the divisions',
@@ -1045,28 +1160,29 @@ pub(crate) trait AggregateTree {
         self.advance(counter, gate, k);
     }
 
-    /// Number the equations inside `c`, in document order, through every
-    /// container, repeat and choice (ADR 0044, amended), each behind the
-    /// cases around it. A copy's number is its original's: only an
-    /// element's own is wired.
+    /// Number the equations and the figures inside `c` (`counters`, in
+    /// that order), in document order, through every container, repeat
+    /// and choice (ADR 0044, amended), each behind the cases around it: in
+    /// one walk, as both count through everything. A copy's number is its
+    /// original's: only an element's own is wired.
     fn number_equations(
         &mut self,
         c: Self::C,
         gate: Option<Self::N>,
-        counter: &mut Counter<Self::N>,
+        counters: &mut [Counter<Self::N>; 2],
     ) {
         for k in self.children_of(c) {
             let ty = self.type_of(k);
             match ty.structure_kind() {
                 Some(StructureKind::Gate { .. }) => {
                     let g = self.gate_through(gate, k);
-                    self.number_equations(k, g, counter);
+                    self.number_equations(k, g, counters);
                 }
                 Some(StructureKind::Repeat { .. }) => {
-                    self.equations_through_repeat(k, gate, counter)
+                    self.equations_through_repeat(k, gate, counters)
                 }
                 Some(StructureKind::Transparent { .. }) if self.follows_counts_of(k) => {
-                    self.equations_through_repeat(k, gate, counter)
+                    self.equations_through_repeat(k, gate, counters)
                 }
                 kind => {
                     // A build numbers what a load-time choice's picks hold,
@@ -1074,45 +1190,227 @@ pub(crate) trait AggregateTree {
                     if matches!(kind, Some(StructureKind::Transparent { .. }))
                         && self.picks_at_load(k)
                     {
-                        counter.varies = true;
-                    }
-                    let number = ty.aggregate_prop(AggOp::Count, Collection::Equations);
-                    if let Some(number) = number.filter(|_| self.is_own(k)) {
-                        let s = self.port(k, number);
-                        if self.equation_numbered(k) {
-                            self.take_number(counter, s, gate, k);
-                        } else {
-                            // Not numbered: no number, and not counted.
-                            self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
+                        for counter in counters.iter_mut() {
+                            counter.varies = true;
                         }
                     }
-                    self.number_equations(k, gate, counter);
+                    for (counter, (over, flag, follows)) in counters.iter_mut().zip(COUNTED) {
+                        let number = ty.aggregate_prop(AggOp::Count, over);
+                        if let Some(number) = number.filter(|_| self.is_own(k)) {
+                            let s = self.port(k, number);
+                            if self.counted_numbered(k, flag) {
+                                self.take_number(counter, s, gate, k);
+                            } else if let Some(on) = self.flag_followed(k, flag).filter(|_| follows)
+                            {
+                                // A flag given by a reference: counted
+                                // behind it, as behind a case; its own
+                                // number its planner shows only while on.
+                                let g = self.gate_by(gate, on, k);
+                                self.take_number(counter, s, Some(g), k);
+                            } else {
+                                // Not numbered: no number, and not counted.
+                                self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
+                            }
+                        }
+                    }
+                    self.number_equations(k, gate, counters);
                 }
             }
         }
     }
 
-    /// Number the equations inside repeat (or collect from repeats) `r`,
-    /// as [`Self::number_through_repeat`] numbers sections.
+    /// Number the equations and figures inside repeat (or collect from
+    /// repeats) `r`, as [`Self::number_through_repeat`] numbers sections.
     fn equations_through_repeat(
         &mut self,
         r: Self::C,
         gate: Option<Self::N>,
-        counter: &mut Counter<Self::N>,
+        counters: &mut [Counter<Self::N>; 2],
     ) {
-        let mark = Mark::of(counter);
-        let varies = std::mem::replace(&mut counter.varies, true);
-        self.number_equations(r, gate, counter);
-        counter.varies = varies;
-        self.settle(counter, mark);
+        let marks = [Mark::of(&counters[0]), Mark::of(&counters[1])];
+        let varies = [
+            std::mem::replace(&mut counters[0].varies, true),
+            std::mem::replace(&mut counters[1].varies, true),
+        ];
+        self.number_equations(r, gate, counters);
+        for ((counter, mark), varies) in counters.iter_mut().zip(marks).zip(varies) {
+            counter.varies = varies;
+            self.settle(counter, mark);
+        }
     }
 
-    /// Whether equation `k` is numbered: a `<men>` always, an `<mrow>` by
-    /// its constant `numbered`.
-    fn equation_numbered(&self, k: Self::C) -> bool {
+    /// The node of equation or figure `k`'s `flag` prop when it is no
+    /// constant (given by a reference); None when it is one, or `k` has
+    /// none.
+    fn flag_followed(&mut self, k: Self::C, flag: &str) -> Option<Self::N> {
+        let p = self.type_of(k).prop_index(flag)?;
+        if self.const_of(k, p).is_some() {
+            return None;
+        }
+        Some(self.port(k, p))
+    }
+
+    /// Whether equation or figure `k` is numbered: by its constant `flag`
+    /// prop (an `<mrow>`'s, a figure's or a table's `numbered`), always
+    /// when it has none (a `<men>`).
+    fn counted_numbered(&self, k: Self::C, flag: &str) -> bool {
         self.type_of(k)
-            .prop_index("numbered")
+            .prop_index(flag)
             .is_none_or(|p| self.flag_on(k, p))
+    }
+
+    /// Every tabular's `numColumns` ([`AggOp::NumColumns`],
+    /// `tabular.num-columns`): the furthest column its rows reach, each
+    /// row and each cell behind the cases around it, or its `<column>`s
+    /// land at, whichever is larger. A row or a cell counted in a repeat
+    /// makes it a counted value; one in a load-time choice's picks, a
+    /// value the template graph does not hold.
+    fn num_columns_all(&mut self) {
+        for c in self.all_components() {
+            let Some((pi, reach)) = self.plan_props(c).and_then(|props| {
+                props.iter().enumerate().find_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::NumColumns { reach },
+                        ..
+                    })) => Some((pi, *reach)),
+                    _ => None,
+                })
+            }) else {
+                continue;
+            };
+            let s = self.port(c, pi);
+            let mut known = self
+                .const_of(c, usize::from(reach))
+                .filter(|r| !r.is_nan())
+                .unwrap_or(0.0);
+            let mut rows = Vec::new();
+            let mut varies = false;
+            self.table_rows(c, None, &mut rows, &mut varies);
+            let mut deeper = false;
+            let mut widths = Vec::new();
+            for (row, gate) in rows {
+                deeper |= self.deeper_comp(c, row);
+                let mut width = (0.0, None);
+                self.row_spans(row, None, &mut width, &mut deeper, &mut varies, c);
+                let w = match (width.1, gate) {
+                    (None, None) => {
+                        known = known.max(width.0);
+                        continue;
+                    }
+                    (None, Some(_)) => self.constant_node(width.0),
+                    (Some(b), _) if width.0 == 0.0 => b,
+                    (Some(b), _) => {
+                        let k = self.constant_node(width.0);
+                        self.op_at(row, OpSpec::Add, vec![b, k])
+                    }
+                };
+                widths.push(self.gate_by(gate, w, row));
+            }
+            if deeper {
+                self.mark_counted(s);
+            }
+            let fill = if widths.is_empty() && !varies {
+                Fill::Counted(known)
+            } else {
+                let k = self.place(c, known, varies);
+                widths.push(k);
+                while widths.len() > 1 {
+                    widths = widths
+                        .chunks(CHUNK)
+                        .map(|chunk| match chunk {
+                            [one] => *one,
+                            _ => self.op_at(
+                                c,
+                                OpSpec::Vec(VecOp::Reduce {
+                                    op: crate::program::Reduction::Max,
+                                    n: byte(chunk.len()),
+                                }),
+                                chunk.to_vec(),
+                            ),
+                        })
+                        .collect();
+                }
+                Fill::Alias(widths[0])
+            };
+            self.fill(s, AggOp::NumColumns { reach }, fill);
+        }
+    }
+
+    /// The rows of tabular `c`, through the structure around them, each
+    /// with the product of the cases between it and the tabular; `varies`
+    /// set when one is in a load-time choice's picks.
+    fn table_rows(
+        &mut self,
+        c: Self::C,
+        gate: Option<Self::N>,
+        out: &mut Vec<(Self::C, Option<Self::N>)>,
+        varies: &mut bool,
+    ) {
+        for k in self.children_of(c) {
+            let ty = self.type_of(k);
+            if ty.table_part() == Some(TablePart::Row) {
+                out.push((k, gate));
+                continue;
+            }
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(gate, k);
+                    self.table_rows(k, g, out, varies);
+                }
+                Some(_) => {
+                    *varies |= self.picks_at_load(k);
+                    self.table_rows(k, gate, out, varies);
+                }
+                None => {}
+            }
+        }
+    }
+
+    /// The columns the cells of `row` cover, through the structure around
+    /// them: `width` holds a constant count and a node summing the spans of
+    /// those behind a case, each times its gate.
+    fn row_spans(
+        &mut self,
+        row: Self::C,
+        gate: Option<Self::N>,
+        width: &mut (f64, Option<Self::N>),
+        deeper: &mut bool,
+        varies: &mut bool,
+        tabular: Self::C,
+    ) {
+        for k in self.children_of(row) {
+            let ty = self.type_of(k);
+            if ty.table_part() == Some(TablePart::Cell) {
+                *deeper |= self.deeper_comp(tabular, k);
+                let span = ty
+                    .prop_index("span")
+                    .and_then(|p| self.const_of(k, p))
+                    .unwrap_or(1.0);
+                match gate {
+                    None => width.0 += span,
+                    Some(g) => {
+                        let k_span = self.constant_node(span);
+                        let gated = self.op_at(k, OpSpec::Mul, vec![g, k_span]);
+                        width.1 = Some(match width.1 {
+                            None => gated,
+                            Some(b) => self.op_at(k, OpSpec::Add, vec![b, gated]),
+                        });
+                    }
+                }
+                continue;
+            }
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(gate, k);
+                    self.row_spans(k, g, width, deeper, varies, tabular);
+                }
+                Some(_) => {
+                    *varies |= self.picks_at_load(k);
+                    self.row_spans(k, gate, width, deeper, varies, tabular);
+                }
+                None => {}
+            }
+        }
     }
 
     /// Count one more item in `counter`, behind `gate`, made where `k` is.

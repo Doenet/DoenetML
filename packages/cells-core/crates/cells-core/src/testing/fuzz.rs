@@ -165,11 +165,3 @@ pub fn load_and_tick(bytes: &[u8]) {
         }
     });
 }
-
-/// An input of [`load_and_tick`]: `dast` and the acts `acts`.
-pub fn tick_input(dast: &[u8], acts: &[u8]) -> Vec<u8> {
-    let mut out = (dast.len() as u32).to_le_bytes().to_vec();
-    out.extend_from_slice(dast);
-    out.extend_from_slice(acts);
-    out
-}

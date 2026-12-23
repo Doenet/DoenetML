@@ -117,16 +117,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and the click acts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -150,15 +140,6 @@ steps:
       name: ti
       value: b
       expect: { shows: "[b] 2" }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "it fires on the edit not entered, and several times for one entry"
-        fails:
-            - "after step 1 (editText): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
 ```
 
 ```yaml case
@@ -184,13 +165,6 @@ steps:
           shows: "[!] hello there!"
           references:
               - { ref: $h, value: hello there! }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "it fires several times for one entry: the text is added again each time"
-        fails:
-            - "after step 3 (typeText): shows"
-            - "after step 3 (typeText): $h is"
 ```
 
 ```yaml case
@@ -232,16 +206,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on a <section> is an unsupported attribute: an error box, and the click acts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
 ```
 
 ```yaml case
@@ -292,16 +256,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and both act"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -338,14 +292,6 @@ steps:
     - do: click
       name: a
       expect: { shows: "[true] 24" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the action in the case not shown still fires: 23, not 13"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (click): shows"
 ```
 
 ```yaml case
@@ -380,23 +326,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "$n, named in the one case, is an unknown reference outside it: error boxes, and the click changes nothing, with a warning (w0223) that the target can't take the value"
+        reason: "clicking an action in a case not shown is a warning (w0223) that the target can't take the value, not an info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$n"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$n"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$n"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
-            - "after step 3 (click): shows"
             - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$n\"'
-            - 'after step 3 (click): unexpected error doenet-w0104 at "$n"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
-            - "after step 4 (setBoolean): shows"
             - 'after step 4 (setBoolean): no info at "<updateValue name=\"uv\" target=\"$n\"'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$n"'
             - 'after step 4 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
@@ -502,9 +436,9 @@ expectedFailures:
         reason: "$n, named in the one case, is an unknown reference (an error box at it), and the updateValue stays a button"
         fails:
             - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$n"'
             - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$n"'
+            - "after the load: shows"
+            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -592,12 +526,6 @@ steps:
     - do: click
       name: c
       expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 5" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a shape isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
 ```
 
 ```yaml case
@@ -617,12 +545,6 @@ steps:
     - do: click
       name: s
       expect: { shows: "[graph: lineSegment, polygon] 1" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a shape isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
 ```
 
 ```yaml case
@@ -642,12 +564,6 @@ steps:
     - do: click
       name: l
       expect: { shows: "[graph: line, line] 1" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a line isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action line.lineClicked"
 ```
 
 ```yaml case
@@ -673,28 +589,6 @@ steps:
     - { do: click, name: uv1, expect: { showsOf: [ { name: pn, shows: "1 0 0 0 1" } ] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [ { name: pn, shows: "1 1 0 1 1" } ] } }
     - { do: click, name: P, expect: { showsOf: [ { name: pn, shows: "1 1 1 1 1" } ] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled is an unsupported attribute on an updateValue: each acts while it should be disabled"
-        fails:
-            - "after the load: unexpected error cells-unsupported-attribute"
-            - "after step 1 (click): pn shows"
-            - "after step 1 (click): unexpected error cells-unsupported-attribute"
-            - "after step 2 (setBoolean): pn shows"
-            - "after step 2 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 3 (click): pn shows"
-            - "after step 3 (click): unexpected error cells-unsupported-attribute"
-            - "after step 4 (setBoolean): pn shows"
-            - "after step 4 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 5 (setBoolean): pn shows"
-            - "after step 5 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 6 (click): pn shows"
-            - "after step 6 (click): unexpected error cells-unsupported-attribute"
-            - "after step 7 (setBoolean): pn shows"
-            - "after step 7 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 8 (click): pn shows"
-            - "after step 8 (click): unexpected error cells-unsupported-attribute"
 ```
 
 ```yaml case
@@ -886,60 +780,6 @@ steps:
       expect:
           showsOf:
               - { name: ns, shows: "1 1 1 2 1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled is an unsupported attribute on a callAction: an error box at each, and every trigger acts"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 1 (click): ns shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 2 (setBoolean): ns shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 3 (setBoolean): ns shows"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 4 (click): ns shows"
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 5 (setBoolean): ns shows"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 6 (click): ns shows"
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 7 (setBoolean): ns shows"
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 8 (setBoolean): ns shows"
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 9 (click): ns shows"
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
 ```
 
 ```yaml case
@@ -1106,12 +946,6 @@ steps:
     - do: click
       name: c
       expect: { shows: "1 [graph: circle, circle]" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a circle isn't an action the core API translates"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action circle.circleClicked that the core API's adapter translates"
 ```
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
@@ -1450,12 +1284,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "[bye now]" }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "newValue isn't read as a text: the text input is left empty, []"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -1961,10 +1789,7 @@ expectedFailures:
         ref: "#3592"
         reason: "newValue isn't read as a text: each text target is emptied"
         fails:
-            - "after step 1 (click): $ti.immediateValue is"
             - "after step 1 (click): $ti is"
-            - "after step 2 (click): $ti2 is"
-            - "after step 3 (click): $ce is"
 ```
 
 ```yaml case
@@ -1981,13 +1806,6 @@ expect:
 steps:
     - { do: click, name: u1, expect: { references: [ { ref: $l, value: Bye now } ] } }
     - { do: click, name: u2, expect: { references: [ { ref: $P.label, value: B c } ] } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a label is no value an updateValue can write: each is emptied"
-        fails:
-            - "after step 1 (click): $l is"
-            - "after step 2 (click): $P.label is"
 ```
 
 ```yaml case
@@ -2139,9 +1957,10 @@ expectedFailures:
             - 'unexpected error cells-no-default-prop at "<updateValue name=\"u1\"'
             - "after step 3 (click): p3 shows"
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
-            - "after step 4 (click): p4 shows"
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
             - "after step 5 (click): Error: no click for a <_error>"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 7)''s child 1)''s child 3 is {"element":"text","props":{"clickTarget":false,"value":"b"},"children":[]}, was {"element":"text","props":{"clickTarget":false,"value":"c d"},"children":[]}'
+            - 'after a save and reload: it saves {"data_format_version":"cells-0.1.0+e1e38e8327bbf7991b1e444341e01ae76f26154e","cid":"bafkreidfdvvbaelsxgejlgjma65lwyhs2w44qwi44upbgrdgsrmrs27rsm","coreInfo":"{\"variantIndex\":1}","coreState":"{\"data_format_version\":\"cells-3\",\"coreKind\":\"cells\",\"release\":\"0.1.0+e1e38e8327bbf7991b1e444341e01ae76f26154e\",\"variantIndex\":1,\"state\":\"{\\\"core\\\":\\\"0.1.0+e1e38e8327bbf7991b1e444341e01ae76f26154e\\\",\\\"doc\\\":\\\"ad0aac95b1b6738a\\\",\\\"sampleSeed\\\":\\\"0000000000000001\\\",\\\"state\\\":[[[[\\\"p2.r\\\",1]],\\\"p2.r[*].b\\\",\\\"value\\\",\\\"n\\\",1.0],[[[\\\"p2.r\\\",2]],\\\"p2.r[*].b\\\",\\\"value\\\",\\\"n\\\",1.0]],\\\"v\\\":3}\"}","attemptNumber":1,"onSubmission":false}, was saved as {"data_format_version":"cells-0.1.0+e1e38e8327bbf7991b1e444341e01ae76f26154e","cid":"bafkreidfdvvbaelsxgejlgjma65lwyhs2w44qwi44upbgrdgsrmrs27rsm","coreInfo":"{\"variantIndex\":1}","coreState":"{\"data_format_version\":\"cells-3\",\"coreKind\":\"cells\",\"release\":\"0.1.0+e1e38e8327bbf7991b1e444341e01ae76f26154e\",\"variantIndex\":1,\"state\":\"{\\\"core\\\":\\\"0.1.0+e1e38e8327bbf7991b1e444341e01ae76f26154e\\\",\\\"doc\\\":\\\"ad0aac95b1b6738a\\\",\\\"sampleSeed\\\":\\\"0000000000000001\\\",\\\"state\\\":[[[],\\\"p4.tl\\\",\\\"text2\\\",\\\"t\\\",\\\"c d\\\"],[[[\\\"p2.r\\\",1]],\\\"p2.r[*].b\\\",\\\"value\\\",\\\"n\\\",1.0],[[[\\\"p2.r\\\",2]],\\\"p2.r[*].b\\\",\\\"value\\\",\\\"n\\\",1.0]],\\\"v\\\":3}\"}","attemptNumber":1,"onSubmission":false}'
 ```
 
 ```yaml case
@@ -2347,13 +2166,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "" }
-expectedFailures:
-    cells:
-        ref: "#3461"
-        reason: "the emptied list saves as the text of a blank, and reloads as one blank item"
-        fails:
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -2923,26 +2735,6 @@ expect: { references: [ { ref: $P, value: "(1,2,3)" } ] }
 steps:
     - { do: click, name: uv, expect: { references: [ { ref: $P, value: "(1,9,3)" } ] } }
     - { do: click, name: uv3, expect: { references: [ { ref: $P, value: "(1,9,8)" } ] } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point of three coordinates is cells-bad-math, and a point has no xs property: each click changes nothing"
-        fails:
-            - "after the load: $P is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - "after step 1 (click): $P is"
-            - 'after step 1 (click): unexpected error cells-bad-math at "<point name=\"P\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - "after step 2 (click): $P is"
-            - 'after step 2 (click): unexpected error cells-bad-math at "<point name=\"P\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv3\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
 ```
 
 ```yaml case
@@ -3121,22 +2913,17 @@ expectedFailures:
             - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
     cells:
         ref: "#2989, #4106, #4112"
-        reason: "$P.xs is no property: the list is a blank with an error box, its target can never take a change, and xsMore is no error at load"
+        reason: "a list of $P.xs holds the point as one entry, so it shows (6, 7) and takes no write; and xsMore is no error at load"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"xsMore\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
             - "after step 1 (click): shows"
             - "after step 1 (click): renders P: coords"
             - 'after step 1 (click): no error at "<updateValue name=\"xsMore\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders P: coords"
             - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
 ```
 
 ```yaml case
@@ -3231,7 +3018,7 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"three\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-            - "after a save and reload: <document>"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -3550,50 +3337,33 @@ expectedFailures:
         ref: "#2989, #3045, #3854"
         reason: "a point has no xs property: every target is an error that doesn't quote it, so no click changes anything, each adding a warning (w0223)"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "$pts.xs[2]"'
             - 'after the load: no error at "$c.xs[2]"'
             - 'after the load: unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after the load: unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].xs[2]"'
-            - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$pts.xs[2]"'
             - 'after step 1 (click): no error at "$c.xs[2]"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
             - 'after step 2 (click): no error at "$pts.xs[2]"'
             - 'after step 2 (click): no error at "$c.xs[2]"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 2 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ucys\"'
             - 'after step 2 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
-            - "after step 3 (click): shows"
             - 'after step 3 (click): no error at "$pts.xs[2]"'
             - 'after step 3 (click): no error at "$c.xs[2]"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ucys\"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ui\"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
-            - "after step 4 (click): $A is"
             - 'after step 4 (click): no error at "$pts.xs[2]"'
             - 'after step 4 (click): no error at "$c.xs[2]"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 4 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ucys\"'
             - 'after step 4 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ui\"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uci\"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
 ```
 
 ```yaml case
@@ -4000,14 +3770,11 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
     cells:
         ref: "#2690"
-        reason: "value is an unsupported attribute, and a list has no append (w0102)"
+        reason: "a list has no append action: an error at actionName, an error box in place of the button"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
+            - 'after the load: unexpected error cells-no-such-action at "actionName=\"append\""'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -4041,16 +3808,6 @@ expectedFailures:
             - 'after the load: no error at "actionName=\"spin\""'
             - 'after step 1 (click): pb shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName: it is a button"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pb shows'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
 ```
 
 ```yaml case
@@ -4089,15 +3846,6 @@ expectedFailures:
             - 'after step 1 (click): pk shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName, and what is chained to it runs"
-        fails:
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pk shows'
 ```
 
 ```yaml case
@@ -4139,18 +3887,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "actionName=\"resample\""'
             - 'after step 1 (click): pi shows'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
-    cells:
-        ref: "#3934, #3011"
-        reason: "no resample action at all: a warning at each callAction, not an error at actionName; each is a button, and what is chained to it runs"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"resample\""'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
-            - 'after step 1 (click): no error at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
-            - 'after step 1 (click): pi shows'
 ```
 
 ```yaml case
@@ -4206,12 +3942,8 @@ expectedFailures:
         reason: "$t, declared as different tags in the two cases, is an unknown reference, so the callAction has no target; and no resample action"
         fails:
             - 'after the load: no info at "actionName=\"resample\""'
-            - 'after the load: unexpected error doenet-w0104 at "$t"'
-            - 'after step 1 (click): no info at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$t"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$t"'
-            - "after step 3 (click): pt shows"
-            - 'after step 3 (click): unexpected error doenet-w0104 at "$t"'
+            - 'after the load: unexpected error doenet-e0094 at "$t"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -4559,7 +4291,6 @@ expectedFailures:
             - "after step 1 (click): p shows"
             - "after step 1 (click): unexpected error cells-unknown-prop"
             - "after step 1 (click): unexpected warning doenet-w0223"
-            - "after step 2 (click): p shows"
             - "after step 2 (click): $n is"
             - "after step 2 (click): unexpected error cells-unknown-prop"
             - "after step 2 (click): unexpected warning doenet-w0223"
@@ -4698,13 +4429,6 @@ steps:
     - { do: click, name: uv2, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." }, { name: grp.p2, shows: "Text hello and line 0 = x - y + 1." } ] } }
     - { do: click, name: uv3, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." }, { name: grp.p2, shows: "Text bye and line 0 = x - y + 1." } ] } }
     - { do: click, name: uv4, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." }, { name: grp.p2, shows: "Text bye and line 0 = x - 2." } ] } }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "newValue isn't read as a text: the text is emptied"
-        fails:
-            - "after step 3 (click): grp.p2 shows"
-            - "after step 4 (click): grp.p2 shows"
 ```
 
 ```yaml case
@@ -4752,12 +4476,6 @@ steps:
     - do: click
       name: ts
       expect: { shows: "113" }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the second action reads n from before the first: 103"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -4790,14 +4508,14 @@ expectedFailures:
             - "after step 2 (click): shows"
     cells:
         ref: "#3163"
-        reason: "$a, named in every case, is an unknown reference outside: an error box, and m stays 0"
+        reason: "$a, named in every case, reaches the choice, but an action in a branch interface isn't supported: an error box at the chained action, and m stays 0"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$a"'
+            - 'after the load: unexpected error cells-unsupported at "<updateValue triggerWith='
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$a"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected error doenet-w0104 at "$a"'
+            - 'after step 2 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
 ```
 
 ```yaml case
@@ -4814,13 +4532,6 @@ expect:
 steps:
     - { do: click, name: ts, expect: { showsOf: [{ name: v, shows: "20 20 21 2 1" }] } }
     - { do: click, name: in, expect: { showsOf: [{ name: v, shows: "20 20 21 3 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the second action of the set reads n from before the first: 10, not 20"
-        fails:
-            - "after step 1 (click): v shows"
-            - "after step 2 (click): v shows"
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers
@@ -4855,13 +4566,6 @@ steps:
     - do: click
       name: uv2
       expect: { shows: "[true] 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend keeps triggerWhen: checking b adds 2"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case

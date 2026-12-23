@@ -1,12 +1,22 @@
 import React from "react";
-import classNames from "classnames";
-import { Action } from "@doenet/doenetml-worker";
+import { useContentT } from "../../i18n";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
-import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
-import "./boolean-input.css";
+import { ToggleButton } from "@doenet/ui-components";
+// Its toggle button's own styles, which a host page may not load.
+import "@doenet/ui-components/style.css";
+import { useAppSelector } from "../../state/hooks";
+import { renderingOnServerSelector } from "../../state/redux-slices/global";
+import {
+    controlAriaProps,
+    InputLabelProps,
+    processLabelWithMath,
+} from "./_labeled-input";
+import { useDelegatedCheckWork } from "./_input-credit";
+import { useDescription } from "./_description";
+// `DoenetViewer`'s own stylesheet for the checkbox, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/booleanInput.css";
 import { suffixedId } from "../utils";
+import { useCoreAction } from "./_core-action";
 
 type BooleanInputData = {
     props: {
@@ -31,39 +41,143 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("booleanInput", node.data.id);
+    const onServer = useAppSelector(renderingOnServerSelector);
+    const tContent = useContentT();
+    const checkWork = useDelegatedCheckWork(htmlId);
+    const { descriptionId, description } = useDescription(
+        node.data.props,
+        htmlId,
+    );
+    const inputRef = React.useRef<HTMLInputElement>(null);
     const {
-        immediateValue,
+        immediateValue: fromCore,
         asToggleButton,
         disabled = false,
         ...labelProps
     } = node.data.props;
+    // The value the reader toggled to, until the core has answered: the
+    // checkbox is controlled, so showing the core's old value meanwhile
+    // would uncheck it for a moment.
+    const [pending, setPending] = React.useState<boolean | null>(null);
+    const inFlight = React.useRef(0);
+    const immediateValue = pending ?? fromCore;
+
+    if (onServer) {
+        return (
+            <span className="boolean-input" id={htmlId}>
+                {immediateValue
+                    ? tContent("boolean-true", undefined, "true")
+                    : tContent("boolean-false", undefined, "false")}
+            </span>
+        );
+    }
+
+    const toggle = () => {
+        setPending(!immediateValue);
+        inFlight.current += 1;
+        send("updateBoolean", { boolean: !immediateValue })
+            .catch((e) => console.warn("Boolean input action failed", e))
+            .finally(() => {
+                inFlight.current -= 1;
+                if (inFlight.current === 0) {
+                    setPending(null);
+                }
+            });
+    };
+    const inputId = suffixedId(htmlId, "_input");
+    // In the span `DoenetViewer`'s `<label>` component draws.
+    const label = labelProps.label?.trim() ? (
+        <span>
+            {processLabelWithMath(labelProps.label, labelProps.labelHasLatex)}
+        </span>
+    ) : null;
+    const hasLabel = !!labelProps.label?.trim();
+    const aria = controlAriaProps(htmlId, labelProps);
+    const labelId = suffixedId(htmlId, "-label");
+
+    // `DoenetViewer`'s markup (its `booleanInput.tsx`): a toggle button,
+    // or a checkbox drawn by its `span.checkmark`, the real one hidden.
+    let input: React.ReactNode;
+    if (asToggleButton) {
+        input = (
+            <ToggleButton
+                id={inputId}
+                isSelected={immediateValue}
+                onClick={toggle}
+                value={label as any}
+                disabled={disabled}
+                // None for an empty one, as `DoenetViewer`'s.
+                ariaLabel={labelProps.shortDescription || undefined}
+            />
+        );
+    } else {
+        input = (
+            <span
+                className={
+                    "boolean-container" +
+                    (disabled ? " boolean-container-disabled" : "")
+                }
+                style={{ display: "inline-block", verticalAlign: "baseline" }}
+                onMouseDown={(e) => {
+                    if (!(e.target instanceof HTMLInputElement)) {
+                        e.preventDefault();
+                    }
+                }}
+                onClick={(e) => {
+                    if (disabled || e.target instanceof HTMLInputElement) {
+                        return;
+                    }
+                    inputRef.current?.focus();
+                    toggle();
+                }}
+                id={suffixedId(htmlId, "-container")}
+            >
+                <input
+                    ref={inputRef}
+                    type="checkbox"
+                    id={inputId}
+                    checked={immediateValue}
+                    disabled={disabled}
+                    onChange={toggle}
+                    // Invisible and of no size, as `DoenetViewer`'s
+                    // (booleanInput.css): the container's click toggles it.
+                    aria-label={aria["aria-label"]}
+                    aria-description={aria["aria-description"]}
+                    aria-labelledby={hasLabel ? labelId : undefined}
+                    aria-details={descriptionId}
+                />
+                <span
+                    className={
+                        "checkmark" + (disabled ? " checkmark-disabled" : "")
+                    }
+                    aria-hidden="true"
+                ></span>
+                <span aria-hidden="true">{"\u200b"}</span>
+            </span>
+        );
+    }
+
+    const start = labelProps.labelPosition === "start";
+    const labelStyle: React.CSSProperties = start
+        ? { paddingInlineEnd: "6px", marginInlineEnd: "-4px" }
+        : !checkWork
+          ? { paddingInlineStart: "4px", marginInlineStart: "-2px" }
+          : { marginInlineStart: "2px" };
+    const labelComponent =
+        hasLabel && !asToggleButton ? (
+            <label id={labelId} htmlFor={inputId} style={labelStyle}>
+                {label}
+            </label>
+        ) : null;
 
     return (
-        <LabeledInput
-            className={classNames("boolean-input", {
-                "as-toggle-button": asToggleButton,
-            })}
-            htmlId={htmlId}
-            labelProps={labelProps}
-            server={immediateValue ? "true" : "false"}
-        >
-            <input
-                type="checkbox"
-                id={suffixedId(htmlId, "_input")}
-                checked={immediateValue}
-                disabled={disabled}
-                {...ariaProps(labelProps)}
-                onChange={() => {
-                    const action: Action = {
-                        component: "booleanInput",
-                        componentIdx: node.data.id,
-                        actionName: "updateBoolean",
-                        args: { boolean: !immediateValue },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
-                }}
-            />
-        </LabeledInput>
+        <span id={htmlId} style={{ display: "inline" }}>
+            {start ? labelComponent : null}
+            {input}
+            {checkWork}
+            {description}
+            {start ? null : labelComponent}
+        </span>
     );
 };

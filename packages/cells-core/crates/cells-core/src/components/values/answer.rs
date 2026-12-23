@@ -19,7 +19,7 @@ component! {
     /// and `submitted` are then their first entries. Every other answer's
     /// are empty.
     tags: ["answer"],
-    flags: [copyable, symbolic],
+    flags: [copyable, symbolic, worked],
     list_item: Answer,
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(response, submitted, responseIndices, submittedIndices),
@@ -32,9 +32,29 @@ component! {
         correct: children { expr_when: submitted },
         // A submit writes these (`Document::submit`).
         submitted: attr(NO_VALUE) { written_by_action, expr_when: submitted },
-        credit: by_planner { rendered, score },
+        // Its credit, recorded at each submission (#3009): what
+        // `creditLive` was once the submission's tick settled, which a
+        // tick after it writes (`Document::store_credits`); 0 before any.
+        credit: by_planner { rendered, score, written_by_action },
+        // The credit its submitted responses earn now, which a submission
+        // records.
+        creditLive: by_planner { private, score },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
+        // `creditByAttempt` (#3760): how many submissions before the last
+        // earned less than full credit, which its submit counts; the
+        // factor of the attempt that makes (1 without `creditByAttempt`);
+        // and whether the last submission earned less than full credit
+        // before the factor, which its submit reads (always 0 without
+        // `creditByAttempt`, so nothing else it reads changes a submit).
+        numIncorrectSubmissions: by_planner { written_by_action, read_by_action },
+        creditFactorUsed: by_planner,
+        lastIncorrect: by_planner { private, read_by_action, boolean },
+        // `numAwardsCredited` given by a reference (#3760): its value now,
+        // and the count the last submission took, which its awards read
+        // (both missing for a literal count, which planning reads).
+        awardsCreditedLive: by_planner { private, read_by_action },
+        awardsCreditedSubmitted: by_planner { private, written_by_action },
         // Section-wide check work (ADR 0097): whether it was just
         // submitted, which its submit sets and a change of what its credit
         // depends on clears (`Document::clear_just_submitted`); how many
@@ -45,7 +65,10 @@ component! {
         justSubmitted: by_planner { written_by_action, rendered, read_by_action, boolean },
         maxNumAttempts: attr(f64::INFINITY),
         numAttemptsLeft: by_planner { rendered, read_by_action },
-        disabled: computed(OpSpec::Lt, [numAttemptsLeft, (1.0)]) { rendered, boolean },
+        // Whether it has no submission left; with `disableAfterCorrect`,
+        // or once a submission was correct. Its `disabled` holds this too
+        // (ADR 0122).
+        closed: by_planner { boolean },
         delegateCheckWorkToAncestor: by_planner { rendered, boolean },
         delegateCheckWorkToInput: by_planner { rendered, boolean },
         delegateCheckWork: computed(OpSpec::Max, [delegateCheckWorkToAncestor, delegateCheckWorkToInput]) { rendered, boolean },
@@ -62,9 +85,63 @@ component! {
         // `creditAchieved`, where its awards give one.
         colorInputsSeparately: by_planner { boolean },
         // Its awards' feedbacks (the structure-pages group): how many
-        // they show, and the first.
+        // they show, the first, and all of them joined by spaces (#2991);
+        // a choice answer's, its submitted choice's (#2993).
         numFeedbacks: by_planner,
         feedback: by_planner,
+        feedbacks: by_planner,
+        // Whether it shows correctness and colors its inputs
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5), and the `colorCorrectness`
+        // written, its own or its container's, which applies only while
+        // correctness is shown.
+        showCorrectness: by_planner { rendered, boolean },
+        colorCorrectness: by_planner { rendered, boolean },
+        colorCorrectnessWritten: by_planner { private, boolean },
+        // Whether one of its inputs has focus: the core follows no focus,
+        // so never.
+        focused: by_planner { boolean },
+        // How many responses its last submission recorded: each of its
+        // responses once it was submitted, else none.
+        numSubmittedResponses: by_planner,
+        // How many responses it records (#3706).
+        numResponses: by_planner,
+        // What its button says: the `submitLabel` written, else as
+        // correctness is shown (answer.submit-label).
+        submitLabel: by_planner { text, rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        matchPartial: echo("false"),
+        disableAfterCorrect: echo("false"),
+        displayDigitsForResponses: echo("10"),
+        displayDigitsForCreditAchieved: echo("3"),
+        inline: echo("false"),
+        symbolicEquality: echo("false"),
+        forceFullCheckWorkButton: echo("false"),
+        forceSmallCheckWorkButton: echo("false"),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        expandOnCompare: echo("false"),
+        unorderedCompare: echo("false"),
+        matchByExactPositions: echo("false"),
+        numAwardsCredited: echo("1"),
+        allowedErrorInNumbers: echo("0"),
+        includeErrorInNumberExponents: echo("false"),
+        allowedErrorIsAbsolute: echo("false"),
+        numSignErrorsMatched: echo("0"),
+        numPeriodicSetMatchesRequired: echo("3"),
+        caseInsensitiveMatch: echo("false"),
+        matchBlanks: echo("false"),
+        selectMultiple: echo("false"),
+        shuffleOrder: echo("false"),
+        preserveLastChoice: echo("false"),
+        disableWrongChoices: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        expanded: echo("false"),
+        showPreview: echo("false"),
+        labelIsName: echo("false"),
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
@@ -76,13 +153,28 @@ component! {
     // How it shows its correctness and its check-work button, which a
     // renderer reads (the current core's answer attributes).
     presentation {
-        showCorrectness,
-        colorCorrectness,
         colorInputsSeparately,
-        submitLabel,
         submitLabelNoCorrectness,
+        // A text answer's input taking several lines.
+        expanded,
+        // A choice answer's input drawn inline, as a dropdown.
+        inline,
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton
+    }
+    attributes {
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
+        // Read by its planner as its `submitLabel` (answer.submit-label).
+        submitLabel: Text,
+        // The factor of each attempt (#3760), read by its planner.
+        creditByAttempt: Text,
+        // The digits its credit shows where it is referenced (#3760), read
+        // through its echo.
+        displayDigitsForCreditAchieved: Text,
+        // Whether a choice submitted for less than full credit is disabled
+        // (#3760), read by its submit.
+        disableWrongChoices: Written,
     }
     actions { submitAnswer: submit }
     machinery: Answer,
@@ -106,6 +198,34 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     for r in view.responses_below() {
         requests.extend(view.act(r, "submit"));
     }
+    // The submission before this one counts as incorrect when it earned
+    // less than full credit before its factor (#3760).
+    let before = view.value(at.numSubmissions) > 0.0 && view.value(at.lastIncorrect) == 1.0;
+    requests.push(view.request(
+        at.numIncorrectSubmissions,
+        view.value(at.numIncorrectSubmissions) + f64::from(u8::from(before)),
+    ));
+    // Each choice of an input selecting several records where it is
+    // chosen as submitted (#3755).
+    for c in view.descendants_acting("submitChoice") {
+        requests.extend(view.act(c, "submitChoice"));
+    }
+    // With `disableWrongChoices`, each choice submitted for less than
+    // full credit is disabled (#3760).
+    if view
+        .attr_text("disableWrongChoices")
+        .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+    {
+        for c in view.descendants_acting("disableIfWrong") {
+            requests.extend(view.act(c, "disableIfWrong"));
+        }
+    }
+    // A count of awards credited given by a reference is the one this
+    // submission takes (#3760); a missing one keeps the last.
+    let count = view.value(at.awardsCreditedLive);
+    if !count.is_nan() {
+        requests.push(view.request(at.awardsCreditedSubmitted, count));
+    }
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests.push(view.request(at.justSubmitted, 1.0));
     requests
@@ -116,22 +236,6 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
 const RESPONSE_INDICES: usize = 0;
 /// The named sequence of a list response's submitted entries.
 const SUBMITTED_INDICES: usize = 1;
-
-/// The position of `response`: the live response a submit takes.
-pub const RESPONSE: usize = Props::AT.response;
-/// The position of `correct`: what the response is compared with.
-pub const CORRECT: usize = Props::AT.correct;
-/// The position of `submitted`: the response as last submitted.
-pub const SUBMITTED: usize = Props::AT.submitted;
-/// The position of `credit`: the credit the submitted response earns.
-pub const CREDIT: usize = Props::AT.credit;
-/// The position of `weight`: how much its credit counts in an aggregate.
-pub const WEIGHT: usize = Props::AT.weight;
-/// The position of `numSubmissions`: how many submits there have been.
-pub const NUM_SUBMISSIONS: usize = Props::AT.numSubmissions;
-/// The position of `justSubmitted`: 1 from its submit until a change of
-/// what its credit depends on (ADR 0097).
-pub const JUST_SUBMITTED: usize = Props::AT.justSubmitted;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "answer.spec.rs"]

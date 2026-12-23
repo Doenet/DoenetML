@@ -1,0 +1,6 @@
+{
+    "reference/summaryStatistics.mdx#ca43abc543": {
+        "ref": "#2982",
+        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <sampleRandomNumbers> in this core: nothing reads it, so the tag is made without it"
+    }
+}

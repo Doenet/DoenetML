@@ -54,9 +54,11 @@ const SECTION_NAMES: Record<string, (t: Translator) => string> = {
     theorem: (t) => t("section-name.theorem", undefined, "Theorem"),
 };
 
-/** The bridge's words for the divisions the core does not title. */
+/** The bridge's words for the divisions the core does not title, and a
+ * feedback's heading, by tag. */
 const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
     aside: (t) => t("section-name.aside", undefined, "Aside"),
+    feedback: (t) => t("feedback-heading", undefined, "Feedback"),
     proof: (t) => t("section-name.proof", undefined, "Proof"),
     solution: (t) => t("section-name.solution", undefined, "Solution"),
 };
@@ -71,7 +73,8 @@ export type CellsWords = {
     locale: string;
     /** For the core's `words`: message id to rendered message. */
     core: Record<string, string>;
-    /** For the bridge: a division's tag to its word. */
+    /** For the bridge: a division's tag to its word, and `feedback` to
+     * a feedback's heading. */
     bridge: Record<string, string>;
 };
 

@@ -342,3 +342,40 @@ fn fixed_holds_however_an_element_is_planned() {
     assert_eq!(set(&mut doc, "Q", "x", 9.0), 1);
     assert_eq!(v(&doc, "C", "x"), 1.0);
 }
+
+/// An extend of an entry a tag generates is fixed (INHERITANCE-2.3,
+/// INHERITANCE-1.6), unless `false` is written on the tag or around it;
+/// the tag's own `fixed` is its own (LISTS-2.3).
+#[test]
+fn an_extend_of_a_sequence_entry_is_fixed() {
+    let doc = load(
+        r#"<sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/>
+<sequence name="u" from="1" to="2" fixed="false"/><math name="n" extend="$u[1]"/>
+<list name="l">1 2</list><math name="k" extend="$l[1]"/>
+<p>$m.fixed $s.fixed $n.fixed $k.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "m", "fixed"), 1.0);
+    assert_eq!(v(&doc, "s", "fixed"), 0.0);
+    assert_eq!(v(&doc, "n", "fixed"), 0.0);
+    assert_eq!(v(&doc, "k", "fixed"), 0.0);
+}
+
+/// A copy is a new component with a `fixed` of its own (ATTRIBUTES-2.4): a
+/// change to it lands on the copy, not its source. What the source writes
+/// is the copy's too, a reference staying live (LISTS-1.4).
+#[test]
+fn a_copys_fixed_is_its_own() {
+    let mut doc = load(
+        r#"<math name="m">1</math><math copy="$m" name="r"/>
+<booleanInput name="bi" bindValueTo="$r.fixed"><label>b</label></booleanInput>
+<booleanInput name="b"><label>c</label></booleanInput>
+<math name="a" fixed="$b">2</math><math copy="$a" name="u"/>
+<p>$m.fixed $r.fixed $u.fixed</p>"#,
+    )
+    .unwrap();
+    doc.request(&[req(&doc, "bi", "value", 1.0)]);
+    assert_eq!((v(&doc, "m", "fixed"), v(&doc, "r", "fixed")), (0.0, 1.0));
+    doc.request(&[req(&doc, "b", "value", 1.0)]);
+    assert_eq!(v(&doc, "u", "fixed"), 1.0);
+}

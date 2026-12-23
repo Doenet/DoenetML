@@ -1,0 +1,6 @@
+{
+    "reference/attractToConstraint.mdx#58d3fe7cb8": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'name' is not supported on <attractToConstraint> in this core: a constraint is no component a reference reaches ($snap.threshold)"
+    }
+}

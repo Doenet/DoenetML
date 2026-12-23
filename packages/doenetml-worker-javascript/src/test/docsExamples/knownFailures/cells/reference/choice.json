@@ -1,0 +1,6 @@
+{
+    "reference/choice.mdx#3c7f5483e4": {
+        "ref": "#3693",
+        "reason": "cells-unknown-prop: component 'c1' has no prop 'math'"
+    }
+}

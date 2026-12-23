@@ -1,6 +1,6 @@
-starts at its prefill: cells 16 · essential 5 · constant 8 · instrs 3 · components 3
-without a prefill it starts empty: cells 16 · essential 5 · constant 8 · instrs 3 · components 3
-bindValueTo writes through to the text: cells 16 · essential 5 · constant 8 · instrs 3 · components 5
-a reference child binds it as bindValueTo does: cells 16 · essential 5 · constant 8 · instrs 3 · components 4
-a reference child wins over bindValueTo: cells 17 · essential 5 · constant 9 · instrs 3 · components 5
+starts at its prefill: cells 19 · essential 5 · constant 11 · instrs 3 · components 3
+without a prefill it starts empty: cells 19 · essential 5 · constant 11 · instrs 3 · components 3
+bindValueTo writes through to the text: cells 19 · essential 5 · constant 11 · instrs 3 · components 5
+a reference child binds it as bindValueTo does: cells 19 · essential 5 · constant 11 · instrs 3 · components 4
+a reference child wins over bindValueTo: cells 20 · essential 5 · constant 12 · instrs 3 · components 5
 content other than one reference is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

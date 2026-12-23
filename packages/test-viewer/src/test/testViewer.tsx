@@ -1,11 +1,24 @@
+/// <reference types="vite/client" />
 import React, { useState } from "react";
-import { DoenetML, EditorViewer } from "@doenet/doenetml-prototype";
+import {
+    DoenetML,
+    DoenetEditor as PrototypeDoenetEditor,
+} from "@doenet/doenetml-prototype";
 // @ts-ignore
 import doenetMLstring from "./testCode.doenet?raw";
 import { Button } from "@doenet/ui-components";
 import { DoenetEditor, DoenetViewer } from "@doenet/doenetml";
 import "@doenet/virtual-keyboard/style.css";
 import "@doenet/doenetml/style.css";
+
+/** Whether the page opens on the prototype; see `usePrototype` below. */
+function defaultUsePrototype(): boolean {
+    const fromQuery = new URLSearchParams(window.location.search).get("viewer");
+    if (fromQuery !== null) {
+        return fromQuery === "prototype";
+    }
+    return import.meta.env.VITE_DOENET_VIEWER === "prototype";
+}
 
 export default function TestViewer() {
     const defaultTestSettings: {
@@ -29,7 +42,9 @@ export default function TestViewer() {
     const [controlsVisible, setControlsVisible] = useState(false);
     const [testSettings, setTestSettings] = useState(defaultTestSettings);
     const [updateNumber, setUpdateNumber] = useState(0);
-    const [usePrototype, setUsePrototype] = useState(false);
+    // The old viewer unless the page is opened with `?viewer=prototype` or
+    // was built with `VITE_DOENET_VIEWER=prototype`; the checkbox switches.
+    const [usePrototype, setUsePrototype] = useState(defaultUsePrototype);
 
     let {
         requestedVariantIndex,
@@ -176,13 +191,9 @@ export default function TestViewer() {
         );
     }
 
-    const editor = usePrototype ? (
-        <EditorViewer
-            key={"doenetml" + updateNumber}
-            doenetML={doenetMLstring}
-        />
-    ) : (
-        <DoenetEditor
+    const EditorComponent = usePrototype ? PrototypeDoenetEditor : DoenetEditor;
+    const editor = (
+        <EditorComponent
             key={"doenetml" + updateNumber}
             doenetML={doenetMLstring}
             addVirtualKeyboard={true}
@@ -192,33 +203,24 @@ export default function TestViewer() {
         />
     );
 
+    const viewerProps = {
+        doenetML: doenetMLstring,
+        flags: {
+            showCorrectness,
+            readOnly,
+            showFeedback,
+            showHints,
+            solutionDisplayMode: "button" as const,
+            messageParent: false,
+            autoSubmit: false,
+        },
+        activityId: "",
+        addVirtualKeyboard: true,
+    };
     const viewer = usePrototype ? (
-        <DoenetML
-            key={"doenetml" + updateNumber}
-            doenetML={doenetMLstring}
-            flags={{
-                showCorrectness,
-                readOnly,
-                showFeedback,
-                showHints,
-            }}
-        />
+        <DoenetML key={"doenetml" + updateNumber} {...viewerProps} />
     ) : (
-        <DoenetViewer
-            key={"doenetml" + updateNumber}
-            doenetML={doenetMLstring}
-            flags={{
-                showCorrectness,
-                readOnly,
-                showFeedback,
-                showHints,
-                solutionDisplayMode: "button",
-                messageParent: false,
-                autoSubmit: false,
-            }}
-            activityId=""
-            addVirtualKeyboard={true}
-        />
+        <DoenetViewer key={"doenetml" + updateNumber} {...viewerProps} />
     );
 
     return (

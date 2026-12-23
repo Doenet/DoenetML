@@ -94,7 +94,14 @@ pub(in crate::compile) fn resolve(
     let mut several: Vec<(&Node, &Vec<Node>, &Vec<ComponentType>)> = out
         .iter()
         .filter_map(|(n, r)| match r {
-            Resolved::Several(chain, types) if !inner.contains(n) && !compares_nothing(rd, n) => {
+            // An answer's inputs of several types compare its content with
+            // none of them: a warning the planner reports at the content
+            // (`doenet-w0206`, ANSWERS-1.3), not an error here.
+            Resolved::Several(chain, types)
+                if !inner.contains(n)
+                    && !compares_nothing(rd, n)
+                    && !chain.last().is_some_and(|last| last.2 == Place::Inputs) =>
+            {
                 Some((n, chain, types))
             }
             _ => None,

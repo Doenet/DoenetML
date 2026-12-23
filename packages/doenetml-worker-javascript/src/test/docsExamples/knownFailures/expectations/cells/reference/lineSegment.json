@@ -1,0 +1,10 @@
+{
+    "reference/lineSegment.mdx#8f90cf92e5": {
+        "ref": "#2985",
+        "reason": "showCoordsWhenDragging is an unsupported attribute and no property: an error box for each",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported-attribute at \"<lineSegment name=\\\"segment2\\\""
+        ]
+    }
+}

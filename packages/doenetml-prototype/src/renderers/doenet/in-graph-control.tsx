@@ -2,6 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { BasicComponent } from "../types";
 import { GraphControlsContext } from "./graph";
+import { OnBoardContext } from "./on-board";
 
 /**
  * An input placed in a graph, drawn as it is in text among the graph's
@@ -18,7 +19,9 @@ export function inGraphControl<Data>(
         }
         return createPortal(
             <div className="graph-control">
-                <Component {...props} />
+                <OnBoardContext.Provider value={true}>
+                    <Component {...props} />
+                </OnBoardContext.Provider>
             </div>,
             controls,
         );

@@ -438,7 +438,25 @@ describe("createChromeTranslator", () => {
             // A committed pseudo catalog would drift: a key added to English
             // would render unaccented and read as an unextracted string.
             const t = createChromeTranslator(PSEUDO_LOCALE);
-            const args = { percent: 50, count: 2, answerId: "ans" };
+            // The attribution's placeables (`image-attribution-*`) are
+            // filled with no letters, so a message that is only them and
+            // punctuation (`{ $work }.`) has none of its own to accent.
+            const args = {
+                percent: 50,
+                count: 2,
+                answerId: "ans",
+                ...Object.fromEntries(
+                    [
+                        "title",
+                        "work",
+                        "author",
+                        "licenses",
+                        "license",
+                        "first",
+                        "second",
+                    ].map((name) => [name, 1]),
+                ),
+            };
             for (const key of extractKeys(EN_CATALOGS.chrome)) {
                 const english = EN_CHROME_TRANSLATOR(key, args);
                 // A message with nothing but a placeable and punctuation

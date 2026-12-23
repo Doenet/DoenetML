@@ -2,8 +2,8 @@
 //!
 //! Each branch (a case or an option) is its own template, so the names
 //! inside it are private. The rest of the document may reach the branch
-//! interface: the names every branch declares, each with the same type in
-//! every branch. A select picks its options at build time from the
+//! interface, bare (`$x`) or through the choice (`$cc.x`): the names every
+//! branch declares, with types that join (CHOICES-1.5). A select picks its options at build time from the
 //! document seed; a conditional content's `choice` cell is the first case
 //! whose condition holds, and every case is built.
 
@@ -30,6 +30,11 @@ impl<'a> Planning<'a> {
             component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
+        // One rebuilt in a copied container reads its source's (#3839).
+        let node = match node {
+            NodeId::NONE => self.rd.own_row(t, e).source,
+            node => node,
+        };
         let hide = match d.attr(node, "hide") {
             Some(a) if self.rd.attr_text(a).is_some() => {
                 Source::constant(if self.rd.attr_flag(node, "hide") {
@@ -97,9 +102,15 @@ impl<'a> Planning<'a> {
             },
             conds,
         ));
+        let at = conditional_content::Props::PORTS;
+        let zero = wiring.hidden(Source::constant(0.0));
         wiring.set_public_sources(conditional_content::Props {
             choice: Source::own(first),
             hide,
+            // Whether it shows nothing (#2982).
+            notChosen: Source::computed(OpSpec::Not, vec![at.choice]),
+            hideWritten: Source::computed(OpSpec::NanTo, vec![at.hide, zero]),
+            hidden: Source::computed(OpSpec::Max, vec![at.notChosen, at.hideWritten]),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())

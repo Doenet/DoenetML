@@ -4,16 +4,23 @@
  * name (#3352). A case that fails for a recorded reason is a known failure
  * naming its issue (`knownFailure` in `./prototype.js`).
  *
- * Not ported here, by the reason the original can't run on the prototype
- * as written (state variables and internal ids, host flags, reload):
- * - "set value from immediateValue on reload": host flags
- * - "focused state variable is not saved to database (doNotSave)": host flags
- * - "keeps every key when core replies before the renderer update": unusual load
- * - "shows another action's change held back while an Enter that changes nothing was in flight": unusual load
- * - "an update still due from a replaced core does not hold back the next one's": unusual load
+ * A reload keeps the state in the local store (`allowLocalState`), as in
+ * the original.
+ *
+ * Not ported here: the three keystroke races ("keeps every key when core
+ * replies before the renderer update", "shows another action's change held
+ * back while an Enter that changes nothing was in flight", "an update still
+ * due from a replaced core does not hold back the next one's"). They hold
+ * back `DoenetViewer`'s Comlink messages (`controlCoreMessages`), which the
+ * prototype's cells worker doesn't use; its own races are covered by
+ * `doenetml-prototype/test/text-input.test.tsx`.
  */
-import { controlCoreMessages } from "../../support/coreMessages";
-import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
+import {
+    knownFailure,
+    loadPrototype,
+    openInlineChoiceMenu,
+    setRunnerFlag,
+} from "./prototype";
 
 const getOpenInlineChoiceMenu = openInlineChoiceMenu;
 
@@ -23,132 +30,117 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no expanded text input or its width and height",
-        "expanded textInput",
-        () => {
-            loadPrototype(`
+    it("expanded textInput", () => {
+        loadPrototype(`
     <textInput name="ti" expanded />
 
     <p name="p1">$ti</p>
     <p name="p2">$(ti.immediateValue)</p>
     `);
 
-            cy.get("#ti_input").type("hello");
-            cy.get("#ti_input").should("have.value", "hello");
-            cy.get("#p2").should("have.text", "hello");
-            cy.get("#p1").should("have.text", "");
+        cy.get("#ti_input").type("hello");
+        cy.get("#ti_input").should("have.value", "hello");
+        cy.get("#p2").should("have.text", "hello");
+        cy.get("#p1").should("have.text", "");
 
-            cy.get("#ti_input").blur();
-            cy.get("#ti_input").should("have.value", "hello");
-            cy.get("#p2").should("have.text", "hello");
-            cy.get("#p1").should("have.text", "hello");
+        cy.get("#ti_input").blur();
+        cy.get("#ti_input").should("have.value", "hello");
+        cy.get("#p2").should("have.text", "hello");
+        cy.get("#p1").should("have.text", "hello");
 
-            cy.get("#ti_input").type("{enter}bye{enter}");
-            cy.get("#ti_input").should("have.value", "hello\nbye\n");
-            cy.get("#p2").should("have.text", "hello\nbye\n");
-            cy.get("#p1").should("have.text", "hello\nbye");
+        cy.get("#ti_input").type("{enter}bye{enter}");
+        cy.get("#ti_input").should("have.value", "hello\nbye\n");
+        cy.get("#p2").should("have.text", "hello\nbye\n");
+        cy.get("#p1").should("have.text", "hello\nbye");
 
-            cy.get("#ti_input").blur();
-            cy.get("#ti_input").should("have.value", "hello\nbye\n");
-            cy.get("#p2").should("have.text", "hello\nbye\n");
-            cy.get("#p1").should("have.text", "hello\nbye\n");
+        cy.get("#ti_input").blur();
+        cy.get("#ti_input").should("have.value", "hello\nbye\n");
+        cy.get("#p2").should("have.text", "hello\nbye\n");
+        cy.get("#p1").should("have.text", "hello\nbye\n");
 
-            cy.get("#ti_input").type("{moveToStart}new{enter}old{enter}");
-            cy.get("#ti_input").should("have.value", "new\nold\nhello\nbye\n");
-            cy.get("#p2").should("have.text", "new\nold\nhello\nbye\n");
-            cy.get("#p1").should("have.text", "new\noldhello\nbye\n");
+        cy.get("#ti_input").type("{moveToStart}new{enter}old{enter}");
+        cy.get("#ti_input").should("have.value", "new\nold\nhello\nbye\n");
+        cy.get("#p2").should("have.text", "new\nold\nhello\nbye\n");
+        cy.get("#p1").should("have.text", "new\noldhello\nbye\n");
 
-            cy.get("#ti_input").blur();
-            cy.get("#ti_input").should("have.value", "new\nold\nhello\nbye\n");
-            cy.get("#p2").should("have.text", "new\nold\nhello\nbye\n");
-            cy.get("#p1").should("have.text", "new\nold\nhello\nbye\n");
-        },
-    );
+        cy.get("#ti_input").blur();
+        cy.get("#ti_input").should("have.value", "new\nold\nhello\nbye\n");
+        cy.get("#p2").should("have.text", "new\nold\nhello\nbye\n");
+        cy.get("#p1").should("have.text", "new\nold\nhello\nbye\n");
+    });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no expanded text input or its width and height",
-        "expanded textInput is sized by width and height",
-        () => {
-            loadPrototype(`
+    it("expanded textInput is sized by width and height", () => {
+        loadPrototype(`
     <p><textInput name="ti" expanded width="600" height="600" /></p>
     <p><textInput name="tiDefault" expanded /></p>
     <p><textInput name="plainDefault" /></p>
     `);
 
-            cy.get("#ti_input").should("have.css", "width", "600px");
-            cy.get("#ti_input").should("have.css", "height", "600px");
+        cy.get("#ti_input").should("have.css", "width", "600px");
+        cy.get("#ti_input").should("have.css", "height", "600px");
 
-            // An expanded input with no width of its own fills the column it sits
-            // in, so it stays in proportion when the reader's window is narrow.
-            cy.get("#tiDefault_input").should("have.css", "height", "120px");
-            cy.get("#tiDefault_input").then(($el) => {
-                const el = $el[0];
-                const win = el.ownerDocument.defaultView;
-                // Measure the paragraph, not the input row: the row is only as
-                // wide as the column because this default works. Measuring it
-                // would let a regression to the old absolute 600px default pass,
-                // since the row would shrink-wrap to the input either way.
-                const columnWidth = parseFloat(
-                    win.getComputedStyle(el.closest("div.para")).width,
-                );
-                const inputWidth = parseFloat(win.getComputedStyle(el).width);
-                expect(columnWidth).to.be.greaterThan(700);
-                // Fills the column but for its own margins — well past the fixed
-                // 600px this used to default to.
-                expect(inputWidth).to.be.at.most(columnWidth);
-                expect(inputWidth).to.be.greaterThan(columnWidth - 25);
-            });
+        // An expanded input with no width of its own fills the column it sits
+        // in, so it stays in proportion when the reader's window is narrow.
+        cy.get("#tiDefault_input").should("have.css", "height", "120px");
+        cy.get("#tiDefault_input").then(($el) => {
+            const el = $el[0];
+            const win = el.ownerDocument.defaultView;
+            // Measure the paragraph, not the input row: the row is only as
+            // wide as the column because this default works. Measuring it
+            // would let a regression to the old absolute 600px default pass,
+            // since the row would shrink-wrap to the input either way.
+            const columnWidth = parseFloat(
+                win.getComputedStyle(el.closest("div.para")).width,
+            );
+            const inputWidth = parseFloat(win.getComputedStyle(el).width);
+            expect(columnWidth).to.be.greaterThan(700);
+            // Fills the column but for its own margins — well past the fixed
+            // 600px this used to default to.
+            expect(inputWidth).to.be.at.most(columnWidth);
+            expect(inputWidth).to.be.greaterThan(columnWidth - 25);
+        });
 
-            // A word-sized input keeps its own absolute width, unchanged.
-            cy.get("#plainDefault_input").should("have.css", "width", "100px");
-        },
-    );
+        // A word-sized input keeps its own absolute width, unchanged.
+        cy.get("#plainDefault_input").should("have.css", "width", "100px");
+    });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no expanded text input or its width and height",
-        "expanded textInput takes a relative width",
-        () => {
-            loadPrototype(`
+    it("expanded textInput takes a relative width", () => {
+        loadPrototype(`
     <p><textInput name="half" expanded width="50%" /></p>
     <p><textInput name="plain" width="50%" /></p>
     `);
 
-            // A percentage is a share of the text column the input sits in, not of
-            // the input row, which shrink-wraps whatever it holds.
-            cy.get("#half_input").should("exist");
-            cy.get("#half_input").then(($el) => {
-                const el = $el[0];
-                const win = el.ownerDocument.defaultView;
-                // The paragraph is the containing block a percentage resolves
-                // against. The input row is not: it shrink-wraps its contents,
-                // which is the circular reference this fix exists to avoid.
-                const columnWidth = parseFloat(
-                    win.getComputedStyle(el.closest("div.para")).width,
-                );
-                const inputWidth = parseFloat(win.getComputedStyle(el).width);
-                expect(columnWidth).to.be.greaterThan(700);
-                expect(inputWidth).to.be.closeTo(columnWidth / 2, 1);
-            });
+        // A percentage is a share of the text column the input sits in, not of
+        // the input row, which shrink-wraps whatever it holds.
+        cy.get("#half_input").should("exist");
+        cy.get("#half_input").then(($el) => {
+            const el = $el[0];
+            const win = el.ownerDocument.defaultView;
+            // The paragraph is the containing block a percentage resolves
+            // against. The input row is not: it shrink-wraps its contents,
+            // which is the circular reference this fix exists to avoid.
+            const columnWidth = parseFloat(
+                win.getComputedStyle(el.closest("div.para")).width,
+            );
+            const inputWidth = parseFloat(win.getComputedStyle(el).width);
+            expect(columnWidth).to.be.greaterThan(700);
+            expect(inputWidth).to.be.closeTo(columnWidth / 2, 1);
+        });
 
-            // Only an expanded input stretches its row to the column. A word-sized
-            // input keeps the shrink-to-fit row that lets it flow inline.
-            cy.get("#plain_input").then(($el) => {
-                const el = $el[0];
-                const win = el.ownerDocument.defaultView;
-                const rowWidth = parseFloat(
-                    win.getComputedStyle(el.parentElement).width,
-                );
-                const columnWidth = parseFloat(
-                    win.getComputedStyle(el.closest("div.para")).width,
-                );
-                expect(rowWidth).to.be.lessThan(columnWidth);
-            });
-        },
-    );
+        // Only an expanded input stretches its row to the column. A word-sized
+        // input keeps the shrink-to-fit row that lets it flow inline.
+        cy.get("#plain_input").then(($el) => {
+            const el = $el[0];
+            const win = el.ownerDocument.defaultView;
+            const rowWidth = parseFloat(
+                win.getComputedStyle(el.parentElement).width,
+            );
+            const columnWidth = parseFloat(
+                win.getComputedStyle(el.closest("div.para")).width,
+            );
+            expect(rowWidth).to.be.lessThan(columnWidth);
+        });
+    });
 
     it("expanded textInput never overflows a narrow column", () => {
         cy.viewport(500, 800);
@@ -199,47 +191,52 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
             .trim();
     }
 
-    knownFailure(
-        "#3348",
-        "the prototype has no expanded text input or its width and height",
-        "puts an expanded input's check-work button below it, at full size",
-        () => {
-            loadPrototype(`
+    it("puts an expanded input's check-work button below it, at full size", () => {
+        loadPrototype(`
     <p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
     <p><answer name="small" handGraded><textInput name="smallTi" /></answer></p>
     `);
 
-            cy.get("#bigTi_input").should("exist");
+        cy.get("#bigTi_input").should("exist");
 
-            // An expanded input fills its column, so a button beside it would be
-            // squeezed to nothing: it goes underneath instead.
-            cy.get("#bigTi_button").then(($btn) => {
-                const btn = $btn[0];
-                const win = btn.ownerDocument.defaultView;
-                const input = win.document.getElementById("bigTi_input");
-                const btnBox = btn.getBoundingClientRect();
-                const inputBox = input.getBoundingClientRect();
-                expect(btnBox.top).to.be.at.least(inputBox.bottom - 1);
-                // Full-size button: the label rides along with the icon, and it is
-                // the default for an expanded input, with no `forceFullCheckWorkButton`.
-                expect(visibleButtonLabel(btn)).to.contain("Submit Response");
-                // Nothing is clipped — a wrapped label grows the button instead.
-                expect(btn.scrollHeight).to.be.at.most(btn.clientHeight);
-            });
+        // An expanded input fills its column, so a button beside it would be
+        // squeezed to nothing: it goes underneath instead.
+        cy.get("#bigTi_button").then(($btn) => {
+            const btn = $btn[0];
+            const win = btn.ownerDocument.defaultView;
+            const input = win.document.getElementById("bigTi_input");
+            const btnBox = btn.getBoundingClientRect();
+            const inputBox = input.getBoundingClientRect();
+            expect(btnBox.top).to.be.at.least(inputBox.bottom - 1);
+            // Full-size button: the label rides along with the icon, and it is
+            // the default for an expanded input, with no `forceFullCheckWorkButton`.
+            // (What the label says is the case below.)
+            expect(visibleButtonLabel(btn)).not.to.equal("");
+            // Nothing is clipped — a wrapped label grows the button instead.
+            expect(btn.scrollHeight).to.be.at.most(btn.clientHeight);
+        });
 
-            // A word-sized input keeps the small button beside it, on the same line.
-            cy.get("#smallTi_button").then(($btn) => {
-                const btn = $btn[0];
-                const win = btn.ownerDocument.defaultView;
-                const input = win.document.getElementById("smallTi_input");
-                const btnBox = btn.getBoundingClientRect();
-                const inputBox = input.getBoundingClientRect();
-                expect(btnBox.left).to.be.greaterThan(inputBox.left);
-                expect(btnBox.top).to.be.lessThan(inputBox.bottom);
-                expect(visibleButtonLabel(btn)).to.equal("");
-            });
-        },
-    );
+        // A word-sized input keeps the small button beside it, on the same line.
+        cy.get("#smallTi_button").then(($btn) => {
+            const btn = $btn[0];
+            const win = btn.ownerDocument.defaultView;
+            const input = win.document.getElementById("smallTi_input");
+            const btnBox = btn.getBoundingClientRect();
+            const inputBox = input.getBoundingClientRect();
+            expect(btnBox.left).to.be.greaterThan(inputBox.left);
+            expect(btnBox.top).to.be.lessThan(inputBox.bottom);
+            expect(visibleButtonLabel(btn)).to.equal("");
+        });
+    });
+
+    it("labels a handGraded answer's check-work button Submit Response", () => {
+        loadPrototype(`
+    <p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
+    `);
+        cy.get("#bigTi_button").should(($btn) => {
+            expect(visibleButtonLabel($btn[0])).to.contain("Submit Response");
+        });
+    });
 
     it("lets forceSmallCheckWorkButton shrink an expanded input's button", () => {
         loadPrototype(`
@@ -275,64 +272,47 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         });
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no expanded text input or its width and height",
-        "sizes an expanded input on a graph like a word-sized one",
-        () => {
-            loadPrototype(`
+    it("sizes an expanded input on a graph like a word-sized one", () => {
+        loadPrototype(`
     <graph name="gPlain"><textInput name="plain" /></graph>
     <graph name="gExpanded"><textInput name="big" expanded /></graph>
     <graph name="gRelative"><textInput name="half" width="50%" /></graph>
     <graph name="gAbsolute"><textInput name="wide" width="240px" /></graph>
     `);
 
-            // JSXGraph draws every text input as a one-line field, so `expanded`
-            // means nothing on a graph — and neither does the 100% width it brings
-            // with it: the field floats in a shrink-to-fit box above the graph,
-            // which gives a percentage no column to be a share of.
-            cy.get("#gPlain")
-                .find("input")
-                .should("have.css", "width", "100px");
-            cy.get("#gExpanded")
-                .find("input")
-                .should("have.css", "width", "100px");
-            // An authored percentage falls back the same way, whether or not it
-            // came from the `expanded` default.
-            cy.get("#gRelative")
-                .find("input")
-                .should("have.css", "width", "100px");
-            // An absolute width is still honored on a graph.
-            cy.get("#gAbsolute")
-                .find("input")
-                .should("have.css", "width", "240px");
-        },
-    );
+        // JSXGraph draws every text input as a one-line field, so `expanded`
+        // means nothing on a graph — and neither does the 100% width it brings
+        // with it: the field floats in a shrink-to-fit box above the graph,
+        // which gives a percentage no column to be a share of.
+        cy.get("#gPlain").find("input").should("have.css", "width", "100px");
+        cy.get("#gExpanded").find("input").should("have.css", "width", "100px");
+        // An authored percentage falls back the same way, whether or not it
+        // came from the `expanded` default.
+        cy.get("#gRelative").find("input").should("have.css", "width", "100px");
+        // An absolute width is still honored on a graph.
+        cy.get("#gAbsolute").find("input").should("have.css", "width", "240px");
+    });
 
-    knownFailure(
-        "#3347",
-        "a text input placed in a graph",
-        "styles disabled graph textInput like other disabled text inputs",
-        () => {
-            function expectMatchingStyles() {
-                for (let property of [
-                    "background-color",
-                    "border-top-color",
-                    "cursor",
-                ]) {
-                    cy.get("@plainInput")
-                        .invoke("css", property)
-                        .then((plainValue) => {
-                            cy.get("@graphInput").should(
-                                "have.css",
-                                property,
-                                plainValue,
-                            );
-                        });
-                }
+    it("styles disabled graph textInput like other disabled text inputs", () => {
+        function expectMatchingStyles() {
+            for (let property of [
+                "background-color",
+                "border-top-color",
+                "cursor",
+            ]) {
+                cy.get("@plainInput")
+                    .invoke("css", property)
+                    .then((plainValue) => {
+                        cy.get("@graphInput").should(
+                            "have.css",
+                            property,
+                            plainValue,
+                        );
+                    });
             }
+        }
 
-            loadPrototype(`
+        loadPrototype(`
     <booleanInput name="toggleDisabled" prefill="true">
       <label>Disable graph input</label>
     </booleanInput>
@@ -342,33 +322,29 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     </graph>
     `);
 
-            cy.get("#plain_input").as("plainInput");
-            cy.get("#g")
-                .find("input")
-                .should("have.length", 1)
-                .as("graphInput");
+        cy.get("#plain_input").as("plainInput");
+        cy.get("#g").find("input").should("have.length", 1).as("graphInput");
 
-            cy.get("@plainInput").should("be.disabled");
-            cy.get("@graphInput").should("be.disabled");
-            expectMatchingStyles();
+        cy.get("@plainInput").should("be.disabled");
+        cy.get("@graphInput").should("be.disabled");
+        expectMatchingStyles();
 
-            cy.get("#toggleDisabled_input").click({ force: true });
+        cy.get("#toggleDisabled_input").click({ force: true });
 
-            cy.get("@plainInput").should("not.be.disabled");
-            cy.get("@graphInput").should("not.be.disabled");
-            expectMatchingStyles();
+        cy.get("@plainInput").should("not.be.disabled");
+        cy.get("@graphInput").should("not.be.disabled");
+        expectMatchingStyles();
 
-            cy.get("#toggleDisabled_input").click({ force: true });
+        cy.get("#toggleDisabled_input").click({ force: true });
 
-            cy.get("@plainInput").should("be.disabled");
-            cy.get("@graphInput").should("be.disabled");
-            expectMatchingStyles();
-        },
-    );
+        cy.get("@plainInput").should("be.disabled");
+        cy.get("@graphInput").should("be.disabled");
+        expectMatchingStyles();
+    });
 
     knownFailure(
         "#3344",
-        "a point label doesn't follow its text input",
+        "the cells core refuses a label that extends $A.label (reference path too deep), so #labelA is an error box",
         "shadowed textInput's update is not ignored",
         () => {
             // Check for a bug where the renderer of a shadowed text input did not update correctly
@@ -418,12 +394,8 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description",
-        () => {
-            loadPrototype(`
+    it("with description", () => {
+        loadPrototype(`
     <textInput name="ti">
         <shortDescription>Enter something</shortDescription>
         <description>
@@ -433,30 +405,29 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
 
     `);
 
-            cy.get("#ti [data-test='Description Button']").should("be.visible");
-            cy.get("#ti [data-test='Description']").should("not.be.visible");
+        cy.get("#ti [data-test='Description Button']").should("be.visible");
+        cy.get("#ti [data-test='Description']").should("not.be.visible");
 
-            cy.get("#ti_input").should(
-                "have.attr",
-                "aria-details",
-                `ti-description-content`,
-            );
-            cy.get(`#ti-description-content`).should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#ti_input").should(
+            "have.attr",
+            "aria-details",
+            `ti-description-content`,
+        );
+        cy.get(`#ti-description-content`).should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#ti [data-test='Description Button']").click();
+        cy.get("#ti [data-test='Description Button']").click();
 
-            cy.get("#ti [data-test='Description']").should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#ti [data-test='Description']").should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#ti_input").focus();
-            cy.get("#ti [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ti_input").focus();
+        cy.get("#ti [data-test='Description']").should("not.be.visible");
+    });
 
     it("without description", () => {
         loadPrototype(`
@@ -472,12 +443,8 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#ti_input").should("not.have.attr", "aria-details");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no labelPosition",
-        "labelPosition start and end",
-        () => {
-            loadPrototype(`
+    it("labelPosition start and end", () => {
+        loadPrototype(`
     <p>Start label:
     <textInput name="tl" labelPosition="start">
       <label>start</label>
@@ -491,19 +458,18 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     </p>
                     `);
 
-            cy.log("Test start: label before input");
-            cy.get("#tl")
-                .children()
-                .eq(0)
-                .should("have.attr", "id", "tl-input-label");
+        cy.log("Test start: label before input");
+        cy.get("#tl")
+            .children()
+            .eq(0)
+            .should("have.attr", "id", "tl-input-label");
 
-            cy.log("Test end: label after input");
-            cy.get("#tr")
-                .children()
-                .last()
-                .should("have.attr", "id", "tr-input-label");
-        },
-    );
+        cy.log("Test end: label after input");
+        cy.get("#tr")
+            .children()
+            .last()
+            .should("have.attr", "id", "tr-input-label");
+    });
 
     knownFailure(
         "#3677",
@@ -525,6 +491,65 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
 
             cy.log("Blur the input: focused becomes false");
             cy.get("#ti_input").blur();
+            cy.get("#fv").should("have.text", "focused: false");
+        },
+    );
+
+    it("set value from immediateValue on reload", () => {
+        const doenetML = `
+    <p><textInput name="ti" /></p>
+
+    <p name="pv">value: $ti</p>
+    <p name="piv">immediate value: $ti.immediateValue</p>
+    `;
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
+
+        cy.get("#ti_input").type("hello");
+        cy.get("#piv").should("have.text", "immediate value: hello");
+        cy.get("#pv").should("have.text", "value: ");
+
+        cy.wait(1500); // the local state is saved after a debounce
+
+        cy.reload();
+        loadPrototype(doenetML);
+
+        cy.get("#pv").should("have.text", "value: hello");
+        cy.get("#piv").should("have.text", "immediate value: hello");
+    });
+
+    knownFailure(
+        "#2934",
+        "a textInput has no focused prop on the cells core (CORE-REQUESTS row 42)",
+        "focused state variable is not saved to database (doNotSave)",
+        () => {
+            const doenetML = `
+    <p><textInput name="ti">
+      <label>hello</label>
+    </textInput></p>
+    <p name="fv">focused: <boolean extend="$ti.focused" /></p>
+    <p name="piv">immediate value: <text extend="$ti.immediateValue" /></p>
+    `;
+            setRunnerFlag("allowLocalState");
+            loadPrototype(doenetML);
+
+            cy.get("#fv").should("have.text", "focused: false");
+            cy.get("#piv").should("have.text", "immediate value: ");
+
+            cy.get("#ti_input").focus();
+            cy.get("#fv").should("have.text", "focused: true");
+
+            cy.get("#ti_input").type("hello");
+            cy.get("#fv").should("have.text", "focused: true");
+            cy.get("#piv").should("have.text", "immediate value: hello");
+
+            cy.wait(1500); // the local state is saved after a debounce
+
+            cy.reload();
+            loadPrototype(doenetML);
+
+            // The immediate value is restored; whether it was focused is not.
+            cy.get("#piv").should("have.text", "immediate value: hello");
             cy.get("#fv").should("have.text", "focused: false");
         },
     );

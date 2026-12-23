@@ -1,11 +1,16 @@
 import React from "react";
 import { DoenetMLFlags } from "../DoenetML";
-import { useAppDispatch, useAppStore } from "../state/hooks";
-import { dastActions } from "../state/redux-slices/dast";
+import { useAppDispatch, useAppSelector, useAppStore } from "../state/hooks";
+import { dastActions, flatDastSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
-import { globalActions } from "../state/redux-slices/global";
+import {
+    followDarkModeSetting,
+    globalActions,
+} from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import type { HostSettings } from "../host";
+import { listenForFlushState, type HostSettings } from "../host";
+import { localizeDiagnostics } from "../state/instance";
+import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
 
 export function PageViewer({
     source,
@@ -16,7 +21,8 @@ export function PageViewer({
 }: {
     source: string;
     flags: DoenetMLFlags;
-    darkMode: string;
+    /** "dark", "light", or "system" to follow the OS. */
+    darkMode?: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
     /** The host's attempt and callbacks; the latest are used. They are
@@ -34,20 +40,29 @@ export function PageViewer({
     // it resolved from its own `darkMode`), and otherwise the system's,
     // followed as it changes.
     React.useEffect(() => {
-        if (darkMode === "dark" || darkMode === "light") {
-            dispatch(globalActions.setDarkMode(darkMode === "dark"));
-            return;
-        }
-        if (typeof window === "undefined" || !window.matchMedia) {
-            return;
-        }
-        const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-        const listener = () =>
-            dispatch(globalActions.setDarkMode(mediaQuery.matches));
-        mediaQuery.addEventListener("change", listener);
-        listener();
-        return () => mediaQuery.removeEventListener("change", listener);
+        return followDarkModeSetting(darkMode, (dark) =>
+            dispatch(globalActions.setDarkMode(dark)),
+        );
     }, [darkMode, dispatch]);
+
+    // A host's request to report the state now, before it takes the
+    // document away (`SPLICE.flushState`).
+    React.useEffect(() => listenForFlushState(store.instance), [store]);
+
+    // The document's diagnostics, for tests in the page, as `DoenetViewer`
+    // gives them (`returnDiagnostics1`): in the chrome's language, as the
+    // host's callback gets them (#3997). Only a core that sends them (the
+    // cells core) fills them.
+    const diagnostics = useAppSelector(flatDastSelector).diagnostics;
+    const diagnosticsRef = React.useRef(diagnostics);
+    diagnosticsRef.current = diagnostics;
+    React.useEffect(() => {
+        (window as any).returnDiagnostics1 = () =>
+            localizeDiagnostics(store.instance, diagnosticsRef.current ?? []);
+        return () => {
+            delete (window as any).returnDiagnostics1;
+        };
+    }, [store]);
 
     const flagsKey = JSON.stringify(flags);
     // The saved state is read when the attempt loads, so a new one alone
@@ -67,6 +82,31 @@ export function PageViewer({
         // serialized values (`flagsKey`, `attemptKey`).
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [source, flagsKey, attemptKey]);
+
+    // A document the core could not load: its message, in place of the
+    // document, as `DoenetViewer`'s failure pane, rather than a blank page.
+    const loadError = useAppSelector(coreSelector).loadError;
+    if (loadError != null) {
+        return (
+            <div
+                className="doenet-load-failed"
+                role="alert"
+                style={{
+                    backgroundColor: "var(--lightRed)",
+                    color: "var(--canvasText)",
+                    borderWidth: 3,
+                    borderStyle: "solid",
+                    borderColor: "var(--mainRed)",
+                    fontSize: "1.3em",
+                    marginInlineStart: "20px",
+                    marginTop: "20px",
+                    padding: "0.5em",
+                }}
+            >
+                {loadError}
+            </div>
+        );
+    }
 
     // The document is rendered whatever the parser found in its source:
     // the cells core shows a syntax error as a box where it is, beside the

@@ -1,0 +1,18 @@
+{
+    "reference/legend.mdx#48d435470d": {
+        "ref": "#3989",
+        "reason": "cells-unsupported-attribute: attribute 'position' is not supported on <legend> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/legend.mdx#6cca3d19c9": {
+        "ref": "#3616",
+        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/legend.mdx#c2e560d771": {
+        "ref": "#3001",
+        "reason": "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/legend.mdx#cc4bcadc9f": {
+        "ref": "#3001",
+        "reason": "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
+    }
+}

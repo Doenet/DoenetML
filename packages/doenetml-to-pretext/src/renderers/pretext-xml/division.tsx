@@ -7,6 +7,13 @@ import { generateHtmlId } from "../utils";
 /** The divisions PreTeXt writes as lists of their items. */
 const LISTS = new Set(["problems", "exercises"]);
 
+/**
+ * The divisions the current core sends as elements of their own, which the
+ * export writes as they are (through the fallback): no `xml:id`, and the
+ * title first.
+ */
+const OWN_ELEMENTS = new Set(["paragraphs"]);
+
 export const Division: BasicComponentWithPassthroughChildren<{
     props: DivisionPropsInText;
 }> = ({ children, node, annotation, ancestors }) => {
@@ -47,6 +54,19 @@ export const Division: BasicComponentWithPassthroughChildren<{
                 {React.Children.toArray(children).filter(
                     (child) => typeof child !== "string" || child.trim() !== "",
                 )}
+            </React.Fragment>,
+        );
+    }
+
+    if (OWN_ELEMENTS.has(divisionType)) {
+        return React.createElement(
+            divisionType,
+            node.attributes,
+            <React.Fragment>
+                {titleElmId != null ? (
+                    <Element id={titleElmId} ancestors={ancestors} />
+                ) : null}
+                {children}
             </React.Fragment>,
         );
     }

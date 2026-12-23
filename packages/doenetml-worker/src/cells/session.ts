@@ -36,6 +36,7 @@ import {
     type CellsBridge,
     type CellsComponentDump,
     type DisplayFlags,
+    type ForceFlags,
     type RendererAction,
     SHOW_EVERYTHING,
 } from "../../../doenetml-core/src/cells/bridge/bridge";
@@ -98,7 +99,7 @@ export type CellsVariant = {
  * hosts shares its one instance. The worker takes a DAST, so its documents
  * have no parser (`CellsDocument._parse`). */
 let handlePromise: Promise<CellsCoreHandle> | undefined;
-function theCore(): Promise<CellsCoreHandle> {
+export function theCore(): Promise<CellsCoreHandle> {
     // The wasm beside the worker's script, found as the Rust core's is
     // (`../wasmLoading.ts`), when nothing loaded it first.
     return (handlePromise ??= cellsCoreHandle(() =>
@@ -146,18 +147,25 @@ export class CellsSession {
     initialize({
         readOnly = false,
         display = SHOW_EVERYTHING,
+        force = {},
         localeData,
         ...options
     }: Omit<CellsLoadOptions, "seed" | "words"> & {
         readOnly?: boolean;
         display?: DisplayFlags;
+        /** The JavaScript viewer's `force*` props (`ForceFlags`). */
+        force?: ForceFlags;
         localeData?: LocaleData;
     }) {
         this._load = options;
         this._readOnly = readOnly;
         this._display = display;
+        this._force = force;
         this._localeData = localeData;
     }
+
+    /** The JavaScript viewer's `force*` props the document draws by. */
+    _force: ForceFlags = {};
 
     /** The source `dast` was parsed from, which places what diagnostics
      * point at. */
@@ -207,6 +215,7 @@ export class CellsSession {
         const handle = await theCore();
         this._checkInstance();
         const doc = new CellsDocument(handle, true);
+        doc.setForceFlags(this._force);
         this.unrestorable = null;
         const result = doc._loadDast(
             dast,
@@ -417,14 +426,17 @@ export class CellsSession {
             DiagnosticRecord[] | never;
     }
 
-    /** The document's credit and each answer's. */
+    /** The document's credit and each answer's, in the answers' order:
+     * read from the bridge's credit cells, not through `getAnswers`, whose
+     * answers carry their paths and positions, which a state report at
+     * every submission does not need (600 answers' paths on a textbook
+     * cost an Enter 50 ms). */
     credits(): { score: number; answerCredits: number[] } | undefined {
         if (!this.doc) return undefined;
-        const doc = this._loaded("read credit");
-        return {
-            score: doc.getDocumentCredit().creditAchieved,
-            answerCredits: doc.getAnswers().map((a) => a.creditAchieved),
-        };
+        this._loaded("read credit");
+        const bridge = this.bridge;
+        if (!bridge) return undefined;
+        return bridge.credits();
     }
 
     /**

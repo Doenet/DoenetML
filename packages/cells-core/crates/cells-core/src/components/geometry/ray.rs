@@ -24,6 +24,15 @@ component! {
         directionY: by_planner,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
     }
     combined_props {
         endpoint: [endpointX, endpointY],
@@ -51,6 +60,9 @@ component! {
         through: Point,
         direction: Point,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { rayClicked: super::point::nothing [Click], rayFocused: super::point::nothing [Focus] }
     params {
         // The endpoint and direction when not given: (0, 0) and (1, 0).
         ENDPOINTX, ENDPOINTY, DIRECTIONX, DIRECTIONY,

@@ -112,6 +112,11 @@ component! {
         displayBlanks: display,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     // `$f.formula`: its expression, as the current core names it.
     alternate_names {
@@ -153,17 +158,6 @@ pub(crate) enum Differentiated {
     /// A `<derivative>`: d/dx of what it is given.
     Yes,
 }
-
-/// The position of `expr`: the function's expression, a math cell.
-pub const EXPR: usize = Props::AT.expr;
-/// The position of `xmin`: where the samples start, the graph's `xmin`.
-pub const XMIN: usize = Props::AT.xmin;
-/// The position of `xmax`: where the samples end, the graph's `xmax`.
-pub const XMAX: usize = Props::AT.xmax;
-/// The position of `curve`: 1 when the function has a curve, 0 when not.
-pub const CURVE: usize = Props::AT.curve;
-/// The position of `samples`: the first of the curve's sample cells.
-pub const SAMPLES: usize = Props::AT.samples;
 
 /// A function's variable as its planner reads it (ADR 0081): a math
 /// cell holding its symbol, and its name when it was written as text.

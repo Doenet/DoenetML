@@ -84,6 +84,57 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("drags a point by the current core's movePoint, as by its own move", async () => {
+        const core = await factory.create({
+            doenetML: `<graph><point name="P">(1,2)</point><point name="Q">(0,0)</point></graph>`,
+        });
+        const P = await componentIdx(core, "P");
+        const Q = await componentIdx(core, "Q");
+        await core.dispatchAction({
+            componentIdx: P,
+            actionName: "movePoint",
+            args: { x: 3, y: 4 },
+        });
+        await core.dispatchAction({
+            componentIdx: Q,
+            actionName: "move",
+            args: { x: -1, y: 5 },
+        });
+        expect(await core.readProperties(P, ["coords"])).toEqual({
+            coords: [3, 4],
+        });
+        expect(await core.readProperties(Q, ["coords"])).toEqual({
+            coords: [-1, 5],
+        });
+        await core.terminate();
+    });
+
+    it("gives a matrix input's boxes as its children, row by row, typed into as its renderer types", async () => {
+        const core = await factory.create({
+            doenetML: `<matrixInput name="m" numRows="2" numColumns="2"/><math name="v">$m</math>`,
+        });
+        const m = await componentIdx(core, "m");
+        const boxes = await core.getChildren(m);
+        expect(boxes.map((b) => b.componentType)).toEqual(
+            Array(4).fill("_matrixComponentInput"),
+        );
+        // LaTeX typed into the second box (row 1, column 2), then entered.
+        await core.dispatchAction({
+            componentIdx: boxes[1].componentIdx,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "\\frac{1}{2}" },
+        });
+        await core.dispatchAction({
+            componentIdx: boxes[1].componentIdx,
+            actionName: "updateValue",
+        });
+        const v = await componentIdx(core, "v");
+        expect(await core.readProperties(v, ["value"])).toEqual({
+            value: "[[＿, 1/2], [＿, ＿]]",
+        });
+        await core.terminate();
+    });
+
     it("reads the properties of a list with a type, which are a <list>'s", async () => {
         const core = await factory.create({
             doenetML: `<list type="number" name="l">1 2 3</list><list type="point" name="pl">(1,2) (3,4)</list>`,

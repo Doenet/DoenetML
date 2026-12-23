@@ -26,8 +26,22 @@ component! {
         area: computed(OpSpec::Mul, [width, height]),
         perimeter: by_planner,
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
-        draggable: by_planner { rendered },
-        verticesDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        verticesDraggable: by_planner { rendered, boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        rigid: echo("false"),
+        allowRotation: echo("true"),
+        allowTranslation: echo("true"),
+        allowReflection: echo("true"),
+        addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true", "false"]),
+        filled: echo("false"),
+        controlOrder: echo("0"),
     }
     combined_props {
         center: [cx, cy],
@@ -49,7 +63,7 @@ component! {
     }
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
     constrain_target { polygon: true, vertices: 4 }
     attributes {
         vertices: Points,
@@ -59,6 +73,9 @@ component! {
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { polygonClicked: super::point::nothing [Click], polygonFocused: super::point::nothing [Focus] }
     params {
         // The first vertex when neither it nor the center is given.
         ESS1X, ESS1Y,

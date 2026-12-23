@@ -8,7 +8,7 @@
 mod common;
 
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 use common::set;
 
 /// What a student can write is state: a prefilled input, a literal an
@@ -64,20 +64,49 @@ fn a_lone_reference_aliases_the_referent() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A list written in a condition is refused (no element-wise operation
-/// on lists), naming it; any other element is its value (ADR 0113).
+/// A list written in a condition is its entries, compared as a
+/// reference to it is (#3536); any other element is its value (ADR 0113).
 #[test]
-fn a_list_child_is_unsupported_by_name() {
-    let unsupported = |src: &str| {
-        let (code, msg) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{msg}");
-        msg
-    };
-    let msg = unsupported(r#"<boolean><list>1 2</list> = <list>1 2</list></boolean>"#);
-    assert!(msg.contains("<list>"), "{msg}");
+fn a_list_child_is_its_entries() {
+    let doc = load(r#"<boolean name="a"><list>1 2</list> = <list>1 2</list></boolean>"#).unwrap();
+    assert_eq!(doc.value("a", "value"), Some(1.0));
     // A text written there is its value (ADR 0113).
-    let doc =
-        cells_core::testing::test_utils::load(r#"<boolean name="b"><text>a</text> = a</boolean>"#)
-            .unwrap();
+    let doc = load(r#"<boolean name="b"><text>a</text> = a</boolean>"#).unwrap();
     assert_eq!(doc.value("b", "value"), Some(1.0));
+}
+
+/// A comparison reads what its operands name even where nothing else
+/// does: a math or a list in a `<setup>` is kept live for it, and lists
+/// compare in the engine, entry by entry (#3668).
+#[test]
+fn a_comparison_keeps_what_it_reads_in_a_setup_live() {
+    for (src, want) in [
+        (
+            r#"<setup><math name="x">y</math></setup><boolean name="b">$x + 1 = y+1</boolean>"#,
+            1.0,
+        ),
+        (
+            r#"<setup><list name="o">1,2,3</list></setup><boolean name="b">($o) = (1,2,3)</boolean>"#,
+            1.0,
+        ),
+        (
+            r#"<setup><list name="o">1,2,3</list><list name="p">1,2,3</list></setup><boolean name="b">$o = $p</boolean>"#,
+            1.0,
+        ),
+        (
+            r#"<list name="o">1,2,3</list><list name="p">1,3,2</list><boolean name="b">$o = $p</boolean>"#,
+            0.0,
+        ),
+    ] {
+        let doc = load(src).unwrap_or_else(|e| panic!("{src}: {e:?}"));
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code != "cells-bad-math"),
+            "{src}"
+        );
+        assert_eq!(
+            cells_core::testing::prop_value(&doc, "b.value"),
+            want,
+            "{src}"
+        );
+    }
 }

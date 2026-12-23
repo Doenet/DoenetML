@@ -22,7 +22,7 @@ component! {
     /// what `calculateSequenceParameters` gives from whichever are given;
     /// `exclude` holds at most [`MAX_EXCLUDE`] values, the rest missing.
     tags: ["sequence"],
-    flags: [internal],
+    flags: [internal, generated],
     structure: Repeat { count: numComponents },
     item: Number(item),
     props {
@@ -43,9 +43,6 @@ component! {
         hide: by_planner { rendered },
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
-    }
-    alternate_names {
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -322,11 +319,9 @@ fn letters_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
     let number = entry(ctx);
     let lowercase = ctx.owner(Props::PORTS.lowercase);
     let value = ctx.computed(OpSpec::Sym(SymKind::Letters), vec![number, lowercase]);
-    prop::text::Planned {
-        value: Wire::own(value),
-    }
-    .into_iter()
-    .collect()
+    super::text::planned(Wire::own(value), false)
+        .into_iter()
+        .collect()
 }
 
 /// The `k`-th number left (`VecOp::SequenceEntry`), from the sequence's

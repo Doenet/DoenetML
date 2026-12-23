@@ -68,7 +68,6 @@ expectedFailures:
         reason: "level is refused: an error, and the heading is depth 1"
         fails:
             - "after the load: shows"
-            - "after the load: renders s: depth"
             - 'after the load: unexpected error cells-unsupported-attribute at "<section name=\"s\" level=\"3\"><p>x</p></section>"'
 ```
 
@@ -126,13 +125,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2 2 2.1 1" }]
     renders: { b: { heading: "Section 2: B" }, c: { heading: "Section 2.1: C" } }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading always puts a period after the number"
-        fails:
-            - "after the load: renders b: heading"
-            - "after the load: renders c: heading"
 ```
 
 ## Title
@@ -213,14 +205,6 @@ expect:
         a: { heading: Intro }
         b: { heading: Section 2 }
         c: { heading: Section 2.1 }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading always shows the word and number with a period: Section 1. Intro, Section 2., Section 2.1."
-        fails:
-            - "after the load: renders a: heading"
-            - "after the load: renders b: heading"
-            - "after the load: renders c: heading"
 ```
 
 ```yaml case
@@ -239,16 +223,6 @@ expect:
         s3: { heading: "" }
         s4: { heading: Section }
         s5: { heading: "5" }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading ignores the attributes: Section 1. T, Section 2. U, Section 3., Section 4., Section 5."
-        fails:
-            - "after the load: renders s1: heading"
-            - "after the load: renders s2: heading"
-            - "after the load: renders s3: heading"
-            - "after the load: renders s4: heading"
-            - "after the load: renders s5: heading"
 ```
 
 ```yaml case
@@ -258,12 +232,6 @@ expect:
     shows: T a
     renders:
         s: { heading: "Section: T" }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading shows the word and number with a period: Section 1. T"
-        fails:
-            - "after the load: renders s: heading"
 ```
 
 ### section.as-list: `asList` lays a section's sections out as a list
@@ -437,12 +405,6 @@ steps:
     - { do: open, name: s, expect: { shows: C a, renders: { s: { open: true } } } }
     - { do: reload, expect: { shows: C a, renders: { s: { open: true } } } }
     - { do: close, name: s, expect: { shows: C, renders: { s: { open: false } } } }
-expectedFailures:
-    cells:
-        ref: "#4084"
-        reason: "a collapsible section can't be opened: the core API has no request for it"
-        fails:
-            - "after step 1 (open): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -489,13 +451,6 @@ doenetML: <section name="s" collapsible startOpen="false"><p>a</p></section><p>[
 expect: { shows: "[false]" }
 steps:
     - { do: open, name: s, expect: { shows: "a [true]" } }
-expectedFailures:
-    cells:
-        ref: "#4085"
-        reason: "the open property shows as 0; and the section can't be opened (#4084)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (open): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -508,12 +463,6 @@ expect: { shows: "E a", renders: { e: { collapsible: true, open: true } } }
 name: a section, an example and a theorem aren't collapsible unless told to be, and are open
 doenetML: <section name="s"/><example name="e"/><theorem name="t"/><p name="p">$s.collapsible $e.collapsible $t.collapsible|$s.open $e.open $t.open</p>
 expect: { showsOf: [{ name: p, shows: "false false false|true true true" }] }
-expectedFailures:
-    cells:
-        ref: "#4085"
-        reason: "open and collapsible are 1 or 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### section.extend: a collapsible section made by `extend` opens and closes on its own, sharing its content
@@ -547,9 +496,12 @@ expectedFailures:
             - "after step 2 (reload): renders s: open"
     cells:
         ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
+        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
-            - "after step 1 (close): Error: the cells bridge has no renderer action"
+            - "after step 1 (close): shows"
+            - "after step 1 (close): renders s: open"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders s: open"
 ```
 
 ```yaml case
@@ -568,9 +520,10 @@ expectedFailures:
             - "after step 1 (close): renders t: open"
     cells:
         ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
+        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
-            - "after step 1 (close): Error: the cells bridge has no renderer action"
+            - "after step 1 (close): shows"
+            - "after step 1 (close): renders t: open"
 ```
 
 ```yaml case
@@ -604,11 +557,6 @@ expectedFailures:
             - "after step 2 (open): renders s: open"
             - "after step 3 (reload): shows"
             - "after step 3 (reload): renders s: open"
-    cells:
-        ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
-        fails:
-            - "after step 1 (close): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -630,9 +578,12 @@ expectedFailures:
             - "after step 3 (reload): renders s: open"
     cells:
         ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
+        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
-            - "after step 2 (close): Error: the cells bridge has no renderer action"
+            - "after step 2 (close): shows"
+            - "after step 2 (close): renders s: open"
+            - "after step 3 (reload): shows"
+            - "after step 3 (reload): renders s: open"
 ```
 
 ## Content

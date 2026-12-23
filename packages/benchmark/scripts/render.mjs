@@ -7,7 +7,9 @@
 // Per run, in its directory: `comparison.md` (every core against the JS
 // core on the synthetic shapes: tick, then load, then memory), `coverage.md` (what each
 // core can run, every fixture), and `budgets.md` (the browser layer and the
-// bundle against the product budgets) when the run has those layers, and
+// bundle against the product budgets) when the run has those layers,
+// `viewers.md` (the cells viewer against the JS viewer on the same
+// documents; `render-viewers.mjs`) when its browser layer measured both, and
 // `trace.md` with its `trace-*.svg` figures (the steps of a load, in order;
 // `render-trace.mjs`) when it has a trace layer, and `load.md` (the load on
 // each device; `render-load.mjs`) when it has a load layer.
@@ -20,6 +22,8 @@ import { median, quantile } from "../src/stats.mjs";
 import { coreName, header, mb, table } from "./page.mjs";
 import { loadPage } from "./render-load.mjs";
 import { tracePage } from "./render-trace.mjs";
+import { viewersPage } from "./render-viewers.mjs";
+import { NEW, OLD } from "../src/viewers.mjs";
 
 /** The limits a run's Node layer was measured under. */
 function limits(layer) {
@@ -557,6 +561,12 @@ for (const run of runs) {
     if (run.layers.browser?.length || run.layers.bundle?.length) {
         writeFileSync(resolve(run.dir, "budgets.md"), budgets(run));
         pages.push("budgets");
+    }
+    // The viewers compared, when the run measured both on a page.
+    const browserCores = new Set((run.layers.browser ?? []).map((r) => r.core));
+    if (browserCores.has(OLD) && browserCores.has(NEW)) {
+        writeFileSync(resolve(run.dir, "viewers.md"), viewersPage(run));
+        pages.push("viewers");
     }
     if (run.layers.trace?.length) {
         writeFileSync(resolve(run.dir, "trace.md"), tracePage(run));

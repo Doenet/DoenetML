@@ -121,4 +121,25 @@ spec! {
         request { "d.expr" = "(-4,1)" }
         expect { "v.tail" = (-3, 7), "v.head" = (-7, 8) }
     }
+
+    // #2989: a vector of one or three coordinates; a drag of two keeps
+    // the third.
+    case "one and three coordinates" {
+        doenet r#"<graph>
+                    <vector name="a">1</vector>
+                    <vector name="b">(1, 2, 3)</vector>
+                    <vector name="c" tail="(1, 1, 1)" head="(2, 3, 4)"/>
+                  </graph>"#;
+        expect { "a.x" = 1, "a.numDimensions" = 1, "a.head" = 1,
+                 "b.displacement" = (1, 2, 3), "b.head" = (1, 2, 3), "b.tail" = (0, 0, 0),
+                 "b.numDimensions" = 3,
+                 "c.displacement" = (1, 2, 3) }
+        request { "b.headX" = 4, "b.headY" = 5 }
+        expect { "b.head" = (4, 5, 3) }
+    }
+
+    case "pieces of different dimensions: no value, with a warning" {
+        doenet r#"<vector name="a" head="(1,2)" tail="(3,4,5)"/>"#;
+        diagnostics["doenet-w0008"]
+    }
 }

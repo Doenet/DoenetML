@@ -1,0 +1,6 @@
+{
+    "reference/spreadsheet.mdx#894386426c": {
+        "ref": "#3367",
+        "reason": "cells-unknown-prop: component 'foods' has no prop 'cellA2'"
+    }
+}

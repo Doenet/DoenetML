@@ -24,6 +24,10 @@ export type CellsStateReport = {
     attemptNumber?: number;
     /** Whether a submission prompted the report. */
     onSubmission: boolean;
+    /** The variant the document was loaded as, which a reload with this
+     * state loads as again, whatever variant is requested: `state` keeps
+     * only the seed of what the variant does not decide. */
+    variantIndex?: number;
 };
 
 /**
@@ -65,6 +69,7 @@ export function stateReport(
     state: string,
     attempt: CellsAttempt,
     onSubmission: boolean,
+    variantIndex?: number,
 ): CellsStateReport {
     let version: unknown;
     try {
@@ -81,6 +86,7 @@ export function stateReport(
         docId: attempt.docId,
         attemptNumber: attempt.attemptNumber,
         onSubmission,
+        ...(variantIndex !== undefined ? { variantIndex } : {}),
     };
 }
 
@@ -104,14 +110,18 @@ export type StateRefusal =
  */
 export function readInitialState(
     initialState: unknown,
-): { state: string } | { refused: StateRefusal } {
+): { state: string; variantIndex?: number } | { refused: StateRefusal } {
     const mismatch = savedStateMismatch(initialState, {
         coreKind: "cells",
         release: Core.release_id(),
     });
     switch (mismatch) {
-        case null:
-            return { state: (initialState as CellsStateReport).state };
+        case null: {
+            const { state, variantIndex } = initialState as CellsStateReport;
+            return Number.isInteger(variantIndex)
+                ? { state, variantIndex }
+                : { state };
+        }
         case "notAState":
             return { refused: "malformed" };
         case "otherCore":

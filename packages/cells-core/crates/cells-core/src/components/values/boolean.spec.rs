@@ -25,6 +25,37 @@ spec! {
         expect { "one.value" = 0, "ten.value" = 0 }
     }
 
+    // Two numbers compare within an allowed error, relative to the
+    // larger or absolute (#3535).
+    case "allowedErrorInNumbers between numbers" {
+        doenet r#"<boolean name="none">1.005 = 1</boolean>
+                  <boolean name="rel" allowedErrorInNumbers="0.01">1.005 = 1</boolean>
+                  <boolean name="far" allowedErrorInNumbers="0.01">1.02 = 1</boolean>
+                  <boolean name="big" allowedErrorInNumbers="0.01">100.5 = 100</boolean>
+                  <boolean name="abs" allowedErrorInNumbers="0.01" allowedErrorIsAbsolute>100.5 = 100</boolean>
+                  <boolean name="abs1" allowedErrorInNumbers="1" allowedErrorIsAbsolute>100.5 = 100</boolean>
+                  <boolean name="ne" allowedErrorInNumbers="0.01">1.005 != 1</boolean>"#;
+        expect {
+            "none.value" = 0, "rel.value" = 1, "far.value" = 0, "big.value" = 1,
+            "abs.value" = 0, "abs1.value" = 1, "ne.value" = 0,
+        }
+    }
+
+    // Along a chain of extends each link's own comparison setting wins,
+    // and one it doesn't write is its referent's (#3535).
+    case "a chain of extends takes the settings it doesn't write from its referents" {
+        doenet r#"<boolean name="b">x+x = 2x</boolean>
+                  <boolean name="b1" extend="$b" symbolicEquality/>
+                  <boolean name="b2" extend="$b1" symbolicEquality="false"/>
+                  <boolean name="b4" extend="$b1" simplifyOnCompare/>
+                  <boolean name="b5" extend="$b4" simplifyOnCompare="false"/>
+                  <boolean name="b6" extend="$b5" simplifyOnCompare="true"/>"#;
+        expect {
+            "b.value" = 1, "b1.value" = 0, "b2.value" = 1,
+            "b4.value" = 1, "b5.value" = 0, "b6.value" = 1,
+        }
+    }
+
     case "conditions over numbers" {
         doenet r#"<numberInput name="n" value="2"><label>n</label></numberInput>
                   <booleanInput name="a"><label>a</label></booleanInput>
@@ -37,7 +68,8 @@ spec! {
                   <boolean name="t">not(not true or false)</boolean>
                   <boolean name="f">true and not true</boolean>
                   <boolean name="notx">not x</boolean>"#;
-        // A free symbol evaluates to NaN, which is not truthy.
+        // A free symbol alone is a type mix (VALUES-1.4), not truthy.
+        diagnostics["doenet-w0203"]
         expect {
             "gt.value" = 0, "le.value" = 1, "eq.value" = 1, "ne.value" = 0, "logic.value" = 0,
             "t.value" = 1, "f.value" = 0, "notx.value" = 1,
@@ -224,6 +256,90 @@ spec! {
         expect { "b.value" = 0, "nb.value" = 1 }
         request { "ti.value" = "" }
         expect { "b.value" = 1 }
+    }
+
+    // VALUES-2.9: `isnumber()` and `isinteger()` read the expression as
+    // written, a free symbol no number; VALUES-1.6: the tests and the
+    // operator words are read in any case.
+    case "isnumber and isinteger (VALUES-2.9)" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <boolean name="a">isNumber(3)</boolean>
+                  <boolean name="b">IsInteger(3)</boolean>
+                  <boolean name="c">isnumber(x-x)</boolean>
+                  <boolean name="d">isnumber(2+3)</boolean>
+                  <boolean name="e">isinteger(5/2)</boolean>
+                  <boolean name="f">isnumber($mi)</boolean>
+                  <boolean name="g">true AND true</boolean>
+                  <boolean name="h">NOT false Or false</boolean>"#;
+        expect {
+            "a.value" = 1, "b.value" = 1, "c.value" = 0, "d.value" = 1,
+            "e.value" = 0, "f.value" = 0, "g.value" = 1, "h.value" = 1
+        }
+        request { "mi.expr" = "7" }
+        expect { "f.value" = 1 }
+    }
+
+    // boolean.lists (#3536): a `<list>` written in a boolean compares as a
+    // reference to it does, entry by entry.
+    case "a list written in it compares entry by entry (#3536)" {
+        doenet r#"<boolean name="a"><list>1 2</list> = <list>1, 2</list></boolean>
+                  <boolean name="b"><list>1 2</list> = <list>2 1</list></boolean>
+                  <boolean name="c">1 elementof <list>1 2</list></boolean>
+                  <list name="l">1 2</list><boolean name="d">1 elementof $l</boolean>
+                  <boolean name="e"><list>1 2</list> superset <list>1</list></boolean>
+                  <boolean name="f">$l superset <list>1</list></boolean>
+                  <boolean name="g">1 elementof <list>1, 2</list></boolean>
+                  <boolean name="h">(1 elementof <list>1 2</list>)</boolean>
+                  <boolean name="i"><list>1 2</list> = $l</boolean>
+                  <list name="one">5</list><boolean name="j">$one elementof {2, 5}</boolean>"#;
+        expect { "a.value" = 1, "b.value" = 0, "c.value" = 1, "d.value" = 1, "e.value" = 1, "f.value" = 1, "g.value" = 1, "h.value" = 1, "i.value" = 1, "j.value" = 1 }
+    }
+
+    // boolean.sets (#3542): an interval is the set of the reals in it.
+    case "an interval is the set of the reals in it (#3542)" {
+        doenet r#"<boolean name="a">1 elementof [1,2)</boolean>
+                  <boolean name="b">1 elementof (1,2)</boolean>
+                  <boolean name="c">1.5 elementof (1,2)</boolean>
+                  <boolean name="d">3 elementof (1,4) intersect (2,5)</boolean>
+                  <boolean name="e">{1.5} subset (1,2)</boolean>
+                  <boolean name="f">[1,2] subset (1,2)</boolean>
+                  <boolean name="g">[0,3] superset (1,2)</boolean>
+                  <boolean name="h">x elementof (1,2)</boolean>
+                  <boolean name="i">R elementof {a, R}</boolean>"#;
+        expect {
+            "a.value" = 1, "b.value" = 0, "c.value" = 1, "d.value" = 1,
+            "e.value" = 1, "f.value" = 0, "g.value" = 1, "h.value" = 0, "i.value" = 1
+        }
+    }
+
+    // VALUES-1.4: a word, a symbol or a number written as an expression
+    // is no boolean: a type mix, false; its negation true (#3540, #3553).
+    case "a word or an expression alone is a type mix (#3540, #3553)" {
+        doenet r#"<boolean name="a">hello</boolean>
+                  <boolean name="b">not x</boolean>
+                  <boolean name="c">abs(-2) and true</boolean>
+                  <boolean name="d">x = x</boolean>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "b.value" = 1, "c.value" = 0, "d.value" = 1 }
+    }
+
+    // A `<select type="text">` is the text it picks: compared as a text is.
+    case "a select of texts compares as a text" {
+        doenet r#"<select name="set" type="text">A B</select>
+                  <boolean name="a">$set=A</boolean>
+                  <boolean name="b">$set = A or $set = B</boolean>"#;
+        expect { "b.value" = 1 }
+    }
+
+    // VALUES-1.1: two points compare by their coordinates, a point written
+    // in the condition too, and follow them.
+    case "two points compare by their coordinates" {
+        doenet r#"<graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
+                  <boolean name="b">$P = $Q</boolean>
+                  <boolean name="c">$P = <point>(1,2)</point></boolean>"#;
+        expect { "b.value" = 0, "c.value" = 1 }
+        request { "P.x" = 3, "P.y" = 4 }
+        expect { "b.value" = 1, "c.value" = 0 }
     }
 
     // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.

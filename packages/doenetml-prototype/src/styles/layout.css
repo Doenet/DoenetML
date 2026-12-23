@@ -1,27 +1,42 @@
-.doenet-document {
-    --menuWidth: 220px;
-    --mainBlue: #1a5a99;
-    --lightBlue: hsl(209, 54%, 82%);
-    --solidLightBlue: #8fb8de;
-    --mainGray: #e3e3e3;
-    --donutBody: #eea177;
-    --donutTopping: #6d4445;
-    --mainBorder: 2px solid black;
-    --mainBorderRadius: 5px;
-    --mainRed: #c1292e;
-    --lightRed: hsl(0, 54%, 82%);
-    --mainGreen: #3e844a;
-    --lightGreen: #a6f19f;
-    --lightYellow: #f5ed85;
-    --whiteBlankLink: #6d4445;
-    --mainYellow: #94610a;
-    --lightOrange: #efab34;
-    --mainOrange: #a36600;
-    --mainPurple: #4a03d9;
+/* The legacy viewer's base styles (DoenetML.css without its fonts, which
+   the host loads): its theme variables (on `html` and `[data-theme="dark"]`),
+   the `.doenet-viewer` rules (headings, paragraphs, inputs) and JSXGraph's
+   styles, so the document is drawn on the same base as in `DoenetViewer` and
+   the old renderers' CSS files (scoped `.doenet-viewer …`) apply unchanged. */
+@import "../../../doenetml/src/viewer.css";
+/* `<delete>` and `<insert>`: their line drawn through math, as in
+   `DoenetViewer`. */
+@import "../../../doenetml/src/Viewer/renderers/editMarkup.css";
 
-    /* DoenetML Colors */
-    --dn-text-color-raw: 15 23 42;
-    --dn-bg-color-raw: 252 250 252;
+/* The frame, as `DoenetViewer` draws it: `div.doenet-viewer` with the
+   document inside, 12px above and below it. */
+.doenet-viewer {
+    max-width: 850px;
+    padding-inline: 20px;
+    background-color: var(--canvas);
+    container-type: inline-size;
+    /* A sans-serif while the host hasn't loaded Open Sans. */
+    font-family: "Open Sans", sans-serif !important;
+}
+
+/* The one part of Tailwind's preflight the document keeps (the rest is the
+   editor's): an element a border utility names (`border-2`,
+   `border-gray-300`) draws a solid border of that width and no other, as
+   the prototype's renderers expect. Every other element keeps the
+   browser's own borders, as in `DoenetViewer`. `:where` adds no weight,
+   so the utilities' widths win. */
+:where(.doenet-viewer [class*="border"]) {
+    border-width: 0;
+    border-style: solid;
+    border-color: currentColor;
+}
+
+.doenet-document {
+    margin: 12px 0;
+
+    /* The prototype's renderers name colors through these. */
+    --dn-text-color-raw: 0 0 0;
+    --dn-bg-color-raw: 255 255 255;
     --dn-primary-color-raw: 14 165 233; /* TW sky 500 */
     --dn-primary-color-accent-raw: 7 89 133;
 
@@ -30,37 +45,24 @@
     --dn-primary: rgb(var(--dn-primary-color-raw));
     --dn-primary-accent: rgb(var(--dn-primary-color-accent-raw));
 
-    --canvasText: var(--dn-text);
-    --canvas: var(--dn-bg);
-
-    color: var(--dn-text);
-    background-color: var(--dn-bg);
-
-    @apply mx-3;
-
-    h1,
-    h2,
-    h3,
-    h4,
-    h5,
-    h6 {
-        @apply m-0 my-2 p-0 text-lg font-bold;
-    }
-
-    .para {
-        @apply my-2;
-    }
+    /* The boxed section heading's color when the core sends none:
+       `DoenetViewer`'s `notStartedColor` defaults. */
+    --sectionHeadingSurface: var(--mainGray);
 }
 
-html.dark .doenet-document {
-    --dn-bg-color-raw: 17 24 39;
-    --dn-text-color-raw: 243 244 246;
+/* The dark theme: the colors themselves are `DoenetViewer`'s
+   (`[data-theme="dark"]` in DoenetML.css); these are the prototype's own. */
+[data-theme="dark"] .doenet-document {
+    --dn-text-color-raw: 255 255 255;
+    --dn-bg-color-raw: 18 18 18;
     --dn-primary-color-accent-raw: 3 105 161;
+    --sectionHeadingSurface: #3a3a3a;
+    color-scheme: dark;
 }
 
-@layer components {
-    .dn-outline {
-        @apply outline-dotted outline-2 z-50;
-        outline-color: var(--dn-primary-accent);
-    }
+/* `.dn-outline` is a component of `tailwind.config.js`. */
+
+/* Links take `DoenetViewer`'s link color, which is light in the dark theme. */
+.doenet-document a {
+    color: var(--linkText);
 }

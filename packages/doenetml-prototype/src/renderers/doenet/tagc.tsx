@@ -3,14 +3,16 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 
 type TagData = { props: unknown };
 
+/** A `<tagc>`, drawn as the JS viewer draws it: `</name>` as `code.doenet-tag`. */
 export const TagC: BasicComponentWithPassthroughChildren<TagData> = ({
-    node,
     children,
     htmlId,
 }) => {
     return (
-        <code className="tag" id={htmlId}>
-            &lt;/<span className="tag-name">{children}</span>&gt;
+        <code id={htmlId} className="doenet-tag">
+            {"</"}
+            {children}
+            {">"}
         </code>
     );
 };

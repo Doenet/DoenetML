@@ -173,7 +173,7 @@ impl Linking<'_, '_> {
             if let Some(&port) = planned.given.get(&(rt, re)).and_then(|m| m.get(&s.id)) {
                 let arg = match s.referent {
                     Referent::Here(r) => Arg::Elem(r, port),
-                    Referent::Path(p, ..) => Arg::Ref(p, Sel::Port(port.index() as u8)),
+                    Referent::Path(p, ..) => Arg::Ref(p, Sel::Port(port.index() as u16)),
                 };
                 self.tables[s.t.index()].plans[s.e.index()].props[s.port.index()] = if s.seed {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)))

@@ -1,5 +1,7 @@
 import type * as Comlink from "comlink";
 import type { DoenetCoreWorker } from "@doenet/doenetml-worker";
+import type { DiagnosticFormatter } from "@doenet/i18n";
+import type { DiagnosticRecord } from "@doenet/utils";
 import type { HostSettings } from "../host";
 import { defaultHost } from "../host";
 
@@ -28,13 +30,25 @@ export type DoenetInstance = {
      * dropped, so it cannot overwrite the newer load's.
      */
     loadGeneration: number;
+    /** The source the latest load started with (`setSourceAndStartWorker`),
+     * which a failed load's empty diagnostics are of (`failLoad`). */
+    loadSource?: string;
     /** The load whose failure the host was last told of
      * (`coreStartFailedCallback`), so it hears once a load. */
     startFailureReportedFor?: number;
-    /** The diagnostics last handed to `setDiagnosticsCallback`, as JSON,
-     * and the source they were of: an action reports them again only when
-     * they change. */
-    diagnosticsSent?: { json: string; source: string };
+    /** The diagnostics last handed to `setDiagnosticsCallback`, as the
+     * worker sent them (`raw`, and as JSON), and the source they were of:
+     * an action reports them again only when they change, and a change of
+     * language reports them again in the new one. */
+    diagnosticsSent?: {
+        json: string;
+        source: string;
+        raw: DiagnosticRecord[];
+    };
+    /** Renders a diagnostic's message in the chrome's language, which
+     * `DiagnosticsLanguage` keeps up to date; without one, the host gets
+     * the worker's English. */
+    formatDiagnostic?: DiagnosticFormatter;
 };
 
 export function createDoenetInstance(
@@ -84,4 +98,46 @@ export async function terminateWorker(instance: DoenetInstance) {
         }
     }
     terminate();
+}
+
+/**
+ * Hand the host `diagnostics` of `source`, each message in the chrome's
+ * language (`formatDiagnostic`), as `DocViewer`'s `publishDiagnostics`
+ * does (#3997), and remember them as sent. A record whose message the
+ * formatter leaves as it was is handed on as it came, as
+ * `localizeDiagnostics` (`packages/doenetml/src/utils/diagnostics.ts`)
+ * does.
+ */
+export function sendDiagnostics(
+    instance: DoenetInstance,
+    diagnostics: DiagnosticRecord[],
+    source: string,
+) {
+    instance.diagnosticsSent = {
+        json: JSON.stringify(diagnostics),
+        source,
+        raw: diagnostics,
+    };
+    instance.host.setDiagnosticsCallback?.(
+        localizeDiagnostics(instance, diagnostics),
+        source,
+    );
+}
+
+/**
+ * `diagnostics`, each message in the chrome's language
+ * (`formatDiagnostic`). A record whose message the formatter leaves as it
+ * was is kept as it came.
+ */
+export function localizeDiagnostics(
+    instance: DoenetInstance,
+    diagnostics: DiagnosticRecord[],
+): DiagnosticRecord[] {
+    const format = instance.formatDiagnostic;
+    return format
+        ? diagnostics.map((d) => {
+              const message = format(d);
+              return message === d.message ? d : { ...d, message };
+          })
+        : diagnostics;
 }

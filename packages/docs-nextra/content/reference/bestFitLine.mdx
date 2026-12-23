@@ -83,9 +83,8 @@ Coordinates for the points are provided by the user with the `<mathInput/>{:dn}`
     <label>Add data point</label>
   </callAction>
   <p>Data: 
-    <asList>
-      <collect name="dataPoints" componentType="point" from="$dataGraph"/>
-    </asList></p>
+    <collect name="dataPoints" componentType="point" from="$dataGraph"/>
+  </p>
   <graph name="dataGraph" grid>
     <shortDescription>A graph of a best fit line through user-added data points</shortDescription>
     <bestFitLine name="linearFit" data="$dataPoints"/>
@@ -254,7 +253,7 @@ The `latex` property renders the latex code for rendering the equation of the co
   <bestFitLine name="line1" data="(-6,-4) (-2,0) (5,3)"/>
   <list extend="$line1.data" styleNumber="2"/>
 </graph>
-<p><c>data</c> = <asList>$line1.data</asList></p>
+<p><c>data</c> = $line1.data</p>
 <p><c>data[2]</c> = $line1.data[2]</p>
 ```
 
@@ -275,7 +274,7 @@ The `data` property renders two through points computed for the linear regressio
   <bestFitLine name="line1" data="(-6,-4) (-2,0) (5,3)"/>
   <list extend="$line1.data" styleNumber="2"/>
 </graph>
-<p><c>variables</c> = <asList>$line1.variables</asList></p>
+<p><c>variables</c> = $line1.variables</p>
 ```
 
 
@@ -295,7 +294,7 @@ equation for the linear regression.
   <shortDescription>A graph of a best fit line through three points</shortDescription>
   <bestFitLine name="line1" data="(-6,-4) (-2,0) (5,3)"/>
 </graph>
-<p><c>numDimensions</c> = <asList>$line1.numDimensions</asList></p>
+<p><c>numDimensions</c> = $line1.numDimensions</p>
 ```
 
 

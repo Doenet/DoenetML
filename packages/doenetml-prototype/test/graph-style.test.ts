@@ -17,6 +17,12 @@ import {
     strokeAttributes,
     type SelectedStyle,
 } from "../src/renderers/doenet/jsxgraph/style";
+import { sendClicked } from "../src/renderers/doenet/jsxgraph/use-graph-objects";
+import {
+    clampToBoard,
+    placeCircleIndicator,
+    placeOnBoard,
+} from "../src/renderers/doenet/jsxgraph/off-graph";
 
 // jsdom has none; JSXGraph listens for printing through it.
 window.matchMedia ??= (() => ({
@@ -81,9 +87,13 @@ describe("a style's attributes", () => {
             face: "triangleup",
             // A triangle is drawn larger, as normalizePointSize does.
             size: 7.5,
-            strokeColor: "#D4042D",
+            // Filled, as DoenetViewer's: its color with no stroke.
+            strokeColor: "none",
             fillColor: "#D4042D",
             fillOpacity: 0.7,
+            strokeOpacity: 0.7,
+            highlightFillColor: "var(--mainGray)",
+            highlightStrokeColor: "var(--lightBlue)",
         });
         expect(markerAttributes(STYLE, true, undefined).fillColor).toBe(
             "#F1466A",
@@ -98,11 +108,42 @@ describe("a style's attributes", () => {
                 undefined,
             ).fillColor,
         ).toBe("var(--canvas)");
+        // Open: its color's outline around an opaque background.
+        expect(markerAttributes(STYLE, false, true)).toMatchObject({
+            strokeColor: "#D4042D",
+            fillOpacity: 1,
+        });
+        // A cross or a plus has no inside, so it is drawn open.
+        expect(
+            markerAttributes({ ...STYLE, markerStyle: "cross" }, false, false),
+        ).toMatchObject({ face: "cross", fillColor: "var(--canvas)" });
         // An endpoint's own `open` decides over its style's.
         expect(
             markerAttributes({ ...STYLE, markerFilled: false }, false, false)
                 .fillColor,
         ).toBe("#D4042D");
+    });
+
+    test("off the board, a marker points to the edge it went off", () => {
+        expect(markerAttributes(STYLE, false, undefined, [0, 1]).face).toBe(
+            "triangleup",
+        );
+        expect(markerAttributes(STYLE, false, undefined, [-1, 0]).face).toBe(
+            "triangleleft",
+        );
+        // Off at a corner, the vertical edge decides.
+        expect(markerAttributes(STYLE, false, undefined, [1, -1]).face).toBe(
+            "triangledown",
+        );
+        // Its size is its own shape's, not the triangle's.
+        expect(
+            markerAttributes(
+                { ...STYLE, markerStyle: "circle" },
+                false,
+                undefined,
+                [1, 0],
+            ),
+        ).toMatchObject({ face: "triangleright", size: 5 });
     });
 
     test("a label is in its text's color, or the object's with applyStyleToLabel", () => {
@@ -159,6 +200,124 @@ describe("a style drawn on a board", () => {
         expect(circle.getAttribute("fillOpacity")).toBe(0.3);
     });
 
+    test("fills in a pattern when its fill style is one", () => {
+        const circle = board.create("circle", [[0, 0], 1]);
+        applyStyle(
+            { fill: [circle], filled: true },
+            {
+                selectedStyle: {
+                    ...STYLE,
+                    fillStyle: "diagonal",
+                    fillPatternOpacity: 0.8,
+                },
+            },
+            false,
+        );
+        const fill = circle.getAttribute("fillColor") as string;
+        expect(fill).toMatch(/^url\(#doenet-fill-pattern-/);
+        // The pattern holds the fill's opacity; the shape is drawn opaque.
+        expect(circle.getAttribute("fillOpacity")).toBe(1);
+        const pattern = document.getElementById(fill.slice(5, -1))!;
+        expect(pattern.tagName).toBe("pattern");
+        expect(
+            pattern.querySelector("rect")!.getAttribute("fill-opacity"),
+        ).toBe("0.3");
+        expect(
+            pattern.querySelector("path")!.getAttribute("stroke-opacity"),
+        ).toBe("0.8");
+        // Not filled, no pattern.
+        const ring = board.create("circle", [[0, 0], 2]);
+        applyStyle(
+            { fill: [ring], filled: false },
+            { selectedStyle: { ...STYLE, fillStyle: "diagonal" } },
+            false,
+        );
+        expect(ring.getAttribute("fillColor")).toBe("#1f5dff");
+    });
+
+    test("places a point off the board at its edge, and keeps a drag inside", () => {
+        board.setBoundingBox([-10, 10, 10, -10]);
+        expect(placeOnBoard(3, 4, board)).toEqual({
+            x: 3,
+            y: 4,
+            sides: [0, 0],
+        });
+        // 1% inside the edge, as DoenetViewer's.
+        expect(placeOnBoard(30, -40, board)).toEqual({
+            x: 9.8,
+            y: -9.8,
+            sides: [1, -1],
+        });
+        expect(placeOnBoard(NaN, 4, board).sides).toEqual([0, 0]);
+        expect(clampToBoard(-50, 2, board)).toEqual([-9.8, 2]);
+    });
+
+    test("marks a circle wholly off the board at the edge or corner nearest it", () => {
+        board.setBoundingBox([-10, 10, 10, -10]);
+        // Partly on the board: no marker.
+        expect(placeCircleIndicator([12, 0], 3, board)).toBeNull();
+        // Off the right edge: at the edge, level with its nearest point.
+        expect(placeCircleIndicator([20, 2], 3, board)).toEqual({
+            x: 9.8,
+            y: 2,
+            sides: [1, 0],
+        });
+        // Off past the upper right corner: at the corner.
+        expect(placeCircleIndicator([20, 20], 3, board)).toEqual({
+            x: 9.8,
+            y: 9.8,
+            sides: [1, 1],
+        });
+        // Its bounding square reaches the corner but its arc does not.
+        expect(placeCircleIndicator([12, 12], 3, board)).toEqual({
+            x: 9.8,
+            y: 9.8,
+            sides: [1, 1],
+        });
+        // Its arc reaches over the corner.
+        expect(placeCircleIndicator([11, 11], 3, board)).toBeNull();
+    });
+
+    test("an angle's arc takes its line color only", () => {
+        const arc = board.create("circle", [[0, 0], 1], { strokeWidth: 2 });
+        applyStyle({ strokeColorOnly: [arc] }, { selectedStyle: STYLE }, false);
+        expect(arc.getAttribute("strokeColor")).toBe("#1f5dff");
+        expect(arc.getAttribute("strokeWidth")).toBe(2);
+        expect(arc.getAttribute("dash")).toBe(0);
+    });
+
+    test("draws each object on its layer, above its kind's offset", () => {
+        const side = board.create(
+            "segment",
+            [
+                [0, 0],
+                [1, 1],
+            ],
+            { layer: 2 },
+        );
+        const end = board.create("point", [1, 1], { layer: 3 });
+        applyStyle({ stroke: [side], handles: [end] }, { layer: 2 }, false);
+        expect(side.getAttribute("layer")).toBe(22);
+        expect(end.getAttribute("layer")).toBe(23);
+        applyStyle({ stroke: [side], handles: [end] }, { layer: 0 }, false);
+        expect(side.getAttribute("layer")).toBe(2);
+    });
+
+    test("draws drag handles clear but for the handle color under the pointer", () => {
+        const end = board.create("point", [1, 1]);
+        applyStyle({ handles: [end] }, { selectedStyle: STYLE }, false);
+        expect(end.getAttribute("fillColor")).toBe("none");
+        expect(end.getAttribute("strokeColor")).toBe("none");
+        expect(end.getAttribute("highlightFillColor")).toBe("#404040");
+        applyStyle({ handles: [end] }, { selectedStyle: STYLE }, true);
+        expect(end.getAttribute("highlightFillColor")).toBe("#b0b0b0");
+    });
+
+    test("a flipped axis gives the side as drawn", () => {
+        board.setBoundingBox([10, 10, -10, -10]);
+        expect(placeOnBoard(30, 0, board).sides).toEqual([-1, 0]);
+    });
+
     test("fixes what a drag moves while it is held, and its parts too", () => {
         const head = board.create("point", [1, 1]);
         const tail = board.create("point", [0, 0]);
@@ -173,8 +332,30 @@ describe("a style drawn on a board", () => {
         expect(arrow.getAttribute("fixed")).toBe(true);
         expect(head.getAttribute("fixed")).toBe(false);
 
+        // Not movable, it is not lit under the pointer.
+        expect(arrow.getAttribute("highlight")).toBe(false);
+
         applyStyle(targets, { fixLocation: true }, false);
         expect(head.getAttribute("fixed")).toBe(true);
         expect(tail.getAttribute("fixed")).toBe(true);
+    });
+
+    test("sends its click, not a drag, to the core (#3346)", () => {
+        const line = board.create("line", [
+            [0, 0],
+            [1, 1],
+        ]);
+        const sent: any[] = [];
+        sendClicked(line, (a) => sent.push(a), "lineClicked");
+        const fire = (e: string) =>
+            (line as any).triggerEventHandlers([e], [{}]);
+        fire("down");
+        fire("up");
+        // One request to the core: `lineClicked`.
+        expect(sent).toEqual(["lineClicked"]);
+        fire("down");
+        fire("drag");
+        fire("up");
+        expect(sent).toHaveLength(1);
     });
 });

@@ -164,10 +164,21 @@ impl SymText {
         }
     }
 
-    /// How the engine reads the text: `None` as text by default.
-    pub(crate) fn opts(&self) -> Option<&crate::sym::ParseOpts> {
+    /// How the engine reads the text: `None` as text by default. The
+    /// references read as function symbols are named by their leaves.
+    pub(crate) fn opts(&self) -> Option<std::borrow::Cow<'_, crate::sym::ParseOpts>> {
         match self {
-            SymText::Nodes { opts, .. } => opts.as_deref(),
+            SymText::Nodes { opts, plans, .. } => {
+                let opts = opts.as_deref()?;
+                if opts.ref_functions.is_empty() {
+                    return Some(std::borrow::Cow::Borrowed(opts));
+                }
+                let leaves: Vec<String> = plans
+                    .iter()
+                    .map(|p| crate::sym::engine::leaf_name(p.get(), false))
+                    .collect();
+                Some(std::borrow::Cow::Owned(opts.with_function_leaves(&leaves)))
+            }
             _ => None,
         }
     }
@@ -179,7 +190,7 @@ impl SymText {
         dast: &Dast,
         engine: &mut crate::sym::Engine,
     ) -> std::result::Result<crate::sym::Tree<L>, String> {
-        engine.parse_tree_as(&self.spell(dast), self.opts())
+        engine.parse_tree_as(&self.spell(dast), self.opts().as_deref())
     }
 
     /// The text parsed by `engine` as a constant, as its options say
@@ -189,7 +200,7 @@ impl SymText {
         dast: &Dast,
         engine: &mut crate::sym::Engine,
     ) -> std::result::Result<crate::sym::Handle, String> {
-        engine.parse_constant_as(&self.spell(dast), self.opts())
+        engine.parse_constant_as(&self.spell(dast), self.opts().as_deref())
     }
 }
 

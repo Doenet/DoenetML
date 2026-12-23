@@ -6,6 +6,15 @@
 use super::*;
 use crate::program::OpSpec;
 
+/// The children a type uses only one of unless it says otherwise
+/// (REFERENCES-1.7): what describes it.
+pub const DESCRIBING: &[ComponentType] = &[
+    ComponentType::Label,
+    ComponentType::Title,
+    ComponentType::ShortDescription,
+    ComponentType::Caption,
+];
+
 /// What the core knows about a type apart from how it is planned and
 /// expanded: one row per type in `COMPONENT_DEFS`, indexed by discriminant.
 pub struct ComponentDef {
@@ -147,6 +156,13 @@ pub struct ComponentDef {
     /// (ADR 0125): read by the core API, which takes a drag as requests
     /// on the props dragged.
     pub drag: DragDecl,
+    /// The types of child it uses only one of (REFERENCES-1.7): of several
+    /// written, the last is used and the earlier ones are superseded
+    /// ([`ComponentType::superseded`]). By default its `<label>`,
+    /// `<title>`, `<shortDescription>` and `<caption>` ([`DESCRIBING`]);
+    /// a type declares its own with `read_once { .. }`, as the JS core's
+    /// `childGroupsReadOnce`.
+    pub read_once: &'static [ComponentType],
     /// The parameters the type's planner introduces that no attribute gives:
     /// named given leaves a copy shares.
     pub params: &'static [&'static str],
@@ -497,6 +513,18 @@ pub enum Role {
     Item,
     /// A point of a list given by an attribute (`<pointList from>`).
     ListPoint,
+    /// What a `$ref` child naming a list prop of numbers, maths, texts or
+    /// booleans shows as (`$s.values`): a value list of its entries.
+    NumberValues,
+    /// As [`Role::NumberValues`], of maths.
+    MathValues,
+    /// As [`Role::NumberValues`], of texts.
+    TextValues,
+    /// As [`Role::NumberValues`], of booleans.
+    BooleanValues,
+    /// What a `$ref` child naming a list of points whole shows as
+    /// (`$pg.vertices`, #3447): a point list of them.
+    PointValues,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -573,6 +601,11 @@ impl Role {
         Role::Index,
         Role::Item,
         Role::ListPoint,
+        Role::NumberValues,
+        Role::MathValues,
+        Role::TextValues,
+        Role::BooleanValues,
+        Role::PointValues,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
@@ -724,6 +757,10 @@ pub enum TextKind {
     /// A tuple, `(1, 2, 3)`: as many entries as the first prop holds, from
     /// the second on, each as its cell holds it.
     Tuple(usize, usize),
+    /// A point's coordinates (#2989): as many as the first prop holds, of
+    /// the next three, rounded as [`TextKind::Pair`]'s; one alone is that
+    /// coordinate, `1`, and more a tuple, `(1, 2, 3)`.
+    Coords(usize, usize, usize, usize),
 }
 
 /// What a component changes about where its descendants are (ADR 0038):
@@ -887,6 +924,9 @@ pub enum Event {
     Click,
     /// The component taking focus, which changes nothing of it.
     Focus,
+    /// An edit typed into an input and not yet entered, which nothing waits
+    /// on: an input acts when a value is entered (ACTIONS-2.1).
+    Edit,
 }
 
 /// What presses a component of the type besides a student (ADR 0042): the
@@ -1263,19 +1303,46 @@ pub enum PropSel {
         idx: [u8; MAX_PARTS],
         /// How many parts there are.
         len: u8,
+        /// Whether it is read as a list of its parts (a point's `xs`, #2989)
+        /// rather than as one value of them (its `coords`).
+        list: bool,
     },
     /// A list whose points are table props, as a whole (`points`).
     TableList,
+    /// A value derived from table props where a reference reads it, no
+    /// port of its own (ADR 0127): the operator [`super::derived`] number
+    /// `op` names over these table positions (a number's `text`).
+    Derived {
+        /// The operator's inputs' table positions; the first `len` used.
+        idx: [u8; MAX_PARTS],
+        /// How many inputs.
+        len: u8,
+        /// Its place among the derived props.
+        op: u8,
+    },
 }
 
 /// The most parts a combined prop has: a tuple's entries.
 pub const MAX_PARTS: usize = crate::limits::MAX_TUPLE;
 
 impl PropSel {
+    /// A `Derived`'s operator and its inputs' table positions.
+    pub fn derived(&self) -> Option<(u8, &[u8])> {
+        match self {
+            PropSel::Derived { idx, len, op } => Some((*op, &idx[..*len as usize])),
+            _ => None,
+        }
+    }
+
+    /// Whether it is a `Parts` read as a list of its parts (a point's `xs`).
+    pub fn is_list_parts(&self) -> bool {
+        matches!(self, PropSel::Parts { list: true, .. })
+    }
+
     /// A `Parts`'s table positions.
     pub fn parts(&self) -> &[u8] {
         match self {
-            PropSel::Parts { idx, len } => &idx[..*len as usize],
+            PropSel::Parts { idx, len, .. } => &idx[..*len as usize],
             _ => &[],
         }
     }
@@ -1321,6 +1388,9 @@ pub struct Flags {
     pub copyable: bool,
     /// The children are rendered; `extend` copies them deeply.
     pub container: bool,
+    /// A reader works it: an input, a button, an answer. With a
+    /// container, it has `disabled` (ADR 0122).
+    pub worked: bool,
     /// Planned as math cells; not allowed in a branch interface.
     pub symbolic: bool,
     /// Made by the builder, never by a tag in the source.
@@ -1349,14 +1419,34 @@ pub struct Flags {
     /// A division that is collapsible, and starts closed, unless it says
     /// otherwise (an aside, a proof).
     pub collapsible: bool,
+    /// Has a `numComponents` prop that `numValues` does not name (a
+    /// matrix's): every other type with one reads `numValues` as it.
+    pub no_num_values: bool,
+    /// Lends its items the owned children it declares (ADR 0080, #4255):
+    /// a point list's constraints, owned by a point, constrain each of its
+    /// points. The outline leaves such a child to it, as to the owner.
+    pub lends_owned: bool,
     /// A repeat-like type whose items are wired from its table alone, no
     /// state of their own (ADR 0091): a copy that aliases its table, an
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
+    /// A repeat whose body is written in its DoenetML (`<repeat>`,
+    /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
+    /// is the repeat rebuilt from that DoenetML where the copy stands
+    /// (COPIES-1.10), sharing nothing with its iterations.
+    pub rebuilt_on_copy: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
+    /// Its press presses its children in turn, each a tick of its own that
+    /// sees what the one before it did (ACTIONS-2.1): a `<triggerSet>`.
+    pub presses_in_turn: bool,
+    /// A reader's navigation, which a read-only document still takes
+    /// (CORE-REQUESTS row 78): a request on its `currentPage`, `open` or
+    /// `openState`, and its `setPage`. A `<paginator>`, its controls and a
+    /// `<hint>`, a `<section>`; a collapsible division is one too.
+    pub navigation: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
     /// blank there (#3509, DIAGNOSTICS-2.2): a `<math>`.
@@ -1380,6 +1470,15 @@ pub struct Flags {
     /// html ids for them, not names or places (ADR 0120, step 5). No type
     /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
     pub hides_authored_order: bool,
+    /// Its entries are generated by the tag rather than written by an
+    /// author, so a reference to one is `fixed` unless `false` is written
+    /// on the tag or a container of it (INHERITANCE-2.3); the tag's own
+    /// `fixed` is its own (LISTS-2.3). A `<sequence>`.
+    pub generated: bool,
+    /// Its value is a matrix it was written as (a `<matrix>`): it has no
+    /// coordinates, so `.x` names nothing on it (LISTS-1.3), and it
+    /// multiplies a pair as a column (`<point>$A$P</point>`).
+    pub matrix: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
@@ -1439,8 +1538,9 @@ pub enum PropFrom {
     /// read as the current core reads it, its default without the
     /// attribute (ADR 0089, amended).
     Display,
-    /// A flag that holds the element, `fixed` or `fixLocation`
-    /// ([`HOLD_PROPS`]), which every type has, last in its table: planned
+    /// A flag that holds the element, `fixed` or `fixLocation`, or that
+    /// stops a reader working it, `disabled` ([`HOLD_PROPS`]), which every
+    /// type has, last in its table: planned
     /// by the compile for every element, whatever its planner, after the
     /// planner runs (ADR 0087). Its own attribute, else the nearest
     /// container's, else the referent's of a copy, else a value of its own,
@@ -1450,9 +1550,13 @@ pub enum PropFrom {
 
 /// The flags every type has, last in its table, in this order
 /// ([`PropFrom::Hold`], ADR 0087): `fixed`, which holds every cell of the
-/// element but itself, and `fixLocation`, which holds a located element's
-/// location.
-pub const HOLD_PROPS: [&str; 2] = ["fixed", "fixLocation"];
+/// element but itself; `fixLocation`, which holds a located element's
+/// location; and `disabled`, which holds nothing but stops a reader
+/// working the element, an input, a button or an answer (ADR 0122).
+pub const HOLD_PROPS: [&str; 3] = ["fixed", "fixLocation", "disabled"];
+
+/// The position of `disabled` among [`HOLD_PROPS`].
+pub const DISABLED: usize = 2;
 
 /// A set of components around an element, described at compile time and
 /// materialized by the build. Each reaches through containers, repeats and
@@ -1493,9 +1597,16 @@ pub enum Collection {
     /// section's counts its siblings; one that is not numbered takes no
     /// number.
     Equations,
+    /// The numbered figures and tables of the document up to and including
+    /// the element, counted as [`Collection::Equations`] are, in one
+    /// count (ADR 0044): one whose `number` is false takes no number (#3001).
+    Figures,
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
+    /// The rows of a `<tabular>`, through the structure around them, each
+    /// with the cells of its own, through the structure around them.
+    TableRows,
 }
 
 /// An operator over a collection's ports.
@@ -1508,6 +1619,15 @@ pub enum AggOp {
     PercentCredit,
     /// How many items the collection holds.
     Count,
+    /// A tabular's `numColumns` (`tabular.num-columns`): the furthest
+    /// column any of its active rows reaches, each cell covering its span
+    /// (the port at `span` of each cell), or any `<column>` lands at (its
+    /// own port at `reach`), whichever is larger.
+    NumColumns {
+        /// The position of the tabular's port holding the furthest
+        /// column a `<column>` lands at.
+        reach: u8,
+    },
     /// The matrix of the boxes' expressions (ADR 0045), `rows` by `cols`,
     /// the element's own ports at those positions
     /// ([`SymKind::Grid`](crate::program::SymKind::Grid)).
@@ -1521,6 +1641,10 @@ pub enum AggOp {
     /// credit, but a hand-graded answer's 1 once answered. What a
     /// `<cascade>` reads of a step to tell whether it is complete.
     ProgressCredit,
+    /// The weight a container carries (ANSWERS-1.5, #3703): its written
+    /// weight (`weightWritten`) while its scored items weigh anything,
+    /// else 0; 0 for one that does not aggregate.
+    CarriedWeight,
     /// How many leading steps are complete: whose progress credit is 1,
     /// or that hold nothing scored (ADR 0062).
     Completed,
@@ -1577,7 +1701,7 @@ pub enum ArgFrom {
 }
 
 /// The most inputs a computed prop's operator takes.
-pub(super) const MAX_ARGS: usize = 4;
+pub(super) const MAX_ARGS: usize = 9;
 
 impl std::ops::Deref for Args {
     type Target = [ArgFrom];
@@ -1638,6 +1762,10 @@ pub struct PropDef {
     /// saved state and the core itself read and write it by position (a
     /// typed input's `immediateEdit` and `immediateBase`, #3277).
     pub private: bool,
+    /// A value derived from the element's other props (a math's `text`),
+    /// planned only in a document that reads a prop of its name: elsewhere
+    /// it is the missing value, so no element pays for it (ADR 0127).
+    pub derived: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.
@@ -1647,6 +1775,11 @@ pub struct PropDef {
     /// `written=value` reads `written` as `value` (`true=medium`), and
     /// `=value` is what the attribute written bare is.
     pub choices: Option<&'static [&'static str]>,
+    /// An attribute echoed as a prop of its own name (`echo(default)`,
+    /// ADR 0124): what the element writes, read as the prop's type says
+    /// ([`PropType`]), else this default,
+    /// written as an author would write the attribute.
+    pub echo: Option<&'static str>,
 }
 
 /// Where the expression a prop stands for is ([`PropDef::expr`]): a
@@ -1736,4 +1869,17 @@ impl DragDecl {
             .find(|(p, _)| *p == prop)
             .map_or(prop, |(_, to)| to)
     }
+}
+
+/// The part of a tabular a type is ([`ComponentType::table_part`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TablePart {
+    /// `<tabular>`.
+    Tabular,
+    /// `<row>`.
+    Row,
+    /// `<cell>`.
+    Cell,
+    /// `<column>`.
+    Column,
 }

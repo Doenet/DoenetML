@@ -167,7 +167,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "$s[2]"'
             - 'after the load: no error at "$s[3]"'
-            - 'after the load: unexpected error cells-banned at "<selectFromSequence name=\"s\"'
 ```
 
 ```yaml case
@@ -214,9 +213,9 @@ expectedFailures:
         reason: "a numToSelect below 0 or not whole is refused: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-attribute-value at "<selectFromSequence name=\"s\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<selectFromSequence name=\"t\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<selectFromSequence name=\"u\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"2.5\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"2.4\""'
 ```
 
 ## Leaving combinations out
@@ -379,19 +378,11 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0041 at "<selectFromSequence name=\"b\"'
             - 'after the load (variant 2): unexpected error doenet-e0042 at "<selectFromSequence name=\"c\"'
     cells:
-        ref: "#3933, #3012"
-        reason: "the first two are an error at the whole tag; a computed numToSelect is refused"
+        ref: "#3012"
+        reason: "with a computed numToSelect, coprime is decided at the check, which gives no warning"
         fails:
-            - "after the load (variant 1): shows"
             - 'after the load (variant 1): no warning at "coprime"'
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectFromSequence name=\"a\"'
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"c\"'
-            - "after the load (variant 2): shows"
             - 'after the load (variant 2): no warning at "coprime"'
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"a\"'
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"c\"'
 ```
 
 ```yaml case
@@ -412,12 +403,6 @@ expectedFailures:
             - 'after the load (variant 1): unexpected info doenet-i0026 at "<selectFromSequence name=\"b\"'
             - 'after the load (variant 2): no warning at "coprime"'
             - 'after the load (variant 2): unexpected info doenet-i0026 at "<selectFromSequence name=\"b\"'
-    cells:
-        ref: "#3933"
-        reason: "no warning at coprime"
-        fails:
-            - 'after the load (variant 1): no warning at "coprime"'
-            - 'after the load (variant 2): no warning at "coprime"'
 ```
 
 ```yaml case
@@ -433,19 +418,6 @@ expect:
     shows: "«n» a⟦⟧b «m» true"
     diagnostics:
         - { level: error, marks: '<selectFromSequence from="4" to="8" step="4" numToSelect="$n" coprime/>' }
-expectedFailures:
-    cells:
-        ref: "#3012"
-        reason: "a computed numToSelect is refused, so the selection that could be made is an error box too"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
-            - "after the load (variant 4): shows"
-            - 'after the load (variant 4): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
 ```
 
 ```yaml case

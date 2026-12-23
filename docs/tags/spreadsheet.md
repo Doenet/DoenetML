@@ -311,9 +311,6 @@ expectedFailures:
         fails:
             - "after the load: renders s: fixedRowsTop"
             - "after the load: renders s: fixedColumnsLeft"
-            - "after the load: renders s: width"
-            - "after the load: renders s: height"
-            - "after the load: renders t: width"
 ```
 
 ```yaml case
@@ -1412,7 +1409,6 @@ expectedFailures:
         fails:
             - "after the load: renders s: editable"
             - "after the load: renders s: fixedCells"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<spreadsheet name=\"d\" disabled minNumRows=\"1\" minNumColumns=\"1\"/>"'
 ```
 
 ```yaml case
@@ -1520,12 +1516,8 @@ expectedFailures:
             - "after the load: renders l: rows"
             - "after the load: renders l: editable"
             - "after the load: renders l: fixedCells"
-            - "after the load: renders r: rows"
             - "after the load: renders r: editable"
             - "after the load: renders r: fixedCells"
-            - "after the load: renders c: rows[1]"
-            - "after the load: renders c: rows[2]"
-            - "after the load: renders c: rows[3]"
             - "after the load: renders c: editable"
             - "after the load: renders c: fixedCells"
             - "after the load: renders b: rows[1]"
@@ -1534,10 +1526,9 @@ expectedFailures:
             - "after the load: renders b: rows[4]"
             - "after the load: renders b: editable"
             - "after the load: renders b: fixedCells"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cell disabled>x</cell>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<row disabled><cell>x</cell><cell>x2</cell></row>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<column colNum=\"B\" disabled><cell>c1</cell><cell>c2</cell></column>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cellBlock rowNum=\"2\" colNum=\"B\" disabled>\n    <row><cell>a</cell><cell>b</cell></row>\n    <row><cell>c</cell></row>\n  </cellBlock>"'
+            - 'after the load: renders r: rows[1]: 2 cells drawn (["x","x2"]), expected 3'
+            - 'after the load: renders r: rows[2]: 1 cells drawn (["y"]), expected 3'
+            - "after the load: renders c: rows: 2 drawn, expected 3"
 ```
 
 ```yaml case
@@ -1576,18 +1567,18 @@ expect:
 expectedFailures:
     cells:
         ref: "#2970, #3868"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with nothing fixed or typed into, and an extend of one holding a repeat is refused"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with nothing fixed or typed into; so is its extend"
         fails:
-            - "after the load: renders s: rows"
-            - "after the load: renders s: editable"
-            - "after the load: renders s: fixedCells"
-            - "after the load: renders s: headerCells"
-            - "after the load: renders t: it is not drawn"
-            - "after the load: renders u: rows"
-            - "after the load: renders u: editable"
-            - "after the load: renders u: fixedCells"
-            - "after the load: renders u: headerCells"
-            - 'after the load: unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - "after the load: renders s: rows: 2 drawn, expected 3"
+            - "after the load: renders s: editable is false, expected true"
+            - 'after the load: renders s: fixedCells is [], expected ["A1","B1"]'
+            - "after the load: renders u: rows: 1 drawn, expected 3"
+            - "after the load: renders u: editable is false, expected true"
+            - 'after the load: renders u: fixedCells is [], expected ["B1"]'
+            - 'after the load: renders u: headerCells is ["A1"], expected ["C3"]'
+            - "after the load: renders t: rows: 2 drawn, expected 3"
+            - "after the load: renders t: editable is false, expected true"
+            - 'after the load: renders t: fixedCells is [], expected ["A1","B1"]'
 ```
 
 ```yaml case
@@ -1863,7 +1854,6 @@ expectedFailures:
         reason: "disabled is refused on a cell, and the spreadsheet is drawn as a plain table with no action that takes an edit"
         fails:
             - "after the load: renders d"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cell disabled>q</cell>"'
             - "after step 1 (typeCell)"
 ```
 
@@ -1931,18 +1921,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868, #3367"
-        reason: "an extend of a spreadsheet holding a repeat is refused, and a spreadsheet has no cell properties"
+        reason: "a named cell's prop through a spreadsheet's extend ($t.cellA1.text) is cells-path-too-deep, and the extend's numRows and numColumns are blank"
         fails:
-            - "after the load: $t.cellA1.text is"
-            - "after the load: $t.cellC1.text is"
-            - "after the load: $t.cellA2.text is"
-            - "after the load: $t.numRows is"
-            - "after the load: $t.numColumns is"
-            - 'after the load: unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - 'after the load: $t.cellA1.text is [null], expected "a"'
+            - 'after the load: $t.cellC1.text is [null], expected "2"'
+            - 'after the load: $t.cellA2.text is [null], expected "b"'
+            - "after the load: $t.numRows is [null], expected 2"
+            - "after the load: $t.numColumns is [null], expected 3"
             - 'after the load: unexpected error cells-path-too-deep at "$t.cellA2.text"'
-            - "after step 1 (typeText): $t.cellA2.text is"
-            - "after step 1 (typeText): $s.cellA2.text is"
-            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - 'after step 1 (typeText): $t.cellA2.text is [null], expected "z"'
+            - 'after step 1 (typeText): $s.cellA2.text is [null], expected "z"'
             - 'after step 1 (typeText): unexpected error cells-path-too-deep at "$t.cellA2.text"'
 ```
 

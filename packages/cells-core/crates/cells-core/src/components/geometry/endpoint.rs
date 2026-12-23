@@ -19,10 +19,19 @@ component! {
         y: by_planner { interactive, rendered },
         hide: by_planner { rendered },
         // As a point's (ADR 0080, ADR 0070).
-        constraintUsed: by_planner,
-        draggable: by_planner { rendered },
+        constraintUsed: by_planner { boolean },
+        draggable: by_planner { rendered, boolean },
         // A boolean in the current core; here a 0/1 cell.
         open: by_planner { interactive, rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        showCoordsWhenDragging: echo("true"),
+        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
+        controlOrder: echo("0"),
+        switchable: echo("false"),
     }
     combined_props {
         coords: [x, y],
@@ -48,6 +57,8 @@ component! {
             AttractToGrid,
             ConstrainToGraph,
             ConstrainToInterior,
+            ConstrainToAngles,
+            AttractToAngles,
             // regions-geometry group
             AttractToConstraint,
             ConstraintUnion,

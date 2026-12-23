@@ -1,0 +1,283 @@
+/**
+ * The prototype viewer, on the cells core, for a host page: the API of
+ * `@doenet/standalone` (`renderDoenetViewerToContainer`,
+ * `renderDoenetEditorToContainer`, the style-palette globals), drawn with
+ * the prototype's `DoenetML` and `EditorViewer`. Built as one script
+ * (`vite.standalone.config.ts`) with `doenetml-worker/cells-worker.js` and
+ * the cells core's WebAssembly beside it, and a stylesheet whose every rule
+ * is scoped to the containers the bundle draws into, so the host page is
+ * not restyled. `@doenet/doenetml-iframe` loads it as its `standaloneUrl`.
+ */
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { getStylePalette, getStylePalettes } from "@doenet/utils";
+// The viewer and the editor themselves, not `../src/index`: that also
+// exports `DoenetEditor`, the legacy editor around the viewer, and an IIFE
+// keeps all of `@doenet/doenetml` it imports (its stylesheets are side
+// effects), the JS core's viewer and worker included.
+import "../src/styles/index.css";
+import "@doenet/ui-components/style.css";
+import { DoenetML } from "../src/DoenetML";
+import { EditorViewer } from "../src/editor/editor-viewer";
+import { doenetGlobalConfig } from "../src/global-config";
+import { ResizeWatcher } from "../../standalone/src/resize-watcher";
+
+// Injected by vite.
+declare const DOENETML_VERSION: string;
+
+export { React, ReactDOM, DoenetML, EditorViewer };
+export { getStylePalettes, getStylePalette };
+export const version: string = DOENETML_VERSION;
+
+/** The class every container the bundle draws into gets: the bundle's
+ * stylesheet reaches nothing outside an element that has it. */
+export const CONTAINER_CLASS = "doenet-standalone";
+
+/** The cells core's worker beside this script; `null` where the script's
+ * own URL is unknown. */
+export function cellsWorkerUrlBeside(scriptUrl: string | undefined) {
+    if (!scriptUrl) return null;
+    try {
+        return new URL("./doenetml-worker/cells-worker.js", scriptUrl).href;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * A URL `new Worker` accepts for the worker at `url`: itself on this page's
+ * origin; otherwise a same-origin bootstrap that records the real URL
+ * (`__doenetWorkerScriptUrl`, so the worker fetches its WebAssembly from
+ * beside it) and imports it, since a page cannot start a worker from
+ * another origin.
+ */
+export function workerUrlForPage(url: string, pageUrl: string): string {
+    if (new URL(url).origin === new URL(pageUrl, url).origin) return url;
+    return URL.createObjectURL(
+        new Blob(
+            [
+                `self.__doenetWorkerScriptUrl = ${JSON.stringify(url)};\n`,
+                `importScripts(${JSON.stringify(url)});\n`,
+            ],
+            { type: "application/javascript" },
+        ),
+    );
+}
+
+/**
+ * This script's URL: the script being run, or, where that is not known (as
+ * in a module script, which the iframe wrapper loads it as), the page's
+ * script whose URL names this bundle.
+ */
+export function bundleScriptUrl(doc: Document): string | undefined {
+    const current = doc.currentScript as HTMLScriptElement | null;
+    if (current?.src) return current.src;
+    const scripts = [...doc.querySelectorAll("script[src]")].map(
+        (s) => (s as HTMLScriptElement).src,
+    );
+    return scripts
+        .reverse()
+        .find((src) => /doenet-standalone[^/]*\.js(\?|#|$)/.test(src));
+}
+
+const scriptUrl =
+    typeof document !== "undefined" ? bundleScriptUrl(document) : undefined;
+const besideScript = cellsWorkerUrlBeside(scriptUrl);
+if (besideScript && typeof window !== "undefined") {
+    doenetGlobalConfig.doenetCellsWorkerUrl = workerUrlForPage(
+        besideScript,
+        window.location.href,
+    );
+}
+
+/** The DoenetML of `container`: `source`, or its
+ * `<script type="text/doenetml">` child's. */
+function sourceOf(container: Element, source: string | undefined) {
+    if (!(container instanceof Element)) {
+        throw new Error("Container must be an DOM element");
+    }
+    if (source) return source;
+    const script = container.querySelector('script[type="text/doenetml"]');
+    if (!script) {
+        throw new Error(
+            'If doenetMlSource is not provided, a <script type="text/doenetml"> child containing the DoenetML source code must be present',
+        );
+    }
+    return script.innerHTML;
+}
+
+/** The container's `data-doenet-*` attributes, by camel-cased name, with
+ * "true" and "false" as booleans. */
+function dataAttributes(container: Element): Record<string, any> {
+    const attrs: Record<string, any> = {};
+    for (const attr of container.attributes) {
+        if (!attr.name.startsWith("data-doenet")) continue;
+        const name = attr.name
+            .replace(/^data-doenet-/, "")
+            .replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+        attrs[name] =
+            attr.value === "true"
+                ? true
+                : attr.value === "false"
+                  ? false
+                  : attr.value;
+    }
+    return attrs;
+}
+
+/**
+ * A container's `data-doenet-*` attributes (`dataAttributes`) sorted as
+ * `@doenet/standalone` sorts them: the viewer props among them, whether to
+ * send resize events, and the rest, which are flags (`maxNumAttempts` as a
+ * number, or `null` for none).
+ */
+export function viewerAttributes(attrs: Record<string, any>): {
+    props: {
+        addVirtualKeyboard?: boolean;
+        mathjaxUrl?: string;
+        useExistingMathjax?: boolean;
+        documentLocale?: string;
+        uiLocale?: string;
+    };
+    flags: Record<string, any>;
+    sendResizeEvents?: boolean;
+} {
+    const {
+        addVirtualKeyboard,
+        sendResizeEvents,
+        mathjaxUrl,
+        useExistingMathjax,
+        documentLocale,
+        uiLocale,
+        ...flags
+    } = attrs;
+    if (typeof flags.maxNumAttempts === "string") {
+        const cap = Number(flags.maxNumAttempts);
+        flags.maxNumAttempts =
+            flags.maxNumAttempts.trim() === "" || Number.isNaN(cap)
+                ? null
+                : cap;
+    }
+    // Only the attributes the container has, so a prop's own default holds
+    // for the rest.
+    const props = Object.fromEntries(
+        Object.entries({
+            addVirtualKeyboard,
+            mathjaxUrl,
+            useExistingMathjax,
+            documentLocale,
+            uiLocale,
+        }).filter(([, value]) => value !== undefined),
+    );
+    return { props, flags, sendResizeEvents };
+}
+
+const roots = new WeakMap<Element, ReactDOM.Root>();
+const resizeWatchers = new WeakMap<Element, ResizeWatcher>();
+
+/** The React root drawing into `container`, made once: a repeat call
+ * renders in place. */
+function rootOf(container: Element) {
+    container.classList.add(CONTAINER_CLASS);
+    let root = roots.get(container);
+    if (!root) {
+        root = ReactDOM.createRoot(container);
+        roots.set(container, root);
+    }
+    return root;
+}
+
+/**
+ * Render the viewer into `container`, as `@doenet/standalone` does: the
+ * flags from its `data-doenet-*` attributes and `config.flags`, the rest of
+ * `config` as the viewer's props. Repeat calls with one container render in
+ * place.
+ */
+export function renderDoenetViewerToContainer(
+    container: Element,
+    doenetMLSource?: string,
+    config?: Record<string, any>,
+) {
+    const source = sourceOf(container, doenetMLSource);
+    const {
+        props: attributeProps,
+        flags,
+        sendResizeEvents,
+    } = viewerAttributes(dataAttributes(container));
+    const { flags: configFlags, initializedCallback, ...props } = config ?? {};
+    Object.assign(flags, configFlags);
+
+    let resizeWatcher = resizeWatchers.get(container);
+    if (sendResizeEvents && !resizeWatcher) {
+        resizeWatcher = new ResizeWatcher();
+        resizeWatcher.watch(container as HTMLElement);
+        resizeWatchers.set(container, resizeWatcher);
+    }
+
+    rootOf(container).render(
+        <DoenetML
+            {...attributeProps}
+            {...props}
+            doenetML={source}
+            flags={flags}
+            initializedCallback={(arg) => {
+                // Heights go to the host once the document is drawn, not
+                // while it is still empty (#1434).
+                resizeWatcher?.markReady();
+                initializedCallback?.(arg);
+            }}
+        />,
+    );
+}
+
+/**
+ * Render the editor, with the viewer beside it, into `container`, as
+ * `@doenet/standalone` does, and return the handle it returns. The
+ * prototype's editor has no diagnostics tabs, and renders an edit when its
+ * Refresh button is pressed, so the handle's calls do nothing yet.
+ */
+export function renderDoenetEditorToContainer(
+    container: Element,
+    doenetMLSource?: string,
+    config?: Record<string, any>,
+) {
+    const source = sourceOf(container, doenetMLSource);
+    const {
+        doenetmlChangeCallback,
+        immediateDoenetmlChangeCallback,
+        width = "100%",
+        height = "500px",
+        viewerLocation,
+        showFormatter,
+    } = config ?? {};
+    // The editor fills its box, which is `width` by `height` as in
+    // `DoenetEditor` (the iframe wrapper passes the frame's `100vh`).
+    rootOf(container).render(
+        <div style={{ width, height }}>
+            <EditorViewer
+                doenetML={source}
+                viewerLocation={viewerLocation}
+                showFormatter={showFormatter}
+                onChange={(changed) => {
+                    immediateDoenetmlChangeCallback?.(changed);
+                    doenetmlChangeCallback?.(changed);
+                }}
+            />
+        </div>,
+    );
+    return {
+        openDiagnosticsTab(_tabId: string) {},
+        closeDiagnosticsPanel() {},
+        updateRenderedView() {},
+    };
+}
+
+// The globals a page that loads this bundle by URL calls, as
+// `@doenet/standalone` installs them.
+if (typeof window !== "undefined") {
+    const target = window as unknown as Record<string, unknown>;
+    target.renderDoenetViewerToContainer = renderDoenetViewerToContainer;
+    target.renderDoenetEditorToContainer = renderDoenetEditorToContainer;
+    target.getDoenetStylePalettes = getStylePalettes;
+    target.getDoenetStylePalette = getStylePalette;
+}
