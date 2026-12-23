@@ -4082,7 +4082,7 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Related.** ANSWERS-1.2, ANSWERS-1.3.
 
-**Status.** Known violation: #4383 (the JavaScript core: a component the awards read twice is two
+**Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice is two
 responses), #4338 (the cells core: a math the awards read isn't recorded).
 
 **Cases.**
