@@ -1171,6 +1171,13 @@ pub(crate) fn holds(op: u8) -> u8 {
     }
 }
 
+/// Whether an index on derived prop `op` takes an entry inside the value
+/// its one cell holds: a matrix's rows or columns, and any derived prop
+/// that holds a math (a math's `list`, a math input's `matrix`, #2996).
+pub(crate) fn indexed_in_handle(op: u8) -> bool {
+    matrix_line(op).is_some() || holds(op) == 1
+}
+
 /// Whether derived prop `op` is a matrix's rows (`Some(false)`) or columns
 /// (`Some(true)`), whose two indices name an entry of the matrix itself:
 /// `$A.rows[i][j]` is `$A[i][j]`, `$A.columns[j][i]` is it too.
@@ -1187,17 +1194,19 @@ pub(crate) fn matrix_line(op: u8) -> Option<bool> {
 pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)> {
     use ComponentType as C;
     Some(match ty {
-        C::Line => (StyleKind::Stroke, "line"),
+        // A type the current core makes as another's (a `<bestFitLine>`
+        // is a `<line>`) has its noun.
+        C::Line | C::BestFitLine | C::EquilibriumLine => (StyleKind::Stroke, "line"),
         C::LineSegment => (StyleKind::Stroke, "line segment"),
         C::Ray => (StyleKind::Stroke, "ray"),
         C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
-        C::Curve => (StyleKind::Stroke, "curve"),
+        C::Curve | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
         C::Function => (StyleKind::Stroke, "function"),
         C::SlopeField => (StyleKind::Stroke, "slope field"),
         C::VectorField => (StyleKind::Stroke, "vector field"),
         C::Parabola => (StyleKind::Stroke, "parabola"),
-        C::Polyline => (StyleKind::Stroke, "polyline"),
-        C::Point | C::PointList => (StyleKind::Marker, "point"),
+        C::Polyline | C::CobwebPolyline => (StyleKind::Stroke, "polyline"),
+        C::Point | C::PointList | C::Endpoint | C::EquilibriumPoint => (StyleKind::Marker, "point"),
         C::Circle => (StyleKind::ClosedShape, "circle"),
         C::Polygon => (StyleKind::ClosedShape, "polygon"),
         C::Triangle => (StyleKind::ClosedShape, "triangle"),
@@ -1213,18 +1222,24 @@ pub(crate) const DESCRIBED: &[ComponentType] = {
     use ComponentType as C;
     &[
         C::Line,
+        C::BestFitLine,
+        C::EquilibriumLine,
         C::LineSegment,
         C::Ray,
         C::Vector,
         C::VectorList,
         C::Curve,
+        C::EquilibriumCurve,
         C::Function,
         C::SlopeField,
         C::VectorField,
         C::Parabola,
         C::Polyline,
+        C::CobwebPolyline,
         C::Point,
         C::PointList,
+        C::Endpoint,
+        C::EquilibriumPoint,
         C::Circle,
         C::Polygon,
         C::Triangle,

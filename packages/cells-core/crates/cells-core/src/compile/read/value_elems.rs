@@ -29,6 +29,13 @@ impl SourceReader<'_> {
         {
             return false;
         }
+        // In a `<math>`, an `<m>` is the math its LaTeX writes (#3163).
+        if def.children.kind == ChildrenKind::Math
+            && !owner.plays(crate::components::Role::BooleanValue)
+            && self.reads_as_its_math(n)
+        {
+            return true;
+        }
         // In a `<boolean>`, a `<list>` is the typed list outlining settles
         // it as, whose value is its entries, compared in the engine as a
         // reference to it is (#3536), as in a `<when>` (#3668).
@@ -255,6 +262,12 @@ impl SourceReader<'_> {
         if tag == "evaluate" {
             return !self.evaluation_inlines(n);
         }
+        // A collection read as the list of its items' values (a repeat,
+        // ADR 0041 decision 5, #3822): `(<repeat>…</repeat>)` is a tuple
+        // of its items.
+        if ty.default_prop().is_none() && ty.value_sel().is_some() {
+            return true;
+        }
         !matches!(tag, "setup" | "module")
             && !ty.is_input()
             && ty.structure_kind().is_none()
@@ -335,18 +348,36 @@ impl SourceReader<'_> {
             .map(ElemId::from_index)
     }
 
+    /// Whether element `n` is notation whose LaTeX a `<math>` reads as math
+    /// (an `<m>`, #3163): of a type with a `math` prop and no default one.
+    pub(in crate::compile) fn reads_as_its_math(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                ty.def().default_prop.is_none()
+                    && ty.def().encloses.is_some()
+                    && ty.prop_index("math").is_some()
+            })
+    }
+
     /// A reference to element `x`, written at node `n` in a value position
-    /// (ADR 0113): its default prop, as `$x` would read it.
+    /// (ADR 0113): its default prop, as `$x` would read it; the `math` of
+    /// notation a math reads ([`Self::reads_as_its_math`]).
     pub(in crate::compile) fn plan_value_elem(
         &self,
         ar: &mut Arenas,
         x: ElemId,
         n: NodeId,
     ) -> RefId {
+        let prop = self
+            .reads_as_its_math(n)
+            .then(|| ComponentType::from_tag(self.dast.str(n)))
+            .flatten()
+            .and_then(|ty| RefProp::named(ty, "math"));
         ar.push_ref(RefPlan {
             hops: 0,
             steps: vec![Step::Elem(x)],
-            prop: None,
+            prop,
             entries: Vec::new(),
             display: RefDisplay::Spelled(format!("<{}>", self.dast.str(n)).into()),
             node: n,

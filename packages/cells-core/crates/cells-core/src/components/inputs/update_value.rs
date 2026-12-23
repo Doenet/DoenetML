@@ -56,7 +56,14 @@ component! {
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    // A wrapper of one (a group, a pick, a case) as a target is its
+    // component (ACTIONS-1.6, LISTS-2.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
+        && let Some(q) = ctx.through_one(*p)
+    {
+        *p = q;
+    }
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
     let pressed_otherwise = super::in_trigger_set(ctx)
         || attrs.triggerWhen.is_some()

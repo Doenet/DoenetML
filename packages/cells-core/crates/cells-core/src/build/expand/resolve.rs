@@ -371,6 +371,15 @@ impl<'c> Builder<'c> {
             }
             other => self.single_component(other, plan)?,
         };
+        // A wrapper of one (a group, a pick, a case) read as a value is
+        // its component (ACTIONS-1.6, LISTS-2.4).
+        let mut comp = comp;
+        while prop.is_none() && self.components.component_type[comp.index()].stands_for_its_one() {
+            match self.child_comps(comp)[..] {
+                [one] => comp = one,
+                _ => break,
+            }
+        }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
         let comp = match self.child_comps(comp)[..] {
@@ -649,7 +658,7 @@ impl<'c> Builder<'c> {
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
             }
-            if crate::components::derived::matrix_line(op).is_some() {
+            if crate::components::derived::indexed_in_handle(op) {
                 let mut slots = vec![slot];
                 for entry in &entries {
                     slots = self.entry_of(&slots, entry, scope)?;

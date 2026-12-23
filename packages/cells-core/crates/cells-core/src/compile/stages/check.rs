@@ -50,6 +50,18 @@ pub(in crate::compile) fn check(
     let attrs = defined.attrs(&g, compiled, &constant);
     let mut warnings = cycles.warnings;
     warnings.extend(graph::refuse_warnings(&g, &defined, compiled)?);
+    // A spreadsheet's cell a later one at its place displaces is never
+    // shown (spreadsheet.cell-placement).
+    for &node in &g.displaced_cells {
+        let warning = Diagnostic::warning(
+            "cells-spreadsheet-cell-displaced",
+            Some(node),
+            "this <cell> is not shown: a later cell is placed at the same row and column".into(),
+        );
+        if !warnings.contains(&warning) {
+            warnings.push(warning);
+        }
+    }
     let written_maths = graph::written_maths(&g, &defined, compiled);
     Ok(Checks {
         structural_depth: cycles.structural_depth,

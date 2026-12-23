@@ -379,6 +379,13 @@ pub enum Error {
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
+    /// An index on a component whose entries are reached through a prop
+    /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
+    /// nothing, a warning (NAMES-1.3, `doenet-w0182`).
+    #[error(
+        "'${0}' indexes a <{1}>, whose entries are reached through '{2}': write '${3}.{2}[…]'; it names nothing"
+    )]
+    IndexThroughProp(String, String, String, String),
     /// A literal index that names none of the entries its referent is
     /// written with: the reference can never give anything (DIAGNOSTICS-2.7; a
     /// well-formedness check, ADR 0105 §3).

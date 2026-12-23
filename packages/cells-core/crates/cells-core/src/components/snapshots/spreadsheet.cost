@@ -1,3 +1,10 @@
+a size below 0 is an error, read as not written: cells 85 · essential 24 · constant 53 · instrs 8 · components 35
+a place below 1, and a cell displaced: cells 72 · essential 13 · constant 51 · instrs 8 · components 27
+a row goes after the lowest row holding a cell: cells 105 · essential 21 · constant 72 · instrs 12 · components 51
+an address past the grid's edge: cells 48 · essential 5 · constant 38 · instrs 5 · components 15
+an address past an edge a value decides: cells 57 · essential 11 · constant 33 · instrs 13 · components 15
+an index on a spreadsheet: cells 36 · essential 2 · constant 30 · instrs 4 · components 8
+no warning where a repeat places the cells: cells 61 · essential 16 · constant 41 · instrs 4 · components 31
 a value in a cell follows its source: cells 57 · essential 17 · constant 31 · instrs 9 · components 30
 its layout attributes are presentation: cells 47 · essential 13 · constant 30 · instrs 4 · components 22
 an attribute nothing reads is an error, and the tag is made without it: cells 50 · essential 17 · constant 29 · instrs 4 · components 26
@@ -7,3 +14,5 @@ the width written on a column is its property: cells 55 · essential 17 · const
 a column's width in another unit is refused where it is read: cells 49 · essential 16 · constant 29 · instrs 4 · components 25
 a spreadsheet's height: as written, else from its rows: cells 165 · essential 72 · constant 74 · instrs 19 · components 98
 a cell's fixed and a row's header follow a reference: cells 54 · essential 19 · constant 31 · instrs 4 · components 26
+an extended cell keeps its source's place but what it writes: cells 91 · essential 30 · constant 52 · instrs 9 · components 47
+an extend that writes its place holds its source's text: cells 98 · essential 33 · constant 57 · instrs 8 · components 51

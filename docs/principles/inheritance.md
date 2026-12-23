@@ -2318,12 +2318,6 @@ expect:
     shows: "a black"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
-expectedFailures:
-    cells:
-        ref: "#4198"
-        reason: 'no error at styleNumber="0" (#4198; ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2357,12 +2351,6 @@ expect:
     shows: "(1, 2) 3"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on an object drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -2380,12 +2368,6 @@ expect:
     shows: "[graph] 1"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: 'no error at styleNumber="0" on a graphical object (ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2417,8 +2399,8 @@ steps:
               - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
 expectedFailures:
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
             - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
@@ -2453,8 +2435,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$mi": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
@@ -2486,12 +2468,6 @@ expect:
         P: { style: { markerColor: "#1f5dff", markerColorDarkMode: "#648FFF" } }
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: 'a point is sent with no style; also no error at styleNumber="0" (#3163)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2522,8 +2498,8 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
 ```
@@ -2569,8 +2545,8 @@ expectedFailures:
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
     cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber from a reference that reads 0"
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
@@ -2603,13 +2579,6 @@ expect: { shows: "2" }
 name: a repeat of extends sets an attribute on many components
 doenetML: <graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>
 expect: { shows: "[graph] (1,2) [graph] 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$P\" styleNumber=\"2\"/>"'
 ```
 
 ```yaml case
@@ -2636,13 +2605,6 @@ steps:
               - { ref: $P.textStyleDescription, value: red with a blue background }
           diagnostics:
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber outside a graph: the diagnostics of ADR 0126, decision 5, are not made yet; the colors are right"
-        fails:
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2691,17 +2653,6 @@ steps:
           diagnostics:
               - { level: info, marks: 'styleNumber="2"' }
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
-        fails:
-            - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2824,76 +2775,6 @@ steps:
               - { ref: $d.textColor, value: red }
               - { ref: $d.backgroundColor, value: blue }
               - { ref: $d.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $b.textColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after the load: $c.textStyleDescription is"
-            - "after the load: $e0.textColor is"
-            - "after the load: $e0.backgroundColor is"
-            - "after the load: $e0.textStyleDescription is"
-            - "after the load: $d0.textColor is"
-            - "after the load: $d0.backgroundColor is"
-            - "after the load: $d0.textStyleDescription is"
-            - "after the load: $e2.textColor is"
-            - "after the load: $e2.backgroundColor is"
-            - "after the load: $e2.textStyleDescription is"
-            - "after the load: $d2.textColor is"
-            - "after the load: $d2.backgroundColor is"
-            - "after the load: $d2.textStyleDescription is"
-            - "after the load: $e.textColor is"
-            - "after the load: $e.backgroundColor is"
-            - "after the load: $e.textStyleDescription is"
-            - "after the load: $d.textColor is"
-            - "after the load: $d.backgroundColor is"
-            - "after the load: $d.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $c.textColor is"
-            - "after step 1 (typeMath): $e0.textColor is"
-            - "after step 1 (typeMath): $e0.backgroundColor is"
-            - "after step 1 (typeMath): $e0.textStyleDescription is"
-            - "after step 1 (typeMath): $d0.textColor is"
-            - "after step 1 (typeMath): $d0.backgroundColor is"
-            - "after step 1 (typeMath): $d0.textStyleDescription is"
-            - "after step 1 (typeMath): $e2.textColor is"
-            - "after step 1 (typeMath): $e2.backgroundColor is"
-            - "after step 1 (typeMath): $e2.textStyleDescription is"
-            - "after step 1 (typeMath): $d2.textColor is"
-            - "after step 1 (typeMath): $d2.backgroundColor is"
-            - "after step 1 (typeMath): $d2.textStyleDescription is"
-            - "after step 1 (typeMath): $e.textColor is"
-            - "after step 1 (typeMath): $e.backgroundColor is"
-            - "after step 1 (typeMath): $e.textStyleDescription is"
-            - "after step 1 (typeMath): $d.textColor is"
-            - "after step 1 (typeMath): $d.backgroundColor is"
-            - "after step 1 (typeMath): $d.textStyleDescription is"
-            - "after step 2 (typeMath): $c.textColor is"
-            - "after step 2 (typeMath): $c.backgroundColor is"
-            - "after step 2 (typeMath): $c.textStyleDescription is"
-            - "after step 2 (typeMath): $e0.textColor is"
-            - "after step 2 (typeMath): $e0.backgroundColor is"
-            - "after step 2 (typeMath): $e0.textStyleDescription is"
-            - "after step 2 (typeMath): $d0.textColor is"
-            - "after step 2 (typeMath): $d0.backgroundColor is"
-            - "after step 2 (typeMath): $d0.textStyleDescription is"
-            - "after step 2 (typeMath): $e2.textColor is"
-            - "after step 2 (typeMath): $e2.backgroundColor is"
-            - "after step 2 (typeMath): $e2.textStyleDescription is"
-            - "after step 2 (typeMath): $d2.textColor is"
-            - "after step 2 (typeMath): $d2.backgroundColor is"
-            - "after step 2 (typeMath): $d2.textStyleDescription is"
-            - "after step 2 (typeMath): $e.textColor is"
-            - "after step 2 (typeMath): $e.backgroundColor is"
-            - "after step 2 (typeMath): $e.textStyleDescription is"
-            - "after step 2 (typeMath): $d.textColor is"
-            - "after step 2 (typeMath): $d.backgroundColor is"
-            - "after step 2 (typeMath): $d.textStyleDescription is"
 ```
 
 ```yaml case
@@ -4140,6 +4021,20 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
+```yaml case
+principle: LISTS-1.2
+name: a list operator's result is generated and takes no change
+doenetML: |
+    <cumulativeSum name="cum">1 2 3</cumulativeSum>
+    <mathInput name="mi" bindValueTo="$cum[2]"/>
+    <mathInput name="free" prefill="1"/>
+    <p>$cum|$free</p>
+expect: { shows: "1, 3, 6 [3] [1] 1, 3, 6|1" }
+steps:
+    - { do: typeMath, name: mi, value: "10", expect: { shows: "1, 3, 6 [3] [1] 1, 3, 6|1" } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "1, 3, 6 [3] [2] 1, 3, 6|2" } }
+```
+
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
 
 **Rule.** A reader can ask, through the page that shows the document, for styles they tell apart
@@ -5046,6 +4941,47 @@ steps:
       expect: { shows: "[false] 5 5" }
 ```
 
+```yaml case
+principle: LISTS-1.5
+name: a reference to a sort or shuffle inside a hidden group or case is shown, as inside a hidden paragraph, section or setup, and so are its entries
+doenetML: |
+    <group hide><sort name="n1"><number>1</number><math>2</math></sort></group><p name="w1">1: $n1</p><p name="e1"><sort>$n1[1] $n1[2]</sort></p>
+    <conditionalContent hide><case condition="true"><sort name="n2"><number>1</number><math>2</math></sort></case></conditionalContent><p name="w2">2: $n2</p><p name="e2"><sort>$n2[1] $n2[2]</sort></p>
+    <p hide><sort name="n3"><number>1</number><math>2</math></sort></p><p name="w3">3: $n3</p><p name="e3"><sort>$n3[1] $n3[2]</sort></p>
+    <section hide><sort name="n4"><number>1</number><math>2</math></sort></section><p name="w4">4: $n4</p><p name="e4"><sort>$n4[1] $n4[2]</sort></p>
+    <setup><sort name="n5"><number>1</number><math>2</math></sort></setup><p name="w5">5: $n5</p><p name="e5"><sort>$n5[1] $n5[2]</sort></p>
+    <group hide><shuffle name="n6"><number>1</number><math>2</math></shuffle></group><p name="w6">6: <sort>$n6</sort></p><p name="e6"><sort>$n6[1] $n6[2]</sort></p>
+expect:
+    showsOf:
+        - { name: w1, shows: "1: 1, 2" }
+        - { name: e1, shows: "1, 2" }
+        - { name: w2, shows: "2: 1, 2" }
+        - { name: e2, shows: "1, 2" }
+        - { name: w3, shows: "3: 1, 2" }
+        - { name: e3, shows: "1, 2" }
+        - { name: w4, shows: "4: 1, 2" }
+        - { name: e4, shows: "1, 2" }
+        - { name: w5, shows: "5: 1, 2" }
+        - { name: e5, shows: "1, 2" }
+        - { name: w6, shows: "6: 1, 2" }
+        - { name: e6, shows: "1, 2" }
+expectedFailures:
+    js:
+        ref: "#4500"
+        reason: "a reference to a sort or shuffle inside a hidden group or case is hidden"
+        fails:
+            - "after the load: w1 shows"
+            - "after the load: w2 shows"
+            - "after the load: w6 shows"
+    cells:
+        ref: "#2982, #4017"
+        reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
+        fails:
+            - "after the load: w2 shows"
+            - "after the load: e2 shows"
+            - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still
@@ -5599,6 +5535,49 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
 ```
 
+```yaml case
+principle: LISTS-2.3
+name: a property of a list entry is shown with the entry's display settings, which follow an input
+doenetML: |
+    <mathInput name="dd" prefill="6"/>
+    <setup><list name="ml" type="math"><math displayDigits="$dd">2.7182818</math> 3.14159</list>
+    <list name="nl" type="number"><number displayDigits="$dd">2.7182818</number> 3.14159</list></setup>
+    <p>$ml[1].number $ml[2].number $ml[1].displayDigits</p>
+    <p>$nl[1].math $nl[2].math</p>
+    <p><repeat for="$ml" valueName="ev">$ev.number</repeat></p>
+    <p>$ml.number</p>
+expect:
+    shows: "[6] 2.71828 3.14 6 2.71828 3.14 2.71828, 3.14 ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $ml.number, code: doenet-w0200 }
+steps:
+    - do: typeMath
+      name: dd
+      value: "2"
+      expect:
+          shows: "[2] 2.7 3.14 2 2.7 3.14 2.7, 3.14 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $ml.number, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error shows no box: ＿ in its place"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#2987, #4378"
+        reason: "a math has no number property and a number no math property, a property after an index is refused as too deep, and $ev.number is an unknown property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$ml[2].number"'
+            - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].number"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
+```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 

@@ -307,14 +307,6 @@ expectedFailures:
             - 'after the load: no error at "minNumColumns=\"-2\""'
             - 'after the load: no error at "fixedRowsTop=\"-1\""'
             - 'after the load: no error at "fixedColumnsLeft=\"-3\""'
-    cells:
-        ref: "#3367"
-        reason: "no diagnostic at a least size or a number of fixed rows or columns below 0, which is read as not written"
-        fails:
-            - "after the load: no error at \"minNumRows=\\\"-1\\\"\""
-            - "after the load: no error at \"minNumColumns=\\\"-2\\\"\""
-            - "after the load: no error at \"fixedRowsTop=\\\"-1\\\"\""
-            - "after the load: no error at \"fixedColumnsLeft=\\\"-3\\\"\""
 ```
 
 ## Where cells go
@@ -436,14 +428,6 @@ expectedFailures:
             - "after the load: $s.cellB2.text is"
             - 'after the load: no error at "rowNum=\"0\""'
             - 'after the load: no error at "colNum=\"-1\""'
-    cells:
-        ref: "#3367"
-        reason: "no diagnostic at a rowNum or colNum below 1, and the cell is placed with it"
-        fails:
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.cellB2.text is"
-            - "after the load: no error at \"rowNum=\\\"0\\\"\""
-            - "after the load: no error at \"colNum=\\\"-1\\\"\""
 ```
 
 ```yaml case
@@ -500,12 +484,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<cell>a</cell>"'
             - 'after the load: no warning at "<cell colNum=\"2\">c</cell>"'
-    cells:
-        ref: "#3367"
-        reason: "no warning at the earlier of two cells at one place"
-        fails:
-            - "after the load: no warning at \"<cell>a</cell>\""
-            - "after the load: no warning at \"<cell colNum=\\\"2\\\">c</cell>\""
 ```
 
 ```yaml case
@@ -529,11 +507,6 @@ expectedFailures:
         reason: "the later cell is used, with no warning"
         fails:
             - 'after the load: no warning at "<cell colNum=\"3\">a</cell>"'
-    cells:
-        ref: "#3367"
-        reason: "no warning at a cell ignored"
-        fails:
-            - "after the load: no warning at \"<cell colNum=\\\"3\\\">a</cell>\""
 ```
 
 ### spreadsheet.rows-and-columns: a `<row>` places its cells along one row, and a `<column>` down one column
@@ -601,16 +574,6 @@ expectedFailures:
             - "after the load: $s.cellA1.text is"
             - "after the load: $t.cellA2.text is"
             - "after the load: $t.cellA3.text is"
-    cells:
-        ref: "#3367"
-        reason: "a row without a rowNum goes after the row before it, not after the lowest row that has a cell"
-        fails:
-            - "after the load: renders s: rows: 3 drawn, expected 4"
-            - "after the load: renders t: rows: 2 drawn, expected 3"
-            - "after the load: $s.cellA4.text is"
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $t.cellA2.text is"
-            - "after the load: $t.cellA3.text is"
 ```
 
 ```yaml case
@@ -632,14 +595,6 @@ expectedFailures:
         reason: "a row goes after the row written last, not the lowest row that has a cell"
         fails:
             - "after the load: renders s: rows"
-            - "after the load: $s.cellA6.text is"
-            - "after the load: $s.cellA3.text is"
-            - "after the load: $s.numRows is"
-    cells:
-        ref: "#3367"
-        reason: "a row without a rowNum goes after the row before it, not after the lowest row that has a cell"
-        fails:
-            - "after the load: renders s: rows: 5 drawn, expected 6"
             - "after the load: $s.cellA6.text is"
             - "after the load: $s.cellA3.text is"
             - "after the load: $s.numRows is"
@@ -1807,12 +1762,6 @@ expect:
         - { ref: $t.cellB2.text, value: first }
         - { ref: $t.cellA1.text, value: "" }
         - { ref: $out.text, value: hello }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: $t.cellB4.text is"
 ```
 
 ```yaml case
@@ -2007,13 +1956,6 @@ doenetML: |
     <spreadsheet name="t" minNumRows="4" minNumColumns="3"><cell extend="$c" colNum="A"/><cell extend="$c" rowNum="2"/><cell extend="$s.cellC3" colNum="B" rowNum="4"/></spreadsheet>
 expect:
     renders: { t: { kind: spreadsheet, rows: [["", "", ""], ["", "", h], [h, "", ""], ["", h, ""]] } }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: renders t: rows[2][3] is"
-            - "after the load: renders t: rows[3][1] is"
 ```
 
 ```yaml case

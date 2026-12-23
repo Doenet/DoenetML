@@ -82,6 +82,16 @@ impl<'c> Stamp<'c> {
                 continue;
             };
             let placed = placement::place(&*self, c);
+            if !placed.looked_through {
+                for k in &placed.displaced {
+                    if let Comp::Elem(kt, ke) = *k {
+                        let node = self.c.plans.templates[kt.index()].row(ke).node;
+                        if node != NodeId::NONE {
+                            self.g.displaced_cells.push(node);
+                        }
+                    }
+                }
+            }
             for (at, v) in [(sheet.rows_at, placed.rows), (sheet.cols_at, placed.cols)] {
                 let s = self.slot(c, at);
                 self.g.counted.push(s);
@@ -326,13 +336,25 @@ impl crate::components::containers::spreadsheet::placement::PlaceTree for Stamp<
         Stamp::children(self, c)
     }
 
+    /// As written on it, else on what it extends, as the build's.
     fn attr(&self, c: Comp, name: &str) -> Option<String> {
-        let Comp::Elem(t, e) = c else { return None };
-        let node = self.c.plans.templates[t.index()].row(e).node;
-        if node == NodeId::NONE {
-            return None;
+        let mut c = c;
+        for _ in 0..64 {
+            let Comp::Elem(t, e) = c else { return None };
+            let node = self.c.plans.templates[t.index()].row(e).node;
+            if node != NodeId::NONE
+                && let Some(text) =
+                    crate::components::containers::spreadsheet::placement::written_attr(
+                        self.c.dast,
+                        node,
+                        name,
+                    )
+            {
+                return Some(text);
+            }
+            c = *self.extends.get(&(t, e))?;
         }
-        crate::components::containers::spreadsheet::placement::written_attr(self.c.dast, node, name)
+        None
     }
 }
 

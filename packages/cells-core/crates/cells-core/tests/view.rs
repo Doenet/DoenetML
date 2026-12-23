@@ -847,6 +847,62 @@ fn values_and_math_are_sent_as_drawn() {
     }
 }
 
+/// A math copying a numeric math input with no number draws NaN, as the
+/// current core does (CORE-REQUESTS row 163); one copying an empty
+/// input, or an empty cell's math, draws a blank.
+#[test]
+fn a_numeric_inputs_copy_draws_nan_and_a_blank_math_a_blank() {
+    let doc = load(
+        r#"<mathInput name="mi1"><number/></mathInput><math name="m1">$mi1</math>
+<mathInput name="mi2"/><math name="m2">$mi2</math>
+<tabular><row><cell name="d"></cell></row></tabular><math name="m3">$d.math</math>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let latex = |name: &str| props(element(&root, &view, &doc, name))["latex"].clone();
+    assert_eq!(latex("m1"), "NaN");
+    assert_eq!(latex("m2"), "＿");
+    assert_eq!(latex("m3"), "＿");
+}
+
+/// A choice input written in an `<m>` is its selected choices in the
+/// m's LaTeX, or a blank to fill while none is, as the current core
+/// writes one: not its choices (CORE-REQUESTS row 162).
+#[test]
+fn a_choice_input_in_an_m_is_its_selection_or_a_blank() {
+    let mut doc = load(
+        r#"<p><m name="m">y = <choiceInput inline name="ci"><choice>2</choice><choice>-2</choice></choiceInput> x + 1</m></p>"#,
+    )
+    .unwrap();
+    let latex = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, "m"))["latex"].clone()
+    };
+    assert_eq!(latex(&doc), "y = \\underline{\\hspace{2em}} x + 1");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    assert_eq!(latex(&doc), "y = -2 x + 1");
+}
+
+/// A math input's `rawRendererValue` is its `prefillLatex` as written
+/// until a value is entered, as its box shows it: `<m>` of it writes
+/// that LaTeX, not the value's (CORE-REQUESTS row 162).
+#[test]
+fn a_prefill_latex_is_the_raw_renderer_value_until_a_value_is_entered() {
+    let mut doc = load(
+        r#"<p><mathInput name="mi" prefillLatex="\binom{n}{ }"><shortDescription>d</shortDescription></mathInput></p>
+<p><text name="t">$mi.rawRendererValue</text></p>"#,
+    )
+    .unwrap();
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "\\binom{n}{ }");
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math("x").unwrap();
+    doc.act(mi, "updateImmediateValue", &[x]);
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(doc.rendered_text(t), "x");
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.
@@ -3960,4 +4016,120 @@ fn an_evaluate_at_a_blank_puts_the_blank_in() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let ev = props(element(&root, &v, &doc, "ev"));
     assert_eq!(ev["latex"], Value::from("＿^{2} + 1"));
+}
+
+/// A name after a point-valued prop selects of that point (#3163): a
+/// line's point's `coords` and `xs[1]`, a vector's head's `xs`; and a
+/// slider of numbers draws its numbers as ticks, not as children.
+#[test]
+fn a_name_after_a_point_valued_prop_selects_of_the_point() {
+    let doc = load(
+        r#"<graph><line name="l" through="(1,2) (3,4)"/><vector name="v" head="(3,4)" tail="(1,1)"/></graph>
+<p name="p">$l.points[1].coords $l.points[1].xs[1] $l.points[2].y</p><p name="q">$v.head.xs $v.head.y</p>
+<slider name="s"><number>1</number><number>5</number></slider>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 1 4"
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "3, 4 4");
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    let at = names.iter().position(|n| n == "slider").unwrap();
+    assert_ne!(
+        names.get(at + 1).map(String::as_str),
+        Some("number"),
+        "{names:?}"
+    );
+}
+
+/// A section's credit shows the digits it asks where a reference reads
+/// it, as an answer's does (`displayDigitsForCreditAchieved`, #3760).
+#[test]
+fn a_sections_credit_shows_its_digits() {
+    let mut doc = load(
+        r#"<booleanInput name="b1"/><section name="s" displayDigitsForCreditAchieved="2"><answer name="a"><award><when>$b1</when></award></answer><answer>y</answer><answer>z</answer></section>
+        <p name="t">$s.creditAchieved $s.percentCreditAchieved</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let b = doc.resolve_path("b1").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = element(&root, &v, &doc, "t");
+    let FlatDastElement::Element { children, .. } = t else {
+        panic!("an error box")
+    };
+    let texts: Vec<_> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(props(&root.elements[&e.id])["text"].clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, [Value::from("0.33"), Value::from("33")]);
+}
+
+/// An index after a conditional with an `<else>`, or after a select that
+/// picks one, reads into what it shows when every branch shows one
+/// component of types that join (#3163); a select of several still picks
+/// an item.
+#[test]
+fn an_index_after_a_choice_of_one_reads_into_what_it_shows() {
+    let text = |src: &str| {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells-")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p name="p">$cc[2]</p>"#
+        ),
+        "4"
+    );
+    let picked = text(
+        r#"<select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p name="p">$s[2]</p>"#,
+    );
+    assert!(picked == "2" || picked == "4", "{picked}");
+    assert_eq!(
+        text(
+            r#"<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p name="p">$s[2]</p>"#
+        ),
+        "(1, 2)"
+    );
+}
+
+/// A second index reads inside the entry a math holds, a tuple of tuples
+/// indexed twice (#3163).
+#[test]
+fn a_math_holding_a_tuple_of_tuples_is_indexed_twice() {
+    let doc = load(r#"<math name="m">((1,2),(3,4))</math><p name="p">$m[2][1] $m[1][2] $m[2]</p>"#)
+        .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "3 2 (3, 4)"
+    );
 }

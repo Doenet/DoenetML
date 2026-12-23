@@ -320,6 +320,10 @@ pub(crate) struct Made {
     /// The component it belongs to without being its child: a stand-in's
     /// choice.
     pub(crate) owner: Option<Comp>,
+    /// The collect it copies, whose gathered items are its children, as
+    /// the build gives a copy of a collect copies of them (CORE-REQUESTS
+    /// row 97).
+    pub(crate) gathers_of: Option<Comp>,
 }
 
 /// A component as the stamping knows it: an element of a template, or a
@@ -358,6 +362,10 @@ pub(crate) struct TemplateGraph {
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
     pub(crate) counted: Vec<GraphNode>,
+    /// The spreadsheet cells a later cell at their place displaces, where
+    /// every build places them alike: nothing in their spreadsheet is
+    /// looked through.
+    pub(crate) displaced_cells: Vec<NodeId>,
     /// The nodes whose plan gives a document constant if they are one.
     pub(crate) document: Vec<GraphNode>,
     /// The symbolic templates, by [`GraphOp::Template`].
@@ -554,6 +562,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         picks: FxMap::default(),
         cases: FxMap::default(),
         ref_children: FxMap::default(),
+        extends: FxMap::default(),
         instances: Vec::new(),
         order: Vec::new(),
         pending: Vec::new(),
@@ -613,6 +622,10 @@ pub(super) struct Stamp<'c> {
     pub(super) cases: FxMap<(TemplateId, ElemId), Vec<u32>>,
     /// Each `$ref` child's component, by (template, child).
     pub(super) ref_children: FxMap<(TemplateId, RefChildId), u32>,
+    /// What each element that extends one is a copy of, by (template,
+    /// element), where it names one: for the attributes it keeps
+    /// (`PlaceTree::attr`).
+    pub(super) extends: FxMap<(TemplateId, ElemId), Comp>,
     /// Every component, in the order the stamping makes it.
     pub(super) order: Vec<Comp>,
     /// Every live element, in the order the stamping stamps it.
@@ -976,6 +989,7 @@ impl<'c> Stamp<'c> {
             kind,
             children: Vec::new(),
             owner: None,
+            gathers_of: None,
         });
         m
     }
@@ -1324,8 +1338,10 @@ impl<'c> Stamp<'c> {
         let c = self.c;
         let plan = c.plans.templates[t.index()].plan(e);
         // What it is a copy of, checked as every build checks it.
-        if let Some(p) = plan.extend {
-            self.extend_referent(p, t, e);
+        if let Some(p) = plan.extend
+            && let Some((referent, _)) = self.extend_referent(p, t, e)
+        {
+            self.extends.insert((t, e), referent);
         }
         if self.g.list_copies.contains_key(&(t, e)) {
             return;
@@ -1782,6 +1798,9 @@ impl<'c> Stamp<'c> {
     pub(super) fn children(&self, c: Comp) -> Vec<Comp> {
         let Comp::Elem(t, e) = c else {
             let Comp::Made(m) = c else { unreachable!() };
+            if let Some(of) = self.g.made[m as usize].gathers_of {
+                return self.children(of);
+            }
             return self.g.made[m as usize].children.clone();
         };
         let row = self.c.plans.templates[t.index()].row(e);

@@ -8,8 +8,9 @@ use crate::document::{CellIdx, CompIdx, Document};
 use crate::program::ValueType;
 use crate::sym::Display;
 
+use super::inputs::{selected_places, shown_items};
 use super::kinds::{LIST_LIKE, TRANSPARENT, is};
-use super::read::{BLANK, Reader, hidden_by_hide, is_tag, prop_cell, string};
+use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
 /// The key a prop's infinite number is sent under: JSON has no
@@ -243,7 +244,10 @@ impl Reader<'_> {
         {
             return self.doc.display_latex(cell, &display);
         }
-        if missing || (value.is_nan() && expr.is_some()) {
+        // A numeric math input's value with no number is NaN, as its
+        // copies show it (CORE-REQUESTS row 163); a math that is blank
+        // otherwise (an empty cell's math) is blank.
+        if missing || (value.is_nan() && expr.is_some() && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -257,6 +261,25 @@ impl Reader<'_> {
         } else {
             number_latex(value)
         }
+    }
+
+    /// Whether `c`'s `value` is a numeric input's: an input with an
+    /// `expr` that is no math cell, bound to a number
+    /// (`<mathInput><number/></mathInput>`); an unbound input's blank is
+    /// a blank.
+    fn numeric_input_value(&mut self, c: CompIdx) -> bool {
+        let Some(value) = prop_cell(self.doc, c, "value") else {
+            return false;
+        };
+        (0..self.doc.n_components() as u32)
+            .map(CompIdx::new)
+            .filter(|&k| k != c && self.doc.component_type(k).def().flags.worked)
+            .any(|k| {
+                prop_cell(self.doc, k, "value") == Some(value)
+                    && prop_cell(self.doc, k, "expr").is_some_and(|e| {
+                        self.doc.value_types.get(e.index()) != Some(&ValueType::Math)
+                    })
+            })
     }
 
     /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
@@ -468,8 +491,26 @@ impl Reader<'_> {
     /// writes one, so the expression keeps the term the author wrote. A
     /// reference to an input (`$mi`) shows its value, blank or not.
     fn child_latex(&mut self, k: CompIdx) -> String {
-        let latex = self.value_latex(k);
         let doc = self.doc;
+        // A choice input written there is its selected choices, as the
+        // current core writes one (`embeddedChildContent`), or a blank
+        // when none is (CORE-REQUESTS row 162): not its choices.
+        if doc.component_type(k).tag() == "choiceInput" && doc.components.referent(k).is_none() {
+            let choices = children_of_type(doc, k, "choice");
+            let shown = shown_items(doc, k, |cell| self.cell(cell)).unwrap_or(choices);
+            let chosen: Vec<String> = selected_places(self, k, shown.len())
+                .into_iter()
+                .filter_map(|place| shown.get((place as usize).checked_sub(1)?).copied())
+                .map(|choice| self.children_latex(choice, " ").trim().to_string())
+                .filter(|latex| !latex.is_empty())
+                .collect();
+            return if chosen.is_empty() {
+                MATH_BLANK_LATEX.into()
+            } else {
+                chosen.join(", ")
+            };
+        }
+        let latex = self.value_latex(k);
         let embedded = matches!(doc.component_type(k).tag(), "mathInput" | "textInput")
             && doc.components.referent(k).is_none();
         if embedded && (latex.trim().is_empty() || latex == BLANK) {

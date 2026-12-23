@@ -286,6 +286,19 @@ pub(crate) fn plan_list_as(
             component_type.tag()
         )));
     }
+    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
+    // reads it (#3163).
+    let entries: Vec<ListEntry> = if kind == EntryKind::Math {
+        entries
+            .into_iter()
+            .map(|entry| match entry {
+                ListEntry::Ref(p) => ListEntry::Ref(ctx.notation_math(p).unwrap_or(p)),
+                other => other,
+            })
+            .collect()
+    } else {
+        entries
+    };
     // A reference or an element child of another type than the list's
     // entries: converted, a type mix, or refused (`fit_entry`).
     let mut fits = Vec::with_capacity(entries.len());
@@ -388,6 +401,20 @@ fn fit_entry(
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
     let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
+        // An object or notation with no value (a `<line>`, an `<m>`) among
+        // booleans: false, with a warning, as in a `<boolean>` (#3163).
+        if kind == EntryKind::Boolean
+            && let Ok(Some(ty)) = ctx.reference_type(p)
+            && boolean::valueless(ty.tag())
+        {
+            let message = format!(
+                "{} is a <{}>, not true or false",
+                ctx.ref_shown(p),
+                ty.tag()
+            );
+            ctx.type_mix(Some(p), &message);
+            return Ok(Some(Source::constant(0.0)));
+        }
         return Ok(None);
     };
     Ok(match (kind, have) {
