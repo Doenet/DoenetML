@@ -6509,6 +6509,26 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
 ```
 
+```yaml case
+name: justSubmitted stays true when a list whose entry the award reads grows, and turns false when that entry changes
+doenetML: |
+    <mathInput name="n" prefill="2"/><mathInput name="f" prefill="1"/><setup><sequence name="s" from="$f" length="$n"/></setup>
+    <answer name="a"><mathInput name="mi"/><award><math>$s[1]+1</math></award></answer><p name="p">$a.creditAchieved $a.justSubmitted</p>
+expect: { showsOf: [{ name: p, shows: "0 false" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 true" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "1 true" }] } }
+    - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
+expectedFailures:
+    cells:
+        ref: "#3737, #3009"
+        reason: "justSubmitted turns false when the list grows, and the credit recorded is lost when the entry changes"
+        fails:
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+```
+
 ### answer.own-response: an award reading its own answer's response is an error at load
 
 **Statement.** An award can't read its own answer's responses, current or submitted (`$a`,
@@ -8163,6 +8183,31 @@ steps:
               ans: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: partial }
               mi2: { correctness: partial }
+```
+
+```yaml case
+name: an input an award reads through its immediateValue is one it reads
+doenetML: |
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <mathInput name="mi1"/><mathInput name="mi2"/>
+      <award credit="0.5"><when><math>$mi1</math>=x</when></award><award credit="0.5"><when>$mi2.immediateValue=y</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: z, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { renders: { ans: { checkWork: { state: partial, percent: 50 } }, mi1: { correctness: incorrect }, mi2: { correctness: correct } } } }
+expectedFailures:
+    js:
+        ref: "#4453"
+        reason: "the input read through immediateValue is colored by the answer's credit, partial"
+        fails:
+            - "after step 3 (submit): renders mi2: correctness"
+    cells:
+        ref: "#4453"
+        reason: "the input read through immediateValue is colored by the answer's credit, partial"
+        fails:
+            - "after step 3 (submit): renders mi2: correctness"
 ```
 
 ### answer.resubmit: a check-work button submits what is entered, even when it is the last submission

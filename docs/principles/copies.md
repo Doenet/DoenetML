@@ -915,14 +915,12 @@ on the copy tag itself resolves where the copy is written: NAMES-1.5.
 **Cases.**
 
 ```yaml case
-name: a reference inside a copy to the copied part names the copy's counterpart
+name: a reference inside a copy to the copied part names the copy's counterpart, and the source's its own
 doenetML: <group name="g"><mathInput name="mi" prefill="1"/><p>$mi</p></group><group copy="$g" name="gc"/>
 expect: { shows: "[1] 1 [1] 1" }
 steps:
-    - do: typeMath
-      name: gc.mi
-      value: "7"
-      expect: { shows: "[1] 1 [7] 7" }
+    - { do: typeMath, name: gc.mi, value: "7", expect: { shows: "[1] 1 [7] 7" } }
+    - { do: typeMath, name: g.mi, value: "3", expect: { shows: "[3] 3 [7] 7" } }
 ```
 
 ```yaml case
@@ -1053,6 +1051,18 @@ expectedFailures:
             - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$col[$i]\" simplify/>"'
             - 'after step 3 (setBoolean): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
             - 'after step 3 (setBoolean): unexpected error cells-banned at ""'
+```
+
+```yaml case
+name: a copy of a math reading an entry of a list outside it follows the index as the source does, and in a repeat shows the same blank where there is no entry
+principle: VALUES-1.2
+doenetML: |
+    <setup><list name="l" type="number">1 2 3</list></setup><mathInput name="i" prefill="1"/>
+    <p name="p"><math name="m">$l[$i]+x</math></p><p name="q" copy="$p"/><p>$q.m</p>
+    <repeatForSequence name="r" from="3" to="5" step="2" valueName="v"><p name="s"><math name="m">$l[$v]+x</math></p><p name="t" copy="$s"/></repeatForSequence>
+expect: { shows: "[1] 1+x 1+x 1+x 3+x 3+x ＿+x ＿+x" }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[2] 2+x 2+x 2+x 3+x 3+x ＿+x ＿+x" } }
 ```
 
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value

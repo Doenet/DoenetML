@@ -2047,6 +2047,29 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-bad-math at "<point name=\"T\"'
 ```
 
+```yaml case
+name: a point held to a repeat's points equals the one it is on, compared with each in another repeat, as it is dragged
+principle: VALUES-1.1
+doenetML: |
+    <graph><repeatForSequence name="pts" from="1" to="4" valueName="k"><point>($k, 0)</point></repeatForSequence><point name="P">(1.1, 0.2)<constrainTo>$pts</constrainTo></point></graph>
+    <p name="p"><repeatForSequence from="1" to="4" valueName="j"><boolean>$P = <point>$pts[$j]</point></boolean></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "true, false, false, false" }]
+    renders: { P: { coords: [1, 0] } }
+steps:
+    - { do: drag, name: P, to: [3.2, 1], expect: { showsOf: [{ name: p, shows: "false, false, true, false" }], renders: { P: { coords: [3, 0] } } } }
+expectedFailures:
+    cells:
+        ref: "#3380"
+        reason: "a repeat in a constrainTo is refused, and the point is an error; a point written in a comparison is refused too"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders P: it is"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
+            - 'after the load: unexpected error cells-bad-math at "<boolean>$P = <point>$pts[$j]</point></boolean>"'
+            - "after step 1 (drag): Error"
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the

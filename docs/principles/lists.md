@@ -1075,6 +1075,72 @@ expectedFailures:
             - "after the load: renders s: endpoints"
 ```
 
+```yaml case
+name: a list is indexed as its entries whether it is written, computed or a row or a column of a matrix
+principle: LISTS-1.2
+doenetML: |
+    <setup>
+      <sortIndices name="si">30 10 20</sortIndices><tally name="ta">1 2 2 3</tally><binCounts name="bc" bins="0 1 2">0 1/2 1 3/2 2</binCounts>
+      <indexOf name="io" target="5 6 7">6 7</indexOf><searchSorted name="ss" target="1 3 5">2 4</searchSorted>
+      <cumulativeSum name="cs">1 2 3</cumulativeSum><cumulativeProduct name="cp">1 2 3</cumulativeProduct>
+      <cumulativeMin name="cn">3 1 2</cumulativeMin><cumulativeMax name="cx">1 3 2</cumulativeMax><differences name="df">1 4 9</differences>
+      <sequence name="sq" from="1" to="3"/><function name="f">x+1</function><functionIterates name="fi" function="$f" initialValue="0" numIterates="3"/>
+      <list name="ln" type="number">1 2 3</list><list name="lm">x y z</list><list name="lu">(1,2) (3,4)</list><list name="lt" type="text">a b c</list>
+      <list name="lb" type="boolean">true false</list><list name="lv" type="interval">(1,2) [3,4]</list>
+      <matrix><row name="rw">x y z</row></matrix><matrix><column name="cl">x y z</column></matrix>
+    </setup>
+    <p name="p1">$si|$si[2]</p><p name="p2">$ta|$ta[2]</p><p name="p3">$bc|$bc[2]</p><p name="p4">$io|$io[2]</p><p name="p5">$ss|$ss[2]</p>
+    <p name="p6">$cs|$cs[2]</p><p name="p7">$cp|$cp[2]</p><p name="p8">$cn|$cn[2]</p><p name="p9">$cx|$cx[2]</p><p name="p10">$df|$df[2]</p>
+    <p name="p11">$sq|$sq[2]</p><p name="p12">$fi|$fi[2]</p><p name="p13">$ln|$ln[2]</p><p name="p14">$lm|$lm[2]</p><p name="p15">$lu|$lu[2]</p>
+    <p name="p16">$lt|$lt[2]</p><p name="p17">$lb|$lb[2]</p><p name="p18">$lv|$lv[2]</p><p name="p19">$rw[2]</p><p name="p20">$cl[2]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "2, 3, 1|3" }
+        - { name: p2, shows: "1, 2, 1|2" }
+        - { name: p3, shows: "2, 3|3" }
+        - { name: p4, shows: "0, 1, 2|1" }
+        - { name: p5, shows: "1, 2, 3|2" }
+        - { name: p6, shows: "1, 3, 6|3" }
+        - { name: p7, shows: "1, 2, 6|2" }
+        - { name: p8, shows: "3, 1, 1|1" }
+        - { name: p9, shows: "1, 3, 3|3" }
+        - { name: p10, shows: "3, 5|5" }
+        - { name: p11, shows: "1, 2, 3|2" }
+        - { name: p12, shows: "1, 2, 3|2" }
+        - { name: p13, shows: "1, 2, 3|2" }
+        - { name: p14, shows: "x, y, z|y" }
+        - { name: p15, shows: "(1, 2), (3, 4)|(3, 4)" }
+        - { name: p16, shows: "a, b, c|b" }
+        - { name: p17, shows: "true, false|false" }
+        - { name: p18, shows: "(1, 2), [3, 4]|[3, 4]" }
+        - { name: p19, shows: "y" }
+        - { name: p20, shows: "y" }
+expectedFailures:
+    cells:
+        ref: "#3984, #3005, #3436"
+        reason: "a list of targets gives an indexOf or a searchSorted one place, so neither can be indexed, and an iterate picked by an index shows as a tuple"
+        fails:
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
+            - "after the load: p12 shows"
+            - 'after the load: unexpected error cells-not-indexable at "$io[2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$ss[2]"'
+```
+
+```yaml case
+name: a list drawn at random is indexed as the entries it shows
+principle: LISTS-1.2
+doenetML: |
+    <setup>
+      <selectFromSequence name="sf" numToSelect="3"/><sampleRandomNumbers name="sr" numSamples="3"/><selectRandomNumbers name="er" numToSelect="3"/>
+      <samplePrimeNumbers name="sp" numSamples="3" to="100"/><selectPrimeNumbers name="ep" numToSelect="3" to="100"/>
+      <sampleMultivariateRandomNumber name="sm" type="hypergeometric" numInCategories="3 4 5" numDraws="5"/>
+    </setup>
+    <p>$sf|$sf[2]</p><p>$sr|$sr[2]</p><p>$er|$er[2]</p><p>$sp|$sp[2]</p><p>$ep|$ep[2]</p><p>$sm|$sm[2]</p>
+expect:
+    shows: "«a», «b», «c»|«b» «d», «e», «f»|«e» «g», «h», «i»|«h» «j», «k», «l»|«k» «m», «n», «o»|«n» «p», «q», «r»|«q»"
+```
+
 ### LISTS-1.3: one thing or many things
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to
@@ -4673,6 +4739,23 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<math simplify>($r)</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$r</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>2$r</math>"'
+```
+
+```yaml case
+name: a property of several values in brackets in a math is its items, a function's arguments among them; outside brackets it is a type mismatch
+principle: LISTS-1.7
+doenetML: <graph><point name="P">(1,2)</point></graph><p><math>($P.xs)</math>|<math>f($P.xs)</math>|<math>$P.xs</math></p>
+expect:
+    shows: "[graph] (1,2)|f(1,2)|＿"
+    diagnostics: [{ level: warning, marks: $P.xs }]
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: an error at each"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$P.xs"'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points

@@ -239,7 +239,7 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4457"
         reason: "a <math> from a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
@@ -2335,7 +2335,8 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
-categories shows a tag name).
+categories shows a tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>`
+with no `<else>`).
 
 **Cases.**
 

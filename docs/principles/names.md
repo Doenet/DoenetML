@@ -614,6 +614,83 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][1]"'
 ```
 
+```yaml case
+name: an index from an input picks a list's entry in a number and a math, directly or through a formula, rounded
+doenetML: |
+    <setup><list name="l" type="number">10 20 30 40</list></setup><mathInput name="mi" prefill="2.6"/><number name="i">$mi</number>
+    <p name="p"><number>$l[$mi]</number>|<number>$l[$i]</number></p><p name="q"><math>$l[$i-1]</math></p>
+expect: { showsOf: [{ name: p, shows: "30|30" }, { name: q, shows: "20" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "30|30" }, { name: q, shows: "20" }] } }
+    - { do: typeMath, name: mi, value: "1.5", expect: { showsOf: [{ name: p, shows: "20|20" }, { name: q, shows: "10" }] } }
+    - { do: typeMath, name: mi, value: "4.4", expect: { showsOf: [{ name: p, shows: "40|40" }, { name: q, shows: "30" }] } }
+expectedFailures:
+    cells:
+        ref: "#3078, #3813"
+        reason: "an index that isn't an integer names nothing, and one written as a formula is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-dynamic-index at "<math>$l[$i-1]</math>"'
+            - "after step 1 (typeMath): q shows"
+            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "<math>$l[$i-1]</math>"'
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): q shows"
+            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "<math>$l[$i-1]</math>"'
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): q shows"
+            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "<math>$l[$i-1]</math>"'
+```
+
+```yaml case
+name: a value typed into an input bound to a list's entry changes that entry, and is refused by a fixed list
+principle: INTERACTION-1.1
+doenetML: |
+    <list name="l" type="number">1 2 3</list> <list name="f" type="number" fixed>1 2 3</list>
+    <mathInput name="mf" bindValueTo="$f[2]"/><mathInput name="mi" bindValueTo="$l[2]"/>
+expect:
+    shows: "1, 2, 3 1, 2, 3 [2] [2]"
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="mf" bindValueTo="$f[2]"/>' }]
+steps:
+    - { do: typeMath, name: mf, value: "7", expect: { shows: "1, 2, 3 1, 2, 3 [2] [2]", diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "1, 7, 3 1, 2, 3 [2] [7]", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding to a fixed value"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
+    cells:
+        ref: "#3462"
+        reason: "the changed entry is lost on a reload"
+        fails:
+            - "after a save and reload: <document>"
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+name: an index from an input picks a point's coordinate
+principle: PROPERTIES-1.5
+doenetML: <graph><point name="P">(3,4)</point></graph><mathInput name="i" prefill="1"/><p><math>$P.xs[$i]</math></p>
+expect: { shows: "[graph] [1] 3" }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[graph] [2] 4" } }
+    - { do: typeMath, name: i, value: "1", expect: { shows: "[graph] [1] 3" } }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[$i]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.xs[$i]"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.xs[$i]"'
+```
+
 ---
 
 ## Names in copies and other documents
@@ -1244,6 +1321,29 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$s.ownNumber"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s.ownNumber $s.ownNumber\" valueName=\"v\">'
+```
+
+```yaml case
+name: an index that reads the number holding the reference is a cycle, an error at the reference and at the index
+doenetML: |
+    <setup><list name="l" type="number">1 2 3</list><group name="g"><number>1</number><number>2</number></group></setup>
+    <p><number name="i">$l[$i]</number></p><p><number name="j">$g[$j]</number></p><p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics:
+        - { level: error, marks: "$l[$i]" }
+        - { level: error, marks: $i }
+        - { level: error, marks: "$g[$j]" }
+        - { level: error, marks: $j }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the cycle is one error, at the first number, and the index after a group of several is an error of its own"
+        fails:
+            - 'after the load: no error at "$l[$i]"'
+            - 'after the load: no error at "$i"'
+            - 'after the load: no error at "$j"'
+            - 'after the load: unexpected error doenet-e0005 at "<number name=\"i\">$l[$i]</number>"'
 ```
 
 ---

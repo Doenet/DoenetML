@@ -45,7 +45,8 @@ INHERITANCE-1.6, LISTS-1.4.
 
 **Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
 #2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4419
-(the cells core ignores the display settings of a point or a vector given by a reference).
+(the cells core ignores the display settings of a point or a vector given by a reference), #4451
+(`$m.value` of an unordered math is compared in any order).
 
 **Cases.**
 
@@ -139,6 +140,43 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
+```
+
+```yaml case
+name: a number and a math holding a point's coordinate follow a drag, with the point's display settings
+principle: VALUES-2.1
+doenetML: <graph><point name="P" displayDigits="2">(1.23456,2)</point></graph><p><number>$P.x</number>|<math>$P.x</math></p>
+expect: { shows: "[graph] 1.2|1.2" }
+steps:
+    - { do: drag, name: P, to: [4.5678, 5], expect: { shows: "[graph] 4.6|4.6" } }
+expectedFailures:
+    cells:
+        ref: "#4450"
+        reason: "a math or a number holding a coordinate shows it with the default digits"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (drag): shows"
+```
+
+```yaml case
+name: the value and an entry of an unordered math are new values, compared in order
+doenetML: |
+    <math name="m" unordered>(1,2)</math> <math name="w" unordered>((1,2),(3,4))</math>
+    <p name="p"><boolean>$m = (2,1)</boolean>|<boolean>$w.x = (2,1)</boolean></p>
+    <p name="q"><math name="v">$m.value</math> <boolean>$v = (2,1)</boolean></p><p name="r"><boolean>$m.value = (2,1)</boolean></p>
+expect: { showsOf: [{ name: p, shows: "true|false" }, { name: q, shows: "(1,2) false" }, { name: r, shows: "false" }] }
+expectedFailures:
+    js:
+        ref: "#4451"
+        reason: "the property value keeps the math's unordered"
+        fails:
+            - "after the load: q shows"
+            - "after the load: r shows"
+    cells:
+        ref: "#4451"
+        reason: "the property value read in a comparison keeps the math's unordered"
+        fails:
+            - "after the load: r shows"
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x

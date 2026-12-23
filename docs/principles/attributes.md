@@ -375,6 +375,14 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
 ```
 
+```yaml case
+name: a display setting that is one reference is its value, and follows it
+doenetML: <mathInput name="mi" prefill="4"/><number name="n">$mi</number><math displayDigits="$n">3.123456x</math>
+expect: { shows: "[4] 4 3.123x" }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: { shows: "[2] 2 3.1x" } }
+```
+
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
 
 **Rule.** A change to an attribute written as exactly one reference, from an input bound to it or

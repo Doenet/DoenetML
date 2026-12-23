@@ -50,7 +50,6 @@ copying/unlinked copy.test.ts
 copying/unlinked_copy_reload.test.ts
 copying/value_pairs.test.ts
 copying/value_pairs_leftovers.test.ts
-copying/value_references.test.ts
 copying/wrappers_lists_and_counts.test.ts
 diagnostics/attributesThatDoNothing.test.ts
 diagnostics/blanksPerItem.test.ts

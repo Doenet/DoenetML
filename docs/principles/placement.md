@@ -552,6 +552,47 @@ expect:
           code: doenet-i0023
 ```
 
+```yaml case
+name: an answer reads an entry of a list given to a module's copy, alone and inside a math
+principle: ANSWERS-2.1
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><list type="number" name="values"/></moduleAttributes></module></setup>
+    <module copy="$mod" name="mc" values="1 2"/><mathInput name="mi"/>
+    <answer name="d"><award><when>$mc.values[1] = $mi</when></award></answer>
+    <answer name="e"><award><when><math>$mc.values[2]+1</math> = 3 and $mi = 1</when></award></answer>
+    <p name="p">$d.creditAchieved $e.creditAchieved</p><p name="q">$d.numSubmittedResponses $e.numSubmittedResponses</p><p name="m">$d.submittedResponses.mi $e.submittedResponses.mi</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "2 2" }, { name: m, shows: "1 1" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "2 2" }, { name: m, shows: "2 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "numSubmittedResponses is unknown"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
+            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
+            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
+            - "after step 3 (submit): q shows"
+            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
+            - 'after step 3 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
+            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
+            - 'after step 5 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
+            - "after step 6 (submit): q shows"
+            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$d.numSubmittedResponses"'
+            - 'after step 6 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
+```
+
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown
 
 **Rule.** What is written in a `<setup>` is made, and a reference reaches it as it reaches
