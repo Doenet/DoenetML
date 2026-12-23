@@ -39,8 +39,10 @@ as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A coll
 **Statement.** `<collect from="$x" componentType="t"/>` gathers every component of the tag `t`, or of
 a tag built on it (a `<triangle>` is a `<polygon>`), inside `x` at any depth, in document order. It
 finds what the tags inside `x` make as well as what is written there: an extend, the iterations of
-a repeat, and the entries of another collect. It doesn't gather what is inside a `<setup>` in `x`,
-which isn't shown. A component of any tag can be collected: values, graphical objects, inputs,
+a repeat, and the entries of another collect. When `x` is itself a list or a list operator, the
+collect gathers its entries of the type (a list operator's results, VALUES-1.5), never the list or
+the operator itself: `<collect from="$cum" componentType="cumulativeSum"/>` gathers nothing. It
+doesn't gather what is inside a `<setup>` in `x`, which isn't shown. A component of any tag can be collected: values, graphical objects, inputs,
 buttons and content such as a `<p>`, which is shown as its source is, with what is hidden in it
 hidden. The type is the one a list's items have (LISTS-2.5): an `<interval>` is a type of its own,
 not a math, so `componentType="math"` doesn't gather it.

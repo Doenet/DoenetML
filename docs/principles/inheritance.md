@@ -4047,6 +4047,20 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
+```yaml case
+principle: LISTS-1.2
+name: a list operator's result is generated and takes no change
+doenetML: |
+    <cumulativeSum name="cum">1 2 3</cumulativeSum>
+    <mathInput name="mi" bindValueTo="$cum[2]"/>
+    <mathInput name="free" prefill="1"/>
+    <p>$cum|$free</p>
+expect: { shows: "1, 3, 6 [3] [1] 1, 3, 6|1" }
+steps:
+    - { do: typeMath, name: mi, value: "10", expect: { shows: "1, 3, 6 [3] [1] 1, 3, 6|1" } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "1, 3, 6 [3] [2] 1, 3, 6|2" } }
+```
+
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
 
 **Rule.** A reader can ask, through the page that shows the document, for styles they tell apart
@@ -5086,6 +5100,36 @@ expectedFailures:
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
+```
+
+```yaml case
+principle: LISTS-1.5
+name: a reference to a sort or shuffle inside a hidden group or case is shown, as inside a hidden paragraph, section or setup, and so are its entries
+doenetML: |
+    <group hide><sort name="n1"><number>1</number><math>2</math></sort></group><p>1: $n1|<sort>$n1[1] $n1[2]</sort></p>
+    <conditionalContent hide><case condition="true"><sort name="n2"><number>1</number><math>2</math></sort></case></conditionalContent><p>2: $n2|<sort>$n2[1] $n2[2]</sort></p>
+    <p hide><sort name="n3"><number>1</number><math>2</math></sort></p><p>3: $n3|<sort>$n3[1] $n3[2]</sort></p>
+    <section hide><sort name="n4"><number>1</number><math>2</math></sort></section><p>4: $n4|<sort>$n4[1] $n4[2]</sort></p>
+    <setup><sort name="n5"><number>1</number><math>2</math></sort></setup><p>5: $n5|<sort>$n5[1] $n5[2]</sort></p>
+    <group hide><shuffle name="n6"><number>1</number><math>2</math></shuffle></group><p>6: <sort>$n6</sort>|<sort>$n6[1] $n6[2]</sort></p>
+expect:
+    shows: "1: 1, 2|1, 2 2: 1, 2|1, 2 3: 1, 2|1, 2 4: 1, 2|1, 2 5: 1, 2|1, 2 6: 1, 2|1, 2"
+expectedFailures:
+    js:
+        ref: "#4500"
+        reason: "a reference to a sort or shuffle inside a hidden group or case is hidden"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2982, #4017"
+        reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><sort name=\"n1\"><number>1</number><math>2</'
+            - 'after the load: unexpected error doenet-w0104 at "$n2"'
+            - 'after the load: unexpected error doenet-w0104 at "$n2[1]"'
+            - 'after the load: unexpected error doenet-w0104 at "$n2[2]"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide><shuffle name=\"n6\"><number>1</number><math>2</'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits

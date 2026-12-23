@@ -122,8 +122,11 @@ expectedFailures:
 becomes part of its value and is not a component on the page, so a `<collect>` doesn't find it.
 The same holds for a display wrapper (`<m>`, `<me>`, `<label>`), whose content becomes what it
 shows, and for an object made from its content: in `<point>(<number>1</number>, 2)</point>` the
-number is a coordinate. A `<list>` doesn't absorb: its entries are what a collect finds. Collecting
-from a value component finds nothing. A name written inside still works. A collect never looks into
+number is a coordinate. A `<list>` doesn't absorb: its entries are what a collect finds. Nor does
+a list operator, but what a collect finds in one is its results, not what is written in it: the
+totals of a `<cumulativeSum>`, the positions of a `<sortIndices>`, not the `<math>`s it orders.
+The results of a `<sort>` or a `<shuffle>` are the components written in it, so those are found.
+Collecting from a value component finds nothing. A name written inside still works. A collect never looks into
 an attribute.
 
 A reference follows the same rule, with nothing of its own: `$n` is `<number extend="$n"/>`
@@ -241,6 +244,28 @@ expect: { shows: "(1, 2)" }
 name: "a list doesn't absorb: its entries are collected"
 doenetML: <section name="s"><list><number>1</number><number>2</number></list></section><p><collect from="$s" componentType="number"/></p>
 expect: { shows: "1, 2 1, 2" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: what a collect finds in a list operator, or from it, is its results, which for a sort or a shuffle are the components written in it, and never the operator itself
+doenetML: |
+    <list name="nl">3 1 2</list>
+    <section name="sCum"><cumulativeSum name="cum">$nl</cumulativeSum><number>9</number></section>
+    <section name="sSi"><sortIndices name="si"><math>30</math><math>10</math><math>20</math></sortIndices></section>
+    <section name="sSt"><sort name="st"><math>30</math><math>10</math></sort></section>
+    <section name="sSh"><shuffle name="sh"><math>5</math></shuffle></section>
+    <p>A <collect componentType="math" from="$sCum"/>|B <collect componentType="number" from="$sCum"/>|C <collect componentType="math" from="$sSi"/>|D <collect componentType="number" from="$sSi"/>|E <collect componentType="math" from="$sSt"/>|F <collect componentType="math" from="$sSh"/></p>
+    <p>G <collect componentType="math" from="$cum"/>|H <collect componentType="number" from="$cum"/>|I <collect componentType="number" from="$si"/>|J <collect componentType="math" from="$st"/></p>
+    <p>K <collect componentType="cumulativeSum" from="$cum"/>|L <collect componentType="sortIndices" from="$si"/>|M <collect componentType="sort" from="$st"/>|N <collect componentType="shuffle" from="$sh"/></p>
+expect:
+    shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6|B 9|C |D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H |I 2, 3, 1|J 10, 30 K |L |M |N"
+expectedFailures:
+    cells:
+        ref: "#3849, #3849"
+        reason: "a collect of maths finds nothing in a cumulativeSum, a sort or a shuffle, nor from the cumulativeSum or the sort"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.1: display settings follow a reference or a value component that is the whole content, not one inside an expression
