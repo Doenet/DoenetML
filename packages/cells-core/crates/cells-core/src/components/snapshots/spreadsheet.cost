@@ -20,3 +20,4 @@ ranges, rows, columns and the grid copied into a spreadsheet: cells 309 · essen
 a whole row, column or range is refused where it isn't cells: cells 136 · essential 54 · constant 70 · instrs 12 · components 77
 formulas, their errors, and the cells that aren't formulas: cells 87 · essential 18 · constant 53 · instrs 16 · components 25
 results reached by row and by column, as text and as a number: cells 68 · essential 7 · constant 45 · instrs 16 · components 14
+the rows and columns hidden, read back: cells 102 · essential 32 · constant 62 · instrs 8 · components 49

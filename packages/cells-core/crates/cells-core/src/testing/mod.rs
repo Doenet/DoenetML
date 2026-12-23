@@ -286,6 +286,19 @@ pub fn inputs(
 }
 
 #[cfg(feature = "testing")]
+/// Whether `cell` is written by a [`SymKind::InstantiateBlank`]: a lowered
+/// math's expression, a number that holds a display handle while the value
+/// is missing (ADR 0046).
+///
+/// [`SymKind::InstantiateBlank`]: crate::program::SymKind::InstantiateBlank
+fn shows_blank(doc: &crate::Document, cell: crate::CellIdx) -> bool {
+    doc.program
+        .producer_of(cell)
+        .and_then(|i| doc.program.sym_kind(&doc.program.instrs[i.index()].op))
+        .is_some_and(|k| matches!(k, crate::program::SymKind::InstantiateBlank { .. }))
+}
+
+#[cfg(feature = "testing")]
 /// Whether `pruned` ([`LoadOptions::prune`](crate::LoadOptions::prune) on) and `full` (off), the same
 /// document after the same ticks, agree on every prop whose cell is live in
 /// `pruned`. Returns the first disagreement, as `type.prop of component`.
@@ -309,7 +322,16 @@ pub fn live_cells_agree(full: &crate::Document, pruned: &crate::Document) -> Res
                 ValueType::Text => full.text_value(f) == pruned.text_value(p),
                 ValueType::Number => {
                     let (a, b) = (full.cells[f.index()], pruned.cells[p.index()]);
-                    a == b || (a.is_nan() && b.is_nan())
+                    a == b
+                        || (a.is_nan() && b.is_nan())
+                        // A lowered math's expression (ADR 0046) is a
+                        // number cell that holds, while the value is
+                        // missing, a handle for its display alone: the two
+                        // loads number their handles apart, so what agrees
+                        // is the math they show.
+                        || (shows_blank(full, f)
+                            && shows_blank(pruned, p)
+                            && full.math_text(f) == pruned.math_text(p))
                 }
             };
             if !same {
@@ -335,6 +357,20 @@ pub fn live_cells_agree(full: &crate::Document, pruned: &crate::Document) -> Res
 #[cfg(test)]
 mod tests {
     use super::par_map;
+
+    /// A math boxed by a reference path too deep shows the blank through
+    /// a display handle each load numbers its own way: the loads agree.
+    #[test]
+    fn a_lowered_math_showing_the_blank_agrees_pruned_and_not() {
+        use crate::testing::test_utils::{load, load_unpruned};
+        for src in [
+            r#"<solveEquations name="s">x^2=1</solveEquations><math>$s.solutions[1].x</math>"#,
+            r#"<point name="a"/><math>$a.x.y</math>"#,
+        ] {
+            let (full, pruned) = (load_unpruned(src).unwrap(), load(src).unwrap());
+            assert_eq!(super::live_cells_agree(&full, &pruned), Ok(()), "{src}");
+        }
+    }
 
     #[test]
     fn par_map_keeps_the_items_order() {

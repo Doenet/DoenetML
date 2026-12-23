@@ -155,13 +155,6 @@ expect:
                   labelHasLatex: true
                   style: { markerColor: "#1f5dff" }
                 - { swatch: line, label: vector, labelHasLatex: false, style: { lineColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "a label's math is sent as text"
-        fails:
-            - "after the load: renders lg: entry 2: label is"
-            - "after the load: renders lg: entry 2: labelHasLatex"
 ```
 
 ```yaml case
@@ -186,13 +179,6 @@ expect:
                 - swatch: rectangle
                   label: circle
                   style: { lineColor: "#1f5dff", lineColorDarkMode: "#ffcc00", fillColor: "#c0d0ff", fillColorDarkMode: "#553300" }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
-        fails:
-            - "after the load: renders lg: entries has"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
 ```
 
 ### legend.hidden-objects: a hidden object keeps its label, and its entry isn't drawn
@@ -367,14 +353,6 @@ steps:
               lg:
                   entries:
                       - { swatch: line, label: hi }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "the entries of objects that come after the load are left out"
-        fails:
-            - "after step 1 (typeMath): renders lg: entries has"
-            - "after step 2 (typeMath): renders lg: entries has"
-            - "after step 3 (typeMath): renders lg: entries has"
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
@@ -424,13 +402,6 @@ expect:
                 - { swatch: line, label: parabola, style: { lineColor: "#a6510c" } }
                 - { swatch: rectangle, label: circle, style: { lineColor: "#a6510c" } }
                 - { swatch: line, label: vector, style: { lineColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
-        fails:
-            - "after the load: renders lg: entries has"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
 ```
 
 ### legend.for-object: a label with `forObject` is for that object
@@ -577,10 +548,8 @@ expectedFailures:
         fails:
             - "after the load: $lg.position is"
             - 'after the load: no info at "position=\"$ti\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
             - "after step 1 (typeText): renders lg: position"
             - "after step 1 (typeText): $lg.position is"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
 ```
 
 ```yaml case

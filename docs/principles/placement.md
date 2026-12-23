@@ -249,11 +249,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868"
-        reason: "a group with rendered is made as a conditionalContent, and its extend is refused (e0065)"
+        reason: "an extend of a <group rendered> is rebuilt as a conditional of its own: its input is not linked to its source's, so what is typed in the source doesn't show in it"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
-            - "after step 1 (typeMath): Error"
+            - 'after step 1 (typeMath): shows'
+            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -274,27 +273,6 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "[3] [5] [2] |9, 25| |9, 25| |9, 25|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[3] [5] [0] || || ||" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [5] [3] |9, 16, 25| |9, 16, 25| |9, 16, 25|" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "an extend of the extend of a group holding a repeat is cells-uncopyable-type (ADR 0128)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after the load: unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 3 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 4 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 5 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 6 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 7 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
 ```
 
 ```yaml case
@@ -329,27 +307,6 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "[3] [5] [2] |9, 25| |9, 25| |9, 25|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[3] [5] [0] || || ||" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [5] [3] |9, 16, 25| |9, 16, 25| |9, 16, 25|" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "an extend of a container holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after the load: unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 3 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 4 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 5 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 6 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 7 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
 ```
 
 ```yaml case
@@ -364,17 +321,6 @@ expect: { shows: "[false] end" }
 steps:
     - { do: setBoolean, name: r, value: true, expect: { shows: "[true] Hello Hello end" } }
     - { do: setBoolean, name: r, value: false, expect: { shows: "[false] end" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a group with rendered is made as a conditionalContent, and its extend is refused (e0065)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend

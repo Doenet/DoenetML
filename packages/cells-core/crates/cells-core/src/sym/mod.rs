@@ -37,7 +37,7 @@ pub use compare::{CompareOpts, SetRel};
 pub use display::Display;
 pub use engine::Engine;
 pub use extract::Extract;
-pub use parse_opts::ParseOpts;
+pub use parse_opts::{InputLatex, ParseOpts};
 pub use subset::SubsetPart;
 pub use tree::{Leaf, Shape, Tree};
 // chemistry group

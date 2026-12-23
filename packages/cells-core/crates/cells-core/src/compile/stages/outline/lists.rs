@@ -58,6 +58,7 @@ impl Outlining<'_> {
                 Ok(s) => {
                     self.list_hint(t, e);
                     self.list_brackets(t, e, s.ty);
+                    self.repeats_of_collections(t, e);
                     // A list of components holds its `$ref` items too.
                     if s.ty.plays(Role::ItemList) {
                         self.add_item_refs(t, e);
@@ -465,6 +466,18 @@ impl Outlining<'_> {
                         *empties += 1;
                         continue;
                     }
+                    // An input written as an item is the value it stands
+                    // for, which the list reads as an error at the input
+                    // (REFERENCES-1.11): not a component kept whole.
+                    if kid.component_type.is_input()
+                        && let Some(crate::components::types::StandsIn::IsItsValue {
+                            ty: value,
+                            ..
+                        }) = kid.component_type.typing().and_then(|t| t.stands_in)
+                    {
+                        items.push(entry(value).unwrap_or(value));
+                        continue;
+                    }
                     if kid.component_type.plays(Role::ItemList) {
                         elem_items(rd, t, &kid.children, entry, items, empties);
                         continue;
@@ -538,6 +551,34 @@ impl Outlining<'_> {
             }
         }
         settle(written.as_deref(), &items)
+    }
+
+    /// A repeat written in list `e` of template `t` whose iterations each
+    /// hold a repeat or a collect would make the list's items lists: an
+    /// error at the repeat, boxed (LISTS-2.11), as a reference to one is.
+    fn repeats_of_collections(&mut self, t: TemplateId, e: ElemId) {
+        let kids: Vec<ElemId> = self.rd().elem_children(t, e);
+        for k in kids {
+            let row = &self.outlined(t).elems[k.index()];
+            let (node, &Body::Repeat { template }) = (row.node, &row.body) else {
+                continue;
+            };
+            let nested = self
+                .outlined(template)
+                .elems
+                .iter()
+                .any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }));
+            if nested && node != NodeId::NONE {
+                let shown = format!("`<{}>`", self.dast.str(node));
+                self.boxes.box_in_place(
+                    &self.settled.templates,
+                    &mut self.tables,
+                    t,
+                    k,
+                    Error::RepeatOfLists(shown),
+                );
+            }
+        }
     }
 
     /// Whether element `e` of template `t` is a `<list>` with no `type`,

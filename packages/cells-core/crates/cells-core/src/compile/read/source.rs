@@ -33,7 +33,7 @@ impl SourceReader<'_> {
     /// where it is written as `<description extend="$d"/>` would (#4134,
     /// description.setup).
     ///
-    /// [`Settled::description_refs`]: crate::compile::ir::settled::Settled
+    /// [`Settled::description_refs`]: crate::compile::ir::Settled
     pub(in crate::compile) fn names_description(&self, n: NodeId) -> bool {
         self.settled.description_refs.contains(&n)
     }

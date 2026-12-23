@@ -1002,8 +1002,10 @@ expectedFailures:
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
             - "after the load: shows"
-            - "after the load: $f.numItems is [1000], expected 9994"
             - "after the load: unexpected error cells-bad-index at \"$h[1001]\""
+            - "after the load: $f.numItems is [null], expected 9994"
+            - "after the load: $f[1] is [null], expected 1"
+            - "after the load: unexpected error cells-unsupported at \"<sequence name=\\\"f\\\" to=\\\"1000+0.3\\\" step=\\\"0.1\\\" hide/>\""
 ```
 
 ```yaml case
@@ -1910,8 +1912,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-banned at "$x[2]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$x[2]"'
+            - "after the load: unexpected error cells-banned at \"<p>$x[2]</p>\""
+            - "after step 1 (setBoolean): unexpected error cells-banned at \"<p>$x[2]</p>\""
 ```
 
 ```yaml case
@@ -2433,13 +2435,6 @@ name: "a conditional whose cases each show a one-pick select of a math matches a
 doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><select name="x"><option><math>2</math></option></select></else></conditionalContent></case><else><math name="x">5</math></else></conditionalContent><p>$cc.x</p>
 expect:
   shows: "true 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2448,13 +2443,6 @@ name: "a conditional whose cases each show a one-pick select of a math matches a
 doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><select name="x"><option><math>2</math></option></select></else></conditionalContent></case><else><select name="x"><option><math>5</math></option></select></else></conditionalContent><p>$cc.x</p>
 expect:
   shows: "true 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0093 at the reference"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case

@@ -313,6 +313,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     | Collection::Gathered
                     | Collection::Equations
                     | Collection::Figures
+                    | Collection::Footnotes
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
@@ -326,6 +327,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     AggOp::Values { .. },
                     Collection::Iterations | Collection::Gathered
                 )
+                | (AggOp::Products, Collection::Iterations)
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -531,6 +533,7 @@ pub(super) const fn definition(
             collapsible: false,
             no_num_values: false,
             takes_no_whole_write: false,
+            drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
@@ -542,6 +545,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            compares_nothing: false,
             evaluated_numerically: false,
             joins_elements: false,
             shows_source: false,
@@ -894,6 +898,12 @@ impl ComponentDef {
         self.flags.shows_rounded_digits = true;
         self
     }
+    /// It takes the compare attributes and compares nothing by them
+    /// ([`super::Flags::compares_nothing`]).
+    pub(super) const fn compares_nothing(mut self) -> Self {
+        self.flags.compares_nothing = true;
+        self
+    }
 
     /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
     pub(super) const fn evaluated_numerically(mut self) -> Self {
@@ -908,6 +918,12 @@ impl ComponentDef {
     /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
     pub(super) const fn takes_no_whole_write(mut self) -> Self {
         self.flags.takes_no_whole_write = true;
+        self
+    }
+    /// An extend of it that writes only how it is drawn is bare
+    /// ([`super::Flags::drawn_extend_is_bare`]).
+    pub(super) const fn drawn_extend_is_bare(mut self) -> Self {
+        self.flags.drawn_extend_is_bare = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).

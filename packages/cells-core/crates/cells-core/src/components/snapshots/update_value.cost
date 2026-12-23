@@ -22,3 +22,6 @@ a written type that disagrees with the target is an error, and ignored: cells 10
 a list that is one list again passes the write to it: cells 22 · essential 1 · constant 15 · instrs 6 · components 8
 a sort takes no write as a whole, an error at load: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
 a sum of two changeable values can't be an action's target: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
+a newValue of another dimension than the target's written one is an error at load: cells 24 · essential 6 · constant 13 · instrs 2 · components 6
+a choice input target chooses by text, and a literal naming no choice is an error at load: cells 31 · essential 5 · constant 18 · instrs 8 · components 6
+a repeat's index and a repeatForSequence's value can't be an action's target: cells 65 · essential 3 · constant 56 · instrs 6 · components 37

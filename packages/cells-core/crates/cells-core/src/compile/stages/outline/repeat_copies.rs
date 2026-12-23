@@ -186,7 +186,9 @@ impl Outlining<'_> {
     fn rebuilds(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
-        el.node != NodeId::NONE
+        // Written, or rebuilt from what is written (a repeat in a copy
+        // that is copied again, #3868).
+        (el.node != NodeId::NONE || el.source != NodeId::NONE)
             && !el.cloned
             && rebuilt_on_copy(ty)
             && !self.tables[t.index()].is_box(e)
@@ -446,14 +448,6 @@ impl Outlining<'_> {
         let Body::Repeat { template: ob } = self.outlined(rt).elems[re.index()].body else {
             return;
         };
-        let by_node: HashMap<NodeId, ElemId> = self
-            .outlined(ob)
-            .elems
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| x.node != NodeId::NONE)
-            .map(|(i, x)| (x.node, ElemId::from_index(i)))
-            .collect();
         let base = self.ar.refs[p.index()].clone();
         if base.steps.iter().any(|s| match s {
             Step::Iter(ix) | Step::Item(_, ix) => {
@@ -463,24 +457,63 @@ impl Outlining<'_> {
         }) {
             return;
         }
+        self.link_rows(&base, sub, ob, &[]);
+    }
+
+    /// [`Self::link_rebuilt_iterations`] for rebuilt template `sub`,
+    /// whose counterpart in the source is `ob`, reached from the source
+    /// repeat `base` names through the repeats `inner` of the source's
+    /// iterations, outermost first: each plain component extends its
+    /// counterpart, and a repeat in an iteration links its own iterations
+    /// the same way, one level down (references.md, an extend of a repeat
+    /// of points in a repeat).
+    fn link_rows(&mut self, base: &RefPlan, sub: TemplateId, ob: TemplateId, inner: &[ElemId]) {
+        let by_node: HashMap<NodeId, ElemId> = self
+            .outlined(ob)
+            .elems
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.node != NodeId::NONE)
+            .map(|(i, x)| (x.node, ElemId::from_index(i)))
+            .collect();
+        let depth = inner.len() as u32 + 1;
         for y in ElemId::below(self.outlined(sub).elems.len()) {
             let node = self.outlined(sub).elems[y.index()].node;
             let Some(&x) = by_node.get(&node) else {
                 continue;
             };
-            // One with a body of its own (a select's picks, a repeat's
-            // iterations) is not reached by an alias of its ports: it
-            // stays its own, refused if it draws (decision 3).
-            if !matches!(self.outlined(ob).elems[x.index()].body, Body::Plain) {
-                continue;
+            match (
+                &self.outlined(sub).elems[y.index()].body,
+                &self.outlined(ob).elems[x.index()].body,
+            ) {
+                (Body::Plain, Body::Plain) => {}
+                // A repeat in an iteration: its iterations linked to its
+                // counterpart's in the source's iteration of the same
+                // position.
+                (&Body::Repeat { template: ys }, &Body::Repeat { template: xs }) => {
+                    let mut deeper = inner.to_vec();
+                    deeper.push(x);
+                    self.link_rows(base, ys, xs, &deeper);
+                    continue;
+                }
+                // One with a body of its own (a select's picks) is not
+                // reached by an alias of its ports: it stays its own,
+                // refused if it draws (decision 3).
+                _ => continue,
             }
-            let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(depth)).collect();
+            for (i, &r) in inner.iter().enumerate() {
+                steps.push(Step::Iter(IndexPlan {
+                    terms: vec![IndexTerm::Iter(depth - 1 - i as u32)],
+                }));
+                steps.push(Step::Elem(r));
+            }
             steps.push(Step::Iter(IndexPlan {
                 terms: vec![IndexTerm::Iter(0)],
             }));
             steps.push(Step::Elem(x));
             let link = self.ar.push_ref(RefPlan::made(
-                base.hops + 1,
+                base.hops + depth,
                 steps,
                 None,
                 RefDisplay::Spelled("(the repeat's iteration)".into()),

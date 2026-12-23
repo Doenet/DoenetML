@@ -472,23 +472,6 @@ steps:
       name: e
       value: "6x"
       expect: { shows: "[6 x] x, 3 x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "a math sequence whose exclude reads a value is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
 ```
 
 ```yaml case

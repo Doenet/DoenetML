@@ -208,6 +208,11 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
     ("ownNumber", Is(C::Integer)),
+    // Whether a section's heading bar shows its credit, not its progress.
+    ("completedColorRequiresCredit", Is(C::Boolean)),
+    // A figure's caption's text; a footnote's marker.
+    ("caption", Is(C::Text)),
+    ("footnoteTag", Is(C::Text)),
     ("number", Is(C::Integer)),
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
@@ -489,7 +494,6 @@ impl ComponentType {
             | Footnote
             | PostponeRenderContainer
             | SbsGroup
-            | Latex
             | Pretext
             | Article
             | Book
@@ -716,6 +720,8 @@ impl ComponentType {
                 ("columnHeaders", Is(Boolean)),
                 ("fixedRowsTop", Is(Integer)),
                 ("fixedColumnsLeft", Is(Integer)),
+                ("hiddenRows", Is(Math)),
+                ("hiddenColumns", Is(Math)),
             ],
             // Where a link goes and what it shows.
             Ref => &[
@@ -790,6 +796,14 @@ impl ComponentType {
                 ("value", Is(Text)),
                 // What it reads as (#2988): its characters, words and list
                 // items counted, and the math it is.
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
+            // Its LaTeX, that read as math, and what it reads as (#2866).
+            Latex => &[
+                ("value", Is(Text)),
                 ("numWords", Is(Integer)),
                 ("numListItems", Is(Integer)),
                 ("math", Is(Math)),
@@ -979,6 +993,9 @@ impl ComponentType {
                 ("number", Is(Number)),
                 ("evaluated", Is(Text)),
                 ("evaluatedNumber", Is(Number)),
+                ("pointX", Is(Number)),
+                ("pointY", Is(Number)),
+                ("point", Is(Point)),
             ],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
@@ -993,6 +1010,7 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
                 ("choiceTexts", ListOf(Text)),
+                ("choiceMaths", ListOf(Math)),
                 ("numChoices", Is(Integer)),
                 // Its submitted choice's feedbacks (#2993).
                 ("feedbacks", Is(Text)),
@@ -1232,7 +1250,7 @@ impl ComponentType {
                 ("hidden", Is(Boolean)),
             ],
             Collect => &[("values", Is(Math))],
-            RepeatFor => &[("values", Is(Math))],
+            RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -1246,6 +1264,7 @@ impl ComponentType {
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
                 ("values", Is(Math)),
+                ("products", Is(Math)),
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
@@ -1284,6 +1303,8 @@ impl ComponentType {
                 ("exclude9", ByElement),
                 ("exclude10", ByElement),
                 ("lowercase", Is(Boolean)),
+                // The list of its iterations' values, as a repeat's (#4176).
+                ("values", Is(Math)),
             ],
             SelectFromSequence => &[("value", ByElement)],
             // The order its items are shown in (ADR 0053).
@@ -1652,6 +1673,9 @@ impl PropType {
         use super::is_a;
         use crate::compile::api::ValueKind as K;
         match self {
+            // What the core makes of an element the author named
+            // otherwise (`mathValue`) is of the kind of what it presents.
+            Is(t) if let super::TypeDecl::Presents(other) = t.type_decl() => Is(other).value_kind(),
             Is(t) if is_a(t, C::Text) => Some(K::Text),
             Is(t) if is_a(t, C::Boolean) => Some(K::Boolean),
             Is(t) if is_a(t, C::Point) || is_a(t, C::Vector) => Some(K::Point),
