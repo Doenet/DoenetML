@@ -5830,15 +5830,6 @@ steps:
           shows: "[x] [y] x [answer] y 1"
           diagnostics:
               - { level: warning, marks: forAnswer="$m" }
-expectedFailures:
-    js:
-        ref: "#3686"
-        reason: "no warning at forAnswer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
@@ -6003,16 +5994,6 @@ steps:
     - { do: typeMath, name: mi, value: y, expect: {} }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[answer] y hi false | x hi true 1" } }
     - { do: reload, expect: { shows: "[answer] y hi false | x hi true 1" } }
-expectedFailures:
-    cells:
-        ref: "#3688"
-        reason: "a text response's field is typed as a math, so the text made from it is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (setBoolean): shows"
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case

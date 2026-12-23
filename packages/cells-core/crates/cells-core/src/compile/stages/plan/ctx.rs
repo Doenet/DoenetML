@@ -2542,6 +2542,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// How many entries reference `p` names when it names a static
+    /// sequence (a select of one names one); None when it names one value.
+    pub(crate) fn static_entries(&self, p: RefId) -> Option<usize> {
+        self.p.static_entries(self.t, p)
+    }
+
     /// Whether reference `p` names a combined prop read as a list of its
     /// parts (a point's `xs`, #2989), with no index after it.
     pub(crate) fn ref_list_parts(&self, p: RefId) -> bool {
@@ -2685,6 +2691,19 @@ impl<'a> PlanCtx<'_, 'a> {
         let p = self.elem().extend?;
         (self.node() != NodeId::NONE && self.elem().copy == crate::dast::CopyKind::Extend)
             .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
+    }
+
+    /// A prop of the element whose prop the element extends
+    /// (`<vector extend="$v.displacement"/>` reads `$v`'s `name`): a
+    /// setting the value it extends drops (#3428). None when it extends
+    /// no prop, or the element has none of that name.
+    pub(crate) fn extend_prop(&mut self, name: &str) -> Option<RefId> {
+        let p = self.elem().extend?;
+        let of = self.p.ar.refs[p.index()].prop?.of;
+        let sel = of.resolve_prop(name)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(of, sel));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// The last of the element's element children written with tag `tag`

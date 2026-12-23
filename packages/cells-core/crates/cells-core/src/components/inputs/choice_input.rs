@@ -100,7 +100,7 @@ component! {
         labelIsName: echo("false"),
         // Whether the reader's focus is in it: written by its
         // `focusChanged`, never saved (`Document::save_state`).
-        focused: by_planner { interactive, boolean },
+        focused: by_planner { written_by_action, boolean },
         matchPartial: echo("false"),
         shuffleOrder: echo("false"),
         preserveLastChoice: echo("false"),
@@ -109,6 +109,8 @@ component! {
         immediateValueChanged: valueChanged,
         numValues: numSelectedIndices,
         values: selectedValues,
+        // What the current core records when its answer is submitted.
+        valueToRecordOnSubmit: selectedIndices,
     }
     // Whether a renderer shows it as a dropdown.
     presentation { inline, placeHolder }

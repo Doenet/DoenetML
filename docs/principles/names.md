@@ -2296,12 +2296,6 @@ expect:
     diagnostics:
         - { level: info, marks: '<select numToSelect="$s.sectionNumber"><option><section/></option><option><p/></option></select>', code: doenet-i0023 }
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
-        fails:
-            - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
 ```
 
 ```yaml case
@@ -2407,12 +2401,6 @@ expect:
     diagnostics:
         - { level: info, marks: '<select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select>', code: doenet-i0023 }
         - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the cycle is found and marked, but the select it boxes gives no info that variants may repeat (i0023): the variants analysis reads outlining's elements, where it is a box"
-        fails:
-            - 'after the load: no info at "<select numToSelect=\"$s.ownNumber\"><option><section/></option><option><section/></option></select>"'
 ```
 
 ```yaml case

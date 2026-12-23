@@ -352,12 +352,11 @@ doenetML: |
 expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1) | (0, 1)" }
 expectedFailures:
     cells:
-        ref: "#2989, #4468, #2998"
-        reason: "the point is refused as a point of one coordinate, the vertices shown by reference are 0, and a function has no domain property"
+        ref: "#2989, #4468"
+        reason: "the point is refused as a point of one coordinate, and the vertices shown by reference are 0"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\" xs=\"$nl\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$f.domain"'
 ```
 
 ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content

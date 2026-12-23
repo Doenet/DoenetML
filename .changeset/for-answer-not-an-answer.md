@@ -7,4 +7,4 @@
 "doenet-vscode-extension": patch
 ---
 
-Cells core: a `forAnswer` that names a component other than an `<answer>` is now a warning at the attribute, `doenet-w0270`, and the input is for no answer (#3686).
+A `forAnswer` that names a component other than an `<answer>` is now a warning at the attribute, `doenet-w0270`, in both cores; the input is for no answer, as before (#3686).

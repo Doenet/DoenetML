@@ -571,6 +571,20 @@ impl<'c> Builder<'c> {
         // graph makes it.
         let slots = self.value_targets(target, prop, plan, None, scope)?;
         let missing = self.missing_slot();
+        // A boolean's text: `true` or `false` (#4378).
+        if then.boolean {
+            let [one] = slots[..] else {
+                return Ok(vec![missing]);
+            };
+            let spec = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: true,
+            });
+            let s = self.op_slot(spec, &[one], scope);
+            self.derived.insert(s, crate::program::ValueType::Text);
+            return Ok(vec![s]);
+        }
         let nan = self.const_slot(f64::NAN);
         let (expr, node) = match slots[..] {
             [one] if one != missing => {
@@ -589,6 +603,12 @@ impl<'c> Builder<'c> {
             }
             _ => return Ok(vec![missing]),
         };
+        // A math's number, as a math (#3646).
+        if then.number {
+            let s = self.op_slot(OpSpec::Sym(SymKind::MathNumber), &[expr, node], scope);
+            self.derived.insert(s, crate::program::ValueType::Math);
+            return Ok(vec![s]);
+        }
         let mut inputs = vec![expr, node];
         inputs.extend([nan; 6]);
         let spec = OpSpec::Sym(SymKind::MathText {
@@ -830,6 +850,11 @@ impl<'c> Builder<'c> {
         let slots = self.resolve_ref(plan, scope, Some(1))?;
         match slots[..] {
             [s] => Ok(s),
+            // An entry naming nothing at the load (of an empty list): the
+            // blank (CORE-REQUESTS row 174).
+            [] if !self.compiled.plans.refs[plan.index()].entries.is_empty() => {
+                Ok(self.missing_slot())
+            }
             _ => Err(Error::ArityMismatch {
                 component_type: String::new(),
                 prop: String::new(),
