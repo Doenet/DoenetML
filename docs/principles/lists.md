@@ -2188,12 +2188,6 @@ steps:
       name: mi
       value: "9"
       expect: { shows: "(1, 2), (9, 4) [9]" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no list property"
-        fails:
-            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case

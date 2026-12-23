@@ -1322,6 +1322,14 @@ impl SymKind {
         }
     }
 
+    /// Whether it reads its inputs after the first only as a fallback for
+    /// a blank first: a math's entries as a list read its number only
+    /// where it was lowered to one (#2987), so a write to the math reaches
+    /// it along one path (ADR 0026).
+    pub fn reads_fallback(self) -> bool {
+        matches!(self, SymKind::EntriesList)
+    }
+
     /// The input positions its inverse may write: `Evaluate`'s expression,
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
@@ -1332,6 +1340,8 @@ impl SymKind {
                 ..
             } => 1,
             SymKind::Entry | SymKind::ListItem | SymKind::ListAtMost { .. } => 1,
+            // A math's entries as a list write its expression (#2987).
+            SymKind::EntriesList => 1,
             SymKind::MatrixSize {
                 remembers: true, ..
             } => 0b11,

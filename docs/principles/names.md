@@ -697,19 +697,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] } }
-expectedFailures:
-    cells:
-        ref: "#2987, #4417"
-        reason: "a math has no vector property, and a property after a property is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
-            - "after step 1 (reload): p shows"
-            - "after step 1 (reload): r shows"
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
 ```
 
 ```yaml case
