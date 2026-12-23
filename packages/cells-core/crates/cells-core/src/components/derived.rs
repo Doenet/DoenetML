@@ -593,6 +593,7 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
 pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Number,
     ComponentType::Math,
+    ComponentType::ElectronConfiguration,
     ComponentType::Evaluate,
     ComponentType::Text,
     // An input placed at an anchor in a graph (#4153).
