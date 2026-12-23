@@ -429,7 +429,6 @@ lcm@createIntervals                #2866
 lcm@createVectors                  #2866
 legend.label                       #2866
 legend@applyStyleToLabel           #2866
-line.variables                     #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
@@ -518,7 +517,6 @@ piecewiseFunction.symbolic         #2866
 piecewiseFunction.text             #2866
 piecewiseFunction.variables        #2866
 point.latex                        #2866
-point.value                        #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
