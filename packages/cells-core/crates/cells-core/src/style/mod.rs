@@ -323,8 +323,45 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
     let palette = local.or(parent.palette);
     for &def in &definitions {
         let number = match literal(d, def, "styleNumber") {
-            Some(Ok(t)) => t.trim().parse::<f64>().map_or(1.0, |v| v.round().max(1.0)),
-            _ => 1.0,
+            Some(Ok(t)) => match t.trim().parse::<f64>() {
+                // Style 0 is the page's text, which no definition reaches,
+                // and none is below it (INHERITANCE-1.5): an error at the
+                // attribute, and the definition changes no style.
+                Ok(v) if v.is_finite() && v.round() <= 0.0 => {
+                    let shown = t.trim();
+                    let mut e = Diagnostic {
+                        kind: crate::diagnostics::Kind::Error,
+                        ..Diagnostic::warning(
+                            "doenet-e0107",
+                            Some(def),
+                            format!(
+                                "Style {shown} can't be redefined: style 0 is the page's text. A <styleDefinition> sets style numbers 1 and up."
+                            ),
+                        )
+                    };
+                    e.args = crate::diagnostics::texts(BTreeMap::from([(
+                        "styleNumber",
+                        shown.to_string(),
+                    )]));
+                    e.attribute = Some("styleNumber".into());
+                    diags.push(e);
+                    continue;
+                }
+                Ok(v) => v.round().max(1.0),
+                Err(_) => 1.0,
+            },
+            // Read at load, before references are: an error at the
+            // attribute, and the definition changes no style.
+            Some(Err(())) => {
+                diags.push(Diagnostic::error(
+                    Some(def),
+                    &crate::Error::AttributeWrittenAsReference {
+                        attr: "styleNumber".into(),
+                    },
+                ));
+                continue;
+            }
+            None => 1.0,
         };
         let number = whole(number).unwrap_or(1);
         let mut new = Style::default();

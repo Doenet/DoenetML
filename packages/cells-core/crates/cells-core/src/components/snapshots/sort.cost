@@ -18,4 +18,5 @@ booleans sort false before true, each entry a boolean: cells 28 · essential 0 �
 a point among other values is refused: cells 13 · essential 2 · constant 11 · instrs 0 · components 3
 components sort by the prop sortByProp names: cells 39 · essential 12 · constant 17 · instrs 9 · components 7
 components given by reference, and a list of them, sort as written ones do: cells 55 · essential 20 · constant 17 · instrs 16 · components 16
+a sort of content by its text: cells 26 · essential 0 · constant 26 · instrs 0 · components 5
 a sort of components must name sortByProp: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

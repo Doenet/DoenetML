@@ -440,7 +440,6 @@ expectedFailures:
         reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
 ```
 
 ```yaml case
@@ -2312,12 +2311,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a comparison in credit doesn't parse: an error"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

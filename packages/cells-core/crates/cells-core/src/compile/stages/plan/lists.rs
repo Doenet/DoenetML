@@ -384,7 +384,14 @@ impl<'a> Planning<'a> {
                     if let Some(&Step::Elem(x)) = plan.steps.last() {
                         let rt = self.rd.template_up(t, plan.hops);
                         let row = self.rd.referent_row(rt, x);
-                        if matches!(row.body, Body::Repeat { .. } | Body::Collect { .. }) {
+                        // A list written as a whole, over a value of its
+                        // own, is one list its writes count (ACTIONS-1.4).
+                        let over_value = row.component_type.is_over_value()
+                            || row.component_type.plays(Role::WrittenTexts)
+                            || row.component_type.plays(Role::WrittenBooleans);
+                        if matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
+                            && !over_value
+                        {
                             return Err(Error::Unsupported(format!(
                                 "a <{}> beside other items of a typed <list>: write it alone in the list",
                                 self.rd.dast.str(row.node)
@@ -596,7 +603,9 @@ impl<'a> Planning<'a> {
                 _ => false,
             })
         {
-            return Some(GroupItem::Several { collection: true });
+            // An error where entries are values; a list of components, a
+            // shuffle or a sort keeps the group whole.
+            return Some(GroupItem::Several { collection: false });
         }
         self.group_holds(rt, el)
     }

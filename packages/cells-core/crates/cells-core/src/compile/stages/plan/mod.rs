@@ -610,6 +610,54 @@ impl<'a> Planning<'a> {
         plan.list = list;
     }
 
+    /// Every prop of element `e` its type declares a number and plans
+    /// from an attribute, written as one reference to a list's entry that
+    /// may hold math (`upperValue="$l[1]"`): the number that cell holds,
+    /// its expression evaluated ([`Flow::ValueOf`], picked by the type
+    /// pass), through a hidden port, as a point's coordinate is
+    /// (`PlanCtx::entry_number`). A cell that holds math holds a handle,
+    /// which is no number: read as one, it was a silent wrong value. A
+    /// request inverts through it to the entry. An attribute a planner
+    /// reads is read so where it is parsed (`plan_scalar`).
+    fn plan_entry_numbers(&mut self, t: TemplateId, e: ElemId) {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let n = component_type.prop_defs().len();
+        for pi in 0..n {
+            let def = &component_type.prop_defs()[pi];
+            // A planner's own props are its to plan; the attributes it
+            // reads are read as numbers where they are parsed
+            // (`plan_scalar`).
+            if !matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. }) {
+                continue;
+            }
+            if !component_type
+                .prop_type(def.name)
+                .is_some_and(crate::components::PropType::is_number)
+            {
+                continue;
+            }
+            let plan = &self.tables[t.index()].plans[e.index()];
+            let Some(&Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))) = plan.props.get(pi)
+            else {
+                continue;
+            };
+            // A whole cell (`length="$n"` of a math input) the type pass
+            // reads as a number already.
+            if self.ar.refs[p.index()].entries.is_empty()
+                || !matches!(
+                    self.rd.ref_value_kind(&self.ar, t, p),
+                    None | Some(ValueKind::Math)
+                )
+            {
+                continue;
+            }
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            let held = Port::table(props.len());
+            let source = std::mem::replace(&mut props[pi], Source::value_of(held, held));
+            props.push(source);
+        }
+    }
+
     /// Whether `node` is the document's root element: the `<document>`
     /// the parser wraps the source in.
     fn is_root_node(&self, node: NodeId) -> bool {
@@ -626,6 +674,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;
         self.plan_links(t, e)?;
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
@@ -1142,6 +1191,13 @@ impl<'a> Planning<'a> {
             return Ok(ElemShape::Cloned);
         }
         if el == NodeId::NONE {
+            // A cell outlining made for a place of a whole range, row or
+            // column copied (`copy_grid_lines`): the place's text.
+            if let Some(p) = self.rd.own_row(t, e).extend
+                && let Some(shape) = self.place_text_shape(t, e, p)
+            {
+                return Ok(shape);
+            }
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.
             let row = self.rd.own_row(t, e);
@@ -1190,18 +1246,8 @@ impl<'a> Planning<'a> {
             && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)
             && crate::components::containers::spreadsheet::placement::is_place(ty)
         {
-            // A `<cell>` holds the place's text, as the current core's
-            // `cells` are texts: planned from its own record, its content
-            // that text.
-            if component_type.table_part() == Some(crate::components::TablePart::Cell)
-                && let Some(sel) = ty.resolve_prop("text")
-            {
-                let mut plan = self.ar.refs[p.index()].clone();
-                plan.prop = Some(RefProp::of(ty, sel));
-                let text = self.ar.push_ref(plan);
-                self.place_texts.insert((t, e), text);
-                self.tables[t.index()].plans[e.index()].extend = None;
-                return Ok(ElemShape::ByType(None));
+            if let Some(shape) = self.place_text_shape(t, e, p) {
+                return Ok(shape);
             }
             return Err(Error::Unsupported(
                 "an extend of a spreadsheet's cell by its address ($s.cellB3): reference its text instead ($s.cellB3.text)".into(),
@@ -1239,6 +1285,31 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[e.index()].extend = extend;
         Ok(ElemShape::ByType(extend))
+    }
+
+    /// A `<cell>` that extends a place of a spreadsheet's grid holds the
+    /// place's text, as the current core's `cells` are texts: planned
+    /// from its own record, its content that text. None for anything else.
+    fn place_text_shape(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<ElemShape> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        if self.ar.refs[p.index()].prop.is_some()
+            || component_type.table_part() != Some(crate::components::TablePart::Cell)
+        {
+            return None;
+        }
+        let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p) else {
+            return None;
+        };
+        if !crate::components::containers::spreadsheet::placement::is_place(ty) {
+            return None;
+        }
+        let sel = ty.resolve_prop("text")?;
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, sel));
+        let text = self.ar.push_ref(plan);
+        self.place_texts.insert((t, e), text);
+        self.tables[t.index()].plans[e.index()].extend = None;
+        Some(ElemShape::ByType(None))
     }
 
     /// Plans the synthesized root of a DAST that was not normalized: it has

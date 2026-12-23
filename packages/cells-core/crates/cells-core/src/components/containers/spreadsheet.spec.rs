@@ -170,4 +170,47 @@ spec! {
         request { "k.text" = "new" }
         expect { "c1.text" = "new" }
     }
+
+    // A spreadsheet's whole range, row, column or grid, extended by a
+    // block, a row or a column or written in a spreadsheet: a cell for
+    // each place, placed as written cells are (ADR 0134). A row without a
+    // rowNum goes after the lowest row that has a cell (#4146).
+    case "ranges, rows, columns and the grid copied into a spreadsheet" {
+        doenet r#"<spreadsheet name="s">
+                    <row><cell>A1</cell><cell>B1</cell><cell>C1</cell><cell>D1</cell></row>
+                    <row><cell>A2</cell><cell>B2</cell><cell>C2</cell><cell>D2</cell></row>
+                    <row><cell>A3</cell><cell>B3</cell><cell>C3</cell><cell>D3</cell></row>
+                    <row><cell>A4</cell><cell>B4</cell><cell>C4</cell><cell>D4</cell></row>
+                  </spreadsheet>
+                  <spreadsheet name="t">
+                    $s.rangeC3D4
+                    $s.rangeA1B4
+                    <cellBlock rowNum="3" colNum="1" extend="$s.rangeD2C1"/>
+                  </spreadsheet>
+                  <spreadsheet name="u">
+                    <row extend="$s.row2" rowNum="3"/>
+                    <column extend="$s.column3" colNum="5"/>
+                    $s.rowA
+                    $s.columnB
+                  </spreadsheet>
+                  <spreadsheet name="v"><cellBlock extend="$s.cells" rowNum="3" colNum="2"/></spreadsheet>
+                  <text name="x">$t.numRows $t.numColumns $t.cellA1 $t.cellB2 $t.cellC1 $t.cellD4 $t.cellA3 $t.cellB4</text>
+                  <text name="y">$u.numColumns $u.cellA3 $u.cellA5 $u.cellE2 $u.cellF4 [$u.cellA1]</text>
+                  <text name="z">$v.numRows $v.cellB3 $v.cellE6</text>
+                  <spreadsheet name="w">$s.rowA</spreadsheet><spreadsheet name="w2"><row extend="$s.rowA"/></spreadsheet>
+                  <text name="q">[$w.cellA1 $w.cellB1 $w.cellA2] [$w2.cellA1]</text>"#;
+        expect { "x.value" = "4 4 C3 D4 A1 B4 C1 D2", "y.value" = "6 A2 A1 C2 B4 []", "z.value" = "6 A1 D4", "q.value" = "[A1 B1 ] [A1]" }
+        diagnostics []
+    }
+
+    // Where nothing reads it as cells, a whole row is refused; so is a
+    // row of a range of two rows, and a row of a spreadsheet whose size
+    // a value decides.
+    case "a whole row, column or range is refused where it isn't cells" {
+        doenet r#"<spreadsheet name="s"><cell>a</cell></spreadsheet><number name="n">5</number>
+                  <spreadsheet name="r" minNumColumns="$n"><cell>a</cell></spreadsheet>
+                  <text>$s.row1</text>
+                  <spreadsheet><row extend="$s.rangeA1B2"/><row extend="$r.row1"/></spreadsheet>"#;
+        diagnostics ["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
 }
