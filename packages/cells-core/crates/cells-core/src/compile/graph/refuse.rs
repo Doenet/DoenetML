@@ -177,7 +177,7 @@ pub(crate) fn refuse_warnings(
     g: &TemplateGraph,
     d: &Defined,
     c: CompiledRef<'_>,
-) -> Vec<Diagnostic> {
+) -> std::result::Result<Vec<Diagnostic>, Failure> {
     let mut asked = Vec::new();
     let mut owner: Vec<(usize, usize, usize)> = Vec::new();
     let mut is_asked = vec![false; g.nodes.len()];
@@ -241,16 +241,28 @@ pub(crate) fn refuse_warnings(
                         .is_some_and(|v| v != 0.0)
                 })
         });
-        // An action's target: only that it can never take a write, the
-        // warning its press gives, at load (#3178, ACTIONS-1.2). Not yet
-        // the error #4120 asks for: the analysis still finds some targets
-        // that do take a write (an extend of a list, a text list, an
-        // award's credit) unwritable, and an error would box them.
+        // An action whose target can never take a write, as the DoenetML
+        // alone shows: an error at load, boxing the action (#4120,
+        // ACTIONS-1.2), where that is certain: an operator on the way has
+        // no inverse (a comparison), or a constant flag holds everything it
+        // reaches (`fixed`, a repeat's generated values). A target computed
+        // with no inverse this core knows (a line's equation, #4102) is
+        // the warning its press gives.
         if by_action {
             if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
                 let node = comp.elem.and_then(|(t, e)| {
                     Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
                 });
+                let certain = matches!(
+                    finding,
+                    Finding::Unwritable { drops: true } | Finding::Nowhere
+                );
+                if certain && node.is_some() {
+                    return Err(Failure {
+                        error: Error::ActionNeverActs(ty.tag().to_string()),
+                        node,
+                    });
+                }
                 let warning = Diagnostic::warning(
                     "doenet-w0223",
                     node,
@@ -368,7 +380,7 @@ pub(crate) fn refuse_warnings(
             ),
         });
     }
-    warnings
+    Ok(warnings)
 }
 
 /// The type of the component whose ports hold node `n`, if any.

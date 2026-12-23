@@ -626,7 +626,6 @@ impl ComponentType {
                 // Its axis labels' text (#3000).
                 ("xLabel", Is(Text)),
                 ("yLabel", Is(Text)),
-                ("grid", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
                 ("width", Is(Number)),
@@ -1153,6 +1152,8 @@ impl ComponentType {
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
                 ("equation", Is(Math)),
+                ("parMin", Is(Number)),
+                ("parMax", Is(Number)),
             ],
             Curve | EquilibriumCurve => &[
                 // 0, 1 or 2 for a function's graph, a parametric curve or a

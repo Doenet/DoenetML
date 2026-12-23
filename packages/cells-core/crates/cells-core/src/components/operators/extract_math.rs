@@ -44,6 +44,8 @@ component! {
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),        ..anchor
     }
     attributes {
+        // How its value is typeset, as a `<math>`'s.
+        renderMode: Choice(&["inline", "display"]),
         r#type: Text,
         operandNumber: Scalar,
         argumentNumber: Scalar,

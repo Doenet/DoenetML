@@ -1486,13 +1486,6 @@ expect:
     shows: "[graph] ⟦⟧"
     diagnostics:
         - { level: error, marks: "$g.grid" }
-expectedFailures:
-    cells:
-        ref: "#4078"
-        reason: "$g.grid is the grid's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$g.grid"'
 ```
 
 ```yaml case
@@ -3584,21 +3577,6 @@ steps:
               m2a: { anchor: [-8, 2] }
               m1b: { anchor: [-6, 3] }
               m2b: { anchor: [-5, -4] }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber has no value on an m, a text or their extends"
-        fails:
-            - "after the load: $m1.styleNumber is"
-            - "after the load: $m2.styleNumber is"
-            - "after the load: $m1a.styleNumber is"
-            - "after the load: $m2a.styleNumber is"
-            - "after the load: $m1c.styleNumber is"
-            - "after the load: $m2c.styleNumber is"
-            - "after the load: $m1b.styleNumber is"
-            - "after the load: $m2b.styleNumber is"
-            - "after the load: $m1d.styleNumber is"
-            - "after the load: $m2d.styleNumber is"
 ```
 
 ```yaml case
@@ -4195,8 +4173,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a text input takes no anchor, positionFromAnchor, draggable or disabled, and has none of them as a property"
+        ref: "#2985, #4153"
+        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
@@ -4517,8 +4495,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them, nor disabled, as a property"
+        ref: "#2985, #4153"
+        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"

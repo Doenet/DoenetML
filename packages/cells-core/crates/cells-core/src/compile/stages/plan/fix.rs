@@ -206,6 +206,10 @@ impl<'a> Planning<'a> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
         let (extend, cloned, copy) = (row.extend, row.cloned, row.copy);
+        // A cell that holds a place's text (`place_text_shape`) takes no
+        // flag from the place, which has none: what is typed into it
+        // reaches the place, and is held where it lands (ADR 0134).
+        let extend = extend.filter(|_| !self.place_texts.contains_key(&(t, e)));
         // One made again from its DoenetML (a collect or a conditional in a
         // copied container) reads its source's attribute.
         let node = row.attr_node(self.rd.dast, name);
@@ -859,7 +863,12 @@ fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
         .prop_defs()
         .iter()
         .enumerate()
-        .filter(|(_, d)| d.from == PropFrom::Hold || component_type.holds_a_boolean(d.name))
+        // Its style is no location: `fixLocation` leaves it to change
+        // (INHERITANCE-1.2, #2983).
+        .filter(|(_, d)| {
+            matches!(d.from, PropFrom::Hold | PropFrom::Style)
+                || component_type.holds_a_boolean(d.name)
+        })
         .map(|(i, _)| i as u16)
         .collect()
 }

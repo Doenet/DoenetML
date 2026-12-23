@@ -1,6 +1,6 @@
 an index that sums references and literals: cells 28 · essential 1 · constant 20 · instrs 7 · components 14
 an index that subtracts a reference, read when the document runs: cells 26 · essential 2 · constant 18 · instrs 6 · components 11
-refused: a sign with nothing after it: cells 20 · essential 0 · constant 20 · instrs 0 · components 10
+refused: a sign with nothing after it: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 from and to, by every name and by index: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
 nothing given: one to ten: cells 27 · essential 0 · constant 27 · instrs 0 · components 12
 from, step and length: cells 14 · essential 0 · constant 14 · instrs 0 · components 5

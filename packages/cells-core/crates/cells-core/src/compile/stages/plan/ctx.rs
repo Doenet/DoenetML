@@ -1242,10 +1242,11 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
-    /// Bare reference `p` to a wrapper of one as a reference to the
+    /// Bare reference `p`, an action's target, to a wrapper of one (or a
+    /// conditional content of cases of one each) as a reference to the
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
     pub(crate) fn through_one(&mut self, p: RefId) -> Option<RefId> {
-        self.p.through_one(self.t, p)
+        self.p.target_through_one(self.t, p)
     }
 
     /// How a point is constrained to what `p` names: its type's
@@ -1859,6 +1860,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// reference to it; none where it names no such list (LISTS-2.5).
     pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
         self.p.item_refs(self.t, p)
+    }
+
+    /// Whether reference `p` names a `<group>` holding several components,
+    /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
+    pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
+        self.p.names_group_of_several(self.t, p)
     }
 
     /// How this list reads the text of its items: its literal

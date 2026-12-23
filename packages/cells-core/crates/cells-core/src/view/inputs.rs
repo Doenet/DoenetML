@@ -391,7 +391,9 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
     out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
-    out.insert("choicesDisabled".into(), vec![false; n].into());
+    // A disabled choice is drawn disabled (choiceInput.choice-disabled).
+    let disabled: Vec<bool> = shown.iter().map(|&k| r.bool(k, "disabled")).collect();
+    out.insert("choicesDisabled".into(), disabled.into());
     // A choice its `hide` hides is not drawn (CORE-REQUESTS row 15).
     let hidden: Vec<bool> = shown.iter().map(|&k| hidden_by_hide(r, k)).collect();
     out.insert("choicesHidden".into(), hidden.into());
@@ -401,7 +403,7 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 
 /// The places selected among `n` choices: the selected indices, as many
 /// as are live, or the one selected index.
-fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
+pub(crate) fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
     if r.num(c, "selectMultiple") == 1.0 {
         let cells = list_cells(r.doc, c).to_vec();
         if cells.len() < 3 * n {

@@ -529,12 +529,27 @@ impl View {
         {
             return children;
         }
-        // A copied list of components among them is its items: in this
-        // mode no other `group` is an operand.
+        // A copied list of components among them is its items, each
+        // whole; a group of one is its component; a group of several is
+        // one operand, kept whole (LISTS-2.5).
         fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
             for ch in kids {
                 match ch {
-                    Child::Component(g) if is_tag(doc, g, "group") => {
+                    Child::Component(g)
+                        if doc
+                            .component_type(g)
+                            .plays(crate::components::Role::ItemList) =>
+                    {
+                        out.extend(doc.children(g).filter(|c| matches!(c, Child::Component(_))))
+                    }
+                    Child::Component(g)
+                        if is_tag(doc, g, "group")
+                            && doc
+                                .children(g)
+                                .filter(|c| matches!(c, Child::Component(_)))
+                                .count()
+                                <= 1 =>
+                    {
                         flat(doc, doc.children(g).collect(), out)
                     }
                     Child::Component(_) => out.push(ch),

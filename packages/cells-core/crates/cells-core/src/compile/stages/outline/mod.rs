@@ -47,6 +47,10 @@ struct Outlining<'a> {
     /// (`<cell extend="$s.cells[2][1]"/>`), expanded once the
     /// spreadsheets' grids are made; and whether they are.
     grid_copies: Vec<(TemplateId, ElemId)>,
+    /// `$ref` children naming a spreadsheet's whole range, row, column or
+    /// grid in a spreadsheet, made its cells once the grids are
+    /// (`make_grid_refs`).
+    grid_refs: Vec<(TemplateId, RefChildId)>,
     grids_made: bool,
     /// By (template, element), the container copies expanding now and
     /// those done: one reached again while it expands is a cycle.
@@ -149,9 +153,17 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
-            // A label in a text is its content (CORE-REQUESTS row 122).
-            if ComponentType::from_tag(dast.str(n))
-                .is_some_and(|ty| ty.def().flags.joins_elements && ty.prop_index("label").is_none())
+            // A label in a text is its content (CORE-REQUESTS row 122), and
+            // so is one in a list of texts, an entry of its text (#3163).
+            let list_of_texts = dast.str(n) == "list"
+                && dast.attr_peek(n, "type").is_some_and(|a| {
+                    matches!(dast.attr_children(a), [t] if dast.kind(*t) == NodeKind::Text
+                        && dast.str(*t).trim().eq_ignore_ascii_case("text"))
+                });
+            if list_of_texts
+                || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
+                    ty.def().flags.joins_elements && ty.prop_index("label").is_none()
+                })
             {
                 for &c in dast.children(n) {
                     if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
@@ -170,6 +182,7 @@ impl<'a> Outlining<'a> {
             work: Outline::default(),
             container_copies: Vec::new(),
             grid_copies: Vec::new(),
+            grid_refs: Vec::new(),
             grids_made: false,
             expanding: HashSet::default(),
             expanded: HashSet::default(),
@@ -260,6 +273,7 @@ impl<'a> Outlining<'a> {
             // is reported where it is read.
             let _ = self.expand_container_copy(t, e);
         }
+        self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());

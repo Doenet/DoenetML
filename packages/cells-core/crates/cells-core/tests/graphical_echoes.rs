@@ -171,3 +171,36 @@ fn a_lines_coefficients_read_by_their_names() {
     );
     assert_eq!(text(&doc, "p"), "-2 1 0");
 }
+
+/// A parabola's parameter range reads as the current core gives it: the
+/// whole line.
+#[test]
+fn a_parabolas_parameter_range_reads_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><parabola name="q"/></graph>
+        <p name="p">$q.parMin $q.parMax</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "-∞ ∞");
+}
+
+/// A value's anchor outside a graph is a constant nothing draws or drags:
+/// not writable, a text's or an image's; in a graph it is.
+#[test]
+fn an_anchor_outside_a_graph_is_not_writable() {
+    let doc = load(
+        r#"<text name="out" anchor="(1,2)">x</text><image name="im" anchor="(1,2)" source="a.png"><shortDescription>d</shortDescription></image>
+        <graph><shortDescription>G</shortDescription><text name="t" anchor="(1,2)">hi</text></graph>"#,
+    )
+    .unwrap();
+    let w = |n: &str, p: &str| doc.is_writable_prop(doc.resolve_path(n).unwrap(), p);
+    assert!(!w("out", "anchor") && !w("out", "anchorX") && !w("im", "anchor"));
+    assert!(w("t", "anchor"));
+}
