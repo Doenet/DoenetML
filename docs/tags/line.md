@@ -416,12 +416,6 @@ expect:
     references:
         - { ref: "$l.points[1]", value: "(a,2)" }
         - { ref: "$l.points[2]", value: "(3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $l.points[1] is"
 ```
 
 ```yaml case

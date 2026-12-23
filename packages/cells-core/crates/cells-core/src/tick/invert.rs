@@ -500,7 +500,10 @@ impl RequestEngine<'_> {
                 _ if desired.first().copied().flatten().is_none() => false,
                 // A math input's value: write the constant expression.
                 Op::Sym(_, _, s, start)
-                    if self.program.syms[s.index()].kind == SymKind::Evaluate =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Evaluate | SymKind::Coordinate
+                    ) =>
                 {
                     let expr = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");

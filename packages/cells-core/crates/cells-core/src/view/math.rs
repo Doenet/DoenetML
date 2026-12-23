@@ -35,7 +35,17 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
         return BLANK.into();
     }
     let value = r.num(c, "value");
-    r.display(c).number_text(value)
+    let display = r.display(c);
+    match crate::program::symbolic_handle(value) {
+        // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
+        // current core holds as math (#3441).
+        Some(h) => r
+            .doc
+            .math
+            .engine
+            .display_text(crate::sym::Handle::new(h), &display),
+        None => display.number_text(value),
+    }
 }
 
 /// A boolean prop as a boolean element's value: the blank when it is
@@ -61,7 +71,12 @@ fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) 
     if r.missing(c, prop) {
         return BLANK.into();
     }
-    number_latex(r.num(c, prop))
+    let v = r.num(c, prop);
+    if v.is_finite() {
+        number_latex(v)
+    } else {
+        r.number_shown_latex(v, &crate::sym::Display::default())
+    }
 }
 
 /// The text of a `<latex>`: its text as written and the LaTeX of the

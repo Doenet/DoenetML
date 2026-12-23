@@ -48,6 +48,9 @@ pub(crate) struct Plans {
     pub(crate) arena: Arena<RefId>,
     /// The math text of templates that may be symbolic.
     pub(crate) sym_text: HashMap<ExprId, SymText>,
+    /// The expressions written as a point's coordinates: one that is no
+    /// number is the symbolic number that shows it (#3441).
+    pub(crate) coord_exprs: crate::fx::HashSet<ExprId>,
     /// In a document with repeats, each symbolic math text's parse, made
     /// once. Empty in a document without repeats.
     pub(crate) sym_trees: HashMap<ExprId, OnceLock<std::result::Result<Tree<RefId>, String>>>,

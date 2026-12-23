@@ -201,12 +201,6 @@ steps:
       expect:
           renders:
               s: { endpoints: [[5, 2], [-2, 3]] }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $s.endpoints[1] is"
 ```
 
 ### lineSegment.dimensions: a segment's endpoints may have three coordinates

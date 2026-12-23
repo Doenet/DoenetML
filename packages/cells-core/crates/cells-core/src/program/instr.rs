@@ -51,6 +51,14 @@ pub enum SymKind {
     },
     /// The expression in input 0 as a number; NaN with free symbols.
     Evaluate,
+    /// A coordinate read from a math (#3441): the expression in input 0
+    /// as a number, as [`SymKind::Evaluate`] gives it, but an expression
+    /// that gives no number is the symbolic number that shows it, a
+    /// point's `q` read from an input. A request writes its number as the
+    /// expression, as `Evaluate`'s does. A plan names beside it the value
+    /// the coordinate is where it holds no math (a numeric math), which
+    /// the build reads instead.
+    Coordinate,
     /// Input 0 with `x` set to input 1.
     EvalAt,
     /// d/dx of input 0.
@@ -1326,7 +1334,7 @@ impl SymKind {
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
-            SymKind::Evaluate => 1,
+            SymKind::Evaluate | SymKind::Coordinate => 1,
             SymKind::Subset {
                 part: crate::sym::SubsetPart::Value,
                 ..
@@ -1649,6 +1657,7 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::IsBlank
                 | SymKind::Evaluate
+                | SymKind::Coordinate
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::ListCount
@@ -1772,6 +1781,9 @@ impl OpSpec {
                 | SymKind::AsMatrix
                 | SymKind::MatrixLines { .. },
             ) => n == 1 || n == 2,
+            // A coordinate's math, and in a plan the value it is where
+            // it holds no math (a numeric math), which the build reads.
+            OpSpec::Sym(SymKind::Coordinate) => n == 1 || n == 2,
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
@@ -1927,6 +1939,7 @@ mod arity {
                 post: Post::None,
             }),
             OpSpec::Sym(SymKind::Evaluate),
+            OpSpec::Sym(SymKind::Coordinate),
             OpSpec::Sym(SymKind::EvalAt),
             OpSpec::Sym(SymKind::Derivative),
             OpSpec::Sym(SymKind::Equals),
@@ -2313,13 +2326,14 @@ mod arity {
                     SymKind::ListAsTuple => 114,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
+                    SymKind::Coordinate => 120,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 148;
+    const N_TAGS: usize = 149;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2392,7 +2406,8 @@ mod arity {
                     SymKind::EntriesList
                     | SymKind::EntriesVector
                     | SymKind::AsMatrix
-                    | SymKind::MatrixLines { .. },
+                    | SymKind::MatrixLines { .. }
+                    | SymKind::Coordinate,
                 ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
