@@ -3030,15 +3030,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
 ```
 
 ```yaml case
@@ -3529,14 +3520,6 @@ steps:
       name: mi
       value: (3,5)
       expect: { shows: "3 (3,3) [(3,3)]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a warning that the request reaches a twice, and the edit is refused"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ### INTERACTION-1.4: dragging a whole object moves it rigidly, or not at all

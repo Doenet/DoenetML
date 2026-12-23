@@ -7,10 +7,10 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |  1015 | 6164 |   16% |
+| properties missing                                  |  1005 | 6164 |   16% |
 | … attribute echo                                    |    97 |      |       |
-| … computed                                          |   813 |      |       |
-| … meta                                              |    64 |      |       |
+| … computed                                          |   806 |      |       |
+| … meta                                              |    61 |      |       |
 | … style                                             |    41 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
 | attributes refused                                  |  1013 | 4865 |   21% |
@@ -66,9 +66,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           2/9 |    0 |     0 |    2 |        0 |           0/8 |
 | `chart`                          |         18/38 |    0 |     0 |    0 |       18 |         20/27 |
-| `choice`                         |          2/15 |    0 |     0 |    1 |        1 |          1/10 |
+| `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          1/10 |
 | `choiceInput`                    |          4/29 |    0 |     0 |    0 |        4 |          0/17 |
-| `circle`                         |          4/43 |    1 |     0 |    0 |        3 |         13/38 |
+| `circle`                         |          3/43 |    0 |     0 |    0 |        3 |         13/38 |
 | `clampFunction`                  |         35/54 |    0 |     2 |    0 |       33 |         20/35 |
 | `clampNumber`                    |         21/52 |    1 |     0 |    2 |       18 |         13/30 |
 | `cobwebPolyline`                 |          7/46 |    0 |     2 |    0 |        5 |         17/40 |
@@ -130,7 +130,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `hint`                           |           1/9 |    0 |     0 |    0 |        1 |           0/6 |
 | `hr`                             |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
 | `iff`                            |          1/21 |    0 |     0 |    0 |        1 |         13/18 |
-| `image`                          |          3/30 |    1 |     0 |    0 |        2 |          3/28 |
+| `image`                          |          2/30 |    0 |     0 |    0 |        2 |          3/28 |
 | `implies`                        |          1/21 |    0 |     0 |    0 |        1 |         13/18 |
 | `indexOf`                        |          6/13 |    0 |     0 |    0 |        6 |          2/14 |
 | `insert`                         |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
@@ -145,7 +145,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `isBlank`                        |          1/21 |    0 |     0 |    0 |        1 |         13/18 |
 | `isInteger`                      |          1/21 |    0 |     0 |    0 |        1 |         13/18 |
 | `isNumber`                       |          1/21 |    0 |     0 |    0 |        1 |         13/18 |
-| `label`                          |          4/19 |    1 |     0 |    0 |        3 |          0/13 |
+| `label`                          |          3/19 |    0 |     0 |    0 |        3 |          0/13 |
 | `latex`                          |         13/26 |    1 |     0 |    0 |       12 |          1/11 |
 | `lcm`                            |          6/52 |    1 |     0 |    2 |        3 |         11/30 |
 | `legend`                         |          1/15 |    0 |     0 |    0 |        1 |          2/13 |
@@ -203,8 +203,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |         11/27 |    1 |     0 |    0 |       10 |          2/13 |
 | `point`                          |          4/38 |    0 |     0 |    0 |        4 |          4/29 |
-| `polygon`                        |          3/40 |    0 |     0 |    0 |        3 |          5/38 |
-| `polyline`                       |          2/33 |    0 |     0 |    0 |        2 |          3/32 |
+| `polygon`                        |          1/40 |    0 |     0 |    0 |        1 |          5/38 |
+| `polyline`                       |          0/33 |    0 |     0 |    0 |        0 |          3/32 |
 | `pre`                            |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `premise`                        |           0/8 |    0 |     0 |    0 |        0 |           0/7 |
 | `pretzel`                        |          4/28 |    0 |     1 |    0 |        3 |          7/18 |
@@ -281,7 +281,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `textInput`                      |          7/30 |    1 |     0 |    0 |        6 |          3/17 |
 | `theorem`                        |          1/33 |    0 |     1 |    0 |        0 |          2/33 |
 | `title`                          |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
-| `triangle`                       |          3/40 |    0 |     0 |    0 |        3 |          5/38 |
+| `triangle`                       |          1/40 |    0 |     0 |    0 |        1 |          5/38 |
 | `triggerSet`                     |          2/12 |    1 |     0 |    0 |        1 |          3/14 |
 | `ul`                             |          1/19 |    0 |     0 |    0 |        1 |          1/17 |
 | `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/18 |

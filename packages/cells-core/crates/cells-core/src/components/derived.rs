@@ -916,6 +916,18 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(GRAPHICAL_NUMBER_SHOWN, "displaySmallAsZero", "1e-14"),
     echo(GRAPHICAL_NUMBER_SHOWN, "padZeros", "false"),
     echo(GRAPHICAL_NUMBER_SHOWN, "avoidScientificNotation", "false"),
+    // Whether a reader may drag it, as written (true by default), where
+    // the type honors it; a line's, a ray's, a curve's are not honored
+    // yet, and refused.
+    echo(
+        &[
+            ComponentType::Circle,
+            ComponentType::Image,
+            ComponentType::Label,
+        ],
+        "draggable",
+        "true",
+    ),
     echo_integer(&[ComponentType::Legend], "layer", "1"),
     echo(LAYERED_VALUES, "layer", "0"),
     // Whether it is a response, as written (ADR 0133): what an award

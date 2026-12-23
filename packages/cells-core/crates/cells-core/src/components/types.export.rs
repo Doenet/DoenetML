@@ -157,8 +157,12 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "preserveLastChoice",
         ],
     ),
-    // How an award or a when compares, over its answer (`compare_attrs`).
-    ("award", &["matchPartial"]),
+    // How an award or a when compares, over its answer (`compare_attrs`),
+    // and how an award reads its content (`math_read_over`).
+    (
+        "award",
+        &["matchPartial", "splitSymbols", "parseScientificNotation"],
+    ),
     ("when", &["matchPartial"]),
     (
         "aside",
@@ -412,7 +416,11 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     };
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
-        let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);
+        // An alternate name resolves as a reference reads it: as the
+        // prop it names (`values`, a choice input's `selectedValues`).
+        let keep = !n.starts_with('_')
+            && t.resolve_prop(t.canonical_prop(n)).is_some()
+            && !seen.contains(n);
         seen.push(n);
         keep
     });

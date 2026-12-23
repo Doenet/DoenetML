@@ -46,6 +46,12 @@ component! {
         // Always 1: the bridge draws it as a `<function>`'s curve.
         curve: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     // A point constrained to it rides its graph, as one constrained to a
     // `<function>` does.
