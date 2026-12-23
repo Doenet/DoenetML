@@ -491,7 +491,13 @@ impl Planning<'_> {
             return Ok(None);
         }
         let named = self.rd.prop_named(&self.ar, t, p, name)?;
-        self.ar.ref_mut(p).prop = named;
+        // A plan the compile spells: the reader takes the setting not
+        // given, not the default an author's `$m.displayDigits` reads
+        // (`walk`).
+        let spelled = format!("{}.{name}", self.ar.ref_display(d, p));
+        let plan = self.ar.ref_mut(p);
+        plan.prop = named;
+        plan.display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::reference(p)))
     }
 }
