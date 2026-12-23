@@ -3699,12 +3699,17 @@ expectedFailures:
 name: the max or min of several values takes no change, with a warning at the binding
 doenetML: |
     <number name="a">3</number><number name="b">4</number><max name="x">$a 2</max><min name="y">$b 9</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+    <p><max name="u"><number>3</number><number>6</number></max> <max name="v"><math fixed>3</math><math fixed>6</math></max></p><mathInput name="mu" bindValueTo="$u"/><mathInput name="mv" bindValueTo="$v"/><mathInput name="free" prefill="1"/>
 expect:
-    shows: "3 4 3 4 [3] [4]"
-    diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }]
+    shows: "3 4 3 4 [3] [4]6 6[6][6][1]"
+    diagnostics: &d [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }, { level: warning, marks: <mathInput name="mu" bindValueTo="$u"/> }, { level: warning, marks: <mathInput name="mv" bindValueTo="$v"/> }]
 steps:
-    - { do: typeMath, name: mi, value: "7", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
-    - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mu, value: "9", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mu, value: "x", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mv, value: "9", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][2]", diagnostics: *d } }
 expectedFailures:
     js:
         ref: "#3178"
@@ -3712,36 +3717,83 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after the load: no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
     cells:
         ref: "#3178"
         reason: "no warning at the binding: the inputs snap back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after the load: no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ```yaml case
 principle: INTERACTION-1.3
 name: a max of a changeable value and a fixed one takes no change, with a warning at the binding
 doenetML: |
-    <p><max name="x"><number>3</number><number fixed>6</number></max> <max name="y"><number fixed>3</number><number>6</number></max></p><mathInput name="mx" bindValueTo="$x"/><mathInput name="my" bindValueTo="$y"/><mathInput name="free" prefill="1"/>
+    <p><max name="x"><number>3</number><number fixed>6</number></max> <max name="y"><number fixed>3</number><number>6</number></max> <max name="z"><math fixed>3</math><math>6</math></max></p><mathInput name="mx" bindValueTo="$x"/><mathInput name="my" bindValueTo="$y"/><mathInput name="mz" bindValueTo="$z"/><mathInput name="free" prefill="1"/>
 expect:
-    shows: "6 6[6][6][1]"
+    shows: "6 6 6[6][6][6][1]"
     diagnostics: &d
         - { level: warning, marks: <mathInput name="mx" bindValueTo="$x"/> }
         - { level: warning, marks: <mathInput name="my" bindValueTo="$y"/> }
+        - { level: warning, marks: <mathInput name="mz" bindValueTo="$z"/> }
 steps:
-    - { do: typeMath, name: mx, value: "9", expect: { shows: "6 6[6][6][1]", diagnostics: *d } }
-    - { do: typeMath, name: my, value: "2", expect: { shows: "6 6[6][6][1]", diagnostics: *d } }
-    - { do: typeMath, name: free, value: "2", expect: { shows: "6 6[6][6][2]", diagnostics: *d } }
+    - { do: typeMath, name: mx, value: "9", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: my, value: "2", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mz, value: "9", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mz, value: "x", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "6 6 6[6][6][6][2]", diagnostics: *d } }
 expectedFailures:
     js:
         ref: "#4667, #3178"
@@ -3749,27 +3801,49 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
     cells:
         ref: "#3178"
         reason: "no warning at the binding: the inputs snap back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins

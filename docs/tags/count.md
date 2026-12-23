@@ -86,17 +86,27 @@ principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
 name: items written as text or as references side by side, a list or a count among them, whatever the count's attributes, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
-    <p><count>3 17 1</count>|<count>6/2 17 5-4</count>|<count>$a$b$c</count>|<count>$a $b $c</count>|<count>x x+y x+y+z</count>|<count><list type="number">3 17 5-4</list></count>|<count><list type="math">x x+y x+y+z</list></count>|<count><math>3</math><count><number>17</number><number>1</number></count></count>|<count name="k" forceSymbolic simplify><math>6/2</math><math>x</math><number>1</number></count>|<count forceNumeric>x y z</count>|<count extend="$k"/></p>
+    <p><count name="t">3 17 1</count>|<count>6/2 17 5-4</count>|<count>$a$b$c</count>|<count>$a $b $c</count>|<count name="xc">x x+y x+y+z</count>|<count><list type="number">3 17 5-4</list></count>|<count><list type="math">x x+y x+y+z</list></count>|<count name="o"><math>3</math><count><number>17</number><number>1</number></count></count>|<count name="k" forceSymbolic simplify><math>6/2</math><math>x</math><number>1</number></count>|<count name="f" forceNumeric>x y z</count>|<count name="ek" extend="$k"/></p>
 expect:
     shows: "3|3|3|3|3|3|3|2|3|3|3"
     references:
+        - { ref: $t.isNumber, value: true }
+        - { ref: $xc.isNumber, value: true }
+        - { ref: $o.isNumber, value: true }
         - { ref: $k.isNumber, value: true }
+        - { ref: $f.isNumber, value: true }
+        - { ref: $ek.isNumber, value: true }
 expectedFailures:
     cells:
         ref: "#2987"
         reason: "a count has no isNumber"
         fails:
+            - "after the load: $t.isNumber is"
+            - "after the load: $xc.isNumber is"
+            - "after the load: $o.isNumber is"
             - "after the load: $k.isNumber is"
+            - "after the load: $f.isNumber is"
+            - "after the load: $ek.isNumber is"
 ```
 
 ```yaml case

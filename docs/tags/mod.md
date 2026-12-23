@@ -21,6 +21,19 @@ principle: [LISTS-1.6, REFERENCES-2.4]
 name: numbers written as text, references side by side, a mod among them, and an extend
 doenetML: |
     <setup><number name="s">17</number><number name="t">3</number><math name="u">3</math></setup>
-    <p><mod>17 3</mod>|<mod name="mn"><number>17</number><number>3</number></mod>|<mod>$s$t</mod>|<mod>$s $t</mod>|<mod>$s$u</mod>|<mod><math>17</math><mod><number>16</number><number>9</number></mod></mod>|<mod extend="$mn"/></p>
-expect: { shows: "2|2|2|2|2|3|2" }
+    <p><mod>17 3</mod>|<mod name="mn"><number>17</number><number>3</number></mod>|<mod>$s$t</mod>|<mod>$s $t</mod>|<mod>$s$u</mod>|<mod name="o"><math>17</math><mod><number>16</number><number>9</number></mod></mod>|<mod name="em" extend="$mn"/></p>
+expect:
+    shows: "2|2|2|2|2|3|2"
+    references:
+        - { ref: $mn.isNumber, value: true }
+        - { ref: $o.isNumber, value: true }
+        - { ref: $em.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a mod has no isNumber"
+        fails:
+            - "after the load: $mn.isNumber is"
+            - "after the load: $o.isNumber is"
+            - "after the load: $em.isNumber is"
 ```

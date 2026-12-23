@@ -109,9 +109,25 @@ principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
 name: items written as text, references side by side, a list or a max among them, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
-    <p><max>3 17 1</max>|<max>$a$b$c</max>|<max>$a $b $c</max>|<max><list type="number">3 17 5-4</list></max>|<max><math>3</math><max><number>17</number><number>1</number></max></max>|<max name="s">x x+y x+y+z</max>|<max extend="$s"/></p>
+    <p><max name="n">3 17 1</max>|<max>$a$b$c</max>|<max>$a $b $c</max>|<max><list type="number">3 17 5-4</list></max>|<max name="o"><math>3</math><max><number>17</number><number>1</number></max></max>|<max name="en" extend="$n"/>|<max name="s">x x+y x+y+z</max>|<max name="es" extend="$s"/></p>
 expect:
-    shows: "17|17|17|17|17|\\operatorname{max}( x, x + y, x + y + z )|\\operatorname{max}( x, x + y, x + y + z )"
+    shows: "17|17|17|17|17|17|\\operatorname{max}( x, x + y, x + y + z )|\\operatorname{max}( x, x + y, x + y + z )"
+    references:
+        - { ref: $n.isNumber, value: true }
+        - { ref: $o.isNumber, value: true }
+        - { ref: $en.isNumber, value: true }
+        - { ref: $s.isNumber, value: false }
+        - { ref: $es.isNumber, value: false }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a max has no isNumber"
+        fails:
+            - "after the load: $n.isNumber is"
+            - "after the load: $o.isNumber is"
+            - "after the load: $en.isNumber is"
+            - "after the load: $s.isNumber is"
+            - "after the load: $es.isNumber is"
 ```
 
 ```yaml case

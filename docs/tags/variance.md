@@ -107,17 +107,19 @@ expectedFailures:
 ```yaml case
 principle: VALUES-2.11
 name: a math and a variance among the items
-doenetML: <p><variance name="w"><math>3</math><variance><number>17</number><number>5-4</number></variance></variance> <variance population><math>4</math><variance population><number>17</number><number>5-4</number></variance></variance></p>
+doenetML: <p><variance name="w"><math>3</math><variance><number>17</number><number>5-4</number></variance></variance> <variance name="wp" population><math>4</math><variance population><number>17</number><number>5-4</number></variance></variance></p>
 expect:
     shows: "7812.5 900"
     references:
         - { ref: $w.isNumber, value: true }
+        - { ref: $wp.isNumber, value: true }
 expectedFailures:
     cells:
         ref: "#2987"
         reason: "a variance has no isNumber"
         fails:
             - "after the load: $w.isNumber is"
+            - "after the load: $wp.isNumber is"
 ```
 
 ```yaml case
@@ -138,4 +140,11 @@ expect:
         - { ref: $ph, value: 833.25 }
         - { ref: $ev, value: 4.916666666666667 }
         - { ref: $eph, value: 833.25 }
+        - { ref: $epv.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a variance has no isNumber"
+        fails:
+            - "after the load: $epv.isNumber is"
 ```

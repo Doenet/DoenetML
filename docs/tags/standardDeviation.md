@@ -87,14 +87,36 @@ principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
 name: items written as text, references side by side, a list among them, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
-    <p><standardDeviation name="w">3 17 1</standardDeviation>|<standardDeviation>$a$b$c</standardDeviation>|<standardDeviation>$a $b $c</standardDeviation>|<standardDeviation><list type="number">3 17 5-4</list></standardDeviation>|<standardDeviation extend="$w"/></p>
-expect: { shows: "8.72|8.72|8.72|8.72|8.72" }
+    <p><standardDeviation name="w">3 17 1</standardDeviation>|<standardDeviation>$a$b$c</standardDeviation>|<standardDeviation>$a $b $c</standardDeviation>|<standardDeviation><list type="number">3 17 5-4</list></standardDeviation>|<standardDeviation name="ew" extend="$w"/></p>
+expect:
+    shows: "8.72|8.72|8.72|8.72|8.72"
+    references:
+        - { ref: $w.isNumber, value: true }
+        - { ref: $ew.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a standard deviation has no isNumber"
+        fails:
+            - "after the load: $w.isNumber is"
+            - "after the load: $ew.isNumber is"
 ```
 
 ```yaml case
 name: a math and a standard deviation among the items
-doenetML: <p><standardDeviation><math>3</math><standardDeviation><number>17</number><number>5-4</number></standardDeviation></standardDeviation> <standardDeviation population><math>3</math><standardDeviation population><number>17</number><number>5-4</number></standardDeviation></standardDeviation></p>
-expect: { shows: "5.88 2.5" }
+doenetML: <p><standardDeviation name="o"><math>3</math><standardDeviation><number>17</number><number>5-4</number></standardDeviation></standardDeviation> <standardDeviation name="op" population><math>3</math><standardDeviation population><number>17</number><number>5-4</number></standardDeviation></standardDeviation></p>
+expect:
+    shows: "5.88 2.5"
+    references:
+        - { ref: $o.isNumber, value: true }
+        - { ref: $op.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a standard deviation has no isNumber"
+        fails:
+            - "after the load: $o.isNumber is"
+            - "after the load: $op.isNumber is"
 ```
 
 ```yaml case
@@ -115,4 +137,11 @@ expect:
         - { ref: $pt, value: 28.86607004772212 }
         - { ref: $es, value: 2.217355782608345 }
         - { ref: $ept, value: 28.86607004772212 }
+        - { ref: $eps.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a standard deviation has no isNumber"
+        fails:
+            - "after the load: $eps.isNumber is"
 ```
