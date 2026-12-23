@@ -5146,7 +5146,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3689"
-        reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer; isResponse is refused too (#2982)"
+        reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
@@ -5309,7 +5309,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a repeat inside a <when> is refused, so the answer is an error box (isResponse: #2982; numSubmittedResponses: #2991)"
+        reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award><when>(<repeatForSequence'
