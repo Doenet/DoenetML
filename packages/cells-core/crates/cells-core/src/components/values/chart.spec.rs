@@ -23,4 +23,15 @@ spec! {
         diagnostics["cells-chart-no-type", "cells-chart-no-type"]
         expect { "c.values" = [4, 9, 2], "d.values" = 4, "d.numValues" = 1, "c.type" = "", "d.type" = "" }
     }
+
+    // The aspect ratio, the bars' width and the title it is drawn with: as
+    // written where the drawing can use it, else the defaults (#2866).
+    case "a chart's aspectRatio, barWidth and title" {
+        doenet r#"<chart name="a" type="bar" barWidth="0.5" aspectRatio="2"><shortDescription>d</shortDescription><title>Sales</title>4 9 2</chart>
+                  <chart name="b" type="bar" barWidth="5" aspectRatio="-1"><shortDescription>d</shortDescription>4</chart>
+                  <number name="w">0.3</number><chart name="d" type="bar" barWidth="$w"><shortDescription>d</shortDescription>4</chart>
+                  <text name="t">$a.barWidth $a.aspectRatio [$a.title]|$b.barWidth $b.aspectRatio [$b.title]|$d.barWidth</text>"#;
+        expect { "t.value" = "0.5 2 [Sales]|0.8 1.5 []|0.3" }
+        diagnostics ["doenet-w0143"]
+    }
 }
