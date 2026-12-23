@@ -1209,7 +1209,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\"><mathInput name=\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><mathInput name=\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a4\"><mathInput name=\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
             - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
@@ -2831,18 +2830,13 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award>$c</award></'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$c</award>'
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award>$r</award></'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$r</award>'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><sequence'
             - 'after the load: unexpected error cells-unsupported at "<award><sequence type=\"letters\"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award>$gc</award></'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$gc</award>'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award>$s1</award></'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
 ```
 
@@ -3297,11 +3291,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "an award outside an answer is refused, and <Award> gets no unknown-tag error"
+        reason: "the answer draws a check-work button though it has nothing to check, and the <Award>'s box in it shows no code"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<Award name=\"aw2\" copy=\"$aw\"/>'
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><Award name=\"aw2\"'
 ```
 
 ```yaml case
@@ -3344,16 +3336,6 @@ steps:
     - { do: submit, name: t, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: w, expect: { shows: "[] [answer] [answer] [answer] 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "an award outside an answer, and a copy of one, are refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"t\"><award copy=\"$text\"/></'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award copy=\"$boolean\"/>'
-            - 'unexpected error cells-unsupported at "<answer name=\"w\"><award copy=\"$when\"><'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ```yaml case

@@ -126,6 +126,9 @@ impl<'a> Planning<'a> {
                 },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // A child boxed as an error (an unknown tag, NAMES-1.1): the
+                // error is at it, as at an award boxed for how it is made.
+                ty if ty.plays(Role::Refused) => boxed_awards = true,
                 // The text a text answer compares with (ADR 0067).
                 _ if text_child == Some(self.rd.owned_row(t, e, k).node) => {}
                 // The boolean a boolean answer compares with (ADR 0077).
