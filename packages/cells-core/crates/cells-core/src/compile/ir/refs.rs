@@ -113,8 +113,10 @@ pub(crate) enum IndexTerm {
     /// The position of the iteration `hops` template levels up from the
     /// referencing element.
     Iter(u32),
-    /// The value of the cell the plan names (`$r[$n]`): a dynamic index.
-    Cell(RefId),
+    /// The value of the cell the plan names (`$r[$n]`): a dynamic index;
+    /// with `true`, subtracted (`$s[$i-$j]`, row 8 of the viewer's core
+    /// requests).
+    Cell(RefId, bool),
 }
 
 /// An index into a list (`$r[k]`): the sum of its terms.
@@ -149,7 +151,7 @@ impl IndexPlan {
     /// Whether the index reads a cell, so which item it names is known
     /// only when the document runs.
     pub(crate) fn is_dynamic(&self) -> bool {
-        self.terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+        self.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
     }
 }
 
