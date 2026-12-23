@@ -1520,6 +1520,63 @@ impl<'a> PlanCtx<'_, 'a> {
                 .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
     }
 
+    /// The references in `nodes`, the element's content, by their place
+    /// among them, that its `referencesAreFunctionSymbols` names, as a
+    /// `<math>`'s (`Outline::ref_functions`, #2986): each one written as
+    /// one of the references listed. None when it writes none.
+    pub(crate) fn ref_function_symbols(&self, nodes: &[NodeId]) -> Vec<u32> {
+        let node = self.node();
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return Vec::new();
+        }
+        let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
+            return Vec::new();
+        };
+        let listed: Vec<String> = d
+            .attr_children(a)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Macro)
+            .map(|&n| spell_math(d, &[n]))
+            .collect();
+        spliced(d, nodes)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Macro)
+            .enumerate()
+            .filter(|&(_, &n)| listed.contains(&spell_math(d, &[n])))
+            .map(|(i, _)| i as u32)
+            .collect()
+    }
+
+    /// The text attribute `name` holds as it reads the element's math
+    /// text: as written on it, else on the operator over math it is
+    /// written in, and so on out (`over_math::gives_math_read`), as the
+    /// current core's maths fall back to their parent's `splitSymbols`,
+    /// `functionSymbols` and `parseScientificNotation`.
+    pub(crate) fn operator_attr_text(&self, name: &str) -> Option<String> {
+        if let Some(text) = self.written_attr_text(name) {
+            return Some(text);
+        }
+        let rd = &self.p.rd;
+        let (mut t, mut e) = (self.t, self.e);
+        while let Some((at, ae, row)) = rd.enclosing_row(t, e) {
+            if !crate::components::operators::over_math::gives_math_read(row.component_type)
+                || row.node == NodeId::NONE
+            {
+                return None;
+            }
+            if let Some(text) = rd
+                .dast
+                .attr_peek(row.node, name)
+                .and_then(|a| rd.attr_text(a))
+            {
+                return Some(text);
+            }
+            (t, e) = (at, ae);
+        }
+        None
+    }
+
     /// The text attribute `name` holds as the element writes it, when it
     /// is text alone.
     pub(crate) fn written_attr_text(&self, name: &str) -> Option<String> {
@@ -2782,6 +2839,19 @@ impl<'a> PlanCtx<'_, 'a> {
         let id = ar.arena.push(Expr::Operator(args.to_vec()));
         ar.sym_text.insert(id, SymText::Spelled(text));
         id
+    }
+
+    /// Expression `id`, an operator's spelled over its operands, read as
+    /// `opts` say: the `splitSymbols`, `functionSymbols` and
+    /// `parseScientificNotation` of an operator whose text operands all
+    /// read so (a `<sum>`'s).
+    pub(crate) fn read_as(&mut self, id: ExprId, opts: crate::sym::ParseOpts) {
+        let ar = &mut self.p.ar;
+        if let Some(SymText::Spelled(text)) = ar.sym_text.get(&id) {
+            let text = text.clone();
+            ar.sym_text
+                .insert(id, SymText::SpelledAs(text, Box::new(opts)));
+        }
     }
 
     /// Expression `id`, an operator over `operand` spelled as the operand

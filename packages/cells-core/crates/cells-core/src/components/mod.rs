@@ -2539,7 +2539,14 @@ mod tests {
         // element is that element's literal LaTeX (#2996).
         // `item_ref`: item `k` of a repeat or a collect whose count is a
         // cell, an entry of a capped list over it (ADR 0129, amended).
-        const PLAN_CTX_METHODS: usize = 152;
+        // `ref_function_symbols`: the references a one-input operator
+        // over math reads as function symbols in its text, as a
+        // `<math>`'s `referencesAreFunctionSymbols` (#2986).
+        // `read_as`: an operator's expression read as its text operands
+        // are, a `<sum splitSymbols="false">`'s.
+        // `operator_attr_text`: how an operator over math reads its text,
+        // as written or as an operator it is written in says.
+        const PLAN_CTX_METHODS: usize = 155;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
