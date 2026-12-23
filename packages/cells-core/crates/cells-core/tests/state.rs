@@ -596,3 +596,29 @@ fn a_capped_list_write_comes_back() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(shown(&fresh), "7");
 }
+
+// A coordinate that is no number is saved as the math it stands for, and
+// comes back a symbolic number (ADR 0139), not the plain NaN.
+#[test]
+fn a_coordinate_that_is_no_number_comes_back_as_its_math() {
+    let src = r#"<graph><point name="p">(1,2)</point></graph><p name="t">$p $p.x</p>"#;
+    let mut doc = load(src).unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    let h = doc.parse_math_for(p, "b+1").unwrap();
+    let cell = doc.cell("p", "x").unwrap();
+    doc.request(&[Request {
+        cell,
+        value: cells_core::program::symbolic(h as u32),
+    }]);
+    let saved = doc.save_state();
+    let state: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(
+        state["state"],
+        serde_json::json!([[[], "p", "x", "s", "b + 1"]])
+    );
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let text = |d: &Document| d.rendered_text(d.resolve_path("t").unwrap());
+    assert_eq!(text(&fresh), "(b + 1, 2) b + 1");
+    assert_eq!(text(&fresh), text(&doc));
+}

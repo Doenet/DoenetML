@@ -1212,6 +1212,14 @@ impl<'a> Planning<'a> {
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.
             let row = self.rd.own_row(t, e);
+            // A conditional following another, made for a copy of an
+            // interface name (#3840): planned by type, its case that one's.
+            if let Body::Choice(c) = row.body
+                && self.rd.choice(c).follows.is_some()
+                && self.rd.choice(c).reactive
+            {
+                return Ok(ElemShape::ByType(None));
+            }
             // A conditional rebuilt in a copied container (#3839) is its
             // own, planned from its DoenetML where it stands.
             if row.source != NodeId::NONE

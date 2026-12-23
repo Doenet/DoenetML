@@ -413,18 +413,6 @@ steps:
           shows: "[4] [5] 5"
           references:
               - { ref: $b, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3602"
-        reason: "a prefill naming another input is unsupported: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $b is"
-            - "after step 1 (typeMath): $b.valueChanged is"
-            - "after step 2 (typeMath): Error"
 ```
 
 ```yaml case
@@ -535,10 +523,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3649"
-        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too; valueChanged is 0 and never set (#3612)"
+        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too"
         fails:
             - "after step 2 (setBoolean): shows"
-            - "after step 2 (setBoolean): $b.valueChanged is"
             - "after step 4 (setBoolean): shows"
             - "after step 4 (setBoolean): $b is"
             - "after step 5 (reload): shows"
@@ -583,13 +570,10 @@ expectedFailures:
             - "after step 2 (typeMath): $b is"
     cells:
         ref: "#3602"
-        reason: "a prefill naming another input is unsupported: errors, and no inputs"
+        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue: the prototype team's); the core ends it"
         fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"c\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): Error"
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $b is"
 ```
 
 ```yaml case
@@ -1014,13 +998,6 @@ steps:
           references:
               - { ref: $a.valueChanged, value: false }
               - { ref: $c.valueChanged, value: false }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $c.valueChanged is"
-            - "after step 4 (reload): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1077,12 +1054,6 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): $c.valueChanged is"
             - "after step 3 (setBoolean): $g.valueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 6 (setBoolean): $c.valueChanged is"
-            - "after step 7 (setBoolean): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1174,11 +1145,6 @@ expectedFailures:
             - "after step 4 (click): $t.immediateValueChanged is"
             - "after step 5 (typeText): $p.valueChanged is"
             - "after step 5 (typeText): $p.immediateValueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $y.valueChanged is"
 ```
 
 ```yaml case
@@ -1301,12 +1267,6 @@ expectedFailures:
     js:
         ref: "#3697"
         reason: "choosing the choice it has marks it changed"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (choose): shows"
-    cells:
-        ref: "#3696"
-        reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
         fails:
             - "after step 1 (choose): shows"
             - "after step 2 (choose): shows"
@@ -2944,7 +2904,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: points in a repeat that read each other, dragged, write the values they read
+name: points in a repeat that read each other, either one dragged, write the values they read
 doenetML: |
     <graph><repeatForSequence from="1" to="3" valueName="n" name="repeat"><point name="P1">($q $n^2, $P2.x)</point><point name="P2">($r $n, $P1.x)</point></repeatForSequence></graph>
     <p><math name="q">1</math> <math name="r">1</math></p>
@@ -2959,6 +2919,16 @@ steps:
               - { ref: "$repeat[2].P1", value: "(8, 6)" }
               - { ref: "$repeat[3].P1", value: "(18, 9)" }
               - { ref: "$repeat[1].P2", value: "(3, 2)" }
+    - do: drag
+      name: repeat[1].P2
+      to: [5, 7]
+      expect:
+          shows: "[graph] 7 5"
+          references:
+              - { ref: "$repeat[1].P2", value: "(5, 7)" }
+              - { ref: "$repeat[1].P1", value: "(7, 5)" }
+              - { ref: "$repeat[2].P1", value: "(28, 10)" }
+              - { ref: "$repeat[3].P2", value: "(15, 63)" }
 ```
 
 ```yaml case
@@ -3767,13 +3737,6 @@ steps:
           renders:
               B: { coords: [4, 4] }
               w: { tail: [2, 2], head: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#2870"
-        reason: "the core API takes a whole vector's drag as two changes, its tail and its head, and refuses the tail's alone (written from a fixed point) while writing the head, so the vector deforms; the core never sees the tail asked"
-        fails:
-            - "after step 1 (drag): renders B: coords is"
-            - "after step 1 (drag): renders v: head is"
 ```
 
 ```yaml case

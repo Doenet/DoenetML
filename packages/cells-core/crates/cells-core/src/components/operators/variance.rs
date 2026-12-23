@@ -47,6 +47,13 @@ component! {
         population: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,
+        // How its text operands are read, as the current core's operand
+        // `<math>`s take them from it (`over_math::operand_reading`); its
+        // `format` they don't take, so it changes nothing.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
         // Done to its value after the operator, as a `<math>`'s: a
         // simplify one of its levels (ADR 0095).
         simplify: Text,
@@ -86,7 +93,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
-    let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     // Over math, a population written as a literal: the expression's
     // shape depends on it.
     let population = attrs.population.literal().map(|v| v != 0.0);
@@ -106,6 +113,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
             } else {
                 let twice = [args.as_slice(), args.as_slice()].concat();
                 let id = ctx.operator_expr(&twice, |texts| spelled(reduction, population, texts));
+                if let Some(opts) = over_math::operand_reading(ctx) {
+                    ctx.read_as(id, opts);
+                }
                 kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
             }
         }
