@@ -302,8 +302,9 @@ fn census() {
     // reads (CORE-REQUESTS 126): 1 more, dead; a repeat's, the list of its
     // iterations' values (#3822): 4 more, dead. A graph bound read from an
     // input keeps its default while the input isn't a number (#3072):
-    // `sir.doenet`'s four bounds, 5 more, dead.
-    assert!(golden[0] <= 250 && golden[1] == 529, "{golden:?}");
+    // `sir.doenet`'s four bounds, 5 more, dead, which the changes merged
+    // with it the same day took off again elsewhere: 524 together.
+    assert!(golden[0] <= 250 && golden[1] == 524, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
