@@ -524,6 +524,18 @@ impl<'c> Builder<'c> {
                     None => return Ok(vec![self.missing_slot()]),
                 }
             }
+            // A matrix's rows or columns with two indices: the entry of the
+            // matrix itself they name.
+            let entries = self.compiled.plans.refs[plan.index()].entries.clone();
+            if let Some(cols) = crate::components::derived::matrix_line(op)
+                && let [a, b] = &entries[..]
+            {
+                let mut slots = vec![inputs[0]];
+                for entry in if cols { [b, a] } else { [a, b] } {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
+            }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let slot = self.op_slot(spec, &inputs, scope);
             let held = match crate::components::derived::holds(op) {
@@ -534,6 +546,13 @@ impl<'c> Builder<'c> {
             self.derived.insert(slot, held);
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
+            }
+            if crate::components::derived::matrix_line(op).is_some() {
+                let mut slots = vec![slot];
+                for entry in &entries {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
             }
             return Ok(vec![slot]);
         }

@@ -409,9 +409,9 @@ pub(crate) fn constrain(
 }
 
 /// The most iterations of a repeat of objects written in a constraint
-/// whose count follows a value (#3380) the constraint reads: one past the
-/// count the repeat has names nothing, so the program skips it. Forty
-/// lines read 200 values, within a program's cap (`MAX_WIDE_VEC_IN`).
+/// (#3380), its count written literally: forty lines read 200 values,
+/// within a program's cap (`MAX_WIDE_VEC_IN`). A count that follows a
+/// value is refused, as is one above this.
 const REPEAT_OBJECTS: usize = 40;
 
 /// A constraint program's inputs as planned so far
@@ -650,13 +650,19 @@ impl Program {
                         resolved.push(Resolved::Points(points));
                         continue;
                     }
-                    // A repeat of objects (`<repeatForSequence to="$n"><line
+                    // A repeat of objects (`<repeatForSequence to="3"><line
                     // …/></repeatForSequence>`, #3380): each iteration's
-                    // object a target, as many as its count written, else
-                    // up to `REPEAT_OBJECTS`; one past the count it has
-                    // names nothing, missing, which the program skips.
+                    // object a target. A count that follows a value, or
+                    // more than `REPEAT_OBJECTS`, is refused: a program's
+                    // inputs are fixed when it is planned, and no target
+                    // may be left out unseen.
                     let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
                         return Err(error);
+                    };
+                    let Some(objects) = objects else {
+                        return Err(Error::Unsupported(format!(
+                            "a repeat in a constraint whose count follows a value, or is more than {REPEAT_OBJECTS}: a constraint reads a count of objects fixed when the document loads"
+                        )));
                     };
                     let Some(target) = ty
                         .def()

@@ -85,11 +85,6 @@ containers! {
     /// problems each on a page in a `<problems>` are its items.
     page: ["page"] with [passes_both];
 
-    /// `<caption>`: the caption of the figure it sits in.
-    caption: ["caption"] {
-        list_item: Naming,
-    };
-
     /// `_postponeRenderContainer`: what the parser wraps a solution's
     /// content in (a proof's or an aside's with `postponeRendering`), so
     /// the current core makes it only once opened. Here it is built
@@ -98,13 +93,71 @@ containers! {
     postpone_render_container: ["_postponeRenderContainer"] {
         structure: Transparent,
     };
+}
 
-    /// `<footnote>`: a marker in the text, its number among the
-    /// document's footnotes (ADR 0044), whose content is shown on
-    /// demand.
-    footnote: ["footnote"] {
+/// `<caption>`: the caption of the figure it sits in.
+pub(crate) mod caption {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<caption>`: the caption of the figure it sits in; `text` its
+        /// content's text.
+        tags: ["caption"],
+        flags: [container],
+        list_item: Naming,
+        props {
+            text: by_planner { text, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
+    }
+}
+
+/// `<footnote>`: a marker in the text.
+pub(crate) mod footnote {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<footnote>`: a marker in the text, its number among the
+        /// document's footnotes (ADR 0044), whose content is shown on
+        /// demand; `text` its content's text.
+        tags: ["footnote"],
+        flags: [container],
         counted: Footnotes,
-    };
+        props {
+            text: by_planner { text, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
+    }
 }
 
 // markup-text group
@@ -214,19 +267,69 @@ pub(crate) mod proof {
             asList: echo("false"),
             // As written, else its cascade's `boxAll` (the planner's).
             boxed: echo("false"),
+            // Its last `<title>` child's text, else "Proof" unless its
+            // flags leave its name out, as the current core's.
+            title: by_planner { text, derived },
         }
         presentation { boxed, postponeRendering }
         attributes {
             collapsible: Flag(true),
             startOpen: Flag(false),
+            // Which words its untitled heading shows (ADR 0058), and the
+            // name it goes by: the view composes the heading from them.
+            includeAutoName: LiteralFlag,
+            includeAutoNameIfNoTitle: LiteralFlag,
+            noAutoTitle: LiteralFlag,
+            renameTo: Text,
         }
         planner: Plan(plan),
+    }
+
+    /// Its title, where the document reads it (ADR 0127).
+    fn title(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Source {
+        if !ctx.reads_prop("title") {
+            return Source::absent();
+        }
+        let text =
+            |ctx: &mut PlanCtx<'_, '_>, s: &str| Source::Leaf(Leaf::GivenText(Some(ctx.intern(s))));
+        match ctx.kept_child_text(ComponentType::Title) {
+            Some(Some(child)) => return text(ctx, &child),
+            Some(None) => {
+                return match ctx.kept_child(ComponentType::Title) {
+                    Some(t) => t.port(crate::components::containers::title::VALUE),
+                    None => Source::absent(),
+                };
+            }
+            None => {}
+        }
+        let flags = [
+            attrs.includeAutoName,
+            attrs.includeAutoNameIfNoTitle,
+            attrs.noAutoTitle,
+        ];
+        if flags.contains(&Some(None)) {
+            return Source::absent();
+        }
+        let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
+        let with_name = flag(attrs.includeAutoName, false)
+            || (flag(attrs.includeAutoNameIfNoTitle, true) && !flag(attrs.noAutoTitle, false));
+        if !with_name {
+            return text(ctx, "");
+        }
+        let word = match attrs.renameTo.as_deref().map(str::trim) {
+            Some(name) => name.to_string(),
+            None => ctx
+                .host_word("section-name.proof")
+                .unwrap_or_else(|| "Proof".to_string()),
+        };
+        text(ctx, &word)
     }
 
     /// Its `collapsible` and its open state, from `startOpen`.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::Proof);
+        let title = title(ctx, &attrs);
         if let Some(boxed) =
             crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
         {
@@ -237,6 +340,7 @@ pub(crate) mod proof {
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
             ownNumber: Source::constant(crate::program::MISSING).into(),
             sectionNumber: Source::constant(crate::program::MISSING).into(),
+            title: title.into(),
         });
         Ok(wiring)
     }

@@ -518,9 +518,8 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #3859 (on the cells core, with a list among a sort's operands, a
-value written to a sorted entry showing a `<number>` is dropped), #4313 (on the cells core an index
-into a sort of points is a number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
+**Status.** Known violations: #4313 (on the cells core an index into a sort of points is a
+number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
 of the drag moves the neighbor).
 
 **Cases.**
@@ -855,14 +854,6 @@ steps:
       value: "4"
       expect:
           shows: "5 4 3, 8 3, 4, 5, 8 [3] [8]"
-expectedFailures:
-    cells:
-        ref: "#3859"
-        reason: "with a list among them the operands are maths, and a math made from a number has no way back to it: the write to $b is dropped (one to the list's entry lands)"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -887,14 +878,6 @@ steps:
           showsOf:
               - { name: ps, shows: "11, 5, 5" }
               - { name: pt, shows: "5, 5, 11" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the entry the write changed is lost on reload"
-        fails:
-            - "after a save and reload (variant 1)"
-            - "after a save and reload (variant 2)"
-            - "after a save and reload (variant 3)"
 ```
 
 
@@ -1454,13 +1437,6 @@ doenetML: |
     <p name="counts">$nl.numItems $tl.numItems $bl.numItems $il.numItems $vl.numItems $tul.numItems $cpp.numItems</p>
 expect:
     showsOf: [{ name: counts, shows: "4 2 2 2 3 2 3" }]
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported"
-        fails:
-            - "after the load: counts shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">'
 ```
 
 ```yaml case
@@ -2766,13 +2742,6 @@ expect: { shows: "(1, 2), (3, 4) 2" }
 name: angle brackets keep their contents together
 doenetML: <list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>
 expect: { shows: "(1, 2), (0, 3) 2" }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"vector\">⟨1,2⟩'
 ```
 
 ```yaml case
@@ -4027,13 +3996,6 @@ expect: { shows: "(2, 3) (2, 3)" }
 name: a point in a list of vectors
 doenetML: <point name="P">(3,4)</point><list type="vector">$P</list>
 expect: { shows: "(3, 4) (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\">$P</list>"'
 ```
 
 ```yaml case

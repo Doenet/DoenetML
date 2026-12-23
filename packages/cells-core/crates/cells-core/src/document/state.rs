@@ -99,9 +99,12 @@ impl Document {
                     })
                 })
                 .flatten();
+            let as_text = self.loaded.keys.key_type(key).saved_as_text(&prop);
             let (kind, value) = match self.value_types[c] {
                 _ if let Some(name) = entered => ("e", json!(name)),
                 _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
+                // A string id in a number cell, as its text.
+                _ if as_text => ("t", json!(self.text_value(cell))),
                 ValueType::Number => ("n", json!(v)),
                 ValueType::Text => ("t", json!(self.text_value(cell))),
                 ValueType::Math => ("m", self.saved_math(cell, &mut scratch)),
@@ -208,6 +211,12 @@ impl Document {
             let Some(scope) = self.scope_at(path) else {
                 continue;
             };
+            // A string id saved as its text, into a number cell.
+            let as_text = kind == "t"
+                && keys
+                    .key_type(key)
+                    .saved_as_text(e.get(2).and_then(Value::as_str).unwrap_or(""));
+            let ty = if as_text { ValueType::Number } else { ty };
             // View state carries the default it had (ADR 0017, step 2).
             let view_default = match e.get(5) {
                 None => None,
@@ -241,6 +250,7 @@ impl Document {
             // `null` is NaN for every kind: an emptied input.
             let value = match ty {
                 _ if raw.is_null() => f64::NAN,
+                _ if as_text => self.intern(raw.as_str().ok_or_else(bad)?),
                 ValueType::Number => raw.as_f64().unwrap_or(f64::NAN),
                 ValueType::Text => self.intern(raw.as_str().ok_or_else(bad)?),
                 // Its text, or its tree where text can't say it.

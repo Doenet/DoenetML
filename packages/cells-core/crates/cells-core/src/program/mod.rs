@@ -676,7 +676,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
-        SymKind::NumberAsMath => {
+        SymKind::NumberAsMath { .. } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
@@ -880,6 +880,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::AsMatrix => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.as_matrix(h).to_value(),
+                None => v(0),
+            };
+        }
+        SymKind::MatrixLines { cols } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.matrix_lines(h, cols).to_value(),
                 None => v(0),
             };
         }

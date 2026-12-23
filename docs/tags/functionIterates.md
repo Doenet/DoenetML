@@ -331,12 +331,6 @@ expect:
         - { level: warning, marks: '<numberList name="m" displayDecimals="2" padZeros>$it.iterates</numberList>' }
         - { level: warning, marks: '<numberList name="n" displayDecimals="2" padZeros>5 $it.iterates</numberList>' }
         - { level: warning, marks: '<numberList name="q" displayDecimals="4" padZeros>$start $it.iterates</numberList>' }
-expectedFailures:
-    cells:
-        ref: "#3983"
-        reason: "a number list's numItems shows with its displayDecimals and padZeros (3.00, 2.00)"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
