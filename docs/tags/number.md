@@ -336,12 +336,6 @@ name: a number's settings that come from the math written in it pass to its valu
 principle: [VALUES-2.1, INHERITANCE-1.8]
 doenetML: <p><number name="a"><math displayDecimals="4">8.5203845251</math></number>|<number extend="$a.value"/>|<number displayDigits="8"><math displayDecimals="4">8.5203845251</math></number></p>
 expect: { shows: "8.5204|8.5204|8.5203845" }
-expectedFailures:
-    cells:
-        ref: "#3478"
-        reason: "displayDecimals written on the math inside doesn't reach the number"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

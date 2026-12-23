@@ -3463,6 +3463,11 @@ award-content-several-inputs =
 # is the tag it names (`math`); it stays in English.
 for-answer-not-an-answer = `forAnswer` names a `<{ $componentType }>`, not an `<answer>`, so this input is for no answer. Name the `<answer>` it is for.
 
+# A `credit` written as text that is no number (`credit="abc"`), which
+# counts as 0. $value is what is written and $componentType the tag (`award`,
+# `choice`); both stay in English.
+credit-not-a-number = The `credit` `{ $value }` is not a number, so this `<{ $componentType }>` gives no credit. Write a number from 0 to 1.
+
 # An answer with an input written outside it with `forAnswer` (ANSWERS-1.3): an
 # award reaches that input only through a `<when>`, so its content is compared
 # with an input the answer adds, or, when the answer adds none (it has a

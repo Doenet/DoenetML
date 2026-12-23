@@ -1662,3 +1662,50 @@ fn an_answers_short_description_names_its_one_input() {
         doc.diagnostics()
     );
 }
+
+/// A credit written as text that is no number gives no credit, a warning
+/// at it; a number, math (`1/2`) or `true` is no warning (#3734).
+#[test]
+fn a_credit_that_is_no_number_is_a_warning_and_no_credit() {
+    let mut doc = load(
+        r#"<answer name="a"><award credit="abc"><when>true</when></award></answer><answer name="b"><award credit="1/2"><when>true</when></award></answer><answer name="c"><award credit="true"><when>true</when></award></answer><p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let warned: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0271")
+        .collect();
+    assert_eq!(warned.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(warned[0].attribute.as_deref(), Some("credit"));
+    for n in ["a", "b", "c"] {
+        let x = doc.resolve_path(n).unwrap();
+        doc.submit(x);
+    }
+    assert_eq!(common::text(&doc, "p"), "0 0.5 1");
+}
+
+/// A credit written as logic, or a choice's written as a comparison, is
+/// 1 or 0 as it holds (#3759).
+#[test]
+fn a_credit_written_as_a_condition_is_one_or_zero() {
+    let mut doc = load(
+        r#"<boolean name="t">true</boolean><boolean name="f">false</boolean><textInput name="animal" prefill="cat"/>
+        <answer name="a"><award credit="$t and not $f"><when>true</when></award></answer>
+        <answer name="b"><choiceInput name="ci"><choice credit="$animal=cat">meow</choice><choice credit="$animal=dog">woof</choice></choiceInput></answer>
+        <p name="p">$a.creditAchieved $b.creditAchieved</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0]);
+    for n in ["a", "b"] {
+        let x = doc.resolve_path(n).unwrap();
+        doc.submit(x);
+    }
+    assert_eq!(common::text(&doc, "p"), "1 1");
+}
