@@ -36,7 +36,7 @@
     },
     "wireit": {
         "build": {
-            "command": "vite build && vite build --config vite.esm.config.ts && vite build --config vite.cells.config.ts",
+            "command": "vite build && vite build --config vite.esm.config.ts && vite build --config vite.cells.config.ts && vite build --config vite.shared-wasm.config.ts",
             "files": [
                 "src/**/*.ts",
                 "../doenetml-core/src/**/*.ts",
@@ -46,7 +46,8 @@
                 "vite.esm.config.ts",
                 "vite.cells.config.ts",
                 "../../scripts/vite-plugins.ts",
-                "../standalone/package.json"
+                "../standalone/package.json",
+                "vite.shared-wasm.config.ts"
             ],
             "output": [
                 "dist/**/*.js",
