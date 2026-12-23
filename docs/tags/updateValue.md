@@ -116,7 +116,13 @@ expectedFailures:
         reason: "a vector or its tail read in a math newValue is cells-bad-math: each updateValue is an error box"
         fails:
             - "after the load: unexpected error cells-bad-math"
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): $v.tail is [[1,1]], expected \"(2,2)\""
+            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvShift\\\" target=\\\"$v.tail\\\" newValue=\\\"$v.tail+(1,1)\\\"/>\""
+            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvDouble\\\" target=\\\"$v\\\" newValue=\\\"2$v\\\"/>\""
+            - "after step 2 (click): $v.tail is [[1,1]], expected \"(2,2)\""
+            - "after step 2 (click): $v is [[3,2]], expected \"(4,2)\""
+            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvShift\\\" target=\\\"$v.tail\\\" newValue=\\\"$v.tail+(1,1)\\\"/>\""
+            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvDouble\\\" target=\\\"$v\\\" newValue=\\\"2$v\\\"/>\""
 ```
 
 ```yaml case

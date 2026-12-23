@@ -297,9 +297,18 @@ impl Defined {
             // Snapping reads a sticky group's settings and every point of
             // its members.
             let sticky = ty.is_sticky_group() || (comp.in_sticky && ty.sticky_layout().is_some());
+            // A drawn component's style number, which the view resolves its
+            // colors from (`Document::style_number`, #4227): one a value
+            // gives (`styleNumber="$sn"`) is computed only when live; a
+            // constant one is read from what is written.
+            let style = ty.style_prop().filter(|&pi| {
+                let cell = self.cell_of(comp.base.offset(pi));
+                comp.rendered && !matches!(g.defs[self.def(cell).index()], Def::Const(_))
+            });
             for pi in 0..np {
                 if sticky
                     || ty.is_root_prop(np, pi)
+                    || style == Some(pi)
                     || (comp.rendered && ty.is_rendered_prop(np, pi))
                     || (comp.as_value && ty.is_value_prop(pi))
                 {

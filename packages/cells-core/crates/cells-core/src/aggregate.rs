@@ -91,11 +91,13 @@ pub(crate) struct ScoredItem<N> {
 
 /// What the equations' walk counts, each with the flag that says whether
 /// one is numbered, and whether one whose flag is given by a reference is
-/// counted behind it: the equations (ADR 0044, amended), and the figures
-/// and tables, which share a count (#3001).
-const COUNTED: [(Collection, &str, bool); 2] = [
+/// counted behind it: the equations (ADR 0044, amended), the figures
+/// and tables, which share a count (#3001), and the footnotes, which have
+/// no flag and are each counted.
+const COUNTED: [(Collection, &str, bool); 3] = [
     (Collection::Equations, "numbered", false),
     (Collection::Figures, "numbered", true),
+    (Collection::Footnotes, "numbered", false),
 ];
 
 /// Sections counted so far among one component's flattened children: a
@@ -945,7 +947,7 @@ pub(crate) trait AggregateTree {
     fn number_all(&mut self, root: Self::C) {
         let mut seq = self.fresh_seq(root);
         self.number_sections(root, None, &mut seq);
-        let mut counters = [Counter::default(), Counter::default()];
+        let mut counters = [Counter::default(), Counter::default(), Counter::default()];
         self.number_equations(root, None, &mut counters);
     }
 
@@ -1169,7 +1171,7 @@ pub(crate) trait AggregateTree {
         &mut self,
         c: Self::C,
         gate: Option<Self::N>,
-        counters: &mut [Counter<Self::N>; 2],
+        counters: &mut [Counter<Self::N>; 3],
     ) {
         for k in self.children_of(c) {
             let ty = self.type_of(k);
@@ -1225,12 +1227,17 @@ pub(crate) trait AggregateTree {
         &mut self,
         r: Self::C,
         gate: Option<Self::N>,
-        counters: &mut [Counter<Self::N>; 2],
+        counters: &mut [Counter<Self::N>; 3],
     ) {
-        let marks = [Mark::of(&counters[0]), Mark::of(&counters[1])];
+        let marks = [
+            Mark::of(&counters[0]),
+            Mark::of(&counters[1]),
+            Mark::of(&counters[2]),
+        ];
         let varies = [
             std::mem::replace(&mut counters[0].varies, true),
             std::mem::replace(&mut counters[1].varies, true),
+            std::mem::replace(&mut counters[2].varies, true),
         ];
         self.number_equations(r, gate, counters);
         for ((counter, mark), varies) in counters.iter_mut().zip(marks).zip(varies) {

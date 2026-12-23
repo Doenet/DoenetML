@@ -269,7 +269,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "a sampler draws from the variant: a new load in the same variant draws the same, as the core is given no seed of its own for a load"
+        reason: "a sampler draws from the variant: the host (the bridge) gives no seed of a load's own, apart from the variant's, so a new load in the same variant draws the same"
         fails:
             - "after step 1 (load) (variant 1): shows"
             - "after step 1 (load) (variant 2): shows"

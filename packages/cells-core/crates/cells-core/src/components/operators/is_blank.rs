@@ -12,7 +12,7 @@ component! {
     /// (a math holding a blank part is not), or a text that is `＿` or
     /// empty; else false.
     tags: ["isBlank"],
-    flags: [copyable],
+    flags: [copyable, compares_nothing],
     value: Boolean,
     props {
         value: by_planner { boolean, rendered },

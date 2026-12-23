@@ -18,3 +18,4 @@ an extend writing a label is no error: cells 27 · essential 4 · constant 17 ·
 a choice is submitted once its answer submits it: cells 49 · essential 9 · constant 21 · instrs 18 · components 6
 a choice of an input selecting several is submitted as chosen at its answer's submission (#3755): cells 95 · essential 18 · constant 31 · instrs 43 · components 6
 choiceTexts entries compare as texts and the whole joins: cells 38 · essential 4 · constant 28 · instrs 6 · components 9
+choiceMaths entries are maths, a blank for a choice with none: cells 47 · essential 5 · constant 35 · instrs 7 · components 13

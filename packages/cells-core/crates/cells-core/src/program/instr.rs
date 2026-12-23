@@ -258,6 +258,20 @@ pub enum SymKind {
     /// compiled is; the missing value for a `k` that is no whole number
     /// from 1. One-way.
     SequenceTerm,
+    /// A math sequence's terms ([`SymKind::SequenceTerm`]) less those equal
+    /// to an exclude (a `<sequence type="math">` whose `exclude` reads a
+    /// value, #3799), as a sequence counted when compiled leaves them out.
+    /// With `count`, inputs `length`, `from`, `step` and `n_exclude`
+    /// values; output how many of the `length` terms are left, a number.
+    /// Without, input `k` first, then the same; output the `k`-th term
+    /// left, the missing value past them. A missing exclude leaves nothing
+    /// out. One-way.
+    SequenceTermsLeft {
+        /// How many excluded values follow `step`.
+        n_exclude: u8,
+        /// Whether it counts the terms left, else gives one.
+        count: bool,
+    },
     /// How many entries the value input 0 holds (`numDimensions`): a
     /// list's, tuple's or vector's, 1 for a scalar, a number (no handle)
     /// or the blank expression.
@@ -1458,6 +1472,7 @@ impl SymKind {
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
                 | SymKind::SequenceTerm
+                | SymKind::SequenceTermsLeft { count: false, .. }
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
@@ -1685,6 +1700,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,
+            OpSpec::Sym(SymKind::SequenceTermsLeft { n_exclude, count }) => {
+                3 + *n_exclude as usize + !*count as usize
+            }
             OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
@@ -2006,6 +2024,14 @@ mod arity {
             OpSpec::Sym(SymKind::Lorem),
             OpSpec::Sym(SymKind::EmptyText),
             OpSpec::Sym(SymKind::SequenceTerm),
+            OpSpec::Sym(SymKind::SequenceTermsLeft {
+                n_exclude: 1,
+                count: true,
+            }),
+            OpSpec::Sym(SymKind::SequenceTermsLeft {
+                n_exclude: 2,
+                count: false,
+            }),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -2244,6 +2270,7 @@ mod arity {
                     SymKind::TextListEquals { .. } => 106,
                     SymKind::SizeText { .. } => 107,
                     SymKind::SequenceTerm => 108,
+                    SymKind::SequenceTermsLeft { .. } => 116,
                     SymKind::MatrixLines { .. } => 110,
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
@@ -2255,7 +2282,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 144;
+    const N_TAGS: usize = 145;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

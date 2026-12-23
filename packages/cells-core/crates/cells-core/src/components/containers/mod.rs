@@ -131,6 +131,8 @@ pub mod document {
             showCorrectness: by_planner { boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
+            // What its check-work button says (answer.submit-label).
+            submitLabel: by_planner { text, derived },
             // The language of its content, a BCP-47 tag (CORE-REQUESTS
             // 55): its `lang`, else the host's, as the bridge resolves it
             // and sends it (`locale` among the words), else `en`.
@@ -219,6 +221,7 @@ pub mod document {
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
+            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
             sectionWideCheckWork: check.section_wide,
             numSubmissions: check.num_submissions,
             maxNumAttempts: check.max_num_attempts,

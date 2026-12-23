@@ -687,6 +687,36 @@ impl Reader<'_> {
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
         let given = self.module_attr(ar, t, e);
+        // A module's attribute written in another case than the name it
+        // declares is applied, with a warning at it, for one release
+        // (NAMES-2.2, #4462).
+        if let Some((module, a)) = given {
+            let d = self.dast;
+            let written = d.attr_name(a).to_string();
+            let declared = d.strings.get(self.outlined(t).elems[e.index()].name).trim();
+            let at = self.outlined(t).elems[module.index()].node;
+            if written != declared
+                && !ar
+                    .warnings
+                    .iter()
+                    .any(|w| w.node == Some(at) && w.attribute.as_deref() == Some(written.as_str()))
+            {
+                let mut warning = crate::diagnostics::Diagnostic::warning(
+                    "doenet-w0197",
+                    Some(at),
+                    format!(
+                        "Attribute names are case-sensitive: write `{declared}`, not `{written}`, on a `<module>`. It is applied for now, but will be an error in a later release."
+                    ),
+                );
+                warning.attribute = Some(written.clone());
+                warning.args = crate::diagnostics::texts([
+                    ("attribute", written),
+                    ("suggestion", declared.to_string()),
+                    ("componentType", "module".to_string()),
+                ]);
+                ar.warnings.push(warning);
+            }
+        }
         // One written with no value (PLACEMENT-1.3): a boolean is true, as
         // any boolean attribute written bare is; anything else needs a
         // value, so it is an error at the module, and the component keeps
@@ -1663,6 +1693,9 @@ impl Reader<'_> {
                     let display = d.macro_display(m);
                     v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));
                 }
+                if self.several_in_one(ar, t, a, &v) {
+                    v = Source::constant(crate::program::MISSING);
+                }
                 AttrValue::Scalar(v)
             }
             AttrKind::Value => {
@@ -1678,6 +1711,7 @@ impl Reader<'_> {
                         ar.error_at(node, &Error::BadNumber { attr, text });
                         AttrValue::Absent
                     }
+                    Ok(v) if self.several_in_one(ar, t, a, &v) => AttrValue::Absent,
                     r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                 }
             }
@@ -1693,8 +1727,8 @@ impl Reader<'_> {
                 }
                 Err(e) => return Err(e),
             }),
-            AttrKind::Points { .. } => {
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a)?)
+            AttrKind::Points { planar, .. } => {
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {
@@ -1765,7 +1799,17 @@ impl Reader<'_> {
             ),
             AttrKind::Content => {
                 let nodes = d.attr_children(a).to_vec();
-                AttrValue::Content(self.parse_value_children(ar, t, scope, nodes)?)
+                let v = self.parse_value_children(ar, t, scope, nodes)?;
+                // A group of several is no one value: a type mismatch, and
+                // the attribute as if not written (VALUES-1.4, #3015).
+                match v.value {
+                    ChildValue::Reference(p)
+                        if self.several_in_one(ar, t, a, &Source::reference(p)) =>
+                    {
+                        AttrValue::Absent
+                    }
+                    _ => AttrValue::Content(v),
+                }
             }
             AttrKind::Text => match self.attr_text(a) {
                 Some(text) => AttrValue::Text(text),
