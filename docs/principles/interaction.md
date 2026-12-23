@@ -1522,14 +1522,6 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"mso\"'
             - 'no warning at "<mathInput name=\"mc\"'
             - 'no warning at "<mathInput name=\"msh\"'
-    cells:
-        ref: "#3178"
-        reason: "the sort's and the shuffle's inputs have the warning twice, once for the value and once for the expression; the collect's bare reference is an error (#3015)"
-        fails:
-            - 'no warning at "<mathInput name=\"mc\"'
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mso\"'
-            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
-            - "after step 4 (typeMath): mc shows \"[(1, 2)]\", expected \"[1, 2]\""
 ```
 
 ```yaml case
