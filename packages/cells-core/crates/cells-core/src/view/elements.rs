@@ -164,8 +164,17 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                         }
                         Some(_) => super::math::electron_configuration(r, c),
                         None => {
+                            let value = r.text(c, "value");
+                            // The bare `$ci.selectedValue` before a choice
+                            // is the blank (REFERENCES-1.1's exception,
+                            // CORE-REQUESTS row 141).
+                            let value = if value.is_empty() && unchosen_value(r, c) {
+                                super::read::BLANK.to_string()
+                            } else {
+                                value
+                            };
                             let mut out = props([
-                                ("value", r.text(c, "value").into()),
+                                ("value", value.into()),
                                 ("clickTarget", r.doc.click_target(c).into()),
                             ]);
                             super::graph::insert_text_style(r, c, &mut out);
@@ -1211,4 +1220,27 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         ),
     ];
     out.extend(entries.into_iter().map(|(k, v)| (k.to_string(), v)));
+}
+
+/// Whether text `c` is a bare reference (no element of its own) to a
+/// choice input's `selectedValue` while nothing is chosen: it shares that
+/// cell, and the input's `selectedIndex` is none (NaN, or 0).
+fn unchosen_value(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
+    if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {
+        return false;
+    }
+    let Some(cell) = super::read::prop_cell(doc, c, "value") else {
+        return false;
+    };
+    (0..doc.n_components())
+        .map(|i| CompIdx::new(i as u32))
+        .any(|ci| {
+            doc.component_type(ci).tag() == "choiceInput"
+                && super::read::prop_cell(doc, ci, "selectedValue") == Some(cell)
+                && {
+                    let k = r.num(ci, "selectedIndex");
+                    k.is_nan() || k == 0.0
+                }
+        })
 }
