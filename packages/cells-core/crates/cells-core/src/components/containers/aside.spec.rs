@@ -37,4 +37,13 @@ spec! {
                   <text name="ta">$a.title</text><text name="tb">$b.title</text><text name="tc">$c.title</text>"#;
         expect { "ta.value" = "1", "tb.value" = "Aside", "tc.value" = "T" }
     }
+
+    // Its full number, after its parent's under includeParentNumber, as a
+    // section's; a subsection inside an aside can include the aside's.
+    case "an aside's sectionNumber" {
+        doenet r#"<section/><section><aside name="a"/><aside name="b" includeParentNumber>
+                  <subsection name="c" includeParentNumber/></aside></section><aside name="d"/>
+                  <text name="t">$a.sectionNumber|$b.sectionNumber|$c.sectionNumber|$d.sectionNumber|$b.title</text>"#;
+        expect { "t.value" = "1|2.2|2.2.1|1|Aside 2.2", "c.number" = 1 }
+    }
 }
