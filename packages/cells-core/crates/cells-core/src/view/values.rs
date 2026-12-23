@@ -70,11 +70,12 @@ pub(crate) fn js_number(v: f64) -> String {
 
 pub(crate) use crate::sym::MATH_BLANK_LATEX;
 
-/// A number as LaTeX where it is not math: `\infty`, `\mathrm{NaN}`, or
+/// A number as LaTeX where it is not math: `\infty`, `NaN` (as the current
+/// core writes a number that is no number), or
 /// as JavaScript writes it (the bridge's `numberLatex`).
 pub(crate) fn number_latex(v: f64) -> String {
     if v.is_nan() {
-        "\\mathrm{NaN}".into()
+        "NaN".into()
     } else if v == f64::INFINITY {
         "\\infty".into()
     } else if v == f64::NEG_INFINITY {
@@ -335,7 +336,7 @@ impl Reader<'_> {
             // 117), shows 2.83 in an `<m>` too.
             return super::math::displayed_held_latex(self, c, cell);
         }
-        if matches!(tag, "function" | "piecewiseFunction") {
+        if matches!(tag, "function" | "piecewiseFunction" | "derivative") {
             let Some(cell) = prop_cell(doc, c, "expr") else {
                 return BLANK.into();
             };

@@ -28,12 +28,6 @@ expect: { shows: "1.67 1.25" }
 name: one item has no sample variance, and a population variance of 0
 doenetML: <p><variance>5</variance> <variance population>5</variance></p>
 expect: { shows: "NaN 0" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "NaN is shown \\mathrm{NaN}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

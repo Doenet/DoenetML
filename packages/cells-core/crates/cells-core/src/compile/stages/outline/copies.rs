@@ -122,6 +122,13 @@ impl Outlining<'_> {
             // that option's content, cloned and read through the path, so
             // the clones are the pick's own, its draws included (#3894).
             None if let Some(b) = self.one_option_pick(t, p) => (b, ROOT_SCOPE),
+            // A pick of a select of several options, each holding one
+            // element: the copy holds a select picking as that pick does,
+            // each option a copy of its element read through the pick
+            // when it is that option (#3894).
+            None if let Some((st, x, k)) = self.several_options_pick(t, p) => {
+                return self.copy_pick_of_several(t, e, p, (st, x), k);
+            }
             None => {
                 let plan = &self.ar.refs[p.index()];
                 let ends_at_elem =
@@ -197,6 +204,130 @@ impl Outlining<'_> {
             [b] if !def.reactive => Some(b),
             _ => None,
         }
+    }
+
+    /// The select whose pick reference `p` ends at, by a literal index `k`,
+    /// with no prop, when it picks among several options each holding
+    /// one element: `$o[2]`.
+    fn several_options_pick(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId, u32)> {
+        let plan = &self.ar.refs[p.index()];
+        let n = plan.steps.len();
+        if plan.prop.is_some() || !plan.entries.is_empty() || n < 2 {
+            return None;
+        }
+        let Step::Item(Collection::Picks, ip) = &plan.steps[n - 1] else {
+            return None;
+        };
+        let k = u32::try_from(ip.constant_value()?)
+            .ok()
+            .filter(|&k| k >= 1)?;
+        let rd = self.rd();
+        let (st, x) = match &plan.steps[n - 2] {
+            Step::Elem(x)
+                if plan.steps[..n - 2]
+                    .iter()
+                    .all(|s| matches!(s, Step::Elem(_))) =>
+            {
+                (rd.template_up(t, plan.hops), *x)
+            }
+            _ => return None,
+        };
+        let Body::Choice(cid) = self.outlined(st).elems[x.index()].body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        (!def.reactive
+            && def.branches.len() > 1
+            && def.branches.iter().all(|&b| rd.one_elem(b).is_some()))
+        .then_some((st, x, k))
+    }
+
+    /// Give copy `e` of template `t`, of pick `k` of select `sel` (reference
+    /// `p`), a select picking as that pick does: one option per option of
+    /// `sel`, each a copy of that option's element read through the pick
+    /// when it is that option ([`Step::InOption`]).
+    fn copy_pick_of_several(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        sel: (TemplateId, ElemId),
+        k: u32,
+    ) -> Result<()> {
+        let Body::Choice(cid) = self.outlined(sel.0).elems[sel.1.index()].body else {
+            unreachable!("a pick's select is a choice")
+        };
+        let def = self.settled.choices[cid.index()].clone();
+        let sel_ty = self.outlined(sel.0).elems[sel.1.index()].component_type;
+        let scope = self.rd().child_scope(t, e);
+        let ne = self.push_elem_visible_to(t, NodeId::NONE, sel_ty, StrId::NONE, scope, e)?;
+        let plan = self.ar.refs[p.index()].clone();
+        let mut followed = plan.clone();
+        followed.steps.pop();
+        let follows = self.ar.push_ref(followed);
+        let mut branches = Vec::with_capacity(def.branches.len());
+        for &b in &def.branches {
+            let x = self
+                .rd()
+                .one_elem(b)
+                .expect("each option holds one element");
+            let ty = self.outlined(b).elems[x.index()].component_type;
+            let bt = self.push_template(Some((t, ne)));
+            let r = self.add_synthetic(bt, ty, StrId::NONE);
+            self.outlined_mut(bt).children = vec![Child::Elem(r)];
+            // The path, from one level down: the pick, as this option's.
+            let mut through = plan.clone();
+            through.hops += 1;
+            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            through.steps.push(Step::InOption(b));
+            through.steps.push(Step::Elem(x));
+            let rp = self.ar.push_ref(through);
+            self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
+            self.expand_container_copy(bt, r)?;
+            self.work.to_plan.push((bt, r));
+            // Its names are the option's: visible from the option's root,
+            // as the select's interface reads them.
+            let names = &mut self.settled.names;
+            let lifted: Vec<(NameId, ElemId)> = names
+                .by_scope
+                .iter()
+                .filter(|&(&(st, a, _), _)| st == bt && a == r)
+                .map(|(&(_, _, id), &x)| (id, x))
+                .collect();
+            for (id, x) in lifted {
+                names
+                    .by_scope
+                    .entry((bt, ROOT_SCOPE, id))
+                    .and_modify(|o| *o = AMBIGUOUS)
+                    .or_insert(x);
+            }
+            branches.push(bt);
+        }
+        let n = branches.len();
+        let id = self.settled.choices.len();
+        self.settled.choices.push(ChoiceDef {
+            at: (t, ne),
+            reactive: false,
+            branches: branches.clone(),
+            branch_keys: def.branch_keys.clone(),
+            conditions: vec![None; n],
+            num_to_select: Some(1),
+            with_replacement: false,
+            weights: vec![1.0; n],
+            for_variants: Vec::new(),
+            iface: HashMap::default(),
+            used: Vec::new(),
+            used_at: HashMap::default(),
+            follows: Some(follows),
+            follow_pick: Some(k),
+        });
+        self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
+        self.register_branch_names(t, ne, &branches);
+        self.work.to_plan.push((t, ne));
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.insert(0, Child::Elem(ne));
+        el.extend = None;
+        Ok(())
     }
 
     /// Clones, in template `t`, of the children of `from`, an element of

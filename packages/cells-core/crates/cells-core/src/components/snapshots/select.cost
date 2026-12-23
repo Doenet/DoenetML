@@ -22,3 +22,4 @@ an index after the name of a select in a pick picks from it: cells 9 · essentia
 a group made from a pick holds its content: cells 8 · essential 0 · constant 8 · instrs 0 · components 11
 a select in a group made from a pick has the pick's draws: cells 9 · essential 0 · constant 9 · instrs 0 · components 16
 a whole pick holding a select, reached through a pick, is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 18
+a copy of a pick of several options is that pick: cells 23 · essential 0 · constant 23 · instrs 0 · components 19

@@ -228,6 +228,7 @@ impl Outlining<'_> {
             used: Vec::new(),
             used_at: HashMap::default(),
             follows: None,
+            follow_pick: None,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -240,7 +241,12 @@ impl Outlining<'_> {
     /// every branch declares it, with one type, is the interface's to
     /// check. A name beside the choice and one inside it are ambiguous
     /// (NAMES-1.2).
-    fn register_branch_names(&mut self, t: TemplateId, e: ElemId, branches: &[TemplateId]) {
+    pub(super) fn register_branch_names(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        branches: &[TemplateId],
+    ) {
         let names = &mut self.settled.names;
         let templates = &self.settled.templates;
         let mut ids: Vec<NameId> = Vec::new();

@@ -1203,6 +1203,11 @@ impl<'s, 'a> Types<'s, 'a> {
                         lands: false,
                     };
                 }
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => match cur {
+                    Walk::Scope(ts) if ts.contains(b) => Walk::Scope(vec![*b]),
+                    _ => Walk::Missing,
+                },
                 Step::Elem(e) => {
                     let cands: Vec<(TemplateId, ElemId)> = match cur {
                         Walk::Scope(ts) => ts.into_iter().map(|t| (t, *e)).collect(),

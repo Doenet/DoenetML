@@ -171,6 +171,8 @@ impl AttrKind {
             K::Points { .. } => Want::Value(PropType::ListOf(C::Point)),
             K::Scalars => Want::Value(PropType::ListOf(C::Number)),
             K::Math => Want::Value(PropType::Is(C::Math)),
+            K::ChoiceOrRef(_) => Want::Value(PropType::Is(C::Text)),
+            K::LengthOrRef => Want::Value(PropType::ByElement),
             K::Scalar | K::Value => Want::Value(PropType::Is(C::Number)),
             K::Entries | K::Ref | K::Content => Want::Value(PropType::ByElement),
         }

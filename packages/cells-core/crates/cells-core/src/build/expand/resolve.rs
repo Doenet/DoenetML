@@ -131,6 +131,20 @@ impl<'c> Builder<'c> {
                 }
             }
             Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
+            // The pick when it is this option's, else nothing (#3894).
+            Step::InOption(b) => match cur {
+                Resolved::Iter(c, s) => {
+                    let inst = &self.choice_insts[self.comp_choice[&c]];
+                    let def = &self.compiled.plans.choices[inst.cid.index()];
+                    let this = inst
+                        .scopes
+                        .iter()
+                        .position(|&x| x == s)
+                        .is_some_and(|j| def.branches[inst.branch_of[j]] == *b);
+                    if this { cur } else { Resolved::Missing }
+                }
+                _ => Resolved::Missing,
+            },
             // A name in a gathered item: in its original, the element of
             // that name planning found for the original's element.
             Step::Named(map) => {
@@ -371,8 +385,21 @@ impl<'c> Builder<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match component_type.value_sel() {
-                Some(sel) => Some(sel),
-                None => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
+                // A collection whose items each hold a math or a number.
+                Some(sel)
+                    if component_type.default_prop().is_some()
+                        || self.child_comps(comp).iter().all(|&k| {
+                            let k = match self.components.referent[k.index()] {
+                                r if r != CompIdx::NONE => r,
+                                _ => k,
+                            };
+                            let kt = self.components.component_type[k.index()];
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) =>
+                {
+                    Some(sel)
+                }
+                _ => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
             },
         };
         let slots = sel
