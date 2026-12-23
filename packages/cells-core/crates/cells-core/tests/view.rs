@@ -4018,6 +4018,27 @@ fn an_evaluate_at_a_blank_puts_the_blank_in() {
     assert_eq!(ev["latex"], Value::from("＿^{2} + 1"));
 }
 
+/// A math, or an operator over math, is typeset as its `renderMode` says,
+/// `display` or `inline`, as the current core's; a copy as what it copies.
+#[test]
+fn a_maths_and_an_operators_render_mode_is_shown() {
+    let doc = load(
+        r#"<p><math name="md" renderMode="display">x+1</math><math name="mi">x</math>
+           <abs name="ad" renderMode="display">x</abs><sum name="si"><math>x</math><math>y</math></sum>
+           <round name="rd" renderMode="Display">x</round><math name="mc" extend="$md"/></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| props(element(&root, &view, &doc, name))["renderMode"].clone();
+    assert_eq!(prop("md"), "display");
+    assert_eq!(prop("mi"), "inline");
+    assert_eq!(prop("ad"), "display");
+    assert_eq!(prop("si"), "inline");
+    assert_eq!(prop("rd"), "display");
+    assert_eq!(prop("mc"), "display");
+}
+
 /// A name after a point-valued prop selects of that point (#3163): a
 /// line's point's `coords` and `xs[1]`, a vector's head's `xs`; and a
 /// slider of numbers draws its numbers as ticks, not as children.

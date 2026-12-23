@@ -374,6 +374,8 @@ spec! {
                   <list type="number" name="none"/><math name="m0">($none)</math>
                   <math name="m1">($none) + 1</math>
                   <list name="noneM"/><math name="m2">($noneM) + 1</math>"#;
+        // Each empty list all a pair of brackets holds: an info (LISTS-2.9).
+        diagnostics["doenet-i0064", "doenet-i0064", "doenet-i0064"]
         expect { "m.value" = 14, "m0.expr" = "＿", "m1.expr" = "＿ + 1", "m2.expr" = "＿ + 1" }
     }
 

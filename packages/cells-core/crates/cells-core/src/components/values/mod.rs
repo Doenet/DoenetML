@@ -401,6 +401,20 @@ fn fit_entry(
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
     let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
+        // An object or notation with no value (a `<line>`, an `<m>`) among
+        // booleans: false, with a warning, as in a `<boolean>` (#3163).
+        if kind == EntryKind::Boolean
+            && let Ok(Some(ty)) = ctx.reference_type(p)
+            && boolean::valueless(ty.tag())
+        {
+            let message = format!(
+                "{} is a <{}>, not true or false",
+                ctx.ref_shown(p),
+                ty.tag()
+            );
+            ctx.type_mix(Some(p), &message);
+            return Ok(Some(Source::constant(0.0)));
+        }
         return Ok(None);
     };
     Ok(match (kind, have) {
@@ -631,6 +645,8 @@ pub(crate) mod evaluate {
             // (the current core's `<evaluate>` is a math).
             simplify: Text,
             expand: On,
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         planner: Plan(plan),
     }
@@ -984,6 +1000,10 @@ pub(crate) mod clamp_number {
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
+        }
+        attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         children: Value,
         planner: Props,

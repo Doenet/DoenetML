@@ -626,7 +626,6 @@ impl ComponentType {
                 // Its axis labels' text (#3000).
                 ("xLabel", Is(Text)),
                 ("yLabel", Is(Text)),
-                ("grid", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
                 ("width", Is(Number)),

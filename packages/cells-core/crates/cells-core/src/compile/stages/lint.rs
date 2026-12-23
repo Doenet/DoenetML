@@ -41,8 +41,87 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_messages(dast, &shown));
     list.extend(misplaced_graphics(dast, &shown));
     list.extend(math_in_short_descriptions(dast, &shown));
+    list.extend(style_numbers(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// What a `styleNumber` written on a graphical object does, decided at
+/// load (INHERITANCE-1.5, ADR 0126 decision 5), as the current core's
+/// `graphicalStyleNumberAtLoad`: a literal 0 on a type that draws in a
+/// style's colors is an error at the attribute (`doenet-e0108`), and it is
+/// drawn in style 1; one written on an object drawn as text where it is
+/// written, outside a graph and a setup, is an info (`doenet-i0067`).
+fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let written: Vec<(NodeId, ComponentType, crate::dast::AttrId)> = NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == NodeKind::Element && !shown.contains(&n))
+        .filter_map(|n| {
+            let a = d.attr_peek(n, "styleNumber")?;
+            Some((n, ComponentType::from_tag(d.str(n))?, a))
+        })
+        .collect();
+    if written.is_empty() {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let within = |n: NodeId, tags: &[&str]| {
+        let mut p = parent[n.index()];
+        while p != NodeId::NONE {
+            if d.kind(p) == NodeKind::Element && tags.contains(&d.str(p)) {
+                return true;
+            }
+            p = parent[p.index()];
+        }
+        false
+    };
+    let mut out = Vec::new();
+    for (n, ty, a) in written {
+        let children = d.attr_children(a);
+        let literal = children
+            .iter()
+            .all(|&c| d.kind(c) == NodeKind::Text)
+            .then(|| children.iter().map(|&c| d.str(c)).collect::<String>())
+            .map(|t| t.trim().to_string());
+        let tag = d.str(n);
+        let mut args = BTreeMap::new();
+        args.insert("componentType", tag.to_string());
+        let zero = literal
+            .as_deref()
+            .and_then(|t| t.parse::<f64>().ok())
+            .is_some_and(|v| v.is_finite() && v.round() == 0.0);
+        // A `<styleDefinition>`'s number is the style's own (`doenet-e0107`).
+        let mut diag = if ty.is_graphical() && zero && tag != "styleDefinition" {
+            Diagnostic {
+                kind: crate::diagnostics::Kind::Error,
+                ..Diagnostic::warning(
+                    "doenet-e0108",
+                    Some(n),
+                    format!(
+                        "Style 0 is the page's text, which draws no graphics, so a <{tag}> can't take it. It is drawn in style 1, its default."
+                    ),
+                )
+            }
+        } else if ty.drawn_as_text_outside_graph() && !within(n, &["graph", "setup"]) {
+            let shown = literal
+                .clone()
+                .filter(|t| !t.is_empty())
+                .unwrap_or_else(|| "…".into());
+            args.insert("styleNumber", shown.clone());
+            Diagnostic::info(
+                "doenet-i0067",
+                Some(n),
+                format!(
+                    "Outside a graph, this <{tag}> is drawn as text, in the text color around it; its styleNumber colors it only in a graph. To color the text, wrap it in <text styleNumber=\"{shown}\">."
+                ),
+            )
+        } else {
+            continue;
+        };
+        diag.args = crate::diagnostics::texts(args);
+        diag.attribute = Some("styleNumber".to_string());
+        out.push(diag);
+    }
+    out
 }
 
 /// A `<shortDescription>` holding math (`<math>`, `<m>`, ...), which
