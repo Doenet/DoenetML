@@ -71,15 +71,20 @@ spec! {
     }
 
     // #3380: a repeat of objects written in the constraint, its count
-    // following a value: each iteration's object a target, none while it
-    // has none.
-    case "constrained to the lines of a repeat whose count follows an input" {
-        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo></point></graph>
-                  <mathInput name="n" prefill="0"/>"#;
-        expect { "P.y" = 2.9 }
-        request { "n.value" = 2 }
+    // written: each iteration's object a target. One whose count follows a
+    // value is an error at the constraint, the point made without it: no
+    // object may be left out unseen.
+    case "constrained to the lines of a repeat" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="2" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
         expect { "P.y" = 2 }
-        request { "n.value" = 0 }
+        request { "P.x" = 1, "P.y" = 1.2 }
+        expect { "P.y" = 1 }
+    }
+
+    case "a repeat in a constraint whose count follows a value is refused" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
+                  <mathInput name="n" prefill="2"/>"#;
+        diagnostics["cells-unsupported"]
         expect { "P.y" = 2.9 }
     }
 

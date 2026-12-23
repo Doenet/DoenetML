@@ -78,7 +78,7 @@ impl SlotCells {
     /// The cells of `x`'s slots, given each slot's cell and each cell's
     /// defining slot.
     pub(in crate::build) fn new(x: &Expanded<'_>, cell_of: Vec<SlotId>, def: Vec<SlotId>) -> Self {
-        let mut flags: HashMap<SlotId, Vec<SlotId>> = HashMap::new();
+        let mut flags: HashMap<SlotId, Vec<SlotId>> = HashMap::default();
         for &(s, f) in &x.holds {
             let held = flags.entry(cell_of[s.index()]).or_default();
             if !held.contains(&f) {
@@ -156,7 +156,7 @@ impl SlotCells {
     ) {
         let mut seen = vec![false; x.sources.len()];
         // The other sources of each cell.
-        let mut besides: HashMap<SlotId, Vec<&(SlotId, BuiltSource)>> = HashMap::new();
+        let mut besides: HashMap<SlotId, Vec<&(SlotId, BuiltSource)>> = HashMap::default();
         for entry in extra {
             besides
                 .entry(self.cell_of(entry.0))

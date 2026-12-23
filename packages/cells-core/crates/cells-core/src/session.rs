@@ -5,7 +5,7 @@
 //! a [`MathStore`], which the document owns beside it and lends to each
 //! build.
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::build::{ScopeId, ScopeTable, TemplateSlot};

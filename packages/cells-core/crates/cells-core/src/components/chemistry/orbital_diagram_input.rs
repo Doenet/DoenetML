@@ -393,6 +393,22 @@ fn select_box(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     vec![view.request(Props::AT.selectedBoxIndex, index)]
 }
 
+impl ComponentType {
+    /// Whether the slot saved as `prop` holds a string id in a number
+    /// cell, saved as its text so a reload interns it anew: an orbital
+    /// diagram input's row labels, the first cell of each row of its
+    /// grid (`grid1`, `grid5`, ...; CORE-REQUESTS row 62).
+    pub(crate) fn saved_as_text(self, prop: &str) -> bool {
+        match self {
+            ComponentType::OrbitalDiagramInput => prop
+                .strip_prefix("grid")
+                .and_then(|k| k.parse::<usize>().ok())
+                .is_some_and(|k| k >= 1 && (k - 1) % ROW_CELLS == 0),
+            _ => false,
+        }
+    }
+}
+
 #[cfg(all(test, feature = "testing"))]
 #[path = "orbital_diagram_input.spec.rs"]
 mod spec;

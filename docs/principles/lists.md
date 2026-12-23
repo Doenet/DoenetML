@@ -878,14 +878,6 @@ steps:
           showsOf:
               - { name: ps, shows: "11, 5, 5" }
               - { name: pt, shows: "5, 5, 11" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the entry the write changed is lost on reload"
-        fails:
-            - "after a save and reload (variant 1)"
-            - "after a save and reload (variant 2)"
-            - "after a save and reload (variant 3)"
 ```
 
 

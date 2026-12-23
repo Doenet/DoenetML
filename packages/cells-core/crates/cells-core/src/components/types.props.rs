@@ -545,6 +545,7 @@ impl ComponentType {
             ],
             CardSort => &[
                 ("numPremises", Is(Integer)),
+                ("responseOrder", Is(Math)),
                 ("activeCards", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 ("showNumPiles", Is(Boolean)),
@@ -1182,7 +1183,7 @@ impl ComponentType {
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
             ],
-            Collect => &[],
+            Collect => &[("values", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),

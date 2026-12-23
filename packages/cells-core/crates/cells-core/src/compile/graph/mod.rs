@@ -536,8 +536,9 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         point_lists: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
+        copy_origin: FxMap::default(),
         step_gates: FxMap::default(),
-        consts: std::collections::HashMap::new(),
+        consts: crate::fx::HashMap::default(),
         missing: None,
         x: Arena::default(),
         instantiated: FxMap::default(),
@@ -599,13 +600,15 @@ pub(super) struct Stamp<'c> {
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
     pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    /// What each copy a collect made is a copy of.
+    pub(super) copy_origin: FxMap<Comp, Comp>,
     /// Each step of a type with a step gate (ADR 0062): the component
     /// whose step it is, and its gate, as a build has them.
     pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.
-    pub(super) consts: std::collections::HashMap<u64, GraphNode>,
+    pub(super) consts: crate::fx::HashMap<u64, GraphNode>,
     /// The one node holding the missing value.
     pub(super) missing: Option<GraphNode>,
     /// The math stamped, its leaves nodes (the build's arena).
