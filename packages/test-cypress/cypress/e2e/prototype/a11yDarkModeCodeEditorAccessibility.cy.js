@@ -97,10 +97,6 @@ describe(
             {
                 name: "invalid markup (mismatched close tag)",
                 content: `<p>mismatched</div>`,
-                knownFailure: [
-                    "CORE-REQUESTS row 84",
-                    "the cells core breaks a codeEditor holding invalid markup into error boxes",
-                ],
             },
             {
                 name: "character and entity references",

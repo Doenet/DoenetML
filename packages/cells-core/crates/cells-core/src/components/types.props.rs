@@ -73,6 +73,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("asToggleButton", Is(C::Boolean)),
     ("authorName", Is(C::Text)),
     ("authorUrl", Is(C::Text)),
+    ("bezierControlsAlwaysVisible", Is(C::Boolean)),
     ("caseInsensitiveMatch", Is(C::Boolean)),
     ("chooseReflexAngle", Is(C::Text)),
     ("colNum", Is(C::Text)),
@@ -407,7 +408,7 @@ impl ComponentType {
         use ComponentType::*;
         match self {
             Document => &[("title", Is(Text))],
-            Tabular => &[("width", Is(Text))],
+            Tabular | Col => &[("width", Is(Text))],
             P
             | Error
             | Hint
@@ -473,7 +474,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | Col
             | Page
             | CascadeMessage
             | Group

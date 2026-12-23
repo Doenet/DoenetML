@@ -9,8 +9,10 @@ and under it the cases that check it, run on the JavaScript core and the cells c
 
 ### stack.content: a stack draws its children in order, one above another
 
-**Statement.** A `<stack>` draws what it holds, in order, one above the other. In a `<sideBySide>`
-it is one panel.
+**Statement.** A `<stack>` draws what it holds, in order, one above the other: block components
+and anything else, such as an `<answer>`, an input, a `<math>` or loose text. In a `<sideBySide>`
+it is one panel, so what a `<sideBySide>` doesn't take directly goes in a `<stack>`
+(`sideBySide.panels`).
 
 ```yaml case
 name: a stack in a side by side is one panel
