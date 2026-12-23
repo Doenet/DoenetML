@@ -3312,12 +3312,6 @@ expectedFailures:
         fails:
             - "after the load: renders b: textColor"
             - "after the load: renders b: textColorDarkMode"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a text, a math, a number or a boolean: drawn in the page's color"
-        fails:
-            - "after the load: renders b: textColor"
-            - "after the load: renders b: textColorDarkMode"
 ```
 
 ```yaml case
@@ -3337,13 +3331,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <p> and an <em> are sent no style: their own words are in the page's color"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders e: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <p> or for what is in it"
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
@@ -3371,12 +3358,11 @@ expectedFailures:
             - "after the load: renders s.li: textColor"
     cells:
         ref: "#4227"
-        reason: "no text color is sent for a container"
+        reason: "the section is sent its style, but it is drawn as a division, whose renderer reads none: its heading, words and list items are in the page's color"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
             - "after the load: renders s.ti: textColor"
-            - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
 ```
 
@@ -3399,16 +3385,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <div>, an <alert>, an <em> and a <span> are sent no style"
-        fails:
-            - "after the load: renders d: textColor"
-            - "after the load: renders a: textColor"
-            - "after the load: renders e: textColor"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders e2: textColor"
-            - "after the load: renders a2: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a container or for a text in one"
         fails:
             - "after the load: renders d: textColor"
             - "after the load: renders a: textColor"
@@ -3447,18 +3423,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <p>, a <span> and a <div> are sent no style: no color and no background"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders p: backgroundColor"
-            - "after the load: renders p: backgroundColorDarkMode"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders sp: backgroundColor"
-            - "after the load: renders d: textColor"
-            - "after the load: renders d: backgroundColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color or background is sent"
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"

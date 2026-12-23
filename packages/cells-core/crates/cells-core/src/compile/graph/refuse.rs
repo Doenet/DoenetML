@@ -264,6 +264,64 @@ pub(crate) fn refuse_warnings(
                 extra.push((cell, Finding::Nowhere));
             }
         }
+        // An action every cell of whose target is a constant, one at least
+        // a value of an element in a repeat's iteration (its index,
+        // `$r[2].i`): no request on it lands, and the analysis finds
+        // nothing, as for an unused slot (#4120, INHERITANCE-2.3,
+        // ACTIONS-1.2). A constant outside an iteration (a number written
+        // as `2+3`) is left to the click.
+        let constant = |cell: GraphNode| {
+            cells.producer(cell).is_none()
+                && !cells.is_essential(cell)
+                && matches!(*cells.def(cell), Def::Const(_))
+        };
+        let in_iteration = |cell: GraphNode, action: usize| {
+            g.comps.iter().enumerate().any(|(ci, comp)| {
+                ci != action
+                    && !comp.base.is_none()
+                    && comp.elem.is_some_and(|(t, _)| t.index() != 0)
+                    && (0..comp.n_public as usize).any(|pi| d.cell_of(comp.base.offset(pi)) == cell)
+            })
+        };
+        let mut at = n_reader_asked;
+        while at < asked.len() {
+            let ci = owner[at].0;
+            let end = (at..asked.len())
+                .find(|&k| owner[k].0 != ci)
+                .unwrap_or(asked.len());
+            let mine = &asked[at..end];
+            if mine.iter().all(|&c| constant(c) && !found.contains(&c))
+                && let Some(&cell) = mine
+                    .iter()
+                    .find(|&&c| matches!(*cells.def(c), Def::Const(Some(v)) if !v.is_nan()))
+                && in_iteration(cell, ci)
+            {
+                extra.push((cell, Finding::Nowhere));
+            }
+            at = end;
+        }
+        // The same for one a scalar operator computes from such constants
+        // alone (a `<repeatForSequence>`'s value, `$s[2]`): the analysis
+        // finds it computed with no cell to write (#4120, INHERITANCE-2.3).
+        fn from_constants(cells: &Cells<'_>, cell: GraphNode, depth: u32) -> bool {
+            match cells.producer(cell) {
+                None => cells.constant(cell).is_some_and(|v| !v.is_nan()),
+                Some(p) => {
+                    depth > 0
+                        && matches!(cells.kind(p), RefuseKind::Scalar)
+                        && cells.inputs(p).all(|c| from_constants(cells, c, depth - 1))
+                }
+            }
+        }
+        for (cell, finding) in &mut findings {
+            if matches!(finding, Finding::Unwritable { drops: false })
+                && let Some(at) = asked[n_reader_asked..].iter().position(|c| c == cell)
+                && from_constants(&cells, *cell, 8)
+                && in_iteration(*cell, owner[n_reader_asked + at].0)
+            {
+                *finding = Finding::Nowhere;
+            }
+        }
         if !extra.is_empty() {
             let order: FxMap<GraphNode, usize> =
                 asked.iter().enumerate().map(|(i, &c)| (c, i)).collect();

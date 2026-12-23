@@ -1543,6 +1543,9 @@ impl ComponentType {
                 ("asList", Is(Math)),
             ],
             Chart => &[
+                ("aspectRatio", Is(Number)),
+                ("barWidth", Is(Number)),
+                ("title", Is(Text)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
