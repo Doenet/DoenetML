@@ -988,6 +988,40 @@ expectedFailures:
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].dd.h"'
 ```
 
+```yaml case
+name: names in a copy of a copy of a copy of a list, of a copy of a copy of its extend, and of a copy in a repeat are reached, before the copies or after, and follow what they read
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <p name="before">$c1.h $c2.h $c3.h $cce.h $pcc.A</p>
+    <setup><list name="l" type="math"><math name="h">$mi</math> 2</list><list name="c1" copy="$l"/><list name="c2" copy="$c1"/><list name="c3" copy="$c2"/><list name="e" extend="$l"/><list name="ce" copy="$e"/><list name="cce" copy="$ce"/><list name="pl" type="point"><point name="A">(1,2)</point></list><list name="pc" copy="$pl"/><list name="pcc" copy="$pc"/><repeatForSequence name="r" length="2"><list name="d" copy="$c1"/><math name="m">$d.h</math></repeatForSequence></setup>
+    <p name="after">$c1.h $c2.h $c3.h $cce.h $pcc.A</p>
+    <p name="inRepeat">$r[1].m $r[2].m</p>
+expect:
+    showsOf:
+        - { name: before, shows: "x x x x (1, 2)" }
+        - { name: after, shows: "x x x x (1, 2)" }
+        - { name: inRepeat, shows: "x x" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect:
+          showsOf:
+              - { name: before, shows: "y y y y (1, 2)" }
+              - { name: after, shows: "y y y y (1, 2)" }
+              - { name: inRepeat, shows: "y y" }
+expectedFailures:
+    cells:
+        ref: "#4437"
+        reason: "a name inside a copy or an extend of a list is an unknown property: an error box for each"
+        fails:
+            - "after the load: before shows"
+            - "after the load: after shows"
+            - "after the load: inRepeat shows"
+            - "after the load: unexpected error cells-unknown-prop"
+            - "after step 1 (typeMath)"
+```
+
 ### NAMES-1.5: a reference resolves where it is written, among what is written
 
 **Rule.** A reference's first name finds only components written in the DoenetML. Content a copy,

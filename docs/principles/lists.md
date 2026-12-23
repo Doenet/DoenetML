@@ -4421,6 +4421,13 @@ expectedFailures:
             - 'after the load: no warning at "<sum>$empty</sum>"'
 ```
 
+```yaml case
+name: a math whose value is a list, alone in a list, is its one entry, read whole by index
+doenetML: |
+    <setup><convertSetToList name="lm">{1, 2, 3}</convertSetToList><list name="alone" type="math">$lm</list><list name="aloneN" type="number">$lm</list></setup><p>$alone | $alone[1] | $alone.numItems | $aloneN.numItems</p>
+expect: { shows: "1, 2, 3 | 1, 2, 3 | 1 | 1" }
+```
+
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
 
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
