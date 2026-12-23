@@ -2290,6 +2290,25 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// [`Self::warn_at_attribute`], with arguments that are lists (a
+    /// catalog's `$attributes`, which a translation joins and counts).
+    pub(crate) fn warn_listing_at_attribute(
+        &mut self,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) -> Warned {
+        let node = self.node();
+        let args = lists
+            .into_iter()
+            .map(|(k, v)| (k, crate::diagnostics::Arg::List(v)))
+            .collect();
+        self.p
+            .ar
+            .warn_at_attribute_args(node, attr, code, message, args)
+    }
+
     /// [`Self::warn_at_attribute`], about attribute `attr` of the
     /// element's child `child` (a `<choice>`'s `preSelect`).
     pub(crate) fn warn_at_child_attribute(

@@ -445,8 +445,8 @@ fn holds_gates_counts_and_indexes_decide_whether_a_parameter_is_constant() {
     refused(
         r#"<repeatForSequence name="r" length="3"><number name="n">4</number></repeatForSequence>
 <selectFromSequence to="$r[5].n"/>"#,
-        "cells-choice-domain",
-        "cannot be bounded",
+        "doenet-e0074",
+        "can't analyse",
     );
 }
 
@@ -503,8 +503,8 @@ fn a_math_constant_bounds_a_sequence() {
     }
     refused(
         r#"<math name="m">x</math><selectFromSequence to="$m"/>"#,
-        "cells-choice-domain",
-        "cannot be bounded",
+        "doenet-e0074",
+        "can't analyse",
     );
 }
 

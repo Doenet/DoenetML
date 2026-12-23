@@ -2412,7 +2412,9 @@ mod tests {
         // read as math where it is a math or a number.
         // `through_one`: a bare reference to a wrapper of one as one to the
         // component it stands for, an action's target (#4096).
-        const PLAN_CTX_METHODS: usize = 133;
+        // `warn_listing_at_attribute`: a warning at an attribute whose
+        // catalog message takes a list (CORE-REQUESTS row 153).
+        const PLAN_CTX_METHODS: usize = 134;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

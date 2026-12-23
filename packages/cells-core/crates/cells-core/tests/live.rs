@@ -300,8 +300,10 @@ fn census() {
     // every type has (ADR 0126), where a reference gives it: 3 more, dead.
     // A collect's `values`, the list of its items' values a bare reference
     // reads (CORE-REQUESTS 126): 1 more, dead; a repeat's, the list of its
-    // iterations' values (#3822): 4 more, dead.
-    assert!(golden[0] <= 250 && golden[1] == 524, "{golden:?}");
+    // iterations' values (#3822): 4 more, dead. A graph bound read from an
+    // input keeps its default while the input isn't a number (#3072):
+    // `sir.doenet`'s four bounds, 5 more, dead.
+    assert!(golden[0] <= 250 && golden[1] == 529, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

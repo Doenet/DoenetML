@@ -502,8 +502,20 @@ impl Arenas {
         message: &str,
         args: BTreeMap<&'static str, String>,
     ) -> Warned {
+        self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
+    }
+
+    /// [`Self::warn_at_attribute`], with arguments that may be lists.
+    pub(in crate::compile) fn warn_at_attribute_args(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Args,
+    ) -> Warned {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
-        d.args = crate::diagnostics::texts(args);
+        d.args = args;
         d.attribute = Some(attr.to_string());
         if !self.warnings.iter().any(|w| {
             w.node == d.node

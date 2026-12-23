@@ -227,6 +227,26 @@ impl Planning<'_> {
                 // A number setting written as math text (`displayDigits=
                 // "2+2"`) is read as math: plain text is read as the
                 // attribute's type, a number (ATTRIBUTES-1.1).
+                // A number written as text that is no number: an error at
+                // the attribute, and the tag is made as if it were not
+                // written (DIAGNOSTICS-2.8, #3163).
+                Some(text)
+                    if matches!(
+                        def.name,
+                        "displayDigits" | "displayDecimals" | "displaySmallAsZero"
+                    ) && literal_setting(def.name, &text).is_nan()
+                        && !text.trim().is_empty()
+                        && constant_math(text.trim()).is_none_or(f64::is_nan) =>
+                {
+                    self.ar.error_at(
+                        node,
+                        &Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        },
+                    );
+                    Source::constant(f64::NAN)
+                }
                 Some(text)
                     if def.name != "hide"
                         && literal_setting(def.name, &text).is_nan()
