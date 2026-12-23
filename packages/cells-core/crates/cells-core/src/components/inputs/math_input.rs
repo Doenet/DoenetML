@@ -129,6 +129,8 @@ component! {
         // LaTeX it starts as, shown as written until a student enters a
         // value, and read as an entry.
         prefillLatex: Text,
+        // `latex`: the prefill read as LaTeX (CORE-REQUESTS row 149).
+        format: Text,
         // Whether a NaN value shows as an empty box (the default) or as
         // `NaN`; read by the view.
         hideNaN: Bool(true),
@@ -179,7 +181,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let value = match (attrs.bindValueTo, &attrs.prefill) {
         (Some(p), _) => Source::reference(p),
         (None, _) if !blank => ctx.value_of(&attrs.children)?,
-        (None, Some(prefill)) => ctx.value_of(prefill)?,
+        // A literal prefill is read as the expression below, with the
+        // input's options (`format`, `splitSymbols`), not as a value here.
+        (None, Some(prefill)) if prefill.references > 0 => ctx.value_of(prefill)?,
+        (None, Some(_)) => {
+            Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
+        }
         (None, None) => {
             Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
         }
@@ -265,7 +272,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
-    let opts = reading(&attrs);
+    let latex_format = attrs
+        .format
+        .as_deref()
+        .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+    let opts = reading(&attrs, latex_format);
     // LaTeX it starts as, read as an entry is: the blank when it reads as
     // none (#2996).
     if blank
@@ -280,14 +291,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             latex: true,
             ..opts.clone()
         };
-        let tree = crate::sym::Engine::new()
-            .parse_tree_as(&wrapped, Some(&latex_opts))
-            .ok();
+        let given = GivenId::Attr(attr::prefillLatex, 0);
+        let expr = match crate::sym::Engine::new().parse_tree_as(&wrapped, Some(&latex_opts)) {
+            Ok(tree) => Wire::given_math(given, Some(tree)),
+            // LaTeX the build's parse can't hold (`a\mid b`, `12\%`):
+            // read when the document loads, as a `<math format="latex">`
+            // reads it (CORE-REQUESTS row 137).
+            Err(_) => read_at_load(ctx, &mut wiring, "prefillLatex", latex_opts, given)
+                .unwrap_or_else(|| Wire::given_math(given, None)),
+        };
         planned(
             &mut wiring,
             min_width,
             evaluated().into(),
-            Wire::given_math(GivenId::Attr(attr::prefillLatex, 0), tree),
+            expr,
             default_digits,
         );
         return Ok(wiring);
@@ -333,10 +350,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         } else {
             engine.parse_tree_as(text, Some(&opts))
         };
-        Some(parsed.map_err(|reason| Error::BadMath {
-            text: text.into(),
-            reason,
-        })?)
+        match parsed {
+            Ok(tree) => Some(tree),
+            Err(reason) => {
+                // What the build's parse can't hold (LaTeX, `&#36;x`):
+                // read when the document loads, as a `<math>`'s own text
+                // is read with the input's options (CORE-REQUESTS rows
+                // 149, 150).
+                let name = if matches!(given, GivenId::Attr(..)) {
+                    "prefill"
+                } else {
+                    ""
+                };
+                if let Some(expr) = (!name.is_empty())
+                    .then(|| read_at_load(ctx, &mut wiring, name, opts.clone(), given))
+                    .flatten()
+                {
+                    planned(
+                        &mut wiring,
+                        min_width,
+                        evaluated().into(),
+                        expr,
+                        default_digits,
+                    );
+                    return Ok(wiring);
+                }
+                return Err(Error::BadMath {
+                    text: text.into(),
+                    reason,
+                });
+            }
+        }
     };
     planned(
         &mut wiring,
@@ -348,10 +392,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// The input's expression given by attribute `name`, read as a `<math>`'s
+/// own text is read with `opts` when the document loads: a hidden math of
+/// it, which the expression starts as (a student's typing writes it).
+/// None where it is not read so either.
+fn read_at_load(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    opts: crate::sym::ParseOpts,
+    given: GivenId,
+) -> Option<Wire> {
+    let nodes = ctx.written_attr_nodes(name)?;
+    let id = ctx.math_read_with(&nodes, opts).ok()?;
+    let port = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+    Some(Wire::seeded(given, Arg::Own(port)))
+}
+
 /// How the input reads text (#2996): its literal `functionSymbols` and
 /// `parseScientificNotation`.
-fn reading(attrs: &Attrs) -> crate::sym::ParseOpts {
+fn reading(attrs: &Attrs, latex: bool) -> crate::sym::ParseOpts {
     crate::sym::ParseOpts {
+        latex,
+        no_split: !attrs.splitSymbols,
         scientific: attrs.parseScientificNotation,
         function_symbols: attrs.functionSymbols.as_deref().map(words_of),
         ..Default::default()

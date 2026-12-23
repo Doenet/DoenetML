@@ -29,6 +29,11 @@ component! {
         equation: by_planner { expr_of: equation },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        // Before `hide`, away from a line's `label`, which the line's
+        // planner fills where the index is the same.
+        label: display { text },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
         // Attributes read back as the current core shows them (ADR 0124).
@@ -37,6 +42,8 @@ component! {
         maskLabel: echo("false"),
         labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         switchable: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     list {
         names: [points, endpoints],

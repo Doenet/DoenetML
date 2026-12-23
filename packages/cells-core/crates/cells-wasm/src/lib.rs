@@ -641,6 +641,37 @@ impl Core {
             .map_or(u32::MAX, |c| c.index() as u32)
     }
 
+    /// A renderer's `recordVisibilityChange` (CORE-REQUESTS row 136):
+    /// `comp` came into the reader's view (`visible`) or left it, at `now`
+    /// (ms). False for a type the current core does not measure.
+    pub fn record_visibility(&mut self, comp: u32, visible: bool, now: f64) -> bool {
+        self.doc.record_visibility(CompIdx::new(comp), visible, now)
+    }
+
+    /// The `isVisible` event's body (`verb`, `object`, `result`) for the
+    /// seconds each component was in view since the last call, at `now`
+    /// (ms), as JSON; none when there is nothing to send. The host calls it
+    /// every minute, as the current core's timer does.
+    pub fn take_visibility_event_json(&mut self, now: f64) -> Option<String> {
+        self.doc
+            .take_visibility_event(now)
+            .map(|event| event.to_string())
+    }
+
+    /// Suspend the measuring (the reader idle three minutes, or the page
+    /// hidden), with the last event's body as
+    /// [`Self::take_visibility_event_json`] gives it.
+    pub fn suspend_visibility_json(&mut self, now: f64) -> Option<String> {
+        self.doc
+            .suspend_visibility(now)
+            .map(|event| event.to_string())
+    }
+
+    /// Resume a suspended measuring from `now` (ms): the reader acted.
+    pub fn resume_visibility(&mut self, now: f64) {
+        self.doc.resume_visibility(now);
+    }
+
     /// The inputs an answer's responses read.
     pub fn answer_inputs(&self, answer: u32) -> Vec<u32> {
         if (answer as usize) >= self.doc.n_components() {

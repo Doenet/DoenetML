@@ -407,19 +407,6 @@
             "origin": "docs/reference/problem.mdx:115",
             "known": []
         },
-        "lock-9160cd0e78": {
-            "origin": "docs/reference/product.mdx:81",
-            "known": [
-                {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
-        },
         "lock-97ceee16ee": {
             "origin": "cypress/baseComponent/renderCommas.cy.js:297",
             "known": [
@@ -501,28 +488,6 @@
         "lock-b84aeeabbc": {
             "origin": "tags/answer.md:7743",
             "known": []
-        },
-        "lock-ba7f4cd260": {
-            "origin": "docs/reference/column_matrix.mdx:70",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "column functionSymbols unsupported; a matrix has no prop columns"
-                },
-                {
-                    "diff": "dom:matrix",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         },
         "lock-ca714701f7": {
             "origin": "docs/reference/tally.mdx:160",

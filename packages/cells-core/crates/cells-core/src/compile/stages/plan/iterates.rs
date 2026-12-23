@@ -19,6 +19,15 @@ fn item_ref_prop(i: usize) -> RefProp {
     RefProp::of(Role::Item.ty(), PropSel::At(PropAt::Position(i)))
 }
 
+/// A repeat's `values`: the list of its iterations' values (ADR 0041
+/// decision 5, #3822), as its table declares it.
+pub(super) fn repeat_values() -> Source {
+    Source::aggregate(crate::components::Aggregate {
+        op: AggOp::Values { first: None },
+        over: crate::components::Collection::Iterations,
+    })
+}
+
 /// Planning, `<functionIterates>` and `<repeat for>` over its iterates. Reads
 /// the record and what outlining settled, never another element's plan (ADR
 /// 0029).
@@ -448,6 +457,7 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count: Source::reference(count),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
             hide: self.repeat_hide(t, e),
         }
         .into_vec();
@@ -552,7 +562,9 @@ impl<'a> Planning<'a> {
     fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
         let index = (1..body.len()).find(|&i| {
             let x = &body[i];
-            x.node == NodeId::NONE && x.component_type.plays(Role::Index)
+            x.node == NodeId::NONE
+                && x.source == NodeId::NONE
+                && x.component_type.plays(Role::Index)
         })?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
@@ -634,6 +646,7 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
                 count,
                 numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                values: repeat_values(),
                 hide,
             }
             .into_vec();
@@ -690,6 +703,7 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
                     count,
                     numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                    values: repeat_values(),
                     hide,
                 }
                 .into_vec();
@@ -801,7 +815,9 @@ impl<'a> Planning<'a> {
                 // index outlining made beside the item.
                 let index = (1..body.len()).find(|&i| {
                     let x = &body[i];
-                    x.node == NodeId::NONE && x.component_type.plays(Role::Index)
+                    x.node == NodeId::NONE
+                        && x.source == NodeId::NONE
+                        && x.component_type.plays(Role::Index)
                 })?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
@@ -842,6 +858,7 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count,
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
             hide,
         }
         .into_vec();
@@ -880,6 +897,7 @@ impl<'a> Planning<'a> {
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::constant(n as f64),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
@@ -947,6 +965,7 @@ impl<'a> Planning<'a> {
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::own(count),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
@@ -984,6 +1003,7 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count,
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
             hide,
         }
         .into_vec();

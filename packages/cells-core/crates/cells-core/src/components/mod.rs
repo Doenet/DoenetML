@@ -272,9 +272,9 @@ component_types! {
     Ol => containers::check_work::block::TAGS["ol"],
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
-    Introduction => containers::blocks::introduction::DEFINITION,
-    Conclusion => containers::blocks::conclusion::DEFINITION,
-    Statement => containers::blocks::statement::DEFINITION,
+    Introduction => containers::check_work::block::TAGS["introduction"],
+    Conclusion => containers::check_work::block::TAGS["conclusion"],
+    Statement => containers::check_work::block::TAGS["statement"],
     Figure => containers::blocks::figure::DEFINITION,
     Caption => containers::blocks::caption::DEFINITION,
     Footnote => containers::blocks::footnote::DEFINITION,
@@ -375,8 +375,9 @@ component_types! {
     /// `<cascade>`: steps revealed as the ones before them are complete
     /// (ADR 0062).
     Cascade => containers::cascade::DEFINITION,
-    /// `<cascadeMessage>`: what a cascade shows for a gap between its steps.
-    CascadeMessage => containers::cascade::MESSAGE,
+    /// `<cascadeMessage>`: what a cascade shows for a gap between its
+    /// steps, a `<p>`.
+    CascadeMessage => containers::check_work::p::TAGS["cascadeMessage"],
     /// A `<mathList>` over a math value (ADR 0063).
     OverValueMathList => values::over_value::math_list::DEFINITION,
     /// A `<numberList>` over a math value (ADR 0063).
@@ -1334,6 +1335,13 @@ impl ComponentType {
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
     }
 
+    /// Whether prop `pi` is an output of a component of this type drawn in
+    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    pub fn is_value_prop(self, pi: usize) -> bool {
+        self.def().flags.value_in_text
+            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+    }
+
     /// Whether prop `pi` of an element with `n_props` public props is one
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so, or a graphical type's hold flag (`fixed`,
@@ -1527,6 +1535,14 @@ impl ComponentType {
         self.def().flags.copyable
     }
 
+    /// Whether it gathers components it copies (a `<collect>`): a bare
+    /// reference to one shows copies of what it gathers (CORE-REQUESTS
+    /// row 97).
+    pub fn gathers(self) -> bool {
+        self.aggregate_prop(AggOp::Count, Collection::Gathered)
+            .is_some()
+    }
+
     /// Containers whose children are rendered; `extend` copies them deeply.
     pub fn container(self) -> bool {
         self.def().flags.container
@@ -1703,9 +1719,31 @@ impl ComponentType {
     pub fn value_sel(self) -> Option<PropSel> {
         match self.default_prop() {
             Some(_) => self.default_sel(),
-            None if self.def().machinery == Some(Machinery::Collect) => self.resolve_prop("values"),
-            None => None,
+            // A collection's list of its items' values, as its table
+            // declares it.
+            None => (0..self.prop_defs().len())
+                .find(|&pi| {
+                    matches!(
+                        self.prop_defs()[pi].from,
+                        PropFrom::Aggregate(Aggregate {
+                            op: AggOp::Values { first: None },
+                            over: Collection::Gathered | Collection::Iterations,
+                        })
+                    )
+                })
+                .and_then(|pi| self.resolve_prop(self.prop_defs()[pi].name)),
         }
+    }
+
+    /// Whether the value a reference reads of this type is one the element
+    /// types, a math or a number as it is written (a `mathValue`).
+    pub fn value_typed_by_element(self) -> bool {
+        self.plays(Role::MathValue)
+            || self.default_prop().is_some_and(|name| {
+                self.prop_type(name)
+                    .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind())
+                    .is_none()
+            })
     }
 
     /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
@@ -1713,6 +1751,9 @@ impl ComponentType {
     /// value's. None for a text, boolean or point.
     pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
         use crate::compile::api::ValueKind as K;
+        if self.value_typed_by_element() {
+            return None;
+        }
         let name = self.default_prop()?;
         let value = self.prop_index(name)?;
         // By what its value is to an author: a text input's is a text, a
@@ -2338,6 +2379,8 @@ mod tests {
         // constraint, one per iteration (#3380).
         // `choice_runs`: the choices a choice input's `<shuffle>` or
         // `<sort>` orders, which the outline makes its own (#3694).
+        // `math_read_with` reads a math input's prefill as a `<math>`'s
+        // own text, with the input's reading options (#2996).
         // `child_literal_text`: a card's text as written, for a card
         // sort's warning that one text is in two piles (`doenet-w0248`).
         // `shows_correctness` is gone: a matching and a card sort take
@@ -2347,7 +2390,7 @@ mod tests {
         // `reads_as`: what a bare reference to the element reads as, where
         // its type says nothing (a letters `<selectFromSequence>` that picks
         // one, a text: CORE-REQUESTS row 71).
-        const PLAN_CTX_METHODS: usize = 128;
+        const PLAN_CTX_METHODS: usize = 129;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

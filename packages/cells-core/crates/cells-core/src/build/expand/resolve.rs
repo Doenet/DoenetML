@@ -31,9 +31,16 @@ impl<'c> Builder<'c> {
                 // One math whose tuple is known only as the document runs
                 // (a math input, an entry an input chooses): its entry
                 // `j + 1` as a number, the blank past its entries (#3444).
-                if let &[slot] = targets.as_slice()
-                    && let Some(expr) = self.math_target(slot)
-                {
+                // A text is the math it writes, parsed in the tick, as a
+                // `<point>` reads it (CORE-REQUESTS row 152).
+                let one = match *targets.as_slice() {
+                    [slot] if self.value_type(slot) == ValueType::Text => {
+                        Some(self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope))
+                    }
+                    [slot] => self.math_target(slot),
+                    _ => None,
+                };
+                if let Some(expr) = one {
                     let k = self.const_slot(f64::from(j) + 1.0);
                     let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
@@ -131,6 +138,20 @@ impl<'c> Builder<'c> {
                 }
             }
             Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
+            // The pick when it is this option's, else nothing (#3894).
+            Step::InOption(b) => match cur {
+                Resolved::Iter(c, s) => {
+                    let inst = &self.choice_insts[self.comp_choice[&c]];
+                    let def = &self.compiled.plans.choices[inst.cid.index()];
+                    let this = inst
+                        .scopes
+                        .iter()
+                        .position(|&x| x == s)
+                        .is_some_and(|j| def.branches[inst.branch_of[j]] == *b);
+                    if this { cur } else { Resolved::Missing }
+                }
+                _ => Resolved::Missing,
+            },
             // A name in a gathered item: in its original, the element of
             // that name planning found for the original's element.
             Step::Named(map) => {
@@ -331,6 +352,25 @@ impl<'c> Builder<'c> {
             }
             other => self.single_component(other, plan)?,
         };
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let comp = match self.child_comps(comp)[..] {
+            [one]
+                if prop.is_none()
+                    && self.components.component_type[comp.index()]
+                        .value_sel()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .default_prop()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .value_sel()
+                        .is_some() =>
+            {
+                one
+            }
+            _ => comp,
+        };
         let component_type = self.components.component_type[comp.index()];
         // An error box has no props: what reads one reads the missing
         // value, as the template graph check takes it (`targets_of` there).
@@ -352,8 +392,21 @@ impl<'c> Builder<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match component_type.value_sel() {
-                Some(sel) => Some(sel),
-                None => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
+                // A collection whose items each hold a math or a number.
+                Some(sel)
+                    if component_type.default_prop().is_some()
+                        || self.child_comps(comp).iter().all(|&k| {
+                            let k = match self.components.referent[k.index()] {
+                                r if r != CompIdx::NONE => r,
+                                _ => k,
+                            };
+                            let kt = self.components.component_type[k.index()];
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) =>
+                {
+                    Some(sel)
+                }
+                _ => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
             },
         };
         let slots = sel

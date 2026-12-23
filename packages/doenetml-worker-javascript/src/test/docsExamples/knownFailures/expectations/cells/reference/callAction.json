@@ -4,10 +4,8 @@
         "reason": "addChildren is refused (the circle it adds is no tag: its radius is unsupported), and styleDescriptionWithNoun is no property (an error box)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction ",
             "after step 1 (click): shows",
-            "after step 1 (click): unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction ",
             "unexpected error cells-unsupported-attribute at \"radius=\\\"5\\\"\""
         ]
@@ -54,20 +52,14 @@
         "ref": "#3013, #2983",
         "reason": "addChildren is refused, and styleDescriptionWithNoun is no property (an error box)",
         "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"addChildren\\\"",
             "after step 1 (drag): shows",
-            "after step 1 (drag): unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after step 1 (drag): unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"addChildren\\\"",
             "after step 2 (drag): shows",
-            "after step 2 (drag): unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after step 2 (drag): unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"addChildren\\\"",
             "after step 3 (drag): shows",
-            "after step 3 (drag): unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after step 3 (drag): unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"addChildren\\\"",
             "after step 4 (drag): shows",
-            "after step 4 (drag): unexpected error cells-unknown-prop at \"$p.styleDescriptionWithNoun\"",
             "after step 4 (drag): unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"addChildren\\\""
         ]
     },

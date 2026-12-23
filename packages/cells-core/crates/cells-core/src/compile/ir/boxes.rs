@@ -399,11 +399,11 @@ mod tests {
     /// while the build reads the box's row and makes nothing under it.
     #[test]
     fn a_box_keeps_what_outlining_made_of_it() {
-        // `size` is read as written, so a reference in it is refused and
-        // boxes the graph.
+        // `size` is a literal or one reference, so an expression in it is
+        // refused and boxes the graph.
         let json = crate::testing::test_utils::dast_json(
             r#"<text name="b">small</text>
-               <graph name="g" size="$b"><point name="a" x="1"/></graph>"#,
+               <graph name="g" size="$b $b"><point name="a" x="1"/></graph>"#,
         );
         let dast = crate::dast::load(json.as_bytes()).unwrap();
         let compiled = crate::testing::compile(&dast).unwrap();

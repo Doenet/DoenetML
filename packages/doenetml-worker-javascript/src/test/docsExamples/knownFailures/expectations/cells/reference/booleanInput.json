@@ -9,15 +9,5 @@
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-7,7)\\\"\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-7,5)\\\"\""
         ]
-    },
-    "reference/booleanInput.mdx#ca83a4bd1b": {
-        "ref": "#3611",
-        "reason": "a boolean input has no text property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$bi.text\"",
-            "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unknown-prop at \"$bi.text\""
-        ]
     }
 }

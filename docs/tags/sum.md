@@ -48,13 +48,6 @@ principle: LISTS-2.5
 name: the values a repeat makes are its items
 doenetML: <p><sum><repeatForSequence length="3" valueName="v"><number>$v</number></repeatForSequence></sum></p>
 expect: { shows: "6" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat inside the sum is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeatForSequence length=\"3\" valueName=\"v\"><number>$v</number></repeatForSequence></sum>"'
 ```
 
 ```yaml case

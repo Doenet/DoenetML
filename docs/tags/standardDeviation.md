@@ -28,12 +28,6 @@ expect: { shows: "2.14 2" }
 name: one item has no sample standard deviation, and a population standard deviation of 0
 doenetML: <p><standardDeviation>5</standardDeviation> <standardDeviation population>5</standardDeviation></p>
 expect: { shows: "NaN 0" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "NaN is shown \\mathrm{NaN}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

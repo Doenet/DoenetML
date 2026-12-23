@@ -255,6 +255,12 @@ impl SourceReader<'_> {
                     ty = self.branches_type(&self.choice(*cid).branches);
                 }
                 Step::Item(..) => return Typed::Unknown,
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => {
+                    t = *b;
+                    cur = None;
+                    ty = self.template_type(t);
+                }
                 // A name in a gathered item: its one type (planning refuses
                 // names of several), read as the first item's.
                 Step::Named(map) => {

@@ -331,9 +331,24 @@ async function runScenario({ name, url, expectInitialized }, idx) {
         }
         await page.waitForTimeout(POST_GC_MS);
 
+        // What each worker is: MathJax starts a speech worker (from a blob
+        // URL, with the speech rule engine's `SRE` global) per document it
+        // typesets, one per iframe; its cost per worker is in the README.
+        const workerKinds = {};
+        for (const w of page.workers()) {
+            const speech = await w
+                .evaluate(() => typeof self.SRE !== "undefined")
+                .catch(() => false);
+            const kind = speech
+                ? "speech"
+                : new URL(w.url()).pathname.split("/").pop() || w.url();
+            workerKinds[kind] = (workerKinds[kind] ?? 0) + 1;
+        }
         const result = {
             name,
             workers: page.workers().length,
+            speechWorkers: workerKinds.speech ?? 0,
+            workerKinds,
             frames: page.frames().length,
             mainRealmJsHeapMB: await page.evaluate(() =>
                 performance.memory
@@ -417,14 +432,16 @@ console.log(JSON.stringify(results, null, 2));
 
 // Human-readable summary with per-viewer marginal costs.
 const byName = Object.fromEntries(results.map((r) => [r.name, r]));
-console.error("\nscenario     totalPSS(MB)  jsHeap(MB)  workers  frames");
+console.error(
+    "\nscenario     totalPSS(MB)  jsHeap(MB)  workers  speech  frames",
+);
 for (const r of results) {
     console.error(
         `${r.name.padEnd(12)} ${String(r.totalPssMB ?? "-").padStart(10)}  ${String(
             r.mainRealmJsHeapMB ?? "-",
         ).padStart(10)}  ${String(r.workers ?? "-").padStart(7)}  ${String(
-            r.frames ?? "-",
-        ).padStart(6)}`,
+            r.speechWorkers ?? "-",
+        ).padStart(6)}  ${String(r.frames ?? "-").padStart(6)}`,
     );
 }
 const [lo, hi] = opts.counts;

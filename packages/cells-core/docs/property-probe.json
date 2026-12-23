@@ -1,20 +1,20 @@
 {
     "summary": {
-        "attribute_errors": 56,
+        "attribute_errors": 58,
         "attributes": 4865,
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 99,
-            "computed": 1247,
+            "attribute echo": 97,
+            "computed": 983,
             "meta": 64,
-            "style": 293
+            "style": 41
         },
-        "missing_properties": 1703,
+        "missing_properties": 1185,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1088,
+        "refused_attributes": 1014,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -39,18 +39,7 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -61,12 +50,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": [
@@ -133,11 +117,9 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 26,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 25,
-            "refused": ["disabled", "maskLabel"]
+            "refused": ["disabled"]
         },
         "animateFromSequence": {
             "attributes": 17,
@@ -210,12 +192,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 49,
             "refused": [
@@ -264,12 +241,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 49,
             "refused": [
@@ -289,38 +261,14 @@
             ]
         },
         "aside": {
+            "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 34,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "numSubmissions",
-                    "maxNumAttempts",
-                    "numAttemptsLeft",
-                    "showCorrectness",
-                    "weight",
-                    "aggregateScores",
-                    "creditAchieved",
-                    "percentCreditAchieved",
-                    "sectionNumber",
-                    "ownNumber"
-                ],
-                "style": ["colorCorrectness", "completedColorRequiresCredit"]
+                "computed": ["submitLabel", "ownNumber"],
+                "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": [
-                "aggregateScores",
-                "weight",
-                "sectionWideCheckWork",
-                "maxNumAttempts",
-                "showCorrectness",
-                "colorCorrectness",
-                "colorAnswersSeparately",
-                "submitLabel",
-                "displayDigitsForCreditAchieved",
-                "asList",
-                "level",
-                "completedColorRequiresCredit"
-            ]
+            "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "atom": {
             "attributes": 13,
@@ -331,11 +279,6 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
                 ]
             },
             "properties": 36,
@@ -396,8 +339,6 @@
             "attributes": 22,
             "missing": {
                 "computed": [
-                    "label",
-                    "numDimensions",
                     "variables",
                     "equation",
                     "coeffVar1",
@@ -407,13 +348,7 @@
                     "data"
                 ],
                 "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 37,
             "refused": [
@@ -429,7 +364,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled", "alwaysVisible"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "binCounts": {
@@ -529,19 +464,14 @@
                 "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": [
                     "submitLabel",
-                    "showCorrectness",
                     "label",
                     "numSubmittedResponses",
                     "shortDescription"
-                ],
-                "style": ["colorCorrectness"]
+                ]
             },
             "properties": 37,
             "refused": [
-                "showCorrectness",
-                "colorCorrectness",
                 "disableAfterCorrect",
-                "submitLabel",
                 "displayDigitsForResponses",
                 "displayDigitsForCreditAchieved"
             ]
@@ -549,7 +479,6 @@
         "cascade": {
             "attributes": 16,
             "missing": {
-                "computed": ["asList"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 11,
@@ -558,32 +487,10 @@
         "cascadeMessage": {
             "attributes": 15,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "numSubmissions",
-                    "maxNumAttempts",
-                    "numAttemptsLeft",
-                    "showCorrectness",
-                    "weight",
-                    "aggregateScores",
-                    "creditAchieved",
-                    "percentCreditAchieved",
-                    "text"
-                ],
-                "style": ["colorCorrectness"]
+                "computed": ["submitLabel"]
             },
             "properties": 20,
-            "refused": [
-                "aggregateScores",
-                "weight",
-                "sectionWideCheckWork",
-                "maxNumAttempts",
-                "showCorrectness",
-                "colorCorrectness",
-                "colorAnswersSeparately",
-                "submitLabel",
-                "displayDigitsForCreditAchieved"
-            ]
+            "refused": ["displayDigitsForCreditAchieved"]
         },
         "case": {
             "attributes": 6,
@@ -607,18 +514,7 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -629,12 +525,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": [
@@ -745,24 +636,12 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "label",
-                    "hideOffGraphIndicator",
-                    "parMax",
-                    "parMin"
-                ],
-                "meta": ["draggable"],
-                "style": [
-                    "styleDescription",
-                    "styleDescriptionWithNoun",
-                    "borderStyleDescription",
-                    "fillStyleDescription"
-                ]
+                "computed": ["hideOffGraphIndicator", "parMax", "parMin"],
+                "meta": ["draggable"]
             },
             "properties": 43,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "flipFunction",
                 "numDiscretizationPoints",
                 "periodic",
@@ -815,13 +694,7 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
             "refused": [
@@ -853,17 +726,10 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
                     "number",
                     "isNumber",
                     "isNumeric",
-                    "latex",
-                    "text",
                     "numDimensions",
                     "vector",
                     "list",
@@ -878,12 +744,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -906,11 +767,9 @@
             "attributes": 40,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "verticesDraggable",
-                    "numDimensions",
                     "length",
                     "center"
                 ],
@@ -954,13 +813,7 @@
         "column": {
             "attributes": 11,
             "missing": {
-                "attribute echo": [
-                    "colNum",
-                    "width",
-                    "hAlign",
-                    "topBorder",
-                    "endBorder"
-                ]
+                "attribute echo": ["colNum", "hAlign", "topBorder", "endBorder"]
             },
             "properties": 12,
             "refused": []
@@ -968,31 +821,10 @@
         "conclusion": {
             "attributes": 15,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "numSubmissions",
-                    "maxNumAttempts",
-                    "numAttemptsLeft",
-                    "showCorrectness",
-                    "weight",
-                    "aggregateScores",
-                    "creditAchieved",
-                    "percentCreditAchieved"
-                ],
-                "style": ["colorCorrectness"]
+                "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": [
-                "aggregateScores",
-                "weight",
-                "sectionWideCheckWork",
-                "maxNumAttempts",
-                "showCorrectness",
-                "colorCorrectness",
-                "colorAnswersSeparately",
-                "submitLabel",
-                "displayDigitsForCreditAchieved"
-            ]
+            "refused": ["displayDigitsForCreditAchieved"]
         },
         "conditionalContent": {
             "attributes": 7,
@@ -1054,17 +886,6 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -1075,12 +896,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 49,
             "refused": [
@@ -1113,12 +929,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": ["disabled"]
@@ -1130,12 +941,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -1146,12 +951,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -1200,7 +1000,6 @@
             "attributes": 34,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
                     "extrapolateForwardMode",
@@ -1213,8 +1012,7 @@
                     "curvatureChangePoints",
                     "f"
                 ],
-                "meta": ["draggable"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                "meta": ["draggable"]
             },
             "properties": 47,
             "property_errors": [
@@ -1223,7 +1021,6 @@
             ],
             "refused": [
                 "disabled",
-                "maskLabel",
                 "draggable",
                 "numDiscretizationPoints",
                 "periodic",
@@ -1269,13 +1066,7 @@
                     "numDerivatives",
                     "derivVariables"
                 ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
             "refused": [
@@ -1300,13 +1091,7 @@
         },
         "displayDoenetML": {
             "attributes": 6,
-            "missing": {
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
-            },
+            "missing": {},
             "properties": 11,
             "refused": ["disabled"]
         },
@@ -1322,7 +1107,7 @@
             "attributes": 11,
             "missing": {},
             "properties": 16,
-            "refused": ["displayDigitsForCreditAchieved", "xmlns", "type"]
+            "refused": ["displayDigitsForCreditAchieved", "xmlns"]
         },
         "eigenDecomposition": {
             "attributes": 11,
@@ -1364,12 +1149,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": [
@@ -1406,7 +1186,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "label",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1415,13 +1194,7 @@
                     "z",
                     "value"
                 ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 40,
             "refused": [
@@ -1443,8 +1216,6 @@
             "attributes": 35,
             "missing": {
                 "computed": [
-                    "label",
-                    "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
                     "extrapolateForwardMode",
@@ -1482,8 +1253,6 @@
             "attributes": 26,
             "missing": {
                 "computed": [
-                    "label",
-                    "numDimensions",
                     "variables",
                     "coeffVar1",
                     "coeffVar2",
@@ -1491,13 +1260,7 @@
                     "text"
                 ],
                 "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 38,
             "refused": [
@@ -1511,7 +1274,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "label",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1520,13 +1282,7 @@
                     "z",
                     "value"
                 ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 40,
             "refused": [
@@ -1563,12 +1319,7 @@
                     "formula",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 53,
             "refused": [
@@ -1619,18 +1370,7 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -1641,12 +1381,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -1680,12 +1415,7 @@
                     "numListItems",
                     "list"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 25,
             "refused": ["disabled", "isLatex"]
@@ -1716,18 +1446,7 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -1738,12 +1457,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": [
@@ -1817,13 +1531,6 @@
                     "maximumValues",
                     "extremumLocations",
                     "extremumValues"
-                ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
                 ]
             },
             "properties": 52,
@@ -1851,12 +1558,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -1867,12 +1568,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -2048,12 +1744,7 @@
                     "numListItems",
                     "list"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 25,
             "refused": ["disabled", "isLatex"]
@@ -2072,12 +1763,7 @@
                     "math",
                     "latex"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 24,
             "refused": [
@@ -2122,12 +1808,7 @@
                     "createIntervals",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": ["disabled", "renderMode", "unordered", "assumptions"]
@@ -2135,53 +1816,20 @@
         "introduction": {
             "attributes": 15,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "numSubmissions",
-                    "maxNumAttempts",
-                    "numAttemptsLeft",
-                    "showCorrectness",
-                    "weight",
-                    "aggregateScores",
-                    "creditAchieved",
-                    "percentCreditAchieved"
-                ],
-                "style": ["colorCorrectness"]
+                "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": [
-                "aggregateScores",
-                "weight",
-                "sectionWideCheckWork",
-                "maxNumAttempts",
-                "showCorrectness",
-                "colorCorrectness",
-                "colorAnswersSeparately",
-                "submitLabel",
-                "displayDigitsForCreditAchieved"
-            ]
+            "refused": ["displayDigitsForCreditAchieved"]
         },
         "ion": {
             "attributes": 9,
-            "missing": {
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
-            },
+            "missing": {},
             "properties": 21,
             "refused": ["disabled"]
         },
         "ionicCompound": {
             "attributes": 9,
-            "missing": {
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled", "symbol", "atomicNumber", "charge"]
         },
@@ -2277,16 +1925,11 @@
         "label": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "computed": ["hasLatex", "text", "latex"],
+                "meta": ["draggable"]
             },
             "properties": 19,
-            "refused": ["maskLabel"]
+            "refused": []
         },
         "latex": {
             "attributes": 11,
@@ -2305,12 +1948,7 @@
                     "list",
                     "latex"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 26,
             "refused": ["isLatex"]
@@ -2322,12 +1960,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -2338,12 +1970,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -2380,34 +2007,23 @@
             "attributes": 25,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "variables",
                     "coeffVar1",
                     "coeffVar2",
                     "latex",
                     "text"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 36,
-            "refused": ["disabled", "maskLabel", "draggable"]
+            "refused": ["disabled", "draggable"]
         },
         "lineSegment": {
             "attributes": 28,
-            "missing": {
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
-            },
+            "missing": {},
             "properties": 30,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "addControls",
                 "showCoordsWhenDragging",
                 "controlOrder"
@@ -2451,12 +2067,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 17,
             "refused": []
@@ -2495,19 +2106,14 @@
             "missing": {
                 "computed": [
                     "submitLabel",
-                    "showCorrectness",
                     "label",
                     "numSubmittedResponses",
                     "shortDescription"
-                ],
-                "style": ["colorCorrectness"]
+                ]
             },
             "properties": 37,
             "refused": [
-                "showCorrectness",
-                "colorCorrectness",
                 "disableAfterCorrect",
-                "submitLabel",
                 "displayDigitsForResponses",
                 "displayDigitsForCreditAchieved"
             ]
@@ -2525,12 +2131,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": ["disabled"]
@@ -2550,7 +2151,6 @@
                     "shortDescription",
                     "focused",
                     "anchor",
-                    "rawRendererValue",
                     "rows",
                     "columns",
                     "numListItems"
@@ -2586,12 +2186,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": [
@@ -2642,12 +2237,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -2658,12 +2247,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -2684,12 +2268,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 16,
             "refused": []
@@ -2706,12 +2285,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 16,
             "refused": []
@@ -2720,12 +2294,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 17,
             "refused": []
@@ -2737,12 +2306,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -2753,12 +2316,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -2782,12 +2340,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -2798,12 +2350,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -2824,12 +2371,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 18,
             "refused": []
@@ -2841,12 +2383,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -2857,12 +2393,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -2886,12 +2417,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -2902,12 +2427,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -2946,12 +2466,7 @@
             "attributes": 11,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 18,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
@@ -3006,12 +2521,7 @@
             "attributes": 19,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 24,
             "refused": ["disabled"]
@@ -3027,12 +2537,7 @@
         "odeSystem": {
             "attributes": 20,
             "missing": {
-                "computed": ["equationTag"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "computed": ["equationTag"]
             },
             "properties": 33,
             "refused": ["disabled", "number"]
@@ -3097,9 +2602,7 @@
         },
         "page": {
             "attributes": 6,
-            "missing": {
-                "computed": ["asList"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3125,9 +2628,8 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["label", "parMax", "parMin", "throughPoints"],
-                "meta": ["draggable"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                "computed": ["parMax", "parMin", "throughPoints"],
+                "meta": ["draggable"]
             },
             "properties": 37,
             "refused": [
@@ -3203,12 +2705,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 58,
             "refused": [
@@ -3248,13 +2745,7 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 51,
             "refused": [
@@ -3292,12 +2783,7 @@
                     "numListItems",
                     "list"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 27,
             "refused": ["disabled", "isLatex"]
@@ -3310,19 +2796,11 @@
                     "latex",
                     "numDimensionsForConstraints",
                     "value"
-                ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
                 ]
             },
             "properties": 38,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "addControls",
                 "hideOffGraphIndicator",
                 "controlOrder"
@@ -3335,24 +2813,11 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ],
-                "style": [
-                    "styleDescription",
-                    "styleDescriptionWithNoun",
-                    "borderStyleDescription",
-                    "fillStyleDescription"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 40,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
@@ -3362,18 +2827,11 @@
         "polyline": {
             "attributes": 32,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions"
-                ],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                "computed": ["preserveSimilarity", "allowDilation"]
             },
             "properties": 33,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rotationHandleVertices"
             ]
@@ -3438,12 +2896,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -3454,12 +2906,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -3477,36 +2924,14 @@
             ]
         },
         "proof": {
+            "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 32,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "numSubmissions",
-                    "maxNumAttempts",
-                    "numAttemptsLeft",
-                    "showCorrectness",
-                    "weight",
-                    "aggregateScores",
-                    "creditAchieved",
-                    "percentCreditAchieved"
-                ],
-                "style": ["colorCorrectness", "completedColorRequiresCredit"]
+                "computed": ["submitLabel"],
+                "style": ["completedColorRequiresCredit"]
             },
             "properties": 30,
-            "refused": [
-                "aggregateScores",
-                "weight",
-                "sectionWideCheckWork",
-                "maxNumAttempts",
-                "showCorrectness",
-                "colorCorrectness",
-                "colorAnswersSeparately",
-                "submitLabel",
-                "displayDigitsForCreditAchieved",
-                "asList",
-                "level",
-                "completedColorRequiresCredit"
-            ]
+            "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "q": {
             "attributes": 6,
@@ -3531,12 +2956,10 @@
         "ray": {
             "attributes": 22,
             "missing": {
-                "computed": ["numDimensions"],
-                "meta": ["draggable"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
+                "meta": ["draggable"]
             },
             "properties": 25,
-            "refused": ["disabled", "maskLabel", "draggable"]
+            "refused": ["disabled", "draggable"]
         },
         "rectangle": {
             "attribute_errors": [
@@ -3545,24 +2968,11 @@
             ],
             "attributes": 41,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ],
-                "style": [
-                    "styleDescription",
-                    "styleDescriptionWithNoun",
-                    "borderStyleDescription",
-                    "fillStyleDescription"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 42,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rigid",
                 "preserveSimilarity",
@@ -3593,10 +3003,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 15,
-            "missing": {
-                "computed": ["label"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
@@ -3606,18 +3013,13 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 15,
-            "missing": {
-                "computed": ["label"],
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
-            },
+            "missing": {},
             "properties": 16,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regionHalfPlane": {
             "attributes": 13,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
@@ -3629,24 +3031,15 @@
             "attributes": 47,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
-                    "numDimensions",
                     "circumRadius",
                     "inRadius"
-                ],
-                "style": [
-                    "styleDescription",
-                    "styleDescriptionWithNoun",
-                    "borderStyleDescription",
-                    "fillStyleDescription"
                 ]
             },
             "properties": 45,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rigid",
                 "rotationHandleVertices",
@@ -3689,12 +3082,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": ["disabled"]
@@ -3705,18 +3093,9 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
                     "latex",
                     "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -3727,12 +3106,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -3957,18 +3331,7 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -3979,12 +3342,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 51,
             "refused": [
@@ -4043,18 +3401,7 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -4065,12 +3412,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 50,
             "refused": [
@@ -4099,9 +3441,7 @@
         },
         "slopeField": {
             "attributes": 16,
-            "missing": {
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
-            },
+            "missing": {},
             "properties": 16,
             "refused": ["disabled"]
         },
@@ -4158,7 +3498,6 @@
             "missing": {
                 "attribute echo": ["hiddenColumns", "hiddenRows"],
                 "computed": [
-                    "height",
                     "evaluatedCells",
                     "evaluatedRows",
                     "evaluatedColumns",
@@ -4196,12 +3535,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -4212,12 +3545,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 53,
             "refused": [
@@ -4237,31 +3565,10 @@
         "statement": {
             "attributes": 15,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "numSubmissions",
-                    "maxNumAttempts",
-                    "numAttemptsLeft",
-                    "showCorrectness",
-                    "weight",
-                    "aggregateScores",
-                    "creditAchieved",
-                    "percentCreditAchieved"
-                ],
-                "style": ["colorCorrectness"]
+                "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": [
-                "aggregateScores",
-                "weight",
-                "sectionWideCheckWork",
-                "maxNumAttempts",
-                "showCorrectness",
-                "colorCorrectness",
-                "colorAnswersSeparately",
-                "submitLabel",
-                "displayDigitsForCreditAchieved"
-            ]
+            "refused": ["displayDigitsForCreditAchieved"]
         },
         "stickyGroup": {
             "attributes": 13,
@@ -4337,12 +3644,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 55,
             "refused": [
@@ -4398,12 +3700,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -4414,12 +3710,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -4452,9 +3743,7 @@
         },
         "tabular": {
             "attributes": 14,
-            "missing": {
-                "attribute echo": ["height"]
-            },
+            "missing": {},
             "properties": 16,
             "refused": []
         },
@@ -4516,13 +3805,8 @@
         "text": {
             "attributes": 12,
             "missing": {
-                "computed": ["anchor", "words", "characters", "list"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "computed": ["words", "characters", "list"],
+                "meta": ["draggable"]
             },
             "properties": 25,
             "refused": ["disabled"]
@@ -4564,24 +3848,11 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ],
-                "style": [
-                    "styleDescription",
-                    "styleDescriptionWithNoun",
-                    "borderStyleDescription",
-                    "fillStyleDescription"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 40,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "showCoordsWhenDragging",
                 "rotationHandleVertices",
                 "addControls",
@@ -4621,12 +3892,6 @@
                 "computed": [
                     "anchor",
                     "unordered",
-                    "number",
-                    "isNumber",
-                    "isNumeric",
-                    "latex",
-                    "text",
-                    "numDimensions",
                     "vector",
                     "list",
                     "matrixSize",
@@ -4637,12 +3902,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 53,
             "refused": [
@@ -4668,19 +3928,11 @@
         "vector": {
             "attributes": 32,
             "missing": {
-                "computed": ["latex"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "computed": ["latex"]
             },
             "properties": 40,
             "refused": [
                 "disabled",
-                "maskLabel",
                 "addControls",
                 "displayWithAngleBrackets",
                 "showCoordsWhenDragging",
@@ -4689,23 +3941,14 @@
         },
         "vectorField": {
             "attributes": 17,
-            "missing": {
-                "style": ["styleDescription", "styleDescriptionWithNoun"]
-            },
+            "missing": {},
             "properties": 17,
             "refused": ["disabled"]
         },
         "video": {
             "attributes": 13,
             "missing": {
-                "computed": [
-                    "aspectRatio",
-                    "state",
-                    "time",
-                    "duration",
-                    "secondsWatched",
-                    "fractionWatched"
-                ]
+                "computed": ["aspectRatio"]
             },
             "properties": 20,
             "refused": ["disabled", "aspectRatio"]
@@ -4761,13 +4004,7 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription",
-                    "styleDescription",
-                    "styleDescriptionWithNoun"
-                ]
+                "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
             "refused": [
@@ -4799,17 +4036,10 @@
                 "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "unordered",
                     "number",
                     "isNumber",
                     "isNumeric",
-                    "latex",
-                    "text",
                     "numDimensions",
                     "vector",
                     "list",
@@ -4824,12 +4054,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 52,
             "refused": [
@@ -4852,12 +4077,7 @@
             "attributes": 13,
             "missing": {
                 "computed": ["anchor", "hasLatex", "latex"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 19,
             "refused": [
@@ -4895,12 +4115,7 @@
             "attributes": 13,
             "missing": {
                 "computed": ["anchor", "hasLatex", "latex"],
-                "meta": ["draggable"],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
+                "meta": ["draggable"]
             },
             "properties": 19,
             "refused": [

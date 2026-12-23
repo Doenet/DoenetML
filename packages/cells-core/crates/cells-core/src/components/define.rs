@@ -322,6 +322,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     Collection::PlacedCells
                 )
                 | (AggOp::Texts, Collection::Iterations)
+                | (
+                    AggOp::Values { .. },
+                    Collection::Iterations | Collection::Gathered
+                )
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -529,11 +533,13 @@ pub(super) const fn definition(
             derived_items: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
+            value_in_text: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
+            shows_rounded_digits: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -876,6 +882,11 @@ impl ComponentDef {
         self.flags.warns_at_blank_content = true;
         self
     }
+    /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
+    pub(super) const fn shows_rounded_digits(mut self) -> Self {
+        self.flags.shows_rounded_digits = true;
+        self
+    }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
@@ -928,6 +939,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// Drawn in text as its value ([`super::Flags::value_in_text`]).
+    pub(super) const fn value_in_text(mut self) -> Self {
+        self.flags.value_in_text = true;
         self
     }
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
@@ -2282,6 +2298,8 @@ macro_rules! component {
     (@kind Text) => { $crate::components::AttrKind::Text };
     (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
     (@kind Length) => { $crate::components::AttrKind::Length };
+    (@kind ChoiceOrRef($c:expr)) => { $crate::components::AttrKind::ChoiceOrRef($c) };
+    (@kind LengthOrRef) => { $crate::components::AttrKind::LengthOrRef };
     (@kind Math) => { $crate::components::AttrKind::Math };
     (@kind Ref) => { $crate::components::AttrKind::Ref };
     (@kind Component) => { $crate::components::AttrKind::Component };
@@ -2290,7 +2308,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -2311,6 +2329,8 @@ macro_rules! component {
     (@field Text) => { Option<String> };
     (@field Choice($c:expr)) => { Option<&'static str> };
     (@field Length) => { Option<$crate::components::Length> };
+    (@field ChoiceOrRef($c:expr)) => { Option<$crate::components::OrRef<&'static str>> };
+    (@field LengthOrRef) => { Option<$crate::components::OrRef<$crate::components::Length>> };
     (@field Math) => { Option<Box<[$crate::dast::NodeId]>> };
     (@field Ref) => { Option<$crate::compile::ir::RefId> };
     (@field Component) => { Option<$crate::compile::ir::RefId> };
@@ -2334,6 +2354,8 @@ macro_rules! component {
     (@get Text, $r:ident, $a:expr) => { $r.text($a) };
     (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
     (@get Length, $r:ident, $a:expr) => { $r.length($a) };
+    (@get ChoiceOrRef($c:expr), $r:ident, $a:expr) => { $r.choice_or_ref($a) };
+    (@get LengthOrRef, $r:ident, $a:expr) => { $r.length_or_ref($a) };
     (@get Math, $r:ident, $a:expr) => { $r.math($a) };
     (@get Ref, $r:ident, $a:expr) => { $r.reference($a) };
     (@get Component, $r:ident, $a:expr) => { $r.reference($a) };
@@ -2446,6 +2468,13 @@ macro_rules! component {
     };
     (@prop attr_or $name:ident ($or:ident)) => {
         $crate::components::define::attr_or(stringify!($name), stringify!($or))
+    };
+    (@prop aggregate $name:ident ($op:ident { $($f:tt)* }, $over:ident)) => {
+        $crate::components::define::aggregate(
+            stringify!($name),
+            $crate::components::AggOp::$op { $($f)* },
+            $crate::components::Collection::$over,
+        )
     };
     (@prop aggregate $name:ident ($op:ident, $over:ident)) => {
         $crate::components::define::aggregate(

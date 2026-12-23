@@ -5,6 +5,7 @@
 //! is. One iteration per piece; the item `valueName` names is a value of
 //! that type, the piece the iteration's position names.
 
+use super::iterates::repeat_values;
 use super::{ListEntry, Planning};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::read::SourceReader;
@@ -272,16 +273,24 @@ impl Planning<'_> {
                 .iter()
                 .filter_map(|x| x.trim().parse::<f64>().ok())
                 .collect();
-            let Some((from, step, n)) = crate::program::sequence_parameters(
+            let given = (
                 number("from", &params.from)?,
                 number("to", &params.to)?,
                 number("step", &params.step)?,
                 params.length,
-            ) else {
+            );
+            let Some((from, step, n)) =
+                crate::program::sequence_parameters(given.0, given.1, given.2, given.3)
+            else {
                 return Ok(Vec::new());
             };
+            // A count rounded up ends at `to` (CHOICES-2.5).
+            let last = crate::program::sequence_last(given, (from, step, n));
             (0..n.max(0.0).min(crate::limits::MAX_VEC_IN as f64) as usize)
-                .map(|k| from + k as f64 * step)
+                .map(|k| match last {
+                    Some(last) if (k + 1) as f64 == n => last,
+                    _ => from + k as f64 * step,
+                })
                 .filter(|v| !excluded.iter().any(|x| (x - v).abs() < 1e-10))
                 .map(Source::constant)
                 .collect()
@@ -326,6 +335,7 @@ impl Planning<'_> {
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::constant(n as f64),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;

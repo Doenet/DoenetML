@@ -22,14 +22,15 @@ impl Built {
     /// samples) makes every cell of the run an output, when the prop its
     /// type names for it says the run is there.
     fn output_bits(&self) -> Vec<u64> {
-        let rendered = self.rendered_components();
+        let (rendered, _, as_value) = self.components.placement(self.root);
         let mut bits = vec![0u64; self.cells.len().div_ceil(64)];
         for c in CompIdx::below(self.components.len()) {
             let component_type = self.component_type(c);
             let cells = self.comp_cells(c);
             for (pi, &cell) in cells.iter().enumerate() {
-                let is_rendered =
-                    rendered[c.index()] && component_type.is_rendered_prop(cells.len(), pi);
+                let is_rendered = (rendered[c.index()]
+                    && component_type.is_rendered_prop(cells.len(), pi))
+                    || (as_value[c.index()] && component_type.is_value_prop(pi));
                 if !is_rendered && !component_type.is_score_prop(pi) {
                     continue;
                 }

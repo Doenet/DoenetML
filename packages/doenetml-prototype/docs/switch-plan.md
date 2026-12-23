@@ -58,7 +58,7 @@ that passes `DoenetViewer`'s props compiles against the prototype
 | --------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `forceDisable`, `forceShowCorrectness`, `forceShowSolution`, `forceUnsuppressCheckWork` | Done                        | Handed to the cells worker among the flags (`forceFlagsOf` in `src/DoenetML.tsx`), which draws by them in the bridge's display layer (`ForceFlags`, stream A), never the core, as `DocViewer` rewrites only its renderers' state (`forceRendererState`): inputs disabled, correctness shown, solutions shown. `forceUnsuppressCheckWork` is a no-op, since the cells core always shows check work (it takes no `suppressCheckWork`). `test/force-flags.test.tsx`. |
 | `initializeCounters`                                                                    | Taken, not acted on (#2918) | The JavaScript core's starting counter values (numbering across a multi-document activity). The cells core has no counters to start; needed only if a host numbers across documents.                                                                                                                                                                                                                                                                              |
-| `render`                                                                                | Taken, not acted on (#2918) | `render={false}` runs the core without drawing. No host in this repository passes it except `CypressTest` (its "render" control).                                                                                                                                                                                                                                                                                                                                 |
+| `render` | Done | `render={false}` runs the core, reporting to the host as ever, and draws nothing (`PageViewer`); `CypressTest` passes its "render" control to the prototype too. `test/page-viewer.test.tsx`, Cypress `prototype/docViewerAttributes.cy.js`. |
 | `styleOverrides`                                                                        | Taken, not acted on (#2929) | A reader's style remapping, resolved in the core.                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `setErrorsAndWarningsCallback`                                                          | Done                        | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`; called beside it with its errors and warnings, as `DoenetViewer` does (`withErrorsAndWarnings` in `src/host.ts`, `test/host.test.ts`).                                                                                                                                                                                                                                                                 |
 
@@ -174,7 +174,7 @@ viewer's:
 `onSourcePositionClick`, `scrollToSourceOffset`, `fetchExternalDoenetML`,
 `showAnswerResponseButton`/`answerResponseCounts`, `addVirtualKeyboard`,
 `documentLocale` and `uiLocale` were the ones the prototype was not given.
-`render` alone is the old viewer's. With `showEditor`, the prototype's
+`render` too, since #2918. With `showEditor`, the prototype's
 `DoenetEditor` is drawn.
 
 ## 3. The package at the switch
@@ -341,6 +341,29 @@ has shipped.
 - By hand: a PreTeXt page with `@doenet/standalone` from a local build
   (coordinated mode off and on), the VS Code preview (`F5` with the
   extension), doenet.org's activity viewer against a local bundle.
+
+### After the switch: the other consumers' fallbacks
+
+The PreTeXt export and the language server already run on the cells core by default
+(exit criterion 3). Each keeps a fallback to an older core, which goes once the
+JavaScript core and the legacy viewer are retired, not at the switch:
+
+- **The PreTeXt export** (`@doenet/doenetml-to-pretext`): its `core: "javascript"`
+  option (`src/index.ts`), which no caller in the repository passes, and with it
+  `src/index-inline-worker.ts`, which inlines the whole `@doenet/doenetml-worker` bundle
+  and its WASM (most of `dist/index.js`'s 33 MB; the Python package bundles the same
+  file); the `javascript` vitest project (`vite.config.ts`); and the worker of
+  `test/utils/dast-to-flat-dast.ts`. First, `test/knownFailures.ts` must have no
+  `failsOnCells` left (#2952).
+- **The language server** (`@doenet/lsp`): `src/rust-core.ts` and the `doenetWorkerUrl`
+  path in `src/features/validate.ts`, used only by hosts that give no `cellsWasmUrl`
+  (the legacy `EditorViewer`, `doenetml/src/EditorViewer/EditorViewer.tsx`, and the dev
+  sites of `parser`, `v06-to-v07`, `lsp-tools`, `doenetml-to-pretext` and
+  `doenetml-print`); `@doenet/codemirror`'s `setDoenetWorkerUrl`; and the VS Code
+  extension's worker blob (`vscode-extension/src/extension/index.ts`), which passes
+  both today.
+- **Printing** (`@doenet/doenetml-print`) calls no core: it compiles the export's
+  PreTeXt.
 
 ## 6. Dry run
 

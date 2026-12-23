@@ -31,6 +31,19 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
+        // A point can't be made from a text either (TYPES-2.2): a text
+        // response (`$a.currentResponses.ti`), a text choice's value.
+        if matches!(
+            component_type.def().extend_value,
+            Some(ExtendValue::Point(_))
+        ) && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text)
+        {
+            return Err(Error::ExtendTypeMismatch {
+                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
+                referent_type: "text".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
         // A text made from a value that is no text (REFERENCES-2.2), by an
         // extend or a copy (COPIES-1.8): planned as one with the value
         // written in it, which shows it.

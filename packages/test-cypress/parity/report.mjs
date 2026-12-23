@@ -35,11 +35,28 @@ export function isErrorBoxLine(d) {
             d.line === "div")
     );
 }
+/** A bare `span` the prototype adds only to hold an error box: a
+ * sideBySide or stack draws each child in a span of its own, error boxes
+ * included, and DoenetViewer, which has no box there, has no span either. */
+function isBoxWrapper(dom, i) {
+    const d = dom[i];
+    return (
+        d.side === "new" &&
+        d.line === "span" &&
+        dom[i + 1]?.side === "new" &&
+        dom[i + 1].line === "div" &&
+        dom[i + 2]?.side === "new" &&
+        /^div ": /.test(dom[i + 2].line)
+    );
+}
 /** The differences left once every attribute and reference is supported:
  * the DOM lines and styles outside error boxes, the banner and the frame. */
 export function maskedDiffs(r) {
     const dom = r.dom.filter(
-        (d) => !MASK_COMPS.has(d.comp) && !isErrorBoxLine(d),
+        (d, i) =>
+            !MASK_COMPS.has(d.comp) &&
+            !isErrorBoxLine(d) &&
+            !isBoxWrapper(r.dom, i),
     );
     const styles = r.styles.filter((s) => !MASK_COMPS.has(s.comp));
     return { dom, styles, boxes: r.dom.length - dom.length };
@@ -129,6 +146,61 @@ export function footnoteAriaOnly(r) {
     return [...count.values()].every((v) => v === 0);
 }
 
+/** Accepted: an aside's heading level follows its depth. The prototype
+ * gives an aside's heading the level of where it sits (an `<h2>` or `<h3>`
+ * under a section), where DoenetViewer always draws an `<h4>`; its font
+ * size follows the level. The orchestrator, for the user's rule, accepts
+ * this kind. A document is accepted when its aside headings, their level
+ * set aside, are the same on both sides and, with them and the headings'
+ * font size taken out, what's left is the same or another accepted kind. */
+const ASIDE_HEADING = /^h[1-6]( ".*")?$/s;
+function isAsideHeading(d) {
+    return d.comp === "aside" && ASIDE_HEADING.test(d.line);
+}
+/** The heading's font size, and its disclosure caret's offset, which
+ * follows the font size (Font Awesome's icon sits in ems). */
+function isAsideFontSize(s) {
+    return (
+        s.comp === "aside" &&
+        (s.prop === "font-size" ||
+            (s.prop === "vertical-align" &&
+                /^svg\.fa-caret-/.test(s.sig ?? "")))
+    );
+}
+/** The document with its aside heading levels set aside, or null when it
+ * has none, or when the headings differ in more than their level. */
+export function withoutAsideDepth(r) {
+    const m = maskedDiffs(r);
+    const heads = m.dom.filter(isAsideHeading);
+    if (!heads.length) return null;
+    const count = new Map();
+    for (const d of heads) {
+        const k = d.line.replace(/^h[1-6]/, "h");
+        count.set(k, (count.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
+    }
+    if (![...count.values()].every((v) => v === 0)) return null;
+    return {
+        ...r,
+        dom: r.dom.filter((d) => !isAsideHeading(d)),
+        styles: r.styles.filter((s) => !isAsideFontSize(s)),
+    };
+}
+export function asideDepthOnly(r) {
+    if (
+        r.failed ||
+        maskedSame(r) ||
+        randomDrawOnly(r) ||
+        anonWrapperOnly(r) ||
+        footnoteAriaOnly(r)
+    )
+        return false;
+    const w = withoutAsideDepth(r);
+    if (!w) return false;
+    const m = maskedDiffs(w);
+    if (!m.dom.length && !m.styles.length) return true;
+    return randomDrawOnly(w) || anonWrapperOnly(w) || footnoteAriaOnly(w);
+}
+
 function stripText(line) {
     return line.replace(/ ".*"$/, "");
 }
@@ -160,7 +232,12 @@ export function aggregate(results) {
     for (const r of ok) {
         // an accepted random draw or anonymous wrapper is counted apart,
         // not ranked
-        if (randomDrawOnly(r) || anonWrapperOnly(r) || footnoteAriaOnly(r))
+        if (
+            randomDrawOnly(r) ||
+            anonWrapperOnly(r) ||
+            footnoteAriaOnly(r) ||
+            asideDepthOnly(r)
+        )
             continue;
         // ranked on what's left with error boxes masked; a document's
         // pixels count only when it holds no error box, since a box moves
@@ -249,6 +326,7 @@ export function aggregate(results) {
     const randomDraws = ok.filter(randomDrawOnly);
     const anonWrappers = ok.filter(anonWrapperOnly);
     const footnoteAria = ok.filter(footnoteAriaOnly);
+    const asideDepth = ok.filter(asideDepthOnly);
     const sameAligned = ok.filter((r) => !r.visibleAligned).length;
     const fixed = ok.filter((r) => !r.random);
     const sameFixed = fixed.filter((r) => !r.visible).length;
@@ -283,11 +361,13 @@ export function aggregate(results) {
         footnoteAria: footnoteAria.map((r) =>
             r.private ? "(private)" : r.origin,
         ),
+        asideDepth: asideDepth.map((r) => (r.private ? "(private)" : r.origin)),
         maskedWithAccepted:
             masked +
             randomDraws.length +
             anonWrappers.length +
-            footnoteAria.length,
+            footnoteAria.length +
+            asideDepth.length,
         same,
         share: ok.length ? same / ok.length : 0,
         sameAligned,
@@ -352,6 +432,14 @@ export function writeReport(results, outDir, meta = {}) {
             `With every accepted kind, ${a.maskedWithAccepted} of ${a.compared} (${pct(a.compared ? a.maskedWithAccepted / a.compared : 0)}).` +
             (a.footnoteAria.length
                 ? ` They are: ${a.footnoteAria.join(", ")}.`
+                : ""),
+    );
+    L.push("");
+    L.push(
+        `**Accepted: an aside's heading level follows its depth.** ${a.asideDepth.length} more documents differ only in an aside's ` +
+            `heading level (and its font size), alone or with another accepted kind; counted in every accepted kind above.` +
+            (a.asideDepth.length
+                ? ` They are: ${a.asideDepth.join(", ")}.`
                 : ""),
     );
     L.push("");
@@ -473,7 +561,7 @@ export function writeReport(results, outDir, meta = {}) {
     // the console summary
     const S = [];
     S.push(
-        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked (${a.maskedWithDraws} with ${a.randomDraws.length} accepted random draws, ${a.maskedWithAccepted} with ${a.anonWrappers.length} anonymous wrappers and ${a.footnoteAria.length} footnote aria-expanded too); ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
+        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked (${a.maskedWithDraws} with ${a.randomDraws.length} accepted random draws, ${a.maskedWithAccepted} with ${a.anonWrappers.length} anonymous wrappers, ${a.footnoteAria.length} footnote aria-expanded and ${a.asideDepth.length} aside heading levels too); ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
     );
     for (const r of a.ranked.slice(0, 25)) {
         S.push(

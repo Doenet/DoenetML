@@ -215,20 +215,6 @@ steps:
           shows: "[graph: point, point] [graph: point, point, point] [graph: point, point, point, point, point] (2, 0), (4, 8), (2, 0), (4, 2), (8, 4) 2, 4, 2, 4, 8 2.8"
           references:
               - { ref: $m, value: 2.8 }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a repeat over a collect is refused, so the entries' coordinates and their mean aren't read"
-        fails:
-            - "after the load: shows"
-            - "after the load: $m is"
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): $m is"
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): $m is"
-            - "after the load: unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
-            - "after step 1 (drag): unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
-            - "after step 2 (drag): unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
 ```
 
 ```yaml case
@@ -385,14 +371,8 @@ expectedFailures:
     reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 1 (typeMath): shows"
-      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
       - "after step 2 (typeMath): shows"
       - 'after step 2 (typeMath): no info at "$c[3]"'
-      - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 3 (typeMath): shows"
-      - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
 ```
 
 

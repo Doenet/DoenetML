@@ -36,7 +36,9 @@ pub use vector::{
     Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,
     sequence_count, sequence_index,
 };
-pub use vector::{MAX_SEQUENCE, sequence_parameters, sequence_values};
+pub use vector::{
+    MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
+};
 
 /// What a cell's `f64` means: a number, a string id into the document's string
 /// table, or an expression handle in the symbolic engine.
@@ -706,8 +708,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let yes = match handle(v(0)) {
                 Some(h) if numeric => engine.evaluate(h, None).is_finite(),
                 Some(h) => engine.is_number(h),
-                None if numeric => v(1).is_finite(),
-                None => false,
+                // A value lowered to a number (no math of its own) is one.
+                None => v(1).is_finite(),
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
@@ -1630,7 +1632,10 @@ fn run_text(
                     }
                 }
                 None if latex => d.number_latex(v(1)),
-                None => d.number_text(v(1)),
+                // A math's numbers' scripts in Unicode (`1.54 * 10⁻¹⁷`), as
+                // its expression's are; a number's as written.
+                None if number => d.number_text(v(1)),
+                None => crate::sym::display::super_subscripts_to_unicode(&d.number_text(v(1))),
             };
             out[0] = match texts {
                 Some(t) => t.intern(&shown),
