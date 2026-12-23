@@ -350,6 +350,13 @@ impl Reader<'_> {
         if matches!(tag, "pluralize" | "text" | "textInput") {
             return self.text(c, "value");
         }
+        // A boolean goes in as its value, `true` or `false` (#4030).
+        if tag == "boolean" && prop_cell(doc, c, "value").is_some() {
+            if self.missing(c, "value") {
+                return BLANK.into();
+            }
+            return if self.bool(c, "value") { "true" } else { "false" }.into();
+        }
         // An answer written in math notation adds nothing to it, as in
         // the current core, which has no LaTeX for one: not its inputs'
         // blanks (#3960).
