@@ -3586,6 +3586,24 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a product or a mean can't use a group of several either, an error at the tag
+doenetML: <p><product><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></product> <mean><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></mean></p>
+expect:
+    shows: "⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <product><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></product> }
+        - { level: error, marks: <mean><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></mean> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the groups' maths are used: 24 and 2.5, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<product><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></product>"'
+            - 'after the load: no error at "<mean><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></mean>"'
+```
+
+```yaml case
 name: integer, number and math are one type
 doenetML: <sort><number>3</number><math>2.5</math><integer>1</integer></sort>
 expect: { shows: "1, 2.5, 3" }

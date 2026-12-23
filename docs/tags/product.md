@@ -6,8 +6,8 @@ check it, run on the JavaScript core and the cells core.
 
 What it shares with the other list operators is the principles': its items are found as a
 `<list>`'s are, a list among them is its entries, and a wrapper of several is one item it can't
-use, an error at load at the tag (LISTS-2.5); whether it is a number or an expression, and what `forceSymbolic`, `simplify` and
-`forceNumeric` do on it (VALUES-2.11).
+use, an error at load at the tag (LISTS-2.5); whether it is a number or an expression, and what
+`forceSymbolic`, `simplify` and `forceNumeric` do on it (VALUES-2.11).
 
 ## The value
 
