@@ -1288,7 +1288,7 @@ impl ComponentType {
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
-                ("numIteratesFloor", Is(Integer)),
+                ("numIteratesRounded", Is(Integer)),
                 ("numIteratesClamped", Is(Integer)),
                 ("initialValue", Is(Math)),
                 ("initialEntry1", Is(Number)),
