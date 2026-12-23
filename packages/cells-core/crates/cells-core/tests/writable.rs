@@ -135,7 +135,7 @@ fn census() {
     // given text of the label's join as its written text is (#2984):
     // `sir.doenet`'s three count one each. Its one graph's `xLabel`,
     // `yLabel` and `decorative` count one each (#3000).
-    // A spreadsheet's grid (ADR 0133) holds what a reader types at each
+    // A spreadsheet's grid (ADR 0134) holds what a reader types at each
     // place no `<cell>` fills, essential and written by `onChange`:
     // `sir.doenet`'s table of 202 rows by 4 columns counts its 808 places
     // here, and its four literal heading cells, now text a reader may type
@@ -155,6 +155,6 @@ fn census() {
     // A label's anchor, which a drag of a label drawn in a graph writes:
     // `sir.doenet`'s three legend labels count two each.
     // A spreadsheet's places and its literal cells, which a reader types
-    // into (ADR 0133): `sir.doenet`'s 808 places and four heading cells.
+    // into (ADR 0134): `sir.doenet`'s 808 places and four heading cells.
     assert!(sir.1 > 0 && sir.1 <= 880, "sir.doenet: {sir:?}");
 }

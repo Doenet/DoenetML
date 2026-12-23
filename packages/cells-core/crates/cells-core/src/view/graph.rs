@@ -73,6 +73,13 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// LaTeX of a point's coordinates, rounded and written by its
 /// number-display settings; a missing coordinate is the blank.
 pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
+    // A point of no coordinates (an extend of a math holding no pair) is
+    // the blank, as the current core shows it (CORE-REQUESTS row 93).
+    if let Some(n) = prop_cell(r.doc, c, "numDimensions")
+        && r.cell(n).is_nan()
+    {
+        return BLANK.into();
+    }
     // Its coordinates, as many as it has (#2989): a point's `coords`, else
     // its `x` and `y`.
     let cells = match r.doc.prop_cells(c, "coords") {
@@ -410,9 +417,20 @@ pub(crate) fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f
 }
 
 /// A function's or a derivative's curve: in a graph, a polyline through
-/// its samples; none when it has no curve. In text it has no view yet.
+/// its samples; none when it has no curve. In text a function is drawn as
+/// its formula (function.text, CORE-REQUESTS row 123); the other curves
+/// have no view there yet.
 pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
+        if matches!(
+            r.doc.component_type(c).tag(),
+            "function" | "piecewiseFunction"
+        ) {
+            return props([
+                ("latex", r.value_latex(c).into()),
+                ("renderMode", "inline".into()),
+            ]);
+        }
         return Props::new();
     }
     if !r.bool(c, "curve") {

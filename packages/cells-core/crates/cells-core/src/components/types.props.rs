@@ -540,7 +540,29 @@ impl ComponentType {
                 ("currentResponses", ListOf(Math)),
                 ("submittedResponses", ListOf(Math)),
             ],
-            Premise | MatchResponse | Match => &[],
+            CardSort => &[
+                ("numPremises", Is(Integer)),
+                ("activeCards", Is(Integer)),
+                ("numResponses", Is(Integer)),
+                ("showNumPiles", Is(Boolean)),
+                ("numKeyPiles", Is(Integer)),
+                ("numPilesMade", Is(Integer)),
+                ("showItemFeedback", Is(Boolean)),
+                ("itemFeedback", Is(Math)),
+                ("numItemFeedback", Is(Integer)),
+                ("premisesLabel", Is(Text)),
+                ("responsesLabel", Is(Text)),
+                ("creditAchievedIfSubmit", Is(Number)),
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("premiseOrder", ListOf(Integer)),
+                ("matchState", ListOf(Integer)),
+                ("currentResponses", ListOf(Integer)),
+                ("submittedResponses", ListOf(Integer)),
+            ],
+            Premise | MatchResponse | Match | Card | Pile => &[],
             PretzelArranger => &[("mode", Is(Text))],
             PretzelProblem => &[("isDistractor", Is(Boolean)), ("response", Is(Text))],
             PretzelResponse => &[("value", Is(Text))],
@@ -645,7 +667,7 @@ impl ComponentType {
                 ("inHeader", Is(Boolean)),
             ],
             // Its grid's size, as written and as placed, and its layout
-            // (ADR 0133).
+            // (ADR 0134).
             Spreadsheet => &[
                 ("minNumRows", Is(Integer)),
                 ("minNumColumns", Is(Integer)),
@@ -905,7 +927,7 @@ impl ComponentType {
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow | SpreadsheetGrid | SpreadsheetRow => &[],
-            // A place of a spreadsheet's grid, read as a cell (ADR 0133).
+            // A place of a spreadsheet's grid, read as a cell (ADR 0134).
             SpreadsheetPlace => &[("math", Is(Math)), ("number", Is(Number))],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
@@ -1188,7 +1210,10 @@ impl ComponentType {
                 ("numItemsWithInitial", Is(Integer)),
                 ("finalIterate", Is(Math)),
             ],
-            StructuralSequence | StructuralLetterSequence | StructuralMathSequence => &[
+            StructuralSequence
+            | StructuralLetterSequence
+            | StructuralMathSequence
+            | RepeatForStructuralSequence => &[
                 // Numbers, letters or maths, by its `type` (ADR 0074).
                 ("from", ByElement),
                 ("step", ByElement),
@@ -1214,7 +1239,9 @@ impl ComponentType {
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
-            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList => &[],
+            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList | IndexOfList => {
+                &[]
+            }
             Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn

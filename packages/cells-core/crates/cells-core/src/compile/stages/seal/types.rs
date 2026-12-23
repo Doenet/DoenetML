@@ -417,9 +417,9 @@ impl<'s, 'a> Types<'s, 'a> {
                         crate::components::AggOp::Grid { .. } | crate::components::AggOp::Values { .. },
                     ..
                 }) => PortType::Math,
-                // A spreadsheet's place's text (ADR 0133).
+                // A spreadsheet's place's text (ADR 0134).
                 Flow::Aggregate(crate::components::Aggregate {
-                    op: crate::components::AggOp::PlaceText,
+                    op: crate::components::AggOp::PlaceText | crate::components::AggOp::Texts,
                     ..
                 }) => PortType::Text,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
@@ -1014,6 +1014,10 @@ impl<'s, 'a> Types<'s, 'a> {
                         _ => PortType::Num,
                     };
                     cells.types[0] = cells.types[0].join(ty);
+                }
+                // A flag read up the tree is a number (ADR 0133).
+                PropSel::Derived { op, .. } if crate::components::derived::up_of(op).is_some() => {
+                    cells.types[0] = cells.types[0].join(PortType::Num);
                 }
                 PropSel::Derived { op, .. } => {
                     let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec

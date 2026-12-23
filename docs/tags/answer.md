@@ -4685,13 +4685,6 @@ expectedFailures:
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
             - 'after the load: no warning at "isResponse'
-    cells:
-        ref: "#2982"
-        reason: "a <p> has no isResponse property: a derived prop (ADR 0127) is declared per type, and isResponse would be one of every type, true where an award designates the component"
-        fails:
-            - "after the load: $r[1].p.isResponse is"
-            - "after the load: $r[2].p.isResponse is"
-            - "after the load: $r2[1].p.isResponse is"
 ```
 
 ```yaml case
@@ -7861,14 +7854,6 @@ expect:
         - { ref: $in2.label, value: second }
         - { ref: $in3.label, value: third }
         - { ref: $in4.label, value: fourth }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
-        fails:
-            - "after the load: shows"
-            - "after the load: $in2.label is"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 
 ```yaml case

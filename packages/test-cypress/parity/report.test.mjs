@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomDrawOnly, anonWrapperOnly } from "./report.mjs";
+import {
+    randomDrawOnly,
+    anonWrapperOnly,
+    footnoteAriaOnly,
+} from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
     random: true,
@@ -59,6 +63,44 @@ test("JS-only bare spans with the same text are an accepted anonymous wrapper", 
     assert.equal(anonWrapperOnly(w([line("old", "span[tabindex=0]")])), false);
     assert.equal(
         anonWrapperOnly(w([line("old", "span"), line("old", "td")])),
+        false,
+    );
+});
+
+test("a footnote button's aria-expanded alone is accepted; other aria isn't", () => {
+    const f = (dom) => doc(dom, { random: false });
+    const J = line("old", 'button[type=button] "[1]"', "footnote");
+    const P = line(
+        "new",
+        'button[aria-expanded=false type=button] "[1]"',
+        "footnote",
+    );
+    assert.equal(footnoteAriaOnly(f([J, P])), true);
+    assert.equal(footnoteAriaOnly(f([P])), false);
+    assert.equal(
+        footnoteAriaOnly(
+            f([
+                J,
+                line(
+                    "new",
+                    'button[aria-label=x type=button] "[1]"',
+                    "footnote",
+                ),
+            ]),
+        ),
+        false,
+    );
+    assert.equal(
+        footnoteAriaOnly(
+            f([
+                line("old", 'button[type=button] "[1]"', "aside"),
+                line(
+                    "new",
+                    'button[aria-expanded=false type=button] "[1]"',
+                    "aside",
+                ),
+            ]),
+        ),
         false,
     );
 });

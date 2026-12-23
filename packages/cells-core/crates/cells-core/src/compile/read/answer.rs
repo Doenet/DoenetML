@@ -806,7 +806,10 @@ impl SourceReader<'_> {
                 match term {
                     IndexTerm::Const(k) => write!(s, "{k};").ok()?,
                     IndexTerm::Iter(h) => write!(s, "i{h};").ok()?,
-                    IndexTerm::Cell(q) => {
+                    IndexTerm::Cell(q, neg) => {
+                        if *neg {
+                            write!(s, "-").ok()?;
+                        }
                         let q_plan = &ar.refs[q.index()];
                         match self.static_target(ar, t, *q) {
                             Some((qt, x)) => {

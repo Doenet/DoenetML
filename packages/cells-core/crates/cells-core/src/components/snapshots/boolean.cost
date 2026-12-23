@@ -17,7 +17,7 @@ set relations (ANSWERS-1.6): cells 39 · essential 5 · constant 27 · instrs 7 
 isblank (VALUES-2.5): cells 31 · essential 5 · constant 17 · instrs 9 · components 10
 isblank of a text (VALUES-2.5): cells 30 · essential 5 · constant 17 · instrs 8 · components 9
 isnumber and isinteger (VALUES-2.9): cells 42 · essential 5 · constant 32 · instrs 5 · components 11
-a list written in it compares entry by entry (#3536): cells 34 · essential 0 · constant 34 · instrs 0 · components 47
+a list written in it compares entry by entry (#3536): cells 37 · essential 0 · constant 37 · instrs 0 · components 47
 an interval is the set of the reals in it (#3542): cells 27 · essential 0 · constant 27 · instrs 0 · components 10
 a word or an expression alone is a type mix (#3540, #3553): cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 a select of texts compares as a text: cells 15 · essential 0 · constant 9 · instrs 6 · components 5

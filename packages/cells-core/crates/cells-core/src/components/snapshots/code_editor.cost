@@ -5,3 +5,4 @@ its prefill and its text: cells 25 · essential 10 · constant 9 · instrs 6 · 
 its children are its text, not components, the indentation they share removed: cells 17 · essential 5 · constant 9 · instrs 3 · components 3
 presentation it reads as the current core does: cells 17 · essential 5 · constant 9 · instrs 3 · components 2
 a name in its content names nothing in the document: cells 18 · essential 5 · constant 10 · instrs 3 · components 3
+invalid markup in its content is its text, with no error: cells 17 · essential 5 · constant 9 · instrs 3 · components 2

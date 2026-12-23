@@ -2103,7 +2103,7 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
 }
 
 /// A spreadsheet's extend that writes nothing of its own shares its
-/// source's grid (ADR 0133): it draws the same cells, typed text included,
+/// source's grid (ADR 0134): it draws the same cells, typed text included,
 /// and the same fixed ones.
 #[test]
 fn a_spreadsheets_extend_draws_its_sources_cells() {
@@ -3377,5 +3377,103 @@ fn a_value_the_current_core_makes_a_math_of_is_drawn_as_a_math() {
     assert_eq!(
         numbers.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
         ["number", "number"]
+    );
+}
+
+/// A label written in a caption, a title or code text labels nothing: it is
+/// drawn where it is written, as DoenetViewer draws it.
+#[test]
+fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
+    for (tag, wrap) in [
+        ("caption", "<figure>{}<p>z</p></figure>"),
+        ("title", "<section>{}</section>"),
+        ("c", "<p>{}</p>"),
+        ("tag", "<p>{}</p>"),
+        ("attr", "<p>{}</p>"),
+    ] {
+        let src = wrap.replace(
+            "{}",
+            &format!(r#"<{tag} name="x"><label name="l">Lab</label> more</{tag}>"#),
+        );
+        let doc = load(&src).unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let label = element_id(&root, &view, &doc, "l");
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "x") else {
+            panic!("{tag}: an error box");
+        };
+        assert!(
+            matches!(children.first(), Some(FlatDastContent::Element(e)) if e.id == label),
+            "{tag}: its label is drawn first, in place: {children:?}"
+        );
+    }
+}
+
+/// A function drawn in text is its formula, typeset inline
+/// (function.text, CORE-REQUESTS row 123), not a math with no LaTeX,
+/// which the prototype typeset as the word `undefined`. Its formula is
+/// read here where something reads it (`$f.formula`): one nothing else
+/// reads is not yet live in text (#3645).
+#[test]
+fn a_function_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<p><function name="f">x^2+1</function></p><p>$f.formula</p>
+           <graph><function name="g">2x</function></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let f = props(element(&root, &v, &doc, "f"));
+    assert_eq!(f["latex"], Value::from("x^{2} + 1"));
+    assert_eq!(f["renderMode"], Value::from("inline"));
+    // In a graph it is its curve, as before.
+    let g = props(element(&root, &v, &doc, "g"));
+    assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
+}
+
+/// An element the author named in a matrix input's label keeps its name as
+/// its html id, as one in another input's label does (#3348), though the
+/// names of a matrix input's children are its rows'.
+#[test]
+fn a_named_element_in_a_matrix_inputs_label_keeps_its_name() {
+    let doc = load(
+        r#"<p><booleanInput name="bi"><label>Keep <insert name="i1">B</insert></label></booleanInput></p>
+<p><matrixInput name="mxi"><label>Matrix <insert name="i2">E</insert></label></matrixInput></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for name in ["i1", "i2"] {
+        let FlatDastElement::Element { data, .. } = element(&root, &view, &doc, name) else {
+            panic!("{name}: an error box");
+        };
+        assert_eq!(data.html_id.as_deref(), Some(name));
+    }
+}
+
+/// An image in a graph is drawn at its anchor, which a drag moves, as
+/// wide in the graph's units as its width written in pixels, else that
+/// percent of the graph's width, else its size's, as the current core's
+/// `widthForGraph` (CORE-REQUESTS row 72).
+#[test]
+fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
+    let doc = load(
+        r#"<graph xMin="-10" xMax="30"><image name="s" source="a.png" anchor="(-5,-4)" size="small"/><image name="p" source="a.png" width="40%"/><image name="x" source="a.png" width="3"/><image name="m" source="a.png"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let width =
+        |name: &str| props(element(&root, &v, &doc, name))["widthForGraph"]["size"].as_f64();
+    assert_eq!(width("s"), Some(12.0));
+    assert_eq!(width("p"), Some(16.0));
+    assert_eq!(width("x"), Some(3.0));
+    assert_eq!(width("m"), Some(20.0));
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["numericalAnchor"],
+        serde_json::json!([-5.0, -4.0])
     );
 }
