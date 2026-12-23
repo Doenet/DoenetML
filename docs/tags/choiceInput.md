@@ -103,12 +103,6 @@ steps:
       expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
     - do: reload
       expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
-expectedFailures:
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank, and selectedValues and selectedIndices a blank (#3691); inline is not a property (#2995), nor are shuffleOrder and preserveLastChoice (#3690)"
-        fails:
-            - "after the load: shows"
 ```
 
 ### choiceInput.select-multiple: with `selectMultiple` the reader chooses several
@@ -270,9 +264,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3692"
-        reason: "the extend draws no choices, so nothing can be chosen in it; inline is not a property (#2995); nothing chosen is an empty text (#3722)"
+        reason: "the extends draw no choices: they show nothing chosen, and nothing can be chosen in them"
         fails:
-            - "after the load: shows"
             - "after step 1 (choose): shows"
             - 'after step 2 (choose): Error: no choice of "cb" shows "cat": it shows []'
 ```
@@ -292,7 +285,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "inline is not supported on a choice input or an answer, and is not a property: no error at the inline extend"
+        reason: "a bare extend copies its source's inline, so one of a choice input inline by its answer's inline is inline too: $cx.inline is true"
         fails:
             - "after the load: shows"
 ```
@@ -449,18 +442,15 @@ steps:
       expect: { shows: "[e] [e] e|«order»|«order»" }
 expectedFailures:
     cells:
-        ref: "#3690"
-        reason: "the choices are drawn in written order but chosen by the shuffled one; choiceTexts, shuffleOrder and preserveLastChoice are not properties (#2995); the extend draws no choices (#3692)"
+        ref: "#3692"
+        reason: "the extend draws no choices: it shows nothing chosen, and nothing can be chosen in it"
         fails:
-            - "after the load (variant 1): shows"
             - "after step 1 (choose) (variant 1): shows"
             - "after step 2 (reload) (variant 1): shows"
             - 'after step 3 (choose) (variant 1): Error: no choice of "cx" shows "e": it shows []'
-            - "after the load (variant 2): shows"
             - "after step 1 (choose) (variant 2): shows"
             - "after step 2 (reload) (variant 2): shows"
             - 'after step 3 (choose) (variant 2): Error: no choice of "cx" shows "e": it shows []'
-            - "after the load (variant 3): shows"
             - "after step 1 (choose) (variant 3): shows"
             - "after step 2 (reload) (variant 3): shows"
             - 'after step 3 (choose) (variant 3): Error: no choice of "cx" shows "e": it shows []'
@@ -784,18 +774,6 @@ expectedFailures:
         reason: "choosing the disabled choice clears the selection"
         fails:
             - "after step 2 (choose): shows"
-    cells:
-        ref: "#3693"
-        reason: "disabled is an unsupported attribute on a choice, and not a property: the choice is chosen"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - "after step 2 (choose): shows"
-            - "after step 3 (choose): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "disabled"'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "disabled"'
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "disabled"'
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "disabled"'
 ```
 
 ## Binding and writing
@@ -844,12 +822,6 @@ steps:
       expect: { shows: "[Monkey] [  monKey   ] Monkey" }
     - do: reload
       expect: { shows: "[Monkey] [  monKey   ] Monkey" }
-expectedFailures:
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, $ci is an empty text, not a blank"
-        fails:
-            - "after step 3 (typeText): shows"
 ```
 
 ```yaml case
@@ -1131,12 +1103,9 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
     cells:
         ref: "#3770"
-        reason: "the click chooses nothing, with no info; with nothing chosen $ci is an empty text (#3722)"
+        reason: "the click chooses nothing, with no info"
         fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
             - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 2 (typeText): shows"
             - "after step 3 (click): shows"
 ```
 
@@ -1472,15 +1441,12 @@ steps:
               - { ref: $ci.selectedValue, value: y }
 expectedFailures:
     cells:
-        ref: "#3693"
-        reason: "math is not a property of a choice; the math in a choice's text is written in plain notation (#3582)"
+        ref: "#3582"
+        reason: "the math in a choice's text is written in plain notation (x^2); a choice holding an <m> has no math (#3723)"
         fails:
             - "after the load: shows"
-            - "after the load: $c2.math is"
             - "after the load: $c3.math is"
-            - 'after the load: unexpected error cells-unknown-prop at "$c1.math"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c1.math"'
 ```
 
 ```yaml case
@@ -1521,7 +1487,6 @@ expectedFailures:
         ref: "#3723"
         reason: "a choice holding an <m> has no value, and its text is the LaTeX; a math in a choice's text is written in plain notation (#3582)"
         fails:
-            - "after the load: shows"
             - "after step 1 (choose): shows"
             - "after step 2 (choose): shows"
 ```
