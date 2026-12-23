@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   319 | 6164 |    5% |
-| … attribute echo                                    |    55 |      |       |
-| … computed                                          |   249 |      |       |
+| properties missing                                  |   309 | 6164 |    5% |
+| … attribute echo                                    |    53 |      |       |
+| … computed                                          |   241 |      |       |
 | … meta                                              |     6 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   554 | 4863 |   11% |
+| attributes refused                                  |   540 | 4863 |   11% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -119,12 +119,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `figure`                         |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
 | `floor`                          |          1/50 |    0 |     0 |    1 |        0 |          4/28 |
 | `footnote`                       |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
-| `fractionInput`                  |          3/31 |    0 |     0 |    1 |        2 |          4/23 |
+| `fractionInput`                  |          1/31 |    0 |     0 |    1 |        0 |          0/23 |
 | `function`                       |         11/52 |    0 |     0 |    0 |       11 |          3/33 |
 | `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          4/14 |
 | `gcd`                            |          1/52 |    0 |     0 |    1 |        0 |          5/30 |
 | `givenAnswer`                    |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `graph`                          |          5/49 |    0 |     0 |    2 |        3 |          5/41 |
+| `graph`                          |          3/49 |    0 |     0 |    0 |        3 |          3/41 |
 | `group`                          |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `hasSameFactoring`               |          0/21 |    0 |     0 |    0 |        0 |          2/22 |
 | `hint`                           |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
@@ -163,7 +163,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `math`                           |          0/50 |    0 |     0 |    0 |        0 |          1/29 |
 | `mathInput`                      |          3/53 |    0 |     0 |    3 |        0 |          0/33 |
 | `matrix`                         |          6/50 |    0 |     0 |    2 |        4 |         11/31 |
-| `matrixInput`                    |          4/34 |    0 |     0 |    1 |        3 |          3/26 |
+| `matrixInput`                    |          3/34 |    0 |     0 |    1 |        2 |          0/26 |
 | `max`                            |          1/52 |    0 |     0 |    1 |        0 |          5/30 |
 | `md`                             |          0/16 |    0 |     0 |    0 |        0 |          0/10 |
 | `mdash`                          |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -199,7 +199,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `part`                           |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `pegboard`                       |          0/12 |    0 |     0 |    0 |        0 |          1/11 |
 | `periodicSet`                    |          2/58 |    0 |     0 |    2 |        0 |         13/34 |
-| `piecewiseFunction`              |         18/51 |    0 |     2 |    0 |       16 |         11/27 |
+| `piecewiseFunction`              |         13/51 |    0 |     2 |    0 |       11 |          6/27 |
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |          0/27 |    0 |     0 |    0 |        0 |          2/13 |
 | `point`                          |          2/38 |    0 |     0 |    0 |        2 |          4/29 |

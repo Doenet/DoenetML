@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 55,
-            "computed": 249,
+            "attribute echo": 53,
+            "computed": 241,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 319,
+        "missing_properties": 309,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 554,
+        "refused_attributes": 540,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -1025,16 +1025,10 @@
         "fractionInput": {
             "attributes": 23,
             "missing": {
-                "attribute echo": ["functionSymbols"],
-                "computed": ["immediateValue", "text"]
+                "attribute echo": ["functionSymbols"]
             },
             "properties": 31,
-            "refused": [
-                "format",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation"
-            ]
+            "refused": []
         },
         "function": {
             "attributes": 33,
@@ -1088,7 +1082,6 @@
             "attribute_errors": ["grid: cells-bad-keyword"],
             "attributes": 41,
             "missing": {
-                "attribute echo": ["xTickScaleFactor", "yTickScaleFactor"],
                 "computed": [
                     "hasAuthorAnnotations",
                     "prefigureXML",
@@ -1099,8 +1092,6 @@
             "refused": [
                 "addControls",
                 "controlsPosition",
-                "xTickScaleFactor",
-                "yTickScaleFactor",
                 "hideOffGraphIndicators"
             ]
         },
@@ -1396,14 +1387,10 @@
             "attributes": 26,
             "missing": {
                 "attribute echo": ["functionSymbols"],
-                "computed": ["text", "columns", "rows"]
+                "computed": ["columns", "rows"]
             },
             "properties": 34,
-            "refused": [
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation"
-            ]
+            "refused": []
         },
         "max": {
             "attributes": 30,
@@ -1711,13 +1698,8 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
-                    "numInputs",
-                    "numOutputs",
                     "simplify",
                     "expand",
-                    "symbolic",
-                    "variables",
                     "latex",
                     "text",
                     "minimumLocations",
@@ -1735,13 +1717,8 @@
                 "simplify",
                 "expand",
                 "yScale",
-                "applyStyleToLabel",
                 "throughSlopes",
-                "variable",
-                "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "pile": {

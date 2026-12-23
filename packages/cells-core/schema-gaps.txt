@@ -69,8 +69,6 @@
 *@unorderedCompare                 #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
-*@xTickScaleFactor                 #2866
-*@yTickScaleFactor                 #2866
 *@z                                #2866
 *@zOffset                          #2866
 *@zThreshold                       #2866
@@ -156,11 +154,9 @@
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
-*.xTickScaleFactor                 #2866
 *.yCriticalPoints                  #2866
 *.yLabel                           #2866
 *.yThreshold                       #2866
-*.yTickScaleFactor                 #2866
 *.z                                #2866
 *.zOffset                          #2866
 *.zThreshold                       #2866
