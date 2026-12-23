@@ -18,8 +18,18 @@ value is `NaN`.
 
 ```yaml case
 name: with the bounds 0 and 1
-doenetML: <p><wrapNumberPeriodic>55.25</wrapNumberPeriodic> <wrapNumberPeriodic>-55.25</wrapNumberPeriodic> <wrapNumberPeriodic>0.25</wrapNumberPeriodic></p>
-expect: { shows: "0.25 0.75 0.25" }
+doenetML: <p><wrapNumberPeriodic name="d">55.25</wrapNumberPeriodic> <wrapNumberPeriodic>-55.25</wrapNumberPeriodic> <wrapNumberPeriodic>0.25</wrapNumberPeriodic></p>
+expect:
+    shows: "0.25 0.75 0.25"
+    references:
+        - { ref: $d, value: 0.25 }
+        - { ref: $d.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a wrapNumberPeriodic has no isNumber"
+        fails:
+            - "after the load: $d.isNumber is"
 ```
 
 ```yaml case
@@ -27,12 +37,21 @@ principle: REFERENCES-2.4
 name: with bounds written, of a number, a math and an expression, the upper bound itself, and an extend
 doenetML: |
     <setup><number name="a">4</number></setup>
-    <p><wrapNumberPeriodic name="w1" lowerValue="10" upperValue="40">55.5</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">-55.5</wrapNumberPeriodic>|<wrapNumberPeriodic name="w3" lowerValue="10" upperValue="40">12</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40"><math>55.5</math></wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40"><number>-55.5</number></wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40"><number>12</number></wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">12$a</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">-12$a</wrapNumberPeriodic>|<wrapNumberPeriodic name="w9" lowerValue="10" upperValue="40">3$a</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">40</wrapNumberPeriodic>|<wrapNumberPeriodic extend="$w1"/>|<wrapNumberPeriodic extend="$w3"/>|<wrapNumberPeriodic extend="$w9"/></p>
+    <p><wrapNumberPeriodic name="w1" lowerValue="10" upperValue="40">55.5</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">-55.5</wrapNumberPeriodic>|<wrapNumberPeriodic name="w3" lowerValue="10" upperValue="40">12</wrapNumberPeriodic>|<wrapNumberPeriodic name="w4" lowerValue="10" upperValue="40"><math>55.5</math></wrapNumberPeriodic>|<wrapNumberPeriodic name="w5" lowerValue="10" upperValue="40"><number>-55.5</number></wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40"><number>12</number></wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">12$a</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">-12$a</wrapNumberPeriodic>|<wrapNumberPeriodic name="w9" lowerValue="10" upperValue="40">3$a</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10" upperValue="40">40</wrapNumberPeriodic>|<wrapNumberPeriodic name="e1" extend="$w1"/>|<wrapNumberPeriodic extend="$w3"/>|<wrapNumberPeriodic name="e9" extend="$w9"/></p>
 expect:
     shows: "25.5|34.5|12|25.5|34.5|12|18|12|12|10|25.5|12|12"
     references:
+        - { ref: $w1, value: 25.5 }
+        - { ref: $w4, value: 25.5 }
+        - { ref: $w5, value: 34.5 }
+        - { ref: $w9, value: 12 }
+        - { ref: $e1, value: 25.5 }
         - { ref: $w1.isNumber, value: true }
         - { ref: $w9.isNumber, value: true }
+        - { ref: $w4.isNumber, value: true }
+        - { ref: $w5.isNumber, value: true }
+        - { ref: $e1.isNumber, value: true }
+        - { ref: $e9.isNumber, value: true }
 expectedFailures:
     cells:
         ref: "#2987"
@@ -40,6 +59,10 @@ expectedFailures:
         fails:
             - "after the load: $w1.isNumber is"
             - "after the load: $w9.isNumber is"
+            - "after the load: $w4.isNumber is"
+            - "after the load: $w5.isNumber is"
+            - "after the load: $e1.isNumber is"
+            - "after the load: $e9.isNumber is"
 ```
 
 ```yaml case

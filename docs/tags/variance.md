@@ -83,18 +83,41 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4]
+principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4, VALUES-2.11]
 name: items written as text, references side by side, a list among them, and an extend
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number></setup>
-    <p><variance name="v">3 17 1</variance>|<variance>$a$b$c</variance>|<variance>$a $b $c</variance>|<variance><list type="number">3 17 5-4</list></variance>|<variance extend="$v"/></p>
-expect: { shows: "76|76|76|76|76" }
+    <p><variance name="v">3 17 1</variance>|<variance name="n">$a$b$c</variance>|<variance>$a $b $c</variance>|<variance><list type="number">3 17 5-4</list></variance>|<variance name="ev" extend="$v"/></p>
+expect:
+    shows: "76|76|76|76|76"
+    references:
+        - { ref: $v.isNumber, value: true }
+        - { ref: $n.isNumber, value: true }
+        - { ref: $ev.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a variance has no isNumber"
+        fails:
+            - "after the load: $v.isNumber is"
+            - "after the load: $n.isNumber is"
+            - "after the load: $ev.isNumber is"
 ```
 
 ```yaml case
+principle: VALUES-2.11
 name: a math and a variance among the items
-doenetML: <p><variance><math>3</math><variance><number>17</number><number>5-4</number></variance></variance> <variance population><math>4</math><variance population><number>17</number><number>5-4</number></variance></variance></p>
-expect: { shows: "7812.5 900" }
+doenetML: <p><variance name="w"><math>3</math><variance><number>17</number><number>5-4</number></variance></variance> <variance population><math>4</math><variance population><number>17</number><number>5-4</number></variance></variance></p>
+expect:
+    shows: "7812.5 900"
+    references:
+        - { ref: $w.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a variance has no isNumber"
+        fails:
+            - "after the load: $w.isNumber is"
 ```
 
 ```yaml case

@@ -4914,10 +4914,10 @@ expectedFailures:
 name: an exact item or one with no numerical value gives an expression
 doenetML: |
     <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
-    <p name="psum"><sum name="esum"><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum>6/2 17 5-4</sum>|<sum>$q$b$c</sum>|<sum name="vsum"><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum>x x+y x+y+z</sum>|<sum extend="$vsum"/>|<sum><math>6/2</math><list type="number">17 5-4</list></sum>|<sum><list type="math">x x+y x+y+z</list></sum></p>
-    <p name="pproduct"><product name="eproduct"><math>6/2</math><number>17</number><number>5-4</number></product>|<product>6/2 17 5-4</product>|<product>$q$b$c</product>|<product name="vproduct"><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product>x x+y x+y+z</product>|<product extend="$vproduct"/>|<product><math>6/2</math><list type="number">17 5-4</list></product>|<product><list type="math">x x+y x+y+z</list></product></p>
-    <p name="pmean"><mean name="emean"><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean>6/2 17 5-4</mean>|<mean>$q$b$c</mean>|<mean name="vmean"><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean>x x+y x+y+z</mean>|<mean extend="$vmean"/></p>
-    <p name="pvariance"><variance name="evariance"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance>6/2 17 5-4</variance>|<variance>$q$b$c</variance>|<variance name="vvariance"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance>x x+y x+y+z</variance>|<variance extend="$vvariance"/></p>
+    <p name="psum"><sum name="esum"><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum>6/2 17 5-4</sum>|<sum>$q$b$c</sum>|<sum name="vsum"><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum>x x+y x+y+z</sum>|<sum name="xsum" extend="$vsum"/>|<sum><math>6/2</math><list type="number">17 5-4</list></sum>|<sum><list type="math">x x+y x+y+z</list></sum></p>
+    <p name="pproduct"><product name="eproduct"><math>6/2</math><number>17</number><number>5-4</number></product>|<product>6/2 17 5-4</product>|<product>$q$b$c</product>|<product name="vproduct"><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product>x x+y x+y+z</product>|<product name="xproduct" extend="$vproduct"/>|<product><math>6/2</math><list type="number">17 5-4</list></product>|<product><list type="math">x x+y x+y+z</list></product></p>
+    <p name="pmean"><mean name="emean"><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean>6/2 17 5-4</mean>|<mean>$q$b$c</mean>|<mean name="vmean"><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean>x x+y x+y+z</mean>|<mean name="xmean" extend="$vmean"/></p>
+    <p name="pvariance"><variance name="evariance"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance>6/2 17 5-4</variance>|<variance>$q$b$c</variance>|<variance name="vvariance"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance>x x+y x+y+z</variance>|<variance name="xvariance" extend="$vvariance"/></p>
     <p name="pvariancep"><variance population name="evariancep"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population>6/2 17 5-4</variance>|<variance population>$q$b$c</variance>|<variance population name="vvariancep"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population>x x+y x+y+z</variance>|<variance extend="$vvariancep"/></p>
     <p name="psd"><standardDeviation name="esd"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation>6/2 17 5-4</standardDeviation>|<standardDeviation>$q$b$c</standardDeviation>|<standardDeviation name="vsd"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation>x x+y x+y+z</standardDeviation>|<standardDeviation extend="$vsd"/></p>
     <p name="psdp"><standardDeviation population name="esdp"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population>6/2 17 5-4</standardDeviation>|<standardDeviation population>$q$b$c</standardDeviation>|<standardDeviation population name="vsdp"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population>x x+y x+y+z</standardDeviation>|<standardDeviation extend="$vsdp"/></p>
@@ -4939,12 +4939,16 @@ expect:
     references:
         - { ref: $esum.isNumber, value: false }
         - { ref: $vsum.isNumber, value: false }
+        - { ref: $xsum.isNumber, value: false }
         - { ref: $eproduct.isNumber, value: false }
         - { ref: $vproduct.isNumber, value: false }
+        - { ref: $xproduct.isNumber, value: false }
         - { ref: $emean.isNumber, value: false }
         - { ref: $vmean.isNumber, value: false }
+        - { ref: $xmean.isNumber, value: false }
         - { ref: $evariance.isNumber, value: false }
         - { ref: $vvariance.isNumber, value: false }
+        - { ref: $xvariance.isNumber, value: false }
         - { ref: $evariancep.isNumber, value: false }
         - { ref: $vvariancep.isNumber, value: false }
         - { ref: $esd.isNumber, value: false }
@@ -4962,12 +4966,16 @@ expectedFailures:
         fails:
             - "after the load: $esum.isNumber is"
             - "after the load: $vsum.isNumber is"
+            - "after the load: $xsum.isNumber is"
             - "after the load: $eproduct.isNumber is"
             - "after the load: $vproduct.isNumber is"
+            - "after the load: $xproduct.isNumber is"
             - "after the load: $emean.isNumber is"
             - "after the load: $vmean.isNumber is"
+            - "after the load: $xmean.isNumber is"
             - "after the load: $evariance.isNumber is"
             - "after the load: $vvariance.isNumber is"
+            - "after the load: $xvariance.isNumber is"
             - "after the load: $evariancep.isNumber is"
             - "after the load: $vvariancep.isNumber is"
             - "after the load: $esd.isNumber is"

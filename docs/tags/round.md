@@ -59,14 +59,26 @@ steps:
 ```yaml case
 name: numbers, an expression with a numerical value, an exact fraction and a product are rounded by value, and an extend keeps the rounding
 doenetML: |
-    <p><round>55.3252326</round> <round numDecimals="1">55.3252326</round> <round numDigits="3">55.3252326</round> <round numDecimals="3">0.5555</round> <round numDigits="5">0.555555</round> <round>0.5</round></p>
-    <p><round>log(31)</round> <round name="r" numDecimals="2">log(31)</round> <round numDigits="4">log(31)</round> <round numDigits="3">log(31) exp(3) <number>sin(2)</number></round> <round numDecimals="-6"><math>exp(20) pi</math></round> <round name="t" numDecimals="3">1/3</round> <round name="u" numDigits="4">2/7</round> <round numDigits="3"><math>sin(55.3252326 x)</math></round> <round extend="$r"/></p>
+    <p><round name="r1">55.3252326</round> <round name="r2" numDecimals="1">55.3252326</round> <round name="r3" numDigits="3">55.3252326</round> <round name="r4" numDecimals="3">0.5555</round> <round name="r5" numDigits="5">0.555555</round> <round name="r6">0.5</round></p>
+    <p><round name="r7">log(31)</round> <round name="r" numDecimals="2">log(31)</round> <round name="r8" numDigits="4">log(31)</round> <round name="r9" numDigits="3">log(31) exp(3) <number>sin(2)</number></round> <round name="r10" numDecimals="-6"><math>exp(20) pi</math></round> <round name="t" numDecimals="3">1/3</round> <round name="u" numDigits="4">2/7</round> <round name="r11" numDigits="3"><math>sin(55.3252326 x)</math></round> <round name="er" extend="$r"/></p>
 expect:
     shows: "55 55.3 55.3 0.556 0.55556 1 3 3.43 3.434 62.7 1524000000 0.333 0.2857 \\sin(55.3 x) 3.43"
     references:
+        - { ref: $r1, value: 55 }
+        - { ref: $r2, value: 55.3 }
+        - { ref: $r3, value: 55.3 }
+        - { ref: $r4, value: 0.556 }
+        - { ref: $r5, value: 0.55556 }
+        - { ref: $r6, value: 1 }
+        - { ref: $r7, value: 3 }
         - { ref: $r, value: 3.43 }
+        - { ref: $r8, value: 3.434 }
+        - { ref: $r9, value: 62.7 }
+        - { ref: $r10, value: 1524000000 }
         - { ref: $t, value: 0.333 }
         - { ref: $u, value: 0.2857 }
+        - { ref: $r11.value, value: "sin(55.3 x)" }
+        - { ref: $er, value: 3.43 }
 ```
 
 ```yaml case
@@ -74,18 +86,27 @@ principle: REFERENCES-2.4
 name: a round of a math or a number shown with fewer digits rounds the full value, and a math that extends it keeps that value
 doenetML: |
     <p><round name="a" numDigits="6"><math displayDigits="1">55.3252326</math></round> <round name="b" numDecimals="6"><number displayDecimals="1">55.3252326</number></round> <round name="c" numDigits="6"><number>55.3252326</number></round> <round name="d" numDecimals="6"><math>55.3252326</math></round></p>
-    <setup><math name="ea" extend="$a"/><math name="eb" extend="$b"/><math name="va" extend="$a.value"/><math name="vb" extend="$b.value"/></setup>
+    <p><round name="e" numDigits="6"><number displayDecimals="1">55.3252326</number></round> <round name="f" numDecimals="6"><math displayDigits="1">55.3252326</math></round> <round name="g" numDigits="6"><math>55.3252326</math></round> <round name="h" numDecimals="6"><number>55.3252326</number></round></p>
+    <setup><math name="ea" extend="$a"/><math name="eb" extend="$b"/><math name="va" extend="$a.value"/><math name="vb" extend="$b.value"/><math name="ee" extend="$e"/><math name="ef" extend="$f"/><math name="ve" extend="$e.value"/><math name="vf" extend="$f.value"/></setup>
 expect:
-    shows: "55.3252 55.325233 55.3252 55.325233"
+    shows: "55.3252 55.325233 55.3252 55.325233 55.3252 55.325233 55.3252 55.325233"
     references:
         - { ref: $a, value: 55.3252 }
         - { ref: $b, value: 55.325233 }
         - { ref: $c, value: 55.3252 }
         - { ref: $d, value: 55.325233 }
+        - { ref: $e, value: 55.3252 }
+        - { ref: $f, value: 55.325233 }
+        - { ref: $g, value: 55.3252 }
+        - { ref: $h, value: 55.325233 }
         - { ref: $ea, value: 55.3252 }
         - { ref: $eb, value: 55.325233 }
         - { ref: $va, value: 55.3252 }
         - { ref: $vb, value: 55.325233 }
+        - { ref: $ee, value: 55.3252 }
+        - { ref: $ef, value: 55.325233 }
+        - { ref: $ve, value: 55.3252 }
+        - { ref: $vf, value: 55.325233 }
 ```
 
 ### round.shows-digits: a round shows the digits it rounds to

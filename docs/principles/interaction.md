@@ -4311,33 +4311,33 @@ expectedFailures:
 principle: INTERACTION-1.2
 name: a drag back through a clampNumber and a wrapNumberPeriodic, in a graph and in its extend, writes the clamped and wrapped values
 doenetML: |
-    <graph name="g"><point name="A" layer="1">(6,7)</point><point name="B">(<clampNumber lowerValue="-2" upperValue="5">$A.x</clampNumber>, <wrapNumberPeriodic lowerValue="-2" upperValue="5">$A.y</wrapNumberPeriodic>)</point><point name="C">($B.y, $B.x)</point></graph><graph extend="$g" name="g2"/><p>$A $B $C</p>
-expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6, 7 ) ( 5, 0 ) ( 0, 5 )" }
+    <graph name="g"><point name="A" layer="1">(6,7)</point><point name="B">(<clampNumber lowerValue="-2" upperValue="5">$A.x</clampNumber>, <wrapNumberPeriodic lowerValue="-2" upperValue="5">$A.y</wrapNumberPeriodic>)</point><point name="C">($B.y, $B.x)</point></graph><graph extend="$g" name="g2"/><p>$A $B $C</p><p>$g2.A $g2.B $g2.C</p>
+expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6, 7 ) ( 5, 0 ) ( 0, 5 ) ( 6, 7 ) ( 5, 0 ) ( 0, 5 )" }
 steps:
     - do: drag
       name: A
       to: [-5, 0]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, 0 ) ( -2, 0 ) ( 0, -2 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, 0 ) ( -2, 0 ) ( 0, -2 ) ( -5, 0 ) ( -2, 0 ) ( 0, -2 )" }
     - do: drag
       name: B
       to: [9, -3]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 5, 4 ) ( 5, 4 ) ( 4, 5 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 5, 4 ) ( 5, 4 ) ( 4, 5 ) ( 5, 4 ) ( 5, 4 ) ( 4, 5 )" }
     - do: drag
       name: C
       to: [8, -4]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -2, 1 ) ( -2, 1 ) ( 1, -2 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -2, 1 ) ( -2, 1 ) ( 1, -2 ) ( -2, 1 ) ( -2, 1 ) ( 1, -2 )" }
     - do: drag
       name: g2.A
       to: [10, -10]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 10, -10 ) ( 5, 4 ) ( 4, 5 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 10, -10 ) ( 5, 4 ) ( 4, 5 ) ( 10, -10 ) ( 5, 4 ) ( 4, 5 )" }
     - do: drag
       name: g2.B
       to: [11, -13]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 5, 1 ) ( 5, 1 ) ( 1, 5 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 5, 1 ) ( 5, 1 ) ( 1, 5 ) ( 5, 1 ) ( 5, 1 ) ( 1, 5 )" }
     - do: drag
       name: g2.C
       to: [12, -3]
-      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -2, -2 ) ( -2, -2 ) ( -2, -2 )" }
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -2, -2 ) ( -2, -2 ) ( -2, -2 ) ( -2, -2 ) ( -2, -2 ) ( -2, -2 )" }
 ```
 
 ### INTERACTION-1.5: what blocks a change

@@ -17,8 +17,17 @@ infinite value is clamped like any other, to a bound. A value with no numerical 
 
 ```yaml case
 name: with the bounds 0 and 1
-doenetML: <p><clampNumber>55.3</clampNumber> <clampNumber>-55.3</clampNumber> <clampNumber>0.3</clampNumber></p>
-expect: { shows: "1 0 0.3" }
+doenetML: <p><clampNumber name="d">55.3</clampNumber> <clampNumber>-55.3</clampNumber> <clampNumber>0.3</clampNumber></p>
+expect:
+    shows: "1 0 0.3"
+    references:
+        - { ref: $d.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a clampNumber has no isNumber"
+        fails:
+            - "after the load: $d.isNumber is"
 ```
 
 ```yaml case
@@ -26,12 +35,16 @@ principle: REFERENCES-2.4
 name: with bounds written, of a number, a math, an expression and an infinity, and an extend
 doenetML: |
     <setup><number name="a">4</number></setup>
-    <p><clampNumber name="c1" lowerValue="10" upperValue="40">55.3</clampNumber>|<clampNumber lowerValue="10" upperValue="40">-55.3</clampNumber>|<clampNumber name="c3" lowerValue="10" upperValue="40">12</clampNumber>|<clampNumber lowerValue="10" upperValue="40"><math>55.3</math></clampNumber>|<clampNumber lowerValue="10" upperValue="40"><number>-55.3</number></clampNumber>|<clampNumber lowerValue="10" upperValue="40"><number>12</number></clampNumber>|<clampNumber lowerValue="10" upperValue="40">12$a</clampNumber>|<clampNumber lowerValue="10" upperValue="40">-12$a</clampNumber>|<clampNumber name="c9" lowerValue="10" upperValue="40">3$a</clampNumber>|<clampNumber lowerValue="10" upperValue="40">Infinity</clampNumber>|<clampNumber lowerValue="10" upperValue="40">-Infinity</clampNumber>|<clampNumber extend="$c1"/>|<clampNumber extend="$c3"/>|<clampNumber extend="$c9"/></p>
+    <p><clampNumber name="c1" lowerValue="10" upperValue="40">55.3</clampNumber>|<clampNumber lowerValue="10" upperValue="40">-55.3</clampNumber>|<clampNumber name="c3" lowerValue="10" upperValue="40">12</clampNumber>|<clampNumber name="c4" lowerValue="10" upperValue="40"><math>55.3</math></clampNumber>|<clampNumber name="c5" lowerValue="10" upperValue="40"><number>-55.3</number></clampNumber>|<clampNumber lowerValue="10" upperValue="40"><number>12</number></clampNumber>|<clampNumber lowerValue="10" upperValue="40">12$a</clampNumber>|<clampNumber lowerValue="10" upperValue="40">-12$a</clampNumber>|<clampNumber name="c9" lowerValue="10" upperValue="40">3$a</clampNumber>|<clampNumber lowerValue="10" upperValue="40">Infinity</clampNumber>|<clampNumber lowerValue="10" upperValue="40">-Infinity</clampNumber>|<clampNumber name="e1" extend="$c1"/>|<clampNumber extend="$c3"/>|<clampNumber name="e9" extend="$c9"/></p>
 expect:
     shows: "40|10|12|40|10|12|40|10|12|40|10|40|12|12"
     references:
         - { ref: $c1.isNumber, value: true }
         - { ref: $c9.isNumber, value: true }
+        - { ref: $c4.isNumber, value: true }
+        - { ref: $c5.isNumber, value: true }
+        - { ref: $e1.isNumber, value: true }
+        - { ref: $e9.isNumber, value: true }
 expectedFailures:
     cells:
         ref: "#2987"
@@ -39,6 +52,10 @@ expectedFailures:
         fails:
             - "after the load: $c1.isNumber is"
             - "after the load: $c9.isNumber is"
+            - "after the load: $c4.isNumber is"
+            - "after the load: $c5.isNumber is"
+            - "after the load: $e1.isNumber is"
+            - "after the load: $e9.isNumber is"
 ```
 
 ```yaml case
