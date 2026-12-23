@@ -4082,3 +4082,16 @@ fn an_index_after_a_choice_of_one_reads_into_what_it_shows() {
         "(1, 2)"
     );
 }
+
+/// A second index reads inside the entry a math holds, a tuple of tuples
+/// indexed twice (#3163).
+#[test]
+fn a_math_holding_a_tuple_of_tuples_is_indexed_twice() {
+    let doc = load(r#"<math name="m">((1,2),(3,4))</math><p name="p">$m[2][1] $m[1][2] $m[2]</p>"#)
+        .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "3 2 (3, 4)"
+    );
+}
