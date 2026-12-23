@@ -324,17 +324,6 @@ doenetML: |
     <p extend="$o[2]" name="e"/>
     <p>$o[2].q $e.r</p>
 expect: { shows: "|«q1»-«r1»||«q2»-«r2»||«q3»-«r3»| |«q2»-«r2»| «q2» «r2»" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick of several (<p extend=\"$o[2]\"/>) is cells-uncopyable-type, so $e.r is an unknown prop"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<p extend=\"$o[2]\" name=\"e\"/>"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$e.r"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<p extend=\"$o[2]\" name=\"e\"/>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$e.r"'
 ```
 
 ```yaml case
@@ -389,16 +378,6 @@ expectedFailures:
             - 'after the load (variant 1): unexpected warning doenet-w0100 at "$g.s[2]"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected warning doenet-w0100 at "$g.s[2]"'
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, so a name through it ($g.s[2]) is unknown"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$g.s[2]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$g.s[2]"'
 ```
 
 ```yaml case
@@ -424,15 +403,6 @@ doenetML: |
     </select>
     <p>|<group extend="$o[2].p[1]"/>|$o[2].p[1].s[2]|</p>
 expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h» |«e», «f»|«f»|" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick (<group extend=\"$o[2].p[1]\"/>) is cells-uncopyable-type"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2].p[1]\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2].p[1]\"/>"'
 ```
 
 ```yaml case

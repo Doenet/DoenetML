@@ -28,12 +28,6 @@ expect: { shows: "2 2.5 5" }
 name: an item with no numerical value makes it NaN
 doenetML: <p><median>x 1</median> <median>1 2 x</median></p>
 expect: { shows: "NaN NaN" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "NaN is shown \\mathrm{NaN}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

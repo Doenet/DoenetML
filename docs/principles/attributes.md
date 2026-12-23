@@ -246,6 +246,50 @@ steps:
       expect: { shows: "[graph] [1] [-8] 1 -8" }
 ```
 
+```yaml case
+name: a reader's change to a hide not written, or written with no value, is kept through a reload
+doenetML: |
+    <p name="p">|<text name="t2">b</text>|<text name="t3" hide>c</text>|</p><booleanInput name="b2" bindValueTo="$t2.hide"/><booleanInput name="b3" bindValueTo="$t3.hide"/>
+expect: { shows: "|b|| [false] [true]" }
+steps:
+    - { do: setBoolean, name: b2, value: true, expect: { shows: "||| [true] [true]" } }
+    - { do: setBoolean, name: b3, value: false, expect: { showsOf: [{ name: p, shows: "||c|" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "||c|" }] } }
+```
+
+```yaml case
+name: a dragged anchor written as numbers is kept through a reload, and a copy made from the DoenetML keeps the anchor written, and can be dragged
+principle: COPIES-1.1
+doenetML: <graph><text name="t" anchor="(1,2)">a</text><math name="m" anchor="(1,2)" draggable>x</math></graph><graph><text name="c" copy="$t"/></graph>
+expect: { renders: { t: { anchor: [1, 2] }, m: { anchor: [1, 2] }, c: { anchor: [1, 2] } } }
+steps:
+    - { do: drag, name: m, to: [4, -6], expect: { renders: { m: { anchor: [4, -6] }, t: { anchor: [1, 2] } } } }
+    - { do: drag, name: t, to: [3, -5], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [1, 2] } } } }
+    - { do: reload, expect: { renders: { t: { anchor: [3, -5] }, m: { anchor: [4, -6] }, c: { anchor: [1, 2] } } } }
+    - { do: drag, name: c, to: [6, 7], expect: { renders: { t: { anchor: [3, -5] }, c: { anchor: [6, 7] } } } }
+expectedFailures:
+    cells:
+        ref: "#4420"
+        reason: "the copy shares its source's anchor"
+        fails:
+            - "after step 2 (drag): renders c: anchor"
+            - "after step 3 (reload): renders c: anchor"
+            - "after step 4 (drag): renders t: anchor"
+```
+
+```yaml case
+name: a change to an attribute written as text reaches the extends that take it, not one that writes its own, and one change may set two attributes, all kept through a reload
+principle: [ATTRIBUTES-2.4, PROPERTIES-1.2]
+doenetML: |
+    <p name="p"><text name="t" hide="false">a</text>|<text extend="$t"/>|<text extend="$t" hide="false"/></p><booleanInput name="b" bindValueTo="$t.hide"/>
+    <graph name="g" xMin="-4" xMax="6"/><updateValue name="uv" target="$g.xScale" newValue="20" type="number"/>
+expect: { showsOf: [{ name: p, shows: "a|a|a" }], renders: { g: { xMin: -4, xMax: 6 } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "||a" }] } }
+    - { do: click, name: uv, expect: { renders: { g: { xMin: -9, xMax: 11 } } } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "||a" }], renders: { g: { xMin: -9, xMax: 11 } } } }
+```
+
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference
 
 **Rule.** An attribute whose whole value is one reference (`hide="$b"`, `xMin="$n"`) is the value
@@ -314,6 +358,14 @@ expectedFailures:
             - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $c.hAlign is"
             - 'after step 1 (typeText): unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
+```
+
+```yaml case
+name: a display setting that is one reference is its value, and follows it
+doenetML: <mathInput name="mi" prefill="4"/><number name="n">$mi</number><math displayDigits="$n">3.123456x</math>
+expect: { shows: "[4] 4 3.123x" }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: { shows: "[2] 2 3.1x" } }
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
@@ -455,7 +507,8 @@ can is likely a mistake; an input meant only to show a value says so with `disab
 **Related.** ATTRIBUTES-1.3, ATTRIBUTES-2.2, INTERACTION-1.3, INTERACTION-2.2, DIAGNOSTICS-2.3.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
-#3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward).
+#3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward), #4507 (the cells core refuses
+a `bindValueTo` written as an expression).
 
 **Cases.**
 
@@ -490,6 +543,49 @@ steps:
       name: mi
       value: "11"
       expect: { shows: "5 [graph] [11]" }
+```
+
+```yaml case
+name: a bindValueTo written as a sum of maths passes an entry to its one changeable value, past a fixed math, a fixed input or a math reading only a fixed one, and a product with none takes no entry
+principle: [INTERACTION-1.3, INHERITANCE-1.1]
+doenetML: |
+    <p name="o"><mathInput name="a0" prefill="2"/> <math name="a" fixed>$a0</math></p>
+    <p name="p1"><mathInput name="b" prefill="3"/> <mathInput name="s" bindValueTo="$a+$b"/></p>
+    <p name="p2"><mathInput name="r" fixed prefill="1"/> <math name="w">2</math> <mathInput name="t" bindValueTo="$r+$w"/></p>
+    <p name="p3"><math name="h">$a</math> <math name="v">2</math> <mathInput name="u" bindValueTo="$h+$v"/></p>
+    <p name="p4"><mathInput name="p" bindValueTo="y$a"/></p>
+expect:
+    showsOf: [{ name: o, shows: "[2] 2" }, { name: p1, shows: "[3] [2+3]" }, { name: p2, shows: "[1] 2 [1+2]" }, { name: p3, shows: "2 2 [2+2]" }, { name: p4, shows: "[y 2]" }]
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="p" bindValueTo="y$a"/>' }]
+steps:
+    - { do: typeMath, name: s, value: "10", expect: { showsOf: [{ name: p1, shows: "[8] [2+8]" }, { name: o, shows: "[2] 2" }], diagnostics: *d } }
+    - { do: typeMath, name: t, value: "10", expect: { showsOf: [{ name: p2, shows: "[1] 9 [1+9]" }], diagnostics: *d } }
+    - { do: typeMath, name: u, value: "10", expect: { showsOf: [{ name: p3, shows: "2 8 [2+8]" }, { name: o, shows: "[2] 2" }], diagnostics: *d } }
+    - { do: typeMath, name: p, value: "10", expect: { showsOf: [{ name: p4, shows: "[y 2]" }, { name: o, shows: "[2] 2" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+    cells:
+        ref: "#4507, #3178"
+        reason: "a bindValueTo written as an expression is refused: an error with a box, and there is no input to type in"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - 'after the load: no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"s\"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"t\"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"u\"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"p\"'
+            - "after step 1 (typeMath): Error"
 ```
 
 ```yaml case

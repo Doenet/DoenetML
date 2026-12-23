@@ -375,8 +375,9 @@ component_types! {
     /// `<cascade>`: steps revealed as the ones before them are complete
     /// (ADR 0062).
     Cascade => containers::cascade::DEFINITION,
-    /// `<cascadeMessage>`: what a cascade shows for a gap between its steps.
-    CascadeMessage => containers::cascade::MESSAGE,
+    /// `<cascadeMessage>`: what a cascade shows for a gap between its
+    /// steps, a `<p>`.
+    CascadeMessage => containers::check_work::p::TAGS["cascadeMessage"],
     /// A `<mathList>` over a math value (ADR 0063).
     OverValueMathList => values::over_value::math_list::DEFINITION,
     /// A `<numberList>` over a math value (ADR 0063).
@@ -1332,6 +1333,13 @@ impl ComponentType {
             }
         }
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
+    }
+
+    /// Whether prop `pi` is an output of a component of this type drawn in
+    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    pub fn is_value_prop(self, pi: usize) -> bool {
+        self.def().flags.value_in_text
+            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is one
@@ -2371,6 +2379,8 @@ mod tests {
         // constraint, one per iteration (#3380).
         // `choice_runs`: the choices a choice input's `<shuffle>` or
         // `<sort>` orders, which the outline makes its own (#3694).
+        // `math_read_with` reads a math input's prefill as a `<math>`'s
+        // own text, with the input's reading options (#2996).
         // `child_literal_text`: a card's text as written, for a card
         // sort's warning that one text is in two piles (`doenet-w0248`).
         // `shows_correctness` is gone: a matching and a card sort take
@@ -2380,7 +2390,7 @@ mod tests {
         // `reads_as`: what a bare reference to the element reads as, where
         // its type says nothing (a letters `<selectFromSequence>` that picks
         // one, a text: CORE-REQUESTS row 71).
-        const PLAN_CTX_METHODS: usize = 128;
+        const PLAN_CTX_METHODS: usize = 129;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

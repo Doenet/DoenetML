@@ -2,10 +2,7 @@
     "reference/mathInput.mdx#139439f0db": {
         "ref": "#2996",
         "reason": "prefillLatex is an unsupported attribute, and rawRendererValue an unknown prop, on <mathInput>",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$userInput.rawRendererValue"
-        ]
+        "fails": ["after the load: shows"]
     },
     "reference/mathInput.mdx#22c4fb2fcd": {
         "ref": "#2996, #3557",
@@ -102,11 +99,7 @@
     "reference/mathInput.mdx#ca2ef5fbdc": {
         "ref": "#2996",
         "reason": "rawRendererValue is an unknown prop on <mathInput>",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$mi1.rawRendererValue",
-            "after step 1 (editMath): shows"
-        ]
+        "fails": ["after step 1 (editMath): shows"]
     },
     "reference/mathInput.mdx#d830b32878": {
         "ref": "#3630",

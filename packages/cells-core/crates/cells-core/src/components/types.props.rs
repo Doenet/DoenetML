@@ -352,6 +352,17 @@ impl ComponentType {
         self.prop_type(name) == Some(Is(ComponentType::Integer))
     }
 
+    /// Whether an entry of the prop `name`, a list of tuples held as one
+    /// value, names its first coordinates `x`, `y` and `z` too, as the
+    /// current core's `indexAliases` do: `$eig.eigenvectors[1].x` is
+    /// `$eig.eigenvectors[1][1]` (CORE-REQUESTS row 161).
+    pub fn entries_name_coords(self, name: &str) -> bool {
+        matches!(
+            (self, self.canonical_prop(name)),
+            (C::EigenDecomposition, "eigenvectors")
+        )
+    }
+
     /// The type of the prop `name` (any spelling a reference accepts): the
     /// type's own declaration, its list's, then [`COMMON`]'s. `None` for a
     /// name the type has no declaration of.

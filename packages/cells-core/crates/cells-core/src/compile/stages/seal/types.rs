@@ -630,6 +630,12 @@ impl<'s, 'a> Types<'s, 'a> {
                 if check {
                     self.arity(t, e, &cells, 2, ArityOf::Coords)?;
                 }
+                // One cell (a math, or a text the build parses as one,
+                // CORE-REQUESTS row 152): its entry `j + 1` evaluated, a
+                // number.
+                if cells.types.len() == 1 {
+                    return Ok(PortType::Num);
+                }
                 cells.types.get(j as usize).copied().unwrap_or_default()
             }
             // A list's points are numbers.
@@ -871,8 +877,17 @@ impl<'s, 'a> Types<'s, 'a> {
         let ok = match of {
             // One cell may stand for a math, whose entries are the
             // coordinates where it runs (#3444): the graph and the build
-            // tell, and refuse one that doesn't.
-            ArityOf::Coords => got >= 1,
+            // tell, and refuse one that doesn't. A collection read as a
+            // value (a repeat's list of its iterations', #3822) holds no
+            // point's coordinates.
+            ArityOf::Coords => {
+                got >= 2
+                    || (got == 1
+                        && cells
+                            .at
+                            .iter()
+                            .all(|&(t, e, _)| !self.row(t, e).component_type.lists_items()))
+            }
             _ => got == expected,
         };
         if ok || !cells.lands || !cells.known {
@@ -1203,6 +1218,11 @@ impl<'s, 'a> Types<'s, 'a> {
                         lands: false,
                     };
                 }
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => match cur {
+                    Walk::Scope(ts) if ts.contains(b) => Walk::Scope(vec![*b]),
+                    _ => Walk::Missing,
+                },
                 Step::Elem(e) => {
                     let cands: Vec<(TemplateId, ElemId)> = match cur {
                         Walk::Scope(ts) => ts.into_iter().map(|t| (t, *e)).collect(),

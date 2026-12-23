@@ -6,6 +6,7 @@ an object in a group in the constraint: cells 43 · essential 16 · constant 21 
 a constraint in a group applies: cells 28 · essential 6 · constant 19 · instrs 1 · components 4
 constrained to the lines of a repeat: cells 51 · essential 10 · constant 38 · instrs 1 · components 8
 a repeat in a constraint whose count follows a value is refused: cells 59 · essential 16 · constant 32 · instrs 11 · components 9
+a coordinate read from a math list's entry is its number: cells 34 · essential 7 · constant 24 · instrs 3 · components 8
 a constraint in a case applies while its case is shown: cells 35 · essential 8 · constant 22 · instrs 3 · components 6
 a constraint's objects in a case are those of the case shown: cells 52 · essential 18 · constant 25 · instrs 5 · components 15
 constrained to the points of a repeat, the nearest of them: cells 55 · essential 9 · constant 43 · instrs 1 · components 10
@@ -40,3 +41,6 @@ attracted to a line: projected onto it only when near it: cells 41 · essential 
 attracted to a point: lands on it only when near it: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
 one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 · components 8
 a graphical object's layer reads back: cells 61 · essential 27 · constant 27 · instrs 7 · components 18
+a coordinate given a list is the blank, with a warning: cells 33 · essential 7 · constant 24 · instrs 2 · components 9
+a point's coordinates from a text are the math it writes: cells 66 · essential 9 · constant 28 · instrs 29 · components 11
+a point extended from a text-valued prop is refused: cells 29 · essential 4 · constant 19 · instrs 6 · components 7

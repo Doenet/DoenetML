@@ -1,20 +1,20 @@
 {
     "summary": {
-        "attribute_errors": 56,
+        "attribute_errors": 58,
         "attributes": 4865,
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 97,
-            "computed": 854,
+            "computed": 813,
             "meta": 64,
-            "style": 42
+            "style": 41
         },
-        "missing_properties": 1057,
+        "missing_properties": 1015,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1026,
+        "refused_attributes": 1013,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -105,9 +105,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 26,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 25,
             "refused": ["disabled"]
         },
@@ -251,18 +249,14 @@
             ]
         },
         "aside": {
+            "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 34,
             "missing": {
                 "computed": ["submitLabel", "ownNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "asList",
-                "level",
-                "completedColorRequiresCredit"
-            ]
+            "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "atom": {
             "attributes": 13,
@@ -333,8 +327,6 @@
             "attributes": 22,
             "missing": {
                 "computed": [
-                    "label",
-                    "numDimensions",
                     "variables",
                     "equation",
                     "coeffVar1",
@@ -475,7 +467,6 @@
         "cascade": {
             "attributes": 16,
             "missing": {
-                "computed": ["asList"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 11,
@@ -484,32 +475,10 @@
         "cascadeMessage": {
             "attributes": 15,
             "missing": {
-                "computed": [
-                    "submitLabel",
-                    "numSubmissions",
-                    "maxNumAttempts",
-                    "numAttemptsLeft",
-                    "showCorrectness",
-                    "weight",
-                    "aggregateScores",
-                    "creditAchieved",
-                    "percentCreditAchieved",
-                    "text"
-                ],
-                "style": ["colorCorrectness"]
+                "computed": ["submitLabel"]
             },
             "properties": 20,
-            "refused": [
-                "aggregateScores",
-                "weight",
-                "sectionWideCheckWork",
-                "maxNumAttempts",
-                "showCorrectness",
-                "colorCorrectness",
-                "colorAnswersSeparately",
-                "submitLabel",
-                "displayDigitsForCreditAchieved"
-            ]
+            "refused": ["displayDigitsForCreditAchieved"]
         },
         "case": {
             "attributes": 6,
@@ -643,12 +612,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "label",
-                    "hideOffGraphIndicator",
-                    "parMax",
-                    "parMin"
-                ],
+                "computed": ["hideOffGraphIndicator", "parMax", "parMin"],
                 "meta": ["draggable"]
             },
             "properties": 43,
@@ -779,11 +743,9 @@
             "attributes": 40,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
                     "verticesDraggable",
-                    "numDimensions",
                     "length",
                     "center"
                 ],
@@ -991,7 +953,6 @@
             "attributes": 34,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
                     "extrapolateForwardMode",
@@ -1178,7 +1139,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "label",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1209,8 +1169,6 @@
             "attributes": 35,
             "missing": {
                 "computed": [
-                    "label",
-                    "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
                     "extrapolateForwardMode",
@@ -1248,8 +1206,6 @@
             "attributes": 26,
             "missing": {
                 "computed": [
-                    "label",
-                    "numDimensions",
                     "variables",
                     "coeffVar1",
                     "coeffVar2",
@@ -1271,7 +1227,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "label",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1957,7 +1912,6 @@
             "attributes": 25,
             "missing": {
                 "computed": [
-                    "numDimensions",
                     "variables",
                     "coeffVar1",
                     "coeffVar2",
@@ -2094,7 +2048,7 @@
                 "meta": ["draggable"]
             },
             "properties": 53,
-            "refused": ["format", "draggable", "anchor", "positionFromAnchor"]
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "matrix": {
             "attributes": 31,
@@ -2116,7 +2070,6 @@
                     "numDimensions",
                     "vector",
                     "list",
-                    "matrix",
                     "x",
                     "y",
                     "z",
@@ -2504,7 +2457,7 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["label", "parMax", "parMin", "throughPoints"],
+                "computed": ["parMax", "parMin", "throughPoints"],
                 "meta": ["draggable"]
             },
             "properties": 37,
@@ -2689,13 +2642,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 40,
             "refused": [
@@ -2709,12 +2656,7 @@
         "polyline": {
             "attributes": 32,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation"]
             },
             "properties": 33,
             "refused": [
@@ -2799,18 +2741,14 @@
             ]
         },
         "proof": {
+            "attribute_errors": ["asList: cells-unsupported"],
             "attributes": 32,
             "missing": {
                 "computed": ["submitLabel"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 30,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "asList",
-                "level",
-                "completedColorRequiresCredit"
-            ]
+            "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "q": {
             "attributes": 6,
@@ -2835,7 +2773,6 @@
         "ray": {
             "attributes": 22,
             "missing": {
-                "computed": ["numDimensions"],
                 "meta": ["draggable"]
             },
             "properties": 25,
@@ -2848,13 +2785,7 @@
             ],
             "attributes": 41,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 42,
             "refused": [
@@ -2889,9 +2820,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 15,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
@@ -2901,17 +2830,13 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 15,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 16,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regionHalfPlane": {
             "attributes": 13,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
@@ -2923,10 +2848,8 @@
             "attributes": 47,
             "missing": {
                 "computed": [
-                    "label",
                     "preserveSimilarity",
                     "allowDilation",
-                    "numDimensions",
                     "circumRadius",
                     "inRadius"
                 ]
@@ -3637,7 +3560,7 @@
         "text": {
             "attributes": 12,
             "missing": {
-                "computed": ["anchor", "words", "characters", "list"],
+                "computed": ["words", "characters", "list"],
                 "meta": ["draggable"]
             },
             "properties": 25,
@@ -3680,13 +3603,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": [
-                    "label",
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "numDimensions",
-                    "numSides"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
             },
             "properties": 40,
             "refused": [

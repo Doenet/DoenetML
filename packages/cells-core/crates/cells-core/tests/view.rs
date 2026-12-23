@@ -2152,6 +2152,36 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
 }
 
+/// A cell's `fixed` and a row's `header` written as a reference follow it:
+/// as the boolean turns true, the cell is fixed and the row a header in
+/// what the spreadsheet sends (CORE-REQUESTS row 135).
+#[test]
+fn a_spreadsheets_cell_flags_follow_a_reference() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/>
+<spreadsheet name="s" minNumRows="2" minNumColumns="2"><row header="$bi"><cell fixed="$bi">maybe</cell><cell>open</cell></row></spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    let none = serde_json::json!([[false, false], [false, false]]);
+    assert_eq!(s["cellsFixed"], none);
+    assert_eq!(s["cellsInHeader"], none);
+    let b = doc.resolve_path("bi").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
+    assert_eq!(
+        s["cellsInHeader"],
+        serde_json::json!([[true, true], [false, false]])
+    );
+}
+
 /// A spreadsheet's extend that writes nothing of its own shares its
 /// source's grid (ADR 0134): it draws the same cells, typed text included,
 /// and the same fixed ones.
@@ -2822,6 +2852,33 @@ fn a_copy_of_a_label_keeps_its_markup() {
     assert_eq!(name, "label");
     assert!(children.iter().any(|k| matches!(k, FlatDastContent::Element(e)
         if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
+}
+
+/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
+/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// exception, CORE-REQUESTS row 141).
+#[test]
+fn a_bare_selected_value_before_a_choice_is_the_blank() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let text_in = |name: &str| {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id])["value"].clone()
+    };
+    assert_eq!(text_in("p"), "＿");
+    assert_eq!(text_in("q"), "");
 }
 
 /// `inline` on an answer of choices draws the choice input it makes
@@ -3537,8 +3594,8 @@ fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
 /// A function drawn in text is its formula, typeset inline
 /// (function.text, CORE-REQUESTS row 123), not a math with no LaTeX,
 /// which the prototype typeset as the word `undefined`. Its formula is
-/// read here where something reads it (`$f.formula`): one nothing else
-/// reads is not yet live in text (#3645).
+/// read here where something reads it (`$f.formula`); one nothing else
+/// reads is live too (row 130, below).
 #[test]
 fn a_function_in_text_is_drawn_as_its_formula() {
     let doc = load(
@@ -3553,6 +3610,20 @@ fn a_function_in_text_is_drawn_as_its_formula() {
     // In a graph it is its curve, as before.
     let g = props(element(&root, &v, &doc, "g"));
     assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
+}
+
+/// A derivative drawn in text is its formula too (CORE-REQUESTS row 143):
+/// `2 x` for x², where it was sent with no props, an empty math.
+#[test]
+fn a_derivative_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<function name="f" variable="x">x^2</function><p><derivative name="d">$f</derivative></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(d["latex"], Value::from("2 x"));
+    assert_eq!(d["renderMode"], Value::from("inline"));
 }
 
 /// An element the author named in a matrix input's label keeps its name as
@@ -3784,4 +3855,79 @@ fn a_short_description_naming_a_point_follows_it() {
         _ => panic!("the graph changes"),
     };
     assert_eq!(said, Value::from("A graph of the point (3, 0)"));
+}
+
+/// A function's curve is broken where it jumps across a pole, as
+/// JSXGraph's adaptive plot breaks it (CORE-REQUESTS row 29): `1/x` is
+/// sent with one gap, a null vertex, between its two branches; a steep
+/// line is sent whole.
+#[test]
+fn a_function_curve_is_broken_at_a_pole() {
+    let doc = load(
+        r#"<graph><function name="f">1/x</function><function name="g">1000x</function></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let gaps = |name: &str| -> Vec<usize> {
+        let p = props(element(&root, &v, &doc, name));
+        let vs = p["numericalVertices"].as_array().unwrap().clone();
+        vs.iter()
+            .enumerate()
+            .filter(|(_, v)| v[0].is_null())
+            .map(|(i, _)| i)
+            .collect()
+    };
+    assert_eq!(gaps("f"), vec![100]);
+    assert!(gaps("g").is_empty());
+}
+
+/// A function in text that nothing else reads is drawn as its formula
+/// (function.text, CORE-REQUESTS 130): its formula is an output there,
+/// though a function is rendered only in a graph; its samples are not.
+#[test]
+fn a_function_in_text_nothing_reads_sends_its_formula() {
+    let doc = load(r#"<p><function name="f">x</function></p><p><piecewiseFunction name="g"><function domain="(-inf,0)">-x</function><function domain="[0,inf)">x^2</function></piecewiseFunction></p>"#)
+        .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let f = props(element(&root, &view, &doc, "f"));
+    assert_eq!(f.get("latex"), Some(&serde_json::json!("x")));
+    assert_eq!(f.get("renderMode"), Some(&serde_json::json!("inline")));
+    let g = props(element(&root, &view, &doc, "g"));
+    assert_ne!(g.get("latex"), Some(&serde_json::json!("＿")), "{g:?}");
+}
+
+/// A number that is no number shows `NaN` in math notation, as the
+/// current core writes it; a math with no value is blank.
+#[test]
+fn a_nan_shows_as_nan_in_math_and_notation() {
+    let doc = load(
+        r#"<function name="g" symbolic="false">x^2</function><p><m name="m1">g(a) = $$g(a)</m></p>
+<p><math name="e"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "g(a) = NaN");
+    assert_eq!(props(element(&root, &v, &doc, "e"))["latex"], "\u{ff3f}");
+}
+
+/// A reference to a `<description>` written in an input describes the
+/// input, as `<description extend="$d"/>` would (#4134,
+/// description.setup): a math, text or choice input names it as its
+/// description element, and reads none of it as its value.
+#[test]
+fn a_reference_to_a_description_in_an_input_describes_it() {
+    let doc = load(
+        r#"<setup><description name="d"><p>A long description</p></description></setup>
+<mathInput name="mi"><shortDescription>sd</shortDescription>$d</mathInput>
+<textInput name="ti"><shortDescription>sd</shortDescription>$d</textInput>
+<choiceInput name="ci"><shortDescription>sd</shortDescription>$d<choice>a</choice><choice>b</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for n in ["mi", "ti", "ci"] {
+        let p = props(element(&root, &view, &doc, n));
+        assert!(p.contains_key("descriptionElementId"), "{n}: {p:?}");
+        assert_eq!(p.get("shortDescription"), Some(&Value::from("sd")), "{n}");
+    }
 }

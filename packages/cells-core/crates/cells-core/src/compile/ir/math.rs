@@ -119,6 +119,11 @@ pub(crate) enum SymText {
     Leaf(RefId),
     /// Text the compile spelled already (a condition's operand).
     Spelled(String),
+    /// Spelled text read with options (a math list's entry mixing text
+    /// and references, read as its list's `functionSymbols` and
+    /// `referencesAreFunctionSymbols` say, #2986): the references named
+    /// function symbols by their place among the text's references.
+    SpelledAs(String, Box<crate::sym::ParseOpts>),
 }
 
 impl SymText {
@@ -128,7 +133,7 @@ impl SymText {
         match self {
             SymText::Nodes { plans, .. } => plans.to_vec(),
             SymText::Leaf(p) => vec![*p],
-            SymText::Spelled(text) => text
+            SymText::Spelled(text) | SymText::SpelledAs(text, _) => text
                 .split(|c: char| !c.is_ascii_alphanumeric())
                 .filter_map(|w| w.strip_prefix("cellN").or_else(|| w.strip_prefix("cellM")))
                 .filter_map(|n| n.parse().ok())
@@ -160,7 +165,7 @@ impl SymText {
                 text
             }
             SymText::Leaf(p) => leaf(*p),
-            SymText::Spelled(text) => text.clone(),
+            SymText::Spelled(text) | SymText::SpelledAs(text, _) => text.clone(),
         }
     }
 
@@ -174,6 +179,14 @@ impl SymText {
                     return Some(std::borrow::Cow::Borrowed(opts));
                 }
                 let leaves: Vec<String> = plans
+                    .iter()
+                    .map(|p| crate::sym::engine::leaf_name(p.get(), false))
+                    .collect();
+                Some(std::borrow::Cow::Owned(opts.with_function_leaves(&leaves)))
+            }
+            SymText::SpelledAs(_, opts) => {
+                let leaves: Vec<String> = self
+                    .plans()
                     .iter()
                     .map(|p| crate::sym::engine::leaf_name(p.get(), false))
                     .collect();

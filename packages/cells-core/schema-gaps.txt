@@ -318,8 +318,6 @@ argMin.rows                        #2866
 argMin.text                        #2866
 argMin.x                           #2866
 argMin.y                           #2866
-aside@asList                       #2866
-aside@completedColorRequiresCredit #2866
 atom.avoidScientificNotation       #2866
 atom.displayDecimals               #2866
 atom.displayDigits                 #2866
@@ -343,7 +341,6 @@ bestFitLine@variables              #2866
 bestFitLine.draggable              #2866
 bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
-bestFitLine.numDimensions          #2866
 bestFitLine.text                   #2866
 bestFitLine.variables              #2866
 binCounts.avoidScientificNotation  #2866
@@ -360,23 +357,6 @@ callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
 callAction.draggable               #2866
-cascade.asList                     #2866
-cascadeMessage@aggregateScores     #2866
-cascadeMessage@colorAnswersSeparately #2866
-cascadeMessage@colorCorrectness    #2866
-cascadeMessage@maxNumAttempts      #2866
-cascadeMessage@sectionWideCheckWork #2866
-cascadeMessage@showCorrectness     #2866
-cascadeMessage@submitLabel         #2866
-cascadeMessage@weight              #2866
-cascadeMessage.aggregateScores     #2866
-cascadeMessage.creditAchieved      #2866
-cascadeMessage.maxNumAttempts      #2866
-cascadeMessage.numAttemptsLeft     #2866
-cascadeMessage.numSubmissions      #2866
-cascadeMessage.percentCreditAchieved #2866
-cascadeMessage.text                #2866
-cascadeMessage.weight              #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
@@ -504,7 +484,6 @@ cobwebPolyline@vertices            #2866
 cobwebPolyline@verticesDraggable   #2866
 cobwebPolyline.center              #2866
 cobwebPolyline.length              #2866
-cobwebPolyline.numDimensions       #2866
 cobwebPolyline.verticesDraggable   #2866
 codeEditor.height                  #2866
 codeEditor.width                   #2866
@@ -561,7 +540,6 @@ count.y                            #2866
 curve@draggable                    #2866
 curve@numDiscretizationPoints      #2866
 curve.draggable                    #2866
-curve.numDimensions                #2866
 delete.text                        #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
@@ -605,12 +583,10 @@ equilibriumCurve@applyStyleToLabel #2866
 equilibriumCurve@draggable         #2866
 equilibriumCurve@numDiscretizationPoints #2866
 equilibriumCurve.draggable         #2866
-equilibriumCurve.numDimensions     #2866
 equilibriumLine@applyStyleToLabel  #2866
 equilibriumLine@draggable          #2866
 equilibriumLine.draggable          #2866
 equilibriumLine.latex              #2866
-equilibriumLine.numDimensions      #2866
 equilibriumLine.text               #2866
 equilibriumLine.variables          #2866
 equilibriumPoint@applyStyleToLabel #2866
@@ -779,7 +755,6 @@ legend@applyStyleToLabel           #2866
 line@draggable                     #2866
 line.draggable                     #2866
 line.latex                         #2866
-line.numDimensions                 #2866
 line.text                          #2866
 line.variables                     #2866
 list@functionSymbols               #2866
@@ -796,7 +771,6 @@ math.x                             #2866
 math.y                             #2866
 mathInput@anchor                   #2866
 mathInput@draggable                #2866
-mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
 mathInput.prefill                  #2866
@@ -969,9 +943,7 @@ pluralize.math                     #2866
 pluralize.text                     #2866
 point.latex                        #2866
 point.value                        #2866
-polygon.numDimensions              #2866
 polygon.numSides                   #2866
-polyline.numDimensions             #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
@@ -988,12 +960,9 @@ product.draggable                  #2866
 product.unordered                  #2866
 product.x                          #2866
 product.y                          #2866
-proof@asList                       #2866
-proof@completedColorRequiresCredit #2866
 q.text                             #2866
 ray@draggable                      #2866
 ray.draggable                      #2866
-ray.numDimensions                  #2866
 rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
@@ -1004,7 +973,6 @@ rectangle@rigid                    #2866
 rectangle@rotateAround             #2866
 rectangle@rotationCenter           #2866
 rectangle@rotationVertex           #2866
-rectangle.numDimensions            #2866
 rectangle.numSides                 #2866
 ref.text                           #2866
 regionBetweenCurves@applyStyleToLabel #2866
@@ -1019,7 +987,6 @@ regularPolygon@rigid               #2866
 regularPolygon@rotateAround        #2866
 regularPolygon@rotationCenter      #2866
 regularPolygon@rotationVertex      #2866
-regularPolygon.numDimensions       #2866
 regularPolygon.vertices            #2866
 repeat@indexName                   #2866
 repeat@type                        #2866
@@ -1202,7 +1169,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-triangle.numDimensions             #2866
 triangle.numSides                  #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
