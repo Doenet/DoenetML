@@ -271,8 +271,8 @@ expectedFailures:
             - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
     cells:
-        ref: "#4375, #2866, #3178"
-        reason: "value is NaN, a label has no text or latex, and no warning"
+        ref: "#4375, #4614, #3178"
+        reason: "value is NaN (#4375), a label has no text or latex (#4614), and no warning (#3178)"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
