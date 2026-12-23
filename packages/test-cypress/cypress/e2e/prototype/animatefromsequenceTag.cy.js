@@ -1628,16 +1628,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2934",
-            "a collect of componentType p is refused, so $ps[$ind].n1 targets nothing (CORE-REQUESTS row 89)",
-            "animate sourceIndex of paragraphs in a group with target subnames",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("animate sourceIndex of paragraphs in a group with target subnames", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 
   <group name="grp">
     <p name="p1">Number <number name="n1">1</number> and number <number name="n2">2</number>.</p>
@@ -1660,293 +1656,264 @@ describe(
     <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
     <p name="x2_value">$x2.value</p><p name="x2_index">$x2.selectedIndex</p><p name="x2_on">$x2.animationOn</p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(cesc("#p1.n1")).should("have.text", "1");
-                cy.get("#n2").should("have.text", "2");
-                cy.get(cesc("#p2.n1")).should("have.text", "3");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "1");
-                cy.get(cesc("#c2.n2")).should("have.text", "2");
-                cy.get(cesc("#c2.p2.n1")).should("have.text", "3");
+            cy.get(cesc("#p1.n1")).should("have.text", "1");
+            cy.get("#n2").should("have.text", "2");
+            cy.get(cesc("#p2.n1")).should("have.text", "3");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "1");
+            cy.get(cesc("#c2.n2")).should("have.text", "2");
+            cy.get(cesc("#c2.p2.n1")).should("have.text", "3");
 
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", "1");
-                    cy.get(cesc("#p1.n1")).should("have.text", shown(1));
-                    cy.get("#n2").should("have.text", shown(2));
-                    cy.get(cesc("#p2.n1")).should("have.text", shown(3));
-                    cy.get(cesc("#c2.p1.n1")).should("have.text", shown(1));
-                    cy.get(cesc("#c2.n2")).should("have.text", shown(2));
-                    cy.get(cesc("#c2.p2.n1")).should("have.text", shown(3));
-                    cy.get("#x_index").should("have.text", "1");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.get(cesc(`#b`)).click();
-                cy.get(cesc("#p1.n1")).should("have.text", "2");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "2");
-                cy.get(cesc("#p1.n1")).should("have.text", "3");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "3");
-                cy.get(cesc("#p1.n1")).should("have.text", "4");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "4");
-                cy.get(cesc("#p1.n1")).should("have.text", "5");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "5");
-                cy.get(cesc("#p1.n1")).should("have.text", "6");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "6");
-                cy.get(cesc("#p1.n1")).should("have.text", "7");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "7");
-                cy.get(cesc("#p1.n1")).should("have.text", "8");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "8");
-                cy.get(cesc("#p1.n1")).should("have.text", "9");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "9");
-                cy.get(cesc("#p1.n1")).should("have.text", "10");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "10");
-                cy.get(cesc("#p1.n1")).should("have.text", "1");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "1");
-                cy.get(cesc("#p1.n1")).should("have.text", "2");
-                cy.get(cesc("#c2.p1.n1")).should("have.text", "2");
-
-                cy.get(cesc(`#b`)).click();
-
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", "1");
+                cy.get(cesc("#p1.n1")).should("have.text", shown(1));
+                cy.get("#n2").should("have.text", shown(2));
+                cy.get(cesc("#p2.n1")).should("have.text", shown(3));
+                cy.get(cesc("#c2.p1.n1")).should("have.text", shown(1));
+                cy.get(cesc("#c2.n2")).should("have.text", shown(2));
+                cy.get(cesc("#c2.p2.n1")).should("have.text", shown(3));
+                cy.get("#x_index").should("have.text", "1");
                 cy.get("#x_on").should("have.text", "false");
+            });
 
-                // should stop at 2 or 3
-                cy.get(cesc("#p1.n1")).contains(/2|3/);
+            cy.get(cesc(`#b`)).click();
+            cy.get(cesc("#p1.n1")).should("have.text", "2");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "2");
+            cy.get(cesc("#p1.n1")).should("have.text", "3");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "3");
+            cy.get(cesc("#p1.n1")).should("have.text", "4");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "4");
+            cy.get(cesc("#p1.n1")).should("have.text", "5");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "5");
+            cy.get(cesc("#p1.n1")).should("have.text", "6");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "6");
+            cy.get(cesc("#p1.n1")).should("have.text", "7");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "7");
+            cy.get(cesc("#p1.n1")).should("have.text", "8");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "8");
+            cy.get(cesc("#p1.n1")).should("have.text", "9");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "9");
+            cy.get(cesc("#p1.n1")).should("have.text", "10");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "10");
+            cy.get(cesc("#p1.n1")).should("have.text", "1");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "1");
+            cy.get(cesc("#p1.n1")).should("have.text", "2");
+            cy.get(cesc("#c2.p1.n1")).should("have.text", "2");
 
-                let lastValue1;
+            cy.get(cesc(`#b`)).click();
 
-                cy.window().then(() => {
-                    cy.get("#x_value")
-                        .invoke("text")
-                        .then((text) => {
-                            lastValue1 = readShown(text);
-                            expect(lastValue1 === 2 || lastValue1 === 3).be
-                                .true;
+            cy.get("#x_on").should("have.text", "false");
 
-                            cy.get(cesc("#p1.n1")).should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get("#n2").should("have.text", shown(2));
-                            cy.get(cesc("#p2.n1")).should(
-                                "have.text",
-                                shown(3),
-                            );
-                            cy.get(cesc("#c2.p1.n1")).should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get(cesc("#c2.n2")).should(
-                                "have.text",
-                                shown(2),
-                            );
-                            cy.get(cesc("#c2.p2.n1")).should(
-                                "have.text",
-                                shown(3),
-                            );
-                            cy.get("#x_index").should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get("#x_on").should("have.text", "false");
+            // should stop at 2 or 3
+            cy.get(cesc("#p1.n1")).contains(/2|3/);
 
-                            cy.get(cesc("#p1.n1")).should(
-                                "have.text",
-                                `${lastValue1}`,
-                            );
-                            cy.get("#n2").should("have.text", "2");
-                            cy.get(cesc("#p2.n1")).should("have.text", "3");
-                            cy.get(cesc("#c2.p1.n1")).should(
-                                "have.text",
-                                `${lastValue1}`,
-                            );
-                            cy.get(cesc("#c2.n2")).should("have.text", "2");
-                            cy.get(cesc("#c2.p2.n1")).should("have.text", "3");
-                        });
-                });
+            let lastValue1;
 
-                cy.log("Animate second number");
+            cy.window().then(() => {
+                cy.get("#x_value")
+                    .invoke("text")
+                    .then((text) => {
+                        lastValue1 = readShown(text);
+                        expect(lastValue1 === 2 || lastValue1 === 3).be.true;
 
-                cy.get(cesc(`#b2`)).click();
-                cy.get("#n2").should("have.text", "3");
-                cy.get(cesc("#c2.n2")).should("have.text", "3");
-                cy.get("#n2").should("have.text", "4");
-                cy.get(cesc("#c2.n2")).should("have.text", "4");
-                cy.get("#n2").should("have.text", "5");
-                cy.get(cesc("#c2.n2")).should("have.text", "5");
-                cy.get("#n2").should("have.text", "6");
-                cy.get(cesc("#c2.n2")).should("have.text", "6");
-                cy.get("#n2").should("have.text", "7");
-                cy.get(cesc("#c2.n2")).should("have.text", "7");
-                cy.get("#n2").should("have.text", "8");
-                cy.get(cesc("#c2.n2")).should("have.text", "8");
+                        cy.get(cesc("#p1.n1")).should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get("#n2").should("have.text", shown(2));
+                        cy.get(cesc("#p2.n1")).should("have.text", shown(3));
+                        cy.get(cesc("#c2.p1.n1")).should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get(cesc("#c2.n2")).should("have.text", shown(2));
+                        cy.get(cesc("#c2.p2.n1")).should("have.text", shown(3));
+                        cy.get("#x_index").should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get("#x_on").should("have.text", "false");
 
-                cy.get(cesc(`#b2`)).click();
+                        cy.get(cesc("#p1.n1")).should(
+                            "have.text",
+                            `${lastValue1}`,
+                        );
+                        cy.get("#n2").should("have.text", "2");
+                        cy.get(cesc("#p2.n1")).should("have.text", "3");
+                        cy.get(cesc("#c2.p1.n1")).should(
+                            "have.text",
+                            `${lastValue1}`,
+                        );
+                        cy.get(cesc("#c2.n2")).should("have.text", "2");
+                        cy.get(cesc("#c2.p2.n1")).should("have.text", "3");
+                    });
+            });
 
-                cy.get("#x2_on").should("have.text", "false");
+            cy.log("Animate second number");
 
-                // should stop at 9 or 0
-                cy.get("#n2").contains(/8|9/);
+            cy.get(cesc(`#b2`)).click();
+            cy.get("#n2").should("have.text", "3");
+            cy.get(cesc("#c2.n2")).should("have.text", "3");
+            cy.get("#n2").should("have.text", "4");
+            cy.get(cesc("#c2.n2")).should("have.text", "4");
+            cy.get("#n2").should("have.text", "5");
+            cy.get(cesc("#c2.n2")).should("have.text", "5");
+            cy.get("#n2").should("have.text", "6");
+            cy.get(cesc("#c2.n2")).should("have.text", "6");
+            cy.get("#n2").should("have.text", "7");
+            cy.get(cesc("#c2.n2")).should("have.text", "7");
+            cy.get("#n2").should("have.text", "8");
+            cy.get(cesc("#c2.n2")).should("have.text", "8");
 
-                let lastValue2;
+            cy.get(cesc(`#b2`)).click();
 
-                cy.window().then(() => {
-                    cy.get("#x2_value")
-                        .invoke("text")
-                        .then((text) => {
-                            lastValue2 = readShown(text);
-                            expect(lastValue2 === 8 || lastValue2 === 9).be
-                                .true;
+            cy.get("#x2_on").should("have.text", "false");
 
-                            cy.get(cesc("#p1.n1")).should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get("#n2").should(
-                                "have.text",
-                                shown(lastValue2),
-                            );
-                            cy.get(cesc("#p2.n1")).should(
-                                "have.text",
-                                shown(3),
-                            );
-                            cy.get(cesc("#c2.p1.n1")).should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get(cesc("#c2.n2")).should(
-                                "have.text",
-                                shown(lastValue2),
-                            );
-                            cy.get(cesc("#c2.p2.n1")).should(
-                                "have.text",
-                                shown(3),
-                            );
-                            cy.get("#x2_index").should(
-                                "have.text",
-                                shown(lastValue2),
-                            );
-                            cy.get("#x2_on").should("have.text", "false");
+            // should stop at 9 or 0
+            cy.get("#n2").contains(/8|9/);
 
-                            cy.get(cesc("#p1.n1")).should(
-                                "have.text",
-                                `${lastValue1}`,
-                            );
-                            cy.get("#n2").should("have.text", `${lastValue2}`);
-                            cy.get(cesc("#p2.n1")).should("have.text", "3");
-                            cy.get(cesc("#c2.p1.n1")).should(
-                                "have.text",
-                                `${lastValue1}`,
-                            );
-                            cy.get(cesc("#c2.n2")).should(
-                                "have.text",
-                                `${lastValue2}`,
-                            );
-                            cy.get(cesc("#c2.p2.n1")).should("have.text", "3");
-                        });
-                });
+            let lastValue2;
 
-                cy.log("Animate index 2");
+            cy.window().then(() => {
+                cy.get("#x2_value")
+                    .invoke("text")
+                    .then((text) => {
+                        lastValue2 = readShown(text);
+                        expect(lastValue2 === 8 || lastValue2 === 9).be.true;
 
-                cy.get("#ind" + " textarea").type("{end}{backspace}2{enter}", {
-                    force: true,
-                });
+                        cy.get(cesc("#p1.n1")).should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get("#n2").should("have.text", shown(lastValue2));
+                        cy.get(cesc("#p2.n1")).should("have.text", shown(3));
+                        cy.get(cesc("#c2.p1.n1")).should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get(cesc("#c2.n2")).should(
+                            "have.text",
+                            shown(lastValue2),
+                        );
+                        cy.get(cesc("#c2.p2.n1")).should("have.text", shown(3));
+                        cy.get("#x2_index").should(
+                            "have.text",
+                            shown(lastValue2),
+                        );
+                        cy.get("#x2_on").should("have.text", "false");
 
-                cy.get(cesc(`#b`)).click();
-                cy.get(cesc("#p2.n1")).should("have.text", "4");
-                cy.get(cesc("#c2.p2.n1")).should("have.text", "4");
-                cy.get(cesc("#p2.n1")).should("have.text", "5");
-                cy.get(cesc("#c2.p2.n1")).should("have.text", "5");
-                cy.get(cesc("#p2.n1")).should("have.text", "6");
-                cy.get(cesc("#c2.p2.n1")).should("have.text", "6");
-                cy.get(cesc("#p2.n1")).should("have.text", "7");
-                cy.get(cesc("#c2.p2.n1")).should("have.text", "7");
+                        cy.get(cesc("#p1.n1")).should(
+                            "have.text",
+                            `${lastValue1}`,
+                        );
+                        cy.get("#n2").should("have.text", `${lastValue2}`);
+                        cy.get(cesc("#p2.n1")).should("have.text", "3");
+                        cy.get(cesc("#c2.p1.n1")).should(
+                            "have.text",
+                            `${lastValue1}`,
+                        );
+                        cy.get(cesc("#c2.n2")).should(
+                            "have.text",
+                            `${lastValue2}`,
+                        );
+                        cy.get(cesc("#c2.p2.n1")).should("have.text", "3");
+                    });
+            });
 
-                cy.get(cesc(`#b`)).click();
+            cy.log("Animate index 2");
 
-                cy.get("#x_on").should("have.text", "false");
+            cy.get("#ind" + " textarea").type("{end}{backspace}2{enter}", {
+                force: true,
+            });
 
-                // should stop at 7 or 8
-                cy.get(cesc("#p2.n1")).contains(/7|8/);
+            cy.get(cesc(`#b`)).click();
+            cy.get(cesc("#p2.n1")).should("have.text", "4");
+            cy.get(cesc("#c2.p2.n1")).should("have.text", "4");
+            cy.get(cesc("#p2.n1")).should("have.text", "5");
+            cy.get(cesc("#c2.p2.n1")).should("have.text", "5");
+            cy.get(cesc("#p2.n1")).should("have.text", "6");
+            cy.get(cesc("#c2.p2.n1")).should("have.text", "6");
+            cy.get(cesc("#p2.n1")).should("have.text", "7");
+            cy.get(cesc("#c2.p2.n1")).should("have.text", "7");
 
-                let lastValue3;
+            cy.get(cesc(`#b`)).click();
 
-                cy.window().then(() => {
-                    cy.get("#x_value")
-                        .invoke("text")
-                        .then((text) => {
-                            lastValue3 = readShown(text);
-                            expect(lastValue3 === 7 || lastValue3 === 8).be
-                                .true;
+            cy.get("#x_on").should("have.text", "false");
 
-                            cy.get(cesc("#p1.n1")).should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get("#n2").should(
-                                "have.text",
-                                shown(lastValue2),
-                            );
-                            cy.get(cesc("#p2.n1")).should(
-                                "have.text",
-                                shown(lastValue3),
-                            );
-                            cy.get(cesc("#c2.p1.n1")).should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get(cesc("#c2.n2")).should(
-                                "have.text",
-                                shown(lastValue2),
-                            );
-                            cy.get(cesc("#c2.p2.n1")).should(
-                                "have.text",
-                                shown(lastValue3),
-                            );
-                            cy.get("#x_index").should(
-                                "have.text",
-                                shown(lastValue3),
-                            );
-                            cy.get("#x_on").should("have.text", "false");
+            // should stop at 7 or 8
+            cy.get(cesc("#p2.n1")).contains(/7|8/);
 
-                            cy.get(cesc("#p1.n1")).should(
-                                "have.text",
-                                `${lastValue1}`,
-                            );
-                            cy.get("#n2").should("have.text", `${lastValue2}`);
-                            cy.get(cesc("#p2.n1")).should(
-                                "have.text",
-                                `${lastValue3}`,
-                            );
-                            cy.get(cesc("#c2.p1.n1")).should(
-                                "have.text",
-                                `${lastValue1}`,
-                            );
-                            cy.get(cesc("#c2.n2")).should(
-                                "have.text",
-                                `${lastValue2}`,
-                            );
-                            cy.get(cesc("#c2.p2.n1")).should(
-                                "have.text",
-                                `${lastValue3}`,
-                            );
-                        });
-                });
-            },
-        );
+            let lastValue3;
 
-        knownFailure(
-            "#2934",
-            "a copied 3D point's xs shows two entries (CORE-REQUESTS row 90)",
-            "animate propIndex, array notation",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+            cy.window().then(() => {
+                cy.get("#x_value")
+                    .invoke("text")
+                    .then((text) => {
+                        lastValue3 = readShown(text);
+                        expect(lastValue3 === 7 || lastValue3 === 8).be.true;
+
+                        cy.get(cesc("#p1.n1")).should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get("#n2").should("have.text", shown(lastValue2));
+                        cy.get(cesc("#p2.n1")).should(
+                            "have.text",
+                            shown(lastValue3),
+                        );
+                        cy.get(cesc("#c2.p1.n1")).should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get(cesc("#c2.n2")).should(
+                            "have.text",
+                            shown(lastValue2),
+                        );
+                        cy.get(cesc("#c2.p2.n1")).should(
+                            "have.text",
+                            shown(lastValue3),
+                        );
+                        cy.get("#x_index").should(
+                            "have.text",
+                            shown(lastValue3),
+                        );
+                        cy.get("#x_on").should("have.text", "false");
+
+                        cy.get(cesc("#p1.n1")).should(
+                            "have.text",
+                            `${lastValue1}`,
+                        );
+                        cy.get("#n2").should("have.text", `${lastValue2}`);
+                        cy.get(cesc("#p2.n1")).should(
+                            "have.text",
+                            `${lastValue3}`,
+                        );
+                        cy.get(cesc("#c2.p1.n1")).should(
+                            "have.text",
+                            `${lastValue1}`,
+                        );
+                        cy.get(cesc("#c2.n2")).should(
+                            "have.text",
+                            `${lastValue2}`,
+                        );
+                        cy.get(cesc("#c2.p2.n1")).should(
+                            "have.text",
+                            `${lastValue3}`,
+                        );
+                    });
+            });
+        });
+
+        it("animate propIndex, array notation", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 
   <p name="p1"><point name="A">(1, 2, 3)</point></p>
     
@@ -1962,261 +1929,204 @@ describe(
     <p name="A_xs">$A.xs</p><p name="A2_xs">$A2.xs</p>
     <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p1").should("have.text", "(1,2,3)");
-                cy.get("#p2").should("have.text", "(1,2,3)");
+            cy.get("#p1").should("have.text", "(1,2,3)");
+            cy.get("#p2").should("have.text", "(1,2,3)");
 
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", "1");
-                    cy.get("#A_xs").should(
-                        "have.text",
-                        [1, 2, 3].map(shown).join(", "),
-                    );
-                    cy.get("#A2_xs").should(
-                        "have.text",
-                        [1, 2, 3].map(shown).join(", "),
-                    );
-                    cy.get("#x_index").should("have.text", "1");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.get("#b").click();
-                cy.get("#p1").should("have.text", "(2,2,3)");
-                cy.get("#p2").should("have.text", "(2,2,3)");
-                cy.get("#p1").should("have.text", "(3,2,3)");
-                cy.get("#p2").should("have.text", "(3,2,3)");
-                cy.get("#p1").should("have.text", "(4,2,3)");
-                cy.get("#p2").should("have.text", "(4,2,3)");
-                cy.get("#p1").should("have.text", "(5,2,3)");
-                cy.get("#p2").should("have.text", "(5,2,3)");
-
-                cy.get("#b").click();
-
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", "1");
+                cy.get("#A_xs").should(
+                    "have.text",
+                    [1, 2, 3].map(shown).join(", "),
+                );
+                cy.get("#A2_xs").should(
+                    "have.text",
+                    [1, 2, 3].map(shown).join(", "),
+                );
+                cy.get("#x_index").should("have.text", "1");
                 cy.get("#x_on").should("have.text", "false");
+            });
 
-                let lastValue1;
+            cy.get("#b").click();
+            cy.get("#p1").should("have.text", "(2,2,3)");
+            cy.get("#p2").should("have.text", "(2,2,3)");
+            cy.get("#p1").should("have.text", "(3,2,3)");
+            cy.get("#p2").should("have.text", "(3,2,3)");
+            cy.get("#p1").should("have.text", "(4,2,3)");
+            cy.get("#p2").should("have.text", "(4,2,3)");
+            cy.get("#p1").should("have.text", "(5,2,3)");
+            cy.get("#p2").should("have.text", "(5,2,3)");
 
-                cy.window().then(() => {
-                    cy.get("#x_value")
-                        .invoke("text")
-                        .then((text) => {
-                            lastValue1 = readShown(text);
-                            expect(lastValue1 === 5 || lastValue1 === 6).be
-                                .true;
+            cy.get("#b").click();
 
-                            cy.get("#A_xs").should(
-                                "have.text",
-                                [lastValue1, 2, 3].map(shown).join(", "),
-                            );
-                            cy.get("#A2_xs").should(
-                                "have.text",
-                                [lastValue1, 2, 3].map(shown).join(", "),
-                            );
-                            cy.get("#x_index").should(
-                                "have.text",
-                                shown(lastValue1),
-                            );
-                            cy.get("#x_on").should("have.text", "false");
+            cy.get("#x_on").should("have.text", "false");
 
-                            cy.get("#p1").should(
-                                "have.text",
-                                `(${lastValue1},2,3)`,
-                            );
-                            cy.get("#p2").should(
-                                "have.text",
-                                `(${lastValue1},2,3)`,
-                            );
-                        });
-                });
+            let lastValue1;
 
-                cy.log("Animate index 2");
+            cy.window().then(() => {
+                cy.get("#x_value")
+                    .invoke("text")
+                    .then((text) => {
+                        lastValue1 = readShown(text);
+                        expect(lastValue1 === 5 || lastValue1 === 6).be.true;
 
-                cy.get("#ind" + " textarea").type("{end}{backspace}2{enter}", {
-                    force: true,
-                });
+                        cy.get("#A_xs").should(
+                            "have.text",
+                            [lastValue1, 2, 3].map(shown).join(", "),
+                        );
+                        cy.get("#A2_xs").should(
+                            "have.text",
+                            [lastValue1, 2, 3].map(shown).join(", "),
+                        );
+                        cy.get("#x_index").should(
+                            "have.text",
+                            shown(lastValue1),
+                        );
+                        cy.get("#x_on").should("have.text", "false");
 
-                cy.get("#b")
-                    .click()
-                    .then(() => {
                         cy.get("#p1").should(
                             "have.text",
-                            `(${lastValue1},3,3)`,
+                            `(${lastValue1},2,3)`,
                         );
                         cy.get("#p2").should(
                             "have.text",
-                            `(${lastValue1},3,3)`,
-                        );
-                        cy.get("#p1").should(
-                            "have.text",
-                            `(${lastValue1},4,3)`,
-                        );
-                        cy.get("#p2").should(
-                            "have.text",
-                            `(${lastValue1},4,3)`,
-                        );
-                        cy.get("#p1").should(
-                            "have.text",
-                            `(${lastValue1},5,3)`,
-                        );
-                        cy.get("#p2").should(
-                            "have.text",
-                            `(${lastValue1},5,3)`,
-                        );
-                        cy.get("#p1").should(
-                            "have.text",
-                            `(${lastValue1},6,3)`,
-                        );
-                        cy.get("#p2").should(
-                            "have.text",
-                            `(${lastValue1},6,3)`,
-                        );
-                        cy.get("#p1").should(
-                            "have.text",
-                            `(${lastValue1},7,3)`,
-                        );
-                        cy.get("#p2").should(
-                            "have.text",
-                            `(${lastValue1},7,3)`,
+                            `(${lastValue1},2,3)`,
                         );
                     });
+            });
 
-                cy.get("#b").click();
+            cy.log("Animate index 2");
 
-                cy.get("#x_on").should("have.text", "false");
+            cy.get("#ind" + " textarea").type("{end}{backspace}2{enter}", {
+                force: true,
+            });
 
-                let lastValue2;
-
-                cy.window().then(() => {
-                    cy.get("#x_value")
-                        .invoke("text")
-                        .then((text) => {
-                            lastValue2 = readShown(text);
-                            expect(lastValue2 === 7 || lastValue2 === 8).be
-                                .true;
-
-                            cy.get("#A_xs").should(
-                                "have.text",
-                                [lastValue1, lastValue2, 3]
-                                    .map(shown)
-                                    .join(", "),
-                            );
-                            cy.get("#A2_xs").should(
-                                "have.text",
-                                [lastValue1, lastValue2, 3]
-                                    .map(shown)
-                                    .join(", "),
-                            );
-                            cy.get("#x_index").should(
-                                "have.text",
-                                shown(lastValue2),
-                            );
-                            cy.get("#x_on").should("have.text", "false");
-
-                            cy.get("#p1").should(
-                                "have.text",
-                                `(${lastValue1},${lastValue2},3)`,
-                            );
-                            cy.get("#p2").should(
-                                "have.text",
-                                `(${lastValue1},${lastValue2},3)`,
-                            );
-                        });
+            cy.get("#b")
+                .click()
+                .then(() => {
+                    cy.get("#p1").should("have.text", `(${lastValue1},3,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},3,3)`);
+                    cy.get("#p1").should("have.text", `(${lastValue1},4,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},4,3)`);
+                    cy.get("#p1").should("have.text", `(${lastValue1},5,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},5,3)`);
+                    cy.get("#p1").should("have.text", `(${lastValue1},6,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},6,3)`);
+                    cy.get("#p1").should("have.text", `(${lastValue1},7,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},7,3)`);
                 });
 
-                cy.log("Switch to animate index 3 while animating");
+            cy.get("#b").click();
 
-                cy.get("#b")
-                    .click()
-                    .then(() => {
+            cy.get("#x_on").should("have.text", "false");
+
+            let lastValue2;
+
+            cy.window().then(() => {
+                cy.get("#x_value")
+                    .invoke("text")
+                    .then((text) => {
+                        lastValue2 = readShown(text);
+                        expect(lastValue2 === 7 || lastValue2 === 8).be.true;
+
+                        cy.get("#A_xs").should(
+                            "have.text",
+                            [lastValue1, lastValue2, 3].map(shown).join(", "),
+                        );
+                        cy.get("#A2_xs").should(
+                            "have.text",
+                            [lastValue1, lastValue2, 3].map(shown).join(", "),
+                        );
+                        cy.get("#x_index").should(
+                            "have.text",
+                            shown(lastValue2),
+                        );
+                        cy.get("#x_on").should("have.text", "false");
+
                         cy.get("#p1").should(
                             "have.text",
-                            `(${lastValue1},9,3)`,
+                            `(${lastValue1},${lastValue2},3)`,
                         );
                         cy.get("#p2").should(
                             "have.text",
-                            `(${lastValue1},9,3)`,
-                        );
-                        cy.get("#p1").should(
-                            "have.text",
-                            `(${lastValue1},10,3)`,
-                        );
-                        cy.get("#p2").should(
-                            "have.text",
-                            `(${lastValue1},10,3)`,
-                        );
-                        cy.get("#p1").should(
-                            "have.text",
-                            `(${lastValue1},1,3)`,
-                        );
-                        cy.get("#p2").should(
-                            "have.text",
-                            `(${lastValue1},1,3)`,
+                            `(${lastValue1},${lastValue2},3)`,
                         );
                     });
+            });
 
-                cy.get("#ind" + " textarea").type("{end}{backspace}3{enter}", {
-                    force: true,
+            cy.log("Switch to animate index 3 while animating");
+
+            cy.get("#b")
+                .click()
+                .then(() => {
+                    cy.get("#p1").should("have.text", `(${lastValue1},9,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},9,3)`);
+                    cy.get("#p1").should("have.text", `(${lastValue1},10,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},10,3)`);
+                    cy.get("#p1").should("have.text", `(${lastValue1},1,3)`);
+                    cy.get("#p2").should("have.text", `(${lastValue1},1,3)`);
                 });
 
-                cy.get("#x3").should("have.text", "4");
-                cy.get("#x3").should("have.text", "5");
-                cy.get("#x3").should("have.text", "6");
-                cy.get("#x3").should("have.text", "7");
+            cy.get("#ind" + " textarea").type("{end}{backspace}3{enter}", {
+                force: true,
+            });
 
-                cy.get("#b").click();
+            cy.get("#x3").should("have.text", "4");
+            cy.get("#x3").should("have.text", "5");
+            cy.get("#x3").should("have.text", "6");
+            cy.get("#x3").should("have.text", "7");
 
-                cy.get("#x_on").should("have.text", "false");
+            cy.get("#b").click();
 
-                let lastValue3;
+            cy.get("#x_on").should("have.text", "false");
 
-                cy.window().then(() => {
-                    cy.get("#x_value")
-                        .invoke("text")
-                        .then((text) => {
-                            lastValue3 = readShown(text);
-                            expect(lastValue3 === 7 || lastValue3 === 8).be
-                                .true;
-                            lastValue2 = readShown(
-                                Cypress.$("#A_xs").text().split(", ")[1],
-                            );
-                            expect(lastValue2 === 1 || lastValue2 === 2).be
-                                .true;
+            let lastValue3;
 
-                            cy.get("#A_xs").should(
-                                "have.text",
-                                [lastValue1, lastValue2, lastValue3]
-                                    .map(shown)
-                                    .join(", "),
-                            );
-                            cy.get("#A2_xs").should(
-                                "have.text",
-                                [lastValue1, lastValue2, lastValue3]
-                                    .map(shown)
-                                    .join(", "),
-                            );
+            cy.window().then(() => {
+                cy.get("#x_value")
+                    .invoke("text")
+                    .then((text) => {
+                        lastValue3 = readShown(text);
+                        expect(lastValue3 === 7 || lastValue3 === 8).be.true;
+                        lastValue2 = readShown(
+                            Cypress.$("#A_xs").text().split(", ")[1],
+                        );
+                        expect(lastValue2 === 1 || lastValue2 === 2).be.true;
 
-                            cy.get("#x_index").should(
-                                "have.text",
-                                shown(lastValue3),
-                            );
-                            cy.get("#x_on").should("have.text", "false");
+                        cy.get("#A_xs").should(
+                            "have.text",
+                            [lastValue1, lastValue2, lastValue3]
+                                .map(shown)
+                                .join(", "),
+                        );
+                        cy.get("#A2_xs").should(
+                            "have.text",
+                            [lastValue1, lastValue2, lastValue3]
+                                .map(shown)
+                                .join(", "),
+                        );
 
-                            cy.get("#p1").should(
-                                "have.text",
-                                `(${lastValue1},${lastValue2},${lastValue3})`,
-                            );
-                            cy.get("#p2").should(
-                                "have.text",
-                                `(${lastValue1},${lastValue2},${lastValue3})`,
-                            );
-                        });
-                });
-            },
-        );
+                        cy.get("#x_index").should(
+                            "have.text",
+                            shown(lastValue3),
+                        );
+                        cy.get("#x_on").should("have.text", "false");
+
+                        cy.get("#p1").should(
+                            "have.text",
+                            `(${lastValue1},${lastValue2},${lastValue3})`,
+                        );
+                        cy.get("#p2").should(
+                            "have.text",
+                            `(${lastValue1},${lastValue2},${lastValue3})`,
+                        );
+                    });
+            });
+        });
 
         it("animate property of property", () => {
             cy.window().then(async (win) => {

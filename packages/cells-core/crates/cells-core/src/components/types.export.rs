@@ -510,6 +510,16 @@ pub fn schema() -> Value {
                     json!({ "name": name, "type": "point", "isArray": true, "numDimensions": 2 })
                 }));
             }
+            // A math's entries by the current core's names (`$m.x`,
+            // `$m.y`, `$m.z`), which a reference reads of the value it
+            // holds (ADR 0041); a matrix has none (LISTS-1.3).
+            if t.handle_sel().is_some() && !def.flags.matrix {
+                for name in ["x", "y", "z"] {
+                    if !props.iter().any(|p| p["name"] == name) {
+                        props.push(json!({ "name": name, "type": "math" }));
+                    }
+                }
+            }
             props
         };
         for &tag in def.tags {
