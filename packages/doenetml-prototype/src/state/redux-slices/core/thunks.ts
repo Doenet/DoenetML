@@ -9,7 +9,10 @@ import type {
 } from "@doenet/doenetml-worker";
 import type { LocaleData } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
-import { doenetGlobalConfig } from "../../../global-config";
+import {
+    createCoreWorkerHandle,
+    type CoreWorkerHandle,
+} from "../../core-worker-pool";
 import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
 import { isStaleLoad, sendDiagnostics } from "../../instance";
@@ -17,7 +20,7 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
-    reportScoreAndState,
+    receiveStateReport,
     requestSolutionView,
     sendEvent,
 } from "../../../host";
@@ -106,28 +109,13 @@ export function leaveErrorState(
 }
 
 /**
- * Create the cells core's worker (`cells-worker.js`), wrapped in Comlink for
- * a nice async API, and a function that ends its thread. The prototype
- * viewer runs only the cells core.
+ * Start the document's cells core (`cells-worker.js`), wrapped in Comlink
+ * for a nice async API, and a function that ends it: on a worker of its
+ * own, or one shared with other documents (`../../core-worker-pool`). The
+ * prototype viewer runs only the cells core.
  */
-export function createWrappedCoreWorker(): {
-    worker: CoreWorker;
-    terminate: () => void;
-} {
-    const url = doenetGlobalConfig.doenetCellsWorkerUrl;
-    if (!url) {
-        throw Error(
-            "The prototype viewer needs the cells core's worker (cells-worker.js), which this build does not provide",
-        );
-    }
-    const worker = new Worker(url, {
-        type: "classic",
-    });
-
-    return {
-        worker: Comlink.wrap<DoenetCoreWorker>(worker),
-        terminate: () => worker.terminate(),
-    };
+export function createWrappedCoreWorker(): CoreWorkerHandle {
+    return createCoreWorkerHandle();
 }
 
 export const coreThunks = {
@@ -195,16 +183,13 @@ export const coreThunks = {
                 if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({ flags, ...attempt });
                 // A report supersedes the mirror of what the throttle held
-                // back before it; a new mirror replaces the last.
+                // back before it; a new mirror replaces the last. Both are
+                // kept back while the saves are held (`receiveStateReport`).
                 instance.pendingStateReport = undefined;
                 await worker.setStateReporter(
-                    Comlink.proxy((report: ScoreAndStateReport) => {
-                        instance.pendingStateReport = undefined;
-                        reportScoreAndState(
-                            instance.host,
-                            withCid(report, cid),
-                        );
-                    }),
+                    Comlink.proxy((report: ScoreAndStateReport) =>
+                        receiveStateReport(instance, withCid(report, cid)),
+                    ),
                 );
                 // The cells worker has it (the prototype runs no other).
                 await (
@@ -212,9 +197,11 @@ export const coreThunks = {
                         Comlink.Remote<Required<DoenetCoreWorker>>
                     >
                 ).setPendingStateReporter?.(
-                    Comlink.proxy((report: ScoreAndStateReport) => {
-                        instance.pendingStateReport = withCid(report, cid);
-                    }),
+                    Comlink.proxy((report: ScoreAndStateReport) =>
+                        receiveStateReport(instance, withCid(report, cid), {
+                            pending: true,
+                        }),
+                    ),
                 );
                 await worker.setEventSender(
                     Comlink.proxy((event: unknown) =>

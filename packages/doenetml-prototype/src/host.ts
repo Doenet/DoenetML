@@ -153,6 +153,77 @@ export function reportScoreAndState(
 }
 
 /**
+ * A report from the worker (`setStateReporter`), or with `pending` the
+ * mirror of one its throttle holds back (`setPendingStateReporter`): kept
+ * while the saves are held (`holdStateSaves`), else the mirror kept for a
+ * page hide, and a report delivered, superseding the mirror.
+ */
+export function receiveStateReport(
+    instance: DoenetInstance,
+    report: ScoreAndStateReport,
+    { pending = false }: { pending?: boolean } = {},
+) {
+    const hold = instance.stateSaveHold;
+    if (hold) {
+        hold.held = report;
+        return;
+    }
+    if (pending) {
+        instance.pendingStateReport = report;
+        return;
+    }
+    instance.pendingStateReport = undefined;
+    reportScoreAndState(instance.host, report);
+}
+
+/**
+ * Report nothing to the host, as `DocViewer` holds its saves (#2759): the
+ * host could not hand back the reader's saved work, and the document on
+ * screen started without it, so its first report would replace the work
+ * the host could not read with a fresh attempt. Neither a report, nor a
+ * `SPLICE.flushState`, nor a page hide sends anything while the hold is
+ * up; what the throttle already held back is taken from the page-hide
+ * mirror too. Ended by the reader's `replaceSavedState`, or by
+ * `releaseStateSaveHold`.
+ */
+export function holdStateSaves(instance: DoenetInstance) {
+    if (instance.stateSaveHold) return;
+    instance.stateSaveHold = { held: instance.pendingStateReport };
+    instance.pendingStateReport = undefined;
+}
+
+/**
+ * End the hold, dropping what it kept back: the saved work is being
+ * restored, or the document rebuilt, so that belongs to a document going
+ * away.
+ */
+export function releaseStateSaveHold(instance: DoenetInstance) {
+    instance.stateSaveHold = undefined;
+}
+
+/**
+ * The reader's choice to give up the saved work that could not be loaded,
+ * and save the document on screen in its place (#2759): the hold ends, the
+ * newest report it kept back goes to the host at once, and the worker is
+ * asked to flush what its throttle holds, so what the reader did meanwhile
+ * is saved now rather than at their next change.
+ */
+export function replaceSavedState(instance: DoenetInstance) {
+    const held = instance.stateSaveHold?.held;
+    instance.stateSaveHold = undefined;
+    if (held) {
+        try {
+            reportScoreAndState(instance.host, held);
+        } catch (err) {
+            console.warn("Could not deliver the state kept back", err);
+        }
+    }
+    instance.worker
+        ?.flushState()
+        .catch((err) => console.warn("Error while flushing the state", err));
+}
+
+/**
  * Hand the host the report the worker's throttle is holding back
  * (`DoenetInstance.pendingStateReport`), at once, as `DocViewer` does when
  * the page hides or the viewer goes away (#1726). Taken before it is

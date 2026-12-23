@@ -15,13 +15,20 @@
 
 # Tags.
 <asList>                           #2957  retired by LISTS-1.1: removed-in-0.8.md
-<card>                             #3349  matching and cardSort
-<cardSort>                         #3349  matching and cardSort
 <else>                             #3052  a branch its parent reads: the export lists types
-<pile>                             #3349  matching and cardSort
 <response>                         #3349  matching and cardSort
 
 # Matching and cardSort (#3349): what the first cut leaves out.
+card.styleNumber                   #3349
+card.text                          #3349
+cardSort.disableAfterCorrect       #3349
+cardSort.displayDigitsForResponses #3349
+cardSort.labelIsName               #3349
+cardSort.responseOrder             #3349
+cardSort.styleNumber               #3349
+cardSort@colorCorrectness          #3349
+cardSort@showCorrectness           #3349
+cardSort@submitLabel               #3349
 match.styleNumber                  #3349
 match@asList                       #3349
 match@rendered                     #3349
@@ -29,17 +36,15 @@ matching.styleNumber               #3349
 matching@colorCorrectness          #3349
 matching@showCorrectness           #3349
 matching@submitLabel               #3349
+pile.styleNumber                   #3349
+pile@asList                        #3349
+pile@rendered                      #3349
 premise.styleNumber                #3349
 premise.text                       #3349
 
-# On every type: hide, disabled, isResponse; hidden, disabled, doenetML.
-*@disabled                         #2982
-*@hide                             #2982
-*.disabled                         #2982
+# On every type: disabled, an accepted divergence (ADR 0133); doenetML.
+*@disabled                         #3212  accepted: INHERITANCE-1.4, only what a reader works and containers (ADR 0122, 0133)
 *.doenetML                         #2982
-*.hidden                           #2982
-*.hide                             #2982
-*.isResponse                       #2982
 
 # Every public property and attribute of the shared tags: a name no tag has,
 *@addControls                      #2866
@@ -146,7 +151,6 @@ premise.text                       #3349
 *.createIntervals                  #2866
 *.creditAchievedIfSubmit           #2866
 *.creditByAttempt                  #2866
-*.currentAnimationDirection        #2866
 *.currentResponse                  #2866
 *.curvatureChangePoints            #2866
 *.data                             #2866
@@ -490,6 +494,10 @@ cascadeMessage.weight              #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
+case.hide                          #2866  ADR 0017: a case's name names no component
+case.hidden                        #2866  ADR 0017: a case's name names no component
+case.disabled                      #2866  ADR 0017: a case's name names no component
+case.isResponse                    #2866  ADR 0017: a case's name names no component
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866

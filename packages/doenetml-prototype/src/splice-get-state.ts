@@ -9,15 +9,54 @@
  * An answer counts if it quotes the request's `message_id` and carries a
  * state saved for this source: its `cid`, which the prototype writes into
  * each state it reports, is the source's, as `DocViewer` requires. One
- * with no state (nothing saved), a state for another source, or an error
- * leaves the request open for another answerer on the page, as `DocViewer`
- * does.
- * (`DocViewer` also shows a notice for an error, and holds back its state
- * reports so the work it could not load isn't overwritten (#2759); the
- * prototype doesn't yet.)
+ * with no state (nothing saved) or a state for another source leaves the
+ * request open for another answerer on the page, as `DocViewer` does.
+ *
+ * An error answer leaves it open too, and its message is a notice beside
+ * the document (`StateLoadNotice`), as `DocViewer`'s (#1741), with the
+ * reports held back from the host so the work it could not hand back
+ * isn't overwritten (#2759, `holdStateSaves`), until the reader replaces
+ * that work, a later answer restores it, or the document is rebuilt. An
+ * error that quotes no `message_id` is read as addressed to the open
+ * request, as `DocViewer` reads it; a platform's code (an LTI platform's,
+ * not a host's) and an error with no text are only logged.
+ * (`DocViewer` also tells the reader when saved work is in a format its
+ * core can't read, and holds the saves for it (#1944); the prototype
+ * doesn't yet.)
  */
 import React from "react";
 import { cidFromText } from "@doenet/utils";
+import type { DoenetInstance } from "./state/instance";
+import {
+    holdStateSaves,
+    releaseStateSaveHold,
+    replaceSavedState,
+} from "./host";
+
+/**
+ * The codes a page that is not a SPLICE host answers with (an LTI
+ * platform's), as `DocViewer`'s `NON_SPLICE_PLATFORM_ERROR_CODES`: nothing
+ * to tell the reader.
+ */
+const NON_SPLICE_PLATFORM_ERROR_CODES = new Set([
+    "unsupported_subject",
+    "unauthorized",
+    "wrong_origin",
+    "bad_request",
+]);
+
+/** What `useSpliceSavedState` gives. */
+export type SpliceSavedState = {
+    /** The restored state, or `undefined` until one is answered. */
+    state: Record<string, any> | undefined;
+    /** The host's words for why it could not give the saved work. */
+    notice: string | null;
+    /** Whether the reports are held back (`holdStateSaves`). */
+    held: boolean;
+    /** The reader's choice to save the document on screen in place of the
+     * saved work: ends the hold and the notice, and closes the request. */
+    replace: () => void;
+};
 
 export type SpliceGetStateRequest = {
     doenetML: string;
@@ -46,17 +85,26 @@ function newMessageId() {
 
 /**
  * Ask for the saved state when `enabled`, again whenever the request's
- * fields change. Gives the restored state, or `undefined` until one is
- * answered.
+ * fields change, a change that also ends the notice and the hold of the
+ * last request. With `allowSaveState` false nothing is reported anyway, so
+ * nothing is held.
  */
 export function useSpliceSavedState(
     enabled: boolean,
     request: SpliceGetStateRequest,
-): Record<string, any> | undefined {
+    instance: DoenetInstance,
+    allowSaveState: boolean,
+): SpliceSavedState {
     const [restored, setRestored] = React.useState<{
         key: string;
         state: Record<string, any>;
     }>();
+    const [notice, setNotice] = React.useState<{
+        key: string;
+        message: string;
+        held: boolean;
+    }>();
+    const close = React.useRef<() => void>(undefined);
     const key = JSON.stringify(request);
     React.useEffect(() => {
         if (!enabled) return;
@@ -64,35 +112,69 @@ export function useSpliceSavedState(
         let open = true;
         // Asked once the `cid` is known, so every answer can be checked.
         const cidRef: { current?: string } = {};
+        const stop = () => {
+            open = false;
+            window.removeEventListener("message", listener);
+        };
         const listener = (e: MessageEvent) => {
             if (
                 !open ||
                 !fromHostPage(e) ||
-                e.data?.subject !== "SPLICE.getState.response" ||
-                e.data.message_id !== messageId
+                e.data?.subject !== "SPLICE.getState.response"
             ) {
                 return;
             }
+            const quotesRequest = e.data.message_id === messageId;
+            // Every viewer with a request open reads an unaddressed error as
+            // its own, as `DocViewer`; an unaddressed state, never.
+            const unaddressedError =
+                e.data.message_id == null && Boolean(e.data.error);
+            if (!quotesRequest && !unaddressedError) return;
             const state = e.data.state;
             if (
-                state == null ||
-                typeof state !== "object" ||
-                state.cid !== cidRef.current
+                quotesRequest &&
+                state != null &&
+                typeof state === "object" &&
+                state.cid === cidRef.current
             ) {
-                if (e.data.error) {
-                    console.warn(
-                        "The host could not give the saved state:",
-                        e.data.error,
-                    );
-                }
+                // One request, one answer: the first usable one. It ends an
+                // earlier answerer's notice, and the hold: nothing was lost.
+                stop();
+                releaseStateSaveHold(instance);
+                setNotice(undefined);
+                setRestored({ key, state });
                 return;
             }
-            // One request, one answer: the first usable one.
-            open = false;
-            window.removeEventListener("message", listener);
-            setRestored({ key, state });
+            if (!e.data.error) return;
+            const error = e.data.error;
+            const code = error.code;
+            const message =
+                typeof error.message === "string" ? error.message : undefined;
+            if (
+                typeof code === "string" &&
+                NON_SPLICE_PLATFORM_ERROR_CODES.has(code)
+            ) {
+                console.log(
+                    `ignoring "${code}" answer to SPLICE.getState from a page that does not speak SPLICE`,
+                    error,
+                );
+            } else if (message !== undefined) {
+                console.log(
+                    code === undefined
+                        ? `error getting state: ${message}`
+                        : `error ${code} getting state: ${message}`,
+                );
+                if (allowSaveState) holdStateSaves(instance);
+                setNotice({ key, message, held: allowSaveState });
+            } else {
+                console.warn(
+                    "Ignoring an unreadable error in a SPLICE.getState response; a reportable failure needs a string `message`:",
+                    error,
+                );
+            }
         };
         window.addEventListener("message", listener);
+        close.current = stop;
         const req = JSON.parse(key) as SpliceGetStateRequest;
         cidFromText(req.doenetML).then((cid) => {
             if (!open) return;
@@ -114,9 +196,26 @@ export function useSpliceSavedState(
             );
         });
         return () => {
-            open = false;
-            window.removeEventListener("message", listener);
+            stop();
+            if (close.current === stop) close.current = undefined;
+            // A rebuild asks again; its own answer puts a hold back up if
+            // it is the same. What was held belongs to the document going
+            // away.
+            releaseStateSaveHold(instance);
+            setNotice(undefined);
         };
-    }, [enabled, key]);
-    return enabled && restored?.key === key ? restored.state : undefined;
+    }, [enabled, key, instance, allowSaveState]);
+    const replace = React.useCallback(() => {
+        close.current?.();
+        close.current = undefined;
+        setNotice(undefined);
+        replaceSavedState(instance);
+    }, [instance]);
+    const current = enabled && notice?.key === key ? notice : undefined;
+    return {
+        state: enabled && restored?.key === key ? restored.state : undefined,
+        notice: current?.message ?? null,
+        held: current?.held ?? false,
+        replace,
+    };
 }

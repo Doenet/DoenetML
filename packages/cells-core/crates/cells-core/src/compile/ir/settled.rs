@@ -117,6 +117,10 @@ pub(in crate::compile) struct Settled {
     /// records among them: before, a reference to an answer's one
     /// response can't yet tell whether it is the answer's own.
     pub(in crate::compile) answers_outlined: bool,
+    /// By (template, award), the award an award copy in an answer is
+    /// made from (`<award copy="$aw"/>`), in the same template: its
+    /// children type the answer as the written-out award's would (#3705).
+    pub(in crate::compile) award_sources: HashMap<(TemplateId, ElemId), ElemId>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
