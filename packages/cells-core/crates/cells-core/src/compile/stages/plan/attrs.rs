@@ -394,6 +394,21 @@ impl<'a> Planning<'a> {
                 let fallback = self.read_at_site(site, fallback);
                 let n = component_type.prop_defs().len();
                 let held = Port::table(n + hidden.len());
+                // A value of its own a write may change (`<number
+                // valueOnNaN="5"/>` with an input bound to it), held under
+                // the fallback: saved, and shared by a copy, as its
+                // children's value (SAVING-1.1), since the prop is now what
+                // the fallback makes of it.
+                if matches!(
+                    source,
+                    Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_) | Leaf::GivenText(_))
+                ) {
+                    self.planned
+                        .given
+                        .entry((t, e))
+                        .or_default()
+                        .insert(GivenId::Children(0), held);
+                }
                 hidden.push(source);
                 let fallback_port = Port::table(n + hidden.len());
                 hidden.push(fallback);
