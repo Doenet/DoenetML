@@ -2507,12 +2507,6 @@ steps:
       name: P
       to: [7, 8]
       expect: { shows: "1 2 8 [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "the sum of two changeable values is written: a becomes 5"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3318,14 +3312,6 @@ expectedFailures:
         reason: "no warning: the input snaps back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning, and typing writes a: a becomes 8"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```

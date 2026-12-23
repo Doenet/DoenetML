@@ -125,11 +125,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3015"
-        reason: "an extend of a group in a math is a blank or nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -149,11 +144,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3015, #2957"
-        reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -731,12 +721,6 @@ expect:
 name: the entries of a plain tuple are simplified as a full simplify and normalizeOrder say
 doenetML: <p><math simplify>(1+1, x+x)</math>|<math simplify="normalizeOrder">(1+1, x+x)</math></p>
 expect: { shows: "(2, 2 x)|(1 + 1, x + x)" }
-expectedFailures:
-    cells:
-        ref: "#4326"
-        reason: "a full simplify leaves x + x, and normalizeOrder adds 1 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.expand: `expand` multiplies out

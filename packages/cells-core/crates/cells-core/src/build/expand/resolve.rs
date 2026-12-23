@@ -55,6 +55,11 @@ impl<'c> Builder<'c> {
                     // A coordinate is a number.
                     return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
                 }
+                // The one coordinate of a point of one dimension (`$Q.xs`,
+                // #2989) is its first.
+                if let ([one], 0) = (targets.as_slice(), j) {
+                    return Ok(*one);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -657,6 +662,22 @@ impl<'c> Builder<'c> {
             self.derived.insert(slot, held);
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
+            }
+            // A text's piece by its index (`$t.words[2]`, #2988), as the
+            // template graph takes it (`Walker::derived_targets`).
+            if let Some(by) = crate::components::derived::pieces_split(op)
+                && let [entry] = &entries[..]
+            {
+                let index = if entry.index.is_dynamic() {
+                    self.dynamic_index(&entry.index, scope)?
+                } else {
+                    let k = self.index_value(&entry.index, scope);
+                    self.const_slot(k as f64)
+                };
+                let how = self.const_slot(by.code());
+                let s = self.op_slot(OpSpec::Sym(SymKind::SplitPiece), &[slot, index, how], scope);
+                self.typed_slots.push((s, ValueType::Text));
+                return Ok(vec![s]);
             }
             if crate::components::derived::indexed_in_handle(op) {
                 let mut slots = vec![slot];

@@ -717,6 +717,15 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "credit" | "creditAchieved" => &["displayDigitsForCreditAchieved"],
                 "styleDescriptionWithNoun" => &["filled", "numSides"],
                 "styleDescription" | "fillStyleDescription" => &["filled"],
+                // A spreadsheet's evaluated cell reads its grid's texts,
+                // joined by row and by place (#2970).
+                p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[
+                    "evaluated",
+                    "evaluatedNumber",
+                    "packedTexts",
+                    "sheetTexts",
+                    "sheetRow",
+                ],
                 _ => &[],
             };
             for &part in std::iter::once(&part).chain(implied) {

@@ -1628,7 +1628,10 @@ impl<'c> Stamp<'c> {
                     // A coordinate is a number.
                     return (self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![s]), None);
                 }
-                if nodes.len() < 2 || nodes.len() <= j as usize {
+                // The one coordinate of a point of one dimension (`$Q.xs`,
+                // #2989) is its first, as the build reads it.
+                let lone = nodes.len() == 1 && j == 0;
+                if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
                         component_type: component_type.tag().into(),

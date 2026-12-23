@@ -82,6 +82,18 @@ pub(crate) fn entries_list(engine: &mut Engine, h: Handle) -> Handle {
     engine.store(e)
 }
 
+/// `h`, a list of more than one entry made the tuple of its entries; any
+/// other value as it is (LISTS-2.9: a list alone in parentheses).
+pub(crate) fn list_as_tuple(engine: &mut Engine, h: Handle) -> Handle {
+    match engine.expr(h) {
+        Expr::Seq(SeqKind::List, xs) if xs.len() > 1 => {
+            let xs = xs.clone();
+            engine.store(Expr::Seq(SeqKind::Tuple, xs))
+        }
+        _ => h,
+    }
+}
+
 pub(crate) fn set_to_list(engine: &mut Engine, h: Handle) -> Handle {
     let Expr::Seq(SeqKind::Set, xs) = engine.expr(h) else {
         return h;

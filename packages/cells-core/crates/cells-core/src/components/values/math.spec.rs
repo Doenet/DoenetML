@@ -415,6 +415,24 @@ spec! {
         }
     }
 
+    // math.simplify: each level simplifies a tuple's entries as it does
+    // any expression; `normalizeOrder` keeps `1 + 1` (CORE-REQUESTS 138,
+    // 139). A write to a simplified tuple lands.
+    case "a simplified tuple simplifies its entries" {
+        doenet r#"<math name="s" simplify>(1+1, x+x)</math>
+                  <math name="o" simplify="normalizeOrder">(1+1, y+x)</math>
+                  <math name="e" expand>((x+1)^2, 2)</math>
+                  <math name="s2">$s[2]</math><number name="s1">$s[1] + 1</number>
+                  <mathInput name="mi" bindValueTo="$s"><label>s</label></mathInput>"#;
+        expect {
+            "s.expr" = "(2, 2 x)", "o.expr" = "(1 + 1, x + y)", "e.expr" = "(x^2 + 2 x + 1, 2)",
+            "s2.expr" = "2 x", "s1.value" = 3,
+        }
+        request { "mi.expr" = "(3, y+y)" }
+        // Kept as written, as a simplified math's own value is.
+        expect { "s.expr" = "(3, y + y)", "s1.value" = 4 }
+    }
+
     case "an entry follows what it reads" {
         doenet r#"<numberInput name="c" value="5"><label>c</label></numberInput>
                   <math name="mc">($c, 2)</math><math name="mx">(x+1, $c)</math>"#;

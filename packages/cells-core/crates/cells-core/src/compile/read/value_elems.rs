@@ -29,6 +29,14 @@ impl SourceReader<'_> {
         {
             return false;
         }
+        // An extend of a group, written where a value is read, is its
+        // content there (PLACEMENT-1.1), read through its clones.
+        if self.dast.kind(n) == NodeKind::Element
+            && self.dast.str(n) == "group"
+            && self.dast.attr_peek(n, "extend").is_some()
+        {
+            return true;
+        }
         // In a `<math>`, an `<m>` is the math its LaTeX writes (#3163).
         if def.children.kind == ChildrenKind::Math
             && !owner.plays(crate::components::Role::BooleanValue)
@@ -262,6 +270,16 @@ impl SourceReader<'_> {
         if tag == "evaluate" {
             return !self.evaluation_inlines(n);
         }
+        // A select that picks one is its pick, read as a value
+        // (PLACEMENT-1.1): `1 + <select>…</select>`.
+        if tag == "select"
+            && self
+                .dast
+                .attr_peek(n, "numToSelect")
+                .is_none_or(|a| self.attr_text(a).is_some_and(|s| s.trim() == "1"))
+        {
+            return true;
+        }
         // A collection read as the list of its items' values (a repeat,
         // ADR 0041 decision 5, #3822): `(<repeat>…</repeat>)` is a tuple
         // of its items.
@@ -374,9 +392,17 @@ impl SourceReader<'_> {
             .then(|| ComponentType::from_tag(self.dast.str(n)))
             .flatten()
             .and_then(|ty| RefProp::named(ty, "math"));
+        // A select that picks one is read as its pick, as `$sel` is.
+        let mut steps = vec![Step::Elem(x)];
+        if self.dast.str(n) == "select" {
+            steps.push(Step::Item(
+                crate::components::Collection::Picks,
+                IndexPlan::constant(1),
+            ));
+        }
         ar.push_ref(RefPlan {
             hops: 0,
-            steps: vec![Step::Elem(x)],
+            steps,
             prop,
             entries: Vec::new(),
             display: RefDisplay::Spelled(format!("<{}>", self.dast.str(n)).into()),
