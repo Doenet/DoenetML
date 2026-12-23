@@ -201,7 +201,14 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         use crate::compile::ir::{RefProp, ValueText};
         let (prop, then) = match self.p.ar.refs[p.index()].prop {
-            Some(prop) => (prop, Some(ValueText { latex })),
+            Some(prop) => (
+                prop,
+                Some(ValueText {
+                    latex,
+                    boolean: false,
+                    number: false,
+                }),
+            ),
             None => {
                 let Some(ty) = self.reference_type(p).ok().flatten() else {
                     return;
@@ -211,7 +218,14 @@ impl<'a> PlanCtx<'_, 'a> {
                 match RefProp::named(ty, if latex { "latex" } else { "text" }) {
                     Some(own) => (own, None),
                     None => match ty.def().default_prop.and_then(|d| RefProp::named(ty, d)) {
-                        Some(prop) => (prop, Some(ValueText { latex })),
+                        Some(prop) => (
+                            prop,
+                            Some(ValueText {
+                                latex,
+                                boolean: false,
+                                number: false,
+                            }),
+                        ),
                         None => return,
                     },
                 }
