@@ -28,6 +28,18 @@ impl<'c> Builder<'c> {
             Arg::Ref(p, Sel::Coord(j)) => {
                 // A point's coordinates, or a tuple's entries.
                 let targets = self.resolve_ref(p, scope, Some(2))?;
+                // One math whose tuple is known only as the document runs
+                // (a math input, an entry an input chooses): its entry
+                // `j + 1` as a number, the blank past its entries (#3444).
+                if let &[slot] = targets.as_slice()
+                    && let Some(expr) = self.math_target(slot)
+                {
+                    let k = self.const_slot(f64::from(j) + 1.0);
+                    let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
+                    self.typed_slots.push((s, ValueType::Math));
+                    // A coordinate is a number.
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -119,6 +131,35 @@ impl<'c> Builder<'c> {
                 }
             }
             Step::Iface(cid, u) => self.resolve_iface(*cid, u, cur).0,
+            // A name in a gathered item: in its original, the element of
+            // that name planning found for the original's element.
+            Step::Named(map) => {
+                let Resolved::Comp(mut o) = cur else {
+                    return Ok(Resolved::Missing);
+                };
+                while o != CompIdx::NONE && self.comp_instance[o.index()].is_none() {
+                    o = self.components.referent(o).unwrap_or(CompIdx::NONE);
+                }
+                if o == CompIdx::NONE {
+                    return Ok(Resolved::Missing);
+                }
+                let inst = self.instances[self.comp_instance[o.index()].index()];
+                let Some(&(_, _, child)) = map
+                    .iter()
+                    .find(|&&(t, e, _)| t == inst.template && e == inst.elem)
+                else {
+                    return Ok(Resolved::Missing);
+                };
+                let s = self.components.scope[o.index()];
+                match self.scope_comps[s.index()][child.index()] {
+                    c if c == CompIdx::NONE
+                        || self.components.component_type[c.index()].plays(Role::Refused) =>
+                    {
+                        Resolved::Missing
+                    }
+                    c => Resolved::Comp(c),
+                }
+            }
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),
@@ -308,12 +349,12 @@ impl<'c> Builder<'c> {
                 );
                 Some(p.sel)
             }
-            None => {
-                if component_type.default_prop().is_none() {
-                    return Err(Error::NoDefaultProp(self.slots().comp_label(comp)));
-                }
-                component_type.default_sel()
-            }
+            // A collection read as a value is the list of its items' values
+            // (`ComponentType::value_sel`).
+            None => match component_type.value_sel() {
+                Some(sel) => Some(sel),
+                None => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
+            },
         };
         let slots = sel
             .and_then(|sel| self.sel_slots(comp, sel))
@@ -445,7 +486,10 @@ impl<'c> Builder<'c> {
                 if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
                     return Ok(vec![self.slot(c, port.index())]);
                 }
-                at = Some(self.components.referent[c.index()]).filter(|r| *r != CompIdx::NONE);
+                at = match self.components.referent[c.index()] {
+                    CompIdx::NONE => self.written_extend_referent(c),
+                    r => Some(r),
+                };
             }
             let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
                 return Ok(vec![self.missing_slot()]);
@@ -495,6 +539,18 @@ impl<'c> Builder<'c> {
                     None => return Ok(vec![self.missing_slot()]),
                 }
             }
+            // A matrix's rows or columns with two indices: the entry of the
+            // matrix itself they name.
+            let entries = self.compiled.plans.refs[plan.index()].entries.clone();
+            if let Some(cols) = crate::components::derived::matrix_line(op)
+                && let [a, b] = &entries[..]
+            {
+                let mut slots = vec![inputs[0]];
+                for entry in if cols { [b, a] } else { [a, b] } {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
+            }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let slot = self.op_slot(spec, &inputs, scope);
             let held = match crate::components::derived::holds(op) {
@@ -505,6 +561,13 @@ impl<'c> Builder<'c> {
             self.derived.insert(slot, held);
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
+            }
+            if crate::components::derived::matrix_line(op).is_some() {
+                let mut slots = vec![slot];
+                for entry in &entries {
+                    slots = self.entry_of(&slots, entry, scope)?;
+                }
+                return Ok(slots);
             }
             return Ok(vec![slot]);
         }

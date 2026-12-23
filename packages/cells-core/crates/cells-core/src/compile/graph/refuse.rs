@@ -408,9 +408,9 @@ pub(crate) fn written_maths(
     g: &TemplateGraph,
     d: &Defined,
     c: CompiledRef<'_>,
-) -> std::collections::HashSet<crate::dast::NodeId> {
+) -> crate::fx::HashSet<crate::dast::NodeId> {
     let cells = Cells::new(g, d);
-    let mut written = std::collections::HashSet::new();
+    let mut written = crate::fx::HashSet::default();
     for comp in &g.comps {
         let ty = comp.component_type;
         let Some((t, e)) = comp.elem else { continue };

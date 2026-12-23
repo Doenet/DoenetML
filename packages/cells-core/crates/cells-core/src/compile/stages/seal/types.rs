@@ -335,11 +335,11 @@ impl Seal<'_> {
     /// of an element under another that failed, which is not there once
     /// that one is a box. A box reports nothing of what is under it.
     fn outermost(&self, failed: Vec<((TemplateId, ElemId), Failure)>) -> Vec<Failure> {
-        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::new();
+        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::default();
         for &((t, e), _) in &failed {
             under.extend(subtree(self.templates, t, e).into_iter().skip(1));
         }
-        let mut nodes = HashSet::new();
+        let mut nodes = HashSet::default();
         failed
             .into_iter()
             .filter(|(at, f)| !under.contains(at) && f.node.is_none_or(|n| nodes.insert(n)))
@@ -869,7 +869,10 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<(), Failure> {
         let got = cells.types.len();
         let ok = match of {
-            ArityOf::Coords => got >= 2,
+            // One cell may stand for a math, whose entries are the
+            // coordinates where it runs (#3444): the graph and the build
+            // tell, and refuse one that doesn't.
+            ArityOf::Coords => got >= 1,
             _ => got == expected,
         };
         if ok || !cells.lands || !cells.known {
@@ -1014,7 +1017,7 @@ impl<'s, 'a> Types<'s, 'a> {
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
-                None => ty.default_sel(),
+                None => ty.value_sel(),
             };
             let Some(sel) = sel else {
                 // No such prop, or a table list as a whole: the build
@@ -1207,6 +1210,22 @@ impl<'s, 'a> Types<'s, 'a> {
                         Walk::Elems(cands)
                     }
                 }
+                // A name in a gathered item: each element of that name.
+                Step::Named(map) => {
+                    let cands: Vec<_> = map
+                        .iter()
+                        .map(|&(ct, _, ce)| (ct, ce))
+                        .filter(|&(ct, ce)| {
+                            let tpl = self.seal.view(ct);
+                            !tpl.is_box(ce) && !tpl.row(ce).component_type.plays(Role::Refused)
+                        })
+                        .collect();
+                    if cands.is_empty() {
+                        Walk::Missing
+                    } else {
+                        Walk::Elems(cands)
+                    }
+                }
                 Step::Iter(_) | Step::Item(..) => {
                     let Walk::Elems(es) = cur else {
                         return Target {
@@ -1314,7 +1333,7 @@ impl<'s, 'a> Types<'s, 'a> {
             return (out, varies);
         };
         let Target { at, .. } = self.walk(t, from);
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let roots: Vec<(TemplateId, Option<ElemId>, bool)> = match at {
             Walk::Elems(es) => es.into_iter().map(|(t, e)| (t, Some(e), false)).collect(),
             Walk::Scope(ts) => ts.into_iter().map(|t| (t, None, true)).collect(),

@@ -234,6 +234,10 @@ pub(crate) struct Member {
     pub(crate) record: Record,
     /// Where it is written, for a diagnostic about it alone.
     pub(crate) node: NodeId,
+    /// A `<conditionalContent>` of members (ADR 0135, a choice of
+    /// constraints): each case's members, in the order of its cases, the
+    /// ones of the case shown applied. Empty for any other member.
+    pub(crate) cases: Vec<Vec<Member>>,
 }
 
 impl Record {
@@ -1056,6 +1060,14 @@ impl Reader<'_> {
                 }
                 continue;
             }
+            // A `<conditionalContent>` of members is one, its cases'
+            // applied while that case is shown (ADR 0135):
+            // `<point><conditionalContent><case condition="$b">
+            // <constrainToGrid/></case></conditionalContent></point>`.
+            if let Some((g, member)) = self.case_members(ar, t, scope, n, decl)? {
+                children.groups[g].push(member);
+                continue;
+            }
             // In a list, an element no group takes is an entry (a point
             // list's `<point>`, beside its constraints, #4255).
             if decl.kind == ChildrenKind::List
@@ -1119,13 +1131,26 @@ impl Reader<'_> {
     /// are looked through too.
     fn grouped_members(&self, n: NodeId, decl: &ChildrenDecl) -> Option<Vec<NodeId>> {
         let d = self.dast;
-        let looked_through = ComponentType::from_tag(d.str(n)).is_some_and(|k| {
-            matches!(
-                k.structure_kind(),
-                Some(StructureKind::Transparent { choice: None })
-            )
-        });
-        if !looked_through || d.attrs(n).any(|a| d.attr_name(a) != "name") {
+        let tag = d.str(n);
+        // A `<shuffle>` or a `<sort>` among choices orders them, a group
+        // the choice input reads (#3694); a sort by its choices' text.
+        let orders_choices = matches!(tag, "shuffle" | "sort")
+            && decl
+                .groups
+                .iter()
+                .any(|g| g.types.iter().any(|k| k.plays(Role::Choice)));
+        let looked_through = orders_choices
+            || ComponentType::from_tag(tag).is_some_and(|k| {
+                matches!(
+                    k.structure_kind(),
+                    Some(StructureKind::Transparent { choice: None })
+                )
+            });
+        let allowed = |a| {
+            let name = d.attr_name(a);
+            name == "name" || (tag == "sort" && name.eq_ignore_ascii_case("sortByProp"))
+        };
+        if !looked_through || !d.attrs(n).all(allowed) {
             return None;
         }
         let mut out = Vec::new();
@@ -1154,6 +1179,43 @@ impl Reader<'_> {
             out.push(m);
         }
         (!out.is_empty()).then_some(out)
+    }
+
+    /// A `<conditionalContent>` whose cases hold members of one group of
+    /// `decl` and nothing else ([`SourceReader::case_member_nodes`]), as
+    /// one member of that group: its cases' members, parsed where the
+    /// choice is written (a case names nothing a member reads). None for
+    /// any other element.
+    fn case_members(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        decl: &ChildrenDecl,
+    ) -> Result<Option<(usize, Member)>> {
+        let Some((g, cases)) = self.case_member_nodes(decl, n) else {
+            return Ok(None);
+        };
+        let component_type = ComponentType::from_tag(self.dast.str(n)).expect("a choice's tag");
+        let cases = cases
+            .into_iter()
+            .map(|members| {
+                members
+                    .into_iter()
+                    .map(|m| self.parse_member(ar, t, scope, m, decl, Some(g)))
+                    .collect::<Result<Vec<_>>>()
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Some((
+            g,
+            Member {
+                component_type,
+                record: Record::default(),
+                node: n,
+                cases,
+            },
+        )))
     }
 
     /// Element child `n` as a member of a group of `decl` (of group `g`
@@ -1195,6 +1257,7 @@ impl Reader<'_> {
             component_type,
             record,
             node: n,
+            cases: Vec::new(),
         })
     }
 
@@ -1724,8 +1787,8 @@ impl SourceReader<'_> {
         let balanced = crate::components::values::list::brackets_balance(text());
         let bracket = |c: char| -> i32 {
             match c {
-                '(' | '[' | '{' if balanced => 1,
-                ')' | ']' | '}' if balanced => -1,
+                '(' | '[' | '{' | '⟨' if balanced => 1,
+                ')' | ']' | '}' | '⟩' if balanced => -1,
                 _ => 0,
             }
         };
@@ -1978,6 +2041,7 @@ mod tests {
                 tag: String::new(),
             },
             node: NodeId::NONE,
+            cases: Vec::new(),
         };
         let record = |content: Content, members: Vec<Member>| Record {
             values: Vec::new(),

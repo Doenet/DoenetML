@@ -536,8 +536,9 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         point_lists: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
+        copy_origin: FxMap::default(),
         step_gates: FxMap::default(),
-        consts: std::collections::HashMap::new(),
+        consts: crate::fx::HashMap::default(),
         missing: None,
         x: Arena::default(),
         instantiated: FxMap::default(),
@@ -599,13 +600,15 @@ pub(super) struct Stamp<'c> {
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
     pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    /// What each copy a collect made is a copy of.
+    pub(super) copy_origin: FxMap<Comp, Comp>,
     /// Each step of a type with a step gate (ADR 0062): the component
     /// whose step it is, and its gate, as a build has them.
     pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.
-    pub(super) consts: std::collections::HashMap<u64, GraphNode>,
+    pub(super) consts: crate::fx::HashMap<u64, GraphNode>,
     /// The one node holding the missing value.
     pub(super) missing: Option<GraphNode>,
     /// The math stamped, its leaves nodes (the build's arena).
@@ -1168,7 +1171,11 @@ impl<'c> Stamp<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
-                                self.op(t, OpSpec::Sym(SymKind::NumberAsMath), vec![value])
+                                self.op(
+                                    t,
+                                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                                    vec![value],
+                                )
                             }
                             None => self.missing(),
                         };
@@ -1524,6 +1531,18 @@ impl<'c> Stamp<'c> {
             Arg::Ref(p, Sel::Coord(j)) => {
                 // A point's coordinates, or a tuple's entries.
                 let (nodes, label) = self.resolve_ref(p, t, Some(2));
+                // One math whose tuple is known only as the document runs
+                // (a math input, an entry an input chooses): its entry
+                // `j + 1`, the blank past its entries (#3444).
+                if let &[Some(node)] = nodes.as_slice()
+                    && let Some(expr) = self.math_target(node)
+                {
+                    let k = self.constant(f64::from(j) + 1.0);
+                    let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
+                    self.label(s, expr, &label);
+                    // A coordinate is a number.
+                    return (self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![s]), None);
+                }
                 if nodes.len() < 2 || nodes.len() <= j as usize {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {

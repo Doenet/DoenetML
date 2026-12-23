@@ -1,5 +1,7 @@
-a value in a cell follows its source: cells 56 · essential 17 · constant 30 · instrs 9 · components 30
-its layout attributes are presentation: cells 46 · essential 13 · constant 29 · instrs 4 · components 22
-an attribute nothing reads is an error, and the tag is made without it: cells 49 · essential 17 · constant 28 · instrs 4 · components 26
-its size is at least the least written, and reaches its cells: cells 118 · essential 35 · constant 71 · instrs 12 · components 50
-rows a repeat makes are placed, and the grid grows with them: cells 54 · essential 8 · constant 32 · instrs 12 · components 30
+a value in a cell follows its source: cells 57 · essential 17 · constant 31 · instrs 9 · components 30
+its layout attributes are presentation: cells 47 · essential 13 · constant 30 · instrs 4 · components 22
+an attribute nothing reads is an error, and the tag is made without it: cells 50 · essential 17 · constant 29 · instrs 4 · components 26
+its size is at least the least written, and reaches its cells: cells 119 · essential 35 · constant 72 · instrs 12 · components 50
+rows a repeat makes are placed, and the grid grows with them: cells 55 · essential 8 · constant 33 · instrs 12 · components 30
+the width written on a column is its property: cells 55 · essential 17 · constant 34 · instrs 4 · components 28
+a column's width in another unit is refused where it is read: cells 49 · essential 16 · constant 29 · instrs 4 · components 25

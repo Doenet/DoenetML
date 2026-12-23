@@ -169,8 +169,8 @@ impl<'a> Outlining<'a> {
             container_copies: Vec::new(),
             grid_copies: Vec::new(),
             grids_made: false,
-            expanding: HashSet::new(),
-            expanded: HashSet::new(),
+            expanding: HashSet::default(),
+            expanded: HashSet::default(),
             repeat_copies: Vec::new(),
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
@@ -180,10 +180,10 @@ impl<'a> Outlining<'a> {
             over_values: Vec::new(),
             lists: Vec::new(),
             over_iterations: Vec::new(),
-            clone_stops: HashMap::new(),
-            ref_copies: HashSet::new(),
+            clone_stops: HashMap::default(),
+            ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),
-            math_choices: HashMap::new(),
+            math_choices: HashMap::default(),
             blank_receiver: true,
             scientific_answer: false,
         }
@@ -306,7 +306,7 @@ impl<'a> Outlining<'a> {
     /// they stand: a container copy's clones before its own children.
     fn mark_superseded(&mut self) {
         for tpl in &mut self.settled.templates {
-            let mut superseded = std::collections::HashSet::new();
+            let mut superseded = crate::fx::HashSet::default();
             for el in &tpl.elems {
                 if el.children.len() < 2 {
                     continue;
@@ -1058,6 +1058,10 @@ impl<'a> Outlining<'a> {
                             || self.rd().is_value_element(component_type, n)
                             || self.rd().is_value_choice(component_type, el, n)
                             || self.rd().is_spliced_element(component_type, n)
+                            || self
+                                .rd()
+                                .case_member_nodes(&component_type.def().children, n)
+                                .is_some()
                     })
                     .collect();
                 // The elements a member of one of its groups reads as a
@@ -1069,6 +1073,21 @@ impl<'a> Outlining<'a> {
                     let mut kids =
                         self.add_children(t, Some(e), child_scope, &presentational, false);
                     let mut values = self.value_kids(t, component_type, el, &kids);
+                    // A choice of members (ADR 0135): never drawn.
+                    values.extend(
+                        kids.iter()
+                            .filter(|k| match **k {
+                                Child::Elem(x) => self
+                                    .rd()
+                                    .case_member_nodes(
+                                        &component_type.def().children,
+                                        self.outlined(t).elems[x.index()].node,
+                                    )
+                                    .is_some(),
+                                _ => false,
+                            })
+                            .cloned(),
+                    );
                     let members = self.add_children(t, Some(e), child_scope, &member_values, false);
                     values.extend(members.iter().cloned());
                     kids.extend(members);
@@ -1344,6 +1363,31 @@ impl<'a> Outlining<'a> {
                     {
                         self.math_choices.insert(n, o_node);
                     }
+                    // A `<shuffle>` or a `<sort>` among a choice input's
+                    // choices orders them: its choices are the input's
+                    // own, and the input reads the order from where they
+                    // are written (#3694).
+                    if matches!(tag, "shuffle" | "sort")
+                        && owner.is_some_and(|o| {
+                            self.outlined(t).elems[o.index()]
+                                .component_type
+                                .plays(Role::ImplicitChoiceInput)
+                        })
+                    {
+                        let names: Vec<String> =
+                            d.attrs(n).map(|a| d.attr_name(a).to_string()).collect();
+                        for name in names {
+                            d.attr(n, &name);
+                        }
+                        kids.extend(self.add_children(
+                            t,
+                            owner,
+                            name_scope,
+                            d.children(n),
+                            keep_blank,
+                        ));
+                        continue;
+                    }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }
                 // Among the children of a type that does not keep it,
@@ -1412,7 +1456,7 @@ impl<'a> Outlining<'a> {
         let mut at = parent;
         loop {
             if at == ROOT_SCOPE {
-                return false;
+                return self.in_member_choice(t);
             }
             let Some(el) = self.outlined(t).elems.get(at.index()) else {
                 return false;
@@ -1454,6 +1498,25 @@ impl<'a> Outlining<'a> {
                     .any(|g| g.types.contains(&ty));
             return owns || lends;
         }
+    }
+
+    /// Whether template `t` is a case of a choice of members (ADR 0135),
+    /// whose members its owner reads: `<point><conditionalContent><case
+    /// condition="$b"><constrainToGrid/></case></conditionalContent>
+    /// </point>`.
+    fn in_member_choice(&self, t: TemplateId) -> bool {
+        let Some((pt, pe)) = self.outlined(t).parent else {
+            return false;
+        };
+        let choice = &self.outlined(pt).elems[pe.index()];
+        let holder = choice.name_scope;
+        if holder == ROOT_SCOPE || choice.node == NodeId::NONE {
+            return false;
+        }
+        let owner = self.outlined(pt).elems[holder.index()].component_type;
+        self.rd()
+            .case_member_nodes(&owner.def().children, choice.node)
+            .is_some()
     }
 
     /// `doenet-w0107` for children `tags` that only their owner uses, left

@@ -666,14 +666,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0.2 Moo" } }
     - { do: choose, name: ci, text: banana, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0 Huh?" } }
-expectedFailures:
-    cells:
-        ref: "#3694, #3755"
-        reason: "a shuffle among the choices is refused, and a choice has no submitted"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\">\n  <choiceInput name=\"ci\">\n    <'
-            - "after step 1 (choose): Error:"
 ```
 
 ```yaml case

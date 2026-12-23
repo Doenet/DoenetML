@@ -57,7 +57,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
                 node, name_scope, ..
             } = *p.rd.referent_row(t, b);
             let d = p.rd.dast;
-            let mut subtree = HashSet::new();
+            let mut subtree = HashSet::default();
             let mut stack = vec![node];
             while let Some(n) = stack.pop() {
                 if !subtree.insert(n) {
@@ -806,6 +806,54 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().node
     }
 
+    /// The runs of a choice input's `<choice>` children written in a
+    /// `<shuffle>` or a `<sort>` (#3694): where each starts and ends among
+    /// the choices, and each choice's literal text (None for one with
+    /// more than text). The outline makes their choices the input's own.
+    pub(crate) fn choice_runs(&self) -> Vec<ChoiceRun> {
+        let d = self.p.rd.dast;
+        let literal = |c: NodeId| -> Option<String> {
+            d.children(c)
+                .iter()
+                .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
+                .collect::<Option<String>>()
+                .map(|s| s.trim().to_string())
+        };
+        let is_choice = |k: NodeId| d.kind(k) == NodeKind::Element && d.str(k) == "choice";
+        let mut runs = Vec::new();
+        // An input an answer makes has no node of its own.
+        if self.node() == NodeId::NONE {
+            return runs;
+        }
+        let mut at = 0;
+        for &k in d.children(self.node()) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "choice" => at += 1,
+                tag @ ("shuffle" | "sort") => {
+                    let texts: Vec<Option<String>> = d
+                        .children(k)
+                        .iter()
+                        .filter(|&&c| is_choice(c))
+                        .map(|&c| literal(c))
+                        .collect();
+                    let start = at;
+                    at += texts.len();
+                    runs.push(ChoiceRun {
+                        shuffle: tag == "shuffle",
+                        start,
+                        end: at,
+                        texts,
+                    });
+                }
+                _ => {}
+            }
+        }
+        runs
+    }
+
     /// An error about the element that boxes nothing: it is made all the
     /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
     pub(crate) fn error_not_boxing(&mut self, error: &Error) {
@@ -1047,6 +1095,104 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
     }
 
+    /// The case the `<conditionalContent>` written at `node` in this
+    /// element shows: a reference to its `choice` (1-based, 0 for none),
+    /// and its cases' templates. An error when no such choice was built
+    /// there.
+    pub(crate) fn case_shown(&mut self, node: NodeId) -> Result<(RefId, Vec<TemplateId>)> {
+        let unsupported = || Error::Unsupported("a <conditionalContent> here".into());
+        let x = self
+            .built_descendant(self.e, node)
+            .ok_or_else(unsupported)?;
+        let row = self.p.rd.own_row(self.t, x);
+        let Body::Choice(cid) = row.body else {
+            return Err(unsupported());
+        };
+        let ty = row.component_type;
+        let def = self.p.rd.choice(cid);
+        if !def.reactive {
+            return Err(unsupported());
+        }
+        let branches = def.branches.clone();
+        let shown = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            RefProp::named(ty, "choice"),
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        Ok((shown, branches))
+    }
+
+    /// The `<conditionalContent>` among `nodes`, children written in this
+    /// element: the other nodes, the case it shows ([`Self::case_shown`]),
+    /// and what each case names, read from here: its references, each an
+    /// object (`<case condition="$b">$l</case>`). None when there is no
+    /// such choice among them; an error for more than one, a case that
+    /// holds anything else, or a reference to what a case holds itself.
+    #[allow(
+        clippy::type_complexity,
+        reason = "the nodes left, the case shown, each case's objects"
+    )]
+    pub(crate) fn case_objects(
+        &mut self,
+        nodes: &[NodeId],
+    ) -> Result<Option<(Vec<NodeId>, RefId, Vec<Vec<RefId>>)>> {
+        let is_case_choice = |this: &Self, n: NodeId| {
+            this.built_descendant(this.e, n).is_some_and(|x| {
+                matches!(this.p.rd.own_row(this.t, x).body,
+                    Body::Choice(cid) if this.p.rd.choice(cid).reactive)
+            })
+        };
+        let (choices, rest): (Vec<NodeId>, Vec<NodeId>) =
+            nodes.iter().partition(|&&n| is_case_choice(self, n));
+        let node = match choices[..] {
+            [] => return Ok(None),
+            [node] => node,
+            _ => {
+                return Err(Error::Unsupported(
+                    "a constraint's objects in more than one <conditionalContent>".into(),
+                ));
+            }
+        };
+        let (shown, branches) = self.case_shown(node)?;
+        let d = self.p.rd.dast;
+        let mut cases = Vec::with_capacity(branches.len());
+        for b in branches {
+            let mut objects = Vec::new();
+            for ch in self.p.rd.template_children(b).to_vec() {
+                let p = match ch {
+                    Child::Text(s)
+                        if d.strings
+                            .get(s)
+                            .chars()
+                            .all(|c| c.is_whitespace() || c == ',') =>
+                    {
+                        continue;
+                    }
+                    Child::Macro(id) => {
+                        let node = self.p.rd.ref_children(b)[id.index()].node;
+                        let p = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node)?;
+                        self.lifted(p).ok_or_else(|| {
+                            Error::Unsupported(
+                                "a constraint's object named in a case, of what the case holds"
+                                    .into(),
+                            )
+                        })?
+                    }
+                    _ => {
+                        return Err(Error::Unsupported(
+                            "a case of a constraint's objects holding other than references to them"
+                                .into(),
+                        ));
+                    }
+                };
+                objects.push(p);
+            }
+            cases.push(objects);
+        }
+        Ok(Some((rest, shown, cases)))
+    }
+
     /// The component type of the element a reference names, when it
     /// names one in this template (`$l`, not `$l.x` or `$r[2]`), as
     /// outlining settled it (a `<math>` may be a point).
@@ -1281,6 +1427,23 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         self.error_not_boxing(&error);
         true
+    }
+
+    /// The text child `k` of the element holds, white space collapsed as
+    /// shown, when it is text alone and it writes no `hide`: None when a
+    /// reference or an element is among its children.
+    pub(crate) fn child_literal_text(&self, k: ElemId) -> Option<String> {
+        let d = self.p.rd.dast;
+        let node = self.p.rd.owned_row(self.t, self.e, k).node;
+        if node == NodeId::NONE || d.attr_peek(node, "hide").is_some() {
+            return None;
+        }
+        let text: String = d
+            .children(node)
+            .iter()
+            .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+            .collect::<Option<String>>()?;
+        Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
     }
 
     /// The text of `nodes`, an attribute's children, when they are text
@@ -1620,14 +1783,14 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The one component each iteration of the repeat reference `p`
-    /// names holds, with its type: a reference per iteration, as many as
-    /// its count written, else `cap` (one past the count it has names
-    /// nothing). None for anything else.
+    /// names holds, with its type, and a reference per iteration when its
+    /// count is written literally and at most `cap`. None for anything
+    /// else.
     pub(crate) fn repeat_objects(
         &mut self,
         p: RefId,
         cap: usize,
-    ) -> Option<(ComponentType, Vec<RefId>)> {
+    ) -> Option<(ComponentType, Option<Vec<RefId>>)> {
         self.p.repeat_object_refs(self.t, p, cap)
     }
 
@@ -2580,18 +2743,6 @@ impl PlanCtx<'_, '_> {
         self.p.correctness(self.t, self.e, own, false, ports)
     }
 
-    /// Whether the element, which writes no `showCorrectness` of its own,
-    /// shows correctness: not where the host hides it, else as the
-    /// nearest container that may hold check work says, else true
-    /// (answer.show-correctness).
-    pub(crate) fn shows_correctness(&mut self) -> Source {
-        if !self.p.host.show_correctness {
-            return Source::constant(0.0);
-        }
-        self.check_work_ancestor("showCorrectness")
-            .unwrap_or(Source::constant(1.0))
-    }
-
     /// What the element's check-work button says
     /// ([`Planning::submit_label`]).
     pub(crate) fn submit_label(&mut self) -> Source {
@@ -2993,4 +3144,16 @@ fn math_latex(math: Port) -> Source {
         }),
         args,
     )
+}
+
+/// A run of a choice input's choices written in a `<shuffle>` or a
+/// `<sort>` ([`PlanCtx::choice_runs`]).
+pub(crate) struct ChoiceRun {
+    /// A shuffle, else a sort.
+    pub(crate) shuffle: bool,
+    /// Where it starts and ends among the choices, from 0.
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    /// Each choice's literal text.
+    pub(crate) texts: Vec<Option<String>>,
 }

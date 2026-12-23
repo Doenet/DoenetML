@@ -11,7 +11,7 @@ vi.hoisted(() => {
     URL.revokeObjectURL ??= () => {};
 });
 
-const { compileCellsWasm, shareCompiledWasm } =
+const { compileCellsWasm, compilePageCellsWasm, shareCompiledWasm } =
     await import("../src/cells-wasm");
 const { doenetGlobalConfig, recordCellsWasmUrl, setCellsWorkerUrl } =
     await import("../src/global-config");
@@ -153,5 +153,91 @@ describe("where the page finds the cells wasm", () => {
     it("is none at all without a cells worker", () => {
         doenetGlobalConfig.doenetCellsWorkerUrl = null;
         expect(doenetGlobalConfig.doenetCellsWasmUrl).toBeNull();
+    });
+});
+
+describe("the cells wasm shared by the page's same-origin realms", () => {
+    afterEach(() => {
+        delete (window as any).__doenetCellsWasmModules;
+        vi.unstubAllGlobals();
+    });
+
+    it("is the module another realm compiled, kept on the topmost window", async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
+        const other = await WebAssembly.compile(EMPTY_WASM);
+        // As another iframe's realm left it (a Map of its own realm).
+        (window as any).__doenetCellsWasmModules = new Map([
+            ["https://cdn.example/h/x.wasm", other],
+        ]);
+        expect(await compilePageCellsWasm("https://cdn.example/h/x.wasm")).toBe(
+            other,
+        );
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps this realm's compile there for the others", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(EMPTY_WASM)),
+        );
+        const module = await compilePageCellsWasm(
+            "https://cdn.example/i/x.wasm",
+        );
+        expect(
+            (window as any).__doenetCellsWasmModules.get(
+                "https://cdn.example/i/x.wasm",
+            ),
+        ).toBe(module);
+    });
+
+    it("is another realm's compile under way, for viewers that start together", async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
+        const module = await WebAssembly.compile(EMPTY_WASM);
+        let settle!: (m: WebAssembly.Module) => void;
+        const pending = new Promise<WebAssembly.Module>((r) => (settle = r));
+        (window as any).__doenetCellsWasmModules = new Map([
+            ["https://cdn.example/j/x.wasm", pending],
+        ]);
+        const waiting = compilePageCellsWasm("https://cdn.example/j/x.wasm");
+        settle(module);
+        expect(await waiting).toBe(module);
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("is this realm's own when another's never settles (its iframe removed), kept for the others", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(EMPTY_WASM)),
+        );
+        (window as any).__doenetCellsWasmModules = new Map([
+            ["https://cdn.example/k/x.wasm", new Promise(() => {})],
+        ]);
+        const module = await compilePageCellsWasm(
+            "https://cdn.example/k/x.wasm",
+            20,
+        );
+        expect(module).toBeInstanceOf(WebAssembly.Module);
+        expect(
+            (window as any).__doenetCellsWasmModules.get(
+                "https://cdn.example/k/x.wasm",
+            ),
+        ).toBe(module);
+    });
+
+    it("keeps nothing for a compile that failed", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response("", { status: 500 })),
+        );
+        await expect(
+            compilePageCellsWasm("https://cdn.example/l/x.wasm"),
+        ).rejects.toThrow("500");
+        expect(
+            (window as any).__doenetCellsWasmModules.has(
+                "https://cdn.example/l/x.wasm",
+            ),
+        ).toBe(false);
     });
 });

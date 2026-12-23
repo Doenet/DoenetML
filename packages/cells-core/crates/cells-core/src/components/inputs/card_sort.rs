@@ -48,6 +48,8 @@ component! {
         // in the order written.
         activeCards: by_planner { read_by_action },
         numResponses: by_planner,
+        // A card sort has no responses: as a matching's with none.
+        responseOrder: by_planner,
         shuffleOrder: by_planner { boolean },
         matchPartial: by_planner { boolean },
         showItemFeedback: by_planner { boolean },
@@ -71,6 +73,12 @@ component! {
         disabled: by_planner { rendered, read_by_action, boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
+        // Whether it shows its correctness and colors it
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5).
+        showCorrectness: by_planner { boolean, rendered },
+        colorCorrectness: by_planner { boolean, rendered },
+        colorCorrectnessWritten: by_planner { private, boolean },
     }
     alternate_names {
         // The current core's names.
@@ -79,6 +87,8 @@ component! {
         poolLabel: premisesLabel,
         pilesLabel: responsesLabel,
     }
+    // What its Check Work button says, as written.
+    presentation { submitLabel }
     attributes {
         // Random piles of the right sizes would earn half credit or more
         // on average: all or nothing unless told otherwise.
@@ -92,6 +102,8 @@ component! {
         maxNumAttempts: Value,
         disabled: Flag(false),
         handGraded: Flag(false),
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
     actions {
         submitAnswer: submit,
@@ -111,6 +123,7 @@ component! {
 
 /// `<card>`: a card of a `<cardSort>`, its content shown.
 pub(crate) mod card {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -120,7 +133,24 @@ pub(crate) mod card {
         flags: [container],
         props {
             hide: display,
+            // Its content's text joined, as a premise's shows.
+            text: by_planner { text, derived },
         }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
     }
 }
 
@@ -137,7 +167,11 @@ pub(crate) mod pile {
         structure: Transparent,
         props {
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            rendered: echo("true"),
+            asList: echo("true"),
         }
+        presentation { rendered, asList }
     }
 }
 
@@ -175,6 +209,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.warn(
             "doenet-w0244",
             "Every card of a `<cardSort>` belongs alone: no `<pile>` has two cards.",
+        );
+    }
+
+    // A text written on cards of two piles: which pile a card with it
+    // belongs in can't be told by looking (as the current core warns).
+    let mut piles_of_text: Vec<(String, f64)> = Vec::new();
+    let mut shared = false;
+    for (inner, key) in &cards {
+        let Some(text) = ctx.child_literal_text(inner.elem()) else {
+            continue;
+        };
+        if text.is_empty() {
+            continue;
+        }
+        shared |= piles_of_text.iter().any(|(t, k)| *t == text && k != key);
+        piles_of_text.push((text, *key));
+    }
+    if shared {
+        ctx.warn(
+            "doenet-w0248",
+            "Two `<card>`s of the `<cardSort>` have the same text but belong in different piles. Students cannot tell these cards apart, so they may lose credit for a sorting they cannot see is wrong. Make each card distinct.",
         );
     }
 
@@ -311,10 +366,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Vec::new()
     };
     let empty = wiring.hidden(Source::constant(0.0));
+    let correctness = ctx.correctness(
+        (attrs.showCorrectness, attrs.colorCorrectness),
+        (at.showCorrectness, at.colorCorrectnessWritten),
+    );
     let (item_feedback, num_item_feedback) = item_feedback(
-        ctx,
         &mut wiring,
         ItemFeedbackOf {
+            shows: correctness.show.clone(),
             show,
             check,
             order: shuffled.then_some(order.as_slice()),
@@ -327,6 +386,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numResponses: Wire::constant(0.0),
+        responseOrder: Wire::absent(),
         activeCards: active_mask,
         shuffleOrder: bool_wire(attrs.shuffleOrder),
         matchPartial: bool_wire(attrs.matchPartial),
@@ -355,6 +415,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
     });
     Ok(wiring)
 }

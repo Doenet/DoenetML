@@ -17,7 +17,7 @@ impl View {
         let mut stack = vec![(c, in_graph)];
         // Each element once: two elements may name each other in their
         // props (a `<label for>` and the input it names, #2927).
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = crate::fx::HashSet::default();
         while let Some((c, in_graph)) = stack.pop() {
             if !seen.insert(c) {
                 continue;
@@ -114,6 +114,11 @@ impl View {
                 props.extend(super::graph::anchor_props(&mut r, c));
                 // And on its layer, where it writes one.
                 super::graph::layer_prop(doc, c, &mut props);
+                // A label drawn alone, with an opaque background behind
+                // it where it writes `maskLabel` (CORE-REQUESTS row 22).
+                if tag == "label" && super::read::flag(doc, c, "maskLabel") {
+                    props.insert("maskLabel".into(), true.into());
+                }
             }
             // A label written apart from what it labels: its style, and
             // what its `for` names.
@@ -128,6 +133,14 @@ impl View {
             // a list.
             let wrapped =
                 is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c) && author_named(doc, c);
+            // A text that copies a `<label>` holding markup.
+            let label_copied = (tag == "text" && !in_graph)
+                .then(|| doc.components.referent(c))
+                .flatten()
+                .filter(|&k| {
+                    is_tag(doc, k, "label")
+                        && doc.children(k).any(|ch| matches!(ch, Child::Component(_)))
+                });
             // It says what it wraps, which no renderer puts on the page,
             // so a reader of the view tells it from an author's `<span>`.
             if wrapped {
@@ -135,6 +148,10 @@ impl View {
             }
             if wrapped && self.is_list(doc, c, c) {
                 self.list_items(&mut r, c, &mut children, c);
+            } else if let Some(label) = label_copied {
+                // A copy of a label (`$ti.label`) draws the label's
+                // children, its markup kept (CORE-REQUESTS row 118).
+                self.children(&mut r, label, &mut children, label);
             } else {
                 self.children(&mut r, c, &mut children, c);
             }
@@ -159,6 +176,8 @@ impl View {
             FlatDastElement::Element {
                 name: if wrapped {
                     "span"
+                } else if label_copied.is_some() {
+                    "label"
                 } else {
                     contract
                         .and_then(|k| k.name_of.and_then(|f| f(doc, c, in_graph)).or(k.name))

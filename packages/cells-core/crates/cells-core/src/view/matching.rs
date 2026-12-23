@@ -160,8 +160,7 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         items
             .iter()
             .map(|&k| {
-                r.doc
-                    .rendered_text(k)
+                slot_text(r.doc, k)
                     .split_whitespace()
                     .collect::<Vec<_>>()
                     .join(" ")
@@ -282,7 +281,10 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         (if credit.is_nan() { 0.0 } else { credit }).into(),
     );
     out.insert("numAttemptsLeft".into(), left.into());
-    out.insert("colorCorrectness".into(), true.into());
+    // Colored only where correctness is shown and colored
+    // (answer.color-correctness).
+    let color = r.bool(c, "showCorrectness") && r.bool(c, "colorCorrectness");
+    out.insert("colorCorrectness".into(), color.into());
     out.insert("fixed".into(), false.into());
     out.insert("hidden".into(), false.into());
     // Its `<description>` is sent as `descriptionElementId`
@@ -314,4 +316,36 @@ fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     for name in ["forceFullCheckWorkButton", "forceSmallCheckWorkButton"] {
         out.insert(name.into(), flag(doc, c, name).into());
     }
+}
+
+/// An item's text as its slot names it: its text, an `<m>` among its
+/// children read as the math it writes (`x² + 2 x + 1`, not its LaTeX), as
+/// the current core's `<m>` text is (#4266, CORE-REQUESTS row 133).
+fn slot_text(doc: &crate::document::Document, k: CompIdx) -> String {
+    use crate::document::Child;
+    let notation = |j: CompIdx| match doc.component_type(j).tag() {
+        "m" | "me" => Some(false),
+        "md" => Some(true),
+        _ => None,
+    };
+    let children: Vec<Child<'_>> = doc.children(k).collect();
+    if !children
+        .iter()
+        .any(|ch| matches!(ch, Child::Component(j) if notation(*j).is_some()))
+    {
+        return doc.rendered_text(k);
+    }
+    let mut out = String::new();
+    for ch in children {
+        match ch {
+            Child::Text(t) => out.push_str(t),
+            Child::Component(j) => match notation(j) {
+                Some(rows) => out.push_str(
+                    &crate::sym::Engine::new().notation_text(&doc.rendered_text(j), rows),
+                ),
+                None => out.push_str(&doc.rendered_text(j)),
+            },
+        }
+    }
+    out
 }

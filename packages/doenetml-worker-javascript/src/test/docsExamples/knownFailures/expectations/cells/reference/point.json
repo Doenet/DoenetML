@@ -38,13 +38,13 @@
         "fails": ["after the load: shows"]
     },
     "reference/point.mdx#61d7f73106": {
-        "ref": "#2985, #3379",
-        "reason": "applyStyleToLabel and maskLabel on B are unsupported attributes: an error, and its box",
+        "ref": "#2985",
+        "reason": "maskLabel on B is an unsupported attribute",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"maskLabel=\\\"true\\\"\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<point ",
             "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"maskLabel=\\\"true\\\"\""
+            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<point "
         ]
     },
     "reference/point.mdx#7bfc9eb9ef": {

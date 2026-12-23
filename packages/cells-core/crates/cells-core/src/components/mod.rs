@@ -184,6 +184,7 @@ component_types! {
     LineSegment => geometry::segment::DEFINITION,
     Polygon => geometry::polygon::DEFINITION,
     PointList => geometry::point_list::DEFINITION,
+    VectorList => geometry::vector_list::DEFINITION,
     NumberList => values::number_list::DEFINITION,
     TextList => values::text_list::DEFINITION,
     BooleanList => values::boolean_list::DEFINITION,
@@ -663,7 +664,7 @@ impl ComponentType {
 
     /// The type a tag in the source makes, if any; internal types have none.
     pub fn from_tag(tag: &str) -> Option<Self> {
-        static BY_TAG: std::sync::OnceLock<std::collections::HashMap<&'static str, ComponentType>> =
+        static BY_TAG: std::sync::OnceLock<crate::fx::HashMap<&'static str, ComponentType>> =
             std::sync::OnceLock::new();
         let by_tag = BY_TAG.get_or_init(|| {
             ComponentType::ALL
@@ -1003,6 +1004,11 @@ impl ComponentType {
         else {
             return None;
         };
+        // A list of vectors' entries are vectors, each a displacement
+        // (row 70).
+        if self == ComponentType::VectorList {
+            return Some(ComponentType::Vector);
+        }
         (!self.given_coords()?.is_empty()).then(|| shape::entry_row_type(entry))
     }
 
@@ -1683,6 +1689,43 @@ impl ComponentType {
         }
     }
 
+    /// The port a bare reference reads where a value is read: its default
+    /// prop's, or, for a collection with none, the list of its items'
+    /// values (ADR 0041 decision 5, CORE-REQUESTS 126).
+    pub fn value_sel(self) -> Option<PropSel> {
+        match self.default_prop() {
+            Some(_) => self.default_sel(),
+            None if self.def().machinery == Some(Machinery::Collect) => self.resolve_prop("values"),
+            None => None,
+        }
+    }
+
+    /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
+    /// its expression's port (None for a number, held as one) and its
+    /// value's. None for a text, boolean or point.
+    pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
+        use crate::compile::api::ValueKind as K;
+        let name = self.default_prop()?;
+        let value = self.prop_index(name)?;
+        // By what its value is to an author: a text input's is a text, a
+        // choice input's an index, neither a math.
+        let kind = self
+            .prop_type(name)
+            .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind());
+        match kind {
+            Some(K::Number) => Some((None, value)),
+            // A math: its expression where it has one, else its value.
+            Some(K::Math) => Some((
+                Some(self.expr_of(value).map_or(value, |x| usize::from(x.at))),
+                value,
+            )),
+            // A value the element types (a function iterates' item): a
+            // math handle.
+            None if self.plays(Role::Item) => Some((Some(value), value)),
+            _ => None,
+        }
+    }
+
     /// Where the expression prop `pi` stands for is, if it stands for one
     /// ([`PropDef::expr`]).
     pub fn expr_of(self, pi: usize) -> Option<ExprOf> {
@@ -1843,6 +1886,8 @@ impl ComponentType {
     /// extends, made when built ([`ExtendValue::List`]): a `<pointList>`.
     pub fn holds_list_points(self) -> bool {
         matches!(self.def().extend_value, Some(ExtendValue::List))
+            // A list of vectors' entries, by their displacements (row 70).
+            || self == ComponentType::VectorList
     }
 
     /// What the type is to scoring, if anything ([`Scored`]).
@@ -2283,7 +2328,15 @@ mod tests {
         // container's (INHERITANCE-1.5, #3214).
         // `repeat_objects` reads a repeat of objects written in a
         // constraint, one per iteration (#3380).
-        const PLAN_CTX_METHODS: usize = 124;
+        // `choice_runs`: the choices a choice input's `<shuffle>` or
+        // `<sort>` orders, which the outline makes its own (#3694).
+        // `child_literal_text`: a card's text as written, for a card
+        // sort's warning that one text is in two piles (`doenet-w0248`).
+        // `shows_correctness` is gone: a matching and a card sort take
+        // their own `showCorrectness` through `correctness`.
+        // `case_shown` and `case_objects`: the case a `<conditionalContent>`
+        // of constraints, or of a constraint's objects, shows (ADR 0135).
+        const PLAN_CTX_METHODS: usize = 127;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

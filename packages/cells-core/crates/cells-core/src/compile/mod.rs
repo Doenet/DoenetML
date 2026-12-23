@@ -35,7 +35,7 @@
 //! - [`api`]: what a component's planner may use, and nothing else;
 //! - [`compare`]: whether an edited document may keep its saved state.
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use crate::components::{
@@ -342,7 +342,7 @@ fn plan_and_check<T>(
     host: HostSettings,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
-    let mut boxed: HashSet<NodeId> = HashSet::new();
+    let mut boxed: HashSet<NodeId> = HashSet::default();
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
     let restart =
@@ -416,37 +416,7 @@ fn plan_and_check<T>(
     }
 }
 
-/// A word-at-a-time hasher for the compile's small keys (the rotate and
-/// multiply of rustc's `FxHasher`): sharing's and the template graph's.
-#[derive(Default)]
-pub(crate) struct Fx(u64);
-
-impl std::hash::Hasher for Fx {
-    fn write(&mut self, bytes: &[u8]) {
-        for chunk in bytes.chunks(8) {
-            let mut w = [0u8; 8];
-            w[..chunk.len()].copy_from_slice(chunk);
-            self.write_u64(u64::from_le_bytes(w));
-        }
-    }
-    fn write_u8(&mut self, n: u8) {
-        self.write_u64(n as u64);
-    }
-    fn write_u32(&mut self, n: u32) {
-        self.write_u64(n as u64);
-    }
-    fn write_usize(&mut self, n: usize) {
-        self.write_u64(n as u64);
-    }
-    fn write_u64(&mut self, n: u64) {
-        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-    }
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
-pub(crate) type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<Fx>>;
+pub(crate) use crate::fx::FxMap;
 
 impl Compiler {
     /// Compile `dast`, with the nodes in `boxed` as `_error` elements, and
@@ -562,7 +532,7 @@ impl Compiler {
             refs,
             arena,
             sym_text,
-            sym_trees: HashMap::new(),
+            sym_trees: HashMap::default(),
             leaf_shapes,
             latex_texts,
             inlined_refs,
@@ -680,19 +650,6 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     let all = derived_names();
     let mut read = Vec::new();
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
-        // A style number written with a reference (`styleNumber="$n"`),
-        // which a point's style reads through its echo (#3292).
-        if dast.kind(n) == crate::dast::NodeKind::Element
-            && let Some(a) = dast.attr_peek(n, "styleNumber")
-            && dast
-                .attr_children(a)
-                .iter()
-                .any(|&c| dast.kind(c) != crate::dast::NodeKind::Text)
-            && let Some(&name) = all.iter().find(|&&a| a == "styleNumber")
-            && !read.contains(&name)
-        {
-            read.push(name);
-        }
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;
         }

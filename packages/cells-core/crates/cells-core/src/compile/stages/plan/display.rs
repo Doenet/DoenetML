@@ -111,6 +111,23 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr_peek(node, row.name) else {
+                // Not written where the element writes the setting this
+                // one is coupled with: `displayDigits` is 0 and
+                // `displayDecimals` -Infinity, ahead of an extend's, as
+                // the current core ignores the other (`numberDisplay.js`).
+                let ignored = match row.name {
+                    "displayDigits" => Some(("displayDecimals", 0.0)),
+                    "displayDecimals" => Some(("displayDigits", f64::NEG_INFINITY)),
+                    _ => None,
+                };
+                if let Some((other, value)) = ignored
+                    && d.attr_peek(node, other).is_some()
+                {
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let port = Port::saturating(props.len());
+                    props.push(Source::constant(value));
+                    self.planned.echoes.insert((node, op), port);
+                }
                 continue;
             };
             let kind = component_type

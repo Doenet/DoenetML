@@ -30,7 +30,14 @@ component! {
         hide: display,
         ..anchor
     }
-    presentation { asList }
+    combined_props {
+        // Where it is drawn in a graph, standing alone (CORE-REQUESTS row
+        // 22), as a text's.
+        anchor: [anchorX, anchorY],
+    }
+    // `maskLabel`: an opaque background behind it, which the renderer
+    // draws (CORE-REQUESTS row 22); a reference reads its echo.
+    presentation { asList, maskLabel }
     // The input it names when written apart from it (`<label for="$mi">`,
     // #2927): that input's accessible name is its text.
     attributes {

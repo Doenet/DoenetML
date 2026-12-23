@@ -738,12 +738,6 @@ expectedFailures:
         reason: "a size property shows nothing"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#2970"
-        reason: "a column has no width property"
-        fails:
-            - "after the load: p shows \"⟦⟧\", expected \"35%\""
-            - "after the load: unexpected error cells-unknown-prop at \"$c.width\""
 ```
 
 ### spreadsheet.cell-block: a `<cellBlock>` places its cells, rows and columns from its own corner

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{TRANSPARENT, is};
-use super::read::{children_of_type, flag, is_tag, kept_child};
+use super::read::{children_of_type, flag, is_tag, kept_child, prop_cell};
 
 /// A size as written: a number, and whether its unit is absolute.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -549,7 +549,12 @@ fn row_header(doc: &Document, row: CompIdx) -> bool {
 /// row, its column and the tabular; its bottom border from the cell, its
 /// row and the tabular; its end border from the cell, the last column it
 /// covers and the tabular.
-pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Value)> {
+pub(crate) fn cell_props(
+    r: &mut super::read::Reader<'_>,
+    cell: CompIdx,
+) -> Vec<(&'static str, Value)> {
+    let doc = r.doc;
+    let prefilled = prefilled_text(r, cell);
     let row = parent_of_type(doc, cell, "row");
     let t = row.and_then(|r| parent_of_type(doc, r, "tabular"));
     let cols = t.map(|t| column_attributes(doc, t)).unwrap_or_default();
@@ -583,19 +588,23 @@ pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Va
         ("header", row.is_some_and(|r| row_header(doc, r)).into()),
     ]
     .into_iter()
-    .chain(prefilled_text(doc, cell))
+    .chain(prefilled)
     .collect()
 }
 
 /// The text a cell with no children of its own is prefilled with (its
-/// `prefill`, as written), as the current core's `text`: an exporter
-/// prints it in the cell's place.
-fn prefilled_text(doc: &Document, cell: CompIdx) -> Option<(&'static str, Value)> {
-    if doc.children(cell).next().is_some() {
+/// `prefill`, the text its references show), as the current core's
+/// `text`: an exporter prints it in the cell's place.
+fn prefilled_text(r: &mut super::read::Reader<'_>, cell: CompIdx) -> Option<(&'static str, Value)> {
+    if r.doc.children(cell).next().is_some() {
         return None;
     }
-    doc.attr_text(cell, "prefill")
-        .map(|text| ("text", text.into()))
+    if let Some(text) = r.doc.attr_text(cell, "prefill") {
+        return Some(("text", text.into()));
+    }
+    prop_cell(r.doc, cell, "prefillText")?;
+    let text = r.text(cell, "prefillText");
+    (!text.is_empty()).then(|| ("text", text.into()))
 }
 
 /// A side-by-side's widths, margins, gap and alignments, and how it leads

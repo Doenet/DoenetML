@@ -3,7 +3,7 @@
 //! [`Document`](crate::Document), and the scope table, which the
 //! [`Session`](super::Session) keeps across builds.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use crate::compile::ir::ElemKey;
 pub use crate::compile::ir::TemplateSlot;
@@ -67,7 +67,7 @@ impl Default for ScopeTable {
     fn default() -> Self {
         ScopeTable {
             entries: vec![(ScopeId::NONE, NodeId::NONE, 0)],
-            index: HashMap::new(),
+            index: HashMap::default(),
         }
     }
 }

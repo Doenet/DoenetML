@@ -3,8 +3,8 @@
 //! names a member's cell is snapped before it is inverted. Requests that
 //! reach a member's cells only through inversion are not snapped.
 
+use crate::fx::HashSet;
 use std::borrow::Cow;
-use std::collections::HashSet;
 
 use super::*;
 use crate::components::{Encloses, StickyPoints};
@@ -36,7 +36,7 @@ impl Built {
     /// are exactly an earlier group's (a copy of the group) is left out:
     /// snapping twice is not snapping once.
     pub(crate) fn sticky_tables(&self) -> Vec<StickyTable> {
-        let mut seen: HashSet<Vec<CellIdx>> = HashSet::new();
+        let mut seen: HashSet<Vec<CellIdx>> = HashSet::default();
         let mut out = Vec::new();
         for g in CompIdx::below(self.components.len()) {
             let Some(Encloses::Sticky {
@@ -52,7 +52,7 @@ impl Built {
                 bounds: None,
                 members: Vec::new(),
                 points: Vec::new(),
-                index: HashMap::new(),
+                index: HashMap::default(),
                 gates: Vec::new(),
             };
             if let Some(p) = self.parent(g)
@@ -143,7 +143,7 @@ impl Built {
             // In the group's point order, so the requests appended below
             // come in the same order on every run.
             let mut snapped: Vec<(CellIdx, f64)> = Vec::new();
-            let mut at: HashMap<CellIdx, usize> = HashMap::new();
+            let mut at: HashMap<CellIdx, usize> = HashMap::default();
             // Members in an inactive case are not there, in the current core.
             let members: Cow<[Member]> = if t.gates.iter().all(Vec::is_empty) {
                 Cow::Borrowed(&t.members)

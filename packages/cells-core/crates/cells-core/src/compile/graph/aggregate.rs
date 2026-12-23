@@ -149,7 +149,7 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
-            let lists: Vec<(usize, Option<u8>)> = self.c.plans.templates[t.index()]
+            let lists: Vec<(usize, Option<u8>, Collection)> = self.c.plans.templates[t.index()]
                 .plan(e)
                 .props
                 .iter()
@@ -157,22 +157,48 @@ impl<'c> Stamp<'c> {
                 .filter_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {
                         op: AggOp::Values { first },
-                        over: Collection::Iterations,
-                    })) => Some((pi, *first)),
+                        over: over @ (Collection::Iterations | Collection::Gathered),
+                    })) => Some((pi, *first, *over)),
                     _ => None,
                 })
                 .collect();
-            for (pi, first) in lists {
+            for (pi, first, over) in lists {
+                // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<GraphNode> = first
                     .map(|f| self.slot(c, usize::from(f)))
                     .into_iter()
+                    .flat_map(|s| [s, s])
                     .collect();
-                if let Body::Repeat { template } = self.c.plans.templates[t.index()].row(e).body {
-                    let item = Comp::Elem(template, ElemId::from_index(0));
+                let items: Vec<Comp> = match over {
+                    // A collect's copies, each a stand-in for every
+                    // iteration it gathers from.
+                    Collection::Gathered => self
+                        .collected
+                        .get(&(t, e))
+                        .map(|(copies, _)| copies.clone())
+                        .unwrap_or_default(),
+                    _ => match self.c.plans.templates[t.index()].row(e).body {
+                        Body::Repeat { template } => {
+                            vec![Comp::Elem(template, ElemId::from_index(0))]
+                        }
+                        _ => Vec::new(),
+                    },
+                };
+                for item in items {
                     let ty = self.component_type(item);
-                    if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
-                        inputs.push(self.slot(item, at));
-                    }
+                    // The expression its value stands for, a math's handle,
+                    // and the value, a lowered math's or a number's number.
+                    let pair = match ty.math_list_ports() {
+                        Some((expr, value)) => (
+                            match expr {
+                                Some(x) => self.slot(item, x),
+                                None => self.constant(f64::NAN),
+                            },
+                            self.slot(item, value),
+                        ),
+                        None => (self.constant(f64::NAN), self.constant(f64::NAN)),
+                    };
+                    inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
                 self.g.counted.push(s);
