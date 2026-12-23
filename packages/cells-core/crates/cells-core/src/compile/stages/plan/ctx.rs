@@ -2542,6 +2542,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// How many entries reference `p` names when it names a static
+    /// sequence (a select of one names one); None when it names one value.
+    pub(crate) fn static_entries(&self, p: RefId) -> Option<usize> {
+        self.p.static_entries(self.t, p)
+    }
+
     /// Whether reference `p` names a combined prop read as a list of its
     /// parts (a point's `xs`, #2989), with no index after it.
     pub(crate) fn ref_list_parts(&self, p: RefId) -> bool {
