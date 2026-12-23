@@ -63,6 +63,18 @@ pub struct ComponentTable {
     pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
 }
 
+/// Where each component is placed ([`ComponentTable::placement`]), by
+/// component.
+pub struct Placement {
+    /// Whether a renderer shows it.
+    pub rendered: Vec<bool>,
+    /// Whether it is under a sticky group, where snapping reads it.
+    pub in_sticky: Vec<bool>,
+    /// Whether it is drawn only in a graph but is in text, where its
+    /// type's `text_prop` is drawn.
+    pub in_text: Vec<bool>,
+}
+
 impl ComponentTable {
     /// The layout of component `c`'s list: its type's, with the entries
     /// it decides (ADR 0053).
@@ -171,16 +183,21 @@ impl ComponentTable {
     /// is and its type's rule ([`Renders`](crate::components::Renders)) allows it where it is, `InGraph`
     /// only with a `<graph>` above it. A component no children list
     /// reaches (an iterate's tuple) is not rendered.
-    pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>) {
+    pub fn placement(&self, root: CompIdx) -> Placement {
         use crate::components::Renders;
         let n = self.component_type.len();
         let (mut rendered, mut in_sticky) = (vec![false; n], vec![false; n]);
+        let mut in_text = vec![false; n];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
                 Renders::Never => continue,
-                Renders::InGraph | Renders::InGraphAlone if !in_graph => continue,
+                Renders::InGraph | Renders::InGraphAlone if !in_graph => {
+                    // Drawn in text as its formula, if it has one.
+                    in_text[c.index()] = ty.text_prop().is_some();
+                    continue;
+                }
                 _ => {}
             }
             rendered[c.index()] = true;
@@ -198,7 +215,11 @@ impl ComponentTable {
                 }
             }
         }
-        (rendered, in_sticky)
+        Placement {
+            rendered,
+            in_sticky,
+            in_text,
+        }
     }
 
     /// The heap memory the table holds, in bytes.

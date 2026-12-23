@@ -1425,6 +1425,19 @@ impl ComponentType {
             .map(|(i, _)| i)
     }
 
+    /// The prop a renderer reads of a type drawn only in a graph, when it
+    /// is in text instead: a function's or a derivative's formula, drawn
+    /// as its LaTeX (function.text, CORE-REQUESTS rows 123, 143). None for
+    /// a type with no view in text.
+    pub fn text_prop(self) -> Option<usize> {
+        match self {
+            ComponentType::Function
+            | ComponentType::Derivative
+            | ComponentType::PiecewiseFunction => self.prop_index("expr"),
+            _ => None,
+        }
+    }
+
     /// Whether prop `pi` is one the core reads whether or not the
     /// component is rendered: a score, an input, what an action reads, or
     /// a repeat's count.

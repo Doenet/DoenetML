@@ -422,6 +422,9 @@ pub(crate) struct GraphComp {
     pub(crate) rendered: bool,
     /// Whether it is under a sticky group, where snapping reads it.
     pub(crate) in_sticky: bool,
+    /// Whether it is drawn only in a graph but is in text, where its
+    /// type's `text_prop` is drawn (CORE-REQUESTS row 143).
+    pub(crate) in_text: bool,
     /// Its parent's position in `comps`, when the stamping was asked for
     /// parents (`template_graph_with_parents`); `u32::MAX` for none.
     pub(crate) parent: u32,
@@ -826,17 +829,23 @@ impl<'c> Stamp<'c> {
     /// [`ComponentTable::placement`](crate::ComponentTable::placement) finds them.
     fn place_comps(&mut self) {
         use crate::components::Renders;
-        let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
+        // Rendered, under a sticky group, and drawn in text as its formula.
+        let mut placed: FxMap<Comp, (bool, bool, bool)> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
                 Renders::Never => continue,
-                Renders::InGraph | Renders::InGraphAlone if !in_graph => continue,
+                Renders::InGraph | Renders::InGraphAlone if !in_graph => {
+                    if ty.text_prop().is_some() {
+                        placed.insert(c, (false, false, true));
+                    }
+                    continue;
+                }
                 _ => {}
             }
-            placed.insert(c, (true, sticky));
+            placed.insert(c, (true, sticky, false));
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
@@ -881,7 +890,7 @@ impl<'c> Stamp<'c> {
         let comps = order
             .into_iter()
             .map(|c| {
-                let (rendered, in_sticky) = placed.get(&c).copied().unwrap_or_default();
+                let (rendered, in_sticky, in_text) = placed.get(&c).copied().unwrap_or_default();
                 let n_public = self.n_public(c);
                 GraphComp {
                     own_entry: self.shape(c).own,
@@ -899,6 +908,7 @@ impl<'c> Stamp<'c> {
                     },
                     rendered,
                     in_sticky,
+                    in_text,
                     parent: parent.get(&c).copied().unwrap_or(u32::MAX),
                     elem: match c {
                         Comp::Elem(t, e) => Some((t, e)),
