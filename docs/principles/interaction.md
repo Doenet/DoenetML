@@ -1831,7 +1831,7 @@ expectedFailures:
         ref: "#3441"
         reason: "a coordinate that isn't a number, a, is NaN"
         fails:
-            - "after step 2 (drag): $v3.head is [[2,3,\"NaN\"]], expected \"(4,5,1+a)\""
+            - 'after step 2 (drag): $v3.head is [[2,3,"NaN"]], expected "(4,5,1+a)"'
 ```
 
 ```yaml case

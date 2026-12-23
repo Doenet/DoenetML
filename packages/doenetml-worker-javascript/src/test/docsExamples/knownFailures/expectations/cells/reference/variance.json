@@ -2,6 +2,6 @@
     "reference/variance.mdx#64a1f98073": {
         "ref": "#3589",
         "reason": "the variance of a list from a <mathInput list> shows its formula, not its value",
-        "fails": ["after the load: shows", "after step 1 (typeMath): shows"]
+        "fails": ["after the load: shows"]
     }
 }
