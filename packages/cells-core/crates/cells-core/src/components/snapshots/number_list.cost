@@ -15,4 +15,4 @@ a reference inside brackets is part of its piece's math: cells 13 · essential 0
 an extend of a prop is the list of that prop's entries: cells 36 · essential 5 · constant 28 · instrs 3 · components 17
 a math list's entries are the numbers they hold: cells 23 · essential 0 · constant 23 · instrs 0 · components 10
 a list of no entries is the missing value where one value is read: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
-a list operator's entries are spliced as a list's: cells 54 · essential 0 · constant 54 · instrs 0 · components 31
+a list operator's entries are spliced as a list's: cells 50 · essential 0 · constant 50 · instrs 0 · components 31

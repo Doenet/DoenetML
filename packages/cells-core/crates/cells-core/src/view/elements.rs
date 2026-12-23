@@ -382,6 +382,24 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
+            // A card sort, drawn by `<matching>`'s renderer in its open
+            // mode, as the current core's; its cards as premises.
+            (
+                "cardSort",
+                Contract {
+                    name: Some("matching"),
+                    props: Some(super::matching::matching_props),
+                    exclude_child: Some(|doc, k| !is_tag(doc, k, "card")),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "card",
+                Contract {
+                    name: Some("premise"),
+                    ..Contract::default()
+                },
+            ),
             // A matching's response, by the current core's name for it.
             (
                 "matchResponse",

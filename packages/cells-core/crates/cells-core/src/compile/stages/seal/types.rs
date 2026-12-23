@@ -417,7 +417,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         crate::components::AggOp::Grid { .. } | crate::components::AggOp::Values { .. },
                     ..
                 }) => PortType::Math,
-                // A spreadsheet's place's text (ADR 0133).
+                // A spreadsheet's place's text (ADR 0134).
                 Flow::Aggregate(crate::components::Aggregate {
                     op: crate::components::AggOp::PlaceText,
                     ..

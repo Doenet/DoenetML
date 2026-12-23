@@ -135,17 +135,12 @@ expectedFailures:
             - "after the load: $c2[4].hidden is"
     cells:
         ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
+        reason: "a paragraph has no hidden property (hide is a display setting, not a prop, on the cells core)"
         fails:
-            - "after the load: shows"
             - "after the load: $c1[3].hidden is"
             - "after the load: $c1[4].hidden is"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -642,18 +637,13 @@ expectedFailures:
             - "after the load: $c2[4].hidden is"
     cells:
         ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
+        reason: "a paragraph has no hidden property (hide is a display setting, not a prop, on the cells core)"
         fails:
-            - "after the load: shows"
             - "after the load: $c1[1].hidden is"
             - "after the load: $c1[3].hidden is"
             - "after the load: $c1[4].hidden is"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
