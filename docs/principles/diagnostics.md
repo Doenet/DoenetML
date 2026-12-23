@@ -2504,14 +2504,6 @@ expectedFailures:
             - 'after the load: no error at "$P.xs[3]"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$P.xs[3]"'
-    cells:
-        ref: "#2989"
-        reason: "an index past a point's dimension reads its blank third coordinate: no error at $P.xs[3]"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$P.xs[3]"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "$P.xs[3]"'
 ```
 
 ```yaml case
