@@ -5031,7 +5031,7 @@ expect: { shows: "2 2 2, 2, 2 3" }
 name: an entry that is half an expression is a warning
 doenetML: <list name="l">3 / 4</list><p>$l.numItems</p>
 expect:
-    shows: 3, ＿/＿, 4 3
+    shows: "3, \\frac{＿}{＿}, 4 3"
     diagnostics:
         - { level: warning, marks: / }
 expectedFailures:
@@ -5039,13 +5039,11 @@ expectedFailures:
         ref: "#2747"
         reason: "no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "/"'
     cells:
         ref: "#3163"
         reason: 'no warning at "/"'
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "/"'
 ```
 
@@ -8498,6 +8496,9 @@ doenetML: |
 expect: { shows: "[3] ( 1, 2, 3 )|[ 1, 2, 3 ]|\\{ 1, 2, 3 \\}|( 1, 2, 3, 7 )|\\{ 1, 2, 3, 7 \\}|\\langle 1, 2, 3 \\rangle|\\langle 1, 2, 3, 7 \\rangle ( 2, 4, 6 )|[ 2, 4, 6 ]|\\{ 2, 4, 6 \\}|( 2, 4, 6, 7 )|\\{ 2, 4, 6, 7 \\}|\\langle 2, 4, 6 \\rangle|\\langle 2, 4, 6, 7 \\rangle" }
 steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] ( 1, 2 )|[ 1, 2 ]|\\{ 1, 2 \\}|( 1, 2, 7 )|\\{ 1, 2, 7 \\}|\\langle 1, 2 \\rangle|\\langle 1, 2, 7 \\rangle ( 2, 4 )|[ 2, 4 ]|\\{ 2, 4 \\}|( 2, 4, 7 )|\\{ 2, 4, 7 \\}|\\langle 2, 4 \\rangle|\\langle 2, 4, 7 \\rangle" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle 2|2|\\{ 2 \\}|( 2, 7 )|\\{ 2, 7 \\}|2|\\langle 2, 7 \\rangle" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0] ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle 2|2|\\{ 2 \\}|( 2, 7 )|\\{ 2, 7 \\}|2|\\langle 2, 7 \\rangle" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] } }
     - { do: reload, expect: { shows: "[0] ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] } }
@@ -8529,10 +8530,13 @@ expectedFailures:
             - 'no info at "$c"'
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-            - "after step 4 (reload): shows"
+            - "after step 4 (typeMath): shows"
             - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
-            - "after step 7 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (reload): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (reload): shows"
+            - "after step 10 (typeMath): shows"
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points

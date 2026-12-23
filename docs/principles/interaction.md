@@ -1480,6 +1480,22 @@ steps:
               - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
               - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
     - do: typeMath
+      name: mi
+      value: 7,8,9
+      expect:
+          shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
+    - do: typeMath
+      name: ms
+      value: 7,8,9
+      expect:
+          shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
+    - do: typeMath
       name: free
       value: "1"
       expect:
@@ -1501,6 +1517,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
     cells:
         ref: "#3178"
         reason: "no warning: the inputs snap back silently"
@@ -1513,6 +1533,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
 ```
 
 ```yaml case
@@ -1582,6 +1606,16 @@ steps:
     - do: typeMath
       name: mc
       value: 5,6
+      expect:
+          showsOf:
+              - { name: mc, shows: "[1, 2]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+    - do: typeMath
+      name: mc
+      value: 5,6,7
       expect:
           showsOf:
               - { name: mc, shows: "[1, 2]" }
