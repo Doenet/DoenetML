@@ -824,7 +824,6 @@ expectedFailures:
         ref: "#4338, #3688, #4610"
         reason: "a missing boolean entry an award reads is recorded as a blank, not false, a text response is typed as a math, and a missing number is NaN after a reload"
         fails:
-            - "after step 10 (submit): tx shows"
             - "after step 10 (submit): o3 shows"
 ```
 
@@ -983,11 +982,8 @@ expectedFailures:
         ref: "#4447, #3688, #4338, #4555"
         reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
             - "after step 1 (submit): p shows"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
             - "after step 2 (submit): q shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
             - "after step 3 (choose): Error"
 ```
 

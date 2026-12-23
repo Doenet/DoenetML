@@ -2451,7 +2451,9 @@ impl<'c> Builder<'c> {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
                 Leaf::Given(v) => BuiltSource::Given(*v),
-                Leaf::GivenText(id) => BuiltSource::Given(id.map_or(f64::NAN, StrId::to_value)),
+                Leaf::GivenText(id) => {
+                    BuiltSource::Given(crate::compile::ir::given_text_value(*id))
+                }
                 Leaf::GivenMath(tree) => match tree {
                     Some(tree) => BuiltSource::Given(self.engine.import(tree).to_value()),
                     None => BuiltSource::Given(f64::NAN),

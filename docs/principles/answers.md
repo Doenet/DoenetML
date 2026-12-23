@@ -866,11 +866,6 @@ expectedFailures:
         reason: "the list response shows nothing before the first submission"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4604"
-        reason: "a choice input's submitted response before any submission is the empty text, shown as nothing, not the blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4476,12 +4471,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "4 1" }] } }
     - { do: choose, name: ci, text: "3", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4338"
-        reason: "the selectedValue the award reads isn't recorded as the response: it stays a blank"
-        fails:
-            - "after the load: p shows \" 0\", expected \"＿ 0\""
 ```
 
 ```yaml case
