@@ -2963,8 +2963,8 @@ fn a_copy_of_a_label_keeps_its_markup() {
         if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
 }
 
-/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
-/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
+/// as one; an extend of it is linked to the entry and stays empty (REFERENCES-1.1's
 /// exception, CORE-REQUESTS row 141).
 #[test]
 fn a_bare_selected_value_before_a_choice_is_the_blank() {
@@ -2984,10 +2984,15 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
                 FlatDastContent::Text(_) => None,
             })
             .unwrap();
-        props(&root.elements[&id])["value"].clone()
+        props(&root.elements[&id]).clone()
     };
-    assert_eq!(text_in("p"), "＿");
-    assert_eq!(text_in("q"), "");
+    // The blank is flagged, to be drawn as one; an empty value is not.
+    let p = text_in("p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in("q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
 }
 
 /// `inline` on an answer of choices draws the choice input it makes

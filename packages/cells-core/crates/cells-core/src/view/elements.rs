@@ -168,7 +168,8 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             // The bare `$ci.selectedValue` before a choice
                             // is the blank (REFERENCES-1.1's exception,
                             // CORE-REQUESTS row 141).
-                            let value = if value.is_empty() && unchosen_value(r, c) {
+                            let blank = value.is_empty() && unchosen_value(r, c);
+                            let value = if blank {
                                 super::read::BLANK.to_string()
                             } else {
                                 value
@@ -177,6 +178,10 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                                 ("value", value.into()),
                                 ("clickTarget", r.doc.click_target(c).into()),
                             ]);
+                            // Drawn as the JS viewer's `_blank`, announced as a blank.
+                            if blank {
+                                out.insert("blank".to_string(), true.into());
+                            }
                             super::graph::insert_text_style(r, c, &mut out);
                             out
                         }
