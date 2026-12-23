@@ -31,6 +31,9 @@ component! {
         numCategories: by_planner,
         numTotal: by_planner,
         numDraws: by_planner,
+        // How many are in each category, as a list (`5, 3`), as the
+        // current core's (#2866); made only where read (ADR 0127).
+        numInCategories: by_planner { text, derived },
         // Attributes read back as the current core shows them (ADR 0124).
         r#type: echo_choice(&["hypergeometric"]),
         // How its numbers show (ADR 0058), as the current core's (#2866).
@@ -121,11 +124,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         for name in ["means", "variances"] {
             wiring.set_sequence(name, (0..k).map(|_| Wire::absent()).collect());
         }
+        let in_cats = in_categories(ctx, &mut wiring, Err(&attrs.numInCategories));
         wiring.set_planned(Planned {
             resampleCount: Wire::param(param::RESAMPLES, 0.0),
             numCategories: num_categories,
             numTotal: Wire::absent(),
             numDraws: Wire::absent(),
+            numInCategories: in_cats,
         });
         return Ok(wiring);
     };
@@ -165,11 +170,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         Source::vector(op, inputs[1..].to_vec()).into()
     };
+    let in_cats = in_categories(ctx, &mut wiring, Ok(&inputs[1..]));
     wiring.set_planned(Planned {
         resampleCount: Wire::param(param::RESAMPLES, 0.0),
         numCategories: num_categories,
         numTotal: num_total,
         numDraws: Wire::own(inputs[0]),
+        numInCategories: in_cats,
     });
     Ok(wiring)
 }
@@ -177,6 +184,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// How many numbers its record draws: one per category.
 fn count(record: &Record) -> Option<usize> {
     Some(Attrs::of(record).numInCategories.len())
+}
+
+/// Its `numInCategories` where read: the categories joined as a list
+/// (`5, 3`), from the draw's ports, or as written where there is no draw.
+fn in_categories(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    from: std::result::Result<&[Port], &[Source]>,
+) -> Wire {
+    if !ctx.reads_prop("numInCategories") {
+        return Wire::absent();
+    }
+    let ports: Vec<Port> = match from {
+        Ok(ports) => ports.to_vec(),
+        Err(written) => written.iter().map(|s| wiring.hidden(s.clone())).collect(),
+    };
+    if ports.is_empty() {
+        return Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+    }
+    crate::components::values::join(ports, false).into()
 }
 
 #[cfg(test)]

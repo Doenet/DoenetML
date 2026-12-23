@@ -48,6 +48,34 @@ impl Outlining<'_> {
         })
     }
 
+    /// Whether select `el`, every option of it text alone, is named whole
+    /// by a bare `$name` somewhere: each option is then a `<text>` of its
+    /// own, so the pick is one component, shown where it is named
+    /// (CHOICES-1.8).
+    fn text_options_named_whole(
+        &self,
+        el: NodeId,
+        branches: &[(Option<AttrId>, Vec<NodeId>, f64)],
+    ) -> bool {
+        let d = self.dast;
+        if d.str(el) != "select" || branches.is_empty() {
+            return false;
+        }
+        let text_alone = branches.iter().all(|(_, nodes, _)| {
+            nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+                && nodes.iter().any(|&n| !d.str(n).trim().is_empty())
+        });
+        let Some(name) = self.rd().attr_name_str(el, "name").filter(|_| text_alone) else {
+            return false;
+        };
+        let name = d.strings.get(name).trim();
+        NodeId::below(d.len()).any(|m| {
+            d.kind(m) == NodeKind::Macro
+                && !d.macro_has_index(m)
+                && matches!(d.macro_path(m), [part] if d.strings.get(*part) == name)
+        })
+    }
+
     pub(super) fn add_choice(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
         let d = self.dast;
         // A choice a prop picks among is reactive; one with none is made at
@@ -230,7 +258,22 @@ impl Outlining<'_> {
             .get(&el)
             .copied()
             .or_else(|| self.math_reader_of(el, &branches));
-        for (((_, nodes, _), &keep), &case) in branches.iter().zip(&keeps_blank).zip(&written_in) {
+        // The options, in order, where each branch is one.
+        let options: Vec<NodeId> = d
+            .children(el)
+            .iter()
+            .copied()
+            .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "option")
+            .collect();
+        let text_whole = math_owner.is_none()
+            && options.len() == branches.len()
+            && self.text_options_named_whole(el, &branches);
+        for (k, (((_, nodes, _), &keep), &case)) in branches
+            .iter()
+            .zip(&keeps_blank)
+            .zip(&written_in)
+            .enumerate()
+        {
             let sub = self.push_template(Some((t, e)));
             // A case's `fixed` and `fixLocation` hold what it holds, as
             // any container's do (INHERITANCE-1.1): read, even where its
@@ -269,6 +312,20 @@ impl Outlining<'_> {
                 // element's attributes (`format`, `simplify`).
                 self.outlined_mut(sub).elems[x.index()].source = owner;
                 self.work.math_texts.push(((sub, x), mt));
+                self.work.to_plan.push((sub, x));
+                self.outlined_mut(sub).children = vec![Child::Elem(x)];
+                templates.push(sub);
+                continue;
+            }
+            if text_whole {
+                let ty = ComponentType::from_tag("text").expect("a tag");
+                let x = self.add_synthetic(sub, ty, StrId::NONE);
+                let kids = self.add_children(sub, Some(x), ROOT_SCOPE, nodes, keep);
+                {
+                    let el = &mut self.outlined_mut(sub).elems[x.index()];
+                    el.children = kids;
+                    el.source = options[k];
+                }
                 self.work.to_plan.push((sub, x));
                 self.outlined_mut(sub).children = vec![Child::Elem(x)];
                 templates.push(sub);

@@ -474,7 +474,7 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
     cells:
         ref: "#2987"
-        reason: "a number with no children takes no change: the input snaps back to 5"
+        reason: "the bridge reads what is typed into an input bound to a number with Number(), so 3/4 is dropped (bridge/actions.ts mathInput updateValue); the core takes 0.75 on its value"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
@@ -492,7 +492,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2987, #3821"
-        reason: "valueOnNaN is an unsupported attribute, and an entry doesn't reach a number written inside"
+        reason: "the bridge reads what is typed into an input bound to a number with Number(), so 3/4 is dropped (bridge/actions.ts mathInput updateValue)"
         fails:
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): mn shows"

@@ -11,8 +11,8 @@
 use crate::compile::api::*;
 use crate::error::{Error, Result};
 use crate::limits::MAX_VEC_IN;
-use crate::program::Dist;
 use crate::program::dists;
+use crate::program::{Dist, OpSpec};
 
 /// The attributes of the distributions this module plans, as a sampler's
 /// record gives them.
@@ -399,6 +399,54 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
         params,
         reported: Vec::new(),
     })
+}
+
+/// A normal mixture's `means`, `standardDeviations`, `variances` and
+/// `weights` as read back (#3915), from those written (in that order):
+/// each list joined as text (`0, 10`), a deviation the root of a variance
+/// written and a variance the square of a deviation, as the current
+/// core's; blank where none is written. Each made only where read (ADR
+/// 0127).
+pub(crate) fn mixture_lists(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    written: [Vec<Source>; 4],
+) -> [Wire; 4] {
+    let [means, sds, variances, weights] = written;
+    let mut list = |ctx: &mut PlanCtx<'_, '_>,
+                    name: &str,
+                    list: &[Source],
+                    derive: Option<(&[Source], bool)>|
+     -> Wire {
+        if !ctx.reads_prop(name) {
+            return Wire::absent();
+        }
+        let ports: Vec<Port> = match (list.is_empty(), derive) {
+            (false, _) | (true, None) => list.iter().map(|s| wiring.hidden(s.clone())).collect(),
+            (true, Some((from, root))) => from
+                .iter()
+                .map(|s| {
+                    let x = wiring.hidden(s.clone());
+                    let op = if root {
+                        Source::computed(OpSpec::Sqrt, vec![x])
+                    } else {
+                        Source::computed(OpSpec::Mul, vec![x, x])
+                    };
+                    wiring.hidden(op)
+                })
+                .collect(),
+        };
+        if ports.is_empty() {
+            return Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+        }
+        crate::components::values::join(ports, false).into()
+    };
+    [
+        list(ctx, "means", &means, None),
+        list(ctx, "standardDeviations", &sds, Some((&variances, true))),
+        list(ctx, "variances", &variances, Some((&sds, false))),
+        list(ctx, "weights", &weights, None),
+    ]
 }
 
 /// A normal mixture that is no distribution: one component of no values.

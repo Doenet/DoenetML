@@ -449,18 +449,11 @@ impl Outlining<'_> {
                     // gathering from what its `from` names there (#3868).
                     let collect = component_type.def().machinery == Some(Machinery::Collect);
                     let collect_body = el.body.clone();
-                    // A select cloned through a pick's path is outlined
-                    // again from its DoenetML and takes its original's
-                    // draws (#3894); any other would draw again.
-                    // So is one in a container copied by `extend` or a
-                    // bare `$p`, which shows the same picks (ADR 0139); a
-                    // `copy` draws anew (COPIES-1.1).
-                    let linked = {
-                        let r = &self.outlined(t).elems[root.index()];
-                        r.copy == CopyKind::Extend
-                            || (r.node != NodeId::NONE && self.dast.kind(r.node) == NodeKind::Macro)
-                    };
-                    let follower = choice == Some(false) && (path.is_some() || linked);
+                    // A select cloned is outlined again from its DoenetML:
+                    // through a pick's path (#3894), an extend or a
+                    // copyWithState it takes its original's draws; in a
+                    // copy it chooses for itself (CHOICES-1.1).
+                    let follower = choice == Some(false);
                     if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
@@ -577,7 +570,9 @@ impl Outlining<'_> {
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
                         self.add_choice(t, ne, source)?;
-                        if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body {
+                        if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body
+                            && (path.is_some() || copy != CopyKind::Copy)
+                        {
                             self.settled.choices[cid.index()].follows = Some(ep);
                         }
                         self.work.to_plan.push((t, ne));

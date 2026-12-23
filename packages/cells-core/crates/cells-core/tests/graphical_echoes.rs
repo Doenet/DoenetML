@@ -243,3 +243,47 @@ fn a_line_ray_circle_or_curve_not_draggable_refuses_a_drag() {
     assert!(refused("c", "cx"));
     assert!(refused("n", "x1"));
 }
+
+/// A line's `text` and `latex` are its equation rounded as its display
+/// settings ask, an extend's own settings over its referent's; a written
+/// equation shows as written until a drag moves it, then as `0 = a x + b
+/// y + c`, its coefficients those of the equation as written (a zero side
+/// oriented to the other).
+#[test]
+fn a_lines_text_and_latex_are_its_equation_rounded() {
+    let mut doc = load(
+        r#"<graph><line name="l" equation="y = 2x+1" /></graph>
+        <line name="e" equation="0=528.2340235234x + 2.235980242343224y+0.0486234234" />
+        <line name="ldg4" displayDigits="4" extend="$e" />
+        <line name="ldc3" displayDecimals="3" extend="$e" />
+        <line name="ldc3dg4" displayDigits="4" displayDecimals="3" extend="$ldc3" />
+        <line name="m" through="(1,2) (3,5)"/>
+        <mathInput name="mi" prefill="y=3x"/><line name="k" equation="$mi" />
+        <p name="tl">$l.text</p><p name="te">$e.text</p><p name="dg4">$ldg4.text</p>
+        <p name="dc3">$ldc3.text</p><p name="both">$ldc3dg4.latex</p><p name="tm">$m.latex</p>
+        <p name="tk">$k.text</p><p name="coeffs">$e.coeff0 $e.coeffvar2</p>"#,
+    )
+    .unwrap();
+    let expect = [
+        ("tl", "y = 2 x + 1"),
+        ("te", "0 = 528.23 x + 2.24 y + 0.0486"),
+        ("dg4", "0 = 528.2 x + 2.236 y + 0.04862"),
+        ("dc3", "0 = 528.234 x + 2.236 y + 0.049"),
+        ("both", "0 = 528.234 x + 2.236 y + 0.04862"),
+        ("tm", "0 = -3 x + 2 y - 1"),
+        ("tk", "y = 3 x"),
+        ("coeffs", "0.0486 2.24"),
+    ];
+    for (p, want) in expect {
+        assert_eq!(text(&doc, p), want, "{p}");
+    }
+    move_points(
+        &mut doc,
+        "l",
+        &[("x1", "y1"), ("x2", "y2")],
+        &[(1.0, 5.0), (2.0, 9.0)],
+    );
+    assert_eq!(text(&doc, "tl"), "0 = 4 x - y + 1");
+    type_into(&mut doc, "mi", "y=-x+4");
+    assert_eq!(text(&doc, "tk"), "y = -x + 4");
+}

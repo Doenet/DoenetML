@@ -4559,3 +4559,46 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
     assert_eq!(text("3", arg), "3|1");
     assert_eq!(text("0", arg), "0|1");
 }
+
+/// A typed list holding, written last, a collection whose count a value
+/// gives lists its items as the live entries of a capped list, alone or
+/// beside other items (ADR 0129, amended; #4176).
+#[test]
+fn a_typed_list_with_a_sequence_whose_length_a_value_gives_follows_its_count() {
+    let text = |n: &str, body: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="{n}"/><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            "3",
+            r#"<list name="l" type="number"><sequence length="$n"/></list>|$l.numItems|<sum>$l</sum>"#
+        ),
+        "1, 2, 3|3|6"
+    );
+    let beside = r#"<list name="l" type="number">1 <sequence length="$n"/></list>|$l.numItems|<sum>$l</sum>"#;
+    assert_eq!(text("3", beside), "1, 1, 2, 3|4|7");
+    assert_eq!(text("0", beside), "1|1|1");
+    assert_eq!(
+        text(
+            "2",
+            r#"<list name="l" type="number">1 <number>$l[1]+1</number> <number>$l[4]</number> <sequence length="$n"/></list>"#
+        ),
+        "1, 2, 1, 1, 2"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<list type="number">7 <repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence></list>"#
+        ),
+        "7, 1, 2, 3"
+    );
+}
