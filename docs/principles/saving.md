@@ -988,7 +988,6 @@ expectedFailures:
         reason: "the copy starts from the source's prefill, with an empty box, and is empty after the reload"
         fails:
             - "after step 1 (editText): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1004,9 +1003,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4436"
-        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it"
+        reason: "content made as the reader types enters the edit of the input typed into"
         fails:
-            - "after the load: shows"
             - "after step 1 (editMath): shows"
 ```
 

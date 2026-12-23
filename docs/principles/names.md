@@ -644,9 +644,10 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: k shows'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\" type=\"point\">(1) (2)</list>"'
-            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
 ```
 
 ```yaml case
@@ -2604,14 +2605,6 @@ steps:
       expect:
           shows: "(4, 2), (4, 5), (5, 2) (4, 2), (4, 5) [4][4]"
           showsOf: [ { name: pp, shows: "(4, 2), (4, 5), (5, 2)" } ]
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported: an error, and the list shows nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

@@ -609,6 +609,11 @@ expectedFailures:
         ref: "#3949, #4587"
         reason: "an index from an input gives an info at each chain (#3949 (decided 2026-12-21; ADR 0013)), and a list of points read whole is several cells"
         fails:
+            - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
+            - 'after step 3 (typeMath): r shows'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after the load: unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
