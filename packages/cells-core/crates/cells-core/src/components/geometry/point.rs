@@ -206,6 +206,16 @@ pub(super) fn plan_as(
         Some(given_coords(attrs.xs, |j| {
             GivenId::Attr(attr::xs, j as u32)
         }))
+    } else if let Some((kind, suggestion, text)) = attrs
+        .children
+        .as_ref()
+        .and_then(|nodes| ctx.written_text(nodes))
+        .and_then(|text| not_coordinates(&text).map(|(k, s)| (k, s, text)))
+    {
+        // Content that isn't coordinates (`[5,6]`): one coordinate, the
+        // blank, with `doenet-i0053` (#3327).
+        warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
+        Some(vec![Wire::missing()])
     } else if let Some(nodes) = &attrs.children {
         // One reference to a point (or a `<point>` written there) of three
         // coordinates, fixed at the load: its three (#2989).
@@ -385,6 +395,86 @@ pub(super) fn plan_as(
 
 /// A point's coordinates, a literal coordinate a given leaf whose identity
 /// `id` names by coordinate (as `Wire::point_given`'s).
+/// What written text isn't coordinates (LISTS-2.9: `( )` make a tuple):
+/// an array (`[5,6]`), a set (`{5,6}`) or an interval (`[5,6)`). Its
+/// kind, and the tuple of its entries to write instead, when it has any.
+pub(super) fn not_coordinates(text: &str) -> Option<(&'static str, Option<String>)> {
+    let t = text.trim();
+    let (first, last) = (t.chars().next()?, t.chars().last()?);
+    let kind = match (first, last) {
+        ('[', ']') => "array",
+        ('{', '}') => "set",
+        ('[', ')') | ('(', ']') => "interval",
+        _ => return None,
+    };
+    let inner = t[first.len_utf8()..t.len() - last.len_utf8()].trim();
+    let entries: Vec<&str> = inner
+        .split(',')
+        .map(str::trim)
+        .filter(|e| !e.is_empty())
+        .collect();
+    let suggestion = (!entries.is_empty()).then(|| format!("({})", entries.join(", ")));
+    Some((kind, suggestion))
+}
+
+/// `doenet-i0053` for written text `text` that isn't coordinates
+/// ([`not_coordinates`]): at the element (its content) or at its attribute
+/// `attribute`. The coordinate it gives is blank.
+pub(super) fn warn_not_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    component_type: ComponentType,
+    attribute: Option<&str>,
+    text: &str,
+    kind: &'static str,
+    suggestion: Option<String>,
+) {
+    let tag = component_type.tag();
+    let value = text.trim();
+    let what = match kind {
+        "set" => "a set",
+        "interval" => "an interval",
+        _ => "an array",
+    };
+    let tail = match &suggestion {
+        Some(s) => format!(", such as {s}."),
+        None => ".".into(),
+    };
+    let message = match attribute {
+        Some(a) => format!(
+            "`{a}` reads {value}, {what}, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{tail}"
+        ),
+        None => format!(
+            "This `<{tag}>` reads {value}, {what}, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{tail}"
+        ),
+    };
+    let args = [
+        ("componentType", tag.to_string()),
+        (
+            "valueCheck",
+            if attribute.is_some() {
+                "arrayInAttribute"
+            } else {
+                "arrayInContent"
+            }
+            .to_string(),
+        ),
+        ("kind", kind.to_string()),
+        ("value", value.to_string()),
+        ("hasSuggestion", suggestion.is_some().to_string()),
+        ("suggestion", suggestion.clone().unwrap_or_default()),
+        ("source", attribute.unwrap_or_default().to_string()),
+        ("sourceType", "math".to_string()),
+    ];
+    match attribute {
+        Some(a) => {
+            ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
+        }
+        None => {
+            ctx.warn_listing(None, "doenet-i0053", &message, &args, Vec::new());
+        }
+    }
+}
+
 pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -> Vec<Wire> {
     coords
         .into_iter()

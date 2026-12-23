@@ -152,6 +152,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let has_content =
         attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty();
     let (has_displacement, has_xs) = (attrs.displacement.is_some(), !attrs.xs.is_empty());
+    // A piece written as an array, a set or an interval (#3327): its own
+    // `doenet-i0053` explains the count it gives, so no `doenet-w0008`
+    // (DIAGNOSTICS-2.4).
+    let mut not_coords = false;
     let (base, base_named) = if let Some(d) = attrs.displacement {
         (
             point(Some(d), attr::displacement)?,
@@ -168,6 +172,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             })),
             Named::Attr("xs"),
         )
+    } else if let Some((kind, suggestion, text)) = attrs
+        .children
+        .as_ref()
+        .and_then(|nodes| ctx.written_text(nodes))
+        .and_then(|text| super::point::not_coordinates(&text).map(|(k, s)| (k, s, text)))
+    {
+        // Content that isn't coordinates (`[1,2]`): one coordinate, the
+        // blank, with `doenet-i0053`, which explains the count (#3327).
+        super::point::warn_not_coordinates(
+            ctx,
+            ComponentType::Vector,
+            None,
+            &text,
+            kind,
+            suggestion,
+        );
+        not_coords = true;
+        (Some(vec![Wire::missing()]), Named::Content)
     } else if let Some(nodes) = &attrs.children {
         let coords = ctx.coords(nodes)?;
         (
@@ -256,8 +278,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => (None, Named::Content),
     };
-    let tail = point(attrs.tail, attr::tail)?;
-    let head = point(attrs.head, attr::head)?;
+    // A `tail` or `head` written as an array (`tail="[1,2]"`) isn't
+    // coordinates: it gives nothing, with `doenet-i0053` at it (#3327).
+    let mut piece =
+        |name: &'static str, p: Option<PointAttr>, a: Attr| -> Result<Option<Vec<Wire>>> {
+            if let Some(text) = ctx
+                .written_attr_nodes(name)
+                .and_then(|n| ctx.written_text(&n))
+                && let Some((kind, suggestion)) = super::point::not_coordinates(&text)
+            {
+                super::point::warn_not_coordinates(
+                    ctx,
+                    ComponentType::Vector,
+                    Some(name),
+                    &text,
+                    kind,
+                    suggestion,
+                );
+                not_coords = true;
+                return Ok(None);
+            }
+            point(p, a)
+        };
+    let tail = piece("tail", attrs.tail, attr::tail)?;
+    let head = piece("head", attrs.head, attr::head)?;
     let len = |p: &Option<Vec<Wire>>| p.as_ref().map(Vec::len);
     // Two pieces of different dimensions: no value, with a warning
     // (`doenet-w0008`), the first named as written.
@@ -283,7 +327,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (draggable, head_draggable, tail_draggable)
     };
     if let Some((first, first_count, second, second_count)) = mismatch {
-        warn_mismatch(ctx, first, &written, first_count, second, second_count);
+        // A copy whose source's pieces disagree: the source reports it,
+        // not the copy (DIAGNOSTICS-2.4); only a piece this element
+        // writes is its own to report.
+        let writes = |named: &Named| match named {
+            Named::Attr(a) => ctx.written_attr_nodes(a).is_some(),
+            Named::Content => !ctx.content_nodes().is_empty(),
+            Named::Coordinates => true,
+        };
+        let own = writes(&first) || writes(&Named::Attr(second));
+        if !not_coords && own {
+            warn_mismatch(ctx, first, &written, first_count, second, second_count);
+        }
         let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
         wiring.set_planned(Planned {
             tailX: Wire::missing(),

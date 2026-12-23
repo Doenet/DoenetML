@@ -1445,6 +1445,19 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The nodes of attribute `name` as the element writes it, or None.
+    /// The text `nodes` write, when every one of them is text.
+    pub(crate) fn written_text(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.p.rd.dast;
+        let mut out = String::new();
+        for &n in nodes {
+            if d.kind(n) != NodeKind::Text {
+                return None;
+            }
+            out.push_str(d.str(n));
+        }
+        Some(out)
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
