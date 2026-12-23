@@ -100,8 +100,8 @@ component! {
         showCorrectness: by_planner { rendered, boolean },
         colorCorrectness: by_planner { rendered, boolean },
         colorCorrectnessWritten: by_planner { private, boolean },
-        // Whether one of its inputs has focus: the core follows no focus,
-        // so never.
+        // Whether one of its inputs has the reader's focus (their
+        // `focusChanged`).
         focused: by_planner { boolean },
         // How many responses its last submission recorded: each of its
         // responses once it was submitted, else none.

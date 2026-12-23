@@ -996,10 +996,11 @@ pub mod response {
         default_prop: value,
         // A list of texts marked isResponse (#3668): its
         // entries, live and as submitted, one cell each; `response` and
-        // `submitted` are then the entries joined. Empty otherwise.
-        sequence: [responseEntries, submittedEntries]
-            quiet [responseEntries, submittedEntries]
-            written [submittedEntries],
+        // `submitted` are then the entries joined. Of booleans: the same,
+        // in `responseFlags` and `submittedFlags`. Empty otherwise.
+        sequence: [responseEntries, submittedEntries, responseFlags, submittedFlags]
+            quiet [responseEntries, submittedEntries, responseFlags, submittedFlags]
+            written [submittedEntries, submittedFlags],
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
@@ -1019,6 +1020,7 @@ pub mod response {
         let at = Props::AT;
         let mut requests = vec![view.request(at.submitted, view.value(at.response))];
         requests.extend(view.copy_sequence(0, 1));
+        requests.extend(view.copy_sequence(2, 3));
         requests
     }
 }
@@ -1042,7 +1044,7 @@ pub(crate) mod clamp_number {
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
             // Its value as a math, read by its math shape's props, as the
             // current core's (a math there, #2866).
-            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false }), [value]) { private },
+            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false, symbolic: false }), [value]) { private },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(crate::components::values::math::SIMPLIFY),
@@ -1137,7 +1139,10 @@ pub mod tuple {
         let value = match k {
             0 => Wire::absent(),
             1 => Wire::computed(
-                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
                 vec![xs[0]],
             ),
             _ => Wire::computed(

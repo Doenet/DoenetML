@@ -1236,7 +1236,10 @@ impl<'c> Stamp<'c> {
                                 let value = self.slot(m, q);
                                 self.op(
                                     t,
-                                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                                    OpSpec::Sym(SymKind::NumberAsMath {
+                                        writes: false,
+                                        symbolic: false,
+                                    }),
                                     vec![value],
                                 )
                             }

@@ -738,6 +738,9 @@ fn derived_names() -> &'static [&'static str] {
                     .filter(|d| d.echo.is_some())
                     .map(|d| d.name),
             )
+            // And a label, a value of its own on a button or an input only
+            // where a reference names one (`plan_label`, #2984).
+            .chain(std::iter::once("label"))
             .collect();
         names.sort_unstable();
         names.dedup();

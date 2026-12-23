@@ -308,3 +308,20 @@ fn a_bare_reference_to_a_select_of_text_options_shows_its_pick() {
     assert_eq!(text("b"), pick);
     assert_eq!(text("t"), pick);
 }
+
+/// A choice input's `valueToRecordOnSubmit` is its `selectedIndices`, as
+/// the current core's alias is.
+#[test]
+fn value_to_record_on_submit_is_the_selected_indices() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" selectMultiple><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+        <p name="p">[$ci.valueToRecordOnSubmit] [$ci.selectedIndices]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "[] []");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(doc.rendered_text(p), "[1, 3] [1, 3]");
+}

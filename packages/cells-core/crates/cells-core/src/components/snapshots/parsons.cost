@@ -1,19 +1,19 @@
-selection sort: an arrangement, its correctness and its answer's credit: cells 174 · essential 23 · constant 37 · instrs 106 · components 15
-partial credit gives its answer partial credit: cells 73 · essential 12 · constant 25 · instrs 33 · components 8
-an arrangement that is not one is ignored: cells 55 · essential 7 · constant 23 · instrs 23 · components 5
-indents are rounded and held from 0 to maxIndent: cells 44 · essential 5 · constant 22 · instrs 16 · components 4
-maxIndent given, and one that is no integer of at least 1: cells 95 · essential 15 · constant 29 · instrs 48 · components 10
-order only when no block gives an indent: cells 64 · essential 9 · constant 22 · instrs 30 · components 6
-empty rows are kept as gaps between rows and ignored by the grade: cells 55 · essential 7 · constant 23 · instrs 23 · components 5
-horizontal: indentation is not graded: cells 75 · essential 10 · constant 31 · instrs 32 · components 7
-a disabled problem ignores an arrangement: cells 42 · essential 5 · constant 20 · instrs 16 · components 4
-a block's text, indent and distractor: cells 55 · essential 7 · constant 23 · instrs 23 · components 6
-no solution block: cells 31 · essential 3 · constant 19 · instrs 9 · components 3
-a distractor in an anyOrder: cells 57 · essential 7 · constant 25 · instrs 23 · components 6
-nested anyOrder: cells 81 · essential 11 · constant 29 · instrs 37 · components 9
+selection sort: an arrangement, its correctness and its answer's credit: cells 175 · essential 24 · constant 37 · instrs 106 · components 15
+partial credit gives its answer partial credit: cells 74 · essential 13 · constant 25 · instrs 33 · components 8
+an arrangement that is not one is ignored: cells 56 · essential 8 · constant 23 · instrs 23 · components 5
+indents are rounded and held from 0 to maxIndent: cells 45 · essential 6 · constant 22 · instrs 16 · components 4
+maxIndent given, and one that is no integer of at least 1: cells 98 · essential 18 · constant 29 · instrs 48 · components 10
+order only when no block gives an indent: cells 65 · essential 10 · constant 22 · instrs 30 · components 6
+empty rows are kept as gaps between rows and ignored by the grade: cells 56 · essential 8 · constant 23 · instrs 23 · components 5
+horizontal: indentation is not graded: cells 77 · essential 12 · constant 31 · instrs 32 · components 7
+a disabled problem ignores an arrangement: cells 43 · essential 6 · constant 20 · instrs 16 · components 4
+a block's text, indent and distractor: cells 56 · essential 8 · constant 23 · instrs 23 · components 6
+no solution block: cells 32 · essential 4 · constant 19 · instrs 9 · components 3
+a distractor in an anyOrder: cells 58 · essential 8 · constant 25 · instrs 23 · components 6
+nested anyOrder: cells 82 · essential 12 · constant 29 · instrs 37 · components 9
 a block outside a parsons: cells 11 · essential 2 · constant 9 · instrs 0 · components 3
-an anyOrder of one block: cells 57 · essential 7 · constant 25 · instrs 23 · components 6
-one solution block: cells 45 · essential 5 · constant 23 · instrs 16 · components 4
-an empty block: cells 57 · essential 7 · constant 25 · instrs 23 · components 5
-the most blocks, shuffled and their indentation graded: cells 138 · essential 21 · constant 36 · instrs 72 · components 13
+an anyOrder of one block: cells 58 · essential 8 · constant 25 · instrs 23 · components 6
+one solution block: cells 46 · essential 6 · constant 23 · instrs 16 · components 4
+an empty block: cells 58 · essential 8 · constant 25 · instrs 23 · components 5
+the most blocks, shuffled and their indentation graded: cells 139 · essential 22 · constant 36 · instrs 72 · components 13
 one block more than it holds: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
