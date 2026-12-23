@@ -1780,6 +1780,12 @@ impl<'a> PlanCtx<'_, 'a> {
         found.map(str::to_string)
     }
 
+    /// Whether the element extends or copies a referent, whose props it
+    /// takes where it writes none of its own.
+    pub(crate) fn extends(&self) -> bool {
+        self.elem().extend.is_some()
+    }
+
     /// The reference the element extends, as written, when it is an
     /// `extend` written in the source.
     pub(crate) fn extend_shown(&self) -> Option<String> {
@@ -2500,6 +2506,32 @@ impl PlanCtx<'_, '_> {
             let ty = row.component_type;
             if ty.structure_kind().is_none() {
                 return Some(ty);
+            }
+            (t, e) = (at, ae);
+        }
+        None
+    }
+
+    /// Attribute `name` as written on the element's nearest ancestor that
+    /// is no structure (its parent as the current core expands it, as
+    /// [`Self::enclosing_type`]), when that ancestor's type `which`
+    /// accepts and it writes the attribute: `Some(Some(text))` for a
+    /// literal, `Some(None)` for anything else. Presentation as written
+    /// (ADR 0089); a dependency in the tree (ADR 0050).
+    pub(crate) fn enclosing_attr(
+        &self,
+        which: impl Fn(ComponentType) -> bool,
+        name: &str,
+    ) -> Option<Option<String>> {
+        let (mut t, mut e) = (self.t, self.e);
+        while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
+            let ty = row.component_type;
+            if ty.structure_kind().is_none() {
+                if !which(ty) || row.node == NodeId::NONE {
+                    return None;
+                }
+                let a = self.p.rd.dast.attr_peek(row.node, name)?;
+                return Some(self.p.rd.attr_text(a));
             }
             (t, e) = (at, ae);
         }

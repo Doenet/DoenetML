@@ -21,6 +21,13 @@ pub(crate) struct Derived {
     pub(crate) echo: Option<Echo>,
 }
 
+impl Derived {
+    /// Whether type `ty` has it.
+    pub(crate) fn has(&self, ty: ComponentType) -> bool {
+        self.of.contains(&ty)
+    }
+}
+
 /// An attribute echoed where a reference reads it (ADR 0124, 0127): what
 /// the element writes, else what its extend's referent writes, else
 /// `default`, read as `crate::components::define::echo` and `echo_choice`
@@ -33,6 +40,10 @@ pub(crate) struct Echo {
     /// The keywords a keyword attribute takes (`written=value`), the first
     /// its default.
     pub(crate) choices: Option<&'static [&'static str]>,
+    /// An integer: what is written, rounded as `Math.round` rounds, 0
+    /// where that is no number (`valueOnNaN="0"`, as the current core's
+    /// `layer`).
+    pub(crate) integer: bool,
 }
 
 impl Echo {
@@ -56,8 +67,22 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
         echo: Some(Echo {
             default,
             choices: None,
+            integer: false,
         }),
     }
+}
+
+/// The row of an integer echo ([`Echo::integer`]) of `of` named `name`.
+const fn echo_integer(
+    of: &'static [ComponentType],
+    name: &'static str,
+    default: &'static str,
+) -> Derived {
+    let mut row = echo(of, name, default);
+    if let Some(echo) = row.echo.as_mut() {
+        echo.integer = true;
+    }
+    row
 }
 
 /// The row of a keyword echo of `of` named `name`.
@@ -74,6 +99,7 @@ const fn echo_choice(
         echo: Some(Echo {
             default: super::define::choice_value(choices[0]),
             choices: Some(choices),
+            integer: false,
         }),
     }
 }
@@ -160,6 +186,97 @@ const FUNCTIONS: &[ComponentType] = &[
 ];
 
 /// Every derived prop.
+/// The graphical objects (`GraphicalComponent.js`), whose `layer` is an
+/// integer, 0 where it is no number.
+const LAYERED_GRAPHICAL: &[ComponentType] = &[
+    ComponentType::Angle,
+    ComponentType::BestFitLine,
+    ComponentType::Circle,
+    ComponentType::CobwebPolyline,
+    ComponentType::Curve,
+    ComponentType::Endpoint,
+    ComponentType::EquilibriumCurve,
+    ComponentType::EquilibriumLine,
+    ComponentType::EquilibriumPoint,
+    ComponentType::Line,
+    ComponentType::LineSegment,
+    ComponentType::Parabola,
+    ComponentType::Pegboard,
+    ComponentType::Point,
+    ComponentType::Polygon,
+    ComponentType::PolygonOverIterations,
+    ComponentType::Polyline,
+    ComponentType::PolylineOverIterations,
+    ComponentType::Ray,
+    ComponentType::Rectangle,
+    ComponentType::RegionBetweenCurveXAxis,
+    ComponentType::RegionBetweenCurves,
+    ComponentType::RegionHalfPlane,
+    ComponentType::RegularPolygon,
+    ComponentType::SlopeField,
+    ComponentType::StickyGroup,
+    ComponentType::Triangle,
+    ComponentType::Vector,
+    ComponentType::VectorField,
+];
+/// The math, number and text values, labels and images and functions that
+/// a graph may show, whose `layer` is a number.
+const LAYERED_VALUES: &[ComponentType] = &[
+    ComponentType::Abs,
+    ComponentType::ArgMax,
+    ComponentType::ArgMin,
+    ComponentType::Ceil,
+    ComponentType::ClampFunction,
+    ComponentType::ClampNumber,
+    ComponentType::ConvertSetToList,
+    ComponentType::Coords,
+    ComponentType::Count,
+    ComponentType::Derivative,
+    ComponentType::ElectronConfiguration,
+    ComponentType::Evaluate,
+    ComponentType::ExtractMath,
+    ComponentType::ExtractMathOperator,
+    ComponentType::Floor,
+    ComponentType::Function,
+    ComponentType::Gcd,
+    ComponentType::Image,
+    ComponentType::IntComma,
+    ComponentType::Integer,
+    ComponentType::Interval,
+    ComponentType::Label,
+    ComponentType::Latex,
+    ComponentType::Lcm,
+    ComponentType::InlineMath,
+    ComponentType::Math,
+    ComponentType::Matrix,
+    ComponentType::Max,
+    ComponentType::DisplayMath,
+    ComponentType::NumberedDisplayMath,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::NumberedEquation,
+    ComponentType::Min,
+    ComponentType::Mod,
+    ComponentType::MathRow,
+    ComponentType::Number,
+    ComponentType::PeriodicSet,
+    ComponentType::PiecewiseFunction,
+    ComponentType::Pluralize,
+    ComponentType::Product,
+    ComponentType::RightHandSide,
+    ComponentType::Round,
+    ComponentType::SetSmallToZero,
+    ComponentType::Sign,
+    ComponentType::StandardDeviation,
+    ComponentType::SubsetOfReals,
+    ComponentType::Sum,
+    ComponentType::Text,
+    ComponentType::Variance,
+    ComponentType::WrapFunctionPeriodic,
+    ComponentType::WrapNumberPeriodic,
+    ComponentType::AxisLabel,
+];
+
 pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: &[ComponentType::Number],
@@ -523,6 +640,12 @@ pub(crate) const DERIVED: &[Derived] = &[
         "prefill",
         "",
     ),
+    // The layer it is drawn on, 0 by default (a legend's 1): a graphical
+    // object's an integer, 0 where what is written is no number; a value's
+    // a number. The view keeps sending the attribute as written.
+    echo_integer(LAYERED_GRAPHICAL, "layer", "0"),
+    echo_integer(&[ComponentType::Legend], "layer", "1"),
+    echo(LAYERED_VALUES, "layer", "0"),
 ];
 
 // A row's place is a `u8` (`PropSel::Derived`).
@@ -541,7 +664,7 @@ pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static
         let mut by_type = vec![Vec::new(); ComponentType::ALL.len()];
         for (i, d) in DERIVED.iter().enumerate() {
             if d.echo.is_some() {
-                for &t in d.of {
+                for &t in ComponentType::ALL.iter().filter(|&&t| d.has(t)) {
                     by_type[t as usize].push(i as u8);
                 }
             }
@@ -564,7 +687,7 @@ impl ComponentType {
         let (op, d) = DERIVED
             .iter()
             .enumerate()
-            .find(|(_, d)| d.of.contains(&self) && d.name == name)?;
+            .find(|(_, d)| d.has(self) && d.name == name)?;
         let mut idx = [0u8; MAX_PARTS];
         for (slot, arg) in idx.iter_mut().zip(d.args) {
             *slot = self.prop_index(arg)? as u8;

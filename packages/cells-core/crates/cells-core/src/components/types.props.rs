@@ -285,6 +285,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("aggregateScores", Is(C::Boolean)),
     ("asList", Is(C::Boolean)),
     ("open", Is(C::Boolean)),
+    ("boxed", Is(C::Boolean)),
     // A random draw's parameters.
     ("mean", Is(C::Number)),
     ("variance", Is(C::Number)),

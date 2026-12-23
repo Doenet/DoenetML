@@ -2,17 +2,19 @@
     "summary": {
         "attribute_errors": 20,
         "attributes": 4829,
+        "deferred": ["doenetML (#4057)"],
+        "deferred_properties": 266,
         "missing_by_kind": {
-            "attribute echo": 100,
-            "computed": 1404,
-            "meta": 1415,
+            "attribute echo": 99,
+            "computed": 1361,
+            "meta": 1080,
             "style": 292
         },
-        "missing_properties": 3211,
+        "missing_properties": 2832,
         "probed_tags": 266,
-        "properties": 6372,
-        "property_errors": 27,
-        "refused_attributes": 1253,
+        "properties": 6116,
+        "property_errors": 25,
+        "refused_attributes": 1250,
         "schema_tags_not_in_cells": [
             "else",
             "asList",
@@ -35,7 +37,7 @@
             "controlVectors"
         ],
         "unprobed_tags": [],
-        "unreachable_properties": 116
+        "unreachable_properties": 106
     },
     "tags": {
         "abs": {
@@ -71,10 +73,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -82,7 +82,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": [
                 "hide",
                 "disabled",
@@ -103,11 +103,10 @@
         "activity": {
             "attributes": 34,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": [
                 "displayDigitsForCreditAchieved",
                 "level",
@@ -118,15 +117,9 @@
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "and": {
@@ -138,11 +131,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -171,68 +163,42 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 26,
+            "properties": 25,
             "refused": ["disabled", "maskLabel"]
         },
         "animateFromSequence": {
             "attributes": 17,
             "missing": {
-                "computed": ["currentAnimationDirection"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 15,
+            "properties": 14,
             "refused": []
         },
         "annotation": {
             "attributes": 11,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 12,
+            "properties": 11,
             "refused": ["hide"]
         },
         "annotations": {
             "attributes": 6,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide"]
         },
         "answer": {
             "attributes": 46,
             "missing": {
                 "attribute echo": ["creditByAttempt"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 60,
+            "properties": 59,
             "refused": [
                 "hide",
                 "expandOnCompare",
@@ -248,9 +214,9 @@
         "anyOrder": {
             "attributes": 8,
             "missing": {
-                "meta": ["hide", "styleNumber", "doenetML"]
+                "meta": ["hide", "styleNumber"]
             },
-            "properties": 4,
+            "properties": 3,
             "refused": ["hide", "rendered", "asList"]
         },
         "argMax": {
@@ -288,10 +254,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -299,7 +263,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 50,
+            "properties": 49,
             "refused": [
                 "hide",
                 "disabled",
@@ -352,10 +316,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -363,7 +325,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 50,
+            "properties": 49,
             "refused": [
                 "hide",
                 "disabled",
@@ -394,21 +356,14 @@
                     "aggregateScores",
                     "creditAchieved",
                     "percentCreditAchieved",
-                    "boxed",
                     "sectionNumber",
                     "ownNumber",
                     "title"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": [
                 "hide",
                 "aggregateScores",
@@ -445,8 +400,7 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -454,42 +408,36 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 37,
+            "properties": 36,
             "refused": ["hide", "disabled"]
         },
         "attr": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "attractTo": {
             "attributes": 8,
             "missing": {},
-            "properties": 10,
+            "properties": 9,
             "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "attractToConstraint": {
             "attributes": 7,
             "missing": {},
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "attractToGrid": {
             "attributes": 16,
             "missing": {},
-            "properties": 18,
+            "properties": 17,
             "refused": ["hide", "disabled", "dz", "zOffset", "zThreshold"],
             "unnamed": true
         },
@@ -510,11 +458,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": [
                 "hide",
                 "disabled",
@@ -546,10 +493,8 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "hidden",
                     "disabled",
-                    "doenetML",
                     "draggable"
                 ],
                 "style": [
@@ -560,7 +505,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 38,
+            "properties": 37,
             "refused": [
                 "disabled",
                 "applyStyleToLabel",
@@ -573,7 +518,7 @@
         "bezierControls": {
             "attributes": 7,
             "missing": {},
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled", "alwaysVisible"],
             "unnamed": true
         },
@@ -586,7 +531,6 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation",
-                    "numItems",
                     "binEdges"
                 ],
                 "meta": [
@@ -594,53 +538,34 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 15,
+            "properties": 14,
             "refused": ["hide", "disabled"]
         },
         "block": {
             "attributes": 8,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 11,
+            "properties": 10,
             "refused": ["hide"]
         },
         "blockQuote": {
             "attributes": 6,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide"]
         },
         "boolean": {
             "attributes": 18,
             "missing": {
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "disabled",
                 "symbolicEquality",
@@ -661,15 +586,9 @@
             "attributes": 15,
             "missing": {
                 "computed": ["shortDescription", "focused", "anchor", "text"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"]
             },
-            "properties": 21,
+            "properties": 20,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "br": {
@@ -680,72 +599,47 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"]
         },
         "c": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "callAction": {
             "attributes": 18,
             "missing": {
                 "computed": ["anchor"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["draggable", "anchor", "positionFromAnchor", "numbers"]
         },
         "caption": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "cascade": {
             "attributes": 16,
             "missing": {
                 "computed": ["asList"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 12,
+            "properties": 11,
             "refused": ["hide"]
         },
         "cascadeMessage": {
@@ -763,16 +657,10 @@
                     "percentCreditAchieved",
                     "text"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness"]
             },
-            "properties": 21,
+            "properties": 20,
             "refused": [
                 "hide",
                 "aggregateScores",
@@ -789,7 +677,7 @@
         "case": {
             "attributes": 6,
             "missing": {},
-            "properties": 9,
+            "properties": 8,
             "property_errors": [
                 "hide: doenet-w0104",
                 "styleNumber: doenet-w0104",
@@ -798,7 +686,6 @@
                 "disabled: doenet-w0104",
                 "fixed: doenet-w0104",
                 "fixLocation: doenet-w0104",
-                "doenetML: doenet-w0104",
                 "conditionSatisfied: doenet-w0104"
             ],
             "refused": ["hide"]
@@ -836,10 +723,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -847,7 +732,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": [
                 "hide",
                 "disabled",
@@ -868,24 +753,18 @@
         "cell": {
             "attributes": 13,
             "missing": {
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 19,
+            "properties": 18,
             "refused": []
         },
         "cellBlock": {
             "attributes": 8,
             "missing": {
                 "attribute echo": ["rowNum", "colNum"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 10,
+            "properties": 9,
             "refused": ["hide"]
         },
         "chart": {
@@ -911,15 +790,9 @@
                     "binCounts",
                     "prefigureXML"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 39,
+            "properties": 38,
             "refused": [
                 "disabled",
                 "width",
@@ -948,9 +821,9 @@
             "missing": {
                 "attribute echo": ["feedbackCodes"],
                 "computed": ["math"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 16,
+            "properties": 15,
             "refused": ["disabled"]
         },
         "choiceInput": {
@@ -963,9 +836,9 @@
                     "choiceMaths",
                     "valueToRecordOnSubmit"
                 ],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 30,
+            "properties": 29,
             "refused": []
         },
         "circle": {
@@ -985,11 +858,9 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "draggable",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "styleDescription",
@@ -998,7 +869,7 @@
                     "fillStyleDescription"
                 ]
             },
-            "properties": 44,
+            "properties": 43,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -1058,10 +929,8 @@
                     "hide",
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1071,7 +940,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 55,
+            "properties": 54,
             "refused": [
                 "hide",
                 "disabled",
@@ -1132,10 +1001,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1143,7 +1010,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -1178,17 +1045,10 @@
                     "length",
                     "center"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 47,
+            "properties": 46,
             "refused": [
                 "disabled",
                 "applyStyleToLabel",
@@ -1213,23 +1073,17 @@
             "attributes": 18,
             "missing": {
                 "attribute echo": ["width", "height"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 21,
+            "properties": 20,
             "refused": ["hide"]
         },
         "collect": {
             "attributes": 3,
             "missing": {
-                "meta": ["hidden", "disabled", "doenetML"]
+                "meta": ["hidden", "disabled"]
             },
-            "properties": 7,
+            "properties": 6,
             "refused": []
         },
         "column": {
@@ -1242,15 +1096,9 @@
                     "topBorder",
                     "endBorder"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 13,
+            "properties": 12,
             "refused": ["hide"]
         },
         "conclusion": {
@@ -1267,16 +1115,10 @@
                     "creditAchieved",
                     "percentCreditAchieved"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness"]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": [
                 "hide",
                 "aggregateScores",
@@ -1293,12 +1135,11 @@
         "conditionalContent": {
             "attributes": 7,
             "missing": {},
-            "properties": 8,
+            "properties": 7,
             "property_errors": [
                 "styleNumber: doenet-w0104",
                 "isResponse: doenet-w0104",
-                "disabled: doenet-w0104",
-                "doenetML: doenet-w0104"
+                "disabled: doenet-w0104"
             ],
             "refused": ["disabled"]
         },
@@ -1310,52 +1151,51 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"]
         },
         "constrainTo": {
             "attributes": 7,
             "missing": {},
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "constrainToGraph": {
             "attributes": 7,
             "missing": {},
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "constrainToGrid": {
             "attributes": 12,
             "missing": {},
-            "properties": 14,
+            "properties": 13,
             "refused": ["hide", "disabled", "dz", "zOffset"],
             "unnamed": true
         },
         "constrainToInterior": {
             "attributes": 7,
             "missing": {},
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "constraintUnion": {
             "attributes": 6,
             "missing": {},
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "controlVectors": {
             "attributes": 16,
             "missing": {},
-            "properties": 21,
+            "properties": 20,
             "refused": ["hide", "disabled", "asList", "maxNumber", "unordered"],
             "unnamed": true
         },
@@ -1391,10 +1231,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1402,7 +1240,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 50,
+            "properties": 49,
             "refused": [
                 "hide",
                 "disabled",
@@ -1438,10 +1276,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1449,7 +1285,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": ["disabled"]
         },
         "count": {
@@ -1480,10 +1316,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1491,7 +1325,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -1510,61 +1344,33 @@
         "cumulativeMax": {
             "attributes": 14,
             "missing": {
-                "computed": ["numItems"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "cumulativeMin": {
             "attributes": 14,
             "missing": {
-                "computed": ["numItems"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "cumulativeProduct": {
             "attributes": 14,
             "missing": {
-                "computed": ["numItems"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "cumulativeSum": {
             "attributes": 14,
             "missing": {
-                "computed": ["numItems"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "curve": {
@@ -1592,15 +1398,13 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "draggable",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 48,
+            "properties": 47,
             "property_errors": [
                 "controlVectors: cells-unsupported",
                 "controlPoints: cells-unsupported"
@@ -1620,26 +1424,19 @@
         "definition": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "delete": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "derivative": {
@@ -1662,14 +1459,7 @@
                     "numDerivatives",
                     "derivVariables"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1678,7 +1468,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 55,
+            "properties": 54,
             "refused": [
                 "disabled",
                 "applyStyleToLabel",
@@ -1690,30 +1480,17 @@
         "description": {
             "attributes": 6,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide"]
         },
         "differences": {
             "attributes": 14,
             "missing": {
-                "computed": ["numItems"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "displayDoenetML": {
@@ -1724,8 +1501,7 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1733,28 +1509,23 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 12,
+            "properties": 11,
             "refused": ["hide", "disabled"]
         },
         "div": {
             "attributes": 15,
             "missing": {
                 "computed": ["submitLabel"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
         },
         "document": {
             "attributes": 11,
             "missing": {},
-            "properties": 17,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "xmlns",
-                "type",
-                "lang"
-            ]
+            "properties": 16,
+            "refused": ["displayDigitsForCreditAchieved", "xmlns", "type"]
         },
         "eigenDecomposition": {
             "attributes": 11,
@@ -1771,11 +1542,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 16,
+            "properties": 15,
             "refused": ["hide", "disabled"]
         },
         "electronConfiguration": {
@@ -1809,10 +1579,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1820,7 +1588,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": [
                 "hide",
                 "disabled",
@@ -1845,26 +1613,19 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "em": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "endpoint": {
@@ -1885,14 +1646,7 @@
                     "z",
                     "value"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1901,7 +1655,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 41,
+            "properties": 40,
             "refused": [
                 "disabled",
                 "applyStyleToLabel",
@@ -1939,15 +1693,13 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "draggable",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 50,
+            "properties": 49,
             "property_errors": [
                 "controlVectors: cells-unsupported",
                 "controlPoints: cells-unsupported"
@@ -1985,11 +1737,9 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "draggable",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -1999,7 +1749,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 39,
+            "properties": 38,
             "refused": [
                 "disabled",
                 "applyStyleToLabel",
@@ -2025,14 +1775,7 @@
                     "z",
                     "value"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2041,7 +1784,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 41,
+            "properties": 40,
             "refused": [
                 "disabled",
                 "applyStyleToLabel",
@@ -2081,10 +1824,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2092,7 +1833,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 54,
+            "properties": 53,
             "refused": [
                 "hide",
                 "disabled",
@@ -2111,21 +1852,19 @@
         "example": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "exercise": {
             "attributes": 34,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": [
                 "displayDigitsForCreditAchieved",
                 "level",
@@ -2135,11 +1874,10 @@
         "exercises": {
             "attributes": 34,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "extractMath": {
@@ -2175,10 +1913,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2186,7 +1922,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -2224,10 +1960,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2235,18 +1969,17 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 26,
+            "properties": 25,
             "refused": ["hide", "disabled", "isLatex"]
         },
         "feedback": {
             "attributes": 6,
             "missing": {},
-            "properties": 7,
+            "properties": 6,
             "property_errors": [
                 "styleNumber: doenet-w0104",
                 "isResponse: doenet-w0104",
-                "disabled: doenet-w0104",
-                "doenetML: doenet-w0104"
+                "disabled: doenet-w0104"
             ],
             "refused": ["updateWith"]
         },
@@ -2258,26 +1991,19 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"]
         },
         "figure": {
             "attributes": 8,
             "missing": {
                 "computed": ["caption"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 11,
+            "properties": 10,
             "refused": ["hide"]
         },
         "floor": {
@@ -2313,10 +2039,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2324,7 +2048,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": [
                 "hide",
                 "disabled",
@@ -2346,15 +2070,9 @@
             "attributes": 6,
             "missing": {
                 "computed": ["text", "footnoteTag"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 10,
+            "properties": 9,
             "refused": ["hide"]
         },
         "fractionInput": {
@@ -2377,9 +2095,9 @@
                     "immediateValue",
                     "text"
                 ],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 32,
+            "properties": 31,
             "refused": [
                 "format",
                 "functionSymbols",
@@ -2406,14 +2124,7 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2422,7 +2133,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
         },
         "functionIterates": {
@@ -2441,11 +2152,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 19,
+            "properties": 18,
             "refused": [
                 "hide",
                 "disabled",
@@ -2482,10 +2192,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2493,7 +2201,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -2512,15 +2220,9 @@
         "givenAnswer": {
             "attributes": 6,
             "missing": {
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML",
-                    "hide"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "hide"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "graph": {
@@ -2533,37 +2235,28 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation",
-                    "xLabel",
-                    "yLabel",
                     "hasAuthorAnnotations",
                     "prefigureXML",
                     "effectiveRenderer"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 50,
+            "properties": 49,
             "refused": [
                 "hide",
                 "addControls",
                 "controlsPosition",
                 "xTickScaleFactor",
                 "yTickScaleFactor",
-                "hideOffGraphIndicators",
-                "decorative"
+                "hideOffGraphIndicators"
             ]
         },
         "group": {
             "attributes": 8,
             "missing": {
-                "meta": ["styleNumber", "doenetML"]
+                "meta": ["styleNumber"]
             },
-            "properties": 4,
+            "properties": 3,
             "refused": []
         },
         "hasSameFactoring": {
@@ -2575,11 +2268,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -2601,9 +2293,9 @@
             "attributes": 6,
             "missing": {
                 "computed": ["title"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 10,
+            "properties": 9,
             "refused": []
         },
         "hr": {
@@ -2614,11 +2306,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"]
         },
         "iff": {
@@ -2630,11 +2321,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -2660,13 +2350,11 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 31,
+            "properties": 30,
             "refused": [
                 "disabled",
                 "asFileName",
@@ -2685,11 +2373,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -2723,26 +2410,19 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["hide", "disabled", "asList"]
         },
         "insert": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "intComma": {
@@ -2765,10 +2445,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2776,7 +2454,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 26,
+            "properties": 25,
             "refused": ["hide", "disabled", "isLatex"]
         },
         "integer": {
@@ -2798,10 +2476,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2809,7 +2485,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 25,
+            "properties": 24,
             "refused": [
                 "hide",
                 "disabled",
@@ -2821,9 +2497,9 @@
         "intersection": {
             "attributes": 7,
             "missing": {
-                "meta": ["styleNumber", "isResponse", "doenetML"]
+                "meta": ["styleNumber", "isResponse"]
             },
-            "properties": 4,
+            "properties": 3,
             "refused": ["disabled"]
         },
         "interval": {
@@ -2859,10 +2535,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2870,7 +2544,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": ["disabled", "renderMode", "unordered", "assumptions"]
         },
         "introduction": {
@@ -2887,16 +2561,10 @@
                     "creditAchieved",
                     "percentCreditAchieved"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness"]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": [
                 "hide",
                 "aggregateScores",
@@ -2918,8 +2586,7 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2927,7 +2594,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": ["hide", "disabled"]
         },
         "ionicCompound": {
@@ -2938,8 +2605,7 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -2947,7 +2613,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["hide", "disabled", "symbol", "atomicNumber", "charge"]
         },
         "isBetween": {
@@ -2960,11 +2626,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 24,
+            "properties": 23,
             "refused": [
                 "hide",
                 "disabled",
@@ -2991,11 +2656,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -3022,11 +2686,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -3053,11 +2716,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -3079,21 +2741,14 @@
             "attributes": 13,
             "missing": {
                 "computed": ["anchor", "hasLatex", "text", "latex"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
                 "style": [
                     "textColor",
                     "backgroundColor",
                     "textStyleDescription"
                 ]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": ["maskLabel"]
         },
         "latex": {
@@ -3118,9 +2773,7 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
+                    "hidden"
                 ],
                 "style": [
                     "textColor",
@@ -3128,7 +2781,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 27,
+            "properties": 26,
             "refused": ["hide", "isLatex"]
         },
         "lcm": {
@@ -3159,10 +2812,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3170,7 +2821,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -3190,16 +2841,9 @@
             "attributes": 13,
             "missing": {
                 "computed": ["label"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 16,
+            "properties": 15,
             "refused": [
                 "hide",
                 "applyStyleToLabel",
@@ -3212,9 +2856,9 @@
             "attributes": 15,
             "missing": {
                 "computed": ["submitLabel"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 21,
+            "properties": 20,
             "refused": ["displayDigitsForCreditAchieved"]
         },
         "line": {
@@ -3236,11 +2880,9 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "draggable",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3250,7 +2892,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 37,
+            "properties": 36,
             "refused": ["disabled", "maskLabel", "draggable"]
         },
         "lineSegment": {
@@ -3263,17 +2905,10 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 31,
+            "properties": 30,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -3285,15 +2920,9 @@
         "list": {
             "attributes": 19,
             "missing": {
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": [
                 "disabled",
                 "functionSymbols",
@@ -3305,9 +2934,9 @@
         "lorem": {
             "attributes": 13,
             "missing": {
-                "meta": ["hide", "styleNumber", "isResponse", "doenetML"]
+                "meta": ["hide", "styleNumber", "isResponse"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"]
         },
         "lq": {
@@ -3319,11 +2948,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "lsq": {
@@ -3335,40 +2963,32 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "m": {
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
                 "style": [
                     "textColor",
                     "backgroundColor",
                     "textStyleDescription"
                 ]
             },
-            "properties": 18,
+            "properties": 17,
             "refused": []
         },
         "match": {
             "attributes": 8,
             "missing": {
-                "meta": ["styleNumber", "doenetML"]
+                "meta": ["styleNumber"]
             },
-            "properties": 4,
+            "properties": 3,
             "refused": ["rendered", "asList"]
         },
         "matchesPattern": {
@@ -3381,11 +3001,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 30,
+            "properties": 29,
             "refused": [
                 "hide",
                 "disabled",
@@ -3413,16 +3032,10 @@
                     "numSubmittedResponses",
                     "shortDescription"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness"]
             },
-            "properties": 38,
+            "properties": 37,
             "refused": [
                 "hide",
                 "showCorrectness",
@@ -3450,10 +3063,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3461,7 +3072,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": ["disabled"]
         },
         "mathInput": {
@@ -3480,21 +3091,13 @@
                     "focused",
                     "anchor",
                     "rawRendererValue",
-                    "matrixSize",
-                    "matrix",
                     "rows",
                     "columns",
                     "numListItems"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"]
             },
-            "properties": 54,
+            "properties": 53,
             "refused": ["format", "draggable", "anchor", "positionFromAnchor"]
         },
         "matrix": {
@@ -3530,10 +3133,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3541,7 +3142,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": [
                 "hide",
                 "disabled",
@@ -3576,9 +3177,9 @@
                     "columns",
                     "rows"
                 ],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 35,
+            "properties": 34,
             "refused": [
                 "functionSymbols",
                 "splitSymbols",
@@ -3614,10 +3215,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3625,7 +3224,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -3645,21 +3244,14 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
                 "style": [
                     "textColor",
                     "backgroundColor",
                     "textStyleDescription"
                 ]
             },
-            "properties": 17,
+            "properties": 16,
             "refused": []
         },
         "mdash": {
@@ -3671,25 +3263,31 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "mdn": {
             "attributes": 10,
             "missing": {
                 "computed": ["anchor"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
+                "style": [
+                    "textColor",
+                    "backgroundColor",
+                    "textStyleDescription"
+                ]
+            },
+            "properties": 16,
+            "refused": []
+        },
+        "me": {
+            "attributes": 10,
+            "missing": {
+                "computed": ["anchor", "math"],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3697,27 +3295,6 @@
                 ]
             },
             "properties": 17,
-            "refused": []
-        },
-        "me": {
-            "attributes": 10,
-            "missing": {
-                "computed": ["anchor", "math"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
-                "style": [
-                    "textColor",
-                    "backgroundColor",
-                    "textStyleDescription"
-                ]
-            },
-            "properties": 18,
             "refused": []
         },
         "mean": {
@@ -3748,10 +3325,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3759,7 +3334,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -3803,10 +3378,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3814,7 +3387,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -3834,21 +3407,14 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
                 "style": [
                     "textColor",
                     "backgroundColor",
                     "textStyleDescription"
                 ]
             },
-            "properties": 19,
+            "properties": 18,
             "refused": []
         },
         "min": {
@@ -3879,10 +3445,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3890,7 +3454,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -3934,10 +3498,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -3945,7 +3507,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -3970,17 +3532,17 @@
             "attributes": 7,
             "missing": {
                 "attribute echo": ["rendered"],
-                "meta": ["hide", "doenetML"]
+                "meta": ["hide"]
             },
-            "properties": 3,
+            "properties": 2,
             "refused": []
         },
         "moduleAttributes": {
             "attributes": 6,
             "missing": {
-                "meta": ["hide", "styleNumber", "isResponse", "doenetML"]
+                "meta": ["hide", "styleNumber", "isResponse"]
             },
-            "properties": 4,
+            "properties": 3,
             "refused": ["hide"]
         },
         "mrow": {
@@ -3992,9 +3554,7 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
+                    "hidden"
                 ],
                 "style": [
                     "textColor",
@@ -4002,7 +3562,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 19,
+            "properties": 18,
             "refused": ["hide", "draggable", "anchor", "positionFromAnchor"]
         },
         "nbsp": {
@@ -4014,11 +3574,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "ndash": {
@@ -4030,11 +3589,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "not": {
@@ -4046,11 +3604,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -4071,11 +3628,10 @@
         "note": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "number": {
@@ -4086,10 +3642,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -4097,17 +3651,16 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 25,
+            "properties": 24,
             "refused": ["disabled"]
         },
         "objectives": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "odeSystem": {
@@ -4119,8 +3672,7 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -4128,31 +3680,25 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["hide", "disabled", "number"]
         },
         "ol": {
             "attributes": 17,
             "missing": {
                 "computed": ["submitLabel"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
         },
         "option": {
             "attributes": 8,
             "missing": {
                 "attribute echo": ["selectForVariants"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 10,
+            "properties": 9,
             "refused": ["hide", "selectForVariants", "selectWeight"]
         },
         "or": {
@@ -4164,11 +3710,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -4194,63 +3739,44 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "orbitalDiagramInput": {
             "attributes": 9,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 15,
+            "properties": 14,
             "refused": ["hide"]
         },
         "p": {
             "attributes": 15,
             "missing": {
                 "computed": ["submitLabel"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 21,
+            "properties": 20,
             "refused": ["displayDigitsForCreditAchieved"]
         },
         "page": {
             "attributes": 6,
             "missing": {
                 "computed": ["asList"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "paginator": {
             "attributes": 7,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 10,
+            "properties": 9,
             "refused": ["hide"]
         },
         "paginatorControls": {
@@ -4262,15 +3788,9 @@
                     "pageLabel",
                     "disabledDirectly"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 12,
+            "properties": 11,
             "refused": ["hide"]
         },
         "parabola": {
@@ -4290,15 +3810,13 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "draggable",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 38,
+            "properties": 37,
             "refused": [
                 "disabled",
                 "applyStyleToLabel",
@@ -4318,51 +3836,36 @@
         "paragraphs": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "parsons": {
             "attributes": 13,
             "missing": {
                 "computed": ["label", "shortDescription", "focused"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 28,
+            "properties": 27,
             "refused": ["hide", "forAnswer"]
         },
         "part": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "pegboard": {
             "attributes": 11,
             "missing": {
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 13,
+            "properties": 12,
             "refused": ["disabled"]
         },
         "periodicSet": {
@@ -4397,10 +3900,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -4408,7 +3909,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 59,
+            "properties": 58,
             "refused": [
                 "hide",
                 "disabled",
@@ -4451,10 +3952,8 @@
                     "hide",
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -4464,7 +3963,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 52,
+            "properties": 51,
             "refused": [
                 "hide",
                 "disabled",
@@ -4500,10 +3999,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -4511,7 +4008,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 28,
+            "properties": 27,
             "refused": ["hide", "disabled", "isLatex"]
         },
         "point": {
@@ -4528,14 +4025,7 @@
                     "numDimensionsForConstraints",
                     "value"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4544,7 +4034,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 39,
+            "properties": 38,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -4568,14 +4058,7 @@
                     "numDimensions",
                     "numSides"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -4583,7 +4066,7 @@
                     "fillStyleDescription"
                 ]
             },
-            "properties": 41,
+            "properties": 40,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -4607,17 +4090,10 @@
                     "allowDilation",
                     "numDimensions"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -4628,24 +4104,18 @@
         "pre": {
             "attributes": 6,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide"]
         },
         "premise": {
             "attributes": 7,
             "missing": {
                 "computed": ["text"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": []
         },
         "pretzel": {
@@ -4656,16 +4126,10 @@
                     "showCorrectness",
                     "numSubmittedResponses"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness"]
             },
-            "properties": 29,
+            "properties": 28,
             "refused": [
                 "hide",
                 "matchPartial",
@@ -4680,11 +4144,10 @@
         "problem": {
             "attributes": 34,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": [
                 "displayDigitsForCreditAchieved",
                 "level",
@@ -4694,11 +4157,10 @@
         "problems": {
             "attributes": 34,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "product": {
@@ -4729,10 +4191,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -4740,7 +4200,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -4769,19 +4229,12 @@
                     "aggregateScores",
                     "creditAchieved",
                     "percentCreditAchieved",
-                    "boxed",
                     "title"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
             },
-            "properties": 31,
+            "properties": 30,
             "refused": [
                 "hide",
                 "aggregateScores",
@@ -4806,25 +4259,18 @@
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "question": {
             "attributes": 34,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": [
                 "displayDigitsForCreditAchieved",
                 "level",
@@ -4845,15 +4291,13 @@
                 "meta": [
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "draggable",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 26,
+            "properties": 25,
             "refused": ["disabled", "maskLabel", "draggable"]
         },
         "rectangle": {
@@ -4871,14 +4315,7 @@
                     "numDimensions",
                     "numSides"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -4886,7 +4323,7 @@
                     "fillStyleDescription"
                 ]
             },
-            "properties": 43,
+            "properties": 42,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -4910,59 +4347,38 @@
             "attributes": 9,
             "missing": {
                 "computed": ["text"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 12,
+            "properties": 11,
             "refused": ["textType"]
         },
         "regionBetweenCurveXAxis": {
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 16,
+            "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regionBetweenCurves": {
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 17,
+            "properties": 16,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regionHalfPlane": {
             "attributes": 13,
             "missing": {
                 "computed": ["label"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 16,
+            "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regularPolygon": {
@@ -4981,14 +4397,7 @@
                     "circumRadius",
                     "inRadius"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -4996,7 +4405,7 @@
                     "fillStyleDescription"
                 ]
             },
-            "properties": 46,
+            "properties": 45,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -5018,17 +4427,17 @@
         "repeat": {
             "attributes": 9,
             "missing": {
-                "meta": ["styleNumber", "hidden", "disabled", "doenetML"]
+                "meta": ["styleNumber", "hidden", "disabled"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["disabled"]
         },
         "repeatForSequence": {
             "attributes": 15,
             "missing": {
-                "meta": ["styleNumber", "hidden", "disabled", "doenetML"]
+                "meta": ["styleNumber", "hidden", "disabled"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["disabled"]
         },
         "rightHandSide": {
@@ -5050,10 +4459,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -5061,7 +4468,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": ["disabled"]
         },
         "round": {
@@ -5097,10 +4504,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -5108,7 +4513,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -5129,9 +4534,9 @@
         "row": {
             "attributes": 12,
             "missing": {
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": []
         },
         "rq": {
@@ -5143,11 +4548,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "rsq": {
@@ -5159,11 +4563,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide", "disabled"]
         },
         "sampleMultivariateRandomNumber": {
@@ -5182,11 +4585,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 21,
+            "properties": 20,
             "refused": ["hide", "disabled"]
         },
         "samplePrimeNumbers": {
@@ -5204,11 +4606,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["hide", "disabled"]
         },
         "sampleRandomNumbers": {
@@ -5229,23 +4630,14 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation",
-                    "step",
-                    "from",
-                    "to",
                     "means",
                     "standardDeviations",
                     "variances",
                     "weights"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 33,
+            "properties": 32,
             "refused": ["disabled"]
         },
         "sbsGroup": {
@@ -5258,15 +4650,9 @@
                     "margins",
                     "vAligns"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 13,
+            "properties": 12,
             "refused": ["hide"]
         },
         "searchSorted": {
@@ -5285,34 +4671,32 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["hide", "disabled", "asList"]
         },
         "section": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "select": {
             "attributes": 10,
-            "missing": {},
-            "properties": 9,
+            "missing": {
+                "computed": ["numItems"]
+            },
+            "properties": 8,
             "property_errors": [
                 "styleNumber: doenet-w0104",
                 "isResponse: doenet-w0104",
                 "hidden: doenet-w0104",
-                "disabled: doenet-w0104",
-                "doenetML: doenet-w0104",
-                "numItems: doenet-w0104"
+                "disabled: doenet-w0104"
             ],
             "refused": ["disabled"]
         },
@@ -5326,15 +4710,9 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "selectPrimeNumbers": {
@@ -5347,15 +4725,9 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "selectRandomNumbers": {
@@ -5376,9 +4748,6 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation",
-                    "step",
-                    "from",
-                    "to",
                     "means",
                     "standardDeviations",
                     "variances",
@@ -5389,11 +4758,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 33,
+            "properties": 32,
             "refused": ["hide", "disabled"]
         },
         "sequence": {
@@ -5406,24 +4774,18 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["disabled"]
         },
         "series": {
             "attributes": 8,
             "missing": {
                 "computed": ["label", "x", "outliers"],
-                "meta": ["hide", "isResponse", "hidden", "disabled", "doenetML"]
+                "meta": ["hide", "isResponse", "hidden", "disabled"]
             },
-            "properties": 18,
+            "properties": 17,
             "refused": ["hide", "disabled", "x"]
         },
         "setSmallToZero": {
@@ -5459,10 +4821,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -5470,7 +4830,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 52,
+            "properties": 51,
             "refused": [
                 "hide",
                 "disabled",
@@ -5491,24 +4851,18 @@
         "setup": {
             "attributes": 6,
             "missing": {
-                "meta": ["hide", "styleNumber", "isResponse", "doenetML"]
+                "meta": ["hide", "styleNumber", "isResponse"]
             },
-            "properties": 4,
+            "properties": 3,
             "refused": ["hide"]
         },
         "shortDescription": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 10,
+            "properties": 9,
             "refused": ["hide"]
         },
         "shuffle": {
@@ -5519,11 +4873,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["disabled"]
         },
         "sideBySide": {
@@ -5536,15 +4889,9 @@
                     "margins",
                     "vAligns"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 13,
+            "properties": 12,
             "refused": ["hide"]
         },
         "sign": {
@@ -5580,10 +4927,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -5591,7 +4936,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 51,
+            "properties": 50,
             "refused": [
                 "hide",
                 "disabled",
@@ -5613,39 +4958,26 @@
             "attributes": 24,
             "missing": {
                 "computed": ["label", "items"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 27,
+            "properties": 26,
             "refused": ["type", "rotateTickLabels"]
         },
         "slopeField": {
             "attributes": 16,
             "missing": {
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 17,
+            "properties": 16,
             "refused": ["disabled"]
         },
         "solution": {
             "attributes": 6,
             "missing": {
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML",
-                    "hide"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "hide"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "solveEquations": {
@@ -5657,11 +4989,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 13,
+            "properties": 12,
             "refused": ["hide", "disabled"]
         },
         "sort": {
@@ -5672,11 +5003,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["disabled"]
         },
         "sortIndices": {
@@ -5687,49 +5017,42 @@
                     "displayDecimals",
                     "displaySmallAsZero",
                     "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
+                    "avoidScientificNotation"
                 ],
                 "meta": [
                     "hide",
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["hide", "disabled"]
         },
         "span": {
             "attributes": 15,
             "missing": {
                 "computed": ["submitLabel"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
         },
         "split": {
             "attributes": 9,
             "missing": {
-                "meta": ["hide", "styleNumber", "isResponse", "doenetML"]
+                "meta": ["hide", "styleNumber", "isResponse"]
             },
-            "properties": 4,
+            "properties": 3,
             "refused": ["hide", "disabled"]
         },
         "spreadsheet": {
             "attributes": 16,
             "missing": {
-                "attribute echo": ["width", "hiddenColumns", "hiddenRows"],
+                "attribute echo": ["hiddenColumns", "hiddenRows"],
                 "computed": [
-                    "numRows",
-                    "numColumns",
                     "height",
-                    "cells",
-                    "rows",
-                    "columns",
                     "evaluatedCells",
                     "evaluatedRows",
                     "evaluatedColumns",
@@ -5737,44 +5060,31 @@
                     "pointsInRows",
                     "pointsInColumns"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 29,
-            "refused": ["hide"]
+            "properties": 28,
+            "property_errors": [
+                "cells: cells-unsupported",
+                "rows: cells-unsupported",
+                "columns: cells-unsupported"
+            ],
+            "refused": []
         },
         "sq": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "stack": {
             "attributes": 6,
             "missing": {
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide"]
         },
         "standardDeviation": {
@@ -5805,10 +5115,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -5816,7 +5124,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 54,
+            "properties": 53,
             "refused": [
                 "hide",
                 "disabled",
@@ -5846,16 +5154,10 @@
                     "creditAchieved",
                     "percentCreditAchieved"
                 ],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ],
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"],
                 "style": ["colorCorrectness"]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": [
                 "hide",
                 "aggregateScores",
@@ -5873,16 +5175,9 @@
             "attributes": 13,
             "missing": {
                 "computed": ["label"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 16,
+            "properties": 15,
             "refused": [
                 "hide",
                 "applyStyleToLabel",
@@ -5893,9 +5188,9 @@
         "styleDefinition": {
             "attributes": 44,
             "missing": {
-                "meta": ["hide", "isResponse", "hidden", "disabled", "doenetML"]
+                "meta": ["hide", "isResponse", "hidden", "disabled"]
             },
-            "properties": 7,
+            "properties": 6,
             "refused": ["hide", "disabled"]
         },
         "stylePalette": {
@@ -5906,21 +5201,19 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"]
         },
         "subsection": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "subsetOfReals": {
@@ -5956,10 +5249,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -5967,7 +5258,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 56,
+            "properties": 55,
             "refused": [
                 "hide",
                 "disabled",
@@ -5984,15 +5275,9 @@
             "attributes": 11,
             "missing": {
                 "computed": ["label"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 18,
+            "properties": 17,
             "refused": ["hide"]
         },
         "substitute": {
@@ -6005,9 +5290,9 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": ["hide", "styleNumber", "isResponse", "doenetML"]
+                "meta": ["hide", "styleNumber", "isResponse"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": [
                 "hide",
                 "disabled",
@@ -6019,11 +5304,10 @@
         "subsubsection": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "sum": {
@@ -6054,10 +5338,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -6065,7 +5347,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -6090,73 +5372,54 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 26,
+            "properties": 25,
             "refused": ["hide", "disabled"]
         },
         "table": {
             "attributes": 8,
             "missing": {
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 11,
+            "properties": 10,
             "refused": []
         },
         "tabular": {
             "attributes": 14,
             "missing": {
                 "attribute echo": ["width", "height"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 17,
+            "properties": 16,
             "refused": []
         },
         "tag": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "tagc": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "tage": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "tally": {
@@ -6175,36 +5438,28 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 15,
+            "properties": 14,
             "refused": ["hide", "disabled"]
         },
         "task": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "term": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 9,
+            "properties": 8,
             "refused": ["hide"]
         },
         "text": {
@@ -6215,10 +5470,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -6226,7 +5479,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 26,
+            "properties": 25,
             "refused": ["disabled"]
         },
         "textInput": {
@@ -6241,40 +5494,27 @@
                     "characters",
                     "list"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"]
             },
-            "properties": 31,
+            "properties": 30,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "theorem": {
             "attributes": 33,
             "missing": {
-                "computed": ["boxed"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"],
+                "meta": ["styleNumber", "isResponse", "hidden"],
                 "style": ["completedColorRequiresCredit"]
             },
-            "properties": 34,
+            "properties": 33,
             "refused": ["displayDigitsForCreditAchieved", "level"]
         },
         "title": {
             "attributes": 6,
             "missing": {
                 "computed": ["text"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["hide", "styleNumber", "isResponse", "hidden"]
             },
-            "properties": 10,
+            "properties": 9,
             "refused": ["hide"]
         },
         "triangle": {
@@ -6292,14 +5532,7 @@
                     "numDimensions",
                     "numSides"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -6307,7 +5540,7 @@
                     "fillStyleDescription"
                 ]
             },
-            "properties": 41,
+            "properties": 40,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -6321,39 +5554,27 @@
             "attributes": 14,
             "missing": {
                 "computed": ["anchor"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"]
             },
-            "properties": 13,
+            "properties": 12,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "ul": {
             "attributes": 17,
             "missing": {
                 "computed": ["submitLabel"],
-                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
+                "meta": ["styleNumber", "isResponse", "hidden"]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
         },
         "updateValue": {
             "attributes": 18,
             "missing": {
                 "computed": ["anchor"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"]
             },
-            "properties": 14,
+            "properties": 13,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "variance": {
@@ -6384,10 +5605,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -6395,7 +5614,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 54,
+            "properties": 53,
             "refused": [
                 "hide",
                 "disabled",
@@ -6419,11 +5638,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 8,
+            "properties": 7,
             "refused": ["hide", "disabled"]
         },
         "vector": {
@@ -6437,14 +5655,7 @@
                     "avoidScientificNotation",
                     "latex"
                 ],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -6453,7 +5664,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 41,
+            "properties": 40,
             "refused": [
                 "disabled",
                 "maskLabel",
@@ -6466,17 +5677,10 @@
         "vectorField": {
             "attributes": 17,
             "missing": {
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "layer",
-                    "hidden",
-                    "disabled",
-                    "doenetML"
-                ],
+                "meta": ["styleNumber", "isResponse", "hidden", "disabled"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
-            "properties": 18,
+            "properties": 17,
             "refused": ["disabled"]
         },
         "video": {
@@ -6495,11 +5699,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 21,
+            "properties": 20,
             "refused": ["hide", "disabled", "aspectRatio"]
         },
         "when": {
@@ -6511,11 +5714,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 25,
+            "properties": 24,
             "refused": [
                 "hide",
                 "disabled",
@@ -6566,10 +5768,8 @@
                     "hide",
                     "styleNumber",
                     "isResponse",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -6579,7 +5779,7 @@
                     "styleDescriptionWithNoun"
                 ]
             },
-            "properties": 55,
+            "properties": 54,
             "refused": [
                 "hide",
                 "disabled",
@@ -6640,10 +5840,8 @@
                     "styleNumber",
                     "isResponse",
                     "draggable",
-                    "layer",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ],
                 "style": [
                     "textColor",
@@ -6651,7 +5849,7 @@
                     "textStyleDescription"
                 ]
             },
-            "properties": 53,
+            "properties": 52,
             "refused": [
                 "hide",
                 "disabled",
@@ -6672,22 +5870,15 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex", "value"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
+                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
                 "style": [
                     "textColor",
                     "backgroundColor",
                     "textStyleDescription"
                 ]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": [
                 "for",
                 "forObject",
@@ -6706,11 +5897,10 @@
                     "styleNumber",
                     "isResponse",
                     "hidden",
-                    "disabled",
-                    "doenetML"
+                    "disabled"
                 ]
             },
-            "properties": 22,
+            "properties": 21,
             "refused": [
                 "hide",
                 "disabled",
@@ -6731,22 +5921,15 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex", "value"],
-                "meta": [
-                    "styleNumber",
-                    "isResponse",
-                    "draggable",
-                    "layer",
-                    "hidden",
-                    "doenetML"
-                ],
+                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "meta": ["styleNumber", "isResponse", "draggable", "hidden"],
                 "style": [
                     "textColor",
                     "backgroundColor",
                     "textStyleDescription"
                 ]
             },
-            "properties": 20,
+            "properties": 19,
             "refused": [
                 "for",
                 "forObject",

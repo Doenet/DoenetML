@@ -34,6 +34,8 @@ component! {
         includeAutoNameIfNoTitle: echo("true"),
         includeAutoNumberIfNoTitle: echo("true"),
         asList: echo("false"),
+        // As written, else its cascade's `boxAll` (the planner's).
+        boxed: echo("false"),
     }
     presentation { postponeRendering }
     attributes {
@@ -64,6 +66,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let mut wiring = ElemWiring::of(ComponentType::Aside);
+    if let Some(boxed) = super::section::unwritten_boxed(ctx, "aside", false)? {
+        wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+    }
     wiring.set_planned(Planned {
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(0.0),
