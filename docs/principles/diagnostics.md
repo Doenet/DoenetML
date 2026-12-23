@@ -2317,11 +2317,11 @@ ambiguous name, a property the component doesn't have, a literal index below 1 o
 DoenetML fixes (a coordinate past the dimension of a point written in two, `$P.xs[3]`,
 INTERACTION-1.6), an index into a group of several, a name or property after a collection, and a
 name or index whose meaning depends on the branch shown (CHOICES-1.5). A tag made from such a
-reference is made without it: a tag of one component shows `＿`, then the error box; a `<list>`
-holds nothing, so only its error box shows, and its `numItems` is 0. A reference that may give
-something as the document runs is missing instead, with an info or a warning (DIAGNOSTICS-2.2): an
-index past the end of a list whose length can change, an index from an input, a case or iteration
-not made yet.
+reference is made without it: a tag of one component shows `＿`, then the error box; a `<group>`
+or `<list>` holds nothing, so only its error box shows, and a list's `numItems` is 0. A reference
+that may give something as the document runs is missing instead, with an info or a warning
+(DIAGNOSTICS-2.2): an index past the end of a list whose length can change, an index from an input,
+a case or iteration not made yet.
 
 **Examples.**
 | Written | Result |

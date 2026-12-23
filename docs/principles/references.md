@@ -62,8 +62,8 @@ info while a value decides it (DIAGNOSTICS-2.2).
 - An entry that has no value yet but can be written (`<text extend="$ci.selectedValue"/>` before a
   choice, `<feedback extend="$aw.feedback"/>`) is linked to the entry, so a write reaches it, and is
   not missing; the bare `$ci.selectedValue` is `＿`.
-- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2). A `<list>` made
-  from a reference in error holds nothing too (DIAGNOSTICS-2.7).
+- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2). A `<group>` or
+  `<list>` made from a reference in error holds nothing too (DIAGNOSTICS-2.7).
 - Which pairs of types are allowed: REFERENCES-2.2.
 
 **Why.** An author who writes `<math>` needs to know it is a math. A value that is sometimes missing
@@ -401,7 +401,8 @@ once it has any of these it is no longer the bare form.
 - A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
 - A name alone already changes the click identity: REFERENCES-2.3.
 - A reference in error: a tag of one component is made without it and shows `＿`, then its error
-  box, where the bare form is the box alone; a `<list>` holds nothing (DIAGNOSTICS-2.7).
+  box, where the bare form is the box alone; a `<group>` or `<list>` holds nothing
+  (DIAGNOSTICS-2.7).
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 
