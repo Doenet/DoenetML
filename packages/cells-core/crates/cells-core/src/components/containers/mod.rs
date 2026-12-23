@@ -114,6 +114,9 @@ pub mod document {
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
             percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            // The digits its credit shows where it is referenced (ADR
+            // 0124, `credit_digits`).
+            displayDigitsForCreditAchieved: echo("3"),
             sectionWideCheckWork: by_planner { boolean },
             numSubmissions: by_planner { written_by_action, read_by_action, rendered },
             maxNumAttempts: by_planner,

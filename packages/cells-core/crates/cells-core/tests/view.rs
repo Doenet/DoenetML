@@ -4012,3 +4012,38 @@ fn a_name_after_a_point_valued_prop_selects_of_the_point() {
         "{names:?}"
     );
 }
+
+/// A section's credit shows the digits it asks where a reference reads
+/// it, as an answer's does (`displayDigitsForCreditAchieved`, #3760).
+#[test]
+fn a_sections_credit_shows_its_digits() {
+    let mut doc = load(
+        r#"<booleanInput name="b1"/><section name="s" displayDigitsForCreditAchieved="2"><answer name="a"><award><when>$b1</when></award></answer><answer>y</answer><answer>z</answer></section>
+        <p name="t">$s.creditAchieved $s.percentCreditAchieved</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let b = doc.resolve_path("b1").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = element(&root, &v, &doc, "t");
+    let FlatDastElement::Element { children, .. } = t else {
+        panic!("an error box")
+    };
+    let texts: Vec<_> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(props(&root.elements[&e.id])["text"].clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, [Value::from("0.33"), Value::from("33")]);
+}
