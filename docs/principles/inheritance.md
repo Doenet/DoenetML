@@ -4009,6 +4009,27 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: stylePalette.palettes
+name: a palette's colors are described in words
+doenetML: |
+    <section name="s"><stylePalette palette="okabeIto"/><graph><point name="P">(1,2)</point><point name="Q" styleNumber="2">(3,4)</point></graph></section>
+    <graph><point name="B" styleNumber="2">(3,4)</point></graph>
+expect:
+    references:
+        - { ref: $s.P.styleDescription, value: blue }
+        - { ref: $s.Q.styleDescription, value: orange }
+        - { ref: $B.styleDescription, value: red }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $s.P.styleDescription is"
+            - "after the load: $s.Q.styleDescription is"
+            - "after the load: $B.styleDescription is"
+```
+
+```yaml case
 name: a text's description names its color and its background
 doenetML: |
     <setup><styleDefinition styleNumber="3" textColor="black" backgroundColor="yellow"/></setup>
