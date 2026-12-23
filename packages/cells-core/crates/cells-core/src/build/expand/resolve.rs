@@ -761,6 +761,25 @@ impl<'c> Builder<'c> {
             }
             return Ok(vec![slot]);
         }
+        // A number display setting a reference names, read as the type's
+        // default where it is not given, as the template graph reads it
+        // (`Walker::value_targets`, #2984).
+        if let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(i)),
+        }) = prop
+            && !self.compiled.plans.refs[plan.index()].is_spelled()
+            && self.compiled.plans.refs[plan.index()].entries.is_empty()
+            && !matches!(target, Resolved::Missing)
+            && let Some(default) = crate::components::display_default(of, i)
+        {
+            let slots = self.targets_of(target, prop, plan, expected, scope)?;
+            let d = self.const_slot(default);
+            return Ok(slots
+                .into_iter()
+                .map(|s| self.op_slot(OpSpec::NanTo, &[s, d], scope))
+                .collect());
+        }
         let entries = &self.compiled.plans.refs[plan.index()].entries;
         if entries.is_empty() || matches!(target, Resolved::Missing) {
             return self.targets_of(target, prop, plan, expected, scope);

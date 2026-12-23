@@ -14,7 +14,7 @@
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 572,
+        "refused_attributes": 571,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -2527,12 +2527,7 @@
             "attributes": 32,
             "missing": {},
             "properties": 40,
-            "refused": [
-                "disabled",
-                "addControls",
-                "displayWithAngleBrackets",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "vectorField": {
             "attributes": 17,

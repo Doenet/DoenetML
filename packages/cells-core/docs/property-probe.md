@@ -13,7 +13,7 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 | … meta                                              |     9 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   572 | 4863 |   12% |
+| attributes refused                                  |   571 | 4863 |   12% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -287,7 +287,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `updateValue`                    |          2/13 |    1 |     0 |    0 |        1 |          3/16 |
 | `variance`                       |          2/53 |    0 |     0 |    2 |        0 |          5/31 |
 | `variantControl`                 |           0/7 |    0 |     0 |    0 |        0 |          1/12 |
-| `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          4/32 |
+| `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          3/32 |
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
 | `when`                           |          1/24 |    0 |     0 |    0 |        1 |          3/19 |
