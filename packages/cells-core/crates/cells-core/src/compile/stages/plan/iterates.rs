@@ -244,6 +244,7 @@ impl<'a> Planning<'a> {
         let initial_refs: Vec<RefId> = (0..n)
             .map(|j| {
                 self.ar.push_ref(RefPlan {
+                    then: None,
                     hops: 1,
                     steps: vec![Step::Elem(e)],
                     prop: Some(RefProp::of(
@@ -259,6 +260,7 @@ impl<'a> Planning<'a> {
         let prev: Vec<RefId> = (0..n)
             .map(|j| {
                 let plan = RefPlan {
+                    then: None,
                     hops: 1,
                     steps: vec![
                         Step::Elem(e),
@@ -632,6 +634,7 @@ impl<'a> Planning<'a> {
                 .map(|i| {
                     let prop = item_prop(i);
                     let plan = RefPlan {
+                        then: None,
                         hops: base.hops + 1,
                         steps: steps.clone(),
                         prop: Some(item_ref_prop(i)),
@@ -723,6 +726,7 @@ impl<'a> Planning<'a> {
         })?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(ElemId::from_index(index))],
             prop: Some(RefProp::of(
@@ -928,6 +932,7 @@ impl<'a> Planning<'a> {
                             return Source::absent();
                         }
                         let plan = RefPlan {
+                            then: None,
                             hops: base.hops + 1,
                             steps: steps.clone(),
                             prop: Some(RefProp::of(it, PropSel::At(PropAt::Position(i)))),
@@ -978,6 +983,7 @@ impl<'a> Planning<'a> {
                 })?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
+                    then: None,
                     hops: 0,
                     steps: vec![Step::Elem(ElemId::from_index(index))],
                     prop: Some(RefProp::of(
@@ -1167,6 +1173,7 @@ impl<'a> Planning<'a> {
         spelled: &str,
     ) {
         let path = self.ar.push_ref(RefPlan {
+            then: None,
             hops,
             steps,
             prop: None,

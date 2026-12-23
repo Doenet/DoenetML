@@ -1703,8 +1703,8 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
 expectedFailures:
     cells:
-        ref: "#3838"
-        reason: "a name in a conditionalContent with no else is an error at the conditional, which shows a box, and the references stay blank"
+        ref: "#4437, #4663"
+        reason: "a name inside a copy of a list is an unknown property, an error box, and the copy of the list in the case shows nothing"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$cc.d.h"'
@@ -2298,14 +2298,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the error is at the section, which is not shown"
-        fails:
-            - "after the load: showsOf p:"
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
 ```
 
 ```yaml case
@@ -2339,15 +2331,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $sub.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the error is at the section, which is not shown"
-        fails:
-            - "after the load: showsOf p:"
-            - 'after the load: no error at "$sub.sectionNumber"'
-            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
-            - 'after the load: unexpected error doenet-w0104 at ""'
 ```
 
 ```yaml case
@@ -2398,15 +2381,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.title, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the condition is refused, and the error is at the section, which is not shown"
-        fails:
-            - "after the load: showsOf p:"
-            - 'after the load: no error at "$s.title"'
-            - 'after the load: unexpected error cells-bad-math at "<conditionalContent condition=\"$s.title = ''Section 1''\">'
-            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
 ```
 
 ```yaml case
@@ -2636,22 +2610,13 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#4176"
-        reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$l[4]"'
             - 'after the load: no info at "$t[4]"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
 ```
 
 ```yaml case

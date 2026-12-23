@@ -591,14 +591,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
 ```
 
 ```yaml case

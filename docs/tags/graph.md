@@ -774,8 +774,8 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
             - 'after step 1 (typeMath): no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
     cells:
-        ref: "#3178"
-        reason: "no info at a binding that can't write while fixAxes is true"
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
             - 'after the load: no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'

@@ -356,7 +356,11 @@ impl Built {
                                 comps
                                     .iter()
                                     .find_map(|&c| self.find_in_scope(Some(c), name, look))
-                            })?
+                            })
+                            // The iteration's value or index by the name the
+                            // repeat gives it (`r[1].v` of valueName="v"),
+                            // which the iteration holds but shows nothing of.
+                            .or_else(|| self.iteration_item(repeat, scope, name, look))?
                     }
                     (scope, None) => self.find_in_scope(scope, name, look)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
@@ -402,24 +406,17 @@ impl Built {
                     ct if ct.plays(Role::Refused) => return None,
                     _ => {
                         // A collect among them, or a bare copy of one, is
-                        // what it gathers (`<group>$col</group>`, lists.md).
+                        // what it gathers (`<group>$col</group>`, lists.md);
+                        // a bare copy of a group (`$g`), what it holds.
                         let mut items = Vec::new();
-                        for ch in self.children(c) {
-                            let Child::Component(cc) = ch else { continue };
-                            if !(look.keep)(cc) {
-                                continue;
-                            }
-                            if !self.component_type(c).gathers()
-                                && self.component_type(cc).gathers()
-                            {
-                                items.extend(
-                                    self.component_children(cc)
-                                        .into_iter()
-                                        .filter(|&g| (look.keep)(g)),
-                                );
-                            } else {
-                                items.push(cc);
-                            }
+                        if self.component_type(c).gathers() {
+                            items.extend(
+                                self.component_children(c)
+                                    .into_iter()
+                                    .filter(|&g| (look.keep)(g)),
+                            );
+                        } else {
+                            self.indexed_items(c, look, &mut items, 0);
                         }
                         cur = items.into_iter().nth(k.checked_sub(1)?);
                     }
@@ -515,6 +512,51 @@ impl Built {
             at = parent;
         }
         self.find_in_scope(None, name, look)
+    }
+
+    /// The components an index into `c` counts, in order: its children,
+    /// a collect among them, or a bare copy of a group, read as what it
+    /// gathers or holds (`<group>$col</group>`, `<group>$g</group>`).
+    fn indexed_items(&self, c: CompIdx, look: Lookup<'_>, out: &mut Vec<CompIdx>, depth: u32) {
+        for cc in self.component_children(c) {
+            if !(look.keep)(cc) {
+                continue;
+            }
+            let ty = self.component_type(cc);
+            if depth < 16 && (ty.gathers() || (ty.plays(Role::Group) && self.is_copy(cc))) {
+                self.indexed_items(cc, look, out, depth + 1);
+            } else {
+                out.push(cc);
+            }
+        }
+    }
+
+    /// The component named `name` that iteration `scope` of `repeat`
+    /// makes and shows nothing of: its value or its index, by the name the
+    /// repeat's `valueName` or `indexName` gives it.
+    fn iteration_item(
+        &self,
+        repeat: CompIdx,
+        scope: ScopeId,
+        name: &str,
+        look: Lookup<'_>,
+    ) -> Option<CompIdx> {
+        let item = CompIdx::below(self.components.len()).find(|&c| {
+            self.components.scope[c.index()] == scope
+                && self.parent(c) == Some(repeat)
+                && self.name(c) == Some(name)
+                && (look.keep)(c)
+        })?;
+        // The item shows nothing itself: a bare copy of it in the
+        // iteration (`$v`) is what shows it and what a reader works, as
+        // the current core's value is (repeats.md, a copy of an item).
+        let copy = CompIdx::below(self.components.len()).find(|&c| {
+            c != item
+                && self.components.referent(c) == Some(item)
+                && self.components.scope[c.index()] == scope
+                && (look.keep)(c)
+        });
+        Some(copy.unwrap_or(item))
     }
 
     /// The components one iteration of a repeat (or one pick of a select)

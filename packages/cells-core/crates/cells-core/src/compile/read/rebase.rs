@@ -229,6 +229,7 @@ impl<'a> SourceReader<'a> {
             })
             .collect();
         let plan = RefPlan {
+            then: None,
             hops,
             steps,
             prop: inner_plan.prop,

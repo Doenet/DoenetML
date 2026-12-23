@@ -577,15 +577,6 @@ doenetML: |
     <p><select name="s"><option>horse</option><option>monkey</option></select></p>
     <p>|$s|</p>
 expect: { shows: "«a» |«a»|" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a <select> whose options hold text is refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "$s"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "$s"'
 ```
 
 ```yaml case

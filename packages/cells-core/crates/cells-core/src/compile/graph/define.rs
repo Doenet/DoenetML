@@ -301,7 +301,11 @@ impl Defined {
             // colors from (`Document::style_number`, #4227): one a value
             // gives (`styleNumber="$sn"`) is computed only when live; a
             // constant one is read from what is written.
+            // A component given no ports (a copy left unplaced) has none.
             let style = ty.style_prop().filter(|&pi| {
+                if comp.base.is_none() || pi >= np {
+                    return false;
+                }
                 let cell = self.cell_of(comp.base.offset(pi));
                 comp.rendered && !matches!(g.defs[self.def(cell).index()], Def::Const(_))
             });

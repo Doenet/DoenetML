@@ -412,9 +412,14 @@ impl<'a> Planning<'a> {
         // The list a `<list type=…>` makes, not an operator that lists its
         // results (a `<tally>`, a `<cumulativeSum>`).
         let own = self.rd.own_row(t, e).component_type;
+        // A capped typed list over a collection whose count is a cell
+        // converts as its type does (ADR 0129, amended).
+        let capped = own.live_len().is_some();
         let converts = match own.type_decl() {
             TypeDecl::ListOf(entry) => {
-                crate::components::values::list::of_entry(entry) == Some(own)
+                let typed = crate::components::values::list::of_entry(entry);
+                typed == Some(own)
+                    || typed.and_then(crate::components::values::list::capped_of) == Some(own)
             }
             _ => false,
         };
@@ -425,7 +430,7 @@ impl<'a> Planning<'a> {
         // A repeat or a collect beside other items of a typed list: as many
         // entries as it makes, known only when built, among entries the
         // list fixes (#4176). Refused, not read as one entry.
-        if converts && pieces.len() > 1 {
+        if converts && !capped && pieces.len() > 1 {
             for piece in &pieces {
                 if let ListPiece::Element(p) = piece {
                     let plan = &self.ar.refs[p.index()];
@@ -785,11 +790,19 @@ impl<'a> Planning<'a> {
             return;
         };
         let children = self.rd.elem_children(t, e);
+        let capped = self.rd.own_row(t, e).component_type.live_len().is_some();
         let mut rows = Vec::new();
         let mut k = 0;
         for piece in pieces {
             k += match piece {
                 ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                // A collection whose count is a cell, in a capped list: as
+                // many entries as it lists (ADR 0129, amended).
+                ListPiece::Reference(q) | ListPiece::Element(q)
+                    if capped && self.live_collection(t, *q) =>
+                {
+                    crate::components::operators::sort::MAX_LIVE_ITEMS
+                }
                 ListPiece::Reference(q) | ListPiece::Element(q) => {
                     match self.splice_within(t, *q, &mut Vec::new(), row.entry_ports().len() == 2) {
                         // An entry past a list's end is one missing entry
@@ -808,7 +821,12 @@ impl<'a> Planning<'a> {
                                 && stands_as_row(self.rd.owned_row(t, e, *x).component_type, row)
                                 && k < n
                             {
-                                rows.push((k as u32, *x));
+                                rows.push((k as u32, EntryOf::Elem(*x)));
+                            } else if let (ListPiece::Reference(_), None, true) =
+                                (piece, plan.prop, plan.entries.is_empty())
+                                && k < n
+                            {
+                                rows.push((k as u32, EntryOf::StyleOf(*q)));
                             }
                             1
                         }
@@ -886,7 +904,7 @@ impl<'a> Planning<'a> {
                             reason,
                         }
                     })?;
-                    out.push(GivenPoint::Tuple(self.piece_point(&toks, &text)?));
+                    out.push(GivenPoint::Tuple(self.piece_point(t, &toks, &text)?));
                 }
                 ListPiece::Math(frags) => {
                     let mut toks = Vec::new();
@@ -905,7 +923,7 @@ impl<'a> Planning<'a> {
                             PieceFrag::Ref(p) => toks.push(Token::Cell(*p)),
                         }
                     }
-                    out.push(GivenPoint::Tuple(self.piece_point(&toks, &spelled)?));
+                    out.push(GivenPoint::Tuple(self.piece_point(t, &toks, &spelled)?));
                 }
                 // A group of several is not one point: an error at the
                 // item, which is a missing point (LISTS-2.11).
@@ -1081,7 +1099,7 @@ impl<'a> Planning<'a> {
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.
-    fn piece_point(&mut self, toks: &[Token], text: &str) -> Result<[Source; 2]> {
+    fn piece_point(&mut self, t: TemplateId, toks: &[Token], text: &str) -> Result<[Source; 2]> {
         let bad = || Error::BadMath {
             text: text.to_string(),
             reason: "a point list's entry is a pair, `(a, b)`".into(),
@@ -1091,7 +1109,7 @@ impl<'a> Planning<'a> {
             return Err(bad());
         }
         self.rd
-            .point_from_entries(&mut self.ar, &entries, MathSrc(&[]))
+            .point_from_entries(&mut self.ar, t, &entries, MathSrc(&[]))
     }
 
     /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
