@@ -123,6 +123,39 @@ expect:
 ```
 
 ```yaml case
+principle: TYPES-2.2
+name: "a line response is a line, as a circle's center is a point: a line can be made from it, a text can't"
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,4)"/><line name="m" through="(0,0) (1,1)"/></graph>
+    <answer name="a"><award><when>$l = $m</when></award></answer>
+    <p>[<text extend="$a.currentResponses.l"/>]</p><graph><line name="r" extend="$a.currentResponses.l"/></graph>
+expect:
+    shows: "[graph: line, line] [answer] [⟦e0065⟧] [graph: line]"
+    renders:
+        r: { points: [[1, 2], [3, 4]] }
+    diagnostics:
+        - { level: error, marks: <text extend="$a.currentResponses.l"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#4481"
+        reason: "the line response is typed as a text: the text is no error, the line e0065"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders r: it is drawn as a _error"
+            - 'after the load: no error at "<text extend=\"$a.currentResponses.l\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
+    cells:
+        ref: "#4166"
+        reason: "a bare reference to a line in a when has no default prop, so the answer is an error box and its field names nothing"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders r: it is not drawn"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l = $m</when>'
+            - 'after the load: unexpected error cells-no-default-prop at "<when>$l = $m</when>"'
+            - 'after the load: unexpected error doenet-e0101 at "<line name=\"r\" extend=\"$a.currentResponses.l\"/>"'
+```
+
+```yaml case
 name: a choice input whose choices are all maths has math values
 doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>
 expect:
@@ -464,7 +497,8 @@ its error box in place of it.
 
 **Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response
 reached through an index, and a response from a `<conditionalContent>` whose cases are all maths
-are `e0091` though written; a missing list response isn't given its entry type).
+are `e0091` though written; a missing list response isn't given its entry type), #4481 (a line
+response is typed as a text).
 
 **Cases.**
 
@@ -539,6 +573,26 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a conditional written in a considerAsResponses whose cases are all maths is a math response
+doenetML: |
+    <booleanInput name="b"/>
+    <answer name="same"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>
+    <p name="p"><text extend="$same.currentResponse"/></p>
+expect: { showsOf: [{ name: p, shows: "y" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x" }] } }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses holding a conditional is refused"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"same\"><considerAsResponses>'
+            - 'unexpected error cells-boxed-referent at "<text extend=\"$same.currentResponse\"/>'
+```
+
+```yaml case
 name: each response has its input's type at load, also read in a case not shown
 doenetML: |
     <booleanInput name="b"/>
@@ -567,6 +621,13 @@ expect:
     shows: "[answer] [] [answer] ⟦e0065⟧ ＿"
     diagnostics:
         - { level: error, marks: <point extend="$ans"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a tag made from an extend of a text answer is a tag made from a text
+doenetML: <answer name="t" type="text">hello</answer><answer name="te" extend="$t"/><p><point extend="$te"/></p>
+expect:
+    diagnostics: [{ level: error, marks: <point extend="$te"/>, code: doenet-e0065 }]
 ```
 
 ```yaml case
@@ -609,22 +670,29 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a component with no value is a response of an empty text
+name: "a line with no points is a line response, as its tag is: a line can be made from it, a text can't"
 doenetML: |
     <answer name="ans"><considerAsResponses><line/></considerAsResponses><award><when>true</when></award></answer>
-    <p>[<text extend="$ans.currentResponse"/>]</p><p><line extend="$ans.currentResponse"/></p>
+    <p>[<text extend="$ans.currentResponse"/>]</p><graph><line extend="$ans.currentResponse"/></graph>
 expect:
-    shows: "[answer] [] ⟦e0065⟧"
+    shows: "[answer] [⟦e0065⟧] [graph: line]"
     diagnostics:
-        - { level: error, marks: <line extend="$ans.currentResponse"/>, code: doenet-e0065 }
+        - { level: error, marks: <text extend="$ans.currentResponse"/>, code: doenet-e0065 }
 expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a line is refused"
+    js:
+        ref: "#4481"
+        reason: "the line response is typed as a text: the text is no error, the line e0065"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$ans.currentResponse\"/>'
+            - 'after the load: no error at "<text extend=\"$ans.currentResponse\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<line extend=\"$ans.currentResponse\"/>"'
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a line is refused, so the answer is an error box and the tags made from its response are errors"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><line/>'
+            - 'after the load: unexpected error cells-path-too-deep at "<line extend=\"$ans.currentResponse\"/>"'
 ```
 
 ```yaml case
@@ -652,6 +720,27 @@ expectedFailures:
         fails:
             - 'unexpected error cells-arity-mismatch at "<point extend=\"$a4.submittedResponse\"/>'
             - "after step 5 (submit): shows"
+```
+
+```yaml case
+name: a missing boolean response is false, and a polygon missing a vertex a blank
+doenetML: |
+    <number name="five">5</number><list type="boolean" name="bl">true</list><list type="point" name="pl">(1,2)</list>
+    <answer name="a3"><award><when><boolean isResponse>$bl[$five]</boolean></when></award></answer>
+    <answer name="a4"><award><when>true</when></award><considerAsResponses><polygon vertices="(0,0) $pl[3] (1,1)"/></considerAsResponses></answer>
+    <p name="p">$a3.submittedResponses | $a4.submittedResponses</p>
+expect: {}
+steps:
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }] } }
+expectedFailures:
+    cells:
+        ref: "#4372, #3680"
+        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680)"
+        fails:
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
+            - "after a save and reload: <p>"
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -998,6 +1087,25 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
             - 'unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a1\"/>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a tag made from an answer whose responses aren't typed is the error, as the bare reference is
+doenetML: |
+    <mathInput name="mi" prefill="(1,2)"/><textInput name="ti" prefill="t"/>
+    <answer name="a"><award><when><math isResponse>$mi</math> <select><option><text isResponse>$ti</text></option><option><text isResponse>$ti</text></option></select></when></award></answer>
+    <p><point extend="$a"/></p><p><text extend="$a"/></p><answer name="a2" copy="$a"/>
+expect:
+    diagnostics:
+        - { level: error, marks: <point extend="$a"/>, code: doenet-e0091 }
+        - { level: error, marks: <text extend="$a"/>, code: doenet-e0091 }
+expectedFailures:
+    cells:
+        ref: "#3715"
+        reason: "a select inside a when is refused, so the answer and its copy are error boxes"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
+            - 'after the load: unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a\"/>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type
