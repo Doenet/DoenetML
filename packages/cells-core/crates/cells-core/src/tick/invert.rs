@@ -492,10 +492,10 @@ impl RequestEngine<'_> {
             Op::Add(_, b) => engine.exact_arith('-', d, num(b)),
             Op::Sub(_, b) => engine.exact_arith('+', d, num(b)),
             Op::Mul(_, b) => engine.exact_arith('/', d, num(b)),
-            Op::Div(_, b) => engine.exact_arith('*', d, num(b)),
+            Op::Div(_, b) | Op::Slope(_, b) => engine.exact_arith('*', d, num(b)),
             Op::RSub(_, b) => engine.exact_arith('-', num(b), d),
             Op::RDiv(_, b) => engine.exact_arith('/', num(b), d),
-            Op::Negate(_) => engine.exact_arith('n', d, (None, f64::NAN)),
+            Op::Negate(_) | Op::NegSlope(_) => engine.exact_arith('n', d, (None, f64::NAN)),
             _ => None,
         };
         if let Some(h) = h {

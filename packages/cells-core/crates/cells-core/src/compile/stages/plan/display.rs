@@ -498,16 +498,38 @@ impl Planning<'_> {
         name: &'static str,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
-        if d.macro_path(m).len() != 1 {
+        let path = d.macro_path(m);
+        let of_math = path.len() == 2 && d.strings.get(path[1]) == "math";
+        if path.len() != 1 && !of_math {
             return Ok(None);
         }
         if d.macro_has_index(m) {
             return Ok(None);
         }
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
-        if self.ar.refs[p.index()].prop.is_some() {
-            return Ok(None);
+        // A number's math keeps its display settings (PROPERTIES-1.1):
+        // `$n.math` reads `$n`'s.
+        if let Some(rp) = self.ar.refs[p.index()].prop {
+            if rp.name() != "math" || !self.ar.refs[p.index()].entries.is_empty() {
+                return Ok(None);
+            }
+            let mut owner = self.ar.refs[p.index()].clone();
+            owner.prop = None;
+            let q = self.ar.push_ref(owner);
+            return self.setting_of(t, q, name);
         }
+        self.setting_of(t, p, name)
+    }
+
+    /// Setting `name` of what reference `p`, naming a component whole,
+    /// names, when its type has it.
+    fn setting_of(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
         let has_setting = self
             .rd
             .ref_target_type(&self.ar, t, p)?

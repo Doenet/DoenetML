@@ -37,6 +37,21 @@ pub(crate) struct Wired {
     pub(crate) literal: Option<bool>,
 }
 
+/// A `maxNumAttempts` a write may change (#3678): a literal, or, not
+/// written, no limit, held in a hidden given that saved state names by
+/// the attribute, read rounded as the current core's `Math.round`, so a
+/// write is stored rounded. One written as a reference is its referent.
+pub(crate) fn stored_max(wiring: &mut ElemWiring, max: Option<Source>) -> Source {
+    let v = match max {
+        Some(Source::Leaf(Leaf::Given(v))) => v,
+        None => f64::INFINITY,
+        Some(other) => return other,
+    };
+    let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
+    let given = wiring.hidden_wire(Wire::given(id, v));
+    Source::computed(OpSpec::Round, vec![given])
+}
+
 /// A `maxNumAttempts`, the author's (`max`, None when not written), under
 /// the host's cap (`HostSettings::max_num_attempts`, #2498): the smaller of
 /// the two, so a cap only lowers a limit. The cap alone when the author
@@ -88,6 +103,14 @@ pub(crate) fn plan(
         Wire::constant(0.0)
     };
     let given_max = max_num_attempts.is_some();
+    // With check work of its own, a write to its limit is stored, where
+    // the document may write one (#3678).
+    let max_num_attempts = if (section_wide.is_some() || given_max) && ctx.attempts_may_be_written()
+    {
+        Some(stored_max(wiring, max_num_attempts))
+    } else {
+        max_num_attempts
+    };
     // The host's cap holds where the container has section-wide check
     // work; any other keeps its limit (#2498).
     let max_num_attempts = match (literal, ctx.host_attempts_cap()) {

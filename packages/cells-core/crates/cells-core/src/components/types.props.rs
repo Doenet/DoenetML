@@ -899,6 +899,7 @@ impl ComponentType {
                 ("function", Is(Function)),
                 ("input", Is(Math)),
                 ("value", Is(Math)),
+                ("formula", Is(Math)),
             ],
             ClampNumber => &[
                 ("unclamped", Is(Number)),

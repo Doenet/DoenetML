@@ -658,6 +658,10 @@ pub(crate) mod evaluate {
             input: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // Its function at its inputs as an expression, symbolic
+            // whatever `forceNumeric` says, as the current core's
+            // `formula`. Made only where read (ADR 0127).
+            formula: by_planner { derived, expr_of: formula },
             // How its value shows (ADR 0058): its own, else its
             // function's (ADR 0095).
             displayDigits: display,
@@ -747,6 +751,8 @@ pub(crate) mod evaluate {
                 input,
                 expr: Wire::absent(),
                 value: Wire::absent(),
+                // The blank, as the current core's.
+                formula: Wire::missing(),
             });
             return Ok(wiring);
         };
@@ -933,11 +939,16 @@ pub(crate) mod evaluate {
             }
             None => Wire::absent(),
         };
+        let formula = match ctx.reads_prop("formula") {
+            true => Wire::own(at_inputs(&mut wiring, Some(1.0))),
+            false => Wire::absent(),
+        };
         let numeric = numeric(&mut wiring);
         wiring.set_planned(Planned {
             function,
             input,
             expr,
+            formula,
             value: Source::value_of(at.expr, numeric).into(),
         });
         Ok(wiring)

@@ -329,7 +329,6 @@ evaluate@functionSymbols           #2866
 evaluate@parseScientificNotation   #2866
 evaluate@splitSymbols              #2866
 evaluate@unordered                 #2866
-evaluate.formula                   #2866
 extractMath@assumptions            #2866
 extractMath@createIntervals        #2866
 extractMath@createVectors          #2866
