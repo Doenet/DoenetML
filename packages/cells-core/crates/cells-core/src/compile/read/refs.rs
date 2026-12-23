@@ -659,7 +659,8 @@ impl<'a> SourceReader<'a> {
     /// extends, where `e` is a copy of a value that holds no components of
     /// its own (not a container copy, whose children are clones): through
     /// a copy of a copy too, to the first that holds it, in whichever
-    /// template that is (#4437).
+    /// template that is (#4437); for a clone of one (in a copy of a
+    /// paragraph holding it), through its original.
     fn extended_child_named(
         &self,
         ar: &Arenas,
@@ -671,6 +672,9 @@ impl<'a> SourceReader<'a> {
         // Each hop is to another element: a chain no longer than the
         // elements of every template, and a cycle is refused elsewhere.
         for _ in 0..self.settled.templates.len().max(1) * 64 {
+            if !self.elem(t, e).children.is_empty() {
+                return Ok(None);
+            }
             let Some((ot, oe)) = self.extended_original(ar, t, e)? else {
                 return Ok(None);
             };
@@ -682,9 +686,8 @@ impl<'a> SourceReader<'a> {
         Ok(None)
     }
 
-    /// What element `e` of template `t`, a copy of a value that holds no
-    /// components of its own, extends: for a clone of one (in a copy of a
-    /// paragraph holding it), its original.
+    /// What element `e` of template `t` extends (a clone, its original),
+    /// as its template and element, where that is not `e`.
     fn extended_original(
         &self,
         ar: &Arenas,
@@ -692,9 +695,6 @@ impl<'a> SourceReader<'a> {
         e: ElemId,
     ) -> Result<Option<(TemplateId, ElemId)>> {
         let el = self.elem(t, e);
-        if !el.children.is_empty() {
-            return Ok(None);
-        }
         let original = match el.extend {
             Some(p) => self.static_target(ar, t, p),
             // Not wired yet (outlining plans references before it wires
@@ -732,6 +732,39 @@ impl<'a> SourceReader<'a> {
             t = self.outlined(t).parent?.0;
             hops += 1;
         }
+    }
+
+    /// The `<label>` child of what element `e` of template `t` extends,
+    /// where `e` writes no label of its own (no `<label>` child, no
+    /// `label`, no `labelIsName`) and the source is in the same template:
+    /// an extend's label is its source's (INHERITANCE-1.9), through an
+    /// extend of an extend.
+    fn extended_label_child(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let d = self.dast;
+        let mut e = e;
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            if el.cloned
+                || el.node == NodeId::NONE
+                || d.attr_peek(el.node, "label").is_some()
+                || d.attr_peek(el.node, "labelIsName").is_some()
+                || self.prop_child(t, e, "label").is_some()
+                // An extend of a prop (`extend="$v.head"`) has no label
+                // of its source's.
+                || el.extend.is_some_and(|p| ar.refs[p.index()].prop.is_some())
+            {
+                return None;
+            }
+            let (ot, oe) = self.extended_original(ar, t, e).ok()??;
+            if ot != t {
+                return None;
+            }
+            if let Some(child) = self.prop_child(t, oe, "label") {
+                return Some(child);
+            }
+            e = oe;
+        }
+        None
     }
 
     /// What `name` names of element `e` of template `t` when it names its
@@ -1994,6 +2027,18 @@ impl<'a> SourceReader<'a> {
                             steps.push(Step::Elem(child));
                             at = At::Elem(child);
                         }
+                        // `$B.label` of an extend that writes no label of
+                        // its own: its source's `<label>` child, which
+                        // keeps its markup and takes a change
+                        // (INHERITANCE-1.9, #2984).
+                        At::Elem(e)
+                            if let Some(child) = (!after_iface && name == "label")
+                                .then(|| self.extended_label_child(ar, cur_t, e))
+                                .flatten() =>
+                        {
+                            steps.push(Step::Elem(child));
+                            at = At::Elem(child);
+                        }
                         At::Elem(e) => {
                             // `$g.value` of a group of one: a prop the wrapper
                             // lacks is its one component's; a setting of its
@@ -2903,7 +2948,15 @@ impl<'a> SourceReader<'a> {
             let At::Elem(x) = at else {
                 return Err(none());
             };
-            if prop.is_some() || !entries.is_empty() {
+            // An index on the input (`.mi[2]`) is an entry of its value, an
+            // entry of the response: the one it names of the list it
+            // records (#3706).
+            let value_entry = !entries.is_empty()
+                && prop.as_ref().is_some_and(|p| {
+                    let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
+                    x_ty.resolve_prop("value").is_some_and(|v| p.sel == v)
+                });
+            if !value_entry && (prop.is_some() || !entries.is_empty()) {
                 return Err(none());
             }
             let name = if submitted { "submitted" } else { "response" };
@@ -2912,18 +2965,58 @@ impl<'a> SourceReader<'a> {
                     *steps.last_mut().expect("a path to the input") = Step::Elem(r);
                     r
                 }
-                _ if cur_t == answer_t => {
-                    let r = self
-                        .answer_response(answer_t, answer, (0, x))
-                        .ok_or_else(none)?;
-                    steps.truncate(n);
-                    steps.push(Step::Elem(r));
-                    r
-                }
+                _ if cur_t == answer_t => match self.answer_response(answer_t, answer, (0, x)) {
+                    Some(r) => {
+                        steps.truncate(n);
+                        steps.push(Step::Elem(r));
+                        r
+                    }
+                    // An answer that reads its one input itself, with an
+                    // index on it: its own response (#3706).
+                    None if value_entry
+                        && self.answer_responses_of(answer_t, answer).is_empty()
+                        && self.elem_children(answer_t, answer).into_iter().any(|k| {
+                            k == x
+                                || self
+                                    .inputs_inside(answer_t, k)
+                                    .is_some_and(|inside| inside.contains(&x))
+                        }) =>
+                    {
+                        steps.truncate(n);
+                        answer
+                    }
+                    None => return Err(none()),
+                },
                 _ => return Err(none()),
             };
             let ty = self.outlined(cur_t).elems[r.index()].component_type;
-            let sel = ty.resolve_prop(name).ok_or_else(none)?;
+            let mut sel = ty.resolve_prop(name).ok_or_else(none)?;
+            if value_entry {
+                // A list of its entries, one cell each, where the response
+                // keeps one (#3668); else the entry inside the value.
+                let entry_seq = self
+                    .settled
+                    .entry_responses
+                    .contains_key(&(cur_t, r))
+                    .then(|| {
+                        ty.shape().sequence_position(if submitted {
+                            "submittedEntries"
+                        } else {
+                            "responseEntries"
+                        })
+                    })
+                    .flatten();
+                let width = match entry_seq {
+                    Some(seq) => {
+                        sel = PropSel::At(PropAt::Sequence(seq));
+                        1
+                    }
+                    None => EntryIndex::IN_HANDLE,
+                };
+                for entry in &mut entries {
+                    entry.width = width;
+                }
+            }
             prop = Some(RefProp::of(ty, sel));
             at = At::Elem(r);
         }

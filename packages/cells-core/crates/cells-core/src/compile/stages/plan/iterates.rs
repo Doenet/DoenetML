@@ -188,7 +188,10 @@ impl<'a> Planning<'a> {
         ];
         let initial = if n == 1 {
             Source::computed(
-                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
                 vec![entry_ports[0]],
             )
         } else {
@@ -312,7 +315,10 @@ impl<'a> Planning<'a> {
         }
         props[ports.numDimensions.index()] = Source::constant(1.0);
         props[ports.initialValue.index()] = Source::computed(
-            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            }),
             vec![ports.initialEntry1],
         );
         if none {

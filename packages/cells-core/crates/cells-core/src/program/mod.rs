@@ -378,6 +378,13 @@ impl Program {
             };
             ins.op
                 .eval_vec(cells, &self.operands, &self.vecs, &mut buf[..n]);
+            if let Op::Vec(_, _, v, _) = ins.op
+                && let VecOp::Pair { by, dim } = self.vecs[v.index()]
+                && buf[..n].iter().any(|x| x.is_nan())
+            {
+                let inputs = &self.operands[ins.op.operand_range()];
+                symbolic_pair(sym.engine, by, dim as usize, cells, inputs, &mut buf[..n]);
+            }
             match changed {
                 Some(changed) => {
                     for k in 0..n {
@@ -663,6 +670,38 @@ fn shaped(engine: &mut Engine, cells: &[f64], inputs: &[CellIdx]) -> Option<Hand
 /// One symbolic operation. A NaN handle, missing or a blank input's, is a
 /// blank expression: evaluating it gives the missing value, comparing it
 /// gives 0 (ADR 0046).
+/// A pair's ends where a coordinate is a symbolic number: the math the
+/// current core computes, `1 + a` for a tail `1` and a displacement `a`
+/// (ADR 0139), in the place of NaN. An end it passes on as it is keeps
+/// what it passes.
+#[cold]
+#[inline(never)]
+fn symbolic_pair(
+    engine: &mut Engine,
+    by: PairBy,
+    d: usize,
+    cells: &[f64],
+    inputs: &[CellIdx],
+    out: &mut [f64],
+) {
+    for j in 0..d {
+        let (p, q) = (cells[inputs[j].index()], cells[inputs[d + j].index()]);
+        if symbolic_handle(p).is_none() && symbolic_handle(q).is_none() {
+            continue;
+        }
+        let (Some(p), Some(q)) = (engine.coordinate_expr(p), engine.coordinate_expr(q)) else {
+            continue;
+        };
+        let (a, b) = vector::pair_math(by, p, q);
+        let v = VecOp::Pair { by, dim: d as u8 };
+        for (k, e) in [(j, a), (d + j, b)] {
+            if v.passes(k).is_none() && out[k].is_nan() {
+                out[k] = engine.coordinate_value(&e);
+            }
+        }
+    }
+}
+
 fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
     let v = |k: usize| cells[inputs[k].index()];
     match kind {
@@ -827,9 +866,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
-        SymKind::NumberAsMath { .. } => {
+        SymKind::NumberAsMath { symbolic, .. } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
+            } else if let Some(h) = scalar::symbolic_handle(v(0)).filter(|_| symbolic) {
+                // A symbolic number is its math (ADR 0139).
+                f64::from(h)
             } else {
                 engine.num(v(0)).to_value()
             };

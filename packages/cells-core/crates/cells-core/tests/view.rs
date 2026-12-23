@@ -4733,3 +4733,58 @@ fn a_property_after_a_list_entry_is_the_entrys() {
         "1.23, 2.47, 3.71.23, 3.7, 7.41|3.7|3.7|3.7|3.7"
     );
 }
+
+/// An extend's label is drawn as its source's `<label>`, markup and all;
+/// one with `labelIsName` draws its `label` property, which a reader may
+/// change (INHERITANCE-1.9, #2984).
+#[test]
+fn an_extends_label_is_drawn_as_its_sources_or_its_own_name() {
+    let mut doc = load(
+        r#"<textInput name="n" prefill="A"/><textInput name="ti"><label>T <q>$n</q></label></textInput><textInput name="t2" extend="$ti"/><p name="p">$t2.label</p>
+           <graph><point name="A"><label>A</label></point><point name="C" extend="$A" labelIsName/><point name="H" extend="$C"/></graph><textInput name="th">$H.label</textInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = match element(&root, &v, &doc, "p") {
+        FlatDastElement::Element { children, .. } => children.clone(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    let [FlatDastContent::Element(l)] = &p[..] else {
+        panic!("{p:?}")
+    };
+    let FlatDastElement::Element { name, .. } = &root.elements[&l.id] else {
+        panic!("an error box")
+    };
+    assert_eq!(name, "label", "the source's label, with its markup");
+    assert_eq!(props(element(&root, &v, &doc, "C"))["labelForGraph"], "C");
+    let th = doc.resolve_path("th").unwrap();
+    let id = doc.typed_text("P");
+    doc.act(th, "updateImmediateValue", &[id]);
+    doc.act(th, "updateValue", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "C"))["labelForGraph"], "P");
+    assert_eq!(props(element(&root, &v, &doc, "H"))["labelForGraph"], "P");
+}
+
+/// A point's `<label>` of one literal text, changed through an input
+/// bound to it or to an extend's label, is drawn changed (#3398, #2984).
+#[test]
+fn a_label_changed_through_an_input_is_redrawn() {
+    let mut doc = load(
+        r#"<graph><point name="A"><label>A</label></point><point name="B" extend="$A"/></graph><textInput name="tb">$B.label</textInput>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "A"))["labelForGraph"], "A");
+    let tb = doc.resolve_path("tb").unwrap();
+    let id = doc.typed_text("N");
+    let tick = doc.act(tb, "updateImmediateValue", &[id]);
+    v.after_tick(&doc, &tick);
+    let tick = doc.act(tb, "updateValue", &[]);
+    let diff = v.after_tick(&doc, &tick);
+    for name in ["A", "B"] {
+        let id = v.id_of(doc.resolve_path(name).unwrap()).unwrap();
+        let state = diff.elements[&id].changed_state.as_ref().unwrap();
+        assert_eq!(state["labelForGraph"], "N", "{name}");
+    }
+}
