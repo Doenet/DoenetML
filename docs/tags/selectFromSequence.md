@@ -82,15 +82,6 @@ doenetML: |
     <p>$s.numItems $t.numItems</p>
 variants: [1, 2]
 expect: { shows: "«s» «f» «t» 4 4" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "a sequence whose from reads another selection can't be counted: an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectFromSequence name=\"t\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"t\"'
 ```
 
 ```yaml case
@@ -265,12 +256,6 @@ doenetML: |
     <p><selectFromSequence name="a" from="-4" to="2" step="2" exclude="0" numToSelect="2" excludeCombinations="($ec) ($e1 2) ($e2 $e3)"/> <boolean>($a[1] = -4 and $a[2] = 2) or ($a[1] = -2 and $a[2] = -4) or ($a[1] = 2 and $a[2] = -2)</boolean></p>
 variants: [1, 2, 3, 4]
 expect: { shows: "«a» true" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "combinations read from references are ignored: variant 1 draws -4, -2"
-        fails:
-            - "after the load (variant 1): shows"
 ```
 
 ```yaml case

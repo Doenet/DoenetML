@@ -214,7 +214,7 @@ pub(super) fn plan_as(
         };
         let coords = coords
             .into_iter()
-            .map(|c| as_number(ctx, &mut wiring, c))
+            .map(|c| ctx.as_number(&mut wiring, c))
             .collect();
         Some(given_coords(coords, children_leaf))
     } else {
@@ -299,7 +299,7 @@ pub(super) fn plan_as(
             .or(from_base)
             .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
-    let [ox, oy, oz] = overrides.map(|o| o.map(|o| as_number(ctx, &mut wiring, o)));
+    let [ox, oy, oz] = overrides.map(|o| o.map(|o| ctx.as_number(&mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     let (z, num_dimensions) = match follows {
         Some(p) => (Wire::from(Source::coord(p, 2)), Wire::from(Source::dims(p))),
@@ -376,29 +376,6 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
             other => other.into(),
         })
         .collect()
-}
-
-/// A coordinate that is one reference, read as a number: a math list's
-/// entry (`($l[2], 1)`) holds a handle, the number its expression is
-/// (#3818).
-fn as_number(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
-    match coord {
-        // A text is the math it writes (`($t, 2)`), as math reads it.
-        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
-            if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text) =>
-        {
-            let text = wiring.hidden(Source::reference(p));
-            let held = wiring.hidden(Source::computed(
-                OpSpec::Sym(crate::program::SymKind::TextAsMath),
-                vec![text],
-            ));
-            Source::value_of(held, held)
-        }
-        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
-            ctx.entry_number(wiring, p)
-        }
-        coord => coord,
-    }
 }
 
 /// The point's coordinates as its constraints make them, and whether any
