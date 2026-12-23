@@ -2668,13 +2668,6 @@ expectedFailures:
             - "after the load: renders mi: shortDescription"
             - "after the load: renders a: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
-    cells:
-        ref: "#4249"
-        reason: "the short description goes nowhere: the input is named by nothing, and reported"
-        fails:
-            - "after the load: renders mi: shortDescription"
-            - "after the load: renders a: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
 ```
 
 ```yaml case
@@ -2690,17 +2683,6 @@ expect:
     accessibility:
         - { level: 1, marks: "<mathInput", code: doenet-a0003 }
         - { level: 1, marks: "<mathInput", code: doenet-a0003 }
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 
 ```yaml case
@@ -2713,17 +2695,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <shortDescription>Speed</shortDescription> }
     accessibility: []
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning; and the input's own short description is sent empty (#2927)"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 
 ```yaml case
@@ -2739,11 +2710,6 @@ expectedFailures:
         reason: "the description goes to no input: the math input has none"
         fails:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
-    cells:
-        ref: "#4249"
-        reason: "the answer's description goes to no input"
-        fails:
-            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
 ```
 
 ```yaml case
@@ -2753,17 +2719,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: "<description><p>Use m/s.</p></description>" }
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
 ```
 
 ```yaml case
@@ -2775,17 +2730,6 @@ expect:
         mi: { description: In meters. }
     diagnostics:
         - { level: warning, marks: "<description><p>Use m/s.</p></description>" }
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise

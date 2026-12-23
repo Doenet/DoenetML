@@ -216,15 +216,8 @@ expectedFailures:
         ref: "#3840, #3881"
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>; an extend of a <conditionalContent> is refused"
         fails:
-            - "after the load: shows"
             - "after step 1 (setBoolean): shows"
             - "after step 2 (reload): shows"
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
 ```
 
 ```yaml case
@@ -252,12 +245,8 @@ expectedFailures:
         ref: "#3840"
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>, and the copies of it are boxed"
         fails:
-            - "after the load: shows"
             - "after step 1 (setBoolean): shows"
             - "after step 2 (reload): shows"
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -425,11 +414,7 @@ expectedFailures:
         ref: "#3015, #4645"
         reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
         fails:
-            - "c shows"
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec2\"/>"'
-            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
             - 'after step 8 (typeMath): Error: "sec3.r[2].ans" does not resolve'
-            - "after a save and reload: "
 ```
 
 ```yaml case
@@ -1045,16 +1030,16 @@ expectedFailures:
         ref: "ADR 0128"
         reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
-            - 'after the load: unexpected error cells-banned at ""'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at ""'
-            - 'after step 2 (click): unexpected error cells-banned at ""'
-            - 'after step 3 (drag): unexpected error cells-banned at ""'
-            - "after step 4 (setBoolean): renders $cc.rc[1].g: it does not resolve (notFound)"
-            - "after step 4 (setBoolean): renders $cc.rc[1].n: it does not resolve (notFound)"
-            - "after step 4 (setBoolean): renders $cc.rc[2].n: it does not resolve (notFound)"
-            - "after step 4 (setBoolean): $cc.rc[1].t.hide is"
-            - "after step 4 (setBoolean): $cc.rc[2].t.hide is"
-            - 'after step 4 (setBoolean): unexpected error cells-banned at ""'
+            - 'after step 4 (setBoolean): renders $cc.rc[1].g: it does not resolve (notFound)'
+            - 'after step 4 (setBoolean): renders $cc.rc[1].n: it does not resolve (notFound)'
+            - 'after step 4 (setBoolean): renders $cc.rc[2].n: it does not resolve (notFound)'
+            - 'after step 4 (setBoolean): $cc.rc[1].t.hide is'
+            - 'after step 4 (setBoolean): $cc.rc[2].t.hide is'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 2 (click): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 3 (drag): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
@@ -1275,8 +1260,8 @@ steps:
     - { do: typeMath, name: ml, value: "3", expect: { shows: "3, 3 7, 7 [7][3]" } }
 expectedFailures:
     cells:
-        ref: "#4437, #4438"
-        reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
+        ref: "#4438"
+        reason: "$c.h names the source's h, not the copy's own counterpart, so a value typed into either reaches both"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"

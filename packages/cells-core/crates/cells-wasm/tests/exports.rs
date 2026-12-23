@@ -318,3 +318,19 @@ fn an_analysis_takes_any_node() {
         }
     }
 }
+
+/// A typed text read as a number as math reads it (CORE-REQUESTS row 173):
+/// what `Number(text)` drops, a fraction or a constant, is a number; text
+/// that is no real number is NaN.
+#[test]
+fn a_typed_text_is_read_as_a_number_as_math_reads_it() {
+    let mut core = core();
+    assert_eq!(core.number_of_text("3/4"), 0.75);
+    assert_eq!(core.number_of_text(" 2 "), 2.0);
+    assert_eq!(core.number_of_text("-1.5"), -1.5);
+    assert_eq!(core.number_of_text("pi"), std::f64::consts::PI);
+    assert_eq!(core.number_of_text("2*3+1"), 7.0);
+    for text in ["", "x", "(1,2)"] {
+        assert!(core.number_of_text(text).is_nan(), "{text}");
+    }
+}

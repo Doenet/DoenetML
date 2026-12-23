@@ -285,8 +285,6 @@ expectedFailures:
         reason: "the deprecation warning marks the whole tag, not the attribute; an extend of the paragraph shows the iterations with commas"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "asList'
-            - "after the load: unexpected warning doenet-w0108"
 ```
 
 ```yaml case
@@ -4149,10 +4147,7 @@ expectedFailures:
         reason: "an input written in a list is shown with no error, or makes the list a type mix (e0076 at the list); the error in a `<list type=\"text\">` names it `<textList>`"
         fails:
             - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
             - 'after the load: p7 shows'
-            - 'after the load: p8 shows'
             - 'after the load: no error at "<slider/>" quoting ["<slider>","<list>"]'
             - 'after the load: no error at "<choiceInput><choice>red</choice></choiceInput>" quoting ["<choiceInput>","<list>"]'
             - 'after the load: no error at "<mathInput prefill=\"x\"/>" quoting ["<mathInput>","<list>"]'
@@ -4163,6 +4158,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0076 at "<list><slider/> <text>q</text></list>"'
             - 'after the load: unexpected error doenet-e0100 at "<textInput/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><booleanInput/> <matrixInput/></list>"'
+            - 'after the load: unexpected error doenet-e0100 at "<choiceInput><choice>red</choice></choiceInput>"'
+            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"x\"/>"'
+            - 'after the load: unexpected error doenet-e0100 at "<slider name=\"s2\" extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -4230,7 +4228,11 @@ expectedFailures:
         ref: "#4579"
         reason: "the core stops: memory access out of bounds"
         fails:
-            - 'does not load: RuntimeError: unreachable: The cells core stopped: memory access '
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: no error at "<list name=\"l\">3 $l[1] $r[1].inner[1].a</list>'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"w\" extend=\"$r[1].inner[1].a\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "$l[1]"'
 ```
 
 ```yaml case
@@ -4349,9 +4351,7 @@ expectedFailures:
             - 'after the load: no warning at "$k1"'
             - 'after the load: no warning at "$k2"'
             - 'after the load: no warning at "$k3"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$k1\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$k2\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$k3\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 
@@ -4936,8 +4936,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($c)": ''c'' has no default prop, so a bare '
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($r)": ''r'' has no default prop, so a bare '
             - 'after the load: unexpected error cells-banned at "$$f($sel)": not allowed: ''$sel'' needs an '
             - 'after the load: unexpected error cells-no-default-prop at "$$f($g)": ''g'' has no default prop, so a bare '
 ```
@@ -5113,7 +5111,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "$$f($P)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($vl)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($ml)"'
 ```
 
@@ -5208,11 +5205,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$g\"/>"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
             - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($co)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cco)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($cc2)"'
             - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc2\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cco2)"'
 ```
 
 ```yaml case
@@ -5589,19 +5583,15 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
-            - 'after the load: unexpected error doenet-e0076 at "<list>$t1 <text>d</text></list>": a <list> '
             - 'after the load: unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
             - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
             - 'after the load: unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
-            - 'after the load: unexpected error doenet-e0076 at "<list>$t3 <text>f</text></list>": a <list> '
             - "after step 1 (reload): shows"
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$t1 <text>d</text></list>": a <list> '
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
             - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
             - 'after step 1 (reload): unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$t3 <text>f</text></list>": a <list> '
 ```
 
 ```yaml case
@@ -5663,15 +5653,11 @@ expectedFailures:
         reason: "an empty list written in a list of objects or content stays a list of maths, and a list written in a math is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<list>$l1 <math>1</math></list>"'
-            - 'after the load: no error at "<list>$c1 <math>1</math></list>"'
             - 'after the load: no error at "<sort>$a <list/></sort>"'
             - 'after the load: no error at "<shuffle>$a <list/></shuffle>"'
             - 'after the load: no error at "<list>$m1 <text>q</text></list>"'
             - 'after the load: no warning at "<list name=\"m1\"/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><atom symbol=\"N\"/><list name=\"l1\"/>'
             - 'after the load: unexpected error doenet-e0076 at "<list>$l1 <atom symbol=\"H\"/></list>": a <'
-            - 'after the load: unexpected error doenet-e0076 at "<list><p>hi</p><list name=\"c1\"/></list>": '
             - 'after the load: unexpected error cells-unsupported at "<math><list name=\"m1\"/></math>": '
             - 'after the load: unexpected error doenet-w0104 at "$m1": unknown reference ''$m1'''
 ```
@@ -5723,7 +5709,6 @@ expectedFailures:
         reason: "an empty list written in a list of atoms stays a list of maths, an error at that list, and a list of atoms shows no commas"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list><atom symbol=\"N\"/><list/></list>"'
 ```
 
 ```yaml case
@@ -5749,12 +5734,6 @@ expect:
         - { level: error, marks: '<list><list type="text"/> <point>(1,2)</point></list>', code: doenet-e0076 }
         - { level: error, marks: <list>$pl <text>a</text></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$tl $nl</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a repeat over an empty list of texts stops the load"
-        fails:
-            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
@@ -6570,8 +6549,6 @@ expectedFailures:
         reason: "a repeat inside a math is refused: an error box; and a sequence's parameter invalid for now gives no info"
         fails:
             - "shows"
-            - 'unexpected error cells-unsupported at "<math>(<repeat for='
-            - 'unexpected error cells-unsupported at "<math>(<repeatForSequence from='
             - "no info at"
 ```
 
@@ -8000,8 +7977,6 @@ expectedFailures:
             - "after the load: p3 shows"
             - "after the load: p4 shows"
             - "after the load: p5 shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<mathList>$r</mathList>"'
-            - 'after the load: unexpected error doenet-e0065 at "<mathList extend=\"$r\" />"'
 ```
 
 ```yaml case
@@ -8554,27 +8529,6 @@ steps:
     - { do: reload, expect: { shows: "[true] [1] 1, 3 1 2 3 4|1, 3 []", references: [{ ref: $ch.text, value: "1, 3" }] } }
     - { do: typeMath, name: mi, value: "10", expect: { shows: "[true] [10] 3, 10 2 3 4 10|3, 10 []", references: [{ ref: $ch.text, value: "3, 10" }] } }
     - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [10] 2, 3, 4, 10 2 3 4 10|2, 3, 4, 10 []", references: [{ ref: $ch.text, value: "2, 3, 4, 10" }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a group is unsupported, so the hidden items are drawn"
-        fails:
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): $ch.text is'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): $ch.text is'
-            - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): $ch.text is'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): $ch.text is'
-            - 'after the load: shows'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
-            - 'after step 1 (setBoolean): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
-            - 'after step 3 (reload): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
-            - 'after step 4 (typeMath): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): unexpected warning cells-unsupported at "<p>$l[1] $l[2] $l[3] $l[4]|$l</p>"'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry

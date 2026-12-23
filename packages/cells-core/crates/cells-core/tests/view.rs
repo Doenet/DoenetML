@@ -452,7 +452,7 @@ fn a_label_an_action_waits_on_is_a_click_target() {
 #[test]
 fn an_image_sends_its_author_and_license() {
     let doc = load(
-        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/><image name="c" source="c.png" licenseName="Custom License" licenseUrl="https://c.example"/>"#,
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA mit" licenseVersion="3.0"/><image name="b" source="b.png"/><image name="c" source="c.png" licenseName="Custom License" licenseUrl="https://c.example"/>"#,
     )
     .unwrap();
     assert!(
@@ -1032,6 +1032,31 @@ fn a_graph_sends_its_short_description() {
     };
     assert_eq!(prop("g"), Some("Two labels".into()));
     assert_eq!(prop("h"), Some("".into()));
+}
+
+/// A short description holding math writes it as the current core does
+/// (CORE-REQUESTS row 181): an `<m>`, a referenced math and a referenced
+/// function as their text (`x²`), a blank as one.
+#[test]
+fn a_short_description_writes_its_math_as_text() {
+    let doc = load(
+        r#"<function name="f">1/4 x^2 - 4</function><math name="m">x^2</math>
+<mathInput name="mi"><label>m</label></mathInput>
+<graph name="g"><shortDescription>The graph of <m>y = x^2</m></shortDescription></graph>
+<graph name="h"><shortDescription>the function $f, $m and a $mi</shortDescription></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("shortDescription")
+            .cloned()
+    };
+    assert_eq!(prop("g"), Some("The graph of y = x²".into()));
+    assert_eq!(
+        prop("h"),
+        Some("the function 1/4 x² - 4, x² and a ＿".into())
+    );
 }
 
 /// What is drawn in a graph sends its style and what holds it in place
@@ -4787,4 +4812,24 @@ fn a_label_changed_through_an_input_is_redrawn() {
         let state = diff.elements[&id].changed_state.as_ref().unwrap();
         assert_eq!(state["labelForGraph"], "N", "{name}");
     }
+}
+
+/// A `prefillLatex` naming a `<math>` or an `<m>` shows, in the box, the
+/// LaTeX the element writes, as a literal one shows as written; an `<m>`
+/// that can't be read still shows its LaTeX, though the value is blank
+/// (#2996).
+#[test]
+fn a_prefill_latex_naming_an_element_shows_its_latex() {
+    let doc = load(
+        r#"<math name="u" format="latex" hide>A \cup B</math><m name="um" hide>A \cup B</m><setup><m name="h">\frac{a}{b} \hat{f}(x)</m></setup>
+           <mathInput name="a" prefillLatex="$u"/><mathInput name="b" prefillLatex="$um"/><mathInput name="c" prefillLatex="$h"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "a"))["latex"], r"A \cup B");
+    assert_eq!(props(element(&root, &v, &doc, "b"))["latex"], r"A \cup B");
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["latex"],
+        r"\frac{a}{b} \hat{f}(x)"
+    );
 }

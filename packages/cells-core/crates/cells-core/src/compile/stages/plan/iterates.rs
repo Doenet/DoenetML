@@ -294,6 +294,25 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// Repeat `e` of template `t` (body `sub`) whose `for` names nothing:
+    /// no iterations; its item a blank, of its kind where it has one,
+    /// else a tuple of a blank.
+    pub(super) fn plan_repeat_of_nothing(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Some((sub, _)) = self.rd.body_rows(t, e) else {
+            unreachable!("a repeat has a body template")
+        };
+        // Read, so a written `type` is not refused as unread.
+        let el = self.rd.own_row(t, e).attr_node(self.rd.dast, "type");
+        self.rd.dast.attr(el, "type");
+        if let Ok(kind) = self.item_kind(t, e) {
+            return self.plan_repeat_over_pieces(t, e, kind, Vec::new(), false);
+        }
+        self.plan_repeat_over_pieces(t, e, EntryKind::Number, Vec::new(), false)?;
+        let blank = Source::constant(crate::program::MISSING);
+        self.tables[sub.index()].plans[0].props = prop::tuple::props_of(vec![blank]);
+        Ok(())
+    }
+
     /// `<functionIterates>` `e` of template `t` with blank iterates, its
     /// body `sub`: none at all with `none` (its count 0), else as many as
     /// its count, each a blank (#4299).
@@ -540,6 +559,12 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // A reference that names nothing: no iterations, and no error but
+        // the reference's own (DIAGNOSTICS-2.4); the item, which nothing
+        // reads, a blank of its type.
+        if self.ar.refs[fp.index()].names_nothing() {
+            return self.plan_repeat_of_nothing(t, e);
+        }
         // Over a list of components, its items, objects of one type
         // (LISTS-2.5, REPEATS-2.1): as over several references to them.
         if self.has_item(t, e)

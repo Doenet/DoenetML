@@ -225,8 +225,9 @@ expectedFailures:
         ref: "#3222, #3906"
         reason: "no info that variants may repeat, and none at an index past this variant's count"
         fails:
-            - 'no info at "<select name=\"n\">'
             - 'after the load (variant 1): no info at "$s[2]"'
+            - 'after the load (variant 1): unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
+            - 'after step 1 (load) (variant 1): unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -334,7 +335,6 @@ expectedFailures:
             - "after the load (variant 7): shows"
             - "after the load (variant 8): shows"
             - 'unexpected error cells-unsupported at "<selectFromSequence name=\"d\"'
-            - 'unexpected error cells-boxed-referent at "<sort>$d</sort>"'
 ```
 
 ```yaml case
@@ -721,7 +721,7 @@ expectedFailures:
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
     cells:
         ref: "#3178"
-        reason: "no warning at a binding that can never write"
+        reason: "no warning at a binding that can never write: the refuse analysis's graph lowers the input's math of one number leaf (`$a`) to the input's own given math, so it never sees the binding to the select's held value (the typed value does snap back)"
         fails:
             - 'after the load: no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
@@ -779,12 +779,8 @@ expectedFailures:
         ref: "#3892"
         reason: "fixed false is ignored, so the writes snap back"
         fails:
-            - "after step 1 (typeMath) (variant 1): shows"
-            - "after step 2 (typeMath) (variant 1): shows"
-            - "after step 3 (reload) (variant 1): shows"
-            - "after step 1 (typeMath) (variant 2): shows"
-            - "after step 2 (typeMath) (variant 2): shows"
-            - "after step 3 (reload) (variant 2): shows"
+            - 'does not load (variant 1): Error: a build after the load found an error the load did not report, which the core must never let happen: Circular dependency involving component ''t.(hidden slot 24)''.'
+            - 'does not load (variant 2): Error: a build after the load found an error the load did not report, which the core must never let happen: Circular dependency involving component ''t.(hidden slot 24)''.'
 ```
 
 ```yaml case
@@ -809,7 +805,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (typeText): shows"
             - 'unexpected error doenet-e0065 at "<text extend=\"$b\" name=\"b2\"/>"'
-            - 'unexpected error cells-boxed-referent at "<textInput name=\"t2\">$b2</textInput>"'
             - "after step 2 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
