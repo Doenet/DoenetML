@@ -253,26 +253,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0029 at "<circle name=\"b\"'
             - 'after the load: unexpected warning doenet-w0030 at "<circle name=\"c\"'
             - 'after the load: unexpected warning doenet-w0032 at "<circle name=\"d\"'
-    cells:
-        ref: "#4167"
-        reason: "no circle is made from what can be used: the center and the radius are blank, with a warning at the whole tag"
-        fails:
-            - "after the load: renders a: center"
-            - "after the load: renders a: radius"
-            - "after the load: renders b: center"
-            - "after the load: renders b: radius"
-            - "after the load: renders c: center"
-            - "after the load: renders c: radius"
-            - "after the load: renders d: center"
-            - "after the load: renders d: radius"
-            - 'after the load: no warning at "through=\"(0,0) (2,0) (0,2) (5,5)\""'
-            - 'after the load: no warning at "through=\"(3,4)\""'
-            - 'after the load: no warning at "through=\"(4,6) (3,4)\""'
-            - 'after the load: no warning at "through=\"(-3,0) (3,0) (9,9)\""'
-            - 'after the load: unexpected warning doenet-w0028 at "<circle name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0029 at "<circle name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0030 at "<circle name=\"c\"'
-            - 'after the load: unexpected warning doenet-w0032 at "<circle name=\"d\"'
 ```
 
 ### circle.degenerate: points no circle passes through give none, with a warning or an info
@@ -1002,7 +982,6 @@ expectedFailures:
         ref: "#4062, #3441"
         reason: "the coordinate that isn't a number is NaN, and the circle moves"
         fails:
-            - "after the load: $c.center is"
             - "after step 1 (drag): $c.center is"
 ```
 

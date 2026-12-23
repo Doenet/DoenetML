@@ -28,13 +28,18 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         .map(Diagnostic::parse);
     let shown = shown_as_source(dast);
     let labeled = labeled_for(dast);
+    let described = described_by_answer(dast);
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
         .flat_map(|(n, t)| {
-            accessibility(dast, n, t, &labeled).into_iter().chain(
-                crate::components::containers::layout::absolute_sizes(dast, n, t),
-            )
+            (!described.contains(&n))
+                .then(|| accessibility(dast, n, t, &labeled))
+                .flatten()
+                .into_iter()
+                .chain(crate::components::containers::layout::absolute_sizes(
+                    dast, n, t,
+                ))
         })
         .collect();
     list.extend(parsed);
@@ -586,6 +591,42 @@ pub(crate) fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
                 .map(|&s| d.strings.get(s).to_string())
         })
         .collect()
+}
+
+/// The inputs an `<answer>`'s `<shortDescription>` names: each written as
+/// the answer's one input, outside answers within it (#4249), as the view
+/// gives it the answer's.
+fn described_by_answer(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    let mut out = crate::fx::HashSet::default();
+    for a in NodeId::below(d.len()) {
+        if d.kind(a) != NodeKind::Element
+            || d.str(a) != "answer"
+            || !d
+                .children(a)
+                .iter()
+                .any(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "shortDescription")
+            || !named_by_children(d, a, false)
+        {
+            continue;
+        }
+        let mut inputs = Vec::new();
+        let mut stack = vec![a];
+        while let Some(n) = stack.pop() {
+            for &c in d.children(n) {
+                if d.kind(c) != NodeKind::Element || d.str(c) == "answer" {
+                    continue;
+                }
+                if ComponentType::from_tag(d.str(c)).is_some_and(ComponentType::is_input) {
+                    inputs.push(c);
+                }
+                stack.push(c);
+            }
+        }
+        if let [one] = inputs[..] {
+            out.insert(one);
+        }
+    }
+    out
 }
 
 /// Whether element `el` is named for a reader by a child it writes: a

@@ -32,6 +32,16 @@ spec! {
         expect { "i.rotate" = 2 }
     }
 
+    // #4555: not written, its aspectRatio is a blank an input bound to it
+    // sets and clears.
+    case "its aspectRatio not written is a blank an input sets" {
+        doenet r#"<image name="i" decorative /><image name="j" aspectRatio="2" decorative />
+                  <mathInput name="mi" bindValueTo="$i.aspectRatio"><label>a</label></mathInput>"#;
+        expect { "j.aspectRatio" = 2 }
+        request { "mi.value" = 0.5 }
+        expect { "i.aspectRatio" = 0.5 }
+    }
+
     // ADR 0078: the texts of its settings, settled from its literal
     // attributes.
     case "its size is its preset or the nearest to its width" {

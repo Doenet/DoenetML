@@ -59,7 +59,7 @@ component! {
         labelIsName: echo("false"),
         // Whether the reader's focus is in it: written by its
         // `focusChanged`, never saved (`Document::save_state`).
-        focused: by_planner { interactive, boolean },
+        focused: by_planner { written_by_action, boolean },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         // Where it sits in a graph, as a text's (#4153).
         ..anchor

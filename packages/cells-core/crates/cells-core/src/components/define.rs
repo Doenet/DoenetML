@@ -69,6 +69,7 @@ const BLANK: PropDef = PropDef {
     private: false,
     unnamed: false,
     derived: false,
+    sited: false,
     expr: None,
     choices: None,
     echo: None,
@@ -379,6 +380,11 @@ impl Prop {
         self.def.written_by_action = true;
         self
     }
+    /// A flag taken from where it sits ([`PropDef::sited`]).
+    pub(super) const fn sited(mut self) -> Self {
+        self.def.sited = true;
+        self
+    }
     /// The core's own bookkeeping, which no reference names
     /// ([`PropDef::private`]).
     pub(super) const fn private(mut self) -> Self {
@@ -540,6 +546,7 @@ pub(super) const fn definition(
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
+            read_by_view: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -979,6 +986,12 @@ impl ComponentDef {
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).
     pub(super) const fn value_in_text(mut self) -> Self {
         self.flags.value_in_text = true;
+        self
+    }
+    /// Its value read by the view for its parent
+    /// ([`super::Flags::read_by_view`]).
+    pub(super) const fn read_by_view(mut self) -> Self {
+        self.flags.read_by_view = true;
         self
     }
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).

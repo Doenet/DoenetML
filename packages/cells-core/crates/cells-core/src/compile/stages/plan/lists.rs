@@ -64,6 +64,16 @@ impl<'a> Planning<'a> {
         splice
     }
 
+    /// How many entries plan `p`, planned from template `t`, names when it
+    /// names a static sequence; None when it names one value. Records
+    /// nothing (unlike [`Self::splice`]).
+    pub(super) fn static_entries(&self, t: TemplateId, p: RefId) -> Option<usize> {
+        match self.splice_within(t, p, &mut Vec::new(), false) {
+            Splice::Entries(n) => Some(n),
+            _ => None,
+        }
+    }
+
     /// An error at reference `p`, planned from template `t`, when it is a
     /// literal index past an end the DoenetML fixes (`$l[5]` of a list of
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).
@@ -258,6 +268,9 @@ impl<'a> Planning<'a> {
     /// which an operator listing its operands lists as the live entries of
     /// a capped list.
     fn live_collection(&self, t: TemplateId, q: RefId) -> bool {
+        if self.live_iterates(t, q) {
+            return true;
+        }
         let plan = &self.ar.refs[q.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
@@ -273,6 +286,41 @@ impl<'a> Planning<'a> {
         // A capped list read whole lists its live entries likewise.
         matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
             || plan.prop.is_none() && row.component_type.live_len().is_some()
+    }
+
+    /// Whether reference `q` of template `t` names, by a path of names
+    /// alone, the iterates of a `<functionIterates>` whose `numIterates`
+    /// is not written as a number (its `iterates` or its
+    /// `allIteratesWithInitial`): a collection whose count is a cell
+    /// (CORE-REQUESTS row 176).
+    pub(super) fn live_iterates(&self, t: TemplateId, q: RefId) -> bool {
+        use crate::components::structure::function_iterates::{count_written, iterates_count};
+        let plan = &self.ar.refs[q.index()];
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let row = self.rd.referent_row(self.rd.template_up(t, plan.hops), x);
+        let ty = row.component_type;
+        let position = match plan.prop {
+            None => None,
+            Some(rp) if rp.of == ty => match rp.sel {
+                PropSel::At(PropAt::Position(k)) => Some(k),
+                _ => return false,
+            },
+            Some(_) => return false,
+        };
+        if iterates_count(ty, position).is_none() {
+            return false;
+        }
+        let written = self
+            .rd
+            .dast
+            .attr_peek(row.node, "numIterates")
+            .and_then(|a| self.rd.attr_text(a));
+        !count_written(written.as_deref())
     }
 
     /// Whether reference `q` of template `t` names a repeat or a collect
