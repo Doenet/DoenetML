@@ -1859,6 +1859,20 @@ impl ComponentType {
         }
     }
 
+    /// Whether a bare reference to a component of the type, holding one
+    /// component, stands for that component (ACTIONS-1.6, LISTS-2.4): a
+    /// group of one, a pick of one, a conditional content of one case and
+    /// that case.
+    pub fn stands_for_its_one(self) -> bool {
+        matches!(
+            self,
+            ComponentType::Group
+                | ComponentType::Select
+                | ComponentType::ConditionalContent
+                | ComponentType::Case
+        )
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -2392,7 +2406,9 @@ mod tests {
         // one, a text: CORE-REQUESTS row 71).
         // `only_child_math`: a `<choice>`'s `math`, its one child's value
         // read as math where it is a math or a number.
-        const PLAN_CTX_METHODS: usize = 130;
+        // `through_one`: a bare reference to a wrapper of one as one to the
+        // component it stands for, an action's target (#4096).
+        const PLAN_CTX_METHODS: usize = 131;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

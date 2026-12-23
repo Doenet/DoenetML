@@ -2828,6 +2828,15 @@ impl<'a> Planning<'a> {
                 }
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 NodeKind::Other => {}
+                // A component written in it: a response of its value,
+                // which outlining made where it is one value (#3680).
+                NodeKind::Element
+                    if self.rd.elem_children(t, k).into_iter().any(|x| {
+                        let row = self.rd.owned_row(t, answer_e, x);
+                        row.node == n
+                            && row.component_type.structure_kind().is_none()
+                            && row.component_type.default_prop().is_some()
+                    }) => {}
                 _ => return Err(refused()),
             }
         }
