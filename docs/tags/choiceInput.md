@@ -294,13 +294,6 @@ steps:
       name: s
       text: mouse
       expect: { shows: "[none of the above] [mouse] none of the above|4|mouse|3" }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "an input whose choices a shuffle or a sort orders shows its value, chosen nothing, as empty text, not the blank"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
 ```
 
 ```yaml case

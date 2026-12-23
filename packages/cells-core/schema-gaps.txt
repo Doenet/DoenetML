@@ -41,7 +41,6 @@
 *@derivVariable                    #2866
 *@derivVariables                   #2866
 *@disableAfterCorrect              #2866
-*@displayDigitsForCreditAchieved   #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
 *@displayWithAngleBrackets         #2866
@@ -60,7 +59,6 @@
 *@isLatex                          #2866
 *@legend                           #2866
 *@legendPosition                   #2866
-*@level                            #2866
 *@markers                          #2866
 *@maskLabel                        #2866
 *@matchBlanks                      #2866
@@ -91,7 +89,6 @@
 *@valueOnNaN                       #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
-*@xmlns                            #2866
 *@xTickScaleFactor                 #2866
 *@yTickScaleFactor                 #2866
 *@z                                #2866
@@ -126,7 +123,6 @@
 *.data                             #2866
 *.derivVariables                   #2866
 *.disabledDirectly                 #2866
-*.displayDigitsForCreditAchieved   #2866
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
@@ -671,7 +667,6 @@ list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
 m.draggable                        #2866
-m.math                             #2866
 math.draggable                     #2866
 math.x                             #2866
 math.y                             #2866

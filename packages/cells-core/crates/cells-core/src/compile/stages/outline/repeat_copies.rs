@@ -277,14 +277,26 @@ impl Outlining<'_> {
             self.outlined_mut(sub).children = vec![Child::Elem(it)];
             self.add_item_body(sub, it);
         } else {
+            // The iteration names the source gives, which children written
+            // in the copy don't see (NAMES-1.4).
+            let mut from_source = Vec::new();
+            let own_names = |this: &Self, attr: &str| {
+                own != NodeId::NONE && this.rd().attr_name_str(own, attr).is_some()
+            };
             if let Some(vn) = name_of(self, "valueName") {
-                self.add_synthetic(sub, value_type, vn);
+                let x = self.add_synthetic(sub, value_type, vn);
+                if !own_names(self, "valueName") {
+                    from_source.push(x);
+                }
                 if ty.def().machinery == Some(Machinery::RepeatFor) {
                     self.repeat_items.push((t, e));
                 }
             }
             if let Some(iname) = name_of(self, "indexName") {
-                self.add_synthetic(sub, Role::Index.ty(), iname);
+                let x = self.add_synthetic(sub, Role::Index.ty(), iname);
+                if !own_names(self, "indexName") {
+                    from_source.push(x);
+                }
             }
             let keep = self.keeps_blank(source);
             let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(source), keep);
@@ -313,6 +325,25 @@ impl Outlining<'_> {
             // iteration, as if written at the end of the template.
             if own != NodeId::NONE && d.kind(own) == NodeKind::Element {
                 kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(own), keep));
+                if !from_source.is_empty() {
+                    let mut macros = crate::fx::HashSet::default();
+                    let mut stack: Vec<NodeId> = d.children(own).to_vec();
+                    while let Some(n) = stack.pop() {
+                        if d.kind(n) == NodeKind::Macro {
+                            macros.insert(n);
+                        }
+                        stack.extend_from_slice(d.children(n));
+                        for a in d.attrs(n) {
+                            stack.extend_from_slice(d.attr_children(a));
+                        }
+                        for part in d.macro_parts(n) {
+                            for index in d.part_indices(part) {
+                                stack.extend_from_slice(index);
+                            }
+                        }
+                    }
+                    self.settled.copy_written.insert(sub, (macros, from_source));
+                }
             }
             let blank =
                 |k: &Child| matches!(k, Child::Text(s) if d.strings.get(*s).trim().is_empty());

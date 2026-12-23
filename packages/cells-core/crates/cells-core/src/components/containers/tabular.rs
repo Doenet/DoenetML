@@ -130,6 +130,7 @@ pub(crate) mod row {
     }
 
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        crate::components::containers::spreadsheet::check_places(ctx, &["rowNum"]);
         let mut wiring = ElemWiring::of(ctx.component_type());
         let setting = |ctx: &mut PlanCtx<'_, '_>, name: &str, values: &[&str]| {
             let word = ctx

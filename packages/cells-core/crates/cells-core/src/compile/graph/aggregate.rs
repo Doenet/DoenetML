@@ -82,6 +82,16 @@ impl<'c> Stamp<'c> {
                 continue;
             };
             let placed = placement::place(&*self, c);
+            if !placed.looked_through {
+                for k in &placed.displaced {
+                    if let Comp::Elem(kt, ke) = *k {
+                        let node = self.c.plans.templates[kt.index()].row(ke).node;
+                        if node != NodeId::NONE {
+                            self.g.displaced_cells.push(node);
+                        }
+                    }
+                }
+            }
             for (at, v) in [(sheet.rows_at, placed.rows), (sheet.cols_at, placed.cols)] {
                 let s = self.slot(c, at);
                 self.g.counted.push(s);
