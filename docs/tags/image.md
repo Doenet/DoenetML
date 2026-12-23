@@ -106,7 +106,6 @@ expectedFailures:
         ref: "#3002"
         reason: "a code that isn't a license code is dropped, with no error, and an image has no licenseNames property"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
 ```

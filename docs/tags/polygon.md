@@ -323,16 +323,6 @@ expectedFailures:
         reason: "padded with no warning"
         fails:
             - 'after the load: no warning at "vertices='
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: $pg.numDimensions is"
-            - "after the load: $pg.vertices[1][3] is"
-            - "after the load: $pg.vertices[2][3] is"
-            - "after the load: $pg.vertices[3][1] is"
-            - 'after the load: no warning at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ```yaml case
@@ -342,14 +332,6 @@ expect:
     references:
         - { ref: $pg.numDimensions, value: 3 }
         - { ref: "$pg.vertices[2][3]", value: 6 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: $pg.numDimensions is"
-            - "after the load: $pg.vertices[2][3] is"
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ## Properties
