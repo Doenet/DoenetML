@@ -295,7 +295,6 @@ attractToGrid.dx                   #2866
 attractToGrid.dy                   #2866
 attractToGrid.xOffset              #2866
 attractToGrid.yOffset              #2866
-bestFitLine@applyStyleToLabel      #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
@@ -421,7 +420,6 @@ cobwebPolyline@allowDilation       #2866
 cobwebPolyline@allowReflection     #2866
 cobwebPolyline@allowRotation       #2866
 cobwebPolyline@allowTranslation    #2866
-cobwebPolyline@applyStyleToLabel   #2866
 cobwebPolyline@minShrink           #2866
 cobwebPolyline@preserveSimilarity  #2866
 cobwebPolyline@rigid               #2866
@@ -513,21 +511,17 @@ electronConfiguration.x            #2866
 electronConfiguration.y            #2866
 ellipsis.text                      #2866
 em.text                            #2866
-endpoint@applyStyleToLabel         #2866
 endpoint.latex                     #2866
 endpoint.numDimensions             #2866
 endpoint.value                     #2866
-equilibriumCurve@applyStyleToLabel #2866
 equilibriumCurve@draggable         #2866
 equilibriumCurve@numDiscretizationPoints #2866
 equilibriumCurve.draggable         #2866
-equilibriumLine@applyStyleToLabel  #2866
 equilibriumLine@draggable          #2866
 equilibriumLine.draggable          #2866
 equilibriumLine.latex              #2866
 equilibriumLine.text               #2866
 equilibriumLine.variables          #2866
-equilibriumPoint@applyStyleToLabel #2866
 equilibriumPoint.latex             #2866
 equilibriumPoint.numDimensions     #2866
 equilibriumPoint.value             #2866
@@ -776,7 +770,6 @@ odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
-parabola@applyStyleToLabel         #2866
 parabola@draggable                 #2866
 parabola@flipFunction              #2866
 parabola@numDiscretizationPoints   #2866
@@ -854,8 +847,6 @@ rectangle@rotateAround             #2866
 rectangle@rotationCenter           #2866
 rectangle@rotationVertex           #2866
 ref.text                           #2866
-regionBetweenCurves@applyStyleToLabel #2866
-regionBetweenCurveXAxis@applyStyleToLabel #2866
 regionHalfPlane@applyStyleToLabel  #2866
 regularPolygon@allowDilation       #2866
 regularPolygon@allowReflection     #2866

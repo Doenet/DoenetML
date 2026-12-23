@@ -53,7 +53,7 @@ component! {
         coeffVar1: coeffvar1,
         coeffVar2: coeffvar2,
     }
-    presentation { lineStyle, lineWidth }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
         data: Points,

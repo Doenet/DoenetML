@@ -4196,3 +4196,41 @@ fn a_name_in_a_list_is_reached_through_its_extend() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "x");
 }
+
+/// What the renderers read of a graphical object's label and drag is
+/// accepted and sent: an endpoint's label style and mask, a parabola's,
+/// and whether a polygon's coordinates show while it is dragged.
+#[test]
+fn label_and_drag_settings_are_sent_on_more_graphical_types() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription>
+           <endpoint name="e" applyStyleToLabel maskLabel showCoordsWhenDragging="false" labelIsName>(1,2)</endpoint>
+           <parabola name="q" applyStyleToLabel maskLabel showCoordsWhenDragging="false" labelIsName/>
+           <polygon name="g" vertices="(0,0) (1,0) (0,1)" showCoordsWhenDragging="false"/>
+           <polygon name="h" vertices="(0,0) (1,0) (0,1)"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for n in ["e", "q"] {
+        let p = props(element(&root, &v, &doc, n));
+        assert_eq!(p["applyStyleToLabel"], Value::Bool(true), "{n}");
+        assert_eq!(p["maskLabel"], Value::Bool(true), "{n}");
+        assert_eq!(p["showCoordsWhenDragging"], Value::Bool(false), "{n}");
+    }
+    assert_eq!(
+        props(element(&root, &v, &doc, "g"))["showCoordsWhenDragging"],
+        Value::Bool(false)
+    );
+    assert!(
+        props(element(&root, &v, &doc, "h"))
+            .get("showCoordsWhenDragging")
+            .is_none()
+    );
+}
