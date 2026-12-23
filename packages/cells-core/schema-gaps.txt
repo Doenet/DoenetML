@@ -365,8 +365,6 @@ circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866
 circle@splineTension               #2866
-circle.parMax                      #2866
-circle.parMin                      #2866
 clampFunction@applyStyleToLabel    #2866
 clampFunction@domain               #2866
 clampFunction@expand               #2866
@@ -385,6 +383,8 @@ clampFunction@variable             #2866
 clampFunction@variables            #2866
 clampFunction@xScale               #2866
 clampFunction@yScale               #2866
+circle.parMax                      #2866  NaN in the current core, which the cells core writes only as no value
+circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
 clampFunction.extrema              #2866
 clampFunction.formula              #2866
 clampFunction.globalInfimum        #2866
@@ -788,8 +788,6 @@ parabola@numDiscretizationPoints   #2866
 parabola@splineForm                #2866
 parabola@splineTension             #2866
 parabola.draggable                 #2866
-parabola.parMax                    #2866
-parabola.parMin                    #2866
 parabola.throughPoints             #2866
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866
