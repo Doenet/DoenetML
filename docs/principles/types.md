@@ -379,12 +379,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: &d [{ level: error, marks: '<point extend="$ci.selectedValue"/>' }] }
 steps:
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "3" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "numWords of a text made from the chosen choice is NaN"
-        fails:
-            - "after step 1 (choose): p shows"
 ```
 
 ```yaml case
