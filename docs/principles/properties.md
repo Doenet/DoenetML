@@ -1361,6 +1361,52 @@ expect: { showsOf: [{ name: p, shows: "2.1 2.2 2.3 2.4 2.5 2.6 3 4" }] }
 ```
 
 ```yaml case
+name: in a cascade, a problem is its section's first titled block and a subsection with includeParentNumber its first subsection
+doenetML: |
+    <section name="first"><title>First</title></section>
+    <section name="second"><title>Second</title><cascade><problem name="p"><p>a</p></problem><subsection name="ss" includeParentNumber><title>Inner</title></subsection></cascade></section>
+    <p name="n">$second.sectionNumber $p.sectionNumber $ss.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "2 1 2.1" }] }
+```
+
+```yaml case
+name: sections in a cascade around the document's content are numbered as its top-level sections, a figure before them taking no place
+principle: section.number
+doenetML: |
+    <figure name="f"><caption>before</caption></figure>
+    <cascade><section name="a"><title>A</title><subsection name="aa"><title>AA</title></subsection></section><section name="b"><title>B</title></section></cascade>
+    <p name="n">$a.sectionNumber $aa.sectionNumber $b.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 1.1 2" }] }
+```
+
+```yaml case
+name: problems in a problems are numbered on through a cascade, before, between and after them
+principle: problem.number
+doenetML: |
+    <problems><cascade><problem name="a"><p>a</p></problem><problem name="b"><p>b</p></problem></cascade><problem name="c"><p>c</p></problem><cascade><problem name="d"><p>d</p></problem></cascade><problem name="e"><p>e</p></problem></problems>
+    <p name="n">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 2 3 4 5" }] }
+```
+
+```yaml case
+name: exercises in an exercises are numbered on through cascades nested two deep
+principle: problem.number
+doenetML: |
+    <exercises><exercise name="a"><p>a</p></exercise><cascade><exercise name="b"><p>b</p></exercise><cascade><exercise name="c"><p>c</p></exercise><exercise name="d"><p>d</p></exercise></cascade><exercise name="e"><p>e</p></exercise></cascade><cascade><cascade><exercise name="f"><p>f</p></exercise></cascade></cascade><exercise name="g"><p>g</p></exercise></exercises>
+    <p name="n">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber $g.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 2 3 4 5 6 7" }] }
+```
+
+```yaml case
+name: the parts of a problem are numbered on through a cascade
+principle: problem.parts
+doenetML: |
+    <problem><cascade><part name="a"><p>a</p></part><part name="b"><p>b</p></part></cascade><part name="c"><p>c</p></part></problem>
+    <p name="n">$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>
+expect: { showsOf: [{ name: n, shows: "1 2 3" }] }
+```
+
+```yaml case
 name: titled blocks in a div are counted with those around them, apart from the sections
 principle: problem.number
 doenetML: |
