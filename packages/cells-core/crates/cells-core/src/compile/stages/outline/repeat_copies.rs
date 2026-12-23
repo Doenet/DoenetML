@@ -292,7 +292,10 @@ impl Outlining<'_> {
                     self.repeat_items.push((t, e));
                 }
             }
-            if let Some(iname) = name_of(self, "indexName") {
+            // An index of the value's name is not named (REPEATS-1.1).
+            if let Some(iname) = name_of(self, "indexName")
+                && name_of(self, "valueName") != Some(iname)
+            {
                 let x = self.add_synthetic(sub, Role::Index.ty(), iname);
                 if !own_names(self, "indexName") {
                     from_source.push(x);

@@ -89,4 +89,21 @@ spec! {
                   <number name="c" extend="$s.numColumns"/>"#;
         expect { "l.numItems" = 1, "m.expr" = "[[2]]", "v.numItems" = 2, "r.value" = 2, "c.value" = 1 }
     }
+
+    // Its text is read as a `<math>`'s, by its `format`, `splitSymbols`,
+    // `functionSymbols` and `parseScientificNotation` (the current core's
+    // operators are maths).
+    case "its text is read as a math's" {
+        doenet r#"<abs name="a" format="latex">\frac{-x}{2}</abs><abs name="b" splitSymbols="false">-xy</abs>
+                  <floor name="f" functionSymbols="h">h(x)</floor><round name="r" parseScientificNotation>1.234E2</round>
+                  <text name="at">$a.text</text><text name="bt">$b.text</text><text name="ft">$f.text</text>"#;
+        expect { "at.value" = "|-x/2|", "bt.value" = "|-xy|", "ft.value" = "floor(h(x))", "r.value" = 123 }
+    }
+
+    // One written with a reference is refused, as a `<math>`'s: they are
+    // read when the document loads.
+    case "refused: a reading written with a reference" {
+        doenet r#"<text name="t">false</text><abs splitSymbols="$t">-xy</abs>"#;
+        diagnostics ["doenet-e0090"]
+    }
 }

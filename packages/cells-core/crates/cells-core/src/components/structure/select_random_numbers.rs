@@ -536,7 +536,11 @@ pub(super) fn plan_draws_avoiding(
     // A count read from elsewhere: the live length of a capped list of
     // `n` (ADR 0129), how many it draws, each past it missing and its row
     // hidden.
-    let live = live.map(|source| wiring.hidden(source));
+    // A count read from a math (a math input's) is the number it holds.
+    let live = live.map(|source| {
+        let source = ctx.as_number(&mut wiring, source);
+        wiring.hidden(source)
+    });
     if let Some(live) = live {
         wiring.set_live(live);
     }

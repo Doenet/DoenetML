@@ -29,6 +29,14 @@ impl SourceReader<'_> {
         {
             return false;
         }
+        // An extend of a group, written where a value is read, is its
+        // content there (PLACEMENT-1.1), read through its clones.
+        if self.dast.kind(n) == NodeKind::Element
+            && self.dast.str(n) == "group"
+            && self.dast.attr_peek(n, "extend").is_some()
+        {
+            return true;
+        }
         // In a `<math>`, an `<m>` is the math its LaTeX writes (#3163).
         if def.children.kind == ChildrenKind::Math
             && !owner.plays(crate::components::Role::BooleanValue)
