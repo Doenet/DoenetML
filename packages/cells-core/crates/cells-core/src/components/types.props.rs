@@ -998,10 +998,12 @@ impl ComponentType {
             TriggerSet | CallAction => &[],
 
             // Shapes.
+            // A math, as the current core makes each (CORE-REQUESTS row
+            // 117).
             Circle => &[
-                ("radius", Is(Number)),
-                ("diameter", Is(Number)),
-                ("circumference", Is(Number)),
+                ("radius", Is(Math)),
+                ("diameter", Is(Math)),
+                ("circumference", Is(Math)),
                 ("centerX", Is(Number)),
                 ("centerY", Is(Number)),
                 ("numThroughPoints", Is(Integer)),
@@ -1017,6 +1019,9 @@ impl ComponentType {
                 ("endpoints", ListOf(Point)),
             ],
             LineSegment => &[
+                // A math, as the current core makes it (CORE-REQUESTS row
+                // 117; lineSegment.md's length of a symbolic endpoint).
+                ("length", Is(Math)),
                 ("mx", Is(Number)),
                 ("my", Is(Number)),
                 ("basedOnSlopeOrMidpoint", Is(Boolean)),

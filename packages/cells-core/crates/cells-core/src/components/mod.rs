@@ -902,6 +902,26 @@ impl ComponentType {
         }
     }
 
+    /// Whether the type declares the prop at `sel` a math (ADR 0076 §7):
+    /// one the current core makes a math of where a reference names it,
+    /// whatever cell holds it (a circle's radius, a list operator's
+    /// entry; CORE-REQUESTS row 117). Asked only where a reference shows
+    /// one value, so a list prop there is one of its entries.
+    pub fn declares_math(self, sel: PropSel) -> bool {
+        if matches!(sel, PropSel::Derived { .. }) {
+            return false;
+        }
+        match self.prop_type(&self.sel_name(sel)) {
+            Some(PropType::Is(ComponentType::Math)) => true,
+            // One entry of a list of maths, where a reference names the
+            // list with an index (`$total[4]`).
+            Some(PropType::ListOf(ComponentType::Math)) => {
+                matches!(sel, PropSel::At(PropAt::List) | PropSel::TableList)
+            }
+            _ => false,
+        }
+    }
+
     /// Where an answer keeps the digits its credit shows, when `sel` is
     /// its credit (`displayDigitsForCreditAchieved`, #3760).
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {

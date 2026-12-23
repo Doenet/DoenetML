@@ -42,6 +42,10 @@ impl<'c> Stamp<'c> {
         let Some(row) = shape.entry_row() else {
             return Vec::new();
         };
+        // A number entry of a list of maths is a math row, as the build
+        // makes it (CORE-REQUESTS row 117).
+        let as_math = self.component_type(c).row_as_math(row);
+        let row = if as_math { Role::MathValue.ty() } else { row };
         let n = self.n_public(c);
         let ports = row.entry_ports();
         let mut kids = Vec::with_capacity(shape.list_len(n));
@@ -55,7 +59,17 @@ impl<'c> Stamp<'c> {
                 let entry = self.slot(c, shape.list_slot(n, k, j).expect("an entry's port"));
 
                 let s = self.slot(Comp::Made(m), pi);
-                self.set(s, Def::Alias(entry));
+                if as_math {
+                    self.set(
+                        s,
+                        Def::op(
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath)),
+                            vec![entry],
+                        ),
+                    );
+                } else {
+                    self.set(s, Def::Alias(entry));
+                }
             }
             for pi in 0..row.prop_defs().len() {
                 if ports.contains(&pi) {

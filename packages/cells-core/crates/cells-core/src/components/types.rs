@@ -348,6 +348,16 @@ fn fit_tags(have: ComponentType, want: ComponentType) -> Fit {
 }
 
 impl ComponentType {
+    /// The row an entry of this list type is made as, from `row`, the
+    /// one its entry's cell gives: a number entry of a list its type
+    /// declares a list of maths (a list operator's) is a math row, as the
+    /// current core makes it (`listEntryComponentType`, CORE-REQUESTS row
+    /// 117), its value the number as math.
+    pub fn row_as_math(self, row: ComponentType) -> bool {
+        row == crate::components::Role::Value.ty()
+            && matches!(self.type_decl(), TypeDecl::ListOf(ComponentType::Math))
+    }
+
     /// What the type is to an author (ADR 0076 §7), declared for every
     /// type.
     pub const fn type_decl(self) -> TypeDecl {
