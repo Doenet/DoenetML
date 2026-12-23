@@ -441,10 +441,9 @@ reload/host cases, which move to family 7.
      15 pass, its skipped theorem case kept skipped as in the original; the two
      postponeRendering cases aren't ported, an accepted difference: the cells core renders
      at load, so there's no Initializing state) and
-     `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 5 of 6). Known failures: in
+     `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, all 6 pass). Known failures: in
      sectioning, the `boxed` prop and a ref to an untitled section (CORE-REQUESTS
-     rows 105 and 107); in label, a copy of a
-     label loses its markup (sent to L).
+     rows 105 and 107).
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
      (`tagSpecific/mathdisplay.cy.js`). In mathdisplay, the 4 numbered-equation cases are
@@ -522,9 +521,9 @@ reload/host cases, which move to family 7.
    - **Ported** (the prototype takes `DoenetViewer`'s props, #3996), in `prototype/`:
      - `docViewerVariantSelector.cy.js` (`DocViewer/variantSelector.cy.js`): the variant
        index is read from the picker's previous button, not `sharedParameters`;
-     - `docViewerAttributes.cy.js` (`DocViewer/docViewerAttributes.cy.js`): no `render`
-       prop (#2918), and the same variant on each load without a requested index (#3996)
-       are known failures;
+     - `docViewerAttributes.cy.js` (`DocViewer/docViewerAttributes.cy.js`): all pass,
+       `render={false}` (#2918) and a random variant without a requested index (#3996)
+       included;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
        not `callAction1`; one more case reloads through `initialState`. All pass: the cells
@@ -539,14 +538,16 @@ reload/host cases, which move to family 7.
        a host's `SPLICE.submitAllAnswers` submits every answer and is answered with
        `SPLICE.submitAllAnswers.response`;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
-       `documentBuildFailure.cy.js`): no
-       `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
+       `documentBuildFailure.cy.js`): `$doc.locale`
+       passes now (CORE-REQUESTS row 55); no `__doenetTestCoreInitHook` seam (#3996);
      - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
        a point of a copied graph finds no source (CORE-REQUESTS row 85);
      - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): the Arabic check-work label
-       (a catalog gap), math islands not pinned left-to-right (#2930), nested `<document>`
-       (row 54), `styleDescriptionWithNoun` (row 10), the English `args.attributes` in a
-       localized diagnostic (#3997), no math input preview (#2928);
+       (a catalog gap), math islands not pinned left-to-right (#2930), the lineSegment
+       ignored-attribute warning untranslated for a Spanish reader (#3997), no math input
+       preview (#2928). Its diagnostics cases assert the spec's warnings (code
+       `cells-ignored-attribute`, one at each ignored attribute; docs/tags/lineSegment.md,
+       #4071), not the JS core's info doenet-i0001;
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
        the placement of an error in a graph).

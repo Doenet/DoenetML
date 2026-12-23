@@ -1034,19 +1034,6 @@ expect:
         - { name: pa, shows: "thick blue | thick blue line segment" }
         - { name: pb, shows: "red" }
         - { name: pc, shows: "thin dashed blue | thin dashed blue line segment" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - "after the load: pc shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescriptionWithNoun"'
 ```
 
 ## Drawing

@@ -36,6 +36,9 @@ impl Document {
     pub fn display_settings(&self, c: CompIdx) -> (Display, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut d = Display::default();
+        if self.component_type(c).def().flags.shows_rounded_digits {
+            d.digits = 14.0;
+        }
         let chain = self.settings_chain(c);
         for &at in &chain {
             let digits = self.own_setting(at, SETTINGS[0], 1.0, &mut reads);

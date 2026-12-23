@@ -36,6 +36,9 @@ component! {
         numThroughPoints: by_planner,
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -130,7 +133,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 reason: "a number is no point".into(),
             };
             ctx.error_not_boxing(&error.at_attr("center"));
-            Some(GivenPoint::Tuple([Source::absent(), Source::absent()]))
+            // The blank, which shows as one (ADR 0046).
+            let blank = || Source::constant(crate::program::MISSING);
+            Some(GivenPoint::Tuple([blank(), blank()]))
         }
         // Not a point (`center="A"`): no center.
         Some(

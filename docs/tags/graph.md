@@ -1096,7 +1096,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3000"
-        reason: "a graph's axis labels take no write from a bound input: $g.xLabel and $g.yLabel stay as they are"
+        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.yLabel), but the bridge refuses the input's action, so $g.xLabel and $g.yLabel stay as they are"
         fails:
             - "after step 1 (typeText): renders g: xLabel"
             - "after step 1 (typeText): $g.xLabel is"
@@ -1707,25 +1707,6 @@ steps:
               g2: { width: 850px }
           references:
               - { ref: $g2.size, value: full }
-expectedFailures:
-    cells:
-        ref: "#4077"
-        reason: "a reference in width or size is an error, and the graph isn't drawn"
-        fails:
-            - "after the load: renders g1: it is not drawn"
-            - "after the load: renders g2: it is not drawn"
-            - "after the load: $g1.size is"
-            - "after the load: $g2.size is"
-            - 'after the load: unexpected error doenet-e0090 at "width=\"$w\""'
-            - 'after the load: unexpected error doenet-e0090 at "size=\"$s\""'
-            - "after step 1 (typeMath): renders g1: it is not drawn"
-            - "after step 1 (typeMath): $g1.size is"
-            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "width=\"$w\""'
-            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "size=\"$s\""'
-            - "after step 2 (typeText): renders g2: it is not drawn"
-            - "after step 2 (typeText): $g2.size is"
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "width=\"$w\""'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "size=\"$s\""'
 ```
 
 ```yaml case

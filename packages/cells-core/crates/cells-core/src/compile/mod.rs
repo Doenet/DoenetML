@@ -74,6 +74,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
+pub(crate) use stages::plan::constant_math;
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
@@ -173,7 +174,8 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
-    let (plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
+    let styles = Arc::new(styles);
+    let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
         let _s = crate::trace::span("check");
@@ -205,6 +207,7 @@ pub(crate) fn compile(
         }
         Ok((found.warnings, found.written_maths))
     })?;
+    plans.styles = styles.clone();
     let (warnings, written_maths) = warnings;
     // The check's warnings are the document's: no build finds one the
     // check did not (ADR 0014). With them, the lint findings,
@@ -233,7 +236,7 @@ pub(crate) fn compile(
             plans,
             diagnostics: Arc::new(list),
             site_diagnostics: Arc::new(sites),
-            styles: Arc::new(styles),
+            styles,
         }),
     })
 }
@@ -522,6 +525,7 @@ impl Compiler {
             templates, choices, ..
         } = settled;
         let mut plans = Plans {
+            styles: Arc::default(),
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             templates: (templates.into_iter().zip(tables).zip(sealed))
@@ -652,6 +656,45 @@ fn derived_names() -> &'static [&'static str] {
 fn read_names(dast: &Dast) -> Vec<&'static str> {
     let all = derived_names();
     let mut read = Vec::new();
+    // A collection's list of its items' values (`values`, #3822) is read
+    // where a bare reference names it whole, or where it is written inside
+    // an element that reads values, as a `<sum>` does.
+    let is_collection = |n: crate::dast::NodeId| {
+        dast.kind(n) == crate::dast::NodeKind::Element
+            && ComponentType::from_tag(dast.str(n))
+                .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
+    };
+    let mut collections: Vec<&str> = Vec::new();
+    let mut values_read = false;
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        let reads_values = ComponentType::from_tag(dast.str(n))
+            .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root));
+        values_read |= reads_values && dast.children(n).iter().any(|&c| is_collection(c));
+        if is_collection(n)
+            && let Some(a) = dast.attr_peek(n, "name")
+        {
+            for &k in dast.attr_children(a) {
+                if dast.kind(k) == crate::dast::NodeKind::Text {
+                    collections.push(dast.str(k).trim());
+                }
+            }
+        }
+    }
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if !values_read
+            && dast.kind(n) == crate::dast::NodeKind::Macro
+            && let [part] = dast.macro_path(n)
+            && collections.contains(&dast.strings.get(*part))
+        {
+            values_read = true;
+        }
+    }
+    if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;
@@ -661,9 +704,16 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
             // A reference to an answer's credit shows the digits its
             // `displayDigitsForCreditAchieved` asks, which the build reads
             // through the echo (#3760): reading one reads the other.
-            let implied = matches!(part, "credit" | "creditAchieved")
-                .then_some("displayDigitsForCreditAchieved");
-            for part in std::iter::once(part).chain(implied) {
+            // A style's description that tells whether its shape is filled
+            // reads `filled`, and a regular polygon's with its noun its
+            // sides (ADR 0126, decision 2).
+            let implied: &[&str] = match part {
+                "credit" | "creditAchieved" => &["displayDigitsForCreditAchieved"],
+                "styleDescriptionWithNoun" => &["filled", "numSides"],
+                "styleDescription" | "fillStyleDescription" => &["filled"],
+                _ => &[],
+            };
+            for &part in std::iter::once(&part).chain(implied) {
                 if let Some(&name) = all.iter().find(|&&a| a == part)
                     && !read.contains(&name)
                 {

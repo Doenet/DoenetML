@@ -281,4 +281,13 @@ spec! {
         act("w", "submitAnswer")
         expect { "s.creditAchieved" = 1.0 / 3.0, "t.creditAchieved" = 0.5 }
     }
+
+    // A cascade passes its parent's asList through, as a page does; a
+    // cascadeMessage is a <p>: its text, and the scoring of what is in it.
+    case "a cascade's asList is its parent's; a cascadeMessage is a p" {
+        doenet r#"<problems><cascade name="a"><problem/></cascade></problems><cascade name="b"><section/>
+                  <cascadeMessage name="m">Keep <em>going</em></cascadeMessage></cascade>
+                  <text name="t">$a.asList $b.asList|$m.text|$m.aggregateScores $m.creditAchieved $m.weight</text>"#;
+        expect { "t.value" = "true false|Keep going|false 1 0" }
+    }
 }

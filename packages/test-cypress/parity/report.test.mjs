@@ -4,6 +4,8 @@ import {
     randomDrawOnly,
     anonWrapperOnly,
     footnoteAriaOnly,
+    maskedDiffs,
+    asideDepthOnly,
 } from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
@@ -137,6 +139,99 @@ test("a footnote button's aria-expanded alone is accepted; other aria isn't", ()
                     "aside",
                 ),
             ]),
+        ),
+        false,
+    );
+});
+
+test("a span that only holds an error box is masked with the box; other spans aren't", () => {
+    const box = (c) => [
+        line("new", "span", c),
+        line("new", "div", c),
+        line("new", 'div ": invalid attribute"', c),
+        line("new", 'b "Error"', c),
+        line("new", "br", c),
+        line("new", 'em "Found on line 1."', c),
+    ];
+    assert.deepEqual(maskedDiffs(doc(box("sideBySide"))).dom, []);
+    assert.equal(
+        maskedDiffs(
+            doc([line("new", "span", "sideBySide"), line("new", 'p "x"', "p")]),
+        ).dom.length,
+        2,
+    );
+});
+
+test("an aside's heading level is accepted, alone or with a draw; another heading change isn't", () => {
+    const h = (side, l) => line(side, l, "aside");
+    assert.equal(
+        asideDepthOnly(
+            doc([h("old", "h4"), h("new", "h3")], { random: false }),
+        ),
+        true,
+    );
+    const draw = [
+        line("old", 'div.para[role=paragraph] "Lorem a"', "p"),
+        line("new", 'div.para[role=paragraph] "Lorem b"', "text"),
+    ];
+    assert.equal(
+        asideDepthOnly(doc([h("old", "h4"), h("new", "h2"), ...draw])),
+        true,
+    );
+    assert.equal(
+        asideDepthOnly(
+            doc([h("old", "h4"), h("new", "h3"), ...draw], { random: false }),
+        ),
+        false,
+    );
+    assert.equal(
+        asideDepthOnly(
+            doc([h("old", 'h4 "A"'), h("new", 'h3 "B"')], { random: false }),
+        ),
+        false,
+    );
+    assert.equal(
+        asideDepthOnly(doc([h("old", "h4")], { random: false })),
+        false,
+    );
+    const fs = { comp: "aside", prop: "font-size", old: "16px", new: "20px" };
+    assert.equal(
+        asideDepthOnly(
+            doc([h("old", "h4"), h("new", "h3")], {
+                random: false,
+                styles: [fs],
+            }),
+        ),
+        true,
+    );
+    assert.equal(
+        asideDepthOnly(
+            doc([h("old", "h4"), h("new", "h3")], {
+                random: false,
+                styles: [{ ...fs, prop: "color" }],
+            }),
+        ),
+        false,
+    );
+});
+
+test("an aside heading's caret offset follows its font size; another element's doesn't", () => {
+    const h = (side, l) => line(side, l, "aside");
+    const heads = [h("old", "h4"), h("new", "h3")];
+    const caret = {
+        comp: "aside",
+        sig: "svg.fa-caret-right.svg-inline--fa[aria-hidden=true role=img]",
+        prop: "vertical-align",
+        old: "-2px",
+        new: "-3px",
+    };
+    assert.equal(
+        asideDepthOnly(doc(heads, { random: false, styles: [caret] })),
+        true,
+    );
+    assert.equal(
+        asideDepthOnly(
+            doc(heads, { random: false, styles: [{ ...caret, sig: "span" }] }),
         ),
         false,
     );

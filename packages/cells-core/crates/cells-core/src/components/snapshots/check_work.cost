@@ -8,3 +8,4 @@ a list, its item, a span and a div hold check work: cells 208 · essential 47 ·
 the check work credit of answers that weigh nothing: cells 142 · essential 35 · constant 25 · instrs 73 · components 9
 a zero-weight problem passes its check work credit up: cells 103 · essential 24 · constant 22 · instrs 50 · components 6
 a section-wide check work by reference must aggregate otherwise: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
+an aside, a proof and a division's blocks hold scores and check work: cells 164 · essential 39 · constant 45 · instrs 70 · components 14

@@ -19,7 +19,7 @@ component! {
         /// `SAMPLES` cells from `samples` on, filled by a `Sample`
         /// instruction over the enclosing graph's x-range cut to the
         /// domain. Drawn in a graph, as its curve through the samples when
-        /// `curve` is 1; in text it has no view yet.
+        /// `curve` is 1; in text, as its formula (`value_in_text`).
         "function" => Differentiated::No,
         /// `<derivative>$f</derivative>`: d/dx of a function or math,
         /// sampled like a function. Of a function, it is in the function's
@@ -27,7 +27,7 @@ component! {
         /// iterates (no role).
         "derivative" => Differentiated::Yes => .roles(&[]),
     }
-    flags: [copyable, symbolic],
+    flags: [copyable, symbolic, value_in_text],
     renders: InGraph,
     roles: [Function],
     // inputs-ode group

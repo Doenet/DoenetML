@@ -165,6 +165,13 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) content_labels: crate::fx::HashSet<NodeId>,
     /// By (template, node), the element outlining made of the node.
     pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By (template, first node of the index), the hidden `<number>`
+    /// outlining made of an index that is an expression (`$l[round($s+3)]`,
+    /// CORE-REQUESTS row 134): the index reads its value, rounded.
+    pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By the hidden `<number>` of an expression index, the index's
+    /// nodes: its content.
+    pub(in crate::compile) index_expr_nodes: HashMap<(TemplateId, ElemId), Box<[NodeId]>>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:

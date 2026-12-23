@@ -1941,10 +1941,6 @@ expectedFailures:
         fails:
             - 'unexpected error cells-no-default-prop at "<updateValue name=\"u1\"'
             - "after step 5 (click): Error: no click for a <_error>"
-            - "after a save and reload: <span>"
-            - "after a save and reload: it saves"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$bl\" newValue=\"true\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$bl\" newValue=\"true\"/>"'
 ```
 
 ```yaml case
@@ -2064,6 +2060,33 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
             - "after step 1 (click): p shows"
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+```
+
+```yaml case
+name: a prefill written as text takes newValue as a text, and a type that says number is an error, ignored
+doenetML: |
+    <textInput name="ti" prefill="abc"/><updateValue name="u1" target="$ti.prefill" newValue="5" type="number"/><updateValue name="u2" target="$ti.prefill" newValue="zz"/><p name="p">$ti.prefill</p>
+expect: { showsOf: [{ name: p, shows: abc }], diagnostics: &d [{ level: error, marks: type="number", code: doenet-e0096 }] }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "5" }], diagnostics: *d } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: zz }], diagnostics: *d } }
+expectedFailures:
+    cells:
+        ref: "#3611, #4099"
+        reason: "prefill is not a property, and a type that disagrees is no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "type=\"number\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$ti.prefill"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): no error at "type=\"number\""'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): no error at "type=\"number\""'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$ti.prefill"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
@@ -2358,6 +2381,7 @@ expectedFailures:
         fails:
             - "after the load: $l.numItems is"
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"addU\"'
             - "after step 1 (click): Error: no click for a <_error>"
 ```
 
@@ -2459,8 +2483,8 @@ expectedFailures:
         ref: "#3045, #3854"
         reason: "the error (cells-unknown-prop) doesn't quote $r.n, and a click of uv adds a warning (w0223)"
         fails:
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
 ```
 
 ```yaml case
@@ -2494,8 +2518,10 @@ expectedFailures:
         reason: "the error (cells-unknown-prop) doesn't quote $r.value, and a click of uv adds a warning (w0223)"
         fails:
             - 'after the load: no error at "$r.value" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv\" target=\"$r.value\" newValue=\"7\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.value\""
+            - "after step 1 (click): no error at \"$r.value\" quoting [\"$r.value\"]"
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.value\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.value\""
 ```
 
 ```yaml case
@@ -2534,8 +2560,22 @@ expectedFailures:
         reason: "the error at $r.mi (cells-unknown-prop) doesn't quote it, and a click of uv1 or uv2 adds a warning (w0223) and an error at $r.mi.value (cells-path-too-deep)"
         fails:
             - 'after the load: no error at "$r.mi" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 1 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 2 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 2 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 3 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 3 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - "after step 4 (click): unexpected error cells-unknown-prop at \"$r.mi\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - "after step 4 (click): unexpected error cells-path-too-deep at \"$r.mi.value\""
 ```
 
 ```yaml case
@@ -2955,14 +2995,13 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
     cells:
-        ref: "#4112, #4109"
-        reason: "no error at load, and a reload brings back the list's first written entry, 5, not 7"
+        ref: "#4112"
+        reason: "no error at load: three is a button whose click is refused with a warning"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"three\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -3343,9 +3382,15 @@ expectedFailures:
         ref: "#3445"
         reason: 'unsupported: a <list type="vector">, so the point list set from one is blank and the other target is in error'
         fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u1\" target=\"$pl\" newValue=\"$vl0\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after the load: v shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
+            - "after step 1 (click): v shows"
+            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl0\" type=\"vector\">(7,7) (8,8)</list>"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">$V (0,0)</list>"'
+            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"$ml\"/>"'
+            - "after step 2 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -3534,10 +3579,12 @@ expectedFailures:
         reason: 'unsupported: a <list type="vector">; a point has two coordinates, so the piece 2 is (2, ＿)'
         fails:
             - "after the load: v shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
             - "after step 1 (click): v shows"
+            - 'after step 1 (click): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
+            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u2\" target=\"$vl\" newValue=\"(1,2)\"/>"'
             - "after step 2 (click): Error: no click for a <_error>"
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
-            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
 ```
 
 ```yaml case
@@ -3583,12 +3630,15 @@ expectedFailures:
             - "after the load: v shows"
             - 'after the load: no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
             - "after step 1 (click): v shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
+            - 'after step 1 (click): unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
             - "after step 2 (reload): v shows"
             - 'after step 2 (reload): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 2 (reload): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
+            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>"'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
@@ -4276,6 +4326,7 @@ expectedFailures:
         reason: "a group of one as a target is refused as having no value: the animateFromSequence is an error box, and the callAction naming it one too"
         fails:
             - 'unexpected error cells-no-default-prop at "<animateFromSequence name=\"a1\"'
+            - 'unexpected error cells-boxed-referent at "<callAction name=\"s1\"'
             - "after step 2 (click): Error: no click for a <_error>"
 ```
 
@@ -4313,9 +4364,9 @@ expectedFailures:
         reason: "the error (cells-unknown-prop) doesn't quote $r.m"
         fails:
             - 'after the load: no error at "$r.m" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.m"'
-            - 'after step 1 (click): no error at "$r.m"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.m"'
+            - "after the load: unexpected error cells-unknown-prop at \"$r.m\""
+            - "after step 1 (click): no error at \"$r.m\" quoting [\"$r.m\"]"
+            - "after step 1 (click): unexpected error cells-unknown-prop at \"$r.m\""
 ```
 
 ```yaml case

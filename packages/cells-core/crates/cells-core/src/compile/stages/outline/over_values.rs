@@ -57,6 +57,9 @@ impl Outlining<'_> {
                 settled.insert((t, e));
             }
         }
+        if !settled.is_empty() {
+            self.retype_extended_props();
+        }
         // A container copy holding a clone of one (`<section
         // extend="$s"/>`) is refused, as one holding a repeat is: a
         // repeat-like element no clone stands for (ADR 0041, step 4), its
@@ -103,10 +106,11 @@ impl Outlining<'_> {
         }
     }
 
-    /// Each `<indexOf>` whose `target` is one reference to a list of
-    /// values, settled as a list of positions, one per target entry
-    /// (#3984): the current core answers a list target with a
-    /// list, whatever its count. The read of the target's type is recorded,
+    /// Each `<indexOf>` or `<searchSorted>` whose `target` is one
+    /// reference to a list of values, or text of other than one piece,
+    /// settled as a list of positions, one per target entry (#3984,
+    /// #3005): the current core answers a list target with a list,
+    /// whatever its count. The read of the target's type is recorded,
     /// so a box it names boxes the indexOf.
     pub(super) fn settle_index_of_lists(&mut self) {
         let d = self.dast;
@@ -122,7 +126,7 @@ impl Outlining<'_> {
                 };
                 if node == NodeId::NONE
                     || d.kind(node) != NodeKind::Element
-                    || d.str(node) != "indexOf"
+                    || !matches!(d.str(node), "indexOf" | "searchSorted")
                     || self.tables[t.index()].is_box(e)
                 {
                     continue;
@@ -168,6 +172,34 @@ impl Outlining<'_> {
                 let el = &mut self.outlined_mut(t).elems[e.index()];
                 el.component_type = positions;
                 el.planned_as = positions;
+            }
+        }
+    }
+
+    /// An extend planned before the lists were settled names a prop of
+    /// the type its referent had then (`<number extend="$w.numItems"/>` of
+    /// a `<list>` settled over a math value): the prop of that name on the
+    /// type it has now, which the build reaches.
+    fn retype_extended_props(&mut self) {
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let Some(p) = self.outlined(t).elems[e.index()].extend else {
+                    continue;
+                };
+                let Some(rp) = self.ar.refs[p.index()].prop else {
+                    continue;
+                };
+                let rd = Reader::new(self.dast, &self.settled);
+                let Ok(Some(ty)) = rd.ref_target_type(&self.ar, t, p) else {
+                    continue;
+                };
+                if ty == rp.of || !ty.is_over_value() {
+                    continue;
+                }
+                if let Some(now) = RefProp::named(ty, &rp.name()) {
+                    self.ar.refs[p.index()].prop = Some(now);
+                }
             }
         }
     }

@@ -334,7 +334,8 @@ An index selects:
   `$q.m`.
 
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
-`$l[$i]` follows `i`. An index that names nothing gives a blank; it is an error when the DoenetML
+`$l[$i]` follows `i`. An index may be any expression that is a number (`$l[2*$k]`,
+`$l[round($s+3)]`). An index that names nothing gives a blank; it is an error when the DoenetML
 proves it can never name anything (a scalar, a container, an index below 1, past an end the
 DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7). `.x`, `.y` and
 `.z` follow the same rule: coordinates exist only on a tuple or vector (LISTS-1.3).
@@ -405,6 +406,21 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
+```
+
+```yaml case
+name: an index that is an expression is read as a number as the document runs, and rounded
+doenetML: <list name="l">10 20 30 40 50</list><mathInput name="s" prefill="0"/><p>$l[round($s+3)] $l[2*$s+1]</p>
+expect: { shows: "10, 20, 30, 40, 50 [0] 30 10" }
+steps:
+    - do: typeMath
+      name: s
+      value: "1"
+      expect: { shows: "10, 20, 30, 40, 50 [1] 40 30" }
+    - do: typeMath
+      name: s
+      value: "0.6"
+      expect: { shows: "10, 20, 30, 40, 50 [0.6] 40 20" }
 ```
 
 ```yaml case
@@ -558,8 +574,7 @@ expectedFailures:
             - 'after the load: no error at "$l[2][1]"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders Q: coords"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
+            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -586,6 +601,73 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$s[1]"'
             - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
+```
+
+```yaml case
+name: an index from an input picks a list's entry in a number and a math, directly or through a formula, rounded
+doenetML: |
+    <setup><list name="l" type="number">10 20 30 40</list></setup><mathInput name="mi" prefill="2.6"/><number name="i">$mi</number>
+    <p name="p"><number>$l[$mi]</number>|<number>$l[$i]</number></p><p name="q"><math>$l[$i-1]</math></p>
+expect: { showsOf: [{ name: p, shows: "30|30" }, { name: q, shows: "20" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "30|30" }, { name: q, shows: "20" }] } }
+    - { do: typeMath, name: mi, value: "1.5", expect: { showsOf: [{ name: p, shows: "20|20" }, { name: q, shows: "10" }] } }
+    - { do: typeMath, name: mi, value: "4.4", expect: { showsOf: [{ name: p, shows: "40|40" }, { name: q, shows: "30" }] } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and kept; the case expects none"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$l[$mi]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$mi]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l[$mi]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$mi]"'
+```
+
+```yaml case
+name: a value typed into an input bound to a list's entry changes that entry, and is refused by a fixed list
+principle: INTERACTION-1.1
+doenetML: |
+    <list name="l" type="number">1 2 3</list> <list name="f" type="number" fixed>1 2 3</list>
+    <mathInput name="mf" bindValueTo="$f[2]"/><mathInput name="mi" bindValueTo="$l[2]"/>
+expect:
+    shows: "1, 2, 3 1, 2, 3 [2] [2]"
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="mf" bindValueTo="$f[2]"/>' }]
+steps:
+    - { do: typeMath, name: mf, value: "7", expect: { shows: "1, 2, 3 1, 2, 3 [2] [2]", diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "1, 7, 3 1, 2, 3 [2] [7]", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding to a fixed value"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
+    cells:
+        ref: "#3462"
+        reason: "the changed entry is lost on a reload"
+        fails:
+            - "after a save and reload: it saves"
+            - 'after a save and reload: <span> (<document> (the document''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
+```
+
+```yaml case
+name: an index from an input picks a point's coordinate
+principle: PROPERTIES-1.5
+doenetML: <graph><point name="P">(3,4)</point></graph><mathInput name="i" prefill="1"/><p><math>$P.xs[$i]</math></p>
+expect: { shows: "[graph] [1] 3" }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[graph] [2] 4" } }
+    - { do: typeMath, name: i, value: "1", expect: { shows: "[graph] [1] 3" } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and kept; the case expects none"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$P.xs[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$P.xs[$i]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$P.xs[$i]"'
 ```
 
 ---
@@ -1203,6 +1285,29 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$s.ownNumber"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s.ownNumber $s.ownNumber\" valueName=\"v\">'
+```
+
+```yaml case
+name: an index that reads the number holding the reference is a cycle, an error at the reference and at the index
+doenetML: |
+    <setup><list name="l" type="number">1 2 3</list><group name="g"><number>1</number><number>2</number></group></setup>
+    <p><number name="i">$l[$i]</number></p><p><number name="j">$g[$j]</number></p><p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics:
+        - { level: error, marks: "$l[$i]" }
+        - { level: error, marks: $i }
+        - { level: error, marks: "$g[$j]" }
+        - { level: error, marks: $j }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the cycle is one error, at the first number, and the index after a group of several is an error of its own"
+        fails:
+            - 'after the load: no error at "$l[$i]"'
+            - 'after the load: no error at "$i"'
+            - 'after the load: no error at "$j"'
+            - 'after the load: unexpected error doenet-e0005 at "<number name=\"i\">$l[$i]</number>"'
 ```
 
 ---

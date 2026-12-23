@@ -561,11 +561,6 @@ expectedFailures:
             - "after the load: renders c: center"
             - 'after the load: no error at "center=\"3\""'
             - 'after the load: no error at "through=\"(1,2) 3\""'
-    cells:
-        ref: "#4070"
-        reason: "the center written as a number is an error at center, but it shows as NaN, not blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -828,21 +823,6 @@ expect:
     showsOf:
         - { name: pa, shows: "thick blue | thick blue circle | thick blue | unfilled" }
         - { name: pb, shows: "filled red | filled red circle | red | red" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.borderStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.fillStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.borderStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.fillStyleDescription"'
 ```
 
 ## Drawing

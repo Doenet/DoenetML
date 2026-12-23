@@ -1858,6 +1858,19 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a point held to a repeat's points equals the one it is on, compared with each in another repeat, as it is dragged
+principle: VALUES-1.1
+doenetML: |
+    <graph><repeatForSequence name="pts" from="1" to="4" valueName="k"><point>($k, 0)</point></repeatForSequence><point name="P">(1.1, 0.2)<constrainTo>$pts</constrainTo></point></graph>
+    <p name="p"><repeatForSequence from="1" to="4" valueName="j"><boolean>$P = <point>$pts[$j]</point></boolean></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "true, false, false, false" }]
+    renders: { P: { coords: [1, 0] } }
+steps:
+    - { do: drag, name: P, to: [3.2, 1], expect: { showsOf: [{ name: p, shows: "false, false, true, false" }], renders: { P: { coords: [3, 0] } } } }
+```
+
+```yaml case
 name: when the object moves, a constrained point is placed again from where it was written or a drag left it
 doenetML: |
     <graph>
@@ -2668,14 +2681,11 @@ expectedFailures:
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
     cells:
-        ref: "#3818, #3812"
-        reason: "$l[$i] of an untyped list reads entry i-1, and a point with a fixed coordinate refuses the drag: the list stays 1, 4, 5"
+        ref: "#3812"
+        reason: "the drag through the renderer's move leaves the list 1, 4, 5, though the core's point request writes it (the y part, fixed, refused)"
         fails:
-            - "after the load: renders r[2].P: coords"
             - "after step 1 (drag): shows"
-            - "after step 1 (drag): renders r[1].P: coords"
             - "after step 1 (drag): renders r[2].P: coords"
-            - "after step 1 (drag): renders r[3].P: coords"
 ```
 
 ### point.reference: a reference to a point is the point; a copy is a new point

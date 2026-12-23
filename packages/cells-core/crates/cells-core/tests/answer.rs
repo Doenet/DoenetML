@@ -575,11 +575,12 @@ fn a_collect_read_as_a_value_is_the_list_of_its_items() {
 }
 
 /// A collect of inputs whose values are no math (texts, booleans, choice
-/// indices) is no list of maths: read as a value it holds blanks, and its
-/// cells are never read as expressions (lists.md, a collected input).
+/// indices) is no list of maths: read as a value it is refused, as a
+/// component with no value is, and its cells are never read as
+/// expressions (lists.md, a collected input).
 #[test]
 fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
-    let doc = load(
+    let doc = cells_core::testing::test_utils::load_unpruned(
         r#"<group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><choiceInput name="d"><choice>p</choice></choiceInput></group>
         <collect name="ct" from="$g" componentType="textInput"/>
         <collect name="cb" from="$g" componentType="booleanInput"/>
@@ -589,9 +590,12 @@ fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
     )
     .unwrap();
     assert_eq!(common::text(&doc, "mm"), "x");
-    for m in ["mt", "mb", "mc"] {
-        assert_eq!(common::text(&doc, m), "＿", "{m}");
-    }
+    let refused = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-default-prop")
+        .count();
+    assert_eq!(refused, 3, "{:?}", doc.diagnostics());
 }
 
 /// An entry of a list that `<considerAsResponses>` names is a response,
@@ -867,4 +871,42 @@ fn a_written_credit_is_saved() {
     again.restore_state(&state).unwrap();
     assert_eq!(again.value("aw", "credit"), Some(0.3));
     assert_eq!(again.value("c", "credit"), Some(0.5));
+}
+
+/// A point can't be made from a text response, decided at load
+/// (TYPES-2.2): `$a.currentResponses.ti` is re-planned once the answer's
+/// responses are made, as the text it is.
+#[test]
+fn a_point_of_a_text_response_is_refused() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><point extend="$a.currentResponses.ti"/><text name="t" extend="$a.currentResponses.ti"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes.iter().filter(|c| **c == "doenet-e0065").count(),
+        1,
+        "{codes:?}"
+    );
+    assert!(!codes.iter().any(|c| c.starts_with("cells")), "{codes:?}");
+}
+
+/// An answer holding a list math input and a choice input that selects
+/// several loads (#3746: the core once stopped at load, an index out of
+/// bounds in the build), and so does one whose when reads the math input.
+#[test]
+fn an_answer_of_a_list_input_and_a_select_multiple_input_loads() {
+    for src in [
+        r#"<answer name="a"><mathInput name="mi" list/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>true</when></award></answer><p>[$a.submittedResponses.mi]</p>"#,
+        r#"<answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>$mi = x</when></award></answer><p>$a.submittedResponses.mi | $a.submittedResponses.ci</p>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
 }
