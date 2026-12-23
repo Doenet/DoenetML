@@ -42,7 +42,7 @@ impl Analysis {
             };
         }
         let mut list = stages::lint::lint(&dast);
-        let prior = HashSet::new();
+        let prior = HashSet::default();
         let (mut settled, tables, mut ar, mut boxes, work) =
             stages::outline::outline(&dast, Boxes::new(&prior));
         // A failure no element carries ends the analysis here: the compile
@@ -128,8 +128,8 @@ impl Analysis {
 
 impl Outlining {
     fn new(dast: &Dast, settled: Settled, clones: Clones) -> Outlining {
-        let mut elems = HashMap::new();
-        let mut tops = HashMap::new();
+        let mut elems = HashMap::default();
+        let mut tops = HashMap::default();
         let parents = parents(dast);
         let parent = |n: NodeId| parents.get(n.index()).copied().unwrap_or(NodeId::NONE);
         for (i, tpl) in settled.templates.iter().enumerate() {

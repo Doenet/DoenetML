@@ -79,7 +79,7 @@ struct Planning<'a> {
     /// The `<cell>`s that extend a place of a spreadsheet's grid
     /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
     /// that place's text, which its planner reads as its content.
-    place_texts: std::collections::HashMap<(TemplateId, ElemId), RefId>,
+    place_texts: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -1012,6 +1012,12 @@ impl<'a> Planning<'a> {
         mark_aggregates(own_type, &mut props);
         if let Some(pi) = own_type.prop_index("hide") {
             props[pi] = self.collect_hide(t, e);
+        }
+        if let Some(pi) = own_type.prop_index("values") {
+            props[pi] = Source::aggregate(crate::components::Aggregate {
+                op: AggOp::Values { first: None },
+                over: crate::components::Collection::Gathered,
+            });
         }
         if let Some(pi) = own_type.prop_index("maxNumber") {
             props[pi] = Source::constant(self.collect_max(node)?);

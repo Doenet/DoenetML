@@ -283,14 +283,6 @@ expect:
             entries:
                 - { swatch: line, label: line }
                 - { swatch: rectangle, label: circle, style: { filled: true } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "displayClosedSwatches is refused, with an error box, and every swatch is a line"
-        fails:
-            - "after the load: renders lg2: entry 2: swatch"
-            - "after the load: renders lg2: entry 2: its swatch is a line, whose style has no filled"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg2\" displayClosedSwatches'
 ```
 
 ### legend.for-object: a label with `forObject` is for that object
@@ -351,12 +343,6 @@ expect:
         lg: { kind: legend, position: upperright, boxed: false }
     references:
         - { ref: $lg.position, value: upperright }
-expectedFailures:
-    cells:
-        ref: "#3989"
-        reason: "a legend has no property position"
-        fails:
-            - "after the load: $lg.position is"
 ```
 
 ```yaml case
@@ -371,15 +357,6 @@ expect:
         lg: { position: lowerleft, boxed: true }
     references:
         - { ref: $lg.position, value: lowerleft }
-expectedFailures:
-    cells:
-        ref: "#3989"
-        reason: "position and boxed are refused, with error boxes"
-        fails:
-            - "after the load: renders lg: position"
-            - "after the load: renders lg: boxed"
-            - "after the load: $lg.position is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"lowerLeft\" boxed>'
 ```
 
 ```yaml case
@@ -404,12 +381,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3989"
-        reason: "position is refused, with an error box"
+        reason: "the view reads a written corner only as literal text: one from a reference is drawn upper right"
         fails:
             - "after the load: renders lg: position"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
             - "after step 1 (typeText): renders lg: position"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
 ```
 
 ```yaml case
@@ -441,8 +416,6 @@ expectedFailures:
         reason: "position is refused, with an error box at the whole legend"
         fails:
             - "after the load: $lg.position is"
-            - 'after the load: no error at "position=\"middle\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
 ```
 
 ## What a legend holds
@@ -468,12 +441,6 @@ expect:
                 - { label: a }
     diagnostics:
         - { level: warning, marks: '<legend name="lg">text<point>(1,2)</point><label>a</label></legend>' }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend name=\"lg\">text'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
@@ -490,12 +457,6 @@ expect:
     shows: "a"
     diagnostics:
         - { level: warning, marks: "<legend><label>b</label></legend>" }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend><label>b</label></legend>"'
 ```
 
 ## Open items

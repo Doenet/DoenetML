@@ -5,6 +5,6 @@ one blank box shows in the fraction: cells 11 · essential 3 · constant 6 · in
 typing into its boxes makes the fraction: cells 14 · essential 3 · constant 7 · instrs 4 · components 6
 the prefills start each box: cells 11 · essential 3 · constant 6 · instrs 2 · components 4
 it is an answer's input: cells 36 · essential 8 · constant 15 · instrs 12 · components 7
-bound to a value, its boxes split it: cells 40 · essential 10 · constant 12 · instrs 18 · components 13
+bound to a value, its boxes split it: cells 41 · essential 11 · constant 12 · instrs 18 · components 13
 bound to a number, it shows it over 1: cells 14 · essential 1 · constant 13 · instrs 0 · components 5
 a math child binds it as a reference does: cells 12 · essential 2 · constant 6 · instrs 4 · components 5

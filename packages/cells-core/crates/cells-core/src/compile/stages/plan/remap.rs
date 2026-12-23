@@ -42,8 +42,8 @@ impl<'a> Remap<'a> {
             rd,
             steps,
             graph: None,
-            refs: HashMap::new(),
-            exprs: HashMap::new(),
+            refs: HashMap::default(),
+            exprs: HashMap::default(),
         }
     }
 
@@ -498,7 +498,7 @@ impl Planning<'_> {
             return;
         }
         // Each row `w`'s planning wrote, and the clone it goes to.
-        let mut clone_of: HashMap<ElemId, ElemId> = HashMap::from([(w, ne)]);
+        let mut clone_of: HashMap<ElemId, ElemId> = HashMap::from_iter([(w, ne)]);
         for &x in &under[1..] {
             if let Some(y) = remap.elem(&mut self.ar, x) {
                 clone_of.insert(x, y);

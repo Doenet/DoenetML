@@ -391,16 +391,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"s\"'
             - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"t\"'
             - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"u\"'
-    cells:
-        ref: "#4071"
-        reason: "an info at the whole tag, not a warning at the ignored attribute"
-        fails:
-            - 'after the load: no warning at "slope='
-            - 'after the load: no warning at "midpoint='
-            - 'after the load: no warning at "length='
-            - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"s\"'
-            - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"t\"'
-            - 'after the load: unexpected info doenet-i0001 at "<lineSegment name=\"u\"'
 ```
 
 ```yaml case
@@ -428,15 +418,6 @@ expectedFailures:
             - 'after the load: no warning at "midpointOffset='
             - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
             - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
-    cells:
-        ref: "#4071"
-        reason: "an info at the whole tag, not a warning at each ignored attribute"
-        fails:
-            - 'after the load: no warning at "slope='
-            - 'after the load: no warning at "length='
-            - 'after the load: no warning at "midpointOffset='
-            - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
-            - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -449,11 +430,6 @@ expect:
         - { level: warning, marks: 'endpoints="(1,2) (3,4) (5,6)"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "endpoints='
-    cells:
         ref: "#4071"
         reason: "ignored with no diagnostic"
         fails:
@@ -616,7 +592,7 @@ expectedFailures:
         ref: "#2985"
         reason: "showCoordsWhenDragging is an unsupported attribute, an error at the whole tag, and no property"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"b\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "showCoordsWhenDragging=\"false\""'
 ```
 
 ### lineSegment.style-description: its style in words
@@ -678,12 +654,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "filled is an unsupported attribute: an error at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no error at "filled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"s\" filled'
 ```
 
 ### lineSegment.label-position: `labelPosition` places the label along the segment
@@ -731,13 +701,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<lineSegment name=\"s\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case

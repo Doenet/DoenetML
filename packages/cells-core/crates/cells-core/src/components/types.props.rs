@@ -545,6 +545,7 @@ impl ComponentType {
             ],
             CardSort => &[
                 ("numPremises", Is(Integer)),
+                ("responseOrder", Is(Math)),
                 ("activeCards", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 ("showNumPiles", Is(Boolean)),
@@ -857,6 +858,8 @@ impl ComponentType {
             ],
             MathValue => &[("value", Is(Math))],
             OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
+            OverValueTextList => &[("written", Is(Text))],
+            OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
             // The inputs.
             NumberInput => &[("value", Is(Number))],
@@ -1180,7 +1183,7 @@ impl ComponentType {
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
             ],
-            Collect => &[],
+            Collect => &[("values", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),

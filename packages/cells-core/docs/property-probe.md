@@ -13,9 +13,9 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 | … meta                                              |    64 |      |       |
 | … style                                             |   293 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |  1111 | 4865 |   23% |
+| attributes refused                                  |  1101 | 4865 |   23% |
 | property references failing otherwise               |    15 |      |       |
-| attributes failing at the probe's value             |    19 |      |       |
+| attributes failing at the probe's value             |    56 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
@@ -42,9 +42,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `aside`                          |         13/33 |    0 |     2 |    0 |       11 |         17/34 |
 | `atom`                           |          8/36 |    0 |     3 |    0 |        5 |          1/13 |
 | `attr`                           |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
-| `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           2/8 |
-| `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          5/16 |
+| `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           1/8 |
+| `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          5/25 |
 | `bestFitLine`                    |         20/37 |    1 |     5 |    0 |       14 |          6/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           3/7 |
@@ -78,11 +78,11 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `conclusion`                     |         10/19 |    0 |     1 |    0 |        9 |          9/15 |
 | `conditionalContent`             |           0/7 |    0 |     0 |    0 |        0 |           1/7 |
 | `considerAsResponses`            |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
-| `constrainTo`                    |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `constrainToGraph`               |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `constrainToGrid`                |       unnamed |    0 |     0 |    0 |        0 |          4/12 |
-| `constrainToInterior`            |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `constraintUnion`                |       unnamed |    0 |     0 |    0 |        0 |           2/6 |
+| `constrainTo`                    |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `constrainToGraph`               |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `constrainToGrid`                |       unnamed |    0 |     0 |    0 |        0 |          3/12 |
+| `constrainToInterior`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `constraintUnion`                |       unnamed |    0 |     0 |    0 |        0 |           1/6 |
 | `controlVectors`                 |       unnamed |    0 |     0 |    0 |        0 |          5/16 |
 | `convertSetToList`               |         27/49 |    1 |     3 |    2 |       21 |         12/27 |
 | `coords`                         |         15/50 |    1 |     3 |    2 |        9 |          1/27 |
@@ -148,7 +148,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `label`                          |          8/19 |    1 |     3 |    0 |        4 |          1/13 |
 | `latex`                          |         16/26 |    1 |     3 |    0 |       12 |          1/11 |
 | `lcm`                            |         23/52 |    1 |     3 |    2 |       17 |         11/30 |
-| `legend`                         |          1/15 |    0 |     0 |    0 |        1 |          4/13 |
+| `legend`                         |          1/15 |    0 |     0 |    0 |        1 |          2/13 |
 | `li`                             |          1/20 |    0 |     0 |    0 |        1 |          1/15 |
 | `line`                           |         17/36 |    1 |     5 |    0 |       11 |          3/25 |
 | `lineSegment`                    |          7/30 |    0 |     2 |    0 |        5 |          5/28 |

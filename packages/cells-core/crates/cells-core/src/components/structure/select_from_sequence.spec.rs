@@ -42,7 +42,7 @@ spec! {
 
     case "more than the sequence holds, without replacement, is refused" {
         doenet r#"<selectFromSequence name="s" from="1" to="3" numToSelect="4"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0036"]
     }
 
     // A count may be a reference to a component whose content is a
@@ -133,7 +133,7 @@ spec! {
 
     case "letters, a draw too large for the run, is refused (ADR 0074)" {
         doenet r#"<selectFromSequence name="s" type="letters" from="a" to="b" numToSelect="3"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0036"]
     }
 
     case "excluded combinations are avoided, `_` any value (ADR 0079)" {
@@ -186,7 +186,7 @@ spec! {
 
     case "a numToSelect past what the sequence holds is refused" {
         doenet r#"<selectFromSequence name="n" from="1" to="4"/><selectFromSequence name="s" from="1" to="3" numToSelect="$n"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0036"]
     }
 
     case "coprime beside one number drawn does nothing, a warning at it (#3933)" {

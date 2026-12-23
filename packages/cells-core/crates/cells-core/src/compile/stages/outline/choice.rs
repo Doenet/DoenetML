@@ -37,7 +37,7 @@ impl Outlining<'_> {
         let mut written_in: Vec<Option<NodeId>> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
         // its position among the branches with that tag.
-        let mut tag_counts: HashMap<&str, u32> = HashMap::new();
+        let mut tag_counts: HashMap<&str, u32> = HashMap::default();
         let mut branch_key = |n: NodeId| -> Box<str> {
             if let Some(name) = self.rd().attr_name_str(n, "name") {
                 return d.strings.get(name).trim().into();
@@ -224,9 +224,9 @@ impl Outlining<'_> {
             } else {
                 Vec::new()
             },
-            iface: HashMap::new(),
+            iface: HashMap::default(),
             used: Vec::new(),
-            used_at: HashMap::new(),
+            used_at: HashMap::default(),
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
