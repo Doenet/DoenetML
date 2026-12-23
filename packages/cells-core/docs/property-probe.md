@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   305 | 6164 |    5% |
+| properties missing                                  |   271 | 6164 |    4% |
 | … attribute echo                                    |    53 |      |       |
-| … computed                                          |   237 |      |       |
+| … computed                                          |   203 |      |       |
 | … meta                                              |     6 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   536 | 4863 |   11% |
+| attributes refused                                  |   517 | 4863 |   11% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -65,11 +65,11 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `ceil`                           |          1/50 |    0 |     0 |    1 |        0 |          4/28 |
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           0/9 |    0 |     0 |    0 |        0 |           0/8 |
-| `chart`                          |         12/38 |    0 |     0 |    0 |       12 |         10/27 |
+| `chart`                          |         11/38 |    0 |     0 |    0 |       11 |          5/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
 | `circle`                         |          2/43 |    0 |     0 |    0 |        2 |         12/38 |
-| `clampFunction`                  |         25/54 |    0 |     2 |    0 |       23 |         17/35 |
+| `clampFunction`                  |         15/54 |    0 |     2 |    0 |       13 |         16/35 |
 | `clampNumber`                    |          5/52 |    0 |     0 |    2 |        3 |         11/30 |
 | `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         14/40 |
 | `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
@@ -91,7 +91,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cumulativeMin`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeProduct`              |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeSum`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
-| `curve`                          |         11/47 |    0 |     0 |    0 |       11 |          6/34 |
+| `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          6/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `derivative`                     |         15/54 |    0 |     2 |    0 |       13 |          5/35 |
@@ -215,12 +215,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `q`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `question`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `ray`                            |          0/25 |    0 |     0 |    0 |        0 |          1/22 |
-| `rectangle`                      |          2/42 |    0 |     0 |    0 |        2 |          6/41 |
+| `rectangle`                      |          0/42 |    0 |     0 |    0 |        0 |          4/41 |
 | `ref`                            |          1/11 |    0 |     0 |    0 |        1 |           0/9 |
 | `regionBetweenCurveXAxis`        |          0/15 |    0 |     0 |    0 |        0 |          1/15 |
 | `regionBetweenCurves`            |          0/16 |    0 |     0 |    0 |        0 |          1/15 |
 | `regionHalfPlane`                |          0/15 |    0 |     0 |    0 |        0 |          2/13 |
-| `regularPolygon`                 |          2/45 |    0 |     0 |    0 |        2 |         13/47 |
+| `regularPolygon`                 |          0/45 |    0 |     0 |    0 |        0 |          3/47 |
 | `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           0/9 |
 | `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          0/15 |
 | `rightHandSide`                  |          8/50 |    0 |     0 |    0 |        8 |          1/28 |
@@ -291,7 +291,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
 | `when`                           |          1/24 |    0 |     0 |    0 |        1 |          3/19 |
-| `wrapFunctionPeriodic`           |         25/54 |    0 |     2 |    0 |       23 |         17/35 |
+| `wrapFunctionPeriodic`           |         15/54 |    0 |     2 |    0 |       13 |         16/35 |
 | `wrapNumberPeriodic`             |          5/52 |    0 |     0 |    2 |        3 |         11/30 |
 | `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
 | `xor`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |

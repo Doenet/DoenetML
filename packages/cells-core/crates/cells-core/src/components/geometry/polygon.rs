@@ -243,8 +243,15 @@ pub(super) fn plan_vertices(
     // The center, and the perimeter and area: one `Centroid` and one
     // `PolygonMeasures` over the vertices, each reading at most
     // `MAX_VEC_IN` inputs.
+    // With no vertices it has no center, and encloses nothing: a perimeter
+    // and an area of 0, the current core's (#4140).
     let [cx, cy, perimeter, area] = if n == 0 {
-        [(); 4].map(|_| Wire::absent())
+        [
+            Wire::absent(),
+            Wire::absent(),
+            Wire::constant(0.0),
+            Wire::constant(0.0),
+        ]
     } else if 2 * n > MAX_VEC_IN {
         let w = ctx.warn(
             "cells-polygon-center-unsupported",
