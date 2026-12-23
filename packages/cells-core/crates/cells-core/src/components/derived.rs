@@ -1446,9 +1446,25 @@ pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static
 /// boolean, a number as math a math. None for any other.
 pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types::PropType> {
     use super::types::PropType::{Is, ListOf};
-    let d = DERIVED
+    // A reference's type is asked for at every reference a document
+    // writes, so the rows naming `ty` are looked up once per type, not
+    // found among every row each time.
+    static BY_TYPE: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    let by_type = BY_TYPE.get_or_init(|| {
+        let mut by_type = vec![Vec::new(); ComponentType::ALL.len()];
+        for (i, d) in DERIVED.iter().enumerate() {
+            if d.echo.is_none() {
+                for &t in d.of {
+                    by_type[t as usize].push(i as u8);
+                }
+            }
+        }
+        by_type
+    });
+    let d = by_type[ty as usize]
         .iter()
-        .find(|d| d.echo.is_none() && !d.of.is_empty() && d.of_type(ty) && d.name == name)?;
+        .map(|&i| &DERIVED[i as usize])
+        .find(|d| d.name == name)?;
     match d.spec {
         OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
         OpSpec::Sym(SymKind::MathNumber | SymKind::AsMatrix) => Some(Is(ComponentType::Math)),
