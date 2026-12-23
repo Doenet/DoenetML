@@ -5536,6 +5536,23 @@ expectedFailures:
       - "after the load: $E4.fixed is"
 ```
 
+```yaml case
+name: a point with a label and a style, named by an index in another list of points, is read there as the point
+doenetML: |
+    <setup><list type="point" name="pts"><point styleNumber="3"><label>A</label>(1,2)</point> (3,4)</list><list type="point" name="pl">(0,0) $pts[$i]</list></setup><mathInput name="i" prefill="1"/><p>$pts[$i]|$pl|$pl[2].coords</p>
+expect: { shows: "[1] (1,2)|(0,0), (1,2)|(1,2)" }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to an entry of a list of points at an index from an input is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "$pts[$i]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pts[$i]"'
+```
 
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
