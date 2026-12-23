@@ -352,6 +352,17 @@ impl ComponentType {
         self.prop_type(name) == Some(Is(ComponentType::Integer))
     }
 
+    /// Whether an entry of the prop `name`, a list of tuples held as one
+    /// value, names its first coordinates `x`, `y` and `z` too, as the
+    /// current core's `indexAliases` do: `$eig.eigenvectors[1].x` is
+    /// `$eig.eigenvectors[1][1]` (CORE-REQUESTS row 161).
+    pub fn entries_name_coords(self, name: &str) -> bool {
+        matches!(
+            (self, self.canonical_prop(name)),
+            (C::EigenDecomposition, "eigenvectors")
+        )
+    }
+
     /// The type of the prop `name` (any spelling a reference accepts): the
     /// type's own declaration, its list's, then [`COMMON`]'s. `None` for a
     /// name the type has no declaration of.
@@ -401,7 +412,7 @@ impl ComponentType {
         }
         // A derived prop (ADR 0127) holds what its operator makes.
         if let Some(t) = crate::components::derived::derived_type(self, name) {
-            return Some(Is(t));
+            return Some(t);
         }
         common(name)
     }
@@ -782,7 +793,8 @@ impl ComponentType {
                 ("math", Is(Math)),
                 ("number", Is(Number)),
             ],
-            Boolean | When => &[("value", Is(Boolean))],
+            Boolean => &[("value", Is(Boolean))],
+            When => &[("value", Is(Boolean)), ("fractionSatisfied", Is(Number))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
             ExtractMath => &[
@@ -978,6 +990,7 @@ impl ComponentType {
                 ("numFeedbacks", Is(Integer)),
             ],
             Choice => &[
+                ("math", Is(Math)),
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
                 ("submittedRank", Is(Integer)),
