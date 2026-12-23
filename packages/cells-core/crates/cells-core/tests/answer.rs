@@ -504,6 +504,23 @@ fn an_answer_holding_a_copied_award_gets_its_input() {
     }
 }
 
+/// An input `referencesAreResponses` names that no reference in the
+/// `<when>` names is no response: the answer records none, so its empty
+/// value takes no credit away, and the when reads its input live
+/// (ANSWERS-2.1, #3705).
+#[test]
+fn an_input_named_as_a_response_that_no_when_reads_is_none() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><mathInput name="mi2"/>
+        <answer name="b"><award referencesAreResponses="$mi2"><when>$mi = 2</when></award></answer>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi", "2");
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(doc.value("b", "creditAchieved"), Some(1.0));
+}
+
 /// An entry of a list that `<considerAsResponses>` names is a response,
 /// whether its index is written or read from a number, and one past the
 /// list's end is a missing one (#3680).
