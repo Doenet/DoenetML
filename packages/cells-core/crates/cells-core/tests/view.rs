@@ -847,6 +847,24 @@ fn values_and_math_are_sent_as_drawn() {
     }
 }
 
+/// A math copying a numeric math input with no number draws NaN, as the
+/// current core does (CORE-REQUESTS row 163); one copying an empty
+/// input, or an empty cell's math, draws a blank.
+#[test]
+fn a_numeric_inputs_copy_draws_nan_and_a_blank_math_a_blank() {
+    let doc = load(
+        r#"<mathInput name="mi1"><number/></mathInput><math name="m1">$mi1</math>
+<mathInput name="mi2"/><math name="m2">$mi2</math>
+<tabular><row><cell name="d"></cell></row></tabular><math name="m3">$d.math</math>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let latex = |name: &str| props(element(&root, &view, &doc, name))["latex"].clone();
+    assert_eq!(latex("m1"), "NaN");
+    assert_eq!(latex("m2"), "＿");
+    assert_eq!(latex("m3"), "＿");
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.
@@ -3960,4 +3978,37 @@ fn an_evaluate_at_a_blank_puts_the_blank_in() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let ev = props(element(&root, &v, &doc, "ev"));
     assert_eq!(ev["latex"], Value::from("＿^{2} + 1"));
+}
+
+/// A name after a point-valued prop selects of that point (#3163): a
+/// line's point's `coords` and `xs[1]`, a vector's head's `xs`; and a
+/// slider of numbers draws its numbers as ticks, not as children.
+#[test]
+fn a_name_after_a_point_valued_prop_selects_of_the_point() {
+    let doc = load(
+        r#"<graph><line name="l" through="(1,2) (3,4)"/><vector name="v" head="(3,4)" tail="(1,1)"/></graph>
+<p name="p">$l.points[1].coords $l.points[1].xs[1] $l.points[2].y</p><p name="q">$v.head.xs $v.head.y</p>
+<slider name="s"><number>1</number><number>5</number></slider>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) 1 4"
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "3, 4 4");
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    let at = names.iter().position(|n| n == "slider").unwrap();
+    assert_ne!(
+        names.get(at + 1).map(String::as_str),
+        Some("number"),
+        "{names:?}"
+    );
 }

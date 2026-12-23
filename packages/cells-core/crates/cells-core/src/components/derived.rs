@@ -120,6 +120,26 @@ const MATH_SHAPED: &[ComponentType] = &[
     ComponentType::Variance,
 ];
 
+/// What holds a boolean shown as `true` or `false`: a boolean input and
+/// the operators that test.
+const BOOLEAN_VALUED: &[ComponentType] = &[
+    ComponentType::BooleanInput,
+    ComponentType::And,
+    ComponentType::Iff,
+    ComponentType::Implies,
+    ComponentType::IsBetween,
+    ComponentType::IsBlank,
+    ComponentType::IsInteger,
+    ComponentType::IsNumber,
+    ComponentType::Not,
+    ComponentType::Or,
+    ComponentType::Xor,
+];
+
+/// The operators whose value is a text.
+const TEXT_VALUED: &[ComponentType] =
+    &[ComponentType::ExtractMathOperator, ComponentType::Pluralize];
+
 /// The row of an echo of `of` named `name`.
 const fn echo(of: &'static [ComponentType], name: &'static str, default: &'static str) -> Derived {
     Derived {
@@ -548,10 +568,10 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
-    // A boolean input's value as the word it shows, `true` or `false`, as
-    // a `<boolean>`'s `text`.
+    // A boolean input's or a boolean operator's value as the word it
+    // shows, `true` or `false`, as a `<boolean>`'s `text`.
     Derived {
-        of: &[ComponentType::BooleanInput],
+        of: BOOLEAN_VALUED,
         name: "text",
         spec: OpSpec::Sym(SymKind::Join {
             n: 1,
@@ -607,6 +627,32 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Number], "renderAsMath", "false"),
     echo_choice(&[ComponentType::Number], "positionFromAnchor", POSITIONS),
     echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
+    // A text operator's characters, words and comma-separated items, as a
+    // `<text>`'s (#2988).
+    shape_row(
+        TEXT_VALUED,
+        "numCharacters",
+        SymKind::TextLength,
+        &["value"],
+    ),
+    shape_row(
+        TEXT_VALUED,
+        "numWords",
+        SymKind::SplitCount {
+            by: crate::program::text_ops::SplitBy::TextWord,
+        },
+        &["value"],
+    ),
+    shape_row(
+        TEXT_VALUED,
+        "numListItems",
+        SymKind::SplitCount {
+            by: crate::program::text_ops::SplitBy::ListItem,
+        },
+        &["value"],
+    ),
+    // A math input's prefill as LaTeX, as written (`""` unwritten).
+    echo(&[ComponentType::MathInput], "prefillLatex", ""),
     // A math's shape, as the current core's `mathVectorMatrixStateVariables`
     // reads it (#2987, #2996): its entries as a list (a tuple's or a
     // vector's, a list itself, anything else one item); how many; it as a matrix (a tuple a column, anything else
@@ -1123,6 +1169,13 @@ pub(crate) fn holds(op: u8) -> u8 {
         OpSpec::Sym(kind) if kind.makes_math() => 1,
         _ => 0,
     }
+}
+
+/// Whether an index on derived prop `op` takes an entry inside the value
+/// its one cell holds: a matrix's rows or columns, and any derived prop
+/// that holds a math (a math's `list`, a math input's `matrix`, #2996).
+pub(crate) fn indexed_in_handle(op: u8) -> bool {
+    matrix_line(op).is_some() || holds(op) == 1
 }
 
 /// Whether derived prop `op` is a matrix's rows (`Some(false)`) or columns

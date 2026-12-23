@@ -806,6 +806,32 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().node
     }
 
+    /// Reference `p` to an element child that is notation a math reads as
+    /// math (an `<m>`, #3163), as one to its `math`; None for any other.
+    pub(crate) fn notation_math(&mut self, p: RefId) -> Option<RefId> {
+        let plan = &self.p.ar.refs[p.index()];
+        let [Step::Elem(x)] = plan.steps[..] else {
+            return None;
+        };
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let ty = self.p.rd.own_row(self.t, x).component_type;
+        if ty.def().default_prop.is_some() || ty.def().encloses.is_none() {
+            return None;
+        }
+        let math = RefProp::named(ty, "math")?;
+        let mut plan = plan.clone();
+        plan.prop = Some(math);
+        Some(self.p.ar.push_ref(plan))
+    }
+
+    /// Whether the element is written where its parent reads a value (ADR
+    /// 0113): a `<math>` reading an `<m>` written in it, say.
+    pub(crate) fn written_as_value(&self) -> bool {
+        self.elem().value
+    }
+
     /// The runs of a choice input's `<choice>` children written in a
     /// `<shuffle>` or a `<sort>` (#3694): where each starts and ends among
     /// the choices, and each choice's literal text (None for one with
@@ -1214,6 +1240,12 @@ impl<'a> PlanCtx<'_, 'a> {
             ),
             None => Ok(None),
         }
+    }
+
+    /// Bare reference `p` to a wrapper of one as a reference to the
+    /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
+    pub(crate) fn through_one(&mut self, p: RefId) -> Option<RefId> {
+        self.p.through_one(self.t, p)
     }
 
     /// How a point is constrained to what `p` names: its type's

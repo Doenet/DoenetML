@@ -87,3 +87,57 @@ fn a_reference_to_a_repeat_of_lists_is_an_error_at_it() {
     .unwrap();
     assert_eq!(errors(&doc), ["cells-list-of-lists"]);
 }
+
+/// A group that is a list (text that splits, one reference to a repeat),
+/// written as an item of a `<list>`, and a reference to a list of
+/// components holding a group of several, in a list with a value type,
+/// are each a list of lists (LISTS-2.11, #3163): an error.
+#[test]
+fn a_group_that_is_a_list_is_no_item() {
+    for src in [
+        r#"<list><group>a, b, c</group></list>"#,
+        r#"<repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><list><group>$r</group> 3</list>"#,
+        r#"<list name="l"><group><math>1</math><math>x</math></group></list><list type="math">$l</list>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load_unpruned(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-list-of-lists"),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A value made from a `<group>` that holds nothing is missing, with an
+/// info at it (doenet-i0055), not refused (#3163).
+#[test]
+fn a_value_made_from_an_empty_group_is_missing() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<group name="g"></group><math name="m" extend="$g"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-i0055"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "＿");
+}
+
+/// A repeat whose iterations each hold several components is no list of
+/// values: read as a value it is refused, as before #3822 made a repeat of
+/// one component an iteration its values' list (lists.md, a sort of a
+/// repeat's iterations of several).
+#[test]
+fn a_repeat_of_several_components_an_iteration_is_no_value() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<p><sort name="s"><repeat for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat></sort></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-no-default-prop"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

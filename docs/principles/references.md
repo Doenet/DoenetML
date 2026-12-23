@@ -208,13 +208,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a <point> from a <mathInput> is refused"
+        reason: "a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates, with no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
