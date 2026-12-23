@@ -3506,7 +3506,8 @@ impl PlanCtx<'_, '_> {
 
     /// Attribute `name` as written on the element's nearest ancestor that
     /// is no structure (its parent as the current core expands it, as
-    /// [`Self::enclosing_type`]), when that ancestor's type `which`
+    /// [`Self::enclosing_type`], or a structure `which` accepts), when
+    /// that ancestor's type `which`
     /// accepts and it writes the attribute: `Some(Some(text))` for a
     /// literal, `Some(None)` for anything else. Presentation as written
     /// (ADR 0089); a dependency in the tree (ADR 0050).
@@ -3518,7 +3519,8 @@ impl PlanCtx<'_, '_> {
         let (mut t, mut e) = (self.t, self.e);
         while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
             let ty = row.component_type;
-            if ty.structure_kind().is_none() {
+            // One `which` names, structure or not (an `<sbsGroup>`).
+            if which(ty) || ty.structure_kind().is_none() {
                 if !which(ty) || row.node == NodeId::NONE {
                     return None;
                 }
