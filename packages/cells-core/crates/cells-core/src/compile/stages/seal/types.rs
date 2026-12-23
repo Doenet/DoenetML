@@ -953,7 +953,12 @@ impl<'s, 'a> Types<'s, 'a> {
                                 ))
                         }))
             }
-            _ => got == expected,
+            // An entry naming nothing at the load (of an empty list) is
+            // the blank, as the build reads it (CORE-REQUESTS row 174).
+            _ => {
+                got == expected
+                    || (got == 0 && !self.seal.ar.refs[cells.plan.index()].entries.is_empty())
+            }
         };
         if ok || !cells.lands || !cells.known {
             return Ok(());

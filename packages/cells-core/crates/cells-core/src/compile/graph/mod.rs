@@ -1705,6 +1705,11 @@ impl<'c> Stamp<'c> {
     /// another number of cells fails as the build's arity check does.
     fn one_cell(&mut self, p: RefId, t: TemplateId, e: ElemId, pi: usize) -> (GraphNode, Label) {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
+        // An entry naming nothing at the load (of an empty list): the
+        // blank, as the build reads it (CORE-REQUESTS row 174).
+        if nodes.is_empty() && !self.c.plans.refs[p.index()].entries.is_empty() {
+            return (self.missing(), label);
+        }
         if nodes.len() != 1 {
             let component_type = self.c.plans.templates[t.index()].row(e).component_type;
             let props = &self.c.plans.templates[t.index()].plan(e).props;
