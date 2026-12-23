@@ -403,7 +403,7 @@ expectedFailures:
         ref: "#2997"
         reason: "a slider takes no type, and has no items property"
         fails:
-            - "after the load: p5 shows \"( NaN, ＿ )\", expected \"⟦⟧\""
+            - 'after the load: p5 shows "( NaN, ＿ )", expected "⟦⟧"'
             - "after the load: no error at \"<point extend=\\\"$an.value\\\"/>\""
 ```
 
@@ -456,9 +456,9 @@ expectedFailures:
         ref: "#4447"
         reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
         fails:
-            - "after step 1 (choose): p shows \"＿|false|\", expected \"1|true|1\""
-            - "after step 2 (setBoolean): p shows \"＿|false|\", expected \"1|true|1\""
-            - "after step 3 (choose): Error: the choice input \"ci\" shows 2 choices: it has no choice 3"
+            - 'after step 1 (choose): p shows "＿|false|", expected "1|true|1"'
+            - 'after step 2 (setBoolean): p shows "＿|false|", expected "1|true|1"'
+            - 'after step 3 (choose): Error: the choice input "ci" shows 2 choices: it has no choice 3'
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
@@ -1045,7 +1045,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$a.currentResponses"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
-            - "after the load: unexpected error doenet-w0104 at \"$v\""
+            - 'after the load: unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
@@ -1094,6 +1094,7 @@ expectedFailures:
             - 'after the load: no error at "$a1'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"a2\" copy=\"$a1\"/>"'
 ```
 
 ```yaml case
@@ -1112,6 +1113,7 @@ expectedFailures:
         reason: "a select inside a when is refused, so the answer and its copy are error boxes"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
+            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"a2\" copy=\"$a\"/>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type

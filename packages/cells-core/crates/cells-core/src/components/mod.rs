@@ -113,6 +113,8 @@ pub(crate) const BOOLEAN_INPUT_LABEL_POSITIONS: &[&str] =
 /// on any type with an anchor ([`PropFrom::Anchor`]): where the value sits
 /// against its anchor, and whether a drag moves it.
 pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggable"];
+/// The props of where a type drawn at its anchor is, its `anchor`.
+const ANCHOR_PARTS: &[&str] = &["anchorX", "anchorY"];
 /// A point the core makes (a point list's, a reference child's of two
 /// cells): its props that no element gives, each a constant: shown, not
 /// constrained, draggable and not held (ADR 0080, ADR 0070, ADR 0087). Not
@@ -857,12 +859,31 @@ impl ComponentType {
         if let Some((_, parts)) = def.combined_props.iter().find(|(v, _)| *v == name) {
             return Some(*parts);
         }
+        // Where a type drawn at its anchor is, a point, as the current
+        // core's `anchor` (#2866).
+        if name == "anchor" && self.anchor_props().is_some() {
+            return Some(ANCHOR_PARTS);
+        }
         let list = def.list.as_ref()?;
         let ListPoints::Table(points) = list.points else {
             return None;
         };
         let k: usize = name.strip_prefix(list.item)?.parse().ok()?;
         (1..=points.len()).contains(&k).then(|| &points[k - 1][..])
+    }
+
+    /// The names of the type's combined props ([`Self::combined_prop`]):
+    /// its own, then `anchor` where it is drawn at one.
+    pub fn combined_names(self) -> impl Iterator<Item = &'static str> {
+        let own = self.def().combined_props.iter().map(|(n, _)| *n);
+        let anchor = (self.combined_prop("anchor") == Some(ANCHOR_PARTS)
+            && !self
+                .def()
+                .combined_props
+                .iter()
+                .any(|(n, _)| *n == "anchor"))
+        .then_some("anchor");
+        own.chain(anchor)
     }
 
     /// The type's list prop, if it has one.
@@ -1229,6 +1250,12 @@ impl ComponentType {
                     .find(|(name, p)| named(p) && self.resolve_prop(name) == Some(sel))
                 {
                     return (*name).into();
+                }
+                if self.combined_prop("anchor") == Some(ANCHOR_PARTS)
+                    && named(ANCHOR_PARTS)
+                    && self.resolve_prop("anchor") == Some(sel)
+                {
+                    return "anchor".into();
                 }
                 match self
                     .table_points()
@@ -2064,9 +2091,8 @@ mod tests {
     #[test]
     fn a_resolved_prop_spells_back_to_itself() {
         for &ty in ComponentType::ALL {
-            let def = ty.def();
             let mut names: Vec<String> = ty.prop_defs().iter().map(|d| d.name.into()).collect();
-            names.extend(def.combined_props.iter().map(|(n, _)| n.to_string()));
+            names.extend(ty.combined_names().map(str::to_string));
             if let Some(list) = ty.list() {
                 names.extend(list.names.iter().map(|n| n.to_string()));
                 names.extend((1..=3).map(|k| format!("{}{k}", list.item)));

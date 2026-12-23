@@ -1286,3 +1286,42 @@ fn a_reference_to_an_answer_in_a_copied_section_is_typed_as_its_original() {
     doc.act(a, "submitAnswer", &[]);
     assert_eq!(common::v(&doc, "ny", "value"), 4.0);
 }
+
+/// A select picking several, named whole or written in an answer, is the
+/// list of its picks, in order; the input the answer makes takes a list
+/// (#3668).
+#[test]
+fn a_select_of_several_picks_is_their_list() {
+    for content in [
+        r#"<setup><select name="sel" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></setup><answer name="a">$sel</answer>"#,
+        r#"<answer name="a"><select name="sel" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></answer>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{content}<p name="c">$a.creditAchieved</p><math name="m">($sel)</math>"#
+        ))
+        .unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let order = doc.rendered_text(doc.resolve_path("m").unwrap());
+        let typed = order
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .to_string();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, &typed).unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("c").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}
