@@ -1,8 +1,360 @@
 /**
  * Adapters for a graph's geometry (point, line, lineSegment, ray, vector,
- * circle, polyline, polygon, angle, curve) and its text-like children.
- * Stream PF1.
+ * circle, the polygon family, angle) and its text-like children, from the
+ * cells view's props to the state values the JS core gives the converters
+ * (`stateVariable.ts` there names them). Stream PF1.
  */
-import type { CellsAdapterTable } from "./adapters";
+import me from "math-expressions";
+import type { Descendant, PrefigureStateValues } from "../types";
+import type { CellsAdapter, CellsAdapterTable } from "./adapters";
+import type { CellsFlatDastElement } from "./view";
+import { GRAPH_TEXT_TYPES } from "./jsTypes";
 
-export const GEOMETRY_ADAPTERS: CellsAdapterTable = {};
+/** A number prop of the view: JSON has no NaN, so null reads as NaN. */
+export function viewNumber(value: unknown): number {
+    if (typeof value === "number") return value;
+    if (value === null || value === undefined) return NaN;
+    // A `Math` prop: `{ math_object: <ast> }`, a number's ast a number.
+    let ast = (value as { math_object?: unknown })?.math_object;
+    if (typeof ast === "number") return ast;
+    // Serialized: a number as JavaScript writes it, else the AST as JSON.
+    if (typeof ast === "string") {
+        const n = Number(ast);
+        if (!Number.isNaN(n) || ast === "NaN") return n;
+        try {
+            ast = JSON.parse(ast);
+        } catch {
+            return NaN;
+        }
+        if (typeof ast === "number") return ast;
+    }
+    if (ast !== undefined) {
+        try {
+            const v = me.fromAst(ast as never).evaluate_to_constant();
+            return typeof v === "number" ? v : NaN;
+        } catch {
+            return NaN;
+        }
+    }
+    return NaN;
+}
+
+/** A point prop of the view (`[x, y]`, null entries NaN). */
+function viewPoint(value: unknown): number[] | undefined {
+    return Array.isArray(value) ? value.map(viewNumber) : undefined;
+}
+
+function viewPoints(value: unknown): number[][] | undefined {
+    return Array.isArray(value)
+        ? value.map((p) => viewPoint(p) ?? [NaN, NaN])
+        : undefined;
+}
+
+/** What every graphical object sends of its label and style. */
+function labelAndStyle(el: CellsFlatDastElement): PrefigureStateValues {
+    const p = el.data.props;
+    const sv: PrefigureStateValues = {};
+    if (p.selectedStyle !== undefined) {
+        sv.selectedStyle =
+            p.selectedStyle as PrefigureStateValues["selectedStyle"];
+    }
+    sv.label = typeof p.labelForGraph === "string" ? p.labelForGraph : "";
+    sv.labelHasLatex = p.labelHasLatex === true;
+    if (p.labelPosition !== undefined)
+        sv.labelPosition = p.labelPosition as string;
+    return sv;
+}
+
+/** The descendant an element is converted as. */
+function descendant(
+    el: CellsFlatDastElement,
+    componentType: string,
+    stateValues: PrefigureStateValues,
+): Descendant {
+    return {
+        componentType,
+        componentIdx: el.data.id,
+        stateValues,
+    };
+}
+
+const point: CellsAdapter = (el) => {
+    const p = el.data.props;
+    // An endpoint and an equilibrium point are named `point`, their own
+    // type beside it.
+    const componentType =
+        typeof p.componentType === "string" ? p.componentType : el.name;
+    return descendant(el, componentType, {
+        ...labelAndStyle(el),
+        // Sent where written; the JS core's default is the upper right.
+        labelPosition:
+            typeof p.labelPosition === "string"
+                ? p.labelPosition
+                : "upperright",
+        numericalXs: [viewNumber(p.x), viewNumber(p.y)],
+        ...(typeof p.open === "boolean" ? { open: p.open } : {}),
+    });
+};
+
+const line: CellsAdapter = (el) =>
+    // A best-fit line is named `line`, its own type beside it: the JS core
+    // does not draw it (`doenet-w0084`).
+    el.data.props.componentType !== undefined &&
+    el.data.props.componentType !== "line"
+        ? undefined
+        : descendant(el, "line", {
+              ...labelAndStyle(el),
+              numericalPoints: viewPoints(el.data.props.numericalPoints),
+          });
+
+const lineSegment: CellsAdapter = (el) =>
+    descendant(el, "lineSegment", {
+        ...labelAndStyle(el),
+        numericalEndpoints: viewPoints(el.data.props.numericalEndpoints),
+    });
+
+const ray: CellsAdapter = (el) =>
+    descendant(el, "ray", {
+        ...labelAndStyle(el),
+        numericalEndpoint: viewPoint(el.data.props.numericalEndpoint),
+        numericalThroughpoint: viewPoint(el.data.props.numericalThroughpoint),
+    });
+
+const vector: CellsAdapter = (el) =>
+    descendant(el, "vector", {
+        ...labelAndStyle(el),
+        numericalEndpoints: viewPoints(el.data.props.numericalEndpoints),
+    });
+
+const circle: CellsAdapter = (el) =>
+    descendant(el, "circle", {
+        ...labelAndStyle(el),
+        numericalCenter: viewPoint(el.data.props.numericalCenter),
+        numericalRadius: viewNumber(el.data.props.numericalRadius),
+        filled: el.data.props.filled === true,
+    });
+
+/** The types drawn in a graph as a polyline through their samples. */
+const FUNCTION_TYPES = new Set([
+    "function",
+    "derivative",
+    "clampFunction",
+    "wrapFunctionPeriodic",
+    "piecewiseFunction",
+]);
+
+/**
+ * A function graph's parameter range as `Curve.js` gives it when no
+ * `parMin` or `parMax` is written: the formula's domain (`fDefinitions`)
+ * cut to the graph's x-range (its y-range when flipped) widened by a tenth
+ * on each side.
+ */
+function functionBounds(
+    fDefinitions: unknown,
+    graph: CellsFlatDastElement,
+    flip: boolean,
+): { parMin: number; parMax: number } {
+    const g = graph.data.props;
+    const min = viewNumber(flip ? g.yMin : g.xMin);
+    const max = viewNumber(flip ? g.yMax : g.xMax);
+    const domain = (
+        (fDefinitions as { domain?: unknown }[] | undefined)?.[0]?.domain as
+            unknown[] | null | undefined
+    )?.[0] as [string, [string, unknown, unknown]] | undefined;
+    let parMin = viewNumber(domain?.[1]?.[1]);
+    let parMax = viewNumber(domain?.[1]?.[2]);
+    if (Number.isFinite(min) && Number.isFinite(max)) {
+        const lo = min + 0.1 * (min - max);
+        const hi = max + 0.1 * (max - min);
+        parMin = Number.isNaN(parMin) ? lo : Math.max(parMin, lo);
+        parMax = Number.isNaN(parMax) ? hi : Math.min(parMax, hi);
+    }
+    return {
+        parMin: Number.isNaN(parMin) ? -Infinity : parMin,
+        parMax: Number.isNaN(parMax) ? Infinity : parMax,
+    };
+}
+
+/**
+ * A function, drawn by the JS core as the curve it adapts to: its formula
+ * (`fDefinitions`) on its domain cut to the graph's x-range widened by a
+ * tenth on each side (`Curve.js`'s `parMin` and `parMax`).
+ */
+const functionCurve: CellsAdapter = (el, { graph }) => {
+    const p = el.data.props;
+    const { parMin, parMax } = functionBounds(p.fDefinitions, graph, false);
+    return descendant(el, "curve", {
+        ...labelAndStyle(el),
+        curveType: "function",
+        fDefinitions: p.fDefinitions ?? [],
+        parMin,
+        parMax,
+        flipFunction: false,
+    });
+};
+
+/** A bound the view sends as text when it is infinite. */
+function viewBound(value: unknown): number {
+    if (value === "Infinity") return Infinity;
+    if (value === "-Infinity") return -Infinity;
+    return viewNumber(value);
+}
+
+/** A cubic `x1 + t1 s + c s^2 + d s^3` from `x1` to `x2` with slopes `t1`, `t2` (`Curve.js`'s `initCubicPoly`). */
+function initCubicPoly(x1: number, x2: number, t1: number, t2: number) {
+    return [x1, t1, -3 * x1 + 3 * x2 - 2 * t1 - t2, 2 * x1 - 2 * x2 + t1 + t2];
+}
+
+/**
+ * A spline's two `bezier` definitions, one per coordinate, as `Curve.js`
+ * makes them: each segment's cubic from its through points and the control
+ * vectors between them (a control point less its through point).
+ */
+function bezierDefinitions(throughPoints: unknown, controlPoints: unknown) {
+    const points = viewPoints(throughPoints) ?? [];
+    const controls = Array.isArray(controlPoints) ? controlPoints : [];
+    const vector = (i: number, side: 0 | 1): number[] => {
+        const c = viewPoint((controls[i] as unknown[] | undefined)?.[side]);
+        const pt = points[i];
+        return c && pt ? [c[0] - pt[0], c[1] - pt[1]] : [NaN, NaN];
+    };
+    const splineCoeffs = points.slice(0, -1).map((p1, i) => {
+        const p2 = points[i + 1];
+        const cv1 = vector(i, 1);
+        const cv2 = vector(i + 1, 0);
+        return [0, 1].map((dim) =>
+            initCubicPoly(p1[dim], p2[dim], 3 * cv1[dim], -3 * cv2[dim]),
+        );
+    });
+    const definition = {
+        functionType: "bezier",
+        numThroughPoints: points.length,
+        numericalThroughPoints: points,
+        splineCoeffs,
+        extrapolateForward: false,
+        extrapolateBackward: false,
+    };
+    return [
+        { ...definition, component: 0 },
+        { ...definition, component: 1 },
+    ];
+}
+
+/** The types drawn in a graph as a polyline that send their curve. */
+const CURVE_TYPES = new Set(["curve", "equilibriumCurve"]);
+
+/**
+ * A `<curve>`: its type, its parameter's range, and its formulas
+ * (`fDefinitions`), as the JS core's curve gives them.
+ */
+const planeCurve: CellsAdapter = (el, { graph }) => {
+    const p = el.data.props;
+    const flipFunction = p.flipFunction === true;
+    // The cells core cuts a function graph to the graph's range unwidened;
+    // the JS core's range is recomputed here. TODO(#2925): a written
+    // `parMin` or `parMax` on a function curve is not seen.
+    const bounds =
+        p.curveType === "function"
+            ? functionBounds(p.fDefinitions, graph, flipFunction)
+            : { parMin: viewBound(p.parMin), parMax: viewBound(p.parMax) };
+    const fDefinitions =
+        p.curveType === "bezier"
+            ? bezierDefinitions(
+                  p.numericalThroughPoints,
+                  p.numericalControlPoints,
+              )
+            : (p.fDefinitions ?? []);
+    return descendant(el, p.componentType as string, {
+        ...labelAndStyle(el),
+        curveType: p.curveType,
+        fDefinitions,
+        ...bounds,
+        flipFunction,
+        numericalThroughPoints: viewPoints(p.numericalThroughPoints),
+    });
+};
+
+/** A polygon, polyline, triangle, rectangle or regular polygon. */
+const polygonFamily: CellsAdapter = (el, ctx) => {
+    // A function or a curve is drawn in a graph as a polyline through its
+    // samples, its own type sent beside it.
+    const componentType = el.data.props.componentType;
+    if (
+        typeof componentType === "string" &&
+        FUNCTION_TYPES.has(componentType)
+    ) {
+        return functionCurve(el, ctx);
+    }
+    if (typeof componentType === "string" && CURVE_TYPES.has(componentType)) {
+        return planeCurve(el, ctx);
+    }
+    if (el.data.props.verticesDraggable === undefined) return undefined;
+    return descendant(el, el.name, {
+        ...labelAndStyle(el),
+        numericalVertices: viewPoints(el.data.props.numericalVertices),
+        filled: el.data.props.filled === true,
+    });
+};
+
+const angle: CellsAdapter = (el) => {
+    const p = el.data.props;
+    const third = viewPoint(p.numericalThirdPoint);
+    return descendant(el, "angle", {
+        ...labelAndStyle(el),
+        numericalPoints: third
+            ? [
+                  viewPoint(p.numericalFirstPoint),
+                  viewPoint(p.numericalVertex),
+                  third,
+              ]
+            : undefined,
+        numericalRadius: viewNumber(p.radius),
+    });
+};
+
+/** A text-like child, drawn as a `<label>` at its anchor. */
+function graphText(textType: string): CellsAdapter {
+    return (el) => {
+        const p = el.data.props;
+        const anchor = viewPoint(p.numericalAnchor) ?? [NaN, NaN];
+        const sv: PrefigureStateValues = {
+            anchor: me.fromAst(["tuple", ...anchor]),
+            positionFromAnchor: p.positionFromAnchor,
+            selectedStyle:
+                p.selectedStyle as PrefigureStateValues["selectedStyle"],
+        };
+        if (textType === "text" || textType === "number") {
+            sv.text = p.value ?? p.text;
+        } else if (textType === "label") {
+            sv.value = p.value;
+            sv.hasLatex = p.hasLatex;
+        } else {
+            sv.latex = p.latex;
+        }
+        return { ...descendant(el, el.name, sv), textType };
+    };
+}
+
+export const GEOMETRY_ADAPTERS: CellsAdapterTable = {
+    point,
+    endpoint: point,
+    equilibriumPoint: point,
+    line,
+    lineSegment,
+    ray,
+    vector,
+    circle,
+    polygon: polygonFamily,
+    polyline: polygonFamily,
+    triangle: polygonFamily,
+    rectangle: polygonFamily,
+    regularPolygon: polygonFamily,
+    angle,
+    // Each drawn as the text type it is or inherits from (`graphTextType`).
+    ...Object.fromEntries(
+        Object.entries(GRAPH_TEXT_TYPES).map(([name, textType]) => [
+            name,
+            graphText(textType),
+        ]),
+    ),
+};
