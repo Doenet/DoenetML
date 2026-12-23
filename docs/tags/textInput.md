@@ -855,7 +855,7 @@ expect:
 expectedFailures:
     js:
         ref: "#1791"
-        reason: "warned of only where expanded=\"false\" is written: one not written can come from an <answer>"
+        reason: 'warned of only where expanded="false" is written: one not written can come from an <answer>'
         fails:
             - 'after the load: no warning at "width=\"50%\""'
 ```

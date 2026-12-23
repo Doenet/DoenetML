@@ -127,7 +127,7 @@ expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: 'an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)'
+        reason: "an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -186,7 +186,7 @@ expectedFailures:
         ref: "#3015"
         reason: "a repeat with a select in its iterations, referenced bare or in an extend of what holds it, is refused (cells-unsupported): rebuilt, it would draw again, and a select in an iteration is not linked to its counterpart (ADR 0128, decision 3)"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "$r"'
             - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p2\"/>"'
             - 'after step 1 (typeMath): shows'
@@ -844,8 +844,8 @@ expectedFailures:
         ref: "#3888"
         reason: "an info that variants may repeat, on a selection in error"
         fails:
-            - 'after the load (variant 1): unexpected info doenet-i0026'
-            - 'after the load (variant 2): unexpected info doenet-i0026'
+            - "after the load (variant 1): unexpected info doenet-i0026"
+            - "after the load (variant 2): unexpected info doenet-i0026"
 ```
 
 ```yaml case
@@ -1002,7 +1002,7 @@ expectedFailures:
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
             - "after the load: shows"
-            - "after the load: unexpected error cells-bad-index at \"$h[1001]\""
+            - 'after the load: unexpected error cells-bad-index at "$h[1001]"'
             - "after the load: $f.numItems is [null], expected 9994"
             - "after the load: $f[1] is [null], expected 1"
             - "after the load: unexpected error cells-unsupported at \"<sequence name=\\\"f\\\" to=\\\"1000+0.3\\\" step=\\\"0.1\\\" hide/>\""
@@ -1912,8 +1912,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - "after the load: unexpected error cells-banned at \"<p>$x[2]</p>\""
-            - "after step 1 (setBoolean): unexpected error cells-banned at \"<p>$x[2]</p>\""
+            - 'after the load: unexpected error cells-banned at "<p>$x[2]</p>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<p>$x[2]</p>"'
 ```
 
 ```yaml case
@@ -2178,12 +2178,12 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2196,12 +2196,12 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2214,12 +2214,12 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2230,14 +2230,14 @@ variants: [1, 2]
 expect:
   shows: "true «a», «b» «a», «b» «a», «b»"
 expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
-    fails:
-      - 'after the load (variant 1): shows'
-      - 'after the load (variant 1): unexpected error doenet-e0094 at "$cc.x"'
-      - 'after the load (variant 2): shows'
-      - 'after the load (variant 2): unexpected error doenet-e0094 at "$cc.x"'
+    cells:
+        ref: "#3840"
+        reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error doenet-e0094 at "$cc.x"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2250,12 +2250,12 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2269,14 +2269,14 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load (variant 1): no error at "$cc.x"'
-      - 'after the load (variant 1): unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
-      - 'after the load (variant 2): no error at "$cc.x"'
-      - 'after the load (variant 2): unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load (variant 1): no error at "$cc.x"'
+            - 'after the load (variant 1): unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+            - 'after the load (variant 2): no error at "$cc.x"'
+            - 'after the load (variant 2): unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2341,12 +2341,12 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2381,12 +2381,12 @@ expect:
     - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2400,12 +2400,12 @@ expect:
     - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2488,12 +2488,12 @@ expect:
   diagnostics:
     - { level: error, marks: $c2.y, code: doenet-e0094 }
 expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <group> in a branch interface is cells-unsupported: an error box at the conditional"
-    fails:
-      - 'after the load: shows'
-      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"c1\"><case condition=\"$b\"><'
+    cells:
+        ref: "#3840"
+        reason: "a <group> in a branch interface is cells-unsupported: an error box at the conditional"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"c1\"><case condition=\"$b\"><'
 ```
 
 ```yaml case
@@ -2506,12 +2506,12 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
-  js:
-    ref: "#3886"
-    reason: "the error on a tag made from a reference is marked at the tag"
-    fails:
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2758,17 +2758,11 @@ expectedFailures:
         reason: "a bare reference to a <conditionalContent> is refused, and a <p> has no text property"
         fails:
             - "after the load: shows"
-            - "after the load: $pa1.text is"
             - "after the load: $pb1.text is"
-            - 'after the load: unexpected error cells-banned at "$cc"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $pa1.text is"
             - "after step 1 (typeMath): $pb1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $pa1.text is"
             - "after step 2 (typeMath): $pb1.text is"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
 ```
 
 ```yaml case
@@ -2781,12 +2775,12 @@ expect:
     - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
     - { level: error, marks: <math extend="$t"/>, code: doenet-e0064 }
 expectedFailures:
-  cells:
-    ref: "#3860"
-    reason: 'numToSelect="01" picks one: the math made from it takes the pick, with no error'
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "<math extend=\"$s\"/>"'
+    cells:
+        ref: "#3860"
+        reason: 'numToSelect="01" picks one: the math made from it takes the pick, with no error'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -2804,13 +2798,13 @@ doenetML: <selectFromSequence name="s" from="1" to="1"/><math extend="$s"/><sele
 expect:
   shows: "1 1 1 1"
 expectedFailures:
-  cells:
-    ref: "#3861"
-    reason: "a math made from a <selectFromSequence> is an error (e0065)"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
-      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
+    cells:
+        ref: "#3861"
+        reason: "a math made from a <selectFromSequence> is an error (e0065)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
 ```
 
 ```yaml case
