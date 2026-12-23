@@ -107,3 +107,5 @@ disableWrongChoices disables a choice submitted for less than full credit (#3760
 its label is its label child's text, math in \( and \): cells 45 · essential 11 · constant 20 · instrs 13 · components 7
 its label is its name with labelIsName: cells 40 · essential 11 · constant 16 · instrs 12 · components 4
 the one input written in it takes its label: cells 42 · essential 11 · constant 17 · instrs 13 · components 6
+matchPartial on a when: cells 71 · essential 22 · constant 20 · instrs 27 · components 11
+a partly satisfied when: cells 46 · essential 11 · constant 20 · instrs 14 · components 9
