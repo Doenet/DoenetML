@@ -276,6 +276,15 @@ impl Seal<'_> {
         {
             return ty;
         }
+        // What planning decided a bare reference to it reads as (a
+        // letters `<selectFromSequence>` that picks one: a text), as
+        // the type it joins others at (CORE-REQUESTS row 71).
+        if let Some(ty) = self.view(t).plan(x).reads_as
+            && row.component_type.copyable()
+            && !row.component_type.is_input()
+        {
+            return ty;
+        }
         row.component_type
     }
 

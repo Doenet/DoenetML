@@ -566,11 +566,6 @@ expectedFailures:
             - "after the load: renders c: center"
             - 'after the load: no error at "center=\"3\""'
             - 'after the load: no error at "through=\"(1,2) 3\""'
-    cells:
-        ref: "#4070"
-        reason: "the center written as a number is an error at center, but it shows as NaN, not blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
