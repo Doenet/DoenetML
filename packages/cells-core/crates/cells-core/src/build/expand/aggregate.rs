@@ -165,9 +165,31 @@ impl<'c> Builder<'c> {
                     let ty = self.components.component_type[item.index()];
                     // The expression its value stands for, a math's handle,
                     // and the value, a lowered math's or a number's number.
+                    let coords = ty
+                        .lists_as_coords()
+                        .then(|| ty.default_sel())
+                        .flatten()
+                        .and_then(|sel| self.sel_slots(item, sel));
                     let pair =
-                        match ty.math_list_ports() {
-                            Some((expr, value)) => (
+                        match (coords, ty.math_list_ports()) {
+                            // A point's or a vector's coordinates: the tuple
+                            // of them, one alone its number.
+                            (Some(xs), _) => match xs[..] {
+                                [one] => (self.missing_slot(), one),
+                                _ => {
+                                    let n = crate::limits::byte(xs.len());
+                                    let scope = self.components.scope[item.index()];
+                                    let tuple = self.op_slot(
+                                        OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }),
+                                        &xs,
+                                        scope,
+                                    );
+                                    self.typed_slots
+                                        .push((tuple, crate::program::ValueType::Math));
+                                    (tuple, self.missing_slot())
+                                }
+                            },
+                            (None, Some((expr, value))) => (
                                 match expr {
                                     Some(x) => self.slot(item, x),
                                     None => self.missing_slot(),
@@ -176,7 +198,7 @@ impl<'c> Builder<'c> {
                             ),
                             // A value the element types (`$v` in a repeat, a
                             // math or a number): as the build typed its cell.
-                            None => match ty
+                            (None, None) => match ty
                                 .value_typed_by_element()
                                 .then(|| ty.default_prop().and_then(|p| ty.prop_index(p)))
                                 .flatten()
@@ -371,15 +393,8 @@ impl<'c> Builder<'c> {
         ) else {
             return;
         };
-        let slot = self.slot(collect, at);
-        let around = if Some(slot) == self.elided {
-            let tpl = &self.compiled.plans.templates[inst.template.index()];
-            match tpl.plan(inst.elem).props.get(at) {
-                Some(Source::Leaf(Leaf::Const(v))) => self.const_slot(*v),
-                _ => return,
-            }
-        } else {
-            slot
+        let Some(around) = self.slot_or_const(collect, at) else {
+            return;
         };
         let s = self.slot(copy, pi);
         self.set_source(s, BuiltSource::Alias(around));

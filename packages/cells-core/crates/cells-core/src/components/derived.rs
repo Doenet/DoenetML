@@ -90,6 +90,19 @@ const fn shape_row(
     }
 }
 
+/// A count that is 1 on `of`, whose value is a number held as a math's
+/// one entry (#2866).
+const fn shape_count(of: &'static [ComponentType], name: &'static str) -> Derived {
+    Derived {
+        of,
+        name,
+        spec: OpSpec::Same,
+        args: &["value", "value"],
+        echo: None,
+        up: None,
+    }
+}
+
 /// A math, then its number where it is lowered to one.
 const SHAPE_ARGS: &[&str] = &["expr", "value"];
 
@@ -110,6 +123,8 @@ const MATH_SHAPED: &[ComponentType] = &[
     ComponentType::ConvertSetToList,
     ComponentType::Count,
     ComponentType::ExtractMath,
+    // An evaluation, a math (#2866).
+    ComponentType::Evaluate,
     ComponentType::Floor,
     ComponentType::Gcd,
     ComponentType::Lcm,
@@ -164,10 +179,21 @@ const BOOLEAN_VALUED: &[ComponentType] = &[
 const TEXT_VALUED: &[ComponentType] =
     &[ComponentType::ExtractMathOperator, ComponentType::Pluralize];
 
+/// What holds a text a reference reads in pieces (`characters`, `words`,
+/// `list`): a `<text>`, a text input, the text operators and a `<latex>`,
+/// as the current core's `Text` and its kin (#2988, #2866).
+pub(crate) const TEXT_PIECED: &[ComponentType] = &[
+    ComponentType::Text,
+    ComponentType::TextInput,
+    ComponentType::ExtractMathOperator,
+    ComponentType::Pluralize,
+    ComponentType::Latex,
+];
+
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
     Derived {
-        of: &[ComponentType::Text, ComponentType::TextInput],
+        of: TEXT_PIECED,
         name,
         spec: OpSpec::Sym(SymKind::Join {
             n: 1,
@@ -284,6 +310,8 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
     ComponentType::ConvertSetToList,
     ComponentType::Count,
     ComponentType::ExtractMath,
+    // An evaluation, a math (#2866).
+    ComponentType::Evaluate,
     ComponentType::Floor,
     ComponentType::Gcd,
     ComponentType::Lcm,
@@ -317,6 +345,8 @@ const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
     ComponentType::ConvertSetToList,
     ComponentType::Count,
     ComponentType::ExtractMath,
+    // An evaluation, a math (#2866).
+    ComponentType::Evaluate,
     ComponentType::Floor,
     ComponentType::Gcd,
     ComponentType::Lcm,
@@ -331,6 +361,31 @@ const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
     ComponentType::StandardDeviation,
     ComponentType::Sum,
     ComponentType::Variance,
+];
+
+/// A number's value and display settings, as `SymKind::MathText` reads
+/// them, where it has no `displayBlanks`: its value is never blank.
+const NUMBER_SHOWN_NEVER_BLANK: &[&str] = &[
+    "value",
+    "value",
+    "displayDigits",
+    "displayDecimals",
+    "displaySmallAsZero",
+    "padZeros",
+    "avoidScientificNotation",
+];
+
+/// The positions among operands, a math each in the current core
+/// (`ListIndexBaseOperator`), whose value is never blank (0 with none).
+const POSITION_OPERATORS: &[ComponentType] = &[ComponentType::ArgMax, ComponentType::ArgMin];
+
+/// The operators whose value is a number that the current core holds as a
+/// math (`MathComponent`): one entry, one row and one column (#2866).
+const NUMBER_SHAPED: &[ComponentType] = &[
+    ComponentType::ArgMax,
+    ComponentType::ArgMin,
+    ComponentType::ClampNumber,
+    ComponentType::WrapNumberPeriodic,
 ];
 
 /// The operators over numbers with display settings of their own.
@@ -466,6 +521,10 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::Math,
     ComponentType::Evaluate,
     ComponentType::Text,
+    // An input placed at an anchor in a graph (#4153).
+    ComponentType::MathInput,
+    ComponentType::TextInput,
+    ComponentType::BooleanInput,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
     ComponentType::ClampNumber,
@@ -679,6 +738,28 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    Derived {
+        of: POSITION_OPERATORS,
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: POSITION_OPERATORS,
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
     // A boolean input's or a boolean operator's value as the word it
     // shows, `true` or `false`, as a `<boolean>`'s `text`.
     Derived {
@@ -738,6 +819,18 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Number], "renderAsMath", "false"),
     echo_choice(&[ComponentType::Number], "positionFromAnchor", POSITIONS),
     echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
+    // How a value drawn as math is typeset, as written (inline by
+    // default), what its view reads (#2866), as a `<math>`'s.
+    echo_choice(
+        &[
+            ComponentType::Interval,
+            ComponentType::SubsetOfReals,
+            ComponentType::Matrix,
+            ComponentType::ElectronConfiguration,
+        ],
+        "renderMode",
+        &["inline", "display"],
+    ),
     // A text operator's characters, words and comma-separated items, as a
     // `<text>`'s (#2988).
     shape_row(
@@ -782,6 +875,11 @@ pub(crate) const DERIVED: &[Derived] = &[
     // them; `$m.x` names an entry through the reference (`named_entry`).
     shape_row(VECTOR_SHAPED, "vector", SymKind::EntriesVector, SHAPE_ARGS),
     shape_row(MATH_SHAPED, "numListItems", SymKind::Count, &["expr"]),
+    // A number held as a math's shape: one entry, 1 by 1, whatever its
+    // value (`Same` of a value and itself is 1, NaN included).
+    shape_count(NUMBER_SHAPED, "numRows"),
+    shape_count(NUMBER_SHAPED, "numColumns"),
+    shape_count(NUMBER_SHAPED, "numDimensions"),
     // A matrix's entries as a list, and how many (its own `rows`,
     // `columns` and size are below and its planner's).
     shape_row(

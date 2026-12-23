@@ -9,6 +9,45 @@ use crate::compile::*;
 impl Outlining<'_> {
     /// Give a choice element its branch templates. `<group rendered="c">`
     /// is a conditional content with one case.
+    /// The element whose math text reads select `el` by a bare `$name`,
+    /// when every option of it is text alone (`<option>1, 2</option>`):
+    /// each option is then a math of its own, read as that element reads
+    /// its text, as in a select written in it (#3668). An `<answer>`'s and
+    /// an `<award>`'s content are math text so read.
+    fn math_reader_of(
+        &self,
+        el: NodeId,
+        branches: &[(Option<AttrId>, Vec<NodeId>, f64)],
+    ) -> Option<NodeId> {
+        let d = self.dast;
+        if d.str(el) != "select" || branches.is_empty() {
+            return None;
+        }
+        let text_alone = branches.iter().all(|(_, nodes, _)| {
+            nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+                && nodes.iter().any(|&n| !d.str(n).trim().is_empty())
+        });
+        if !text_alone {
+            return None;
+        }
+        let name = self.rd().attr_name_str(el, "name")?;
+        let name = d.strings.get(name).trim();
+        let reads_math = |owner: NodeId| {
+            d.kind(owner) == NodeKind::Element
+                && (matches!(d.str(owner), "answer" | "award")
+                    || ComponentType::from_tag(d.str(owner))
+                        .is_some_and(|ty| matches!(ty.def().settle, Some(Settle::FromMathText(_)))))
+        };
+        NodeId::below(d.len()).find(|&owner| {
+            reads_math(owner)
+                && d.children(owner).iter().any(|&m| {
+                    d.kind(m) == NodeKind::Macro
+                        && !d.macro_has_index(m)
+                        && matches!(d.macro_path(m), [part] if d.strings.get(*part) == name)
+                })
+        })
+    }
+
     pub(super) fn add_choice(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
         let d = self.dast;
         // A choice a prop picks among is reactive; one with none is made at
@@ -184,7 +223,11 @@ impl Outlining<'_> {
         // references is a math of its own, as that element reads it: the
         // choice is then one of one math per branch, which the math reads
         // as the branch chosen (ADR 0076 §5, CORE-REQUESTS row 14).
-        let math_owner = self.math_choices.get(&el).copied();
+        let math_owner = self
+            .math_choices
+            .get(&el)
+            .copied()
+            .or_else(|| self.math_reader_of(el, &branches));
         for (((_, nodes, _), &keep), &case) in branches.iter().zip(&keeps_blank).zip(&written_in) {
             let sub = self.push_template(Some((t, e)));
             // A case's `fixed` and `fixLocation` hold what it holds, as
@@ -205,14 +248,19 @@ impl Outlining<'_> {
             if let Some(owner) = math_owner
                 && text_only
                 && nodes.iter().any(|&n| d.kind(n) != NodeKind::Other)
-                && let Some(Settle::FromMathText(settled)) =
-                    ComponentType::from_tag(d.str(owner)).and_then(|ty| ty.def().settle)
+                && let Some(Settle::FromMathText(settled)) = ComponentType::from_tag(d.str(owner))
+                    .and_then(|ty| ty.def().settle)
+                    .filter(|s| matches!(s, Settle::FromMathText(_)))
+                    .or_else(|| ComponentType::from_tag("math").and_then(|ty| ty.def().settle))
             {
                 let read = self.math_read(owner);
                 let mt = self.rd().own_math_text(nodes, read);
                 let ty = match &mt {
                     Ok(mt) => settled(mt.tokens()),
-                    Err(_) => ComponentType::from_tag(d.str(owner)).expect("a tag"),
+                    Err(_) => ComponentType::from_tag(d.str(owner))
+                        .filter(|ty| matches!(ty.def().settle, Some(Settle::FromMathText(_))))
+                        .or_else(|| ComponentType::from_tag("math"))
+                        .expect("a tag"),
                 };
                 let x = self.add_synthetic(sub, ty, StrId::NONE);
                 // Read as the math it is written in reads its text: that

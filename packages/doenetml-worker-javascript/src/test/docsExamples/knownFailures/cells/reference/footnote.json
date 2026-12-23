@@ -1,6 +1,0 @@
-{
-    "reference/footnote.mdx#29d9b271af": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'foot1' has no prop 'footnoteTag'"
-    }
-}

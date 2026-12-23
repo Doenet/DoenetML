@@ -38,13 +38,16 @@ spec! {
         expect { "rp.count" = 4, "rp[1].v.value" = 0.625, "rp[4].v.value" = 0.5966247408650815 }
     }
 
-    case "numIterates is floored and at least zero" {
+    // Rounded; one below 0 an error at it, none an error at the tag, each
+    // with no iterates (#4299).
+    case "numIterates is rounded and at least zero" {
         doenet r#"<function name="f" variables="u">u + 1</function>
                   <functionIterates name="a" function="$f" initialValue="0" numIterates="2.7"/>
                   <functionIterates name="b" function="$f" initialValue="0" numIterates="-1"/>
                   <functionIterates name="c" function="$f" initialValue="0"/>"#;
+        diagnostics ["cells-bad-number", "cells-iterates-cannot"]
         expect {
-            "a.numItems" = 2, "a.numItemsWithInitial" = 3,
+            "a.numItems" = 3, "a.numItemsWithInitial" = 4,
             "b.numItems" = 0, "b.numItemsWithInitial" = 1,
             "c.numItems" = 0, "c.numItemsWithInitial" = 1,
         }

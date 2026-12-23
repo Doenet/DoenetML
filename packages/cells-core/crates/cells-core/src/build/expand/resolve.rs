@@ -434,7 +434,9 @@ impl<'c> Builder<'c> {
                                 _ => k,
                             };
                             let kt = self.components.component_type[k.index()];
-                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                            kt.math_list_ports().is_some()
+                                || kt.value_typed_by_element()
+                                || kt.lists_as_coords()
                         }) =>
                 {
                     Some(sel)

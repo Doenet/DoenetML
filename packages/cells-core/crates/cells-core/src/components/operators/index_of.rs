@@ -117,15 +117,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         Find::Place => Reduction::SearchSorted { right, unsorted },
     };
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    // A collection whose count only the run knows, written last: its items,
+    // the missing value past its count, which equals no target and is
+    // neither least nor greatest (ADR 0129, amended).
+    let (pieces, counts, trailing) = super::sort::live_operands(ctx, pieces);
     // How bare text is read, and so how the operands compare: as text when
     // any is a text, as booleans when `type` says so, else as numbers.
     let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, false);
     let ops = operands_of(ctx, pieces.clone(), read)?;
     let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
     let as_boolean = !as_text && read == Pieces::Boolean;
+    if !counts.is_empty() && (!trailing || as_text || as_boolean || find == Find::Place) {
+        return Err(Error::Unsupported(format!(
+            "<{}> of a collection whose count a value gives: only numbers, one collection written last, and not in <searchSorted>",
+            ty.tag()
+        )));
+    }
     if find == Find::Place && !unsorted {
         warn_unless_sorted(ctx, ty.tag(), &pieces, as_text);
     }
+    let pieces_len = pieces.len();
     let mut wiring = ElemWiring::of(ty);
     let value = match (takes_target, attrs.target) {
         // No position, as the current core answers (0), with the warning.
@@ -203,14 +214,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
                     false,
                 )?);
             }
-            Source::vector(
+            let found = Source::vector(
                 VecOp::Reduce {
                     op,
                     n: byte(args.len()),
                 },
                 args,
-            )
-            .into()
+            );
+            if counts.is_empty() || find == Find::Equal {
+                found.into()
+            } else {
+                // No live operand is no position, 0, not the first slot.
+                let found = wiring.hidden(found);
+                let others = pieces_len - super::sort::MAX_LIVE_ITEMS;
+                let live = super::sort::live_count(&mut wiring, others, &counts);
+                let one = wiring.hidden(Source::constant(1.0));
+                let any = wiring.hidden(Source::computed(OpSpec::Min, vec![one, live]));
+                Wire::computed(OpSpec::Mul, vec![found, any])
+            }
         }
     };
     wiring.set_planned(Planned { value });
@@ -330,7 +351,10 @@ pub(crate) mod list {
         roles: [IndexPositions],
         default_prop: numbers,
         props {
-            numComponents: list_len { rendered },
+            // The target's count: the live length, all of them but for a
+            // collection whose count only the run knows (ADR 0129,
+            // amended).
+            numComponents: by_planner { rendered },
             // Shown neither drawn nor in its parent's text; planned as a
             // display setting is (ADR 0071).
             hide: display,
@@ -340,6 +364,7 @@ pub(crate) mod list {
             item: number,
             values: number of Number, max_by: maxNumber,
             rendered: true,
+            live: numComponents,
         }
         alternate_names {
             numItems: numComponents,
@@ -390,9 +415,18 @@ pub(crate) mod list {
         } else {
             (Reduction::IndexOf, TextFind::Equal)
         };
-        // The target list's entries: a reference to a list, its entries.
+        // The target list's entries: a reference to a list, its entries; to
+        // a collection whose count only the run knows, its items, the
+        // missing value past its count, which no operand equals.
         let mut targets = Vec::new();
-        for entry in ctx.list_entries(attrs.target, attrs.maxNumber?)? {
+        let target = ctx.list_entries(attrs.target, attrs.maxNumber?)?;
+        let (target, counts, trailing) = super::super::sort::live_operands(ctx, target);
+        if !counts.is_empty() && !trailing {
+            return Err(Error::Unsupported(format!(
+                "<{tag} target>: a collection whose count a value gives, beside targets after it or another such collection: write one, last"
+            )));
+        }
+        for entry in target {
             match entry {
                 ListEntry::Ref(p) => match ctx.reference_entries(p) {
                     Some(entries) => targets.extend(entries),
@@ -480,7 +514,17 @@ pub(crate) mod list {
             entries.push(position(target, &operand_args, as_text, op, find));
         }
         wiring.set_entries(entries);
-        wiring.set_planned(Planned {});
+        let live = if counts.is_empty() {
+            Wire::constant(n as f64)
+        } else {
+            let others = n - counts.len() * super::super::sort::MAX_LIVE_ITEMS;
+            let live = super::super::sort::live_count(&mut wiring, others, &counts);
+            wiring.set_live(live);
+            Wire::own(live)
+        };
+        wiring.set_planned(Planned {
+            numComponents: live,
+        });
         Ok(wiring)
     }
 

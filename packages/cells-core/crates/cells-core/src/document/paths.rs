@@ -228,13 +228,27 @@ impl Built {
     /// How many parents up from `c` the component `from` is: 0 for the
     /// document (`None`) only when nothing nearer is, `usize::MAX` when
     /// `from` is not an ancestor of `c` (a path through a reference).
+    /// A plain `<group>` (not a copy of one) names nothing it holds, as
+    /// DoenetViewer has it (`p1.n1` of a number in a group `grp` in a
+    /// paragraph `p1`): a path through one counts as through the
+    /// document, and its ancestors are counted past it.
     fn ancestor_distance(&self, c: CompIdx, from: Option<CompIdx>) -> usize {
         let Some(from) = from else {
             return usize::MAX - 1;
         };
+        if self.plain_group(from) {
+            return usize::MAX - 1;
+        }
         std::iter::successors(self.parent(c), |&p| self.parent(p))
+            .filter(|&p| p == from || !self.plain_group(p))
             .position(|p| p == from)
             .unwrap_or(usize::MAX)
+    }
+
+    /// Whether `x` is a `<group>` written as one, holding what it holds,
+    /// not a copy of another.
+    fn plain_group(&self, x: CompIdx) -> bool {
+        self.component_type(x).plays(Role::Group) && !self.is_copy(x)
     }
 
     /// The names a step from `at` may take, in document order: of the
@@ -387,13 +401,27 @@ impl Built {
                     // iterations or entries to index.
                     ct if ct.plays(Role::Refused) => return None,
                     _ => {
-                        cur = self
-                            .children(c)
-                            .filter_map(|ch| match ch {
-                                Child::Component(cc) if (look.keep)(cc) => Some(cc),
-                                _ => None,
-                            })
-                            .nth(k.checked_sub(1)?);
+                        // A collect among them, or a bare copy of one, is
+                        // what it gathers (`<group>$col</group>`, lists.md).
+                        let mut items = Vec::new();
+                        for ch in self.children(c) {
+                            let Child::Component(cc) = ch else { continue };
+                            if !(look.keep)(cc) {
+                                continue;
+                            }
+                            if !self.component_type(c).gathers()
+                                && self.component_type(cc).gathers()
+                            {
+                                items.extend(
+                                    self.component_children(cc)
+                                        .into_iter()
+                                        .filter(|&g| (look.keep)(g)),
+                                );
+                            } else {
+                                items.push(cc);
+                            }
+                        }
+                        cur = items.into_iter().nth(k.checked_sub(1)?);
                     }
                 }
             }

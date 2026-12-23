@@ -33,11 +33,66 @@ impl<'c> Builder<'c> {
                 .plan(inst.elem)
                 .entry_elems
                 .clone();
-            let elems: Vec<(u32, CompIdx)> = elems
+            let rows: Vec<(u32, CompIdx)> = elems
                 .iter()
-                .map(|&(k, x)| (k, self.scope_comps[inst.scope.index()][x.index()]))
+                .filter_map(|&(k, x)| match x {
+                    EntryOf::Elem(x) => Some((k, self.scope_comps[inst.scope.index()][x.index()])),
+                    EntryOf::StyleOf(_) => None,
+                })
                 .collect();
-            self.rows_of(comp, &elems);
+            self.rows_of(comp, &rows);
+            for &(k, x) in &elems {
+                if let EntryOf::StyleOf(p) = x {
+                    self.row_style(comp, k as usize, p, inst.scope);
+                }
+            }
+        }
+    }
+
+    /// Row `k` (0-based) of list `comp`, made, takes the `styleNumber` of
+    /// the component reference `p` names, where it is of the row's type
+    /// (`EntryOf::StyleOf`), as the template graph gives it.
+    fn row_style(&mut self, comp: CompIdx, k: usize, p: RefId, scope: ScopeId) {
+        let s = self.components.child_start[comp.index()] as usize;
+        let n = self.components.child_count[comp.index()] as usize;
+        let Some(row) = self.components.child_list[s..s + n]
+            .get(k)
+            .and_then(|e| e.as_comp())
+        else {
+            return;
+        };
+        let Ok((Resolved::Comp(of), None)) = self.resolve(p, scope) else {
+            return;
+        };
+        let ty = self.components.component_type[row.index()];
+        if self.components.component_type[of.index()] != ty {
+            return;
+        }
+        let Some(pi) = ty.style_prop() else {
+            return;
+        };
+        if let Some(from) = self.slot_or_const(of, pi) {
+            let s = self.slot(row, pi);
+            self.set_source(s, BuiltSource::Alias(from));
+        }
+    }
+
+    /// Port `pi` of `c`: its slot, or the constant planned for it where a
+    /// pruned build gives the constant no slot (ADR 0126, decision 3).
+    pub(in crate::build) fn slot_or_const(&mut self, c: CompIdx, pi: usize) -> Option<SlotId> {
+        let at = self.slot(c, pi);
+        if Some(at) != self.elided {
+            return Some(at);
+        }
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        match tpl.plan(inst.elem).props.get(pi) {
+            Some(Source::Leaf(Leaf::Const(v))) => Some(self.const_slot(*v)),
+            _ => None,
         }
     }
 

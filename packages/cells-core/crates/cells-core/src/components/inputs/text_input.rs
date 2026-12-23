@@ -58,6 +58,11 @@ component! {
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it sits in a graph, as a text's (#4153).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     // Its value as a text, as the current core's `text` (no port of its own).
     alternate_names { text: value }

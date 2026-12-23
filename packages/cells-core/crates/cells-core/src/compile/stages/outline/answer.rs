@@ -993,6 +993,14 @@ impl Outlining<'_> {
         }
         let mut kind = None;
         for (m, scope) in macros {
+            // A select picking several, read as its picks (#3668): planned
+            // there, never as one value.
+            if Reader::new(self.dast, &self.settled)
+                .select_picks(&mut self.ar, t, scope, m)
+                .is_some()
+            {
+                return;
+            }
             let Ok(p) =
                 Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m)
             else {
