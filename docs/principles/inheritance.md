@@ -5001,15 +5001,6 @@ doenetML: |
     <p>[$nl] [$pl] [$cs] [$srt] [$shf] [$col] [$int] [$sub] [$spn]</p>
     <p>[<list extend="$nl"/>] [<sort extend="$srt"/>]</p>
 expect: { shows: "a 11 12 b [] [] [] [] [] [] [] [] [] [] []" }
-expectedFailures:
-    cells:
-        ref: "#2982, #3015"
-        reason: "hide isn't supported on a <substitute> or a <samplePrimeNumbers>, and a hidden <sort> and <shuffle> are drawn; each is drawn, and so is the reference to it; $col is refused (cells-uncopyable-type)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<substitute name=\"sub\" match=\"x\" replacement=\"y\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<samplePrimeNumbers name=\"spn\" hide/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
 ```
 
 ```yaml case
@@ -5041,12 +5032,6 @@ doenetML: |
     <p>[$sel.t1] [$sel.t2] [$rep[1]] [$rep[2].v] [$nl[1]] [$srt[1]]</p>
     <p>[$grp.P] [$P.x] [$nl.numItems]</p>
 expect: { shows: "[a] [b] [r1] [2] [1] [1] [( 1, 2 )] [1] [2]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a hidden <sort> is drawn, with no diagnostic"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

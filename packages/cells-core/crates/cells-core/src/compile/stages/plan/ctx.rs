@@ -2399,6 +2399,36 @@ impl<'a> PlanCtx<'_, 'a> {
     /// ([`PlanCtx::ref_elem_type`]), reading that element's prop `name`
     /// instead, its spelling in any case (`sortByProp`): None when it
     /// names no element so, or its type has no such prop.
+    /// References to the `hide` of each element on the path of operand
+    /// `p`, an element written among this element's children (a `<group>`
+    /// of one, then what it holds): what hides that operand here (#2982).
+    /// None for one a `$ref` names, which is shown wherever its source is
+    /// hidden, and for any path but one of elements.
+    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.hops != 0
+            || !r.entries.is_empty()
+            || (r.node != NodeId::NONE
+                && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro)
+            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let steps = r.steps.clone();
+        let mut out = Vec::with_capacity(steps.len());
+        for n in 1..=steps.len() {
+            let mut plan = self.p.ar.refs[p.index()].clone();
+            plan.steps = steps[..n].to_vec();
+            plan.prop = None;
+            plan.entries = Vec::new();
+            let q = self.p.ar.push_ref(plan);
+            if let Some(h) = self.ref_prop(q, "hide") {
+                out.push(h);
+            }
+        }
+        Some(out)
+    }
+
     pub(crate) fn ref_prop(&mut self, p: RefId, name: &str) -> Option<RefId> {
         let ty = self.ref_elem_type(p)?;
         let sel = ty.resolve_prop(name).or_else(|| {

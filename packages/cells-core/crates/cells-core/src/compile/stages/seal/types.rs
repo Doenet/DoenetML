@@ -1515,9 +1515,10 @@ impl<'s, 'a> Types<'s, 'a> {
                                 out.extend(items);
                             }
                         }
-                        Body::Plain => {
+                        Body::Plain if row.component_type.collected_through() => {
                             self.gather(t, Some(k), component_type, in_repeat, out, varies, seen);
                         }
+                        Body::Plain => {}
                     }
                 }
                 // A `$ref` child is a copy of what it names when that is a
