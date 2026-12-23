@@ -32,6 +32,10 @@ impl<'c> Builder<'c> {
             self.credit(root);
         }
         for c in CompIdx::below(self.components.len()) {
+            // A copy (a collect's) aliases its referent's credit.
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
             if let Some(Scored::Aggregates { .. }) =
                 self.components.component_type[c.index()].scored()
             {
@@ -49,6 +53,9 @@ impl<'c> Builder<'c> {
         // Whether what each container holds was just submitted, and the
         // credit its section-wide check work reports (ADR 0097).
         for c in CompIdx::below(self.components.len()) {
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
             self.just_submitted(c);
         }
         self.check_work_credits(root);
@@ -59,7 +66,7 @@ impl<'c> Builder<'c> {
         self.spreadsheet_sources();
     }
 
-    /// Place every spreadsheet's cells (ADR 0133): how far they reach, a
+    /// Place every spreadsheet's cells (ADR 0134): how far they reach, a
     /// counted value, and each place of its grid's text, the text of the
     /// cell placed there, else what a reader typed there.
     fn spreadsheet_sources(&mut self) {
@@ -257,6 +264,7 @@ impl<'c> Builder<'c> {
                 0,
             );
             self.copy_into(copy, c);
+            self.copy_children(copy, c, inst.scope);
             copies.push(copy);
         }
         let entries: Vec<ChildEntry> = copies.iter().map(|&c| ChildEntry::comp(c)).collect();
@@ -276,6 +284,33 @@ impl<'c> Builder<'c> {
         self.fill_aggregate(s0, AggOp::Count, count);
         self.collected.insert(comp, copies);
         Ok(())
+    }
+
+    /// Give `copy`, a copy a collect gathered of a container (a `<p>`),
+    /// copies of `of`'s children in their places, as an extend's are: its
+    /// text as written, each component a copy of its own. A value has none.
+    fn copy_children(&mut self, copy: CompIdx, of: CompIdx, scope: ScopeId) {
+        if !self.components.component_type[of.index()].container() {
+            return;
+        }
+        let (s, n) = (
+            self.components.child_start[of.index()] as usize,
+            self.components.child_count[of.index()] as usize,
+        );
+        let kids: Vec<ChildEntry> = self.components.child_list[s..s + n].to_vec();
+        let mut entries = Vec::with_capacity(kids.len());
+        for k in kids {
+            let Some(c) = k.as_comp() else {
+                entries.push(k);
+                continue;
+            };
+            let made =
+                self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
+            self.copy_into(made, c);
+            self.copy_children(made, c, scope);
+            entries.push(ChildEntry::comp(made));
+        }
+        self.set_children(copy, &entries);
     }
 
     /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
@@ -308,7 +343,7 @@ impl<'c> Builder<'c> {
     }
 }
 
-/// The build's tree for placing a spreadsheet's cells (ADR 0133): the
+/// The build's tree for placing a spreadsheet's cells (ADR 0134): the
 /// components it stamped, looked through as the view looks through them.
 impl crate::components::containers::spreadsheet::placement::PlaceTree for Builder<'_> {
     type C = CompIdx;

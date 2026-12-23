@@ -1002,7 +1002,7 @@ impl<'a> SourceReader<'a> {
                     ));
                     break;
                 }
-                // A spreadsheet's cells by address (ADR 0133): `$s.cellB3`,
+                // A spreadsheet's cells by address (ADR 0134): `$s.cellB3`,
                 // `$s.cells[3][2]`, `$s.rows[3][2]`, `$s.columns[2][3]`,
                 // `$s.row3[2]`, `$s.columnB[3]`: the place of its grid at that
                 // row and column, read as a cell.
@@ -1061,8 +1061,8 @@ impl<'a> SourceReader<'a> {
                         }
                     }
                     let grid = grid.ok_or_else(|| {
-                        Error::Unsupported(format!(
-                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written (an extend of a cell by its address: extend its `.text` instead)"
+                        Error::NoGridYet(format!(
+                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written"
                         ))
                     })?;
                     let Body::Repeat { template: rows } =
@@ -3048,7 +3048,7 @@ mod tests {
     }
 }
 
-/// A name a spreadsheet's cells go by (ADR 0133), with the row and column
+/// A name a spreadsheet's cells go by (ADR 0134), with the row and column
 /// it names, 1-based, when the name gives them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GridAddress {

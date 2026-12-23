@@ -907,7 +907,7 @@ fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
     // The scopes the counts name, as the last build numbered them: a
     // count is stamped on the scope it was read in, which a fresh table
     // would number anew once an inner repeat's iterations (a spreadsheet's
-    // grid's columns, ADR 0133) come before the next outer iteration.
+    // grid's columns, ADR 0134) come before the next outer iteration.
     let mut scopes = Session::new(seed).scopes;
     for free in [false, true] {
         let mut settled = false;

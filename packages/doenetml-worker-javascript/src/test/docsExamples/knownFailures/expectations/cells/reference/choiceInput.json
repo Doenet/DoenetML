@@ -1,14 +1,4 @@
 {
-    "reference/choiceInput.mdx#7e027f2b58": {
-        "ref": "#3691",
-        "reason": "selectedValues shows only the first chosen, and a blank with none",
-        "fails": ["after the load: shows", "after step 1 (choose): shows"]
-    },
-    "reference/choiceInput.mdx#8208a0cb40": {
-        "ref": "#3691",
-        "reason": "selectedIndices shows only the first chosen, and a blank with none",
-        "fails": ["after the load: shows", "after step 1 (choose): shows"]
-    },
     "reference/choiceInput.mdx#ba2d7289b9": {
         "ref": "#2995",
         "reason": "choiceMaths is not a property",

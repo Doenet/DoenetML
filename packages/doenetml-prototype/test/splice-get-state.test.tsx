@@ -35,6 +35,8 @@ function fakeWorker() {
         diagnostics: vi.fn(async () => []),
         documentStructure: vi.fn(async () => null),
         setCoreType: vi.fn(),
+        setPendingStateReporter: vi.fn(),
+        flushState: vi.fn(async () => true),
     };
 }
 
@@ -47,12 +49,16 @@ async function mount(props: Record<string, unknown>) {
     // jsdom delivers no message posted to the origin "/", so the posts are
     // read where they are made.
     const requests: any[] = [];
+    // And what else goes to the host.
+    const posted: any[] = [];
     const post = vi
         .spyOn(window, "postMessage")
         .mockImplementation((data: any) => {
             if (data?.subject === "SPLICE.getState") requests.push(data);
+            else posted.push(data);
         });
-    const root = createRoot(document.createElement("div"));
+    const container = document.createElement("div");
+    const root = createRoot(container);
     await act(async () => {
         root.render(
             <DoenetMLWithStore
@@ -69,7 +75,7 @@ async function mount(props: Record<string, unknown>) {
         post.mockRestore();
         await act(async () => root.unmount());
     });
-    return { worker, requests };
+    return { worker, requests, posted, container, root, store };
 }
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -184,5 +190,181 @@ describe("SPLICE.getState", () => {
             state: "s",
             cid: await cidFromText("<p>a</p>"),
         });
+    });
+});
+
+/**
+ * A restore that fails holds the saves (#2759), as `DocViewer`'s
+ * `failedRestoreHold` spec has it: the host's error is a notice beside the
+ * document, and nothing is reported over the saved work it could not hand
+ * back until the reader replaces it, a later answer restores it, or the
+ * document is rebuilt.
+ */
+describe("a failed restore", () => {
+    const HELD = "nothing you do here is saved";
+    const REPLACE = "Replace saved work with this";
+
+    async function mountAnswered(
+        error: unknown,
+        { flags = {}, quote = true }: { flags?: object; quote?: boolean } = {},
+    ) {
+        const mounted = await mount({
+            flags: { allowLoadState: true, ...flags },
+        });
+        await vi.waitFor(() => expect(mounted.requests).toHaveLength(1));
+        await answer({
+            ...(quote ? { message_id: mounted.requests[0].message_id } : {}),
+            error,
+        });
+        return mounted;
+    }
+
+    function reporters(worker: ReturnType<typeof fakeWorker>) {
+        return {
+            report: worker.setStateReporter.mock.calls.at(-1)![0] as (
+                r: unknown,
+            ) => void,
+            mirror: (worker.setPendingStateReporter.mock.calls as any[]).at(
+                -1,
+            )![0] as (r: unknown) => void,
+        };
+    }
+
+    const reports = (posted: any[]) =>
+        posted.filter((m) => m.subject === "SPLICE.reportScoreAndState");
+
+    function replaceButton(container: HTMLElement) {
+        return [...container.querySelectorAll("button")].find(
+            (b) => b.textContent === REPLACE,
+        );
+    }
+
+    it("reports nothing after a host error until the reader replaces the saved work", async () => {
+        const { worker, posted, container } = await mountAnswered({
+            code: 500,
+            message: "Server error loading page state.",
+        });
+        const notice = container.querySelector("[role='status']")!;
+        expect(notice.textContent).toContain(
+            "Your saved work could not be loaded. Server error loading page state.",
+        );
+        expect(notice.textContent).toContain(HELD);
+
+        const { report, mirror } = reporters(worker);
+        report({ score: 0, state: { coreState: "fresh work" } });
+        mirror({ score: 0, state: { coreState: "fresh work, held" } });
+        expect(reports(posted)).toHaveLength(0);
+
+        // A flush the host asks for is still answered, and sends nothing.
+        await act(async () => {
+            window.dispatchEvent(
+                new MessageEvent("message", {
+                    data: { subject: "SPLICE.flushState", message_id: "f" },
+                    origin: window.location.origin,
+                }),
+            );
+        });
+        await vi.waitFor(() =>
+            expect(
+                posted.find((m) => m.subject === "SPLICE.flushState.response"),
+            ).toMatchObject({ message_id: "f", success: true }),
+        );
+        // A page hide, nothing either.
+        window.dispatchEvent(new Event("pagehide"));
+        expect(reports(posted)).toHaveLength(0);
+
+        // The reader's choice: what they did meanwhile is saved at once.
+        worker.flushState.mockClear();
+        await act(async () => replaceButton(container)!.click());
+        expect(reports(posted).map((m) => m.state.coreState)).toEqual([
+            "fresh work, held",
+        ]);
+        expect(worker.flushState).toHaveBeenCalledTimes(1);
+        expect(notice.textContent).toBe("");
+
+        // And saving goes on as usual.
+        report({ score: 0, state: { coreState: "later work" } });
+        expect(reports(posted).at(-1).state.coreState).toBe("later work");
+    });
+
+    it("lets a later usable answer end the hold", async () => {
+        const { worker, requests, posted, container } = await mountAnswered({
+            code: 500,
+            message: "storage hiccup",
+        });
+        expect(container.textContent).toContain("storage hiccup");
+        await answer({ message_id: requests[0].message_id, state: saved });
+        await vi.waitFor(() =>
+            expect(worker.initialize).toHaveBeenCalledTimes(2),
+        );
+        expect(container.textContent).not.toContain("storage hiccup");
+        expect(replaceButton(container)).toBeUndefined();
+        reporters(worker).report({ score: 1, state: { coreState: "more" } });
+        expect(reports(posted)).toHaveLength(1);
+    });
+
+    it("holds on an error that quotes no message_id", async () => {
+        const { worker, posted, container } = await mountAnswered(
+            { code: 500, message: "unaddressed" },
+            { quote: false },
+        );
+        expect(container.textContent).toContain("unaddressed");
+        expect(replaceButton(container)).toBeDefined();
+        reporters(worker).report({ score: 0, state: {} });
+        expect(reports(posted)).toHaveLength(0);
+    });
+
+    it("does not hold on a platform's code, even one carrying a message, nor on an error with no text", async () => {
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        for (const error of [
+            { code: "unauthorized", message: "not a SPLICE host" },
+            { code: 500 },
+        ]) {
+            const { worker, posted, container } = await mountAnswered(error);
+            expect(
+                container.querySelector("[role='status']")!.textContent,
+            ).toBe("");
+            reporters(worker).report({ score: 0, state: {} });
+            expect(reports(posted), JSON.stringify(error)).toHaveLength(1);
+            for (const c of cleanups.splice(0)) await c();
+        }
+        vi.restoreAllMocks();
+    });
+
+    it("offers no hold when the viewer saves no state", async () => {
+        const { container } = await mountAnswered(
+            { code: 500, message: "Server error" },
+            { flags: { allowSaveState: false } },
+        );
+        expect(container.textContent).toContain("Server error");
+        expect(container.textContent).not.toContain(HELD);
+        expect(replaceButton(container)).toBeUndefined();
+    });
+
+    it("ends the notice and the hold when the document is rebuilt", async () => {
+        const { worker, requests, posted, container, root, store } =
+            await mountAnswered({ code: 500, message: "Server error" });
+        expect(container.textContent).toContain("Server error");
+        await act(async () => {
+            root.render(
+                <DoenetMLWithStore
+                    store={store}
+                    doenetML="<p>b</p>"
+                    activityId="act"
+                    docId="doc"
+                    flags={{ allowLoadState: true }}
+                />,
+            );
+        });
+        await vi.waitFor(() => expect(requests).toHaveLength(2));
+        expect(container.textContent).not.toContain("Server error");
+        await vi.waitFor(() =>
+            expect(worker.setStateReporter.mock.calls.length).toBeGreaterThan(
+                1,
+            ),
+        );
+        reporters(worker).report({ score: 0, state: {} });
+        expect(reports(posted)).toHaveLength(1);
     });
 });
