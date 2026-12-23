@@ -367,6 +367,32 @@ impl Record {
         }
     }
 
+    /// A `ChoiceOrRef`: the choice written, or the reference.
+    pub(crate) fn choice_or_ref(
+        &self,
+        attr: Attr,
+    ) -> Option<crate::components::OrRef<&'static str>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Choice(c) => Some(OrRef::Literal(c)),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
+    /// A `LengthOrRef`: the length written, or the reference.
+    pub(crate) fn length_or_ref(
+        &self,
+        attr: Attr,
+    ) -> Option<crate::components::OrRef<crate::components::Length>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Length(l) => Some(OrRef::Literal(*l)),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
     pub(crate) fn math(&self, attr: Attr) -> Option<Box<[NodeId]>> {
         match self.get(attr) {
             AttrValue::Math(nodes) => Some(nodes.clone()),
@@ -681,7 +707,18 @@ impl Reader<'_> {
         };
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
+            // The hidden `<number>` of an expression index (CORE-REQUESTS
+            // row 134): the index is its content.
+            let index = self.settled().index_expr_nodes.get(&(t, e));
             let children = match given {
+                None if let Some(kids) = index => self.parse_children(
+                    ar,
+                    t,
+                    scope,
+                    kids,
+                    &planned_as.def().children,
+                    planned_as.tag(),
+                )?,
                 Some(a) => {
                     let kids = self.dast.attr_children(a);
                     self.parse_children(
@@ -946,8 +983,17 @@ impl Reader<'_> {
             }
             (text, items.trim().to_string())
         };
+        // Only a text with a comma can have one outside brackets: most
+        // have none, and are not written out.
+        let commas = |nodes: &[NodeId]| {
+            nodes
+                .iter()
+                .any(|&n| d.kind(n) == NodeKind::Text && d.str(n).contains(','))
+        };
         let tag = d.str(node);
-        if let Some(fix) = component_type.content_one_value() {
+        if let Some(fix) = component_type.content_one_value()
+            && commas(d.children(node))
+        {
             let (text, items) = written(d.children(node));
             if comma_outside_brackets(&text) {
                 return Err(Error::MathCommas(comma_message(tag, None, fix, &items)));
@@ -955,7 +1001,9 @@ impl Reader<'_> {
         }
         for a in d.attrs(node) {
             let name = d.attr_name(a);
-            if let Some(fix) = component_type.attr_one_value(name) {
+            if let Some(fix) = component_type.attr_one_value(name)
+                && commas(d.attr_children(a))
+            {
                 let (text, items) = written(d.attr_children(a));
                 if comma_outside_brackets(&text) {
                     return Err(Error::MathCommas(comma_message(
@@ -1589,6 +1637,17 @@ impl Reader<'_> {
                 {
                     v = Source::constant(x);
                 }
+                // One reference naming a list (`x="$l"`): a list is not one
+                // value, so it is the blank, with a warning at the
+                // reference, as in math text (LISTS-1.7, CORE-REQUESTS row
+                // 12).
+                if let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = v
+                    && let Some(m) = self.single_macro(a)
+                    && self.names_a_list(ar, t, p)
+                {
+                    let display = d.macro_display(m);
+                    v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));
+                }
                 AttrValue::Scalar(v)
             }
             AttrKind::Value => {
@@ -1649,7 +1708,18 @@ impl Reader<'_> {
                     default
                 }))
             }
-            AttrKind::Choice(choices) => {
+            // One reference, for the planner to read as the document runs;
+            // an expression is refused (ATTRIBUTES-1.2).
+            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef if self.attr_text(a).is_none() => {
+                let m = self.single_macro(a).ok_or_else(|| {
+                    Error::Unsupported(format!(
+                        "'{}' written as an expression: write it in a named <text> or <math> and reference it",
+                        decl.name
+                    ))
+                })?;
+                AttrValue::Ref(self.plan_ref(ar, t, scope, m)?)
+            }
+            AttrKind::Choice(choices) | AttrKind::ChoiceOrRef(choices) => {
                 let text = self.attr_text(a).unwrap_or_default();
                 let written = text.trim().to_ascii_lowercase();
                 match choices.iter().find(|&&c| c == written) {
@@ -1660,7 +1730,7 @@ impl Reader<'_> {
                     }
                 }
             }
-            AttrKind::Length => {
+            AttrKind::Length | AttrKind::LengthOrRef => {
                 let text = self.attr_text(a).unwrap_or_default();
                 match crate::components::Length::parse(&text) {
                     Some(l) => AttrValue::Length(l),

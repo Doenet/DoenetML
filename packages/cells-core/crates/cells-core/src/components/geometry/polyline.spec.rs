@@ -63,9 +63,9 @@ spec! {
                     <repeat name="r" for="1 2" valueName="v"><point>($v, 0)</point><point>(0, $v)</point></repeat>
                     <polyline name="p" vertices="$r"/>
                   </graph>"#;
-        // Read as a value, the repeat is the list of its iterations'
-        // values (#3822), which holds no points.
-        diagnostics["cells-arity-mismatch"]
+        // Read as a value, a repeat is the list of its iterations' values
+        // (#3822); one of points has none.
+        diagnostics["cells-no-default-prop"]
     }
 
     case "vertices of vector arithmetic; a whole drag one shift cannot make is dropped" {

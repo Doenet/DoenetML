@@ -543,9 +543,11 @@ reload/host cases, which move to family 7.
      - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
        a point of a copied graph finds no source (CORE-REQUESTS row 85);
      - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): the Arabic check-work label
-       (a catalog gap), math islands not pinned left-to-right (#2930), nested `<document>`
-       (row 54), `styleDescriptionWithNoun` (row 10), the English `args.attributes` in a
-       localized diagnostic (#3997), no math input preview (#2928);
+       (a catalog gap), math islands not pinned left-to-right (#2930), the lineSegment
+       ignored-attribute warning untranslated for a Spanish reader (#3997), no math input
+       preview (#2928). Its diagnostics cases assert the spec's warnings (code
+       `cells-ignored-attribute`, one at each ignored attribute; docs/tags/lineSegment.md,
+       #4071), not the JS core's info doenet-i0001;
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
        the placement of an error in a graph).

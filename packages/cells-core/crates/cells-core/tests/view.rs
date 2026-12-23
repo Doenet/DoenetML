@@ -2854,6 +2854,33 @@ fn a_copy_of_a_label_keeps_its_markup() {
         if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
 }
 
+/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
+/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// exception, CORE-REQUESTS row 141).
+#[test]
+fn a_bare_selected_value_before_a_choice_is_the_blank() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let text_in = |name: &str| {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id])["value"].clone()
+    };
+    assert_eq!(text_in("p"), "＿");
+    assert_eq!(text_in("q"), "");
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -3585,6 +3612,20 @@ fn a_function_in_text_is_drawn_as_its_formula() {
     assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
 }
 
+/// A derivative drawn in text is its formula too (CORE-REQUESTS row 143):
+/// `2 x` for x², where it was sent with no props, an empty math.
+#[test]
+fn a_derivative_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<function name="f" variable="x">x^2</function><p><derivative name="d">$f</derivative></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(d["latex"], Value::from("2 x"));
+    assert_eq!(d["renderMode"], Value::from("inline"));
+}
+
 /// An element the author named in a matrix input's label keeps its name as
 /// its html id, as one in another input's label does (#3348), though the
 /// names of a matrix input's children are its rows'.
@@ -3853,6 +3894,20 @@ fn a_function_in_text_nothing_reads_sends_its_formula() {
     assert_eq!(f.get("renderMode"), Some(&serde_json::json!("inline")));
     let g = props(element(&root, &view, &doc, "g"));
     assert_ne!(g.get("latex"), Some(&serde_json::json!("＿")), "{g:?}");
+}
+
+/// A number that is no number shows `NaN` in math notation, as the
+/// current core writes it; a math with no value is blank.
+#[test]
+fn a_nan_shows_as_nan_in_math_and_notation() {
+    let doc = load(
+        r#"<function name="g" symbolic="false">x^2</function><p><m name="m1">g(a) = $$g(a)</m></p>
+<p><math name="e"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "g(a) = NaN");
+    assert_eq!(props(element(&root, &v, &doc, "e"))["latex"], "\u{ff3f}");
 }
 
 /// A reference to a `<description>` written in an input describes the
