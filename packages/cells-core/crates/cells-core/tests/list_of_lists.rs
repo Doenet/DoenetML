@@ -109,3 +109,16 @@ fn a_group_that_is_a_list_is_no_item() {
         );
     }
 }
+
+/// A value made from a `<group>` that holds nothing is missing, with an
+/// info at it (doenet-i0055), not refused (#3163).
+#[test]
+fn a_value_made_from_an_empty_group_is_missing() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<group name="g"></group><math name="m" extend="$g"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-i0055"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "＿");
+}
