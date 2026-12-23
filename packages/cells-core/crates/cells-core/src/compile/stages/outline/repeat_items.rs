@@ -284,9 +284,11 @@ impl Outlining<'_> {
                 // The item reads its entry by the iteration's index, a
                 // cell: the index's, one made for it when no `indexName`
                 // names one.
-                let indexed = self.outlined(sub).elems[1..]
-                    .iter()
-                    .any(|x| x.node == NodeId::NONE && x.component_type.plays(Role::Index));
+                let indexed = self.outlined(sub).elems[1..].iter().any(|x| {
+                    x.node == NodeId::NONE
+                        && x.source == NodeId::NONE
+                        && x.component_type.plays(Role::Index)
+                });
                 if !indexed {
                     self.add_synthetic(sub, Role::Index.ty(), StrId::NONE);
                 }
