@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 76,
-            "computed": 279,
+            "computed": 262,
             "meta": 9,
             "style": 9
         },
-        "missing_properties": 373,
+        "missing_properties": 356,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 589,
+        "refused_attributes": 572,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -369,12 +369,9 @@
             "attributes": 27,
             "missing": {
                 "computed": [
-                    "size",
-                    "width",
                     "xLabel",
                     "yLabel",
                     "hasAuthorAnnotations",
-                    "shortDescription",
                     "categories",
                     "showLegend",
                     "xMin",
@@ -389,11 +386,7 @@
             "properties": 38,
             "refused": [
                 "disabled",
-                "width",
-                "size",
                 "bins",
-                "closed",
-                "layout",
                 "legend",
                 "legendPosition",
                 "xMin",
@@ -401,11 +394,7 @@
                 "yMin",
                 "yMax",
                 "displayValues",
-                "markers",
-                "showBorder",
-                "displayMode",
-                "horizontalAlign",
-                "decorative"
+                "markers"
             ]
         },
         "choice": {
@@ -764,10 +753,8 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "domain",
                     "simplify",
                     "expand",
-                    "variables",
                     "latex",
                     "text",
                     "minimumLocations",
@@ -868,10 +855,8 @@
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
-                    "latex",
                     "numDimensionsForConstraints",
-                    "z",
-                    "value"
+                    "z"
                 ]
             },
             "properties": 40,
@@ -933,10 +918,8 @@
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
-                    "latex",
                     "numDimensionsForConstraints",
-                    "z",
-                    "value"
+                    "z"
                 ]
             },
             "properties": 40,
@@ -1016,7 +999,7 @@
             "attributes": 6,
             "missing": {},
             "properties": 6,
-            "refused": ["updateWith"]
+            "refused": []
         },
         "feedbackDefinition": {
             "attributes": 8,
@@ -1073,10 +1056,8 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "domain",
                     "simplify",
                     "expand",
-                    "variables",
                     "latex",
                     "text",
                     "minimumLocations",
@@ -1319,9 +1300,7 @@
         },
         "line": {
             "attributes": 25,
-            "missing": {
-                "computed": ["variables"]
-            },
+            "missing": {},
             "properties": 36,
             "refused": ["disabled"]
         },
@@ -1801,9 +1780,7 @@
             "missing": {
                 "computed": [
                     "hideOffGraphIndicator",
-                    "latex",
-                    "numDimensionsForConstraints",
-                    "value"
+                    "numDimensionsForConstraints"
                 ]
             },
             "properties": 38,
@@ -1925,16 +1902,8 @@
             "properties": 42,
             "refused": [
                 "disabled",
-                "rigid",
-                "preserveSimilarity",
                 "rotationHandleVertices",
-                "rotateAround",
-                "rotationCenter",
-                "rotationVertex",
                 "allowRotation",
-                "allowTranslation",
-                "allowDilation",
-                "minShrink",
                 "allowReflection",
                 "addControls",
                 "controlOrder"
@@ -2556,9 +2525,7 @@
         },
         "vector": {
             "attributes": 32,
-            "missing": {
-                "computed": ["latex"]
-            },
+            "missing": {},
             "properties": 40,
             "refused": [
                 "disabled",
@@ -2673,7 +2640,7 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "latex"],
+                "computed": ["anchor"],
                 "meta": ["draggable"]
             },
             "properties": 19,
@@ -2688,7 +2655,7 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "latex"],
+                "computed": ["anchor"],
                 "meta": ["draggable"]
             },
             "properties": 19,

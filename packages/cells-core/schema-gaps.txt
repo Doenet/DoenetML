@@ -344,7 +344,6 @@ curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
 derivative.text                    #2866
-derivative.variables               #2866
 electronConfiguration@anchor       #2866
 electronConfiguration@assumptions  #2866
 electronConfiguration@createIntervals #2866
@@ -397,7 +396,6 @@ fractionInput.text                 #2866
 function@applyStyleToLabel         #2866
 function.latex                     #2866
 function.text                      #2866
-function.variables                 #2866
 functionIterates@asList            #2866
 functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866

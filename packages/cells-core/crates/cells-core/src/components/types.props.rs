@@ -1290,6 +1290,8 @@ impl ComponentType {
                 ("variablesExpr", Code),
                 ("multiExpr", Code),
                 ("domainsExpr", Code),
+                // An interval per variable, as the current core's.
+                ("domain", ListOf(Math)),
             ],
 
             // Lists and structure.
