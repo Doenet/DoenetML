@@ -1020,6 +1020,32 @@ impl<'a> Planning<'a> {
         (plan.steps.len() > before).then(|| self.ar.push_ref(plan))
     }
 
+    /// Bare reference `p`, planned from template `t`, as an action's
+    /// target: [`through_one`](Self::through_one), then, at a reactive
+    /// choice (a `<conditionalContent>`) each of whose cases holds one
+    /// element, all of one type, the one its chosen case holds, read
+    /// through its interface (ACTIONS-1.3, ACTIONS-1.6; ADR 0076 §5).
+    pub(in crate::compile) fn target_through_one(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let q = self.through_one(t, p);
+        let mut plan = self.ar.refs[q.unwrap_or(p).index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return q;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return q;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let Some(cid) = self.rd.reactive_choice_of_ones(rt, x) else {
+            return q;
+        };
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        Some(self.ar.push_ref(plan))
+    }
+
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
         // An entry of a wrapper of one is its component's (LISTS-2.4).
         let p = self.through_one(t, p).unwrap_or(p);
