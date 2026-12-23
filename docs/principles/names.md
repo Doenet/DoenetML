@@ -334,7 +334,8 @@ An index selects:
   `$q.m`.
 
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
-`$l[$i]` follows `i`. An index that names nothing gives a blank; it is an error when the DoenetML
+`$l[$i]` follows `i`. An index may be any expression that is a number (`$l[2*$k]`,
+`$l[round($s+3)]`). An index that names nothing gives a blank; it is an error when the DoenetML
 proves it can never name anything (a scalar, a container, an index below 1, past an end the
 DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7). `.x`, `.y` and
 `.z` follow the same rule: coordinates exist only on a tuple or vector (LISTS-1.3).
@@ -405,6 +406,21 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
+```
+
+```yaml case
+name: an index that is an expression is read as a number as the document runs, and rounded
+doenetML: <list name="l">10 20 30 40 50</list><mathInput name="s" prefill="0"/><p>$l[round($s+3)] $l[2*$s+1]</p>
+expect: { shows: "10, 20, 30, 40, 50 [0] 30 10" }
+steps:
+    - do: typeMath
+      name: s
+      value: "1"
+      expect: { shows: "10, 20, 30, 40, 50 [1] 40 30" }
+    - do: typeMath
+      name: s
+      value: "0.6"
+      expect: { shows: "10, 20, 30, 40, 50 [0.6] 40 20" }
 ```
 
 ```yaml case

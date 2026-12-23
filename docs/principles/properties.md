@@ -1023,6 +1023,12 @@ expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into a repeat whose length an input sets ($r[2] with length $n) is decided at compile and stays; the case expects none"
+        fails:
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case

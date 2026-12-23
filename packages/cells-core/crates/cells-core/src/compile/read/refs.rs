@@ -2189,6 +2189,27 @@ impl<'a> SourceReader<'a> {
         Ok(Some((s, indices)))
     }
 
+    /// An index that is an expression (CORE-REQUESTS row 134): the value
+    /// of the hidden `<number>` outlining made of it in template `t`.
+    fn index_expr(&self, ar: &mut Arenas, t: TemplateId, expr: &[NodeId]) -> Option<IndexPlan> {
+        let x = *self.settled.index_exprs.get(&(t, *expr.first()?))?;
+        let ty = self.outlined(t).elems[x.index()].component_type;
+        let p = ar.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(x)],
+            prop: Some(RefProp::of(
+                ty,
+                PropSel::At(PropAt::Position(ty.scalar_prop()?)),
+            )),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(index)".into()),
+            node: NodeId::NONE,
+        });
+        Some(IndexPlan {
+            terms: vec![IndexTerm::Cell(p, false)],
+        })
+    }
+
     /// The nodes of an index, each `$$k` (an evaluation with no input) the
     /// `$k` it evaluates, as the current core reads it there
     /// (`$hex[$$hex2number]`).
@@ -2222,6 +2243,9 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
+        if let Some(plan) = self.index_expr(ar, t, expr) {
+            return Ok(plan);
+        }
         let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
@@ -2291,6 +2315,9 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display + Copy,
     ) -> Result<IndexPlan> {
+        if let Some(plan) = self.index_expr(ar, t, expr) {
+            return Ok(plan);
+        }
         let d = self.dast;
         let mut terms = Vec::new();
         let mut nothing = false;
@@ -2345,6 +2372,7 @@ impl<'a> SourceReader<'a> {
                         let el = &self.outlined(tt).elems[e.index()];
                         let is_index = el.component_type.plays(Role::Index)
                             && el.node == NodeId::NONE
+                            && el.source == NodeId::NONE
                             && !el.cloned;
                         if is_index {
                             terms.push(IndexTerm::Iter(hops));
@@ -2420,6 +2448,23 @@ impl std::fmt::Display for Written<'_> {
 /// (its type, its row, its children), so it is boxed when that is.
 pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: ElemId, p: RefId) {
     reads.push((t, e, p));
+}
+
+/// Whether index `nodes` are an expression the build reads as a number
+/// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a name,
+/// a function or an operator other than `+` and `-`. Outlining makes a
+/// hidden `<number>` of each, which the index reads as a cell.
+pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
+    let text: String = nodes
+        .iter()
+        .filter(|&&n| d.kind(n) == NodeKind::Text)
+        .flat_map(|&n| d.str(n).chars())
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    !names_nothing(&text)
+        && text
+            .chars()
+            .any(|c| c.is_alphabetic() || matches!(c, '(' | ')' | '*' | '/' | '^'))
 }
 
 /// Whether index text that is no integer is still a number (`NaN`), so the
