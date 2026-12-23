@@ -2,7 +2,7 @@
 //! `r[3].p`), resolved against the built component table: for tests, the
 //! golden dump and the wasm test adapter.
 
-use std::collections::HashSet;
+use crate::fx::HashSet;
 
 use super::*;
 
@@ -122,14 +122,14 @@ impl Built {
     /// so the names are those of the build, whatever a tick switches.
     pub fn root_names(&self, keep: &dyn Fn(CompIdx) -> bool) -> Vec<Option<String>> {
         // Many names are looked up: an index of them, for this search only.
-        let mut index: HashMap<&str, Vec<CompIdx>> = HashMap::new();
+        let mut index: HashMap<&str, Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(self.components.len()) {
             if let Some(n) = self.name(c) {
                 index.entry(n).or_default().push(c);
             }
         }
         // And each iteration's components, for the same reason.
-        let mut by_iteration: HashMap<(CompIdx, ScopeId), Vec<CompIdx>> = HashMap::new();
+        let mut by_iteration: HashMap<(CompIdx, ScopeId), Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(self.components.len()) {
             let ct = self.component_type(c);
             if ct.count_prop().is_none() && !ct.chooses_at_load() {
@@ -152,7 +152,7 @@ impl Built {
             iterations: Some(&by_iteration),
         };
         let mut names: Vec<Option<String>> = vec![None; self.components.len()];
-        let mut iterations: HashSet<(CompIdx, ScopeId)> = HashSet::new();
+        let mut iterations: HashSet<(CompIdx, ScopeId)> = HashSet::default();
         let mut level: Vec<(String, Walk)> = vec![(
             String::new(),
             Walk {
@@ -166,7 +166,7 @@ impl Built {
             // a name before an index, then the nearest ancestor it steps
             // from.
             let mut found: Vec<(CompIdx, (bool, usize), String, Walk)> = Vec::new();
-            let mut found_at: HashMap<CompIdx, usize> = HashMap::new();
+            let mut found_at: HashMap<CompIdx, usize> = HashMap::default();
             for by_name in [true, false] {
                 for (path, at) in &level {
                     let steps: Vec<String> = if by_name {
@@ -249,7 +249,7 @@ impl Built {
             Walk { cur: None, .. } => vec![self.root],
         };
         let mut out: Vec<String> = Vec::new();
-        let mut seen: HashSet<&str> = HashSet::new();
+        let mut seen: HashSet<&str> = HashSet::default();
         let mut stack: Vec<CompIdx> = tops.into_iter().rev().collect();
         while let Some(c) = stack.pop() {
             if (look.keep)(c)

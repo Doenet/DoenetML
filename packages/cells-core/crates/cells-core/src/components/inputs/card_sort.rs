@@ -178,6 +178,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
     }
 
+    // A text written on cards of two piles: which pile a card with it
+    // belongs in can't be told by looking (as the current core warns).
+    let mut piles_of_text: Vec<(String, f64)> = Vec::new();
+    let mut shared = false;
+    for (inner, key) in &cards {
+        let Some(text) = ctx.child_literal_text(inner.elem()) else {
+            continue;
+        };
+        if text.is_empty() {
+            continue;
+        }
+        shared |= piles_of_text.iter().any(|(t, k)| *t == text && k != key);
+        piles_of_text.push((text, *key));
+    }
+    if shared {
+        ctx.warn(
+            "doenet-w0248",
+            "Two `<card>`s of the `<cardSort>` have the same text but belong in different piles. Students cannot tell these cards apart, so they may lose credit for a sorting they cannot see is wrong. Make each card distinct.",
+        );
+    }
+
     let mut wiring = ElemWiring::with_list(ComponentType::CardSort, n);
 
     // The order shown, shuffled when `shuffleOrder` says, by the

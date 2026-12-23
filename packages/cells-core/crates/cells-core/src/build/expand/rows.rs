@@ -49,6 +49,8 @@ impl<'c> Builder<'c> {
         let Some(row) = shape.entry_row() else {
             return;
         };
+        let as_math = self.components.component_type[comp.index()].row_as_math(row);
+        let row = if as_math { Role::MathValue.ty() } else { row };
         let n = self.slots().n_public(comp);
         let scope = self.components.scope[comp.index()];
         let ports = row.entry_ports();
@@ -70,7 +72,12 @@ impl<'c> Builder<'c> {
                 let entry = self.slot(comp, shape.list_slot(n, k, j).expect("an entry's slot"));
 
                 let s = self.slot(m, pi);
-                self.set_source(s, BuiltSource::Alias(entry));
+                let source = if as_math {
+                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[entry])
+                } else {
+                    BuiltSource::Alias(entry)
+                };
+                self.set_source(s, source);
             }
             // Not state: a made row has no essential key; what else its
             // type has, it has not.

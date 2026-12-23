@@ -24,6 +24,7 @@ impl SourceReader<'_> {
                 self.dast.str(n),
                 "label" | "shortDescription" | "description"
             )
+            && !self.settled.content_labels.contains(&n)
     }
 
     /// Whether a child node is an input its element owns (ADR 0045): an

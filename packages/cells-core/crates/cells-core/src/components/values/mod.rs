@@ -34,6 +34,7 @@ pub mod text;
 
 pub(crate) mod consider_as_responses;
 pub(crate) mod matrix;
+pub(crate) mod over_text;
 pub(crate) mod over_value;
 pub(crate) mod sequence;
 pub(crate) mod structural_sequence;

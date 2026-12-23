@@ -279,7 +279,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute: the maths are shown, with an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$ml\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -292,7 +292,7 @@ expectedFailures:
         reason: "type on a repeat is cells-unsupported-attribute, and the iterations show 0, 1"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$sm\" type=\"number\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case

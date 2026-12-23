@@ -450,7 +450,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numGradedVerticesAdjusted: Wire::own(adjusted),
         fractionCorrectVerticesAdjusted: fraction_adjusted,
         numIterateValues: n_iterates,
-        draggable: Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0)),
+        draggable: Wire::scalar(
+            ctx.draggable(attrs.draggable)?,
+            GivenId::Attr(attr::draggable, 0),
+        ),
         hide: Wire::own(author_hide),
         variable,
         curve,

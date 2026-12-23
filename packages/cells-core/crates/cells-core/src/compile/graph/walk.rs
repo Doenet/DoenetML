@@ -717,13 +717,15 @@ impl<'c> Stamp<'c> {
             // settled, extended as a `<math>`) finds the prop by name, or
             // has none, rather than reading another type's port.
             Some(p) => p.sel_on(ty),
-            None => {
-                if ty.default_prop().is_none() {
+            // A collection read as a value is the list of its items' values
+            // (`ComponentType::value_sel`).
+            None => match ty.value_sel() {
+                Some(sel) => Some(sel),
+                None => {
                     self.fail(Error::NoDefaultProp(self.comp_label(c)));
                     return none(label);
                 }
-                ty.default_sel()
-            }
+            },
         };
         match sel.and_then(|sel| self.sel_slots(c, sel)) {
             Some(nodes) => (nodes, label),

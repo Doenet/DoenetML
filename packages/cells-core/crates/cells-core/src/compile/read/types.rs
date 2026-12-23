@@ -417,7 +417,7 @@ mod tests {
     fn typed(src: &str) -> Vec<(String, Typed)> {
         let json = crate::testing::test_utils::dast_json(src);
         let dast = crate::dast::load(json.as_bytes()).unwrap();
-        let boxed = HashSet::new();
+        let boxed = HashSet::default();
         let (settled, tables, mut ar, mut boxes, mut work) =
             stages::outline::outline(&dast, Boxes::new(&boxed));
         boxes.enter(Stage::Parse);

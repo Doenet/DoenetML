@@ -380,7 +380,7 @@ impl Emit<'_> {
         let compile = !self.x.session.sample_with_engine;
         #[cfg(not(feature = "testing"))]
         let compile = true;
-        let mut constant_shape: HashMap<SlotId, Option<Handle>> = HashMap::new();
+        let mut constant_shape: HashMap<SlotId, Option<Handle>> = HashMap::default();
         // The folded instructions, bound as any other and run once below.
         let mut folded = Vec::with_capacity(fold_defs.len());
         for &s in derived_defs.iter().chain(&fold_defs) {

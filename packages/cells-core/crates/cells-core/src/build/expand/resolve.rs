@@ -337,12 +337,12 @@ impl<'c> Builder<'c> {
                 );
                 Some(p.sel)
             }
-            None => {
-                if component_type.default_prop().is_none() {
-                    return Err(Error::NoDefaultProp(self.slots().comp_label(comp)));
-                }
-                component_type.default_sel()
-            }
+            // A collection read as a value is the list of its items' values
+            // (`ComponentType::value_sel`).
+            None => match component_type.value_sel() {
+                Some(sel) => Some(sel),
+                None => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
+            },
         };
         let slots = sel
             .and_then(|sel| self.sel_slots(comp, sel))

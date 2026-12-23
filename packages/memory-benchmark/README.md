@@ -146,7 +146,19 @@ With the first three, a viewer comes to roughly 35 MB. With the fourth as well, 
 
 The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −22 MB per viewer. That is more than the estimate above.
 
-**One MathJax speech worker, probed** (a page of 12 expressions per iframe, MathJax only, no viewer):
+**Compiling the wasm once** (2026-12-23, after ee43106a0: the page compiles the cells wasm and gives the module to each worker it starts; one run each, total PSS for 1 / 2 / 4 viewers):
+
+| Build | Own workers (MB) | One core worker (MB) |
+| ----- | ---------------- | -------------------- |
+| Before (9bcc903f) | 341 / 433 / 607 | 343 / 409 / 543 |
+| After (ee43106a0) | 340 / 426 / 598 | 340 / 408 / 537 |
+| Cache on the top window (local experiment, not committed) | 339 / 418 / 568 | 340 / 406 / 537 |
+
+- As committed, the module is compiled once per realm, and each iframe is a realm of its own. So the marginal barely moves (89 → 86 MB per viewer); it helps several viewers in one realm.
+- Kept on the topmost same-origin window instead, the cache is shared by the iframes. The marginal falls to about 76 MB, the ~10 MB expected.
+- With one core worker, there is only one module to share, so compiling once adds nothing.
+
+**One MathJax speech worker, probed; future work** (a page of 12 expressions per iframe, MathJax only, no viewer). Parked: the 20 MB budget is a goal for later, not a switch gate (2026-12-23), and the context menu below would need MathJax patched.
 - With MathJax loaded by each iframe, each extra iframe costs about 65 MB.
 - One engine on the parent page, with a MathDocument per iframe (`mathjax.document(iframeDocument, …)` with a handler on the iframe's window), still starts a speech worker per document and costs the same.
 - Pointing every document at one speech worker (`doc.webworker = MathJax.startup.document.webworker`) costs about 5–7 MB per extra iframe, with speech on every expression and each document's CHTML styles in its own head.

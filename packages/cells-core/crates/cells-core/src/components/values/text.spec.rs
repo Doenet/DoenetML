@@ -170,4 +170,11 @@ spec! {
         request { "ti.value" = "rain" }
         expect { "t.value" = "rain" }
     }
+
+    // CORE-REQUESTS row 122: a text has no label of its own, so a
+    // `<label>` in it is its content.
+    case "a label in a text is its content" {
+        doenet r#"<p><text name="t"><label>LAB</label> more</text></p>"#;
+        expect { "t.value" = "LAB more" }
+    }
 }

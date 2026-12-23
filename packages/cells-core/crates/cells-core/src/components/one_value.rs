@@ -58,6 +58,10 @@ impl ComponentType {
 /// holding the rest. A LaTeX control symbol is no comma: `\,` is a thin
 /// space (`\int x\,dx`, `1\,000`), and `\\` a line break.
 pub fn comma_outside_brackets(text: &str) -> bool {
+    // No comma at all, the usual case, without the rewrites below.
+    if !text.contains(',') {
+        return false;
+    }
     let text = text
         .replace("\\langle", "⟨")
         .replace("\\rangle", "⟩")

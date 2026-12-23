@@ -54,10 +54,10 @@ pub(crate) struct Plans {
     pub(crate) leaf_shapes: HashMap<RefId, LeafShape>,
     /// The references inside math whose text is read as LaTeX
     /// (VALUES-2.7), as the reader found them.
-    pub(crate) latex_texts: std::collections::HashSet<RefId>,
+    pub(crate) latex_texts: crate::fx::HashSet<RefId>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088), as the reader found them.
-    pub(crate) inlined_refs: std::collections::HashSet<RefId>,
+    pub(crate) inlined_refs: crate::fx::HashSet<RefId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,

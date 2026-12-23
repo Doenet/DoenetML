@@ -287,6 +287,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("aggregateScores", Is(C::Boolean)),
     ("asList", Is(C::Boolean)),
     ("open", Is(C::Boolean)),
+    ("boxed", Is(C::Boolean)),
     // A random draw's parameters.
     ("mean", Is(C::Number)),
     ("variance", Is(C::Number)),
@@ -856,6 +857,8 @@ impl ComponentType {
             ],
             MathValue => &[("value", Is(Math))],
             OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
+            OverValueTextList => &[("written", Is(Text))],
+            OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
             // The inputs.
             NumberInput => &[("value", Is(Number))],
@@ -1022,10 +1025,12 @@ impl ComponentType {
             TriggerSet | CallAction => &[],
 
             // Shapes.
+            // A math, as the current core makes each (CORE-REQUESTS row
+            // 117).
             Circle => &[
-                ("radius", Is(Number)),
-                ("diameter", Is(Number)),
-                ("circumference", Is(Number)),
+                ("radius", Is(Math)),
+                ("diameter", Is(Math)),
+                ("circumference", Is(Math)),
                 ("centerX", Is(Number)),
                 ("centerY", Is(Number)),
                 ("numThroughPoints", Is(Integer)),
@@ -1041,6 +1046,9 @@ impl ComponentType {
                 ("endpoints", ListOf(Point)),
             ],
             LineSegment => &[
+                // A math, as the current core makes it (CORE-REQUESTS row
+                // 117; lineSegment.md's length of a symbolic endpoint).
+                ("length", Is(Math)),
                 ("mx", Is(Number)),
                 ("my", Is(Number)),
                 ("basedOnSlopeOrMidpoint", Is(Boolean)),
@@ -1174,7 +1182,7 @@ impl ComponentType {
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
             ],
-            Collect => &[],
+            Collect => &[("values", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),

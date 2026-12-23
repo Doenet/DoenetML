@@ -36,9 +36,11 @@ pile@asList                        #3349
 pile@rendered                      #3349
 premise.text                       #3349
 
-# On every type: disabled, an accepted divergence (ADR 0133); doenetML.
+# On every type: disabled, an accepted divergence (ADR 0133).
 *@disabled                         #3212  accepted: INHERITANCE-1.4, only what a reader works and containers (ADR 0122, 0133)
-*.doenetML                         #2982
+
+# Deferred by a maintainer (2026-12-22): not implemented; the probe counts it apart.
+*.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
 *@addControls                      #2866
@@ -126,7 +128,6 @@ premise.text                       #3349
 *.binCounts                        #2866
 *.binEdges                         #2866
 *.borderStyleDescription           #2866
-*.boxed                            #2866
 *.buffer                           #2866
 *.caption                          #2866
 *.cells                            #2866
@@ -189,7 +190,6 @@ premise.text                       #3349
 *.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
-*.layer                            #2866
 *.licenseNames                     #2866
 *.licenseUrls                      #2866
 *.limits                           #2866

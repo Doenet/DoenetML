@@ -459,9 +459,15 @@ pub(crate) mod slider {
         props {
             // Shown or not, a display setting (ADR 0071).
             hide: display,
-            from: attr(0.0) { rendered },
-            to: attr(10.0) { rendered },
-            step: attr(1.0) { rendered },
+            // As written; one that is blank or not a number (a `$ref` to
+            // an empty input) is read as not written (docs/tags/slider.md,
+            // CORE-REQUESTS row 113).
+            writtenFrom: attr(0.0) { attribute: from, private },
+            writtenTo: attr(10.0) { attribute: to, private },
+            writtenStep: attr(1.0) { attribute: step, private },
+            from: computed(OpSpec::NanTo, [writtenFrom, (0.0)]) { rendered },
+            to: computed(OpSpec::NanTo, [writtenTo, (10.0)]) { rendered },
+            step: computed(OpSpec::NanTo, [writtenStep, (1.0)]) { rendered },
             // Without an initialValue nothing is stored, and the slider shows
             // `from` (index 0), as in the current core.
             preliminaryValue: attr(NO_VALUE) { attribute: initialValue, bind: bindValueTo },

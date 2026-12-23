@@ -268,13 +268,6 @@ expectedFailures:
             - 'after the load: no warning at "slope=\"-3\""'
             - 'after the load: no warning at "through=\"(0,1) (1,3)\""'
             - 'after the load: no warning at "slope=\"5\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "slope=\"-3\""'
-            - 'after the load: no warning at "through=\"(0,1) (1,3)\""'
-            - 'after the load: no warning at "slope=\"5\""'
 ```
 
 ```yaml case
@@ -292,14 +285,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "through=\"(0,1) (1,3) (2,8)\""'
-    cells:
-        ref: "#4163, #4071"
-        reason: "a line through three points is an error at the whole tag, and isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: it is not drawn"
-            - 'after the load: no warning at "through=\"(0,1) (1,3) (2,8)\""'
-            - 'after the load: unexpected error cells-unsupported at "<line name=\"l\"'
 ```
 
 ### line.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
@@ -843,7 +828,7 @@ expectedFailures:
         fails:
             - "after the load: $a.draggable is"
             - "after the load: $b.draggable is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"b\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ### line.style-description: its style in words
@@ -952,12 +937,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "filled is an unsupported attribute: an error at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no error at "filled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\"'
 ```
 
 ### line.label-position: `labelPosition` places the label along the line
@@ -1062,13 +1041,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<line name=\"l\"'
 ```
 
 ```yaml case

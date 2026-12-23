@@ -289,11 +289,14 @@ impl<'c> Stamp<'c> {
                     }),
                     None => target.map(|n| self.value_type(n)),
                 };
+                // A number its type declares a math shows as a math of
+                // it, as the build makes it (CORE-REQUESTS row 117).
+                let as_math = held == Some(PortType::Num) && prop.of.declares_math(prop.sel);
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
                     None if held == Some(PortType::Text) => Role::TextValue.ty(),
-                    None if held == Some(PortType::Math) => Role::MathValue.ty(),
+                    None if held == Some(PortType::Math) || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
                 };
                 self.place_value(m, component_type);
@@ -302,7 +305,17 @@ impl<'c> Stamp<'c> {
                     component_type.scalar_prop().expect("a value"),
                 );
                 let target = self.or_missing(target);
-                self.set(s, Def::Alias(target));
+                if as_math && component_type == Role::MathValue.ty() {
+                    self.set(
+                        s,
+                        Def::op(
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath)),
+                            vec![target],
+                        ),
+                    );
+                } else {
+                    self.set(s, Def::Alias(target));
+                }
                 self.label(s, target, &label);
                 if let Some(digits) = credit_digits
                     && let Some(pi) = component_type.prop_index("displayDigits")
