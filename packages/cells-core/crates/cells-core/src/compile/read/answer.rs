@@ -240,12 +240,7 @@ impl SourceReader<'_> {
                     || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Text)
             }
         };
-        // A text answer compares without regard to case when asked (ADR
-        // 0067); a math answer's case-insensitive match is not modelled.
-        // as do the texts an answer of no `type` compares in its conditions
-        // (#3640).
-        let case_ok = text || self.dast.attr_peek(el, "type").is_none();
-        self.reject_compare_attrs(el, "answer", case_ok)?;
+        self.reject_compare_attrs(el, "answer")?;
         Ok(text)
     }
 
@@ -356,15 +351,27 @@ impl SourceReader<'_> {
     /// multi-letter symbols whole; one written with a reference is
     /// refused.
     pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
+        self.math_read_over(&[el])
+    }
+
+    /// [`Self::answer_math_read`] over `els`, nearest first: each setting
+    /// as the first that writes it says (an award's content, the award's,
+    /// then its answer's).
+    pub(in crate::compile) fn math_read_over(&self, els: &[NodeId]) -> Result<Option<MathRead>> {
+        let writes = |name: &str| {
+            els.iter()
+                .copied()
+                .find(|&el| self.dast.attr_peek(el, name).is_some())
+        };
         // A literal flag, else refused (only a literal is modelled).
         let flag = |name: &str, on_when: fn(&str) -> bool| -> Result<bool> {
-            let Some(a) = self.dast.attr(el, name) else {
+            let Some(a) = writes(name).and_then(|el| self.dast.attr(el, name)) else {
                 return Ok(false);
             };
             match self.attr_text(a) {
                 Some(text) => Ok(on_when(text.trim())),
                 None => Err(Error::Unsupported(format!(
-                    "<answer {name}> written with a reference: only a literal is modelled"
+                    "{name} on an answer or an award written with a reference: only a literal is modelled"
                 ))),
             }
         };
@@ -372,9 +379,8 @@ impl SourceReader<'_> {
         // `parseScientificNotation` (#2986): `2E3` is 2000. One written
         // with a reference is left unread, an error at the answer, and its
         // math read without it.
-        let literal = self
-            .dast
-            .attr_peek(el, "parseScientificNotation")
+        let literal = writes("parseScientificNotation")
+            .and_then(|el| self.dast.attr_peek(el, "parseScientificNotation"))
             .is_some_and(|a| self.attr_text(a).is_some());
         let scientific = literal
             && flag("parseScientificNotation", |t| {
@@ -508,25 +514,15 @@ impl SourceReader<'_> {
     }
 
     /// Attributes of an answer or award that change how responses compare
-    /// and are not modelled: refused, never ignored. `caseInsensitiveMatch`
-    /// is modelled on a text answer (`case_ok`).
-    fn reject_compare_attrs(&self, el: NodeId, tag: &str, case_ok: bool) -> Result<()> {
+    /// and are not modelled: refused, never ignored.
+    fn reject_compare_attrs(&self, el: NodeId, tag: &str) -> Result<()> {
         const OUT_OF_SCOPE: &[&str] = &[
             "nSignErrorsMatched",
             // The math library's periodic-set comparison takes no minimum
             // number of matches (#3411).
             "nPeriodicSetMatchesRequired",
-            "caseInsensitiveMatch",
-            "splitSymbols",
         ];
         for &name in OUT_OF_SCOPE {
-            if case_ok && name == "caseInsensitiveMatch" {
-                continue;
-            }
-            // An answer's literal `splitSymbols` (ADR 0098).
-            if tag == "answer" && name == "splitSymbols" {
-                continue;
-            }
             if self.dast.attr(el, name).is_some() {
                 return Err(Error::Unsupported(format!("<{tag} {name}>")));
             }
@@ -576,7 +572,7 @@ impl SourceReader<'_> {
             }
             let own_content =
                 !self.elem_children(t, a).is_empty() || !self.content_nodes(el).is_empty();
-            self.reject_compare_attrs(el, "award", false)?;
+            self.reject_compare_attrs(el, "award")?;
             let base = self.award_form_within(ar, t, r, depth + 1)?;
             let mut based_on = vec![base.el];
             based_on.extend(base.based_on);
@@ -600,7 +596,7 @@ impl SourceReader<'_> {
                 ..base
             });
         }
-        self.reject_compare_attrs(el, "award", false)?;
+        self.reject_compare_attrs(el, "award")?;
         self.written_award_form(t, a, el)
     }
 

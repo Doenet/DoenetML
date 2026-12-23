@@ -73,4 +73,16 @@ spec! {
         }
         diagnostics []
     }
+
+    // The reference page's example (reference/choice.mdx): a choice an
+    // answer's choices are sugar for.
+    case "the math of an answer's choice" {
+        doenet r#"<answer><label>Pick the correct choice</label>
+                    <choice name="c1" credit="1"><math>pi/2</math></choice>
+                    <choice><math>pi</math></choice>
+                  </answer>
+                  <p>First choice, <c>math</c> = <math name="m">$c1.math</math></p>"#;
+        expect { "m.expr" = "π/2" }
+        diagnostics []
+    }
 }

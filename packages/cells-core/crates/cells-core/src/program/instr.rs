@@ -1593,6 +1593,10 @@ impl OpSpec {
             ) => true,
             // A math's written text last, where it has one (#3471).
             OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
+            // A math, then, where it may be lowered to one, its number.
+            OpSpec::Sym(SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. }) => {
+                n == 1 || n == 2
+            }
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
@@ -2184,6 +2188,9 @@ mod arity {
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
+                OpSpec::Sym(
+                    SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. },
+                ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };
