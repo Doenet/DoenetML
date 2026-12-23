@@ -95,6 +95,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("extrapolateForward", Is(C::Boolean)),
     ("feedbackText", Is(C::Text)),
     ("filled", Is(C::Boolean)),
+    ("focused", Is(C::Boolean)),
     ("flipFunction", Is(C::Boolean)),
     ("forceFullCheckWorkButton", Is(C::Boolean)),
     ("forceNumeric", Is(C::Boolean)),
@@ -1068,8 +1069,6 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
-                // Whether one of its inputs has focus.
-                ("focused", Is(Boolean)),
                 ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 // `creditByAttempt` (#3760).

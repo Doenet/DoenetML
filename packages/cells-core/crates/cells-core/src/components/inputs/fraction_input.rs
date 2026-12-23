@@ -42,7 +42,12 @@ component! {
         minComponentWidth: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: echo_choice(&["start", "end"]),
+        // Its label as text (INHERITANCE-1.9; `plan_label`).
+        label: display { text },
         labelIsName: echo("false"),
+        // Whether it has focus: the core follows no focus, as an answer's
+        // `focused` says, so never; no attribute gives it.
+        focused: echo("false"),
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),

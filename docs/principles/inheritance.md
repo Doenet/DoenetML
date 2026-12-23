@@ -5925,13 +5925,6 @@ expectedFailures:
             - "after the load: $ABCdef.label is"
             - "after the load: $aBC.label is"
             - "after the load: $x2Go.label is"
-    cells:
-        ref: "#2984"
-        reason: "a run of capitals, and a digit, aren't split as the current core splits them"
-        fails:
-            - "after the load: $ABCdef.label is"
-            - "after the load: $aBC.label is"
-            - "after the load: $x2Go.label is"
 ```
 
 ```yaml case

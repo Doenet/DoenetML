@@ -66,7 +66,6 @@
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
 *@renderMode                       #2866
-*@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
@@ -115,7 +114,6 @@
 *.extremumValues                   #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
-*.focused                          #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.functionSymbols                  #2866
@@ -125,7 +123,6 @@
 *.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
 *.items                            #2866
-*.label                            #2866
 *.list                             #2866
 *.margins                          #2866
 *.matrix                           #2866
@@ -155,7 +152,6 @@
 *.preserveSimilarity               #2866
 *.removedFunctionNames             #2866
 *.resetFunctionNames               #2866
-*.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
@@ -252,6 +248,7 @@ chart@xMin                         #2866  parked: chart geometry, with the PreFi
 chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
+chart.shortDescription             #2866
 chart.size                         #2866
 chart.width                        #2866
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -288,6 +285,7 @@ clampFunction.globalInfimum        #2866
 clampFunction.globalMaximum        #2866
 clampFunction.globalMinimum        #2866
 clampFunction.globalSupremum       #2866
+clampFunction.label                #2866
 clampFunction.latex                #2866
 clampFunction.maxima               #2866
 clampFunction.minima               #2866
@@ -454,6 +452,7 @@ lcm@format                         #2866
 lcm@functionSymbols                #2866
 lcm@parseScientificNotation        #2866
 lcm@splitSymbols                   #2866
+legend.label                       #2866
 legend@applyStyleToLabel           #2866
 line.variables                     #2866
 list@functionSymbols               #2866
@@ -548,6 +547,7 @@ periodicSet@parseScientificNotation #2866
 periodicSet@simplify               #2866
 periodicSet@splitSymbols           #2866
 periodicSet@unordered              #2866
+piecewiseFunction.label            #2866
 piecewiseFunction@applyStyleToLabel #2866
 piecewiseFunction@expand           #2866
 piecewiseFunction@lineStyle        #2866
@@ -632,6 +632,7 @@ standardDeviation@format           #2866
 standardDeviation@functionSymbols  #2866
 standardDeviation@parseScientificNotation #2866
 standardDeviation@splitSymbols     #2866
+stickyGroup.label                  #2866
 stickyGroup@applyStyleToLabel      #2866
 subsetOfReals@assumptions          #2866
 subsetOfReals@createIntervals      #2866
@@ -690,6 +691,7 @@ wrapFunctionPeriodic.globalInfimum #2866
 wrapFunctionPeriodic.globalMaximum #2866
 wrapFunctionPeriodic.globalMinimum #2866
 wrapFunctionPeriodic.globalSupremum #2866
+wrapFunctionPeriodic.label         #2866
 wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.maxima        #2866
 wrapFunctionPeriodic.minima        #2866

@@ -844,11 +844,6 @@ expectedFailures:
         reason: "the name is shown in lowercase"
         fails:
             - "after the load: renders myCirc: label"
-    cells:
-        ref: "#4350"
-        reason: "the name is shown in lowercase"
-        fails:
-            - "after the load: renders myCirc: label"
 ```
 
 ```yaml case
