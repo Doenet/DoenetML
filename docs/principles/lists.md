@@ -5734,12 +5734,6 @@ expect:
         - { level: error, marks: '<list><list type="text"/> <point>(1,2)</point></list>', code: doenet-e0076 }
         - { level: error, marks: <list>$pl <text>a</text></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$tl $nl</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a repeat over an empty list of texts stops the load"
-        fails:
-            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
