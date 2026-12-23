@@ -117,6 +117,16 @@ of a prop holds the value seeded into its own essential value cell. The
 prefill rule (ADR 0012) is unchanged for `prefill`. For a copy, the cycle
 check treats the seed as reading nothing at tick time, which it does not.
 
+An input's edit (amended 2026-12-23, #4433): a `copyWithState` of an input
+made while the reader is typing in its source starts with that edit
+entered, as the current core's copy does. Its value is seeded from the
+source's `immediateValue`, not from the value the edit is typed over, and
+its `immediateBase` is not seeded, so it holds no edit of its own in
+progress. The source keeps its edit unentered. What the copy's value then
+decides goes on as it would after an entry: an input the copy's value
+disables enters its edit (SAVING-2.4), as any input disabled with an
+edit does.
+
 ### 5. A `copyWithState` is made when it is first shown
 
 A `copyWithState` has two hidden ports:
