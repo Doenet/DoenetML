@@ -132,12 +132,16 @@ them has a count that is a cell, so they listed NaN or one entry
   names a repeat or a collect as the list of positions
   (`settle_index_of_lists`).
 - A typed `<list>` (and `<numberList>`, `<mathList>`, `<textList>`,
-  `<booleanList>`) holding such a collection beside other items, or a
-  structural `<sequence>` alone, settles as its capped list
+  `<booleanList>`) holding one such collection, written last, beside
+  other items or alone, settles as its capped list
   (`CappedNumberList`, ...; `list::capped_of`) and lists the
   collection's items the same way (`plan_list_as`), its element rows
-  counted so (`element_rows`). It takes one such collection, written
-  last; one before other items stays refused (`cells-unsupported`).
+  counted so (`element_rows`). A written `type` keeps the typed list
+  where its one child is a repeat or a collect: its entries are the
+  iterations' values, not one list of components (CORE-REQUESTS row
+  175, where sortIndices over such a list read one entry). A
+  collection before other items, or several, is not retyped: it reads
+  as it did before, one value each (`<list>$cn 7</list>`).
 - Such a list has no count its record tells (`list_len` is None), so a
   reference to it (`<sum>$s</sum>`, `<list>$s 7</list>`) is one value of
   its live entries, as a selection's of a computed count is.
@@ -151,6 +155,11 @@ them has a count that is a cell, so they listed NaN or one entry
 
 Not done: a tally with no categories and no such collection still
 splices at its operands' count, so `<sum>$t</sum>` of
-`<tally>1 4 1</tally>` reads its missing entry.
+`<tally>1 4 1</tally>` reads its missing entry. Giving it no planned
+count makes it a capped list, which a list type with no live count
+(`<chart>$t</chart>`, `<list>$t 9</list>`) cannot take whole yet (an
+arity mismatch), so that waits for those readers. Its `categories`,
+read whole, is as long as its counts (`sequence_live`, CORE-REQUESTS
+row 178).
 
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs

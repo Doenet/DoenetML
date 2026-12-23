@@ -73,6 +73,52 @@ pub(crate) fn limits() -> math_expressions::resource_limits::ResourceLimits {
     }
 }
 
+/// Below this, an `exp`'s argument takes the certified pipeline of the math
+/// crate past any bound (`1+exp(-150)` grinds for minutes and gigabytes,
+/// #4213); `e^(-560)` and `exp(-100)` are fine.
+const EXP_ARG_FLOOR: f64 = -100.0;
+
+/// Whether `e` holds an `exp(x)` whose argument, read as an `f64`, is below
+/// [`EXP_ARG_FLOOR`].
+fn exp_below_floor(e: &Expr) -> bool {
+    if let Expr::Apply(f, xs) = e
+        && **f == Expr::sym("exp")
+        && let [x] = xs.as_slice()
+        && me::evaluate_fast_f64(x, &HashMap::new()).is_some_and(|v| v.re < EXP_ARG_FLOOR)
+    {
+        return true;
+    }
+    // By hand for the common shapes, which allocate nothing: every
+    // constant the core folds is walked.
+    match e {
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::Apply(_, xs) => {
+            xs.iter().any(exp_below_floor)
+        }
+        Expr::Div(a, b) | Expr::Pow(a, b) => exp_below_floor(a) || exp_below_floor(b),
+        Expr::Neg(x) => exp_below_floor(x),
+        _ => e.children().into_iter().any(exp_below_floor),
+    }
+}
+
+/// The math crate's value of closed expression `e`, but for one holding an
+/// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
+/// that one's value is the `f64` walk's, which reads it as 0 against
+/// anything else. Every constant the core folds goes through here.
+pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
+    if exp_below_floor(e) {
+        me::evaluate_fast_f64(e, &HashMap::new())
+    } else {
+        me::evaluate_to_constant(e)
+    }
+}
+
 impl Engine {
     /// An engine holding no expression. Sets the math crate's limits for
     /// this thread to the core's ([`limits`]): the crate reads them from a
@@ -181,7 +227,7 @@ impl Engine {
             _ if reserved_leaf(text).is_some() => f64::NAN,
             Ok(Expr::Blank) | Err(_) => f64::NAN,
             Ok(e) if has_blank(&e) => f64::NAN,
-            Ok(e) => real(me::evaluate_to_constant(&e)),
+            Ok(e) => real(evaluate_to_constant(&e)),
         };
         if x.is_nan() {
             crate::program::MISSING
@@ -403,6 +449,9 @@ impl Engine {
                 Expr::Blank
             } else if math {
                 self.exprs[Handle::from_value(v).index()].clone()
+            } else if let Some(h) = crate::program::symbolic_handle(v) {
+                // A coordinate that is no number is its math (ADR 0139).
+                self.exprs[h as usize].clone()
             } else {
                 number(v)
             };
@@ -1694,7 +1743,7 @@ impl Engine {
     /// (`<abs>`, `<sign>`, `<floor>`, `<ceil>`), as the current core's
     /// computes one.
     pub fn apply_numeric(&mut self, h: Handle, name: &str, f: fn(f64) -> f64) -> Handle {
-        match real(me::evaluate_to_constant(&self.exprs[h.index()])) {
+        match real(evaluate_to_constant(&self.exprs[h.index()])) {
             v if v.is_finite() => self.num(f(v)),
             _ => {
                 let e = apply(name, self.exprs[h.index()].clone());
@@ -1719,7 +1768,7 @@ impl Engine {
         let z = if has_blank(e) {
             None
         } else {
-            me::evaluate_to_constant(e)
+            evaluate_to_constant(e)
         };
         match z {
             Some(z) if z.im.abs() <= 1e-12 * z.re.abs().max(1.0) => self.num(z.re),
@@ -1842,7 +1891,7 @@ impl Engine {
                 self.real_where_nan(h, name, &[x], &mut v);
                 or_f64(v[0], &self.exprs[h.index()], var)
             }
-            None => or_f64(real(me::evaluate_to_constant(e)), e, None),
+            None => or_f64(real(evaluate_to_constant(e)), e, None),
         }
     }
 

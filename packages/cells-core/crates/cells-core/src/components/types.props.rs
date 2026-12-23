@@ -158,6 +158,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("showBorder", Is(C::Boolean)),
     ("showControls", Is(C::Boolean)),
     ("showCoordsWhenDragging", Is(C::Boolean)),
+    ("hideOffGraphIndicator", Is(C::Boolean)),
     ("showFormatter", Is(C::Boolean)),
     ("showPreview", Is(C::Boolean)),
     ("showResults", Is(C::Boolean)),
@@ -638,6 +639,8 @@ impl ComponentType {
                 ("yLabelAlignment", Is(Text)),
                 // Its axis labels' text (#3000).
                 ("xLabel", Is(Text)),
+                ("xTickScaleFactor", Is(Math)),
+                ("yTickScaleFactor", Is(Math)),
                 ("yLabel", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
@@ -1258,7 +1261,13 @@ impl ComponentType {
                 ("nextControlPoints", ListOf(Point)),
             ],
             PointListEntry => &[],
-            PiecewiseFunction => &[],
+            // How it evaluates, as a `<function>`'s (#2866).
+            PiecewiseFunction => &[
+                ("symbolic", Is(Boolean)),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("variablesExpr", Code),
+            ],
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
                 ("symbolic", Is(Boolean)),

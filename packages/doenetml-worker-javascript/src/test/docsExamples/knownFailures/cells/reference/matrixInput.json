@@ -22,9 +22,5 @@
     "reference/matrixInput.mdx#822a8178f4": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math"
-    },
-    "reference/matrixInput.mdx#be36741401": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'splitSymbols' is not supported on <matrixInput> in this core: nothing reads it, so the tag is made without it"
     }
 }

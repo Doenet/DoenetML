@@ -420,7 +420,7 @@ fn kind_admits(kind: VarKind, tree: &Value) -> bool {
         // case — otherwise a `"number"` coefficient slot binds `1/0`.
         VarKind::Number => math_expressions::expr::serde::try_from_js(tree)
             .ok()
-            .and_then(|e| math_expressions::evaluate_to_constant(&e))
+            .and_then(|e| crate::sym::engine::evaluate_to_constant(&e))
             .is_some_and(|c| c.re.is_finite() && c.im == 0.0),
     }
 }

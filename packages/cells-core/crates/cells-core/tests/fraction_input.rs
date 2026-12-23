@@ -96,7 +96,8 @@ fn a_box_reads_its_inputs_union_from_u() {
 fn its_prefills_are_props() {
     let mut doc = load(
         r#"<fractionInput name="fi" prefillNumerator="x+1" prefillDenominator="2"><label>f</label></fractionInput>
-           <p name="p">$fi.prefillNumerator; $fi.prefillDenominator; $fi.value</p>"#,
+           <p name="p">$fi.prefillNumerator; $fi.prefillDenominator; $fi.value</p>
+           <p name="q">$fi.text|$fi.immediateValue</p>"#,
     )
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
@@ -107,4 +108,50 @@ fn its_prefills_are_props() {
     let cell = doc.prop_cells(num, "expr").unwrap()[0];
     doc.request(&[cells_core::Request { cell, value: h }]);
     assert_eq!(text(&doc), "x + 1; 2; y/2");
+    let q = doc.resolve_path("q").unwrap();
+    assert_eq!(doc.rendered_text(q), "y/2|y/2");
+}
+
+/// A fraction input's and a matrix input's `splitSymbols` is how its
+/// prefills and its boxes read math, as a math input's is: `false` keeps
+/// `xy` one symbol.
+#[test]
+fn its_reading_attributes_reach_its_prefills_and_boxes() {
+    let mut doc = load(
+        r#"<fractionInput name="f" splitSymbols="false" prefillNumerator="xy" prefillDenominator="2"><label>f</label></fractionInput>
+           <fractionInput name="g" prefillNumerator="xy" prefillDenominator="2"><label>g</label></fractionInput>
+           <matrixInput name="m" splitSymbols="false" numRows="1" numColumns="1"><label>m</label></matrixInput>
+           <p name="p">$f.value | $g.value</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "xy/2 | x y/2");
+    // What is typed into a box, read with its input's attributes.
+    let num = boxes(&doc, "f")[0];
+    let h = doc.parse_math_latex_for(num, "uv").unwrap();
+    assert_eq!(doc.handle_text_latex(h).0, "uv");
+    let num = boxes(&doc, "g")[0];
+    let h = doc.parse_math_latex_for(num, "uv").unwrap();
+    assert_eq!(doc.handle_text_latex(h).0, "u v");
+    let m = doc.resolve_path("m").unwrap();
+    let mut cell = m;
+    while let Some(k) = doc.children(cell).find_map(|k| match k {
+        Child::Component(k) if doc.component_type(k).tag().starts_with('_') => Some(k),
+        _ => None,
+    }) {
+        cell = k;
+    }
+    let h = doc.parse_math_latex_for(cell, "uv").unwrap();
+    assert_eq!(doc.handle_text_latex(h).0, "uv");
+    // LaTeX with them is refused, not read without them.
+    let doc = load(
+        r#"<matrixInput splitSymbols="false" format="latex" prefill="\begin{matrix}ab\end{matrix}"><label>m</label></matrixInput>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "cells-bad-math"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
