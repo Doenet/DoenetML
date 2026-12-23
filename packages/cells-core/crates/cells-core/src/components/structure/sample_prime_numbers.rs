@@ -19,6 +19,9 @@ component! {
     flags: [copyable],
     default_prop: numbers,
     props {
+        // How many times `resample` drew again (#3011): its draws are its
+        // draw drawn again this many times, saved and restored.
+        resampleCount: by_planner { private, written_by_action },
         // How many it picks: `numItems`, the one name a collection's count
         // has (LISTS-2.3).
         numItems: list_len { rendered },
@@ -37,9 +40,18 @@ component! {
         exclude: Scalars,
         numSamples: Literal(1.0),
     }
+    // `resample` draws again from the same parameters (CHOICES-1.1, #3011).
+    actions { resample: resample }
+    params { RESAMPLES }
     static_count: count,
     children: None,
     planner: Plan(plan),
+}
+
+/// `resample`: one more redraw.
+fn resample(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
+    let at = Props::AT.resampleCount;
+    vec![view.request(at, view.value(at) + 1.0)]
 }
 
 /// Its list: `numSamples` primes, with replacement ([`plan_primes`]).
@@ -50,9 +62,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let on = DrawOn {
         attrs: &[attr::from, attr::to, attr::exclude, attr::numSamples],
         children: false,
+        resample: Some(Props::PORTS.resampleCount),
     };
-    let mut wiring = plan_primes(ctx, n, range, true, Order::Unsorted, Vec::new(), on)?;
-    wiring.set_planned(Planned {});
+    let mut wiring = plan_primes(ctx, n, range, true, Order::Unsorted, Vec::new(), on, None)?;
+    wiring.set_planned(Planned {
+        resampleCount: Wire::param(param::RESAMPLES, 0.0),
+    });
     Ok(wiring)
 }
 

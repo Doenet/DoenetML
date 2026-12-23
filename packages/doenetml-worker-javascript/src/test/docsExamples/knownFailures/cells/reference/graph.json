@@ -1,0 +1,18 @@
+{
+    "reference/graph.mdx#3ba47facd5": {
+        "ref": "#3000",
+        "reason": "cells-unsupported-attribute: attribute 'decorative' is not supported on <graph> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/graph.mdx#835840dcd3": {
+        "ref": "#3163",
+        "reason": "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference"
+    },
+    "reference/graph.mdx#e0c235a51c": {
+        "ref": "#3000",
+        "reason": "cells-unsupported-attribute: attribute 'xTickScaleFactor' is not supported on <graph> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/graph.mdx#f804fe76fa": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    }
+}

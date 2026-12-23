@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -14,10 +11,12 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
+import { useCoreAction } from "./_core-action";
 
 type LineData = {
     props: GraphLabelProps &
@@ -33,15 +32,16 @@ type LineData = {
 
 /** A line. Dragging it moves both of its points; clicking a `switchable`
  * one switches whether it is `dashed`. */
-export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
+export const LineInGraph: BasicComponent<LineData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("line", node.data.id);
     const id = node.data.id;
     // Read when the line is clicked, after the props it was made with.
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalPoints }) => isPoints(numericalPoints, 2),
         create: (board, _props, resync) => {
             const line: JSG.Line = board.create(
@@ -53,30 +53,19 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
                 look.line(),
             );
             line.on("drag", () => {
-                const action: Action = {
-                    component: "line",
-                    actionName: "moveLine",
-                    componentIdx: id,
-                    args: {
-                        point1coords: xy(line.point1),
-                        point2coords: xy(line.point2),
-                    },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("moveLine", {
+                    point1coords: xy(line.point1),
+                    point2coords: xy(line.point2),
+                });
             });
             line.on("up", resync);
             onClick(line, () => {
                 if (!latest.current.switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: "line",
-                    actionName: "switchLine",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("switchLine");
             });
+            sendClicked(line, send, "lineClicked");
             return { objects: [line], line };
         },
         update: (
@@ -99,5 +88,6 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
         }),
         label: { of: (made) => made.line, kind: "line", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

@@ -61,6 +61,13 @@ component! {
         // A grid's spacings, when given as two positive numbers (ADR 0100).
         xGridSpacing: by_planner { rendered },
         yGridSpacing: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        identicalAxisScales: echo("false"),
+        addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true", "false"]),
+        controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
+        hideOffGraphIndicators: echo("false"),
+        decorative: echo("false"),
+        renderer: echo_choice(&["doenet", "prefigure"]),
     }
     // The current core's names of the ranges (`$g.yMax`).
     alternate_names {
@@ -93,15 +100,6 @@ component! {
     }
     planner: Plan(plan),
 }
-
-/// The position of `xmin`: the left edge of the visible x-range.
-pub const XMIN: usize = Props::AT.xmin;
-/// The position of `xmax`: the right edge of the visible x-range.
-pub const XMAX: usize = Props::AT.xmax;
-/// The position of `ymin`: the bottom of the visible y-range.
-pub const YMIN: usize = Props::AT.ymin;
-/// The position of `ymax`: the top of the visible y-range.
-pub const YMAX: usize = Props::AT.ymax;
 
 /// The ranges as given, each its default (±10) when not, and the aspect
 /// ratio: given, else 1; from the scales with `identicalAxisScales` and

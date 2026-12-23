@@ -190,6 +190,20 @@ impl ActionView<'_> {
             .collect()
     }
 
+    /// The request writing entry `k` of named sequence `i` of the
+    /// component, which must be one an action writes
+    /// ([`crate::components::ListProp::written`]).
+    pub fn request_sequence(&self, i: usize, k: usize, value: f64) -> Request {
+        let n = self.doc.comp_cells(self.comp).len();
+        let pi = self
+            .doc
+            .component_type(self.comp)
+            .sequence_slots(n, i)
+            .nth(k)
+            .expect("an entry of the sequence");
+        self.request(pi, value)
+    }
+
     /// The components under the component, in document order, whose type
     /// lists the action `name`, not looking inside one (an answer's
     /// descendants: ADR 0097).
@@ -243,6 +257,11 @@ impl ActionView<'_> {
         out
     }
 
+    /// Whether the component is disabled (ADR 0122).
+    pub fn disabled(&self) -> bool {
+        self.doc.comp_disabled(self.comp)
+    }
+
     /// The component its `target` names (a `Component` attribute), when
     /// that resolved to one.
     pub fn target(&self) -> Option<CompIdx> {
@@ -253,7 +272,14 @@ impl ActionView<'_> {
     /// when its type lists no such action.
     pub fn act(&self, comp: CompIdx, name: &str) -> Vec<Request> {
         self.doc
-            .run_action(comp, name, &[], self.depth + 1, (self.fired, self.math))
+            .run_action(
+                comp,
+                name,
+                &[],
+                self.depth + 1,
+                true,
+                (self.fired, self.math),
+            )
             .unwrap_or_default()
     }
 
@@ -274,7 +300,14 @@ impl ActionView<'_> {
     /// paginator's page): none when its type lists no such action.
     pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
         self.doc
-            .run_action(comp, name, args, self.depth + 1, (self.fired, self.math))
+            .run_action(
+                comp,
+                name,
+                args,
+                self.depth + 1,
+                true,
+                (self.fired, self.math),
+            )
             .unwrap_or_default()
     }
 
@@ -302,11 +335,31 @@ impl Document {
     /// any cell an action may write. Nothing happens when its type lists
     /// no such action.
     pub fn act(&mut self, comp: CompIdx, name: &str, args: &[f64]) -> TickOutcome {
+        self.act_at(comp, name, args, 0, true)
+    }
+
+    /// [`Self::act`], the action run at `depth`: 0 for what a reader does,
+    /// which a disabled component refuses; 1 for the document's own act
+    /// on it (entering an edit, SAVING-2.4), which it doesn't. Without
+    /// `checked`, whether it is disabled was decided before (a child of a
+    /// `<triggerSet>`, ACTIONS-2.1), and isn't asked again.
+    fn act_at(
+        &mut self,
+        comp: CompIdx,
+        name: &str,
+        args: &[f64],
+        depth: u32,
+        checked: bool,
+    ) -> TickOutcome {
         if comp.index() >= self.n_components() {
             return TickOutcome::default();
         }
+        if let Some(children) = self.pressed_in_turn(comp, name) {
+            return self.press_in_turn(comp, children);
+        }
         let (fired, math): Collected = Default::default();
-        let Some(requests) = self.run_action(comp, name, args, 0, (&fired, &math)) else {
+        let Some(requests) = self.run_action(comp, name, args, depth, checked, (&fired, &math))
+        else {
             return TickOutcome::default();
         };
         let requests = self.with_math(requests, math);
@@ -346,8 +399,12 @@ impl Document {
         checked: bool,
         fired: &[(CompIdx, Event)],
     ) -> TickOutcome {
-        // Every request, submit, press and action comes through here.
-        if self.read_only {
+        // Every request, submit, press and action comes through here. A
+        // read-only document refuses them all, but for a reader's
+        // navigation, which changes no work (CORE-REQUESTS row 78, as the
+        // current core's `overrideReadOnly`): turning a paginator's page,
+        // opening or closing a division or a hint.
+        if self.read_only && !(groups.is_empty() && self.is_navigation(requests)) {
             self.drop_pending_typed();
             return TickOutcome {
                 dropped: requests.to_vec(),
@@ -365,6 +422,24 @@ impl Document {
         }
         self.drop_pending_typed();
         out
+    }
+
+    /// Whether `requests` are a reader's navigation and nothing else, which
+    /// a read-only document still takes (CORE-REQUESTS row 78): each on a
+    /// paginator's `currentPage`, a hint's `open` or a division's
+    /// `openState`.
+    fn is_navigation(&self, requests: &[Request]) -> bool {
+        !requests.is_empty()
+            && requests.iter().all(|r| {
+                (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
+                    let flags = self.component_type(c).def().flags;
+                    (flags.navigation || flags.collapsible)
+                        && ["currentPage", "open", "openState"].iter().any(|prop| {
+                            self.prop_cells(c, prop)
+                                .is_some_and(|cells| cells.contains(&r.cell))
+                        })
+                })
+            })
     }
 
     /// Drop each typed text (`Document::typed_text`) no tick wrote.
@@ -477,18 +552,98 @@ impl Document {
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
                 continue;
             };
+            // A read-only document's navigation presses nothing but more
+            // navigation: what a button does is work (CORE-REQUESTS row 78).
+            if self.read_only && self.pressed_in_turn(c, "trigger").is_some() {
+                continue;
+            }
+            if let Some(children) = self.pressed_in_turn(c, "trigger") {
+                let before = self.conditions();
+                let tick = self.press_in_turn(c, children);
+                out.follow_ups += 1;
+                fold(&mut out, tick);
+                let acted = match self.find_key(key) {
+                    Some(c) => self.keyed(&[(c, Event::Act)]),
+                    None => HashSet::new(),
+                };
+                queue.extend(self.follow_ups(&before, &acted));
+                continue;
+            }
             let before = self.conditions();
             let (acted, math): Collected = Default::default();
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, (&acted, &math)) else {
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, true, (&acted, &math))
+            else {
                 continue;
             };
             let requests = self.with_math(requests, math);
+            if self.read_only && !self.is_navigation(&requests) {
+                continue;
+            }
             let acted = self.keyed(&acted.into_inner());
             let mut tick = self.tick(&requests, &[], false);
             self.make_shown_copies(&mut tick);
             out.follow_ups += 1;
             fold(&mut out, tick);
             queue.extend(self.follow_ups(&before, &acted));
+        }
+        out
+    }
+
+    /// The children a `<triggerSet>`'s press presses, by key, each in a
+    /// tick of its own (ACTIONS-2.1): what each does sees what the one
+    /// before it did. None for any other action.
+    fn pressed_in_turn(&self, comp: CompIdx, name: &str) -> Option<Vec<Key>> {
+        if !self.component_type(comp).def().flags.presses_in_turn
+            || !matches!(name, "trigger" | "triggerActions")
+        {
+            return None;
+        }
+        Some(
+            self.children(comp)
+                .filter_map(|k| match k {
+                    Child::Component(k) => Some(self.key(k)),
+                    Child::Text(_) => None,
+                })
+                .collect(),
+        )
+    }
+
+    /// The component with key `key` now, if there is one.
+    fn find_key(&self, key: Key) -> Option<CompIdx> {
+        CompIdx::below(self.n_components()).find(|&c| self.key(c) == key)
+    }
+
+    /// Press `<triggerSet>` `comp`: each of `children` in turn, as a tick
+    /// of its own with its follow-ups, found again by key after the one
+    /// before (which may rebuild); then what waits on the set itself. A
+    /// disabled set presses nothing, and fires nothing that waits on it;
+    /// which children are disabled is decided before any runs, so one
+    /// that a child before it disables still runs (ACTIONS-2.1, ADR 0122).
+    fn press_in_turn(&mut self, comp: CompIdx, children: Vec<Key>) -> TickOutcome {
+        let own = self.key(comp);
+        let mut out = TickOutcome::default();
+        if self.comp_disabled(comp) {
+            return out;
+        }
+        let enabled: Vec<Key> = children
+            .into_iter()
+            .filter(|&key| self.find_key(key).is_some_and(|c| !self.comp_disabled(c)))
+            .collect();
+        for key in enabled {
+            let Some(c) = self.find_key(key) else {
+                continue;
+            };
+            if self.action(c, "trigger").is_none() {
+                continue;
+            }
+            let tick = self.act_at(c, "trigger", &[], 0, false);
+            out.follow_ups += tick.follow_ups;
+            fold(&mut out, tick);
+        }
+        if let Some(c) = self.find_key(own) {
+            let tick = self.tick_and_follow(&[], &[], false, &[(c, Event::Act)]);
+            out.follow_ups += tick.follow_ups;
+            fold(&mut out, tick);
         }
         out
     }
@@ -572,6 +727,15 @@ impl Document {
             }
             let owner =
                 CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&r.cell));
+            // What is being typed is no entry: an input acts when a value
+            // is entered, not on each keystroke (ACTIONS-2.1).
+            if let Some(o) = owner
+                && let Some(at) = self.comp_cells(o).iter().position(|&x| x == r.cell)
+                && let Some(def) = self.component_type(o).prop_defs().get(at)
+                && (def.name.starts_with("immediate") || def.name.starts_with("raw"))
+            {
+                continue;
+            }
             let mut c = owner;
             while let Some(k) = c {
                 if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
@@ -634,7 +798,8 @@ impl Document {
     /// The components a tick presses, in document order: those whose
     /// condition was false `before` it and holds now (one not there before
     /// it, a new iteration's, was not false), and those waiting on an
-    /// event in `fired`.
+    /// event in `fired`. One in a case not shown doesn't act (ACTIONS-1.1),
+    /// and a click on a fixed component presses nothing (INHERITANCE-1.1).
     fn follow_ups(&self, before: &HashMap<Key, bool>, fired: &HashSet<(Key, Event)>) -> Vec<Key> {
         let now = self.conditions();
         let mut out: Vec<CompIdx> = self
@@ -655,11 +820,13 @@ impl Document {
                 let kind = self.component_type(c).def().attributes[attr as usize].kind;
                 if let AttrKind::After(event) = kind
                     && fired.contains(&(self.key(named), event))
+                    && !(event == Event::Click && self.is_fixed(named))
                 {
                     out.push(c);
                 }
             }
         }
+        out.retain(|&c| self.shown(c));
         out.sort_unstable();
         out.dedup();
         out.into_iter().map(|c| self.key(c)).collect()
@@ -667,19 +834,36 @@ impl Document {
 
     /// The requests `comp`'s action `name` makes, recording it and every
     /// action it calls in `fired`; none when its type lists no such
-    /// action, or the chain of calls is too deep.
+    /// action, or the chain of calls is too deep. Without `checked`,
+    /// whether it is disabled was decided before, and isn't asked.
     fn run_action(
         &self,
         comp: CompIdx,
         name: &str,
         args: &[f64],
         depth: u32,
+        checked: bool,
         (fired, math): Sinks<'_>,
     ) -> Option<Vec<Request>> {
         if depth > MAX_ACTION_DEPTH || comp.index() >= self.n_components() {
             return None;
         }
         let action = self.action(comp, name)?;
+        // A disabled component does not act (INHERITANCE-1.4, ADR 0122):
+        // what a reader does to it, and a press of a button or a submit
+        // of an answer from anywhere. An input's part in its answer's
+        // submit (`submit`) is the answer's act, not the input's.
+        let ty = self.component_type(comp);
+        // A read-only document draws everything disabled, but a reader
+        // may still turn its pages (CORE-REQUESTS row 78).
+        let navigation = self.read_only && ty.def().flags.navigation && name == "setPage";
+        if checked
+            && !navigation
+            && self.comp_disabled(comp)
+            && (depth == 0 || ty.is_button() || ty.takes_submissions())
+        {
+            return None;
+        }
         fired.borrow_mut().push((comp, action.event));
         let view = ActionView {
             doc: self,
@@ -714,7 +898,8 @@ impl Document {
     /// whose `immediateValue` is not its `value` (a text input's, a math
     /// input's, a code editor's) runs its `updateValue`, as leaving it
     /// would. After every tick, those of the inputs that aren't shown (a
-    /// case that isn't active withholds them); with `all`, every one: at
+    /// case that isn't active withholds them, or `hide`) or are disabled;
+    /// with `all`, every one: at
     /// a reload, after which nothing is being edited, and after a
     /// rebuild, which withholds inputs or shows them again.
     pub(crate) fn enter_edits(&mut self, out: &mut TickOutcome, all: bool) {
@@ -737,16 +922,18 @@ impl Document {
             .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
             .collect();
         for c in pending {
-            let entered = self.act(c, "updateValue", &[]);
+            // The document enters it, not the reader: a disabled input
+            // takes it.
+            let entered = self.act_at(c, "updateValue", &[], 1, true);
             fold(out, entered);
         }
     }
 
     /// Whether input `c` is out of sight, where an edit in it cannot go
-    /// on (SAVING-2.4): a case around it not active, or it or a component
-    /// around it hidden (`hide`, ADR 0071).
+    /// on (SAVING-2.4): a case around it not active, it disabled (ADR
+    /// 0122), or it or a component around it hidden (`hide`, ADR 0071).
     fn out_of_sight(&self, c: CompIdx) -> bool {
-        if !self.shown(c) {
+        if !self.shown(c) || self.comp_disabled(c) {
             return true;
         }
         let mut at = Some(c);
@@ -824,12 +1011,25 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
 
 /// Click targets (ADR 0092): what a renderer shows as clickable.
 impl Document {
+    /// Whether `comp`'s `fixed` is set now (ADR 0087): a click on it
+    /// presses nothing (INHERITANCE-1.1).
+    fn is_fixed(&self, comp: CompIdx) -> bool {
+        self.component_type(comp)
+            .hold_prop(0)
+            .and_then(|pi| self.comp_cells(comp).get(pi))
+            .is_some_and(|&cell| self.cells[cell.index()] == 1.0)
+    }
+
     /// Whether a click on `comp` presses something: a component the
     /// document presses (ADR 0042) waits on a click of it, through an
     /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
     /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
-    /// core's `clickTarget` says.
+    /// core's `clickTarget` says; a fixed component is no click target
+    /// (INHERITANCE-1.1).
     pub fn click_target(&self, comp: CompIdx) -> bool {
+        if self.is_fixed(comp) {
+            return false;
+        }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
         self.components.links.iter().any(|&(c, attr, named)| {
             named == comp

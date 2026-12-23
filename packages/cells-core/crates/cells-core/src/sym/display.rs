@@ -196,8 +196,66 @@ pub(crate) fn super_subscripts_to_unicode(text: &str) -> String {
     out
 }
 
+/// [`super_subscripts_to_unicode`] undone: each run of Unicode subscript
+/// (superscript) digits and signs written `_(...)` (`^(...)`), so a text
+/// a math showed reads back as the math (#2987): `a₇₊₈₋₉₀` is
+/// `a_(7+8-90)`, `b²` is `b^(2)`.
+pub(crate) fn unicode_to_super_subscripts(text: &str) -> String {
+    const SUB: [char; 10] = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+    const SUP: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+    let plain = |c: char| -> Option<(bool, char)> {
+        if let Some(d) = SUB.iter().position(|&s| s == c) {
+            return Some((false, char::from(b'0' + d as u8)));
+        }
+        if let Some(d) = SUP.iter().position(|&s| s == c) {
+            return Some((true, char::from(b'0' + d as u8)));
+        }
+        match c {
+            '₊' => Some((false, '+')),
+            '₋' => Some((false, '-')),
+            '⁺' => Some((true, '+')),
+            '⁻' => Some((true, '-')),
+            _ => None,
+        }
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut run: Option<(bool, String)> = None;
+    let close = |out: &mut String, run: &mut Option<(bool, String)>| {
+        if let Some((sup, inner)) = run.take() {
+            out.push_str(if sup { "^(" } else { "_(" });
+            out.push_str(&inner);
+            out.push(')');
+        }
+    };
+    for c in text.chars() {
+        match plain(c) {
+            Some((sup, p)) => match &mut run {
+                Some((s, inner)) if *s == sup => inner.push(p),
+                _ => {
+                    close(&mut out, &mut run);
+                    run = Some((sup, p.to_string()));
+                }
+            },
+            None => {
+                close(&mut out, &mut run);
+                out.push(c);
+            }
+        }
+    }
+    close(&mut out, &mut run);
+    out
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn unicode_scripts_read_back_as_written() {
+        use super::unicode_to_super_subscripts as back;
+        assert_eq!(back("a₂-b²"), "a_(2)-b^(2)");
+        assert_eq!(back("a₇₊₈₋₉₀ x²⁺³"), "a_(7+8-90) x^(2+3)");
+        assert_eq!(back("x"), "x");
+    }
+
     use super::*;
 
     fn parse(s: &str) -> Expr {

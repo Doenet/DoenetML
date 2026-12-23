@@ -1,0 +1,22 @@
+<sideBySide>
+    <p><mathInput name="mi1">
+        <label>Enter math here:</label>
+    </mathInput></p>
+    <p>This is some explanatory text next to the math input.</p>
+</sideBySide>
+
+<sbsGroup>
+    <sideBySide>
+        <p><mathInput name="mi2">
+            <label>Another math input:</label>
+        </mathInput></p>
+        <p>More explanatory text.</p>
+    </sideBySide>
+
+    <sideBySide>
+        <p><textInput name="ti1">
+            <label>Enter text here:</label>
+        </textInput></p>
+        <p>Explanatory text for text input.</p>
+    </sideBySide>
+</sbsGroup>

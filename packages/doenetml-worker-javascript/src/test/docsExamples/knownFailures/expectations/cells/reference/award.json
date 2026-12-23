@@ -1,0 +1,11 @@
+{
+    "reference/award.mdx#440b599107": {
+        "ref": "#3640",
+        "reason": "caseInsensitiveMatch on an award is refused",
+        "fails": [
+            "unexpected error cells-unsupported at \"<answer name=\\\"b\\\" type=\\\"text\\\">",
+            "unexpected error cells-unsupported at \"<answer name=\\\"c\\\">",
+            "after step 5 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
+        ]
+    }
+}

@@ -95,19 +95,6 @@ steps:
     - { do: click, name: uvXs, expect: { references: [ { ref: $P, value: "(5,6)" } ] } }
     - { do: click, name: uvCenter, expect: { references: [ { ref: $c.center, value: "(7,8)" } ] } }
     - { do: click, name: uvTail, expect: { references: [ { ref: $v.tail, value: "(-3,-2)" }, { ref: $v.head, value: "(4,3)" } ] } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: $P.xs is an error, and the click changes nothing"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - "after step 1 (click): $P is"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvXs\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvXs\"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvXs\"'
 ```
 
 ```yaml case
@@ -141,14 +128,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point of one coordinate is cells-bad-math, and has no xs property"
+        reason: "a point of one coordinate as a target takes no number (as $Q does not): the click changes nothing, with a warning"
         fails:
-            - "after the load: $Q.x is"
-            - "after the load: unexpected error cells-bad-math"
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs"'
             - "after step 1 (click): $Q.x is"
-            - "after step 1 (click): unexpected error cells-bad-math"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$Q.xs"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
@@ -195,10 +177,4 @@ steps:
           references:
               - { ref: $v.tail, value: "(7,2)" }
               - { ref: $v.head, value: "(9,4)" }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the set's second action doesn't see the head the first moved: the head stays at (5, 6)"
-        fails:
-            - "after step 2 (click): $v.head is"
 ```

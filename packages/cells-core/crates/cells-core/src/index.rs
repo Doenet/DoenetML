@@ -59,11 +59,17 @@ macro_rules! index_type {
                 $name(self.0 + k as u32)
             }
 
-            /// A slice of these as the `u32`s they are, for the wire and for
-            /// hashing.
-            $vis fn as_u32s(v: &[$name]) -> &[u32] {
-                // SAFETY: `$name` is `repr(transparent)` over `u32`.
-                unsafe { std::slice::from_raw_parts(v.as_ptr().cast::<u32>(), v.len()) }
+            /// These as the `u32`s they are, for hashing.
+            $vis fn u32s(v: &[$name]) -> impl ExactSizeIterator<Item = u32> + '_ {
+                v.iter().map(|x| x.0)
+            }
+
+            /// Where a slice of these starts, as `u32`s, for a host that
+            /// reads the core's memory (`cells-wasm`): `$name` is
+            /// `repr(transparent)` over `u32`. A pointer cast is safe Rust;
+            /// the core reads nothing through it.
+            $vis fn u32_ptr(v: &[$name]) -> *const u32 {
+                v.as_ptr().cast::<u32>()
             }
 
             /// `u32`s read from the wire, as these.

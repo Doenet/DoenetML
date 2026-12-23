@@ -108,12 +108,6 @@ expect: { shows: "( 1, 2 ) ( 2, 4 )|( 1, 2 ) + 1" }
 name: a number reference in a math is one operand, not added up
 doenetML: <number name="n">3</number><p><math>$n+1</math></p>
 expect: { shows: "3 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3471"
-        reason: "a math of numbers is added up, as a number would be"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-1.5: what is written inside a value component is part of its value
@@ -169,11 +163,6 @@ expectedFailures:
         reason: "the collect walks into the <math> and finds 3 4 7"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -184,11 +173,6 @@ expectedFailures:
     js:
         ref: "#3219"
         reason: "the collect also finds a math inside the <number>, 6 + 1"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
 ```
@@ -215,23 +199,12 @@ expectedFailures:
         reason: "the collect finds the number 3 inside the <math>"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a name inside a value component still works
 doenetML: <math><number name="k">3</number>+1</math><p>$k</p>
 expect: { shows: 3 + 1 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -310,12 +283,6 @@ expect: { shows: "5.1235 5.1235 (5.12, 1) 5.1" }
 name: a whole-content reference in a number, a text and a p keeps the digits; an expression doesn't
 doenetML: <number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>
 expect: { shows: 5.1235 5.1235 5.1235 5.1235 5.12 + x }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text of a number reference shows every digit: 5.123456"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -564,8 +531,8 @@ notation means a value read and written back through the reference round-trips.
 **Related.** VALUES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.8, LISTS-1.1.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
-plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in `\text{}`); #4049
-(neither core applies a math's `splitSymbols` and `functionSymbols` to a text it reads).
+plain text); #4049 (neither core applies a math's `splitSymbols` and `functionSymbols` to a text
+it reads).
 
 **Cases.**
 
@@ -573,13 +540,6 @@ plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in
 name: a text with isLatex is read as LaTeX in a math of format text
 doenetML: <text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</math>
 expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
-expectedFailures:
-    cells:
-        ref: "#4336"
-        reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"tl\" isLatex>\\frac{x+1}{2'
 ```
 
 ```yaml case
@@ -592,25 +552,12 @@ expectedFailures:
         reason: "the text is parsed as plain text: ＿"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a LaTeX math holding a reference is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">$t</math>"'
 ```
 
 ```yaml case
 name: a .latex property is read as LaTeX
 doenetML: <math name="mm">y/3</math><math>$mm.latex</math>
 expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no latex property: an error, and the math is ＿"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
 ```
 
 ```yaml case
@@ -675,36 +622,18 @@ expectedFailures:
 name: a text in an m goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><p><m>$t</m></p>
 expect: { shows: x^2 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text of letters in an m is not wrapped as words
 doenetML: <setup><text name="t">abc</text></setup><p><m>$t</m></p>
 expect: { shows: abc }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{abc}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an me goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><me>$t + 1</me>
 expect: { shows: x^2 + 1 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2} + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -730,24 +659,12 @@ expectedFailures:
 name: a text in an md goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><md><mrow>$t</mrow></md>
 expect: { shows: "\\notag x^2" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\notag \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an m is not escaped
 doenetML: <setup><text name="t">\frac{1}{2}</text></setup><p><m>$t</m></p>
 expect: { shows: "\\frac{1}{2}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{\\frac{1}{2}}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -773,12 +690,6 @@ expectedFailures:
 name: a text written in \text{} in an m shows as words
 doenetML: <setup><text name="t">two words</text></setup><p><m>\text{$t}</m></p>
 expect: { shows: "\\text{two words}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in a second \\text{}: \\text{ \\text{two words} }"
-        fails:
-            - "after the load: shows"
 ```
 
 ---
@@ -841,10 +752,10 @@ steps:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input that names nothing reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
@@ -890,12 +801,6 @@ expect:
     shows: 1, 2, 3 [0] end
     diagnostics:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input that names nothing reports nothing"
-        fails:
-            - 'after the load: no info at "<math extend=\"$l[$i]\" hide/>"'
 ```
 
 ```yaml case
@@ -966,20 +871,6 @@ doenetML: |
     <p>$r2[2].Q.z</p>
 expect:
     shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
-expectedFailures:
-    cells:
-        ref: "#2989, #3825"
-        reason: "a point of one coordinate is cells-bad-math, a repeat over a repeat is cells-unsupported, and z of a point of two is cells-unknown-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">($i)</point>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.x'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.x"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.y'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r2\" valueName=\"ev\">$ev.z'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.z"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r2[2].Q.z"'
 ```
 
 ```yaml case
@@ -1006,10 +897,10 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -1196,11 +1087,6 @@ expectedFailures:
         reason: "the entry and the sum are NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the sum is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1225,24 +1111,12 @@ expectedFailures:
         reason: "the number made from $P.z is NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a point has no z property: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.z"'
 ```
 
 ```yaml case
 name: an angle whose measure nothing gives is a blank
 doenetML: <angle/><p>end</p>
 expect: { shows: ＿ end }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare angle is a right angle: 1.570796327"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1494,10 +1368,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ### VALUES-2.5: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank
@@ -1652,12 +1526,6 @@ expectedFailures:
 name: a vector takes the point's order, and x alone gives two coordinates
 doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
-expectedFailures:
-    cells:
-        ref: "#3432"
-        reason: "a vector's content comes before its x: (5, 6)"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2097,15 +1965,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>ture</boolean>"'
             - 'after the load: no warning at "<boolean>not x</boolean>"'
             - 'after the load: no warning at "<boolean>x and true</boolean>"'
-    cells:
-        ref: "#3540"
-        reason: "no warning: the word is read as a math, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<boolean>hello</boolean>"'
-            - 'after the load: no warning at "<boolean>x</boolean>"'
-            - 'after the load: no warning at "<boolean>ture</boolean>"'
-            - 'after the load: no warning at "<boolean>not x</boolean>"'
-            - 'after the load: no warning at "<boolean>x and true</boolean>"'
 ```
 
 ```yaml case
@@ -2162,16 +2021,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
-    cells:
-        ref: "#3553"
-        reason: "a number made by a function or by arithmetic is true when it isn't zero, with no warning: true|true|true|false|true"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>2*3</boolean>"'
             - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
 ```
@@ -2269,8 +2118,6 @@ expectedFailures:
         ref: "#3163"
         reason: "a comparison in credit doesn't parse: an error"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
 ```
 
@@ -2397,9 +2244,7 @@ expectedFailures:
         ref: "#3553"
         reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
         fails:
-            - "after the load: shows"
             - 'no warning at "$n'
-            - 'no warning at "$b'
             - "after step 9 (submit): shows"
             - "after step 17 (submit): shows"
 ```
@@ -2513,8 +2358,8 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "$bl[1]"'
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): no warning at "$bl[1]"'
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ---
@@ -2559,11 +2404,6 @@ expectedFailures:
         reason: "all three are false, silently"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1326"
-        reason: "all three are false, silently"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2591,11 +2431,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>isNumber(3)</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>IsInteger(3)</boolean>"'
-    cells:
-        ref: "#3163"
-        reason: "both false: the tests aren't read"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-2.8: a `<number>` reads text as a `<math>` does
@@ -2680,12 +2515,6 @@ expectedFailures:
         reason: "parseScientificNotation is an invalid attribute on <number> (e0004)"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "parseScientificNotation"'
-    cells:
-        ref: "#1849"
-        reason: "parseScientificNotation is unsupported on <number>, a box, and NaN"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</'
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written
@@ -2711,12 +2540,6 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 name: isNumber reads the expression as written
 doenetML: <isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>
 expect: { shows: false true false true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an <isNumber>'s value shows as 0 and 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2727,11 +2550,6 @@ expectedFailures:
     js:
         ref: "#1797"
         reason: "isnumber(x-x) is true: it simplifies first"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "isnumber() is false for both"
         fails:
             - "after the load: shows"
 ```
@@ -2771,12 +2589,6 @@ expectedFailures:
         reason: "numCharacters is 9: the spaces are kept"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2988"
-        reason: "a text has no numCharacters property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.numCharacters"'
 ```
 
 ```yaml case

@@ -29,6 +29,10 @@ pub(crate) mod math_ops;
 pub(crate) mod pattern;
 pub(crate) mod solve;
 
+/// A blank to write on in math notation, as `@doenet/utils`'
+/// `MATH_BLANK_LATEX`: what an empty input written inside it shows.
+pub(crate) const MATH_BLANK_LATEX: &str = "\\underline{\\hspace{2em}}";
+
 pub use compare::{CompareOpts, SetRel};
 pub use display::Display;
 pub use engine::Engine;

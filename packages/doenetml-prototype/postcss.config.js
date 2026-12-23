@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import postcss from "postcss";
 import tailwindNesting from "tailwindcss/nesting/index.js";
 import tailwindcss from "tailwindcss";
 import autoprefixer from "autoprefixer";
@@ -38,21 +41,29 @@ import autoprefixer from "autoprefixer";
  *    for any word in the sources that names one. The document's own rules
  *    are written under `.doenet-document` (or `:where(.doenet-document)`).
  *
+ * 3. Tailwind's preflight is the editor's alone: `@editor-preflight` (in
+ *    `src/styles/base.css`, with Tailwind's own preflight turned off) puts it
+ *    there, scoped as in 1 but to the editor's roots, so the document is
+ *    drawn on `DoenetViewer`'s base instead: the browser's defaults and
+ *    DoenetML.css's viewer rules (`.doenet-viewer …`, #2929).
+ *
  * The editor's UI (`src/editor/`) keeps its own class names (`.editor-viewer`,
  * `.ui-*`): its popups are portalled into `document.body`, outside any root
  * but their own.
  */
 
-// The elements the prototype renders whole: the document, the editor, and
-// the editor's popups, which Ariakit portals into `document.body`.
-const ROOTS = [
-    ".doenet-document",
+// The elements the prototype renders whole: the document in its frame
+// (`DoenetViewer`'s `.doenet-viewer`), the editor, and the editor's popups,
+// which Ariakit portals into `document.body`.
+const EDITOR_ROOTS = [
     ".editor-viewer",
     ".ui-modal",
     ".ui-modal-backdrop",
     ".ui-dropdown-menu",
 ];
+const ROOTS = [".doenet-viewer", ".doenet-document", ...EDITOR_ROOTS];
 const WHERE_ROOTS = `:where(${ROOTS.join(", ")})`;
+const WHERE_EDITOR_ROOTS = `:where(${EDITOR_ROOTS.join(", ")})`;
 const WHERE_DOCUMENT = ":where(.doenet-document)";
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "src");
@@ -99,7 +110,7 @@ function splitSelectors(selector) {
     return parts.filter((p) => p !== "");
 }
 
-function scopeSelector(s, documentCss) {
+function scopeSelector(s, documentCss, roots = WHERE_ROOTS) {
     if (ROOTS.some((root) => s.includes(root))) {
         return [s];
     }
@@ -107,18 +118,28 @@ function scopeSelector(s, documentCss) {
         return documentCss ? [`${WHERE_DOCUMENT} ${s}`] : [s];
     }
     if (s === "html" || s === ":host" || s === ":root") {
-        return [WHERE_ROOTS];
+        return [roots];
     }
     if (s === "body") {
         return [];
     }
     if (s === "*") {
-        return [WHERE_ROOTS, `${WHERE_ROOTS} *`];
+        return [roots, `${roots} *`];
     }
+    // A pseudo-element: on the roots themselves and in them.
     if (s.startsWith("::")) {
-        return [`${WHERE_ROOTS}${s}`, `${WHERE_ROOTS} ${s}`];
+        return [`${roots}${s}`, `${roots} ${s}`];
     }
-    return [`${WHERE_ROOTS} ${s}`];
+    // DoenetML.css's theme (`[data-theme="dark"]`, on the div around
+    // `.doenet-viewer`, as `DoenetViewer` draws it): on the roots inside a
+    // themed element, and on and in a root that is themed itself.
+    if (s.startsWith("[data-theme")) {
+        const end = s.indexOf("]") + 1;
+        const theme = s.slice(0, end);
+        const rest = s.slice(end);
+        return [`${theme} ${roots}${rest}`, `${roots}${s}`, `${roots} ${s}`];
+    }
+    return [`${roots} ${s}`];
 }
 
 function insideKeyframes(node) {
@@ -157,8 +178,34 @@ const scopeToPrototype = () => ({
 });
 scopeToPrototype.postcss = true;
 
+/** `@editor-preflight;`: Tailwind's preflight, for the editor's roots. */
+const editorPreflight = () => ({
+    postcssPlugin: "doenet-editor-preflight",
+    // `Once`, before Tailwind's, which resolves its `theme()` calls.
+    Once(root) {
+        root.walkAtRules("editor-preflight", (atRule) => {
+            const from = createRequire(import.meta.url).resolve(
+                "tailwindcss/src/css/preflight.css",
+            );
+            const preflight = postcss.parse(readFileSync(from, "utf8"), {
+                from,
+            });
+            preflight.walkRules((rule) => {
+                const selectors = splitSelectors(rule.selector).flatMap((s) =>
+                    scopeSelector(s, false, WHERE_EDITOR_ROOTS),
+                );
+                if (selectors.length === 0) rule.remove();
+                else rule.selector = [...new Set(selectors)].join(",\n");
+            });
+            atRule.replaceWith(preflight.nodes);
+        });
+    },
+});
+editorPreflight.postcss = true;
+
 export default {
     plugins: [
+        editorPreflight(),
         tailwindNesting(),
         tailwindcss(),
         scopeToPrototype(),

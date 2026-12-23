@@ -1,0 +1,22 @@
+{
+    "name": "sample-ode-initial",
+    "tier": "sample",
+    "mechanism": "math inputs driving an ODE system's initial conditions",
+    "source": {
+        "file": "sample-ode-initial.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "ic1",
+            "value": "2x"
+        }
+    ],
+    "keys": [
+        {
+            "target": "ic1",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
+    "notes": "From packages/docs-nextra/content/reference/odeSystem.mdx, the example at line 490. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

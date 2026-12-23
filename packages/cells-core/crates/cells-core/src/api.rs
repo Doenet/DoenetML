@@ -401,6 +401,11 @@ pub struct AnswerChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub name: Option<String>,
+    /// Its id in the viewer's page, as its element's `htmlId`: the
+    /// shortest reference to it from the document (`s.P`, `r:2:1`), else
+    /// `_id_<n>`. Never absent, and distinct between answers, so a host
+    /// can record and look up each answer's submissions under it.
+    pub root_name: String,
     /// As last submitted.
     pub credit_achieved: f64,
     /// How many times it was submitted.
@@ -429,6 +434,10 @@ pub struct Submission {
     pub response: Vec<Value>,
     /// The responses, as text.
     pub response_text: Vec<String>,
+    /// Where each response comes from: the name a field of the answer's
+    /// responses reaches its input by (`ti`, `sec1.m`, ANSWERS-1.2), or
+    /// none for a value the answer records or an input with no name.
+    pub response_sources: Vec<Option<String>>,
     /// The type of each response.
     pub component_types: Vec<String>,
 }
@@ -589,6 +598,12 @@ pub struct ElementData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub html_id: Option<String>,
+    /// The DAST node it was built from, numbered as `Diagnostic.node` is,
+    /// so an editor can go from the element to its source. None for one
+    /// built from no node of its own (the input an answer makes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub node: Option<u32>,
     /// The values of its props. JSON has no NaN: a number prop that may be
     /// NaN is `number | null`, and a viewer reads null as NaN.
     #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
@@ -625,6 +640,25 @@ pub struct WritableProp {
 pub struct ErrorData {
     /// The element's id.
     pub id: ComponentIdx,
+    /// Where in the source what it shows is: the position the document's
+    /// diagnostics give the diagnostic it shows (`getDiagnostics`), so a
+    /// viewer can say where it was found. None for a box no diagnostic of
+    /// the source makes (a failed rebuild's), and as the core's view sends
+    /// it: the core API fills it in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub position: Option<Position>,
+    /// The DAST node it stands for, numbered as `Diagnostic.node` is; None
+    /// for a box about no node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub node: Option<u32>,
+    /// The view's own: which of the document's diagnostics, in the core's
+    /// order, the box shows. The core API reads it for `position` and
+    /// sends it no further.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub diagnostic: Option<u32>,
 }
 
 /// What an error box shows.
@@ -756,7 +790,17 @@ pub struct DocumentAnswer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub name: Option<String>,
-    /// Where it is in the source.
+    /// Its id in the viewer's page, as its element's `htmlId` (`s.P`,
+    /// `r:2:1`, `_id_<n>`), as [`AnswerChange::root_name`] gives it.
+    pub root_name: String,
+    /// The shortest path from the document that resolves to it, as
+    /// `resolvePath` takes it (`r[2].a`); none for an answer no path of
+    /// names reaches alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub path: Option<String>,
+    /// Where it is in the source: where its `<answer>` is written, for
+    /// each the source makes of it (a repeat's).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub position: Option<Position>,
@@ -857,6 +901,7 @@ mod tests {
                     data: ElementData {
                         id: 1,
                         html_id: None,
+                        node: None,
                         props: BTreeMap::from([("value".into(), json!("x"))]),
                         writable: vec![
                             WritableProp {

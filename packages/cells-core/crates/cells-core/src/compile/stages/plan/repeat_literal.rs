@@ -15,11 +15,12 @@ use crate::components::EntryKind;
 /// over: by its pieces' tag, else its `type` (math by default, as the
 /// normalizer reads it); None when `for` is one reference (`$l`) or
 /// absent. Reads `type`, so the attribute is not refused as unread.
-pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Option<EntryKind> {
+pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, row: &Elem) -> Option<EntryKind> {
     let d = rd.dast;
-    if let Some(kind) = typed_sequence(rd, el) {
+    if let Some(kind) = typed_sequence(rd, row) {
         return Some(kind);
     }
+    let el = row.attr_node(d, "for");
     let a = d.attr_peek(el, "for")?;
     // Pieces the normalizer made elements; a lone reference, or references
     // alone, it leaves as written.
@@ -33,7 +34,9 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Opti
         "boolean" => EntryKind::Boolean,
         _ => EntryKind::Math,
     };
-    let written = d.attr(el, "type").and_then(|t| rd.attr_text(t));
+    let written = d
+        .attr(row.attr_node(d, "type"), "type")
+        .and_then(|t| rd.attr_text(t));
     Some(
         match pieces.iter().find(|&&n| d.kind(n) == NodeKind::Element) {
             Some(&n) => kind(d.str(n)),
@@ -42,18 +45,75 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Opti
     )
 }
 
+/// The references of a `<repeat>`'s `for` when it is several references
+/// and nothing else (`for="$l $m8 $m7"`); None otherwise.
+pub(in crate::compile) fn refs_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {
+    refs_of_for(d, el).filter(|m| m.len() > 1)
+}
+
+/// The references of a `<repeat>`'s `for` when it is references and
+/// nothing else, one or several.
+pub(in crate::compile) fn refs_of_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {
+    let a = d.attr_peek(el, "for")?;
+    let mut macros = Vec::new();
+    for &n in d.attr_children(a) {
+        match d.kind(n) {
+            NodeKind::Macro => macros.push(n),
+            NodeKind::Text if d.str(n).trim().is_empty() => {}
+            NodeKind::Other => {}
+            _ => return None,
+        }
+    }
+    (!macros.is_empty()).then_some(macros)
+}
+
+/// The kind of value a component of type `ty` is when a repeat's `for`
+/// names it whole and it is one value (REPEATS-2.1): a number, a text or a
+/// boolean, one item. None for anything else, a math included, whose
+/// entries are its items (ADR 0041, decision 2).
+pub(in crate::compile) fn one_value_kind(ty: ComponentType) -> Option<EntryKind> {
+    use crate::components::TextKind;
+    if ty.def().list.is_some()
+        || ty.structure_kind().is_some()
+        || ty.handle_sel().is_some()
+        || ty
+            .typing()
+            .is_none_or(|t| t.kind != crate::components::types::TypeKind::Value)
+    {
+        return None;
+    }
+    match ty.text_kind()? {
+        TextKind::Number(_) => Some(EntryKind::Number),
+        TextKind::Text(_) => Some(EntryKind::Text),
+        TextKind::Boolean(_) => Some(EntryKind::Boolean),
+        _ => None,
+    }
+}
+
 /// The kind of value a `<repeatForSequence type="letters">` or
 /// `type="math"` iterates over (ADR 0074): a text or a math; None for
 /// any other element.
-fn typed_sequence(rd: &SourceReader<'_>, el: NodeId) -> Option<EntryKind> {
+fn typed_sequence(rd: &SourceReader<'_>, row: &Elem) -> Option<EntryKind> {
     use crate::components::values::typed_sequence::SeqKind;
     let d = rd.dast;
-    if d.str(el) != "repeatForSequence" {
+    // A rebuilt copy is of its source's tag (a bare `$r` is no element).
+    let tag_node = if row.source != NodeId::NONE {
+        row.source
+    } else {
+        row.node
+    };
+    if d.kind(tag_node) != NodeKind::Element || d.str(tag_node) != "repeatForSequence" {
         return None;
     }
-    let written = d.attr_peek(el, "type").and_then(|a| rd.attr_text(a));
+    let written = d
+        .attr_peek(row.attr_node(d, "type"), "type")
+        .and_then(|a| rd.attr_text(a));
     match SeqKind::of(written.as_deref()) {
-        SeqKind::Number => None,
+        // Numbers counted when compiled when it excludes some (#3003).
+        SeqKind::Number => d
+            .attr_peek(row.attr_node(d, "exclude"), "exclude")
+            .is_some_and(|a| rd.attr_text(a).is_some())
+            .then_some(EntryKind::Number),
         kind => Some(kind.entry()),
     }
 }
@@ -94,17 +154,16 @@ impl Planning<'_> {
         e: ElemId,
         kind: EntryKind,
     ) -> Result<()> {
-        let Elem {
-            node: el,
-            name_scope: scope,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e).clone();
+        let scope = row.name_scope;
         let d = self.rd.dast;
-        if typed_sequence(&self.rd, el).is_some() {
-            let pieces = self.typed_sequence_pieces(el, kind)?;
+        if typed_sequence(&self.rd, &row).is_some() {
+            let pieces = self.typed_sequence_pieces(&row, kind)?;
             return self.plan_repeat_over_pieces(t, e, kind, pieces);
         }
-        let a = d.attr(el, "for").expect("a literal `for`");
+        let a = d
+            .attr(row.attr_node(d, "for"), "for")
+            .expect("a literal `for`");
         let mut pieces = Vec::new();
         // Plain numbers stay numbers, of any type (ADR 0043): a math list
         // of them is numbers, unless one piece is no number.
@@ -124,6 +183,13 @@ impl Planning<'_> {
                 // 0041, decision 9).
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, scope, n)?;
+                    // A group is its items, in its place (REPEATS-2.1).
+                    if let Some(refs) = self.group_items_of(t, e, p)? {
+                        for q in refs {
+                            pieces.push(self.piece_ref(kind, q));
+                        }
+                        continue;
+                    }
                     let spliced =
                         self.list_entries(t, e, vec![ListPiece::Reference(p)], f64::INFINITY)?;
                     for entry in spliced {
@@ -150,13 +216,13 @@ impl Planning<'_> {
     /// that type counts them (ADR 0074): each letters' string interned, a
     /// text; each expression a given math. A parameter that is no literal
     /// is refused, as for a static sequence of that type.
-    fn typed_sequence_pieces(&mut self, el: NodeId, kind: EntryKind) -> Result<Vec<Source>> {
+    fn typed_sequence_pieces(&mut self, row: &Elem, kind: EntryKind) -> Result<Vec<Source>> {
         use crate::components::values::typed_sequence::{TypedParams, letter_run, math_values};
         let d = self.rd.dast;
         // Read, so none is refused as unread.
-        d.attr(el, "type");
+        d.attr(row.attr_node(d, "type"), "type");
         let text = |name: &str| -> Result<Option<String>> {
-            let Some(a) = d.attr(el, name) else {
+            let Some(a) = d.attr(row.attr_node(d, name), name) else {
                 return Ok(None);
             };
             match self.rd.attr_text(a) {
@@ -189,7 +255,37 @@ impl Planning<'_> {
             length,
             exclude,
         };
-        Ok(if kind == EntryKind::Text {
+        Ok(if kind == EntryKind::Number {
+            // Numbers: the run its parameters give, less the excluded.
+            let number = |name: &str, v: &Option<String>| -> Result<Option<f64>> {
+                v.as_deref()
+                    .map(|s| {
+                        s.trim().parse::<f64>().map_err(|_| Error::BadValue {
+                            attr: name.into(),
+                            text: s.trim().into(),
+                        })
+                    })
+                    .transpose()
+            };
+            let excluded: Vec<f64> = params
+                .exclude
+                .iter()
+                .filter_map(|x| x.trim().parse::<f64>().ok())
+                .collect();
+            let Some((from, step, n)) = crate::program::sequence_parameters(
+                number("from", &params.from)?,
+                number("to", &params.to)?,
+                number("step", &params.step)?,
+                params.length,
+            ) else {
+                return Ok(Vec::new());
+            };
+            (0..n.max(0.0).min(crate::limits::MAX_VEC_IN as f64) as usize)
+                .map(|k| from + k as f64 * step)
+                .filter(|v| !excluded.iter().any(|x| (x - v).abs() < 1e-10))
+                .map(Source::constant)
+                .collect()
+        } else if kind == EntryKind::Text {
             let run = letter_run(&params)?;
             run.numbers()?
                 .into_iter()
@@ -248,14 +344,12 @@ impl Planning<'_> {
         let [port] = item.entry_ports()[..] else {
             unreachable!("a value's row has one entry port")
         };
-        let repeat = self.ar.push_ref(RefPlan {
-            hops: 1,
-            steps: vec![Step::Elem(e)],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Spelled("(repeat)".into()),
-            node: NodeId::NONE,
-        });
+        let repeat = self.ar.push_ref(RefPlan::made(
+            1,
+            vec![Step::Elem(e)],
+            None,
+            RefDisplay::Spelled("(repeat)".into()),
+        ));
         let n_table = item.prop_defs().len();
         // Hidden ports of the item after its table: the position, then
         // an alias of each piece (a text is read by the choose only as

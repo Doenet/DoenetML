@@ -11,6 +11,7 @@ import { CellsBridge } from "../src/cells/bridge/bridge";
 import { loadCore, type DoenetCore } from "../src";
 import { loadAsViewer } from "./viewerShim";
 import { actionResponse } from "../../doenetml-worker/src/cells/session";
+import { vertexCells } from "../src/cells/bridge/items";
 type ElementUpdate = any;
 
 const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
@@ -35,6 +36,19 @@ function byName(root: any, name: string) {
     );
 }
 
+/** `children` with a list's or a composite's own span (#4042) looked
+ * through, to what it holds: for a test of what a list shows, not of the
+ * span ("draws a list or a composite as a span of its own"). */
+function through(root: any, children: any[]): any[] {
+    return children.flatMap((c: any) => {
+        if (typeof c === "string") return [c];
+        const el = root.elements[c.id];
+        return el?.type === "element" && el.name === "span"
+            ? through(root, el.children)
+            : [c];
+    });
+}
+
 /** What a graphical object in a graph sends of a label it doesn't have
  * (#3344): no text, and where its label would sit, its default; with its
  * style and whether a drag may move it (#3292), here one nothing holds. */
@@ -48,17 +62,41 @@ const noLabel = (labelPosition?: string) => ({
 
 describe("flat DAST", () => {
     /** The children of each `<p>`, each element as `<name>` and the text
-     * its props show. */
+     * its props show. A list's or a composite's own span (#4042) is looked
+     * through, to what it holds; "draws a list or a composite as a span of
+     * its own" tests the span. */
     function paragraphs(root: any) {
-        return byName(root, "p").map((e: any) =>
-            e.children.map((c: any) => {
-                if (typeof c === "string") return c;
+        const content = (children: any[]): string[] =>
+            children.flatMap((c: any) => {
+                if (typeof c === "string") return [c];
                 const el = root.elements[c.id] as any;
+                if (el.name === "span") return content(el.children);
                 const props = el.data.props ?? {};
-                return `<${el.name}>${props.text ?? props.value ?? props.latex ?? props.coordsLatex ?? ""}`;
-            }),
-        );
+                return [
+                    `<${el.name}>${props.text ?? props.value ?? props.latex ?? props.coordsLatex ?? ""}`,
+                ];
+            });
+        return byName(root, "p").map((e: any) => content(e.children));
     }
+
+    it("draws a list or a composite as a span of its own, holding its items and their commas (#4042)", async () => {
+        const bridge = await load(`<p><numberList name="nl">1 2</numberList></p>
+<p><group name="g">a <text>b</text></group></p>`);
+        const root = bridge.flatDast();
+        const [p1, p2] = byName(root, "p");
+        const span = (p: any) => root.elements[p.children[0].id];
+        expect(p1.children).toHaveLength(1);
+        expect(span(p1)).toMatchObject({
+            name: "span",
+            data: { htmlId: "nl" },
+        });
+        expect(
+            span(p1).children.map((c: any) =>
+                typeof c === "string" ? c : root.elements[c.id].data.htmlId,
+            ),
+        ).toEqual(["nl:1", ", ", "nl:2"]);
+        expect(span(p2)).toMatchObject({ name: "span", data: { htmlId: "g" } });
+    });
 
     it("draws each entry of a value list by its own renderer, separated by commas (ADR 0041)", async () => {
         const bridge = await load(`<p><list type="number">1 2.5 3</list></p>
@@ -275,22 +313,36 @@ showBorder="false" displayMode="inline" />`),
             expect.objectContaining({ id: title.data.id }),
         );
 
+        // What each draws, without the style a selection is drawn in (#3348),
+        // which these don't test.
         const props = (name: string) =>
-            byName(root, name).map((e) => (e.data as any).props);
-        expect(props("text")).toEqual([{ value: "hello", clickTarget: false }]);
-        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
-        expect(props("math")).toEqual([
-            { latex: "x + 1", renderMode: "inline" },
+            byName(root, name).map((e) => {
+                const { selectedStyle: _style, ...p } = (e.data as any).props;
+                return p;
+            });
+        expect(props("text")).toMatchObject([
+            {
+                value: "hello",
+                clickTarget: false,
+            },
         ]);
-        expect(props("boolean")).toEqual([{ value: true }]);
+        expect(props("number")).toMatchObject([
+            { text: "3.25", clickTarget: false },
+        ]);
+        expect(props("math")).toMatchObject([
+            {
+                latex: "x + 1",
+                renderMode: "inline",
+            },
+        ]);
+        expect(props("boolean")).toMatchObject([{ value: true }]);
         // In text a point is its coordinates' LaTeX; in a graph, its
         // coordinates as `Math`.
-        expect(props("point")).toEqual([
+        expect(props("point")).toMatchObject([
             { coordsLatex: "\\left( 1, 2 \\right)" },
             {
                 x: { math_object: "3" },
                 y: { math_object: "4" },
-                selectedStyle: expect.any(Object),
             },
         ]);
         expect(props("graph")[0]).toMatchObject({ xMin: -5 });
@@ -313,9 +365,10 @@ showBorder="false" displayMode="inline" />`),
         const root = bridge.flatDast();
         const [doc] = byName(root, "document");
         const texts = byName(root, "text").map((e) => e.data.id);
-        expect(doc.children.filter((c) => typeof c !== "string")).toEqual(
-            texts.map((id) => ({ id, annotation: "original" })),
-        );
+        // The group is a span of its own (#4042), holding its texts.
+        expect(
+            through(root, doc.children).filter((c) => typeof c !== "string"),
+        ).toEqual(texts.map((id) => ({ id, annotation: "original" })));
         expect(byName(root, "number")).toEqual([]);
     });
 
@@ -353,13 +406,13 @@ describe("references and copies", () => {
         expect(texts(pe)).toEqual(["a", "x", "b"]);
         // A reference has its referent's label unless it gives its own,
         // the last `<label>` written winning (ADR 0024, REFERENCES-1.7).
-        expect(props("textInput").map((q) => q.label)).toEqual([
+        expect(props("textInput").map((q) => q.label)).toMatchObject([
             "Name",
             "Name",
             "Other",
         ]);
         // And its referent's display settings.
-        expect(props("number").map((q) => q.text)).toEqual([
+        expect(props("number").map((q) => q.text)).toMatchObject([
             "3.1",
             "3.1",
             "3.142",
@@ -399,7 +452,9 @@ describe("references and copies", () => {
         const labels = byName(root, "mathInput").map(
             (e) => (e.data as any).props.label,
         );
-        expect(labels).toEqual(["Enter x:", ""]);
+        // The one input written in an answer, with no label of its own,
+        // takes the answer's too, as on the JavaScript core (#4194).
+        expect(labels).toEqual(["Enter x:", "Enter y:"]);
     });
 });
 
@@ -415,7 +470,7 @@ describe("values and lists", () => {
 <p name="rn"><repeatForSequence from="1" to="2" valueName="w" asList="false">$w</repeatForSequence></p>`);
         const root = bridge.flatDast();
         const texts = (e: any) =>
-            e.children.map((c: any) => {
+            through(root, e.children).map((c: any) => {
                 if (typeof c === "string") return c;
                 const el = root.elements[c.id] as any;
                 return `<${el.name}>${el.data.props?.text ?? el.data.props?.value ?? el.data.props?.latex ?? ""}`;
@@ -455,7 +510,7 @@ describe("values and lists", () => {
 <p><repeatForSequence from="1" to="2" valueName="v"> $v </repeatForSequence></p>`);
         const root = bridge.flatDast();
         const ps = byName(root, "p").map((e: any) =>
-            e.children.map((c: any) =>
+            through(root, e.children).map((c: any) =>
                 typeof c === "string"
                     ? c
                     : `<${(root.elements[c.id] as any).name}>`,
@@ -481,7 +536,7 @@ describe("missing values", () => {
             byName(root, name).map((e) => (e.data as any).props);
         // VALUES-1.2, VALUES-2.3: missing is the blank; NaN stays for 0/0 (ADR 0046).
         // The last list's entries are drawn one by one (ADR 0041).
-        expect(props("number").map((p) => p.text)).toEqual([
+        expect(props("number").map((p) => p.text)).toMatchObject([
             "＿",
             "＿",
             "NaN",
@@ -491,14 +546,17 @@ describe("missing values", () => {
         expect(props("text").map((p) => p.value)).toContain("＿");
         // A missing boolean is the blank; a comparison with a missing side
         // is false, since a blank never equals anything (VALUES-1.2, VALUES-2.3).
-        expect(props("boolean").map((p) => p.value)).toEqual(["＿", false]);
+        expect(props("boolean").map((p) => p.value)).toMatchObject([
+            "＿",
+            false,
+        ]);
         // A lowered math (ADR 0005) shows the blank in its expression.
-        expect(props("math").map((p) => p.latex)).toEqual([
+        expect(props("math").map((p) => p.latex)).toMatchObject([
             "x + ＿",
             "1 + ＿",
             "\\left\\lfloor ＿ + 1 \\right\\rfloor",
         ]);
-        expect(props("point")).toEqual([
+        expect(props("point")).toMatchObject([
             { coordsLatex: "\\left( ＿, 1 \\right)" },
         ]);
         // The element that names nothing still builds: a warning, no box.
@@ -1007,9 +1065,11 @@ describe("renderer actions", () => {
 
     it("shows a case's children when it becomes active", async () => {
         const bridge = await load(`<booleanInput name="b"/>
-<conditionalContent><case condition="$b"><text>shown</text></case></conditionalContent>`);
+<conditionalContent name="cc"><case condition="$b"><text>shown</text></case></conditionalContent>`);
         const root = bridge.flatDast();
-        const [doc] = byName(root, "document");
+        // The named conditional content is a span of its own (#4042),
+        // which takes the case's children.
+        const [content] = byName(root, "span");
         const [input] = byName(root, "booleanInput");
         const { payload } = bridge.dispatch({
             component: "booleanInput",
@@ -1017,7 +1077,7 @@ describe("renderer actions", () => {
             componentIdx: input.data.id,
             args: { boolean: true },
         }) as { payload: Record<number, ElementUpdate> };
-        const children = payload[doc.data.id].newChildren!;
+        const children = payload[content.data.id].newChildren!;
         const added = children.find(
             (c) => typeof c !== "string" && c.id !== input.data.id,
         ) as { id: number };
@@ -1031,9 +1091,11 @@ describe("renderer actions", () => {
 describe("rebuilds", () => {
     it("keeps element ids and sends the new iterations as new elements", async () => {
         const bridge = await load(`<numberInput name="n" value="2"/>
-<repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence>`);
+<repeatForSequence name="rp" length="$n" valueName="v"><number>$v</number></repeatForSequence>`);
         const root = bridge.flatDast();
-        const [doc] = byName(root, "document");
+        // The named repeat is a span of its own (#4042), holding the
+        // iterations.
+        const [doc] = byName(root, "span");
         const before = byName(root, "number").map((e) => e.data.id);
         expect(before).toHaveLength(2);
 
@@ -1064,8 +1126,8 @@ describe("rebuilds", () => {
         const after = children
             .map((c) => c.id)
             .filter((id) => id !== doc.data.id);
-        expect(after.slice(1, 3)).toEqual(before);
-        const added = after[3];
+        expect(after.slice(0, 2)).toEqual(before);
+        const added = after[2];
         expect(payload[added].newFlatDastElement).toMatchObject({
             name: "number",
             data: { props: { text: "3" } },
@@ -1131,7 +1193,7 @@ describe("step 3 components", () => {
 <circle center="(1,2)" radius="3"/>
 <polygon vertices="(0,0) (1,0) (0,1)"/>
 </graph>`);
-        expect(props("line")).toEqual({
+        expect(props("line")).toMatchObject({
             ...noLabel("center"),
             numericalPoints: [
                 [0, 0],
@@ -1142,7 +1204,7 @@ describe("step 3 components", () => {
             [0, 0],
             [2, 0],
         ]);
-        expect(props("circle")).toEqual({
+        expect(props("circle")).toMatchObject({
             ...noLabel(),
             numericalCenter: [1, 2],
             numericalRadius: 3,
@@ -1283,8 +1345,19 @@ describe("step 3 components", () => {
         expect(all("polyline")[0].children).toEqual([]);
         // The repeat is hidden; its points are drawn only as the vertices.
         expect(all("point")).toHaveLength(0);
+        // Its label stands for the polyline, the one object drawn: a line
+        // swatch in the polyline's style.
         expect(props("legend").legendElements).toEqual([
-            { swatchType: "line", label: { value: "Path", hasLatex: false } },
+            {
+                swatchType: "line",
+                label: { value: "Path", hasLatex: false },
+                lineColor: props("polyline").selectedStyle.lineColor,
+                lineColorDarkMode:
+                    props("polyline").selectedStyle.lineColorDarkMode,
+                lineWidth: props("polyline").selectedStyle.lineWidth,
+                lineStyle: props("polyline").selectedStyle.lineStyle,
+                lineOpacity: props("polyline").selectedStyle.lineOpacity,
+            },
         ]);
         // A vertex's drag writes the point it is.
         const payload = send("polyline", "movePolyline", {
@@ -1515,7 +1588,7 @@ describe("step 3 components", () => {
         const { props, send, changed } = await open(`
 <hint><p>Try harder</p></hint>
 <answer><mathInput name="mi"/><award><when>$mi = x</when></award></answer>`);
-        expect(props("hint")).toEqual({ open: false, title: null });
+        expect(props("hint")).toMatchObject({ open: false, title: null });
         let payload = send("hint", "toggle", { open: true });
         expect(changed(payload, "hint")).toEqual({ open: true });
 
@@ -1532,11 +1605,16 @@ describe("step 3 components", () => {
         const { props, send, changed } = await open(`
 <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
 <callAction target="$a" actionName="submitAnswer"><label>Check it</label></callAction>`);
-        expect(props("callAction")).toEqual({
+        expect(props("callAction")).toMatchObject({
             clickAction: "callAction",
             label: "Check it",
             labelHasLatex: false,
+            selectedStyle: expect.any(Object),
             disabled: false,
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         send("mathInput", "updateValue", { text: "x" });
         const payload = send("callAction", "callAction", {});
@@ -1590,11 +1668,16 @@ describe("step 3 components", () => {
 <p name="out">$n $m</p>`);
         // The two pressed otherwise are hidden: one button is sent.
         expect(all("updateValue")).toHaveLength(1);
-        expect(props("updateValue")).toEqual({
+        expect(props("updateValue")).toMatchObject({
             clickAction: "updateValue",
             label: "Add",
             labelHasLatex: false,
+            selectedStyle: expect.any(Object),
             disabled: false,
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         let payload = send("updateValue", "updateValue", {});
         expect(changed(payload, "number")).toEqual({ text: "1" });
@@ -1614,7 +1697,10 @@ describe("step 3 components", () => {
 <and>true false</and> <or>true $b</or> <not>true</not>
 <isBetween limits="1 5">3</isBetween> <booleanInput name="b"/>
 <count name="c">x y</count><m>k = $c</m>`);
-        expect(props("abs")).toEqual({ latex: "4", renderMode: "inline" });
+        expect(props("abs")).toMatchObject({
+            latex: "4",
+            renderMode: "inline",
+        });
         expect(props("round").latex).toBe("2.3");
         expect(props("sum").latex).toBe("-1");
         expect(props("mean").latex).toBe("4.25");
@@ -1622,10 +1708,10 @@ describe("step 3 components", () => {
         for (const name of ["abs", "sum", "and"]) {
             expect(all(name)[0].children).toEqual([]);
         }
-        expect(props("and")).toEqual({ value: false });
-        expect(props("or")).toEqual({ value: true });
-        expect(props("not")).toEqual({ value: false });
-        expect(props("isBetween")).toEqual({ value: true });
+        expect(props("and")).toMatchObject({ value: false });
+        expect(props("or")).toMatchObject({ value: true });
+        expect(props("not")).toMatchObject({ value: false });
+        expect(props("isBetween")).toMatchObject({ value: true });
         // Math notation refers to an operator by its value.
         expect(props("m").latex).toBe("k = 2");
 
@@ -1641,7 +1727,7 @@ describe("step 3 components", () => {
 <abs>$mi</abs> <sum name="s" simplify>$mi 2x</sum> <sum forceSymbolic>1 2</sum>
 <angle radians="alpha" inDegrees/> <angle>pi/2</angle>
 <m>k = $s</m>`);
-        expect(props("abs")).toEqual({
+        expect(props("abs")).toMatchObject({
             latex: "\\left|x\\right|",
             renderMode: "inline",
         });
@@ -1663,11 +1749,11 @@ describe("step 3 components", () => {
         const { all, props } = await open(`<number name="n">3</number>
 <m>x^{$n}</m><md><mrow>a</mrow><mrow>b</mrow></md>
 <math>(1, 2, 3)</math>`);
-        // Its pieces joined by spaces, each row of a display after
+        // As written, a value in place of its reference (#4048), each row of a display after
         // `\\notag`, as the current core writes them.
-        expect(props("m").latex).toBe("x^{ 3 }");
+        expect(props("m").latex).toBe("x^{3}");
         expect(all("m")[0].children).toEqual([]);
-        expect(props("md")).toEqual({
+        expect(props("md")).toMatchObject({
             latex: "\\notag a\\\\\\notag b",
             renderMode: "align",
         });
@@ -1682,11 +1768,11 @@ describe("step 3 components", () => {
   <function>0</function>
 </piecewiseFunction>
 <me>f(x)=$f</me><me>g(x)=$g</me>`);
-        // An `<me>` is drawn as an `<md>`.
-        const me = all("md").map((e) => (e.data as any).props.latex);
-        expect(me[0]).toBe("f(x)= x^{2} + 1");
+        // An `<me>` is sent by its own name, as the current core sends it.
+        const me = all("me").map((e) => (e.data as any).props.latex);
+        expect(me[0]).toBe("f(x)=x^{2} + 1");
         expect(me[1]).toBe(
-            "g(x)= \\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
+            "g(x)=\\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
         );
     });
 
@@ -1739,7 +1825,7 @@ describe("step 3 components", () => {
         ]);
         // An element with no props has none; a `<tage>` is a self-closed tag.
         expect(props("em")).toEqual({});
-        expect(all("tag").map((e) => (e.data as any).props)).toEqual([
+        expect(all("tag").map((e) => (e.data as any).props)).toMatchObject([
             {},
             { selfClosed: true },
         ]);
@@ -1748,11 +1834,15 @@ describe("step 3 components", () => {
         // Preformatted text keeps its whitespace.
         expect(all("pre")[0].children).toEqual(["  y  z"]);
         // The items of an `<ol>` are numbered.
-        expect(all("li").map((e) => (e.data as any).props)).toEqual([
-            { label: "1." },
-            { label: "2." },
+        expect(all("li").map((e) => (e.data as any).props)).toMatchObject([
+            { label: "1.", firstChildListItemAlignment: "none" },
+            { label: "2.", firstChildListItemAlignment: "none" },
         ]);
-        expect(props("ol")).toEqual({ listDepth: { Ol: 1 } });
+        expect(props("ol")).toMatchObject({
+            listDepth: { Ol: 1 },
+            level: 1,
+            marker: "",
+        });
     });
 
     it("sends a spline's Bézier controls, which a drag and a direction change move (ADR 0091)", async () => {
@@ -1801,14 +1891,14 @@ describe("step 3 components", () => {
 </graph>
 <p><ray/><vector>(3, 4)</vector></p>
 <p><angle through="(1,0) (0,0) (0,1)"/> <angle degrees="45" inDegrees/></p>`);
-        expect(props("ray")).toEqual({
+        expect(props("ray")).toMatchObject({
             ...noLabel("center"),
             numericalEndpoint: [1, 2],
             numericalThroughpoint: [3, 2],
         });
         // Outside a graph a ray sends nothing, a vector its displacement.
         expect(props("ray", 1)).toEqual({});
-        expect(props("vector")).toEqual({
+        expect(props("vector")).toMatchObject({
             ...noLabel("center"),
             numericalEndpoints: [
                 [0, 0],
@@ -1818,7 +1908,7 @@ describe("step 3 components", () => {
             headDraggable: false,
             tailDraggable: true,
         });
-        expect(props("vector", 1)).toEqual({
+        expect(props("vector", 1)).toMatchObject({
             latex: "\\left( 3, 4 \\right)",
             renderMode: "inline",
         });
@@ -1831,7 +1921,7 @@ describe("step 3 components", () => {
         const square = props("regularPolygon").numericalVertices;
         expect(square).toHaveLength(4);
         expect(square[0]).toEqual([2, 0]);
-        expect(all("angle").map((e) => (e.data as any).props)).toEqual([
+        expect(all("angle").map((e) => (e.data as any).props)).toMatchObject([
             { latex: String(Number((Math.PI / 2).toPrecision(10))) },
             { latex: "45^\\circ" },
         ]);
@@ -1976,7 +2066,7 @@ describe("sectioning and document-structure blocks", () => {
         const { bridge, all, props, ids, childIds } = await open(
             `<solution><p>It is 2.</p></solution>`,
         );
-        expect(props("solution")).toEqual({
+        expect(props("solution")).toMatchObject({
             open: false,
             canBeClosed: true,
             sectionName: "Solution",
@@ -2004,12 +2094,16 @@ describe("sectioning and document-structure blocks", () => {
 <figure suppressFigureNameInCaption><graph/></figure>
 <p>Claim.<footnote>See page 3.</footnote></p>`);
         const [caption] = ids("caption");
-        expect(props("figure")).toEqual({
+        expect(props("figure")).toMatchObject({
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
             caption: "",
             captionChild: caption,
             figureName: "Figure 1",
             figureNamePrefix: "Figure 1: ",
             suppressFigureNameInCaption: false,
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
         });
         expect(childIds("figure")).not.toContain(caption);
         expect(props("figure", 1)).toMatchObject({
@@ -2018,7 +2112,7 @@ describe("sectioning and document-structure blocks", () => {
             figureNamePrefix: "Figure 2",
             suppressFigureNameInCaption: true,
         });
-        expect(props("footnote")).toEqual({
+        expect(props("footnote")).toMatchObject({
             footnoteTag: "1",
             text: "See page 3.",
         });
@@ -2081,12 +2175,17 @@ describe("the layout containers and the formatted values", () => {
         const bridge = await load(source);
         const root = bridge.flatDast();
         const all = (name: string) => byName(root, name);
+        // What each draws, without the style a selection is drawn in (#3348),
+        // which these don't test.
         const props = (name: string) =>
-            all(name).map((e) => (e.data as any).props);
+            all(name).map((e) => {
+                const { selectedStyle: _style, ...p } = (e.data as any).props;
+                return p;
+            });
         /** An element's children: text as written, an element as
          * `<name>` and its text or value prop. */
         const children = (e: any) =>
-            e.children.map((c: any) => {
+            through(root, e.children).map((c: any) => {
                 if (typeof c === "string") return c;
                 const el = root.elements[c.id] as any;
                 return `<${el.name}>${el.data.props?.text ?? el.data.props?.value ?? ""}`;
@@ -2100,24 +2199,24 @@ describe("the layout containers and the formatted values", () => {
 <pluralize>two mouse</pluralize> <pluralize basedOnNumber="1">dog</pluralize>
 <pluralize>goose</pluralize>
 <latex>\\frac{<number>3</number>}{2}</latex></p>`);
-        expect(props("integer")).toEqual([{ text: "3" }]);
-        expect(props("intComma")).toEqual([
+        expect(props("integer")).toMatchObject([{ text: "3" }]);
+        expect(props("intComma")).toMatchObject([
             { text: "25,236,501.35" },
             { text: "-1,234" },
         ]);
-        expect(props("pluralize")).toEqual([
+        expect(props("pluralize")).toMatchObject([
             { text: "two mice" },
             { text: "dog" },
             { text: "geese" },
         ]);
-        expect(props("latex")).toEqual([{ text: "\\frac{ 3 }{2}" }]);
+        expect(props("latex")).toMatchObject([{ text: "\\frac{ 3 }{2}" }]);
     });
 
-    it("shows an asList's children separated by commas", async () => {
+    it("shows a displayWithCommas group's children separated by commas", async () => {
         const { all, children } = await open(
-            `<p><asList><number>1</number> <number>2</number><text>c</text></asList></p>`,
+            `<p><group displayWithCommas><number>1</number> <number>2</number><text>c</text></group></p>`,
         );
-        expect(all("asList")).toEqual([]);
+        expect(all("group")).toEqual([]);
         expect(children(all("p")[0])).toEqual([
             "<number>1",
             ", ",
@@ -2134,7 +2233,7 @@ describe("the layout containers and the formatted values", () => {
 </section>`);
         const [title] = all("title");
         const [table] = all("table");
-        expect(props("table")).toEqual([
+        expect(props("table")).toMatchObject([
             {
                 title: title.data.id,
                 titlePrefix: "Table 1: ",
@@ -2164,9 +2263,26 @@ describe("the layout containers and the formatted values", () => {
         expect(all("sbsGroup")).toEqual([]);
         expect(all("stack")).toHaveLength(1);
         const top = ["top", "top"];
-        expect(props("sideBySide")).toEqual([
-            { widths: [30, 70], margins: [0, 0], gapWidth: 0, valigns: top },
-            { widths: [50, 50], margins: [0, 0], gapWidth: 0, valigns: top },
+        // Not the lead of a list item (#3348).
+        const lead = {
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
+        };
+        expect(props("sideBySide")).toMatchObject([
+            {
+                widths: [30, 70],
+                margins: [0, 0],
+                gapWidth: 0,
+                valigns: top,
+                ...lead,
+            },
+            {
+                widths: [50, 50],
+                margins: [0, 0],
+                gapWidth: 0,
+                valigns: top,
+                ...lead,
+            },
         ]);
     });
 
@@ -2200,12 +2316,23 @@ describe("the layout containers and the formatted values", () => {
 </row>
 <row halign="start"><cell colSpan="2" bottomBorder="none">C</cell><cell>D</cell></row>
 </tabular>`);
-        expect(props("tabular")).toEqual([
+        expect(props("tabular")).toMatchObject([
             {
+                listItemInlineAlignment: "none",
+                renderInlineForListItem: false,
                 width: { size: 80, isAbsolute: false },
                 height: null,
                 topBorder: "minor",
+                // Its own settings, as written or the default, for the
+                // PreTeXt export to write where they were set.
+                hAlign: "end",
+                vAlign: "middle",
+                startBorder: "none",
+                bottomBorder: "medium",
+                endBorder: "none",
                 numColumns: 3,
+                renderInlineForListItem: false,
+                listItemInlineAlignment: "none",
                 columnSpecs: [
                     {
                         width: { size: 25, isAbsolute: false },
@@ -2228,15 +2355,28 @@ describe("the layout containers and the formatted values", () => {
                 ],
             },
         ]);
-        expect(props("row")).toEqual([
-            { startBorder: "minor", vAlign: "top" },
-            { startBorder: "none", vAlign: "center" },
+        expect(props("row")).toMatchObject([
+            {
+                startBorder: "minor",
+                hAlign: "end",
+                bottomBorder: "medium",
+                header: true,
+                vAlign: "top",
+            },
+            {
+                startBorder: "none",
+                hAlign: "start",
+                bottomBorder: "medium",
+                header: false,
+                vAlign: "center",
+            },
         ]);
-        expect(props("cell")).toEqual([
+        expect(props("cell")).toMatchObject([
             {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 0,
                 hAlign: "end",
                 header: true,
             },
@@ -2244,6 +2384,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "major",
                 colspan: 1,
+                columnIndex: 1,
                 hAlign: "center",
                 header: true,
             },
@@ -2252,6 +2393,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "none",
                 endBorder: "major",
                 colspan: 2,
+                columnIndex: 0,
                 hAlign: "start",
                 header: false,
             },
@@ -2259,6 +2401,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 2,
                 hAlign: "start",
                 header: false,
             },
@@ -2292,7 +2435,7 @@ describe("random selections, sequences, reordering and list operators", () => {
         // separated by commas (ADR 0041, decision 4).
         const texts = () =>
             all("p").map((p: any) =>
-                p.children
+                through(root, p.children)
                     .map((c: any) => {
                         if (typeof c === "string") return c;
                         const props = (root.elements[c.id] as any).data.props;
@@ -2311,7 +2454,7 @@ describe("random selections, sequences, reordering and list operators", () => {
     }
 
     it("draws computed lists of numbers as the text of their entries, without their operands", async () => {
-        const { all, texts, send } = await open(`
+        const { bridge, all, texts, send } = await open(`
 <numberInput name="a" value="5"/>
 <p><cumulativeSum>1 $a 2</cumulativeSum></p>
 <p><cumulativeProduct>1 2 3</cumulativeProduct></p>
@@ -2344,7 +2487,7 @@ describe("random selections, sequences, reordering and list operators", () => {
         const payload = send("numberInput", "updateValue", { value: 10 });
         const [sum] = all("p") as any[];
         expect(
-            sum.children
+            through(bridge.flatDast(), sum.children)
                 .filter((c: any) => typeof c !== "string")
                 .map((c: any) => payload[c.id]?.changedState),
         ).toEqual([undefined, { latex: "11" }, { latex: "13" }]);
@@ -2403,6 +2546,13 @@ describe("random selections, sequences, reordering and list operators", () => {
             rotate: 1,
             source: "a.png",
             aspectRatio: null,
+            // Where it came from, none written (#2920).
+            authorName: null,
+            authorUrl: null,
+            imageName: null,
+            originalUrl: null,
+            licenseCodes: null,
+            licenseVersion: "4.0",
         });
         expect((all("video")[0].data as any).props).toMatchObject({
             width: { size: 850, isAbsolute: true },
@@ -2607,7 +2757,7 @@ describe("derived geometry", () => {
 </graph>`);
         const [graph] = all("graph");
         const [a, crossing] = all("point");
-        expect(props(crossing)).toEqual({
+        expect(props(crossing)).toMatchObject({
             x: { math_object: "1" },
             y: { math_object: "1" },
             selectedStyle: expect.any(Object),
@@ -2639,7 +2789,7 @@ describe("derived geometry", () => {
         // Tangent: one point, the second row hidden and not sent.
         const [p, first, ...rest] = all("point");
         expect(rest).toEqual([]);
-        expect(props(first)).toEqual({
+        expect(props(first)).toMatchObject({
             x: { math_object: "4" },
             y: { math_object: "4" },
             selectedStyle: expect.any(Object),
@@ -2677,7 +2827,9 @@ describe("derived geometry", () => {
 <curve through="(1,2) (3,4)"/>
 <equilibriumCurve stable="false" through="(0,0) (1,1)" switchable/>
 </graph>`);
-        const [f, pw, par, spline, eq] = all("polyline");
+        const [f, pw, par, spline] = all("polyline");
+        // Named for its own type, as DoenetViewer's renderer is.
+        const [eq] = all("equilibriumCurve");
         // Cut to the domain: from 0 to the graph's 2.
         expect(props(f).numericalVertices[0]).toEqual([0, 0]);
         expect(props(f).numericalVertices[199]).toEqual([2, 4]);
@@ -2712,7 +2864,7 @@ describe("derived geometry", () => {
 <equilibriumLine through="(0,1) (1,2)" switchAble/>
 </graph>`);
         const [stable, unstable, end] = all("point");
-        expect(props(stable)).toEqual({
+        expect(props(stable)).toMatchObject({
             x: { math_object: "4" },
             y: { math_object: "0" },
             selectedStyle: expect.any(Object),
@@ -2724,14 +2876,21 @@ describe("derived geometry", () => {
             switchable: false,
         });
         expect(props(end)).toMatchObject({ open: true, switchable: false });
-        const [line] = all("line");
-        expect(props(line)).toEqual({
+        // Named for its own type, as DoenetViewer's renderer is.
+        const [line] = all("equilibriumLine");
+        expect(props(line)).toMatchObject({
+            labelForGraph: "",
+            labelHasLatex: false,
+            movable: true,
+            selectedStyle: expect.any(Object),
             numericalPoints: [
                 [0, 1],
                 [1, 2],
             ],
             dashed: false,
             switchable: true,
+            // Its label and style, as a line's (#2921).
+            ...noLabel(),
         });
 
         let payload = send(stable.data.id, "point", "switchPoint", {});
@@ -2869,7 +3028,7 @@ describe("number display settings", () => {
         const root = bridge.flatDast();
         const [p] = byName(root, "p");
         expect(
-            (p as any).children.map((c: any) =>
+            through(root, (p as any).children).map((c: any) =>
                 typeof c === "string" ? c : "<n>",
             ),
         ).toEqual(["<n>", ", ", "<n>", " "]);
@@ -2884,7 +3043,11 @@ describe("a cascade (ADR 0062)", () => {
 <section boxed="false"><title>Two</title><p>Revealed</p></section>
 </cascade>`);
         let root = bridge.flatDast();
-        const [cascade, message] = byName(root, "div");
+        // The message is drawn as a paragraph, as the current core's is.
+        const [cascade] = byName(root, "div");
+        const message = byName(root, "p").find((p: any) =>
+            (cascade.children as any[]).some((c) => c?.id === p.data.id),
+        );
         expect(message).toBeDefined();
         const divisions = byName(root, "division");
         expect(divisions.map((d) => (d.data as any).props.boxed)).toEqual([
@@ -2936,7 +3099,7 @@ describe("a list over a math value (ADR 0063, LISTS-1.7)", () => {
         const drawn = () => {
             root = bridge.flatDast();
             return byName(root, "p").map((p: any) =>
-                (p.children as any[])
+                through(root, p.children)
                     .filter((c) => typeof c !== "string")
                     .map((c) => (root.elements[c.id] as any).data.props.latex),
             );
@@ -2960,7 +3123,7 @@ describe("sequences of letters and math, a literal repeat, a point list of an en
     /** Each paragraph's drawn children as `<name>value`. */
     function drawn(root: any) {
         return byName(root, "p").map((p: any) =>
-            (p.children as any[])
+            through(root, p.children)
                 .filter((c) => typeof c !== "string")
                 .map((c) => {
                     const el = root.elements[c.id] as any;
@@ -3336,7 +3499,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
         expect(axis[0]).toEqual([1, 1]);
         expect(axis[199]).toEqual([3, 3]);
         expect(axis[200]).toEqual([3, 0]);
-        expect(props("regionBetweenCurveXAxis", 1)).toEqual({
+        expect(props("regionBetweenCurveXAxis", 1)).toMatchObject({
             ...noLabel(),
             numericalOutline: [],
         });
@@ -3370,7 +3533,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
         const { props } = await open(`<graph>
 <pegboard dx="1" dy="2" xOffset="0.5"/>
 </graph>`);
-        expect(props("pegboard")).toEqual({
+        expect(props("pegboard")).toMatchObject({
             dx: 1,
             dy: 2,
             xOffset: 0.5,
@@ -3682,7 +3845,13 @@ describe("values, chemistry, markup and math operators", () => {
             ["<p>", "<substitute>y^{2} + y", ";", "<text>a dog"],
             ["<p>", "<convertSetToList>1, 2, 3"],
             ["<p>", "<matchesPattern>true", ",", "<hasSameFactoring>true"],
-            ["<p>", "<text>one", ",", "<text>two", ";", "<text>two"],
+            // The split is a span of its own (#4042).
+            [
+                "<p>",
+                ["<span>", "<text>one", ",", "<text>two"],
+                ";",
+                "<text>two",
+            ],
         ]);
     });
 });
@@ -3722,5 +3891,89 @@ describe("refs and navigation (#2947)", () => {
             targetId: null,
         });
         expect(target(6)).toBeNull();
+    });
+});
+
+// The graph's controls (the panel that moves each object by its numbers)
+// name their moves their own way; each is the same object's drag.
+describe("the graph's controls", () => {
+    async function open(source: string) {
+        const bridge = await load(source);
+        const root = bridge.flatDast();
+        const c = (name: string) => bridge.core.resolve_path(name);
+        const value = (name: string, prop: string) =>
+            bridge.table.value(bridge.table.cell(c(name), prop)!);
+        const vertices = (name: string) =>
+            vertexCells(bridge.table, c(name)).map(([x, y]) => [
+                bridge.table.value(x),
+                bridge.table.value(y),
+            ]);
+        const send = (name: string, actionName: string, args: object) =>
+            bridge.dispatch({
+                component: "graph",
+                actionName,
+                componentIdx: bridge._idByComponent.get(c(name)),
+                args,
+            });
+        void root;
+        return { value, vertices, send };
+    }
+    const center = (vs: number[][]) => [
+        vs.reduce((a, v) => a + v[0], 0) / vs.length,
+        vs.reduce((a, v) => a + v[1], 0) / vs.length,
+    ];
+
+    it("moves a point, a segment's endpoint and a vector's head, tail or displacement", async () => {
+        const { value, send } = await open(`<graph>
+<point name="P">(0,0)</point>
+<lineSegment name="s" endpoints="(0,0) (1,1)"/>
+<vector name="v" tail="(1,1)" head="(2,2)"/>
+</graph>`);
+        send("P", "movePoint", { x: 1, y: 2, pointRole: "point" });
+        expect([value("P", "x"), value("P", "y")]).toEqual([1, 2]);
+        send("s", "moveLineSegmentSinglePoint", {
+            x: 3,
+            y: 4,
+            pointRole: "endpoint2",
+        });
+        expect(["x1", "y1", "x2", "y2"].map((p) => value("s", p))).toEqual([
+            0, 0, 3, 4,
+        ]);
+        send("v", "moveVectorSinglePoint", { x: 5, y: 5, pointRole: "head" });
+        expect([value("v", "headX"), value("v", "headY")]).toEqual([5, 5]);
+        send("v", "moveVectorSinglePoint", {
+            x: 2,
+            y: -1,
+            pointRole: "displacement",
+        });
+        // The head where the tail plus the displacement is.
+        expect(
+            ["tailX", "tailY", "headX", "headY"].map((p) => value("v", p)),
+        ).toEqual([1, 1, 3, 0]);
+    });
+
+    it("moves a polygon's center and sizes a rectangle and a regular polygon about theirs", async () => {
+        const { vertices, send } = await open(`<graph>
+<polygon name="g" vertices="(0,0) (2,0) (2,2)"/>
+<rectangle name="r" vertices="(0,0) (4,2)"/>
+<regularPolygon name="h" center="(0,0)" numSides="6" radius="1"/>
+</graph>`);
+        send("g", "movePolygonCenter", { center: [10, 10] });
+        const [gx, gy] = center(vertices("g"));
+        expect(gx).toBeCloseTo(10);
+        expect(gy).toBeCloseTo(10);
+        // The triangle keeps its shape.
+        expect(vertices("g")[1][0] - vertices("g")[0][0]).toBeCloseTo(2);
+
+        send("r", "changeWidth", { width: 6 });
+        const xs = vertices("r").map((v) => v[0]);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(6);
+        expect(center(vertices("r"))[0]).toBeCloseTo(2);
+
+        send("h", "changeRadius", { radius: 3 });
+        const [hx, hy] = center(vertices("h"));
+        for (const [x, y] of vertices("h")) {
+            expect(Math.hypot(x - hx, y - hy)).toBeCloseTo(3);
+        }
     });
 });

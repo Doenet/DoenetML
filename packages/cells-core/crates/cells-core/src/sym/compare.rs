@@ -37,6 +37,40 @@ pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> b
     if super::engine::has_blank(a) || super::engine::has_blank(b) {
         return false;
     }
+    // A side that is an interval, a union or an intersection of them is
+    // the set of the reals in it (#3542): `1.5 ∈ (1, 2)` holds, and so does
+    // `{1.5} ⊂ (1, 2)`; a pair beside it is an interval.
+    // The set side decides: the element of a membership may be any value
+    // (`R ∈ {a, R}` is a membership in a finite set).
+    let (ai, bi) = (me::to_intervals(a), me::to_intervals(b));
+    let reals = super::subset::Subset::names_reals;
+    let real_sets = match rel {
+        SetRel::ElementOf => reals(&bi),
+        SetRel::Contains => reals(&ai),
+        SetRel::Subset | SetRel::Superset => reals(&ai) || reals(&bi),
+    };
+    if real_sets {
+        use super::subset::Subset;
+        let var = Expr::sym("x");
+        let set = |e: &Expr| match Subset::read(e, &var) {
+            s @ Subset::Pieces(_) => Some(s),
+            Subset::Invalid => None,
+        };
+        let point = |e: &Expr| match e {
+            Expr::Seq(..) | Expr::Interval { .. } | Expr::Union(_) | Expr::Intersect(_) => None,
+            _ => set(e),
+        };
+        let within = |x: Option<Subset>, y: Option<Subset>| match (x, y) {
+            (Some(x), Some(y)) => x.within(&y),
+            _ => false,
+        };
+        return match rel {
+            SetRel::ElementOf => within(point(&ai), set(&bi)),
+            SetRel::Contains => within(point(&bi), set(&ai)),
+            SetRel::Subset => within(set(&ai), set(&bi)),
+            SetRel::Superset => within(set(&bi), set(&ai)),
+        };
+    }
     let elements = |e: &Expr| match e {
         Expr::Seq(SeqKind::Set, xs) => Some(xs.clone()),
         _ => None,
@@ -166,6 +200,11 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
     let base = |x: &Expr, y: &Expr| -> f64 {
         let equal = if opts.syntactic {
             me::equals_syntactic(x, y, eq)
+        } else if past_exact_powers(x) || past_exact_powers(y) {
+            // A power no cell can hold exactly is compared by its value:
+            // the engine's exact equality multiplies it out, which takes
+            // as long as an author's exponent makes it.
+            by_value(x, y, eq)
         } else {
             me::equals(x, y, eq)
         };
@@ -322,4 +361,67 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         return 0.0;
     }
     matched / longest
+}
+
+/// Whether `e` holds an integer power whose exact value is past the bits
+/// the core lets the engine fold (`limits().max_pow_bits`): `b^k` with
+/// `|k|` times `b`'s bits past it, a base that is no number taken as 64
+/// bits, a base with a variable never. The engine's certified equality would multiply it out
+/// regardless, one multiplication of an ever larger rational per power,
+/// and an author's exponent (`(2+3)^71930003`) would hang the tick.
+fn past_exact_powers(e: &Expr) -> bool {
+    let limit = crate::sym::engine::limits().max_pow_bits as f64;
+    e.any_subexpr(&|x| {
+        let Expr::Pow(b, k) = x else {
+            return false;
+        };
+        let Expr::Num(k) = k.as_ref() else {
+            return false;
+        };
+        // A base with a variable is never multiplied out exactly.
+        if b.any_subexpr(&|y| matches!(y, Expr::Sym(_))) {
+            return false;
+        }
+        let k = k.to_f64().abs();
+        if !k.is_finite() {
+            return false;
+        }
+        let bits = match b.as_ref() {
+            Expr::Num(n) => {
+                let v = n.to_f64().abs();
+                if v == 0.0 || v == 1.0 || !v.is_finite() {
+                    0.0
+                } else {
+                    crate::fmath::log2(v).abs().max(1.0)
+                }
+            }
+            _ => 64.0,
+        };
+        k * bits > limit
+    })
+}
+
+/// `x` and `y`, one holding a power past exact folding
+/// ([`past_exact_powers`]), compared by value: two constants equal where
+/// their values agree, to the allowed error in numbers or to a relative
+/// `1e-12`, and never where either is past what a float holds (they agree
+/// on nothing then); an expression with a variable, by sampling.
+fn by_value(x: &Expr, y: &Expr, eq: &EqOptions) -> bool {
+    match (me::evaluate_to_constant(x), me::evaluate_to_constant(y)) {
+        (Some(a), Some(b)) => {
+            let finite = |z: f64| z.is_finite();
+            if !(finite(a.re) && finite(a.im) && finite(b.re) && finite(b.im)) {
+                return false;
+            }
+            let diff = crate::fmath::hypot(a.re - b.re, a.im - b.im);
+            let scale = if eq.allowed_error_is_absolute {
+                1.0
+            } else {
+                crate::fmath::hypot(a.re, a.im).max(crate::fmath::hypot(b.re, b.im))
+            };
+            let tol = eq.allowed_error_in_numbers.max(1e-12);
+            diff <= tol * scale
+        }
+        _ => me::equals_via_real(x, y, eq),
+    }
 }

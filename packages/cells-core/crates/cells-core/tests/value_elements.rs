@@ -8,11 +8,8 @@ use common::*;
 
 use cells_core::Document;
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::{load, load_error};
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+use cells_core::testing::test_utils::load;
+use common::text;
 
 fn warned(doc: &Document, code: &str) -> bool {
     doc.diagnostics().iter().any(|d| d.code == code)
@@ -77,13 +74,13 @@ fn an_element_inside_a_boolean_is_its_value() {
     }
 }
 
-/// No element-wise operation on lists: a list written in a condition
-/// stays refused (decided), and so does a `<hasSameFactoring>` in a when.
+/// No element-wise operation on lists, but a list written in a condition
+/// compares entry by entry, as a reference to one does (boolean.lists,
+/// #3536, #3668).
 #[test]
-fn a_list_in_a_condition_stays_refused() {
-    let (code, message) = load_error(r#"<boolean><list>1 2</list> = <list>1 2</list></boolean>"#);
-    assert_eq!(code, "cells-unsupported");
-    assert!(message.contains("<list>"), "{message}");
+fn a_list_in_a_condition_compares_entry_by_entry() {
+    let doc = load(r#"<boolean name="a"><list>1 2</list> = <list>1 2</list></boolean>"#).unwrap();
+    assert_eq!(v(&doc, "a", "value"), 1.0);
 }
 
 /// A point's coordinates: a named element there is a component of the

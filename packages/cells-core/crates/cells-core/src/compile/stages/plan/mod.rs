@@ -14,6 +14,7 @@ mod entries;
 mod fix;
 mod items;
 mod iterates;
+mod label;
 mod lists;
 mod over_iterations;
 mod planner;
@@ -26,13 +27,14 @@ use crate::compile::*;
 use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
+pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
 use lists::Splice;
 pub(crate) use planner::Planner;
-pub(in crate::compile) use repeat_literal::{item_type, literal_for};
+pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
 
 /// Planning's view (ADR 0031, "The planner context"): what outlining
@@ -57,7 +59,7 @@ struct Planning<'a> {
     /// Per flag of [`HOLD_PROPS`], whether the source names it in a
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
-    flags_named: [bool; 2],
+    flags_named: [bool; 3],
     /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
@@ -99,6 +101,10 @@ pub(in crate::compile) fn plan<'a>(
     // A coordinate read of a math holding its entries reads them (the math
     // entries plan, step 2).
     planning.coords_of_entries();
+    // No element holds more ports than a port index reaches: one planned
+    // past it (an answer's choice input with many choices, made or written
+    // there) is refused, never left to read port 255 for every port past it.
+    planning.refuse_past_max_ports();
     let Planning {
         tables,
         ar,
@@ -168,9 +174,10 @@ impl<'a> Planning<'a> {
         {
             let _s = crate::trace::span("elements");
             crate::trace::count("elements", to_plan.len());
-            for (t, e) in to_plan {
+            for &(t, e) in &to_plan {
                 self.plan_elem(t, e);
             }
+            self.refuse_stateful_extends(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -237,6 +244,93 @@ impl<'a> Planning<'a> {
                 }
             };
             self.tables[t.index()].ref_child_plans[id.index()] = plan;
+        }
+    }
+
+    /// An extend of a repeat is the repeat rebuilt from its DoenetML
+    /// where the extend stands (REFERENCES-1.9): the same iterations only
+    /// while they hold nothing a reader changes and nothing drawn, which
+    /// a rebuild would make anew. One whose iterations hold either is
+    /// refused, not shown with state of its own.
+    fn refuse_stateful_extends(&mut self, planned: &[(TemplateId, ElemId)]) {
+        let extends: Vec<(TemplateId, ElemId, Vec<TemplateId>, bool)> = planned
+            .iter()
+            .filter_map(|&(t, e)| {
+                let row = self.rd.own_row(t, e);
+                // A conditional rebuilt in a linked copy of what holds it
+                // (#3839): its cases made anew.
+                if let Body::Choice(cid) = row.body
+                    && row.node == NodeId::NONE
+                    && row.source != NodeId::NONE
+                    && row.copy != CopyKind::Copy
+                    && !self.tables[t.index()].is_box(e)
+                {
+                    return Some((t, e, self.rd.choice(cid).branches.clone(), false));
+                }
+                let Body::Repeat { template } = row.body else {
+                    return None;
+                };
+                // An extend, or a bare `$r`, which shows the repeat again:
+                // not a `copy`, which makes new iterations on purpose.
+                let bare = row.node != NodeId::NONE
+                    && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
+                ((row.copy == CopyKind::Extend || bare)
+                    && row.extend.is_some()
+                    && row.source != NodeId::NONE
+                    && row.component_type.def().flags.rebuilt_on_copy
+                    && !self.tables[t.index()].is_box(e))
+                .then_some((t, e, vec![template], bare))
+            })
+            .collect();
+        for (t, e, bodies, bare) in extends {
+            let choice = matches!(self.rd.own_row(t, e).body, Body::Choice(_));
+            let under = |mut b: TemplateId| loop {
+                if bodies.contains(&b) {
+                    return true;
+                }
+                match self.rd.template_parent(b) {
+                    Some((pt, _)) => b = pt,
+                    None => return false,
+                }
+            };
+            let stateful = TemplateId::below(self.tables.len())
+                .filter(|&b| under(b))
+                .any(|b| {
+                    ElemId::below(self.rd.elem_count(b)).any(|x| {
+                        let row = self.rd.own_row(b, x);
+                        let ty = row.component_type;
+                        // One linked to its counterpart in the repeat is
+                        // that component (`link_rebuilt_iterations`).
+                        let linked = row.cloned && row.copy == CopyKind::Extend;
+                        !linked
+                            && (ty.reader_works()
+                        || ty.takes_submissions()
+                        // A bare `$r` shows what is drawn as text, which
+                        // no drag reaches.
+                        || (ty.def().flags.located && !bare)
+                        || matches!(row.body, Body::Choice(cid) if !self.rd.choice(cid).reactive)
+                        || self.tables[b.index()].plans[x.index()]
+                            .props
+                            .iter()
+                            .any(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::Draw)))))
+                    })
+                });
+            if stateful {
+                // A repeat rebuilt in a copied container is refused at the
+                // copy, which is written.
+                let e = self.clones.rebuilt.get(&(t, e)).copied().unwrap_or(e);
+                self.box_in_place(
+                    t,
+                    e,
+                    Error::Unsupported(if choice {
+                        "an extend of what holds a conditional, or a bare reference to it, whose cases hold what a reader changes or what is drawn: it would make them anew; reference the conditional's names, or use copy for new ones"
+                            .into()
+                    } else {
+                        "an extend of a repeat, or a bare reference to one, whose iterations hold what a reader changes or what is drawn: it would make them anew; reference the repeat's iterations, or use copy for new ones"
+                            .into()
+                    }),
+                );
+            }
         }
     }
 
@@ -326,13 +420,7 @@ impl<'a> Planning<'a> {
         };
         let record = self.parsed.record(t, e)?;
         let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, Vec::new(), None))?;
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
-        elem_plan.props = props;
-        elem_plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 
@@ -370,14 +458,20 @@ impl<'a> Planning<'a> {
             None => inherited_math,
         };
         let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, bases, math))?;
+        self.store_wiring(t, e, wiring);
+        Ok(())
+    }
+
+    /// Stores `wiring` as element `e`'s plan: its props and list, and its
+    /// given leaves where it has any.
+    fn store_wiring(&mut self, t: TemplateId, e: ElemId, wiring: ElemWiring) {
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
         let (props, list) = wiring.finish();
-        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
-        elem_plan.props = props;
-        elem_plan.list = list;
-        Ok(())
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props = props;
+        plan.list = list;
     }
 
     /// Whether `node` is the document's root element: the `<document>`
@@ -396,10 +490,49 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.plan_label(t, e)?;
         self.plan_links(t, e)?;
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
         Ok(())
+    }
+
+    /// Every element planned with more ports than one holds
+    /// ([`crate::limits::MAX_PORTS`]), wherever it was planned, refused:
+    /// boxed at its answer, which reads its ports, or else at itself or
+    /// the nearest element written in the source around it.
+    fn refuse_past_max_ports(&mut self) {
+        let mut over = Vec::new();
+        for (t, tb) in self.tables.iter().enumerate() {
+            for (e, plan) in tb.plans.iter().enumerate() {
+                let e = ElemId::from_index(e);
+                if plan.props.len() > crate::limits::MAX_PORTS && !tb.is_box(e) {
+                    over.push((TemplateId::from_index(t), e));
+                }
+            }
+        }
+        for (t, e) in over {
+            if self.tables[t.index()].plans[e.index()].props.len() <= crate::limits::MAX_PORTS {
+                continue; // boxed with an answer already
+            }
+            let Err(error) = self.check_ports(t, e) else {
+                continue;
+            };
+            let (mut at, mut ae) = (t, e);
+            let mut target = (self.rd.own_row(t, e).node != NodeId::NONE).then_some((t, e));
+            while let Some((pt, pe, row)) = self.rd.enclosing_row(at, ae) {
+                if row.component_type.tag() == "answer" {
+                    target = Some((pt, pe));
+                    break;
+                }
+                if target.is_none() && row.node != NodeId::NONE {
+                    target = Some((pt, pe));
+                }
+                (at, ae) = (pt, pe);
+            }
+            let (bt, be) = target.unwrap_or((t, e));
+            self.box_in_place(bt, be, error);
+        }
     }
 
     /// Element `e` planned with no more ports than one holds
@@ -537,6 +670,15 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].settings_from = Some(p);
                 Ok(())
             }
+            // A choice records its input's submissions, so only a copy
+            // writes it again (ANSWERS-2.2).
+            ElemShape::ContainerCopy(_) | ElemShape::ByType(Some(_))
+                if component_type.plays(Role::Choice)
+                    && let Some(error) =
+                        self.made_by_reference(self.rd.own_row(t, e).node, "choiceInput") =>
+            {
+                Err(error)
+            }
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
             // anything plans it (ADR 0034).
@@ -574,20 +716,118 @@ impl<'a> Planning<'a> {
     }
 
     /// An element of an owned type (`flags: [owned]`): planned already by
-    /// what owns it (an award by its answer), or refused, standing free.
+    /// what owns it (an award by its answer), or, standing free, placed
+    /// where no parent uses it. That does nothing, so it is a warning
+    /// (`doenet-w0107`) at the parent that holds it, past the groups,
+    /// repeats and choices that put it there (DIAGNOSTICS-2.1). With no
+    /// parent but the document, it is refused.
     fn plan_owned(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         if !self.tables[t.index()].plans[e.index()].props.is_empty() {
             return Ok(());
         }
         let component_type = self.rd.own_row(t, e).planned_as;
-        Err(Error::Unsupported(component_type.free_owned_refusal()))
+        // A `<when>` no award holds is a boolean: whether its condition
+        // holds, read from the values it names as they are (ANSWERS-1.3).
+        let node = self.rd.own_row(t, e).node;
+        if component_type.plays(Role::When) && node != NodeId::NONE {
+            // A `<when>` inside a `<when>` takes the settings it does not
+            // write from the whens around it, their award and their
+            // answer, nearest first.
+            let mut els = vec![node];
+            let (mut at, mut ae) = (t, e);
+            while let Some((pt, pe, row)) = self.rd.enclosing_row(at, ae) {
+                let ty = row.component_type;
+                if !(ty.plays(Role::When) || ty.plays(Role::Award) || ty.tag() == "answer") {
+                    break;
+                }
+                if row.node != NodeId::NONE {
+                    els.push(row.node);
+                }
+                if ty.tag() == "answer" {
+                    break;
+                }
+                (at, ae) = (pt, pe);
+            }
+            let compare = self.compare_attrs(&els)?;
+            return self.plan_when(t, e, node, compare);
+        }
+        let (mut at, mut ae) = (t, e);
+        let parent = loop {
+            match self.rd.enclosing_row(at, ae) {
+                Some((pt, pe, row))
+                    if row.component_type.plays(Role::Group)
+                        || matches!(row.body, Body::Repeat { .. } | Body::Choice(_)) =>
+                {
+                    (at, ae) = (pt, pe);
+                }
+                Some((_, _, row)) if row.node != NodeId::NONE => break Some(row),
+                _ => break None,
+            }
+        };
+        // A part of an award standing free (a `<when>`) is no tag that
+        // does nothing: in an answer, or where a composite puts it, it is
+        // the answer's condition (ANSWERS-1.3), which this core doesn't
+        // read yet, so it stays refused.
+        let award_part = component_type
+            .def()
+            .owner
+            .is_some_and(|owner| owner.plays(Role::Award))
+            && !self
+                .rd
+                .enclosing_row(t, e)
+                .is_some_and(|(_, _, row)| row.component_type.plays(Role::Award));
+        let Some(row) = parent.filter(|_| !award_part) else {
+            return Err(Error::Unsupported(component_type.free_owned_refusal()));
+        };
+        // What a container that never renders (a `<setup>`) holds is there
+        // for references to copy, not placed: nothing to report. Nor is an
+        // award outside an answer, which a copy may write into one
+        // (ANSWERS-2.2).
+        let held = row.component_type.renders() == crate::components::Renders::Never
+            || component_type.plays(Role::Award);
+        let (tag, parent_tag) = (component_type.tag(), row.component_type.tag());
+        let used_by = match component_type.def().owner {
+            Some(owner) => {
+                let a = if owner.tag().starts_with(['a', 'e', 'i', 'o', 'u']) {
+                    "an"
+                } else {
+                    "a"
+                };
+                format!("only {a} `<{}>` uses it", owner.tag())
+            }
+            None => "only what owns it makes it".to_string(),
+        };
+        if !held {
+            self.ar.warn(
+                row.node,
+                "doenet-w0107",
+                &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
+            );
+        }
+        // It does nothing, so what it accepts reads as nothing too: its
+        // attributes are not refused one by one (a misspelled one still is).
+        let node = self.rd.own_row(t, e).node;
+        let d = self.rd.dast;
+        if node != NodeId::NONE {
+            for (name, _) in crate::components::accepted_attributes(component_type) {
+                d.attr(node, name);
+            }
+        }
+        let mut props = vec![Source::absent(); component_type.prop_defs().len()];
+        mark_aggregates(component_type, &mut props);
+        self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
     }
 
     /// An element of a type that names machinery (`machinery:`): the
     /// machinery plans it.
     fn plan_machinery(&mut self, t: TemplateId, e: ElemId, m: Machinery) -> Result<()> {
         match m {
-            Machinery::Answer => self.plan_answer(t, e),
+            Machinery::Answer => {
+                self.plan_answer(t, e)?;
+                self.plan_answer_reads_as(t, e);
+                Ok(())
+            }
             Machinery::Choice => self.plan_choice(t, e),
             Machinery::RepeatFor => {
                 self.plan_iteration_names(t, e);
@@ -609,6 +849,11 @@ impl<'a> Planning<'a> {
             component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
+        // One made again in a copied container reads its source's (#3868).
+        let node = match node {
+            NodeId::NONE => self.rd.own_row(t, e).source,
+            node => node,
+        };
         // What it gathers from.
         let Some(Settle::CollectsByAttr(_, attr)) = own_type.def().settle else {
             unreachable!("a collecting element settles what it collects")
@@ -645,7 +890,11 @@ impl<'a> Planning<'a> {
     /// written: a literal, or one reference; NaN (each copy as its
     /// original) when not written.
     fn collect_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
-        let el = self.rd.own_row(t, e).node;
+        let row = self.rd.own_row(t, e);
+        let el = match row.node {
+            NodeId::NONE => row.source,
+            node => node,
+        };
         if self.rd.dast.attr_peek(el, "hide").is_none() {
             return Source::constant(crate::compile::ir::NO_VALUE);
         }
@@ -756,6 +1005,27 @@ impl<'a> Planning<'a> {
             return Ok(ElemShape::Cloned);
         }
         if el == NodeId::NONE {
+            // A repeat rebuilt in a copied container (COPIES-1.10) is
+            // planned as the copy of the repeat it is rebuilt from.
+            let row = self.rd.own_row(t, e);
+            // A conditional rebuilt in a copied container (#3839) is its
+            // own, planned from its DoenetML where it stands.
+            if row.source != NodeId::NONE
+                && matches!(row.body, Body::Choice(_) | Body::Collect { .. })
+            {
+                return Ok(ElemShape::ByType(None));
+            }
+            if row.source != NodeId::NONE && row.extend.is_some() {
+                // A `<repeat for>` plans its item by its machinery, as a
+                // written extend of one does; any other aliases the
+                // repeat's table, its iteration names planned beside.
+                if component_type.def().machinery.is_some() {
+                    return Ok(ElemShape::ByType(row.extend));
+                }
+                let original = row.extend;
+                self.tables[t.index()].plans[e.index()].extend = original;
+                return Ok(ElemShape::Cloned);
+            }
             return Ok(ElemShape::Synthetic);
         }
         // Every `extend` was planned when outlining (ADR 0031). A container
@@ -829,24 +1099,31 @@ impl<'a> Planning<'a> {
 mod tests {
     use crate::testing::dast::{document, el, load, mac};
 
-    /// An owned type standing free is refused, naming what owns it: a
-    /// constraint outside a point, an award outside an answer.
+    /// An owned type standing free does nothing: a warning
+    /// (`doenet-w0107`), a constraint's at outline. An award
+    /// gets none (ANSWERS-2.2, tested in `tests/diagnostics.rs`). A case,
+    /// which only its choice makes, is refused.
     #[test]
-    fn a_free_owned_element_is_refused() {
-        for (free, said) in [
+    fn a_free_owned_element_is_a_warning() {
+        for (free, code, said) in [
+            // Only a point uses one: left out, with a warning at outline
+            // (DIAGNOSTICS-2.1).
             (
                 el("constrainTo").child(mac("c")),
-                "a <constrainTo> outside a <point>",
+                "doenet-w0107",
+                "Found invalid children: `<constrainTo>`",
             ),
-            (el("award").text("1"), "an <award> outside an <answer>"),
             (
                 el("case").child(el("number").text("1")),
+                "cells-unsupported",
                 "a <case> outside a <conditionalContent>",
             ),
         ] {
             let doc = load(document([el("circle").name("c"), free])).unwrap();
             assert!(
-                doc.diagnostics().iter().any(|d| d.message.contains(said)),
+                doc.diagnostics()
+                    .iter()
+                    .any(|d| d.code == code && d.message.contains(said)),
                 "{said}: {:?}",
                 doc.diagnostics()
             );

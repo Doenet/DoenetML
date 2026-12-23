@@ -20,8 +20,24 @@ export interface ApiDocumentAnalysis {
         | { status: "resolved"; node: number; unresolved: ApiPathPart[] }
         | { status: "notFound" | "notUnique" | "indeterminate" };
     positions(): [number, ApiPosition][];
+    /** What the core found wrong in the source, as it would report it on
+     * a load (`DiagnosticRecord`s of `@doenet/utils`). */
+    diagnostics(): ApiDiagnostic[];
     dispose(): void;
 }
+
+/** A diagnostic the analysis reports, as far as the language server reads
+ * it (`DiagnosticRecord` of `@doenet/utils`). */
+export type ApiDiagnostic = {
+    type: "error" | "warning" | "info" | "accessibility";
+    message: string;
+    code?: string;
+    args?: Record<string, unknown>;
+    position?: {
+        start: { offset?: number };
+        end: { offset?: number };
+    };
+};
 
 /** The core API's entry the language server needs: `DoenetCore.analyze`. */
 export interface ApiAnalyzer {
@@ -55,6 +71,8 @@ function indexText(value: unknown[]): string {
  * unresolved.
  */
 export function apiResolverCore(core: ApiAnalyzer): ResolverCore & {
+    /** The diagnostics of the source last set; none before one is. */
+    diagnostics(): ApiDiagnostic[];
     dispose(): void;
 } {
     let analysis: ApiDocumentAnalysis | null = null;
@@ -101,6 +119,9 @@ export function apiResolverCore(core: ApiAnalyzer): ResolverCore & {
                         : null,
                 originalPath: parts.map(({ name }) => ({ name })),
             };
+        },
+        diagnostics() {
+            return analysis?.diagnostics() ?? [];
         },
         dispose() {
             analysis?.dispose();

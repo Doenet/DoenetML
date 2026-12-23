@@ -6,6 +6,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
+use crate::limits::MAX_POINT_DIMS;
 use crate::program::constrain::code;
 use crate::program::{SymKind, VecOp};
 use crate::tick::snap::Shape;
@@ -15,7 +16,8 @@ component! {
     tags: ["point"],
     flags: [copyable, located],
     roles: [ListPoint],
-    text: Pair(x, y),
+    // Its coordinates, as many as it has (#2989).
+    text: Coords(numDimensions, x, y, z),
     extend_value: Point(props_of),
     default_prop: coords,
     props {
@@ -23,25 +25,38 @@ component! {
         y: by_planner { interactive, rendered },
         // A boolean in the current core; here a 0/1 cell.
         hide: by_planner { rendered },
-        // Whether any of its constraints applied (ADR 0080), 0/1.
-        constraintUsed: by_planner,
+        // Whether any of its constraints applied (ADR 0080), a boolean
+        // (#3320).
+        constraintUsed: by_planner { boolean },
         // Whether a drag may move it (ADR 0070), 0/1.
-        draggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+        // Its third coordinate, the blank for a point of fewer (#2989).
+        z: by_planner { interactive, rendered },
+        // How many coordinates it has, 1 to 3, fixed at the load (#2989):
+        // what its `coords` reads, so always computed.
+        numDimensions: by_planner { rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     combined_props {
-        coords: [x, y],
+        // Its first `numDimensions` (`TextKind::Coords`).
+        coords: [x, y, z],
+        // The same, as a list (#2989).
+        xs: [x, y, z],
     }
     // The current core's names of its coordinates.
     alternate_names {
         x1: x,
         x2: y,
+        x3: z,
     }
     // How the renderer draws it.
-    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel }
+    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, showCoordsWhenDragging }
     // What gives its value besides its `(a, b)` content.
-    value_attributes { coords, xs, x, y }
+    value_attributes { coords, xs, x, y, z }
     sticky: Shape::Point,
     // A point constrained or attracted to a point is moved onto it: the
     // projection onto a line through it twice.
@@ -53,6 +68,7 @@ component! {
         hide: Flag(false),
         draggable: Flag(true),
         xs: Scalars,
+        z: Scalar,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -65,6 +81,8 @@ component! {
             AttractToGrid,
             ConstrainToGraph,
             ConstrainToInterior,
+            ConstrainToAngles,
+            AttractToAngles,
             // regions-geometry group
             AttractToConstraint,
             ConstraintUnion,
@@ -109,6 +127,8 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
         hide: Source::given(hide).into(),
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
+        z: Wire::missing(),
+        numDimensions: Wire::constant(2.0),
     });
     wiring
 }
@@ -131,16 +151,65 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // What gives both coordinates, as the current core reads them: `coords`,
-    // else `xs`, else the `(a, b)` children, which a copy then shares; `x`
-    // and `y` override each.
+    // A type planned as this one without a third coordinate of its own (an
+    // endpoint, an equilibrium point) has two (#2989).
+    let any_dims = component_type.prop_index("z").is_some();
+    // What gives every coordinate, as the current core reads them:
+    // `coords`, else `xs`, else the content, which a copy then shares;
+    // `x`, `y` and `z` override each. A point has as many coordinates as
+    // that gives, one to three (#2989), and at least as many as the last
+    // of `x`, `y` and `z` given; two when nothing gives them.
     let children_leaf = |j: usize| GivenId::Children(j as u32);
+    let (has_coords, has_xs) = (attrs.coords.is_some(), !attrs.xs.is_empty());
+    let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
+        match coords {
+            PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
+                GivenId::Attr(attr::coords, j as u32)
+            })),
+            coords => {
+                let p = coords.point()?;
+                Some(Wire::point(&p, attr::coords, 0).into())
+            }
+        }
+    } else if !attrs.xs.is_empty() {
+        let n = attrs.xs.len();
+        if n > if any_dims { MAX_POINT_DIMS } else { 2 } || (!any_dims && n != 2) {
+            return Err(Error::Unsupported(format!("a point with {n} coordinates")));
+        }
+        Some(given_coords(attrs.xs, |j| {
+            GivenId::Attr(attr::xs, j as u32)
+        }))
+    } else if let Some(nodes) = &attrs.children {
+        let coords = if any_dims {
+            ctx.coords(nodes)?
+        } else {
+            ctx.tuple(nodes)?.into()
+        };
+        Some(given_coords(coords, children_leaf))
+    } else {
+        None
+    };
+    let overrides = [attrs.x, attrs.y, attrs.z];
+    let last_given = overrides
+        .iter()
+        .rposition(Option::is_some)
+        .map_or(0, |j| j + 1);
+    let n = match &base {
+        Some(b) => b.len().max(last_given),
+        None => last_given.max(2),
+    };
     // Content its attributes give every coordinate of isn't used: a
     // warning at the point (VALUES-2.6, `doenet-w0202`).
     // Read as the element writes them: an extend's own, not its referent's.
     let writes = |name: &str| ctx.written_attr_nodes(name).is_some();
     if attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty() {
         let tag = component_type.tag();
+        let content_dims = if !has_coords && !has_xs {
+            base.as_ref().map_or(2, Vec::len)
+        } else {
+            2
+        };
+        let overridden = overrides[..content_dims].iter().all(Option::is_some);
         let unused = if writes("coords") {
             Some((
                 "coords",
@@ -148,18 +217,24 @@ pub(super) fn plan_as(
                     "`coords` gives every coordinate of this `<{tag}>`, so its content isn't used. Remove the content or `coords`."
                 ),
             ))
-        } else if !attrs.xs.is_empty() {
+        } else if has_xs {
             Some((
                 "xs",
                 format!(
                     "`xs` gives every coordinate of this `<{tag}>`, so its content isn't used. Remove the content or `xs`."
                 ),
             ))
-        } else if attrs.x.is_some() && attrs.y.is_some() {
+        } else if overridden {
+            let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
+            let attributes = match &names[..] {
+                [one] => one.to_string(),
+                [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                [] => String::new(),
+            };
             Some((
                 "coordinates",
                 format!(
-                    "Every coordinate the content of this `<{tag}>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`."
+                    "Every coordinate the content of this `<{tag}>` would give is given by {attributes}, so its content isn't used. Remove the content or {attributes}."
                 ),
             ))
         } else {
@@ -171,64 +246,101 @@ pub(super) fn plan_as(
                 ("reason", reason.to_string()),
             ];
             if reason == "coordinates" {
-                args.push(("attributes", "`x` and `y`".to_string()));
-                args.push(("attributesCount", "2".to_string()));
+                let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
+                let attributes = match &names[..] {
+                    [one] => one.to_string(),
+                    [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                    [] => String::new(),
+                };
+                args.push(("attributes", attributes));
+                args.push(("attributesCount", content_dims.to_string()));
             }
             ctx.warn_with("doenet-w0202", &message, &args);
         }
     }
-    let base: [Option<Wire>; 2] = if let Some(coords) = attrs.coords {
-        let p = coords.point()?;
-        Wire::point(&p, attr::coords, 0).map(Some)
-    } else if !attrs.xs.is_empty() {
-        let [x, y] = <[Source; 2]>::try_from(attrs.xs)
-            .map_err(|xs| Error::Unsupported(format!("a point with {} coordinates", xs.len())))?;
-        [
-            Some(Wire::scalar(x, GivenId::Attr(attr::xs, 0))),
-            Some(Wire::scalar(y, GivenId::Attr(attr::xs, 1))),
-        ]
-    } else if let Some(nodes) = &attrs.children {
-        let p = GivenPoint::Tuple(ctx.tuple(nodes)?);
-        Wire::point_given(&p, children_leaf).map(Some)
-    } else {
-        [None, None]
+    // A coordinate nothing gives is the element's own state at 0; one past
+    // the point's dimension is the blank.
+    let mut base = base.unwrap_or_default().into_iter();
+    let names = [attr::x, attr::y, attr::z];
+    let mut coord = |j: usize, source: Option<Source>| -> Wire {
+        let from_base = base.next();
+        if j >= n {
+            return Wire::missing();
+        }
+        Wire::attr(names[j], source)
+            .or(from_base)
+            .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
-    // A coordinate nothing gives is the element's own state at 0.
-    let coord = |name: Attr, source: Option<Source>, base: Option<Wire>| -> Wire {
-        Wire::attr(name, source)
-            .or(base)
-            .unwrap_or_else(|| Wire::given_by(name, 0.0))
-    };
-    let [bx, by] = base;
-    let [x, y] = [coord(attr::x, attrs.x, bx), coord(attr::y, attrs.y, by)];
+    let [ox, oy, oz] = overrides;
+    let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let draggable = Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0));
     // Constraints sit directly under the point or in <constraints>, the
-    // element's own or, when it has none, its referent's.
-    let [x, y, constraint_used] = constrain(ctx, &mut wiring, [x, y], &attrs.constraints)?;
-    wiring.set_public(
-        Props {
-            x,
-            y,
-            hide,
-            constraintUsed: constraint_used,
-            draggable,
-            // Planned after (`plan_display`).
-            labelPosition: Wire::absent(),
-        }
-        .into_iter()
-        .enumerate()
-        // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
-        .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+    // element's own or, when it has none, its referent's. They are made for
+    // two coordinates: a point of one keeps its coordinate, and a point of
+    // three its third (#2989).
+    // Angles about a center are of a point in the plane: a point of
+    // three isn't constrained by them (#2962).
+    let constraints: Vec<Member> = attrs
+        .constraints
+        .iter()
+        .filter(|c| {
+            n != 3
+                || !matches!(
+                    c.component_type,
+                    ComponentType::ConstrainToAngles | ComponentType::AttractToAngles
+                )
         })
-        .map(|(_, w)| w)
-        .chain(extra),
+        .cloned()
+        .collect();
+    let [x, y, constraint_used] = if n == 1 {
+        [x, y, Wire::constant(0.0)]
+    } else {
+        constrain(ctx, &mut wiring, [x, y], &constraints)?
+    };
+    let own = Props {
+        x,
+        y,
+        hide,
+        constraintUsed: constraint_used,
+        draggable,
+        // Planned after (`plan_display`).
+        labelPosition: Wire::absent(),
+        z,
+        numDimensions: Wire::constant(n as f64),
+        label: Wire::absent(),
+    };
+    wiring.set_public(
+        own.into_iter()
+            .enumerate()
+            // A type planned as this one without a label position, a label
+            // or a third coordinate of its own (an equilibrium point, an
+            // endpoint) has its own props there.
+            .filter(|&(i, _)| {
+                (i != Props::AT.labelPosition
+                    || component_type.prop_index("labelPosition") == Some(i))
+                    && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
+                    && (i != Props::AT.z && i != Props::AT.numDimensions || any_dims)
+            })
+            .map(|(_, w)| w)
+            .chain(extra),
     );
     Ok(wiring)
+}
+
+/// A point's coordinates, a literal coordinate a given leaf whose identity
+/// `id` names by coordinate (as `Wire::point_given`'s).
+pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -> Vec<Wire> {
+    coords
+        .into_iter()
+        .enumerate()
+        .map(|(j, s)| match s {
+            Source::Leaf(Leaf::Given(v)) => Wire::given(id(j), v),
+            other => other.into(),
+        })
+        .collect()
 }
 
 /// The point's coordinates as its constraints make them, and whether any
@@ -237,7 +349,7 @@ pub(super) fn plan_as(
 /// outputs, every constraint applied in order, a request on them writing
 /// the raw ports constrained. A point that rides a function's graph is the
 /// one constraint that is no such operator: it stands alone.
-fn constrain(
+pub(crate) fn constrain(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     [x, y]: [Wire; 2],
@@ -248,22 +360,44 @@ fn constrain(
     }
     let raw_x = wiring.hidden_wire(x);
     let raw_y = wiring.hidden_wire(y);
-    if let [c] = constraints
-        && let Some(on_graph) = ride_graph(ctx, wiring, [raw_x, raw_y], c)?
-    {
-        return Ok(on_graph);
+    // A constraint with nothing it can use (no object, or one that is no
+    // object) is an error at it, and the point is made without it
+    // (DIAGNOSTICS-2.5, #4240).
+    let dropped = |ctx: &mut PlanCtx<'_, '_>, c: &Member, error: Error| match error {
+        Error::Internal(_) => Err(error),
+        error => {
+            ctx.error_at_member(c, &error);
+            Ok(())
+        }
+    };
+    if let [c] = constraints {
+        match ride_graph(ctx, wiring, [raw_x, raw_y], c) {
+            Ok(Some(on_graph)) => return Ok(on_graph),
+            Ok(None) => {}
+            Err(error) => {
+                dropped(ctx, c, error)?;
+                return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
+            }
+        }
     }
     let mut program = Program {
         args: vec![Arg::Own(raw_x), Arg::Own(raw_y)],
     };
     for c in constraints {
-        program.push(ctx, wiring, c)?;
+        let at = program.args.len();
+        if let Err(error) = program.push(ctx, wiring, c) {
+            program.args.truncate(at);
+            dropped(ctx, c, error)?;
+        }
+    }
+    if program.args.len() == 2 {
+        return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
     }
     let n_in = program.args.len();
-    if n_in > crate::program::MAX_VEC_IN {
+    if n_in > crate::limits::MAX_WIDE_VEC_IN {
         return Err(Error::Unsupported(format!(
             "constraints on a point reading {n_in} values, more than {}",
-            crate::program::MAX_VEC_IN
+            crate::limits::MAX_WIDE_VEC_IN
         )));
     }
     let op = VecOp::Constrain { n_in: n_in as u8 };
@@ -363,6 +497,38 @@ impl Program {
                 self.scalar(wiring, a.threshold, default);
                 self.targets(ctx, wiring, &targets)?;
             }
+            ComponentType::ConstrainToAngles | ComponentType::AttractToAngles => {
+                let (center, children, threshold) =
+                    if c.component_type == ComponentType::ConstrainToAngles {
+                        let a = super::constrain_to_angles::Attrs::of(&c.record);
+                        (a.center, a.children, None)
+                    } else {
+                        let a = super::attract_to_angles::Attrs::of(&c.record);
+                        (a.center, a.children, Some(a.threshold))
+                    };
+                let angles = angles(ctx, wiring, children, c)?;
+                self.code(code::ANGLES);
+                // The origin unless given; one that is no number holds
+                // nothing, as in the current core.
+                match center {
+                    Some(center) => {
+                        let center = center.point()?;
+                        for j in 0..2 {
+                            self.args.push(Arg::Own(wiring.hidden(center.coord(j))));
+                        }
+                    }
+                    None => {
+                        self.code(0.0);
+                        self.code(0.0);
+                    }
+                }
+                match threshold {
+                    Some(t) => self.scalar(wiring, t, 0.3),
+                    None => self.code(f64::INFINITY),
+                }
+                self.code(angles.len() as f64);
+                self.args.extend(angles);
+            }
             ComponentType::AttractToConstraint => {
                 let a = super::attract_to_constraint::Attrs::of(&c.record);
                 // It wraps one constraint, as the current core reads its
@@ -444,9 +610,57 @@ impl Program {
         wiring: &mut ElemWiring,
         targets: &[RefId],
     ) -> Result<()> {
-        self.code(targets.len() as f64);
+        // A target that is no constraint target itself but stands for
+        // points (a repeat of them, `$points`): each of its points is a
+        // target (unit-circle's `<constrainTo>$points</constrainTo>`).
+        enum Resolved {
+            Target(RefId, ConstrainTarget),
+            Points(Vec<GivenPoint>),
+        }
+        let mut resolved = Vec::with_capacity(targets.len());
         for &p in targets {
-            match ctx.constrain_target(p)? {
+            // A group of one object, or a choice's case of one, stands in
+            // as that object (ADR 0076 §5).
+            let p = match ctx.constrain_target(p) {
+                Err(Error::Unsupported(_)) => ctx.stand_in(p).unwrap_or(p),
+                _ => p,
+            };
+            match ctx.constrain_target(p) {
+                Ok(target) => resolved.push(Resolved::Target(p, target)),
+                Err(error @ Error::Unsupported(_)) => {
+                    let points = ctx
+                        .point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)
+                        .unwrap_or_default();
+                    // Spliced: each a point of an iteration, not the
+                    // reference itself back.
+                    let spliced = !points.is_empty()
+                        && points
+                            .iter()
+                            .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
+                    if !spliced {
+                        return Err(error);
+                    }
+                    resolved.push(Resolved::Points(points));
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        self.code(resolved.len() as f64);
+        for item in resolved {
+            let (p, target) = match item {
+                Resolved::Target(p, target) => (p, target),
+                Resolved::Points(points) => {
+                    self.code(code::POINTS);
+                    self.code(points.len() as f64);
+                    for point in points {
+                        for j in 0..2 {
+                            self.args.push(Arg::Own(wiring.hidden(point.coord(j))));
+                        }
+                    }
+                    continue;
+                }
+            };
+            match target {
                 ConstrainTarget::Project { props, shape } => {
                     self.code(shape.code());
                     for pr in props {
@@ -504,12 +718,79 @@ fn graph_props<const N: usize>(ctx: &mut PlanCtx<'_, '_>, names: [&str; N]) -> O
     out.try_into().ok()
 }
 
+/// The angles of a `<constrainToAngles>` or an `<attractToAngles>`, its
+/// children read as a list (LISTS-1.6), each an operand: a number, math
+/// text evaluated, or a reference read as a number (a list's, one per
+/// entry). A piece of text that is no math (the `/` of `3 pi / 4`, which
+/// is 3, π and 4) is dropped, with `doenet-w0222`; one with no numerical
+/// value is NaN, which the constraint skips.
+fn angles(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    children: Vec<ListPiece>,
+    member: &Member,
+) -> Result<Vec<Arg>> {
+    let tag = member.component_type.tag();
+    let mut out = Vec::new();
+    let mut dropped = Vec::new();
+    for entry in ctx.list_entries(children, f64::INFINITY)? {
+        let source = match &entry {
+            ListEntry::Ref(p) => ctx.entry_number(wiring, *p),
+            _ => match ctx.entry_math(&entry) {
+                Some(id) => ctx.plan_expr(id),
+                None => {
+                    if let ListEntry::Text(_, text) = &entry
+                        && !text.trim().is_empty()
+                    {
+                        dropped.push(format!("`{}`", text.trim()));
+                    }
+                    continue;
+                }
+            },
+        };
+        out.push(Arg::Own(wiring.hidden(source)));
+    }
+    if !dropped.is_empty() {
+        let (one, verb) = if dropped.len() == 1 {
+            ("it", "is not a number")
+        } else {
+            ("them", "are not numbers")
+        };
+        let message = format!(
+            "{} {verb}, so the `<{tag}>` ignores {one}. Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.",
+            dropped.join(", ")
+        );
+        ctx.warn_at_member(
+            member,
+            "doenet-w0222",
+            &message,
+            &[
+                ("componentType", tag.to_string()),
+                ("reason", "text".to_string()),
+                ("dropped", dropped.join(", ")),
+                ("droppedCount", dropped.len().to_string()),
+            ],
+        );
+    }
+    Ok(out)
+}
+
 /// What a constraint's children name: one reference, or several written
-/// apart (`<constrainTo>$l1 $l2</constrainTo>`).
+/// apart (`<constrainTo>$l1 $l2</constrainTo>`), or elements written in it
+/// (`<constrainTo><line>y=x</line></constrainTo>`), each read as a
+/// reference to it (ADR 0113).
 fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
     match children.value {
-        ChildValue::Reference(p) => Ok(vec![p]),
+        ChildValue::Blank => Err(Error::NoConstraintObject(tag.to_string())),
+        // One element or reference (an element is read as a reference
+        // to it, ADR 0113), unless it is a `<group>`, looked through
+        // (PLACEMENT-1.2).
+        ChildValue::Reference(p) => Ok(ctx.object_refs(&children.nodes, true)?.unwrap_or(vec![p])),
+        // Elements and references, each a target, and those in a group.
+        ChildValue::Math if children.element.is_some() => ctx
+            .object_refs(&children.nodes, false)?
+            .ok_or_else(unsupported),
         ChildValue::Math if children.element.is_none() && children.references > 1 => {
             let (toks, _) = ctx.math_tokens(&children.nodes)?;
             toks.iter()
@@ -552,7 +833,14 @@ fn ride_graph(
         }
         _ => return Ok(None),
     };
-    let (expr, function, flipped) = match ctx.constrain_target(p)? {
+    // A target that is no constraint target itself (a repeat of points)
+    // rides no graph: the constraint program reads its points.
+    let target = match ctx.constrain_target(p) {
+        Ok(target) => target,
+        Err(Error::Unsupported(_)) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let (expr, function, flipped) = match target {
         ConstrainTarget::Graph {
             expr,
             function,

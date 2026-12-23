@@ -30,4 +30,9 @@ spec! {
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    case "a graph or an image with no short description reads the empty text" {
+        doenet r#"<graph name="g"/><image name="i" source="a.png"/><text name="t">[$g.shortDescription][$i.shortDescription]</text>"#;
+        expect { "t.value" = "[][]" }
+    }
 }

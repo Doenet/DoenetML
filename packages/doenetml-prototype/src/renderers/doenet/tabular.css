@@ -1,5 +1,16 @@
+/*
+ * A `<tabular>` writes all of its look on its elements, as the JavaScript
+ * viewer's does, so these defaults are for the other tables the viewer
+ * draws (a chart's data, summary statistics) and leave it alone, and a
+ * matrix input's and a spreadsheet's too.
+ */
 .doenet-document {
-    table {
+    /* A matrix input's table keeps the browser's look, as DoenetViewer's,
+     * and a spreadsheet's Handsontable grid keeps its theme's (its 2px 6px
+     * cells, a row of 23px). */
+    table:not([data-tabular]):not(.matrix-input > table):not(
+            .handsontable table
+        ) {
         @apply my-3;
         border-collapse: collapse;
 
@@ -10,102 +21,6 @@
 
         th {
             @apply font-bold;
-        }
-
-        &.border-top-minor,
-        &.border-top-medium,
-        &.border-top-major {
-            border-top-style: solid;
-            border-top-color: currentColor;
-            &.border-top-minor {
-                border-top-width: thin;
-            }
-            &.border-top-medium {
-                border-top-width: medium;
-            }
-            &.border-top-major {
-                border-top-width: thick;
-            }
-        }
-
-        .border-bottom-none {
-            border-bottom: none;
-        }
-        .border-bottom-minor,
-        .border-bottom-medium,
-        .border-bottom-major {
-            border-bottom-style: solid;
-            border-bottom-color: currentColor;
-            &.border-bottom-minor {
-                border-bottom-width: thin;
-            }
-            &.border-bottom-medium {
-                border-bottom-width: medium;
-            }
-            &.border-bottom-major {
-                border-bottom-width: thick;
-            }
-        }
-
-        .border-inline-end-none {
-            border-inline-end: none;
-        }
-        .border-inline-end-minor,
-        .border-inline-end-medium,
-        .border-inline-end-major {
-            border-inline-end-style: solid;
-            border-inline-end-color: currentColor;
-            &.border-inline-end-minor {
-                border-inline-end-width: thin;
-            }
-            &.border-inline-end-medium {
-                border-inline-end-width: medium;
-            }
-            &.border-inline-end-major {
-                border-inline-end-width: thick;
-            }
-        }
-
-        .border-inline-start-none {
-            border-inline-start: none;
-        }
-        .border-inline-start-minor,
-        .border-inline-start-medium,
-        .border-inline-start-major {
-            border-inline-start-style: solid;
-            border-inline-start-color: currentColor;
-            &.border-inline-start-minor {
-                border-inline-start-width: thin;
-            }
-            &.border-inline-start-medium {
-                border-inline-start-width: medium;
-            }
-            &.border-inline-start-major {
-                border-inline-start-width: thick;
-            }
-        }
-
-        .text-align-start {
-            text-align: start;
-        }
-        .text-align-center {
-            text-align: center;
-        }
-        .text-align-end {
-            text-align: end;
-        }
-        .text-align-justify {
-            text-align: justify;
-        }
-
-        .vertical-align-top {
-            vertical-align: top;
-        }
-        .vertical-align-center {
-            vertical-align: middle;
-        }
-        .vertical-align-bottom {
-            vertical-align: bottom;
         }
     }
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { DoenetML } from "@doenet/doenetml-prototype";
+import { DoenetML, DoenetEditor } from "@doenet/doenetml-prototype";
 // Importing the prototype stylesheet here (rather than at the top of
 // `CypressTest.tsx`) keeps it out of the default bundle: this module is only
 // loaded lazily when a spec renders the prototype (`usePrototype`). The
@@ -17,3 +17,9 @@ export default function PrototypeRenderer(
 ) {
     return <DoenetML {...props} />;
 }
+
+/**
+ * The prototype's `DoenetEditor` (the legacy editor around `DoenetML`), for
+ * a spec that shows the editor on the prototype.
+ */
+export const PrototypeEditor = DoenetEditor;

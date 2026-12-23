@@ -46,6 +46,7 @@ component! {
     /// which leave the core only from a rendered component (ADR 0019). The
     /// current core's has no renderer, since that core keeps the clock.
     tags: ["animateFromSequence"],
+    flags: [worked],
     props {
         from: by_planner { read_by_action },
         step: by_planner { read_by_action },
@@ -91,6 +92,8 @@ component! {
         // changes nothing shown, and it keeps animating: the host's clock
         // steps it whatever `hide` says, as the current core's runs.
         hide: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        animationMode: echo_choice(&["increase", "decrease", "increase once", "decrease once", "oscillate"]),
     }
     attributes {
         target: Value,

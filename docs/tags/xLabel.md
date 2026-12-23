@@ -34,7 +34,6 @@ expectedFailures:
         ref: "#3000"
         reason: "a graph has no axis labels: none is drawn, and $g.xLabel is an unknown property"
         fails:
-            - "after the load: renders g: xLabel is"
             - "after the load: $g.xLabel is"
 ```
 
@@ -44,13 +43,6 @@ doenetML: <graph name="g"><xLabel><m>x^2</m></xLabel></graph>
 expect:
     renders:
         g: { xLabel: '\(x^2\)', xLabelHasLatex: true }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn"
-        fails:
-            - "after the load: renders g: xLabel is"
-            - "after the load: renders g: xLabelHasLatex"
 ```
 
 ```yaml case
@@ -75,8 +67,6 @@ expectedFailures:
         ref: "#3000"
         reason: "a graph has no axis labels: none is drawn, and $g.xLabel is an unknown property"
         fails:
-            - "after the load: renders g: xLabel is"
-            - "after step 1 (typeText): renders g: xLabel is"
             - "after step 1 (typeText): $g.xLabel is"
 ```
 
@@ -100,16 +90,6 @@ steps:
       expect:
           renders:
               g: { xLabel: '\(y\)', xLabelHasLatex: true }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn"
-        fails:
-            - "after the load: renders g: xLabel is"
-            - "after the load: renders g: xLabelHasLatex"
-            - "after step 1 (typeMath): renders g: xLabel is"
-            - "after step 2 (submit): renders g: xLabel is"
-            - "after step 2 (submit): renders g: xLabelHasLatex"
 ```
 
 ```yaml case
@@ -118,12 +98,6 @@ doenetML: <graph name="g"><xLabel><label>inner</label></xLabel></graph>
 expect:
     renders:
         g: { xLabel: inner }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn"
-        fails:
-            - "after the load: renders g: xLabel is"
 ```
 
 ```yaml case
@@ -140,7 +114,6 @@ expectedFailures:
         ref: "#3000"
         reason: "a graph has no axis labels: none is drawn, and $g.xLabel is an unknown property"
         fails:
-            - "after the load: renders g: xLabel is"
             - "after the load: $g.xLabel is"
 ```
 
@@ -161,8 +134,6 @@ expectedFailures:
         ref: "#3000"
         reason: "a graph has no axis labels: none is drawn, and $h.xLabel is an unknown property"
         fails:
-            - "after the load: renders g: xLabel is"
-            - "after the load: renders h: xLabel is"
             - "after the load: $h.xLabel is"
 ```
 
@@ -222,14 +193,11 @@ expectedFailures:
         fails:
             - "after the load: renders g: xLabel"
     cells:
-        ref: "#2982, #3000"
-        reason: "hide is refused on an xLabel, with an error box, and a graph has no axis labels"
+        ref: "#3000"
+        reason: "a graph has no xLabel property"
         fails:
             - "after the load: $g.xLabel is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<xLabel hide=\"$b\">time</xLabel>"'
-            - "after step 1 (setBoolean): renders g: xLabel"
             - "after step 1 (setBoolean): $g.xLabel is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<xLabel hide=\"$b\">time</xLabel>"'
 ```
 
 ## Outside a graph
@@ -284,5 +252,4 @@ expectedFailures:
         reason: "a graph has no axis labels: none is drawn, and the reference shows nothing"
         fails:
             - "after the load: p shows"
-            - "after the load: renders g: xLabel"
 ```

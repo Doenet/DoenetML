@@ -103,13 +103,6 @@ steps:
       expect: { shows: "5 x [5x] ＿" }
     - do: reload
       expect: { shows: "5 x [5x] ＿" }
-expectedFailures:
-    cells:
-        ref: "#3486"
-        reason: "the copy is another math with the same text, so it shares the value written to the source"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -187,9 +180,8 @@ expectedFailures:
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 1 (typeMath): Error: "cp.a" does not resolve'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -225,20 +217,17 @@ expectedFailures:
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>; an extend of a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
             - 'after the load: unexpected error cells-unknown-prop at "$e.p"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.p"'
             - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
             - 'after step 2 (reload): unexpected error cells-unknown-prop at "$e.p"'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -267,14 +256,11 @@ expectedFailures:
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>, and the copies of it are boxed"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after the load: unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
-            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -335,9 +321,7 @@ expectedFailures:
         reason: "a copy of a repeat is cells-banned, and a section copy holding a sequence uncopyable: typing into sec3's answer throws"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-banned at "<repeat copy=\"$sec1.r\"'
             - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
-            - 'unexpected error cells-not-indexable at "$sec2.r[1].ans.creditAchieved"'
             - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
             - "after step 2 (submit): shows"
             - 'after step 3 (typeMath): Error: "sec3.r[1].ans" does not resolve'
@@ -365,19 +349,6 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] [answer], [answer] [answer], [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a <repeatForSequence> is refused (cells-banned): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
-            - "after step 2 (submit): $r2[1].ans.creditAchieved is"
-            - 'after step 2 (submit): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
 ```
 
 ```yaml case
@@ -469,13 +440,6 @@ steps:
       expect: { shows: "[5] [true] [5]" }
     - do: reload
       expect: { shows: "[5] [true] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copyWithState shown later starts from the source's prefill, not the reader's value"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -502,12 +466,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[graph] [true] (7, 8) (7, 8)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copyWithState shown later starts at (0, 0), not where the source was dragged"
-        fails:
-            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -523,12 +481,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[graph] [true] (3, 8) (3, 8)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copyWithState shown later doesn't carry the dragged y"
-        fails:
-            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -565,12 +517,6 @@ expectedFailures:
     js:
         ref: "#3243"
         reason: "the reader's `fixed` isn't carried: `$Q.fixed` is false"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (reload): shows"
-    cells:
-        ref: "#3163"
-        reason: "`fixed` is carried, but the copyWithState shown later is at (0, 0), not (1, 2)"
         fails:
             - "after step 2 (setBoolean): shows"
             - "after step 3 (reload): shows"
@@ -1196,6 +1142,35 @@ steps:
 ```
 
 ```yaml case
+name: an answer inside a copy grades the copy's own input
+doenetML: <group name="g"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></group><group copy="$g" name="gc"/><p>$g.a.creditAchieved $gc.a.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: typeMath
+      name: gc.a.mi
+      value: x
+      expect: { shows: "[answer] [answer] 0 0" }
+    - { do: submit, name: gc.a, expect: { shows: "[answer] [answer] 0 1" } }
+    - do: typeMath
+      name: g.a.mi
+      value: y
+      expect: { shows: "[answer] [answer] 0 1" }
+    - { do: submit, name: g.a, expect: { shows: "[answer] [answer] 0 1" } }
+```
+
+```yaml case
+name: a conditional inside a copy decides its case from the copy's own input
+doenetML: |
+    <section name="sec"><booleanInput name="b"/><conditionalContent><case condition="$b">yes</case><else><text>no</text></else></conditionalContent></section>
+    <section copy="$sec" name="sec2"/>
+expect: { shows: "[false] no [false] no" }
+steps:
+    - { do: setBoolean, name: sec.b, value: true, expect: { shows: "[true] yes [false] no" } }
+    - { do: setBoolean, name: sec2.b, value: true, expect: { shows: "[true] yes [true] yes" } }
+    - { do: setBoolean, name: sec.b, value: false, expect: { shows: "[false] no [true] yes" } }
+```
+
+```yaml case
 name: "through the source's own name too: the rule goes by referent, not spelling"
 doenetML: <p name="P"><mathInput name="h" prefill="1"/> $P.h</p><p copy="$P" name="c"/>
 expect: { shows: "[1] 1 [1] 1" }
@@ -1225,14 +1200,6 @@ steps:
 name: a label with a for in a copied group labels the copied input
 doenetML: <setup><group name="g"><label for="$ti">M</label><textInput name="ti"/></group></setup><group copy="$g"/>
 expect: { shows: "M []", accessibility: [] }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ti\">M</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
 ```
 
 ```yaml case
@@ -1465,13 +1432,6 @@ value), #3982 (the cells core doesn't draw a label in a paragraph).
 name: a copy of a property holds the property's value
 doenetML: <graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>
 expect: { shows: "[graph] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: a copy of $P.x as a <math>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P.x\"/>"'
 ```
 
 ```yaml case
@@ -1535,7 +1495,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3803"
-        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from"
+        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
@@ -1543,6 +1503,7 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
             - "after step 5 (typeMath): shows"
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -1551,13 +1512,6 @@ doenetML: <textInput name="ti" prefill="x"><label>T <em>$ti</em></label></textIn
 expect: { showsOf: [{ name: p, shows: T x }] }
 steps:
     - { do: typeText, name: ti, value: "y", expect: { showsOf: [{ name: p, shows: T y }] } }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "a label in a paragraph is not drawn"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
 ```
 
 ```yaml case
@@ -1659,10 +1613,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label copy=\"$l\" for=\"$ti\"/>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -1753,15 +1704,6 @@ doenetML: |
     <p><repeatForSequence copy="$rN"><text>x</text></repeatForSequence></p>
     <p><repeatForSequence copy="$r1"><text>y</text></repeatForSequence></p>
 expect: { shows: "1, 2 7, 7 1x, 2x 7x, 7x 1xy, 2xy" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\" name=\"r1\"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$rN\"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r1\"'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
@@ -1822,13 +1764,6 @@ expect: { shows: I like apple. I like banana. }
 name: an attribute deciding a repeat's iterations applies on a copy
 doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>
 expect: { shows: "1, 2 1, 2, 3" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a repeat is banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
 ```
 
 ```yaml case
@@ -1851,13 +1786,6 @@ doenetML: |
     <p><repeat copy="$r" for="q p" name="r2" /></p>
     <p>$r2</p>
 expect: { shows: "1x, 2y 1q, 2p 1q, 2p" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a repeat is cells-banned: an error box, and the reference to it a blank"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" for=\"q p\" name=\"r2\" />"'
 ```
 
 ```yaml case
@@ -1867,14 +1795,6 @@ doenetML: |
     <repeat for="5 6" valueName="v" type="number"><module copy="$mod" num="$v" /></repeat>
     <repeatForSequence from="5" to="6" valueName="w"><module copy="$mod" num="$w" /></repeatForSequence>
 expect: { shows: "1 5 6 5 6" }
-expectedFailures:
-    cells:
-        ref: "#3801"
-        reason: "the module's declared attribute is refused on a copy in an iteration of either (doenet-e0004)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$v\" />"'
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$w\" />"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -2131,13 +2051,6 @@ case shows, `$cc[1].r`).
 name: a repeat is copied from a repeat
 doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>
 expect: { shows: "1, 2 1, 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a repeat is banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\"/>"'
 ```
 
 ```yaml case

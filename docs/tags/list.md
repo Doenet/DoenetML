@@ -453,8 +453,8 @@ expectedFailures:
         ref: "#3462"
         reason: "the entries typed in are saved, but lost on reload: the list shows 2 and 6 again"
         fails:
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -502,8 +502,8 @@ expectedFailures:
         ref: "#3462"
         reason: "the value typed into a piece is saved, but lost on reload: the list shows 2 again"
         fails:
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"-2"},"children":[]}'
 ```
 
 ```yaml case
@@ -551,8 +551,8 @@ expectedFailures:
         ref: "#3462"
         reason: "the value typed into a piece is saved, but lost on reload: the list shows b again"
         fails:
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"math","props":{"latex":"b","renderMode":"inline"},"children":[]}, was {"element":"math","props":{"latex":"q","renderMode":"inline"},"children":[]}'
 ```
 
 ```yaml case
@@ -600,8 +600,8 @@ expectedFailures:
         ref: "#3462"
         reason: "the text typed into a piece is saved, but lost on reload: the list shows b again"
         fails:
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"text","props":{"clickTarget":false,"value":"b"},"children":[]}, was {"element":"text","props":{"clickTarget":false,"value":"q"},"children":[]}'
 ```
 
 ```yaml case
@@ -959,8 +959,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "maxNumber=\"\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$e\" maxNumber=\"\"/>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$l\" maxNumber=\"\"/>"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "maxNumber=\"\""'
 ```
 
 ```yaml case

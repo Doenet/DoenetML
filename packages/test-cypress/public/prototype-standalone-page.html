@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- A host page that loads the prototype viewer's standalone bundle
+     (@doenet/doenetml-prototype's dist-standalone/, served at
+     /prototype-standalone/), as the docs site and the iframe wrapper load
+     it. Its own heading and paragraph show whether the bundle's stylesheet
+     restyled the page. Driven by e2e/prototype/standaloneBundle.cy.js. -->
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <link rel="stylesheet" href="/prototype-standalone/style.css" />
+        <style>
+            body {
+                margin: 40px;
+            }
+        </style>
+    </head>
+    <body>
+        <h1 id="host-heading">A host page</h1>
+        <p id="host-paragraph">The host's own text.</p>
+        <div id="viewer"></div>
+        <div id="viewer2"></div>
+        <div id="editor" style="height: 500px"></div>
+        <script src="/prototype-standalone/doenet-standalone.js"></script>
+    </body>
+</html>

@@ -224,8 +224,6 @@ pub enum Chem {
         /// The rows from the top, as drawn.
         reversed: bool,
     },
-    /// How many rows the diagram input 0's text holds.
-    DiagramNumRows,
 }
 
 /// What of an ion [`Chem::Ion`] computes.
@@ -256,11 +254,7 @@ impl Chem {
     /// How many inputs it reads.
     pub const fn arity(self) -> usize {
         match self {
-            Chem::NumberOfSymbol
-            | Chem::Datum(_)
-            | Chem::ConfigLatex
-            | Chem::ConfigText
-            | Chem::DiagramNumRows => 1,
+            Chem::NumberOfSymbol | Chem::Datum(_) | Chem::ConfigLatex | Chem::ConfigText => 1,
             Chem::Ion(_) => 2,
             Chem::Compound(_) => 4,
             Chem::DiagramRow => ROW_CELLS,
@@ -285,7 +279,7 @@ impl Chem {
             Chem::Ion(p) => !matches!(p, IonPart::Math),
             Chem::Compound(p) => !matches!(p, CompoundPart::Math),
             Chem::ConfigLatex | Chem::ConfigText | Chem::DiagramRow | Chem::Diagram { .. } => true,
-            Chem::NumberOfSymbol | Chem::DiagramNumRows => false,
+            Chem::NumberOfSymbol => false,
         }
     }
 
@@ -313,12 +307,6 @@ pub(crate) fn run(f: Chem, engine: &mut Engine, texts: Option<&mut Texts>, v: &[
     let made: Made = match f {
         Chem::NumberOfSymbol => {
             return text_of(&texts, v[0]).map_or(f64::NAN, |s| number_of_symbol(&s));
-        }
-        Chem::DiagramNumRows => {
-            return text_of(&texts, v[0])
-                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-                .and_then(|d| d.as_array().map(Vec::len))
-                .map_or(f64::NAN, |n| n as f64);
         }
         Chem::Datum(c) => datum(c, element(v[0])),
         Chem::Ion(p) => ion(p, element(v[0]), v[1]),
@@ -516,8 +504,10 @@ pub(crate) fn diagram_rows(text: &str) -> Option<Vec<(String, Vec<String>)>> {
 /// `<orbitalDiagram>`'s children reads them, each piece of text one row
 /// (`(u,d, e, d) (e)`): a tuple of boxes or one box, each box `u`, `d`,
 /// `e` (empty) or a product of `u`s and `d`s (`ud`, `u d`, `u*d`), in any
-/// case; anything else an empty box. `labels` name the rows in order.
-pub(crate) fn diagram_of_sugar(pieces: &[String], labels: &[String]) -> String {
+/// case; anything else an empty box. `labels`, split at spaces, name
+/// the rows in order.
+pub(crate) fn diagram_of_sugar(pieces: &[String], labels: Option<&str>) -> String {
+    let labels: Vec<&str> = labels.unwrap_or("").split_whitespace().collect();
     let box_of = |entry: &str| -> String {
         let factors: String = entry
             .chars()
@@ -539,7 +529,7 @@ pub(crate) fn diagram_of_sugar(pieces: &[String], labels: &[String]) -> String {
                 .and_then(|p| p.strip_suffix(')'))
                 .unwrap_or(piece);
             let boxes: Vec<String> = inner.split(',').map(box_of).collect();
-            row_json(labels.get(k).map_or("", String::as_str), &boxes)
+            row_json(labels.get(k).copied().unwrap_or(""), &boxes)
         })
         .collect();
     if rows.is_empty() {

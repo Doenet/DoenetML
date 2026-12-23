@@ -1,0 +1,23 @@
+{
+    "name": "sample-triangle-medians",
+    "tier": "sample",
+    "mechanism": "graph: a triangle on three draggable points, with midpoints, medians and their intersection",
+    "source": {
+        "file": "sample-triangle-medians.doenet"
+    },
+    "steps": [
+        {
+            "action": "movePoint",
+            "target": "A",
+            "x": -4,
+            "y": 5
+        },
+        {
+            "action": "movePoint",
+            "target": "A",
+            "x": -2,
+            "y": 3
+        }
+    ],
+    "notes": "From packages/docs-nextra/content/tutorials/intermediateTutorial/iT2-3-lines.mdx, the example at line 150. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

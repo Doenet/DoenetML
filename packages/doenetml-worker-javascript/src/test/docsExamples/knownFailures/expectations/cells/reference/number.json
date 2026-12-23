@@ -1,0 +1,29 @@
+{
+    "reference/number.mdx#5574c8df32": {
+        "ref": "#3506",
+        "reason": "a number counting one boolean takes 5, and the boolean stays false",
+        "fails": ["after step 2 (typeMath): shows"]
+    },
+    "reference/number.mdx#7e55625e46": {
+        "ref": "#3511",
+        "reason": "a comparison written in a number with convertBoolean is NaN, not 1 or 0",
+        "fails": ["after the load: shows"]
+    },
+    "reference/number.mdx#82a9828862": {
+        "ref": "#3508",
+        "reason": "a number's anchor has no value",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at \"$n1.anchor\""
+        ]
+    },
+    "reference/number.mdx#ca94c5f410": {
+        "ref": "#3508",
+        "reason": "a number's draggable has no value",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at \"$n1.draggable\"",
+            "after the load: unexpected error cells-unknown-prop at \"$n2.draggable\""
+        ]
+    }
+}

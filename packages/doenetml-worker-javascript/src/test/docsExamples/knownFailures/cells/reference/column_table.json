@@ -1,0 +1,6 @@
+{
+    "reference/column_table.mdx#2dbb3e34ef": {
+        "ref": "#4023",
+        "reason": "cells-unknown-prop: component 'col1' has no prop 'width': presentation read as a prop waits on the attribute echo"
+    }
+}

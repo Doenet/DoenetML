@@ -76,6 +76,21 @@ connection.onInitialize((params: InitializeParams) => {
         );
     }
 
+    const cellsWasmUrl = (
+        initializationOptions as { cellsWasmUrl?: unknown } | null
+    )?.cellsWasmUrl;
+    if (typeof cellsWasmUrl === "string" && cellsWasmUrl) {
+        config.cellsWasmUrl = cellsWasmUrl;
+    } else if (
+        initializationOptions &&
+        typeof initializationOptions === "object" &&
+        "cellsWasmUrl" in initializationOptions
+    ) {
+        console.warn(
+            "[DoenetML LSP] ignoring invalid initializationOptions.cellsWasmUrl",
+        );
+    }
+
     const result: InitializeResult = {
         capabilities: {
             textDocumentSync: {

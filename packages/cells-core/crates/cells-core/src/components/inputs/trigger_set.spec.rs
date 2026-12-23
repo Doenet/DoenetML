@@ -43,4 +43,21 @@ spec! {
         act("ts", "trigger")
         expect { "n.value" = 2, "m.value" = 3 }
     }
+
+    case "a disabled set presses nothing; which children are disabled is decided before any runs" {
+        doenet r#"<number name="n">0</number><number name="m">0</number><number name="k">0</number>
+                  <number name="w">0</number>
+                  <triggerSet name="ts" disabled="$n = 1"><label>go</label>
+                    <updateValue target="$n" newValue="1"/>
+                    <updateValue target="$m" newValue="$m+1"/>
+                    <updateValue target="$k" newValue="$k+1" disabled="$m > 0"/>
+                  </triggerSet>
+                  <updateValue target="$w" newValue="$w+1" triggerWith="$ts"/>"#;
+        // The first child disables the set, the second the third: all run.
+        act("ts", "trigger")
+        expect { "n.value" = 1, "m.value" = 1, "k.value" = 1, "w.value" = 1 }
+        // Now disabled: nothing runs, nor what waits on it.
+        act("ts", "trigger")
+        expect { "n.value" = 1, "m.value" = 1, "k.value" = 1, "w.value" = 1 }
+    }
 }

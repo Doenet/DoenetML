@@ -11,6 +11,7 @@ import {
     vertexCells,
 } from "./items";
 import { CellsTable } from "./table";
+import { readProperty } from "./properties";
 
 export type Effect =
     | { kind: "none" }
@@ -271,6 +272,9 @@ function polygonDrag(resolver: Resolver): Resolver {
  * core (a best-fit line): a drag changes nothing. */
 const fixed: Resolver = () => ({ kind: "none" });
 
+/** An action the core has nothing to do for yet. */
+const nothing: Resolver = () => ({ kind: "none" });
+
 /** Keyed by component type, then action name. */
 /** A division a reader opens and closes (ADR 0084): its own open state,
  * which shows while it is collapsible. */
@@ -506,11 +510,15 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         ),
         reflectPolygon: reflect,
     },
-    // The core snaps and clamps (ADR 0003).
+    // The core snaps and clamps (ADR 0003): a slider of numbers written
+    // in it takes the value on what it is moved to, which its value is the
+    // nearest item to (`write_prop`, slider.items).
     slider: {
         changeValue: (t, c, { value }) => ({
             kind: "request",
-            pairs: [[cellOf(t, c, "value"), Number(value)]],
+            pairs: [
+                [cellOf(t, c, t.core.write_prop(c, "value")), Number(value)],
+            ],
         }),
     },
     numberInput: {
@@ -612,6 +620,20 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             pairs: [[cellOf(t, c, "open"), 0]],
         }),
     },
+    // A video's player reports what it does (the current core's
+    // `Video.js`). The core holds no watch state yet (#2920), so each
+    // changes nothing; the worker records the events the current core
+    // records for them (`actionEvent`, `./events.ts`).
+    video: {
+        recordVideoReady: nothing,
+        recordVideoStarted: nothing,
+        recordVideoWatched: nothing,
+        recordVideoPaused: nothing,
+        recordVideoSkipped: nothing,
+        recordVideoCompleted: nothing,
+        recordVideoSourceChanged: nothing,
+        setTime: nothing,
+    },
     triggerSet: {
         triggerActions: (_t, c) => ({ kind: "trigger", component: c }),
     },
@@ -667,9 +689,33 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             pairs: [[cellOf(t, c, "numColumns"), Number(numColumns)]],
         }),
     },
+    // A matrix input's box: text written into it, as a math input's
+    // (`updateValue` with `text`); or LaTeX typed into it, parsed by the
+    // core with the box's options and kept until Enter (`updateValue`
+    // with none), which writes it: a box has no edit apart from its value.
     _matrixComponentInput: {
-        updateValue: (t, c, args) =>
-            RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
+        updateRawValue: (t, c, { rawRendererValue }) => {
+            const latex = String(rawRendererValue ?? "");
+            t._typedLatex.set(c, {
+                latex,
+                handle: parseTypedLatex(t.core, c, latex),
+                base: t.value(cellOf(t, c, "expr")),
+            });
+            return { kind: "none" };
+        },
+        updateValue: (t, c, args) => {
+            if (args.text !== undefined) {
+                return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
+            }
+            const typed = t._typedLatex.get(c);
+            t._typedLatex.delete(c);
+            return typed === undefined
+                ? { kind: "none" }
+                : {
+                      kind: "request",
+                      pairs: [[cellOf(t, c, "expr"), typed.handle]],
+                  };
+        },
     },
     // A click on or a focus of a text, a number, a label or an image: the
     // core's action of that name, which a button may wait on (ADR 0092).
@@ -822,6 +868,43 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             };
         },
     },
+    // A match set or cleared, and Check Work (#3349). The renderer names a
+    // premise and a response by their places shown; the core's `setMatch`
+    // by their places written, which the matching's `premiseOrder` and
+    // `responseOrder` give for each place shown, so no renderer learns the
+    // order written. A card sort's piles and `setMatchWith` have no core
+    // action yet: nothing.
+    matching: {
+        setMatch: (t, c, { premiseSlot, responseSlot, matched }) => {
+            const premise = writtenPlace(
+                matchingOrders(t, c).premises,
+                premiseSlot,
+            );
+            const response = writtenPlace(
+                matchingOrders(t, c).responses,
+                responseSlot,
+            );
+            if (premise === undefined || response === undefined) {
+                return { kind: "none" };
+            }
+            return {
+                kind: "act",
+                component: c,
+                action: "setMatch",
+                args: [premise, response, matched === false ? 0 : 1],
+            };
+        },
+        clearMatches: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "clearMatches",
+        }),
+        submitAnswer: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAnswer",
+        }),
+    },
     // structure viewer group
     // A paginator's page, turned by the core's `setPage` (`number` the
     // page, from 1), on the paginator or through its controls.
@@ -848,6 +931,171 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 : { kind: "none" },
     },
 };
+
+// A click on or a focus of a graph object (#3346): the core's action of
+// that name, which a button may wait on (`triggerWhenObjectsClicked`, ADR
+// 0042). A triangle, a rectangle and a regular polygon are polygons to it.
+for (const [type, name] of [
+    ["line", "line"],
+    ["lineSegment", "lineSegment"],
+    ["ray", "ray"],
+    ["vector", "vector"],
+    ["circle", "circle"],
+    ["polygon", "polygon"],
+    ["triangle", "polygon"],
+    ["rectangle", "polygon"],
+    ["regularPolygon", "polygon"],
+    ["polyline", "polyline"],
+    ["curve", "curve"],
+]) {
+    RENDERER_ACTIONS[type] = {
+        ...RENDERER_ACTIONS[type],
+        ...coreActs([`${name}Clicked`, `${name}Focused`]),
+    };
+}
+// Drawn by the point's and the line's renderers, which send their clicks,
+// these types have no click of their own in the core: a click changes
+// nothing.
+for (const [type, name] of [
+    ["endpoint", "point"],
+    ["equilibriumPoint", "point"],
+    ["bestFitLine", "line"],
+    ["equilibriumLine", "line"],
+]) {
+    RENDERER_ACTIONS[type] = {
+        ...RENDERER_ACTIONS[type],
+        [`${name}Clicked`]: () => ({ kind: "none" }),
+        [`${name}Focused`]: () => ({ kind: "none" }),
+    };
+}
+
+// The graph's controls (the panel that moves each object by its numbers)
+// name their moves their own way: each is the drag of the same object, so
+// it is drawn and refused as a drag is. A size (a regular polygon's radius,
+// a rectangle's width or height) moves its vertices about its center,
+// which every polygon keeps live where it renders.
+{
+    const resolve =
+        (type: string, action: string): Resolver =>
+        (t, c, args) =>
+            RENDERER_ACTIONS[type][action](t, c, args);
+    const vertices = (t: CellsTable, c: number): Point[] =>
+        listPoints(t, c).map(([x, y]) => [t.value(x), t.value(y)]);
+    const centerOf = (vs: Point[]): Point => [
+        vs.reduce((a, v) => a + v[0], 0) / vs.length,
+        vs.reduce((a, v) => a + v[1], 0) / vs.length,
+    ];
+    /** Every vertex of polygon `c` placed by `place`, as one drag. */
+    const placeVertices =
+        (
+            type: string,
+            place: (
+                v: Point,
+                center: Point,
+                args: Record<string, any>,
+            ) => Point,
+        ): Resolver =>
+        (t, c, args) => {
+            const vs = vertices(t, c);
+            if (vs.length === 0) return { kind: "none" };
+            const center = centerOf(vs);
+            const pointCoords = Object.fromEntries(
+                vs.map((v, i) => [i, place(v, center, args)]),
+            );
+            return RENDERER_ACTIONS[type].movePolygon(t, c, { pointCoords });
+        };
+    const finite = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+    const recentered = (
+        [x, y]: Point,
+        [cx, cy]: Point,
+        { center }: Record<string, any>,
+    ): Point =>
+        Array.isArray(center) && finite(center[0]) && finite(center[1])
+            ? [x + center[0] - cx, y + center[1] - cy]
+            : [x, y];
+    for (const type of ["polygon", "triangle", "rectangle", "regularPolygon"]) {
+        RENDERER_ACTIONS[type] = {
+            ...RENDERER_ACTIONS[type],
+            movePolygonCenter: placeVertices(type, recentered),
+        };
+    }
+    RENDERER_ACTIONS.triangle.moveTriangleCenter = placeVertices(
+        "triangle",
+        recentered,
+    );
+    RENDERER_ACTIONS.rectangle.moveRectangleCenter = placeVertices(
+        "rectangle",
+        recentered,
+    );
+    // A rectangle's width or height: each vertex as far from the center
+    // as half of it, on its own side.
+    const sized =
+        (axis: 0 | 1, key: "width" | "height") =>
+        (v: Point, center: Point, args: Record<string, any>): Point => {
+            const size = args[key];
+            if (!finite(size) || size < 0) return v;
+            const out: Point = [v[0], v[1]];
+            const side = v[axis] >= center[axis] ? 1 : -1;
+            out[axis] = center[axis] + (side * size) / 2;
+            return out;
+        };
+    RENDERER_ACTIONS.rectangle.changeWidth = placeVertices(
+        "rectangle",
+        sized(0, "width"),
+    );
+    RENDERER_ACTIONS.rectangle.changeHeight = placeVertices(
+        "rectangle",
+        sized(1, "height"),
+    );
+    // A regular polygon's radius: its vertices scaled about its center.
+    RENDERER_ACTIONS.regularPolygon.changeRadius = placeVertices(
+        "regularPolygon",
+        ([x, y], [cx, cy], { radius }) => {
+            const r0 = Math.hypot(x - cx, y - cy);
+            if (!finite(radius) || radius < 0 || r0 === 0) return [x, y];
+            const k = radius / r0;
+            return [cx + (x - cx) * k, cy + (y - cy) * k];
+        },
+    );
+    // A circle's radius is not one a request may write (no component
+    // definition marks it interactive, ADR 0018): its control has no
+    // action here yet (#4042).
+    RENDERER_ACTIONS.point.movePoint = resolve("point", "move");
+    RENDERER_ACTIONS.lineSegment.moveLineSegmentSinglePoint = (
+        t,
+        c,
+        { x, y, pointRole },
+    ) =>
+        RENDERER_ACTIONS.lineSegment.moveLineSegment(t, c, {
+            [pointRole === "endpoint2" ? "point2coords" : "point1coords"]: [
+                x,
+                y,
+            ],
+        });
+    // A vector's head, its tail, or its displacement (the head where the
+    // tail plus it is).
+    RENDERER_ACTIONS.vector.moveVectorSinglePoint = (
+        t,
+        c,
+        { x, y, pointRole },
+    ) => {
+        if (pointRole === "tail") {
+            return RENDERER_ACTIONS.vector.moveVector(t, c, {
+                tailcoords: [x, y],
+            });
+        }
+        const [tx, ty] =
+            pointRole === "displacement"
+                ? [
+                      t.value(cellOf(t, c, "tailX")),
+                      t.value(cellOf(t, c, "tailY")),
+                  ]
+                : [0, 0];
+        return RENDERER_ACTIONS.vector.moveVector(t, c, {
+            headcoords: [tx + x, ty + y],
+        });
+    };
+}
 
 /** A paginator's `setPage`, the page `number` asks for. */
 function setPage(
@@ -961,4 +1209,60 @@ export function withValueChanged(
         }
     }
     return effect;
+}
+
+/** The place written (from 1) of what a matching shows at `slot` (from 1),
+ * by `order`, its place written for each place shown; none for a slot out
+ * of range or an order not known. */
+function writtenPlace(
+    order: number[] | null,
+    slot: unknown,
+): number | undefined {
+    const k = Number(slot);
+    if (!order || !Number.isInteger(k) || k < 1 || k > order.length) {
+        return undefined;
+    }
+    const place = order[k - 1];
+    return Number.isInteger(place) && place >= 1 ? place : undefined;
+}
+
+/** A matching's places written for its places shown: its premises' from
+ * its `premiseOrder` (its first named sequence), its responses' from its
+ * `responseOrder` (a list). A matching that does not shuffle shows them as
+ * written; one whose `responseOrder` the document does not compute (no
+ * renderer reads it) has responses of no known order. */
+function matchingOrders(
+    t: CellsTable,
+    c: number,
+): { premises: number[] | null; responses: number[] | null } {
+    const premises = Array.from(t.core.prop_cells(c, "premiseOrder")).map(
+        (cell) => t.value(cell),
+    );
+    const num = (prop: string) => {
+        const cell = t.cell(c, prop);
+        return cell === undefined ? NaN : t.value(cell);
+    };
+    const m = num("numResponses");
+    const asWritten =
+        num("shuffleOrder") === 0 && Number.isInteger(m) && m > 0
+            ? Array.from({ length: m }, (_, i) => i + 1)
+            : null;
+    const read = readProperty(t.core, t, c, "responseOrder", {
+        type: "numberList",
+        isArray: false,
+    });
+    const entries = (Array.isArray(read) ? read : [read])
+        .flatMap((x) => (typeof x === "string" ? x.split(",") : [x]))
+        .map((x) => Number(x));
+    const responses =
+        entries.length === m &&
+        entries.every((x) => Number.isInteger(x) && x >= 1)
+            ? entries
+            : asWritten;
+    return {
+        premises: premises.every((x) => Number.isInteger(x) && x >= 1)
+            ? premises
+            : null,
+        responses,
+    };
 }

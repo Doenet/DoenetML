@@ -1,0 +1,26 @@
+{
+    "guides/charting-a-simulation.mdx#1fc7dcb9a7": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together"
+    },
+    "guides/charting-a-simulation.mdx#5b1ba133eb": {
+        "ref": "#3163",
+        "reason": "cells-no-default-prop: '<repeat>#5' has no default prop, so a bare reference to it cannot supply a value"
+    },
+    "guides/charting-a-simulation.mdx#62c372db05": {
+        "ref": "#2960",
+        "reason": "doenet-e0002: unsupported tag <chart>"
+    },
+    "guides/charting-a-simulation.mdx#c10eea1402": {
+        "ref": "#3163",
+        "reason": "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60"
+    },
+    "guides/charting-a-simulation.mdx#d4948ab372": {
+        "ref": "#2960",
+        "reason": "doenet-e0002: unsupported tag <chart>"
+    },
+    "guides/charting-a-simulation.mdx#f50cdbfcda": {
+        "ref": "#2960",
+        "reason": "doenet-e0002: unsupported tag <chart>"
+    }
+}

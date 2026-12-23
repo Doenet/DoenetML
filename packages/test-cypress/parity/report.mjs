@@ -1,0 +1,361 @@
+/**
+ * Aggregates the per-document comparisons into a ranked report:
+ * `report.md` (for people) and `report.json` (for scripts and the CI check).
+ *
+ * A private document (from `--dir`) is counted like any other, but its
+ * origin, text and markup never appear in an example, so a report can be
+ * shared without its content.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { PIXEL_TOLERANCE } from "./compare.mjs";
+import { ownerOf } from "./owners.mjs";
+
+/** Components whose differences are page-level: the document frame and
+ * chrome outside any component. */
+const PAGE_COMPS = new Set(["(page)", "document"]);
+/** A component counts as differing in pixels when it holds at least this
+ * share of a document's differing pixels. */
+const PIXEL_SHARE = 0.1;
+
+/** Components that only hold a refusal's error box: the box the
+ * prototype draws where the cells core refuses an attribute or a reference,
+ * and the banner above the document. */
+const MASK_COMPS = new Set(["(page)", "document", "_error"]);
+/** A line of an error box the prototype draws inside a renderer: the
+ * message, its bold "Error", its line break, its "Found on line" note and
+ * its bare box. */
+export function isErrorBoxLine(d) {
+    return (
+        d.side === "new" &&
+        (/^div ": /.test(d.line) ||
+            d.line === 'b "Error"' ||
+            d.line === "br" ||
+            /^em "Found on line/.test(d.line) ||
+            d.line === "div")
+    );
+}
+/** The differences left once every attribute and reference is supported:
+ * the DOM lines and styles outside error boxes, the banner and the frame. */
+export function maskedDiffs(r) {
+    const dom = r.dom.filter(
+        (d) => !MASK_COMPS.has(d.comp) && !isErrorBoxLine(d),
+    );
+    const styles = r.styles.filter((s) => !MASK_COMPS.has(s.comp));
+    return { dom, styles, boxes: r.dom.length - dom.length };
+}
+/** Same with errors masked: no visible difference, or no markup or style
+ * difference left outside the error boxes (pixels then aside, since an
+ * error box moves every pixel after it). */
+export function maskedSame(r) {
+    if (!r.visible) return true;
+    const m = maskedDiffs(r);
+    return !m.dom.length && !m.styles.length;
+}
+
+function stripText(line) {
+    return line.replace(/ ".*"$/, "");
+}
+function top(counter, n = 1) {
+    return [...counter.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+function inc(map, key, by = 1) {
+    map.set(key, (map.get(key) ?? 0) + by);
+}
+
+export function aggregate(results) {
+    const ok = results.filter((r) => !r.failed);
+    const comps = new Map();
+    function comp(name) {
+        if (!comps.has(name)) {
+            comps.set(name, {
+                name,
+                docs: new Set(),
+                dom: new Set(),
+                style: new Set(),
+                pixel: new Set(),
+                domPatterns: new Map(),
+                stylePatterns: new Map(),
+                example: null,
+            });
+        }
+        return comps.get(name);
+    }
+    for (const r of ok) {
+        // ranked on what's left with error boxes masked; a document's
+        // pixels count only when it holds no error box, since a box moves
+        // every pixel after it
+        const m = maskedDiffs(r);
+        const byComp = new Map();
+        for (const d of m.dom) {
+            if (!byComp.has(d.comp)) byComp.set(d.comp, { old: [], new: [] });
+            byComp.get(d.comp)[d.side].push(stripText(d.line));
+        }
+        for (const [name, sides] of byComp) {
+            const c = comp(name);
+            c.dom.add(r.key);
+            c.docs.add(r.key);
+            const pat = `old: ${[...new Set(sides.old)].slice(0, 3).join(" ; ") || "∅"}\n      new: ${[...new Set(sides.new)].slice(0, 3).join(" ; ") || "∅"}`;
+            inc(c.domPatterns, pat);
+            if (!c.example && !r.private) c.example = r.origin;
+        }
+        const seenStyle = new Set();
+        for (const s of m.styles) {
+            const c = comp(s.comp);
+            c.style.add(r.key);
+            c.docs.add(r.key);
+            const pat = `${s.sig.split("[")[0]} ${s.prop}: ${s.old} → ${s.new}`;
+            const k = s.comp + "\0" + pat;
+            if (!seenStyle.has(k)) {
+                seenStyle.add(k);
+                inc(c.stylePatterns, pat);
+            }
+            if (!c.example && !r.private) c.example = r.origin;
+        }
+        for (const [name, share] of Object.entries(r.pixel.comps)) {
+            if (share < PIXEL_SHARE || m.boxes || name === "_error") continue;
+            const c = comp(name);
+            c.pixel.add(r.key);
+            c.docs.add(r.key);
+            if (!c.example && !r.private) c.example = r.origin;
+        }
+    }
+    const ranked = [...comps.values()]
+        .map((c) => ({
+            name: c.name,
+            page: PAGE_COMPS.has(c.name),
+            docs: c.docs.size,
+            dom: c.dom.size,
+            style: c.style.size,
+            pixel: c.pixel.size,
+            owner: ownerOf(c.name),
+            domPattern: top(c.domPatterns)[0] ?? null,
+            stylePatterns: top(c.stylePatterns, 3),
+            example: c.example,
+        }))
+        .sort((a, b) => b.docs - a.docs || (a.name < b.name ? -1 : 1));
+
+    // page-level metrics
+    const page = {
+        bodyFont: new Map(),
+        mathCountDiffers: 0,
+        unrenderedMath: { js: 0, prototype: 0 },
+        heightRatio: [],
+        textDiffers: 0,
+        protoErrors: 0,
+        jsErrors: 0,
+    };
+    for (const r of ok) {
+        const { js, prototype } = r.page;
+        if (js.bodyFont !== prototype.bodyFont) {
+            inc(page.bodyFont, `${js.bodyFont} → ${prototype.bodyFont}`);
+        }
+        if (js.mathCount !== prototype.mathCount) page.mathCountDiffers++;
+        if (js.unrenderedMath) page.unrenderedMath.js++;
+        if (prototype.unrenderedMath) page.unrenderedMath.prototype++;
+        if (js.height > 0) page.heightRatio.push(prototype.height / js.height);
+        if (!r.textSame) page.textDiffers++;
+        if (r.errors.prototype.length) page.protoErrors++;
+        if (r.errors.js.length) page.jsErrors++;
+    }
+    page.heightRatio.sort((a, b) => a - b);
+    const median = page.heightRatio.length
+        ? page.heightRatio[Math.floor(page.heightRatio.length / 2)]
+        : null;
+
+    const same = ok.filter((r) => !r.visible).length;
+    const masked = ok.filter(maskedSame).length;
+    const maskedFixed = ok.filter((r) => !r.random && maskedSame(r)).length;
+    const sameAligned = ok.filter((r) => !r.visibleAligned).length;
+    const fixed = ok.filter((r) => !r.random);
+    const sameFixed = fixed.filter((r) => !r.visible).length;
+    const sameFixedAligned = fixed.filter((r) => !r.visibleAligned).length;
+    const bySource = {};
+    for (const r of ok) {
+        const s = (bySource[r.source] ??= { docs: 0, same: 0, masked: 0 });
+        s.docs++;
+        if (!r.visible) s.same++;
+        if (maskedSame(r)) s.masked++;
+    }
+    return {
+        total: results.length,
+        compared: ok.length,
+        failed: results
+            .filter((r) => r.failed)
+            .map((r) => ({
+                key: r.key,
+                origin: r.private ? "(private)" : r.origin,
+                failed: r.failed,
+            })),
+        masked,
+        maskedShare: ok.length ? masked / ok.length : 0,
+        maskedFixed,
+        same,
+        share: ok.length ? same / ok.length : 0,
+        sameAligned,
+        notRandom: fixed.length,
+        sameFixed,
+        sameFixedAligned,
+        shareAligned: ok.length ? sameAligned / ok.length : 0,
+        bySource,
+        ranked,
+        page: {
+            bodyFont: top(page.bodyFont, 3),
+            mathCountDiffers: page.mathCountDiffers,
+            unrenderedMath: page.unrenderedMath,
+            medianHeightRatio: median,
+            textDiffers: page.textDiffers,
+            protoErrors: page.protoErrors,
+            jsErrors: page.jsErrors,
+        },
+    };
+}
+
+function pct(x) {
+    return `${(100 * x).toFixed(1)}%`;
+}
+
+export function writeReport(results, outDir, meta = {}) {
+    const a = aggregate(results);
+    fs.writeFileSync(
+        path.join(outDir, "report.json"),
+        JSON.stringify({ meta, ...a }, null, 1),
+    );
+    const L = [];
+    L.push("# Viewer parity report: JavaScript viewer vs prototype (cells)");
+    L.push("");
+    L.push(
+        `**Headline (errors masked):** ${a.masked} of ${a.compared} documents (${pct(a.maskedShare)}) show no visible difference, or differ only where ` +
+            `the cells core refuses an attribute or reference: no markup or style difference is left once its error boxes ` +
+            `and banner are set aside. Every attribute is to be supported before students see the viewer, so this is the ` +
+            `number that tracks the renderers. Leaving out random content: ${a.maskedFixed} of ${a.notRandom}.`,
+    );
+    L.push("");
+    L.push(
+        `Unmasked: ${a.same} of ${a.compared} documents (${pct(a.share)}) show no visible difference ` +
+            `(at most ${pct(PIXEL_TOLERANCE)} of pixels differ, 1000px viewport, deviceScaleFactor 1).`,
+    );
+    L.push("");
+    L.push(
+        `With the page frame set aside (the prototype's document root moved onto the JS viewer's, so the viewer's padding and margins don't shift everything): ` +
+            `${a.sameAligned} of ${a.compared} (${pct(a.shareAligned)}). Pixel counts below are of this aligned comparison.`,
+    );
+    L.push("");
+    L.push(
+        `Leaving out the ${a.compared - a.notRandom} documents with random content (the two cores draw different numbers): ` +
+            `${a.sameFixed} of ${a.notRandom} same, ${a.sameFixedAligned} with the frame aligned.`,
+    );
+    L.push("");
+    L.push(
+        `Corpus: ${Object.entries(a.bySource)
+            .map(
+                ([s, v]) =>
+                    `${s} ${v.masked}/${v.docs} masked, ${v.same} unmasked`,
+            )
+            .join(
+                ", ",
+            )}; ${a.failed.length} documents failed to render in a viewer. ` +
+            `Sample ${meta.sample || "all"} per source; ${meta.seconds ?? "?"}s.`,
+    );
+    L.push("");
+    L.push("## Page-level differences");
+    L.push("");
+    const p = a.page;
+    L.push(
+        `- Body font: ${p.bodyFont.length ? p.bodyFont.map(([k, n]) => `${k} (${n} docs)`).join("; ") : "same"}`,
+    );
+    L.push(
+        `- Visible text differs in ${p.textDiffers} documents; MathJax element count differs in ${p.mathCountDiffers}; ` +
+            `unrendered TeX left in js ${p.unrenderedMath.js}, prototype ${p.unrenderedMath.prototype}.`,
+    );
+    L.push(
+        `- Median page height, prototype/js: ${p.medianHeightRatio?.toFixed(2) ?? "?"}.`,
+    );
+    L.push(
+        `- Console or page errors: js ${p.jsErrors} docs, prototype ${p.protoErrors} docs.`,
+    );
+    const pageRows = a.ranked.filter((r) => r.page);
+    for (const r of pageRows) {
+        L.push(
+            `- \`${r.name}\`: ${r.docs} docs (DOM ${r.dom}, style ${r.style}, pixels ${r.pixel})` +
+                (r.stylePatterns[0]
+                    ? `; most common style: \`${r.stylePatterns[0][0]}\` (${r.stylePatterns[0][1]})`
+                    : ""),
+        );
+        if (r.domPattern) {
+            L.push("");
+            L.push("  ```");
+            L.push(`      ${r.domPattern[0]}   (${r.domPattern[1]} docs)`);
+            L.push("  ```");
+        }
+    }
+    L.push("");
+    L.push("## By renderer (ranked by documents that differ, errors masked)");
+    L.push("");
+    L.push(
+        "Rows count a document when the renderer differs outside the error boxes; pixels count only in documents with no error box.",
+    );
+    L.push("");
+    L.push("| # | component | owner | docs | DOM | style | pixels | example |");
+    L.push("|---|---|---|---|---|---|---|---|");
+    const rows = a.ranked.filter((r) => !r.page);
+    rows.forEach((r, i) => {
+        L.push(
+            `| ${i + 1} | \`${r.name}\` | ${r.owner.stream} #${r.owner.issue} | ${r.docs} | ${r.dom} | ${r.style} | ${r.pixel} | ${r.example ? `\`${r.example}\`` : "(private only)"} |`,
+        );
+    });
+    L.push("");
+    L.push("## Typical difference per renderer");
+    L.push("");
+    for (const r of rows) {
+        L.push(`### \`${r.name}\` (${r.docs} docs)`);
+        L.push("");
+        if (r.domPattern) {
+            L.push(
+                "Most common markup difference (in " +
+                    r.domPattern[1] +
+                    " docs):",
+            );
+            L.push("");
+            L.push("```");
+            L.push(`      ${r.domPattern[0]}`);
+            L.push("```");
+        }
+        if (r.stylePatterns.length) {
+            L.push("Most common style differences:");
+            L.push("");
+            for (const [pat, n] of r.stylePatterns)
+                L.push(`- \`${pat}\` (${n} docs)`);
+        }
+        L.push("");
+    }
+    if (a.failed.length) {
+        L.push("## Failed renders");
+        L.push("");
+        for (const f of a.failed.slice(0, 30)) {
+            L.push(
+                `- \`${f.origin}\`: js ${f.failed.js ?? "ok"}; prototype ${f.failed.prototype ?? "ok"}`,
+            );
+        }
+        L.push("");
+    }
+    if (meta.blocked?.length) {
+        L.push(
+            `Off-origin requests refused during the run: ${meta.blocked.slice(0, 10).join(", ")}`,
+        );
+    }
+    fs.writeFileSync(path.join(outDir, "report.md"), L.join("\n") + "\n");
+
+    // the console summary
+    const S = [];
+    S.push(
+        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked; ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
+    );
+    for (const r of a.ranked.slice(0, 25)) {
+        S.push(
+            `  ${r.name.padEnd(22)} ${(r.owner.stream + " #" + r.owner.issue).padEnd(8)} ${String(r.docs).padStart(4)} docs  (DOM ${r.dom}, style ${r.style}, pixels ${r.pixel})`,
+        );
+    }
+    S.push(`Report: ${path.join(outDir, "report.md")}`);
+    return S.join("\n");
+}

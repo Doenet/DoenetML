@@ -77,7 +77,8 @@ it, so the fold costs nothing at tick time, and the one hold mechanism
 - A type says it is located in its `component!` block (`flags: [copyable,
   located]`).
 - `disabled`, `hide` and `styleNumber` are not inherited by this ADR:
-  `disabled` needs a cell inputs refuse on and the renderer shows, `hide`
+  `disabled` needs a cell inputs refuse on and the renderer shows (ADR
+  0116 gives it one, inherited as `fixed` is), `hide`
   is folded by the bridge when it draws (a hidden subtree is left out),
   and `styleNumber` is read only by the viewer from an element's own
   literal attributes. They are the rest of step 3 in

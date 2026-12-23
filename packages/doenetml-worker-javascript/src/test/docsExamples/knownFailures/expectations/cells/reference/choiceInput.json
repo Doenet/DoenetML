@@ -1,0 +1,31 @@
+{
+    "reference/choiceInput.mdx#7e027f2b58": {
+        "ref": "#3691",
+        "reason": "selectedValues shows only the first chosen, and a blank with none",
+        "fails": ["after the load: shows", "after step 1 (choose): shows"]
+    },
+    "reference/choiceInput.mdx#8208a0cb40": {
+        "ref": "#3691",
+        "reason": "selectedIndices shows only the first chosen, and a blank with none",
+        "fails": ["after the load: shows", "after step 1 (choose): shows"]
+    },
+    "reference/choiceInput.mdx#ba2d7289b9": {
+        "ref": "#2995",
+        "reason": "choiceMaths is not a property",
+        "fails": [
+            "after the load: $question1.choiceMaths[1] is",
+            "after the load: $question1.choiceMaths[2] is",
+            "after the load: $question1.choiceMaths[3] is",
+            "after the load: unexpected error cells-unknown-prop at \"$question1.choiceMaths\"",
+            "after the load: unexpected error cells-unknown-prop at \"$question1.choiceMaths[2]\""
+        ]
+    },
+    "reference/choiceInput.mdx#bec8664973": {
+        "ref": "#3536",
+        "reason": "a list of one isn't equal to its entry, so no case shows after a choice",
+        "fails": [
+            "after step 1 (choose): shows",
+            "after step 2 (choose): shows"
+        ]
+    }
+}

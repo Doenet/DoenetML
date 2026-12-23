@@ -25,6 +25,18 @@ component! {
         rotate: by_planner { rendered },
         source: by_planner { rendered },
         aspectRatio: by_planner { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        authorName: echo(""),
+        authorUrl: echo(""),
+        imageName: echo(""),
+        originalUrl: echo(""),
+        licenseCodes: echo_choice(&["cc-by=CC-BY", "cc-by-sa=CC-BY-SA", "cc-by-nd=CC-BY-ND", "cc-by-nc=CC-BY-NC", "cc-by-nc-sa=CC-BY-NC-SA", "cc-by-nc-nd=CC-BY-NC-ND", "cc0=CC0", "pdm=PDM", "gfdl=GFDL", "fal=FAL", "ogl=OGL", "mit=MIT", "apache-2.0=APACHE-2.0"]),
+        licenseVersion: echo_choice(&["4.0", "1.0", "2.0", "2.5", "3.0"]),
+        asFileName: echo(""),
+        mimeType: echo(""),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     attributes {
         size: Choice(MEDIUM),
