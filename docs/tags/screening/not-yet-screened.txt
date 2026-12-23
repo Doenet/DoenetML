@@ -137,9 +137,7 @@ tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/listOfObjects.test.ts
-tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
-tagSpecific/listentrytargets.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matchespattern.test.ts
 tagSpecific/matching.test.ts

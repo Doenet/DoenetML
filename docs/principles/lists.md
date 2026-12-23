@@ -4164,7 +4164,7 @@ doenetML: <sort sortByProp="text"><p>b</p><p>a</p></sort>
 expect: { shows: a b }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4698"
         reason: "the items are not sorted"
         fails:
             - "after the load: shows"
@@ -6459,7 +6459,7 @@ doenetML: <list type="content"><p>a</p><p>b</p></list>
 expect: { shows: a b }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4692"
         reason: '`type="content"` is e0099'
         fails:
             - "after the load: shows"
@@ -6868,6 +6868,98 @@ expectedFailures:
             - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
 ```
 
+```yaml case
+principle: LISTS-2.5
+name: a typed empty list of booleans, atoms, polygons or content beside another type is an error, and so is one given to a list of another object type or content
+doenetML: |
+    <list name="eb" type="boolean"/><list name="ea" type="atom"/><list name="eq" type="polygon"/><list name="ec" type="content"/><list name="em" type="math"/>
+    <list>$eb <math>x</math></list>
+    <list>$ea <p>a</p></list>
+    <list>$eq <line/></list>
+    <list>$ec <math>x</math></list>
+    <list type="line">$em</list>
+    <list type="triangle">$eq</list>
+    <list type="content">$ea</list>
+    <list type="atom">$ec</list>
+    <p>c</p>
+expect:
+    shows: "⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧ c"
+    diagnostics:
+        - { level: error, marks: <list>$eb <math>x</math></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$ea <p>a</p></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$eq <line/></list>, code: doenet-e0076 }
+        - { level: error, marks: <list>$ec <math>x</math></list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="line">$em</list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="triangle">$eq</list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="content">$ea</list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="atom">$ec</list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4692, #4694"
+        reason: '`type="content"` is e0099, so the empty list of content is one of maths, and a reference to an empty list of atoms is read as a `<group>`'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<list>$ea <p>a</p></list>"'
+            - 'after the load: no error at "<list>$ec <math>x</math></list>"'
+            - 'after the load: no error at "<list type=\"content\">$ea</list>"'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a typed empty list of atoms or content shows nothing, counts none, and beside items of its type is no error
+doenetML: |
+    <p>[<list name="ea" type="atom"/>]</p>
+    <p>[<list name="ec" type="content"/>]</p>
+    <p>$ea.numItems $ec.numItems</p>
+    <p><list>$ea <atom symbol="H"/></list></p>
+    <list>$ec <p>a</p></list>
+    <graph><list name="l3" type="polygon"><list/><triangle/></list></graph><p>$l3.numItems</p>
+expect: { shows: "[] [] 0 0 \\text{H} a [graph: triangle] 1" }
+expectedFailures:
+    cells:
+        ref: "#4692, #4694, #4332"
+        reason: '`type="content"` is e0099, a reference to an empty list of atoms is read as a `<group>`, and an empty list written in a list of polygons stays a list of maths'
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
+            - 'after the load: unexpected error doenet-e0076 at "<list>$ea <atom symbol=\"H\"/></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list>$ec <p>a</p></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l3\" type=\"polygon\"><list/><triangle/></list>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: an empty list of content in a sort holds nothing to compare, and beside a math in a repeat's for is an error, typed or taking the type of the list it is in
+doenetML: |
+    <list name="ec" type="content"/>
+    <div><sort name="s1" sortByProp="text"><p>b</p>$ec<p>a</p></sort></div>
+    <div><sort name="s2" sortByProp="text">$ec</sort></div>
+    <div><sort>$ec<p>b</p><p>a</p></sort></div>
+    <repeat for="$ec 1" valueName="v"><p>$v</p></repeat>
+    <list type="content"><list name="e"/><p>c</p></list>
+    <repeat for="$e 1" valueName="v"><p>$v</p></repeat>
+    <p>$s1.numItems $s2.numItems</p>
+expect:
+    shows: "a b ⟦e0080⟧ ⟦e0081⟧ c ⟦e0081⟧ 2 0"
+    diagnostics:
+        - { level: error, marks: <sort>$ec<p>b</p><p>a</p></sort>, code: doenet-e0080 }
+        - { level: error, marks: for="$ec 1", code: doenet-e0081 }
+        - { level: error, marks: for="$e 1", code: doenet-e0081 }
+expectedFailures:
+    cells:
+        ref: "#4692, #4698"
+        reason: '`type="content"` is e0099, so the empty lists are of maths, and a sort of paragraphs by sortByProp holding one is refused'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"$ec 1\""'
+            - 'after the load: no error at "for=\"$e 1\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s1\" sortByProp=\"text\">'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"content\"><list name=\"e\"/><p>c</p></list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<repeat for=\"$e 1\" valueName=\"v\">'
+```
+
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
 
 **Rule.** `type` on a `<list>` is one of:
@@ -6960,13 +7052,19 @@ doenetML: <list type="integer">1 2</list><p>c</p>
 expect:
     shows: 1, 2 ⟦e0099⟧ c
     diagnostics:
-        - { level: error, marks: type="integer", code: doenet-e0099 }
+        - { level: error, marks: type="integer", quotes: ['type="number"'], code: doenet-e0099 }
 expectedFailures:
     js:
         ref: "#2825"
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
+    cells:
+        ref: "#4699"
+        reason: "the error doesn't suggest `number`"
+        fails:
+            - 'after the load: no error at "type=\"integer\"" quoting'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"integer\""'
 ```
 
 ```yaml case
@@ -6975,7 +7073,7 @@ doenetML: <list type="p"><p>a</p></list>
 expect:
     shows: a ⟦e0099⟧
     diagnostics:
-        - { level: error, marks: type="p", code: doenet-e0099 }
+        - { level: error, marks: type="p", quotes: ['type="content"'], code: doenet-e0099 }
 expectedFailures:
     js:
         ref: "#2825"
@@ -7621,6 +7719,190 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "1, 2, 3" }, { name: q, shows: "1, 2, 3" }, { name: r, shows: "1, 2, ＿" }, { name: s, shows: "true, false" }]
     diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }]
+```
+
+```yaml case
+name: a math, an integer and a number in a list of numbers are its numbers
+doenetML: <list type="number"><math>1/4</math> <integer>3</integer> <number>2</number></list>
+expect: { shows: "0.25, 3, 2" }
+```
+
+```yaml case
+principle: VALUES-1.1
+name: a math with no numerical value in a list of numbers is NaN, as in a `<number>`
+doenetML: <math name="m">x</math><list type="number"><math>x</math> 2 $m</list>
+expect: { shows: "x NaN, 2, NaN" }
+```
+
+```yaml case
+name: "a circle in a list of booleans is an error: `<boolean>` can't read it"
+doenetML: <list type="boolean"><circle/> true</list><p>c</p>
+expect:
+    shows: ⟦e0076⟧ c
+    diagnostics:
+        - { level: error, marks: <list type="boolean"><circle/> true</list>, code: doenet-e0076 }
+```
+
+```yaml case
+name: a group, an input, a repeat, an operator or a typed list's tag as a type is an error at it, and the list's type is decided from what it holds
+doenetML: |
+    <p><list type="group">1 2</list></p>
+    <p><list type="mathInput">1 2</list></p>
+    <p><list type="repeat">1 2</list></p>
+    <p><list type="sum">1 2</list></p>
+    <p><list type="textList">1 2</list></p>
+expect:
+    shows: "1, 2 ⟦e0099⟧ 1, 2 ⟦e0099⟧ 1, 2 ⟦e0099⟧ 1, 2 ⟦e0099⟧ 1, 2 ⟦e0099⟧"
+    diagnostics:
+        - { level: error, marks: type="group", code: doenet-e0099 }
+        - { level: error, marks: type="mathInput", code: doenet-e0099 }
+        - { level: error, marks: type="repeat", code: doenet-e0099 }
+        - { level: error, marks: type="sum", code: doenet-e0099 }
+        - { level: error, marks: type="textList", code: doenet-e0099 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the attributes' errors show no box"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an object type takes each tag built on it, and an entry keeps the properties of its own tag
+doenetML: |
+    <graph><list name="l" type="polygon"><triangle/><rectangle/><polygon vertices="(0,0) (1,0) (1,1) (0,1)"/></list></graph>
+    <p>$l.numItems $l[2].numVertices</p>
+expect: { shows: "[graph: triangle, rectangle, polygon] 3 4" }
+```
+
+```yaml case
+name: a list of triangles takes a triangle, and no rectangle or polygon, however many vertices it has
+doenetML: |
+    <graph><list name="ok" type="triangle"><triangle/></list><list type="triangle"><rectangle/></list><list type="triangle"><polygon vertices="(0,0) (1,0) (0,1)"/></list></graph>
+    <p>$ok.numItems</p>
+expect:
+    shows: "[graph: triangle] ⟦e0076⟧ ⟦e0076⟧ 1"
+    diagnostics:
+        - { level: error, marks: <list type="triangle"><rectangle/></list>, code: doenet-e0076 }
+        - { level: error, marks: '<list type="triangle"><polygon vertices="(0,0) (1,0) (0,1)"/></list>', code: doenet-e0076 }
+```
+
+```yaml case
+name: a list of an object type takes a reference to one, and text or another object is an error
+doenetML: |
+    <atom name="H" symbol="H"/>
+    <p><list type="atom">$H <atom symbol="He"/></list></p>
+    <p><list type="atom">$H hello</list></p>
+    <p><list type="line"><point/></list></p>
+    <p><list type="line">a b</list></p>
+expect:
+    shows: "\\text{H} \\text{H}, \\text{He} ⟦e0076⟧ ⟦e0076⟧ ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <list type="atom">$H hello</list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="line"><point/></list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="line">a b</list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4580, #4693"
+        reason: "a list of atoms shows no commas, and text in a list of atoms or of lines is left out, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<list type=\"atom\">$H hello</list>"'
+            - 'after the load: no error at "<list type=\"line\">a b</list>"'
+```
+
+```yaml case
+principle: TYPES-2.1
+name: a typed list read in another, through a reference or written in it, has its written type
+doenetML: |
+    <graph>
+      <list name="l" type="polygon"><triangle/></list>
+      <list type="triangle">$l</list>
+      <list type="triangle"><list type="polygon"><triangle/></list></list>
+      <list name="ok" type="polygon">$l <list type="triangle"><triangle/></list></list>
+    </graph>
+    <p>$ok.numItems</p>
+expect:
+    shows: "[graph: triangle, triangle, triangle] ⟦e0076⟧ ⟦e0076⟧ 2"
+    diagnostics:
+        - { level: error, marks: <list type="triangle">$l</list>, code: doenet-e0076 }
+        - { level: error, marks: <list type="triangle"><list type="polygon"><triangle/></list></list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4694"
+        reason: "a reference to a list of an object type is read as a `<group>`, and a typed list written in another is not compared with it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<list type=\"triangle\"><list type=\"polygon\"><triangle/></list></list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"ok\" type=\"polygon\">$l <list type=\"triangle\"><triangle/></list></list>"'
+```
+
+```yaml case
+name: a list of content takes a section, a group of several is one item, an index reads an item's properties, and a math is an error
+doenetML: |
+    <div><list name="l" type="content"><p>one</p><section><title>S</title><p>two</p></section><group><p>three</p><p>four</p></group></list></div>
+    <p>$l.numItems $l[1].text $l[2].title</p>
+    <list type="content"><p>one</p><math>x</math></list><p>c</p>
+expect:
+    shows: "one S two three four 3 one S ⟦e0076⟧ c"
+    diagnostics:
+        - { level: error, marks: <list type="content"><p>one</p><math>x</math></list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4692"
+        reason: '`type="content"` is e0099'
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
+```
+
+```yaml case
+name: a list of points takes a tag built on a point, beside a point and text
+doenetML: <p><list type="point"><point>(1,2)</point> <equilibriumPoint>(3,4)</equilibriumPoint> (5,6)</list></p>
+expect: { shows: "(1, 2), (3, 4), (5, 6)" }
+```
+
+```yaml case
+principle: TYPES-2.5
+name: an object tag or content in another letter case is applied, with a warning
+doenetML: <p><list type="Atom"><atom symbol="H"/></list></p><div><list type="Content"><p>one</p></list></div>
+expect:
+    shows: "\\text{H} one"
+    diagnostics:
+        - { level: warning, marks: type="Atom", code: doenet-w0197 }
+        - { level: warning, marks: type="Content", code: doenet-w0197 }
+expectedFailures:
+    cells:
+        ref: "#4692"
+        reason: "a type in another letter case is applied only for a value type: `Atom` and `Content` are e0099"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "type=\"Atom\""'
+            - 'after the load: no warning at "type=\"Content\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"Atom\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"Content\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an attribute a list of objects doesn't take is an error at it
+doenetML: <p><list type="atom" displayDigits="3"><atom symbol="H"/></list></p>
+expect:
+    shows: "\\text{H} ⟦e0004⟧"
+    diagnostics:
+        - { level: error, marks: displayDigits="3", code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the attribute's error shows no box"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4532"
+        reason: "no error for displayDigits on a list of atoms"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "displayDigits=\"3\""'
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there
@@ -8724,7 +9006,7 @@ doenetML: <list name="l" type="content"><group><math>1</math><math>x</math></gro
 expect: { shows: 1 x 1 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4692"
         reason: '`type="content"` is e0099'
         fails:
             - "after the load: shows"
@@ -9378,6 +9660,244 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 **Related.** LISTS-1.4, ACTIONS-1.4.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: an action on an entry past the end of a list the DoenetML fixes does nothing, with an error at the index
+doenetML: |
+    <graph><list name="pl" type="point">(1,2) (3,4)</list></graph>
+    <p name="v"><number name="n">0</number> <number name="m">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$pl[5] $pl"/>
+    <callAction name="ca" target="$pl[5]" actionName="pointClicked"><label>C</label></callAction>
+    <updateValue name="free" target="$m" newValue="$m+1"><label>F</label></updateValue>
+expect:
+    showsOf: [{ name: v, shows: "0 0" }]
+    diagnostics:
+        - { level: error, marks: "$pl[5]" }
+        - { level: error, marks: "$pl[5]" }
+steps:
+    - do: click
+      name: ca
+      expect:
+          showsOf: [{ name: v, shows: "0 0" }]
+          diagnostics:
+              - { level: error, marks: "$pl[5]" }
+              - { level: error, marks: "$pl[5]" }
+    - do: click
+      name: free
+      expect:
+          showsOf: [{ name: v, shows: "0 1" }]
+          diagnostics:
+              - { level: error, marks: "$pl[5]" }
+              - { level: error, marks: "$pl[5]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is silent"
+        fails:
+            - 'after the load: no error at "$pl[5]"'
+            - 'after step 1 (click): no error at "$pl[5]"'
+            - 'after step 2 (click): no error at "$pl[5]"'
+    cells:
+        ref: "#4696"
+        reason: "a literal index past a fixed end in an attribute is silent"
+        fails:
+            - 'after the load: no error at "$pl[5]"'
+            - 'after step 1 (click): no error at "$pl[5]"'
+            - 'after step 2 (click): no error at "$pl[5]"'
+```
+
+```yaml case
+principle: ACTIONS-1.5
+name: a callAction on an entry of a list of intervals runs the interval's action, and one an interval doesn't have is an error at load
+doenetML: |
+    <graph><list name="il" type="interval">(1,2) [3,4]</list></graph>
+    <p name="v"><number name="n2">0</number> <number name="nAll">0</number></p>
+    <updateValue target="$n2" newValue="$n2+1" triggerWhenObjectsClicked="$il[2]"/>
+    <updateValue target="$nAll" newValue="$nAll+1" triggerWhenObjectsClicked="$il"/>
+    <p name="b"><callAction name="ca" target="$il[2]" actionName="mathClicked"><label>C</label></callAction> <callAction name="other" target="$il[2]" actionName="numberClicked"><label>O</label></callAction></p>
+expect:
+    showsOf: [{ name: v, shows: "0 0" }, { name: b, shows: "C ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: actionName="numberClicked" }
+steps:
+    - do: click
+      name: ca
+      expect:
+          showsOf: [{ name: v, shows: "1 1" }, { name: b, shows: "C ⟦⟧" }]
+          diagnostics:
+              - { level: error, marks: actionName="numberClicked" }
+expectedFailures:
+    js:
+        ref: "#3934"
+        reason: "a button, with a warning when it is clicked, not an error at load"
+        fails:
+            - "after the load: b shows"
+            - 'after the load: no error at "actionName=\"numberClicked\""'
+            - "after step 1 (click): b shows"
+            - 'after step 1 (click): no error at "actionName=\"numberClicked\""'
+    cells:
+        ref: "#4695"
+        reason: "a callAction whose target is an entry of a list of intervals is refused, and its click throws"
+        fails:
+            - "after the load: b shows"
+            - 'after the load: no error at "actionName=\"numberClicked\""'
+            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"ca\" target=\"$il[2]\"'
+            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"other\" target=\"$il[2]\"'
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+principle: [ACTIONS-1.5, callAction.action-name]
+name: a callAction on an entry runs the action of the entry's tag, named in any letter case, and one the tag doesn't have is an error at load
+doenetML: |
+    <graph><list name="pl" type="point">(1,2) (3,4)</list></graph>
+    <graph><list name="ml" type="math">x y</list></graph>
+    <p name="v"><number name="n">0</number> <number name="nm">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$pl[2]"/>
+    <updateValue target="$nm" newValue="$nm+1" triggerWhenObjectsClicked="$ml[2]"/>
+    <p name="b"><callAction name="ca" target="$pl[2]" actionName="POINTclicked"><label>C</label></callAction> <callAction name="bad" target="$pl[2]" actionName="noSuchAction"><label>B</label></callAction> <callAction name="otherType" target="$ml[2]" actionName="numberClicked"><label>T</label></callAction> <callAction name="otherMove" target="$ml[2]" actionName="moveNumber"><label>M</label></callAction> <callAction name="mc" target="$ml[2]" actionName="mathClicked"><label>K</label></callAction></p>
+expect:
+    showsOf: [{ name: v, shows: "0 0" }, { name: b, shows: "C ⟦⟧ ⟦⟧ ⟦⟧ K" }]
+    diagnostics:
+        - { level: error, marks: actionName="noSuchAction" }
+        - { level: error, marks: actionName="numberClicked" }
+        - { level: error, marks: actionName="moveNumber" }
+steps:
+    - do: click
+      name: ca
+      expect:
+          showsOf: [{ name: v, shows: "1 0" }, { name: b, shows: "C ⟦⟧ ⟦⟧ ⟦⟧ K" }]
+          diagnostics:
+              - { level: error, marks: actionName="noSuchAction" }
+              - { level: error, marks: actionName="numberClicked" }
+              - { level: error, marks: actionName="moveNumber" }
+    - do: click
+      name: mc
+      expect:
+          showsOf: [{ name: v, shows: "1 1" }, { name: b, shows: "C ⟦⟧ ⟦⟧ ⟦⟧ K" }]
+          diagnostics:
+              - { level: error, marks: actionName="noSuchAction" }
+              - { level: error, marks: actionName="numberClicked" }
+              - { level: error, marks: actionName="moveNumber" }
+expectedFailures:
+    js:
+        ref: "#3934"
+        reason: "buttons, each with a warning when clicked, not an error at load"
+        fails:
+            - "after the load: b shows"
+            - 'after the load: no error at "actionName=\"noSuchAction\""'
+            - 'after the load: no error at "actionName=\"numberClicked\""'
+            - 'after the load: no error at "actionName=\"moveNumber\""'
+            - "after step 1 (click): b shows"
+            - 'after step 1 (click): no error at "actionName=\"noSuchAction\""'
+            - 'after step 1 (click): no error at "actionName=\"numberClicked\""'
+            - 'after step 1 (click): no error at "actionName=\"moveNumber\""'
+            - "after step 2 (click): b shows"
+            - 'after step 2 (click): no error at "actionName=\"noSuchAction\""'
+            - 'after step 2 (click): no error at "actionName=\"numberClicked\""'
+            - 'after step 2 (click): no error at "actionName=\"moveNumber\""'
+    cells:
+        ref: "#3934, #4695"
+        reason: "no diagnostic for an action an entry of a list of points doesn't have, and a callAction whose target is an entry of a list of maths is refused, and its click throws"
+        fails:
+            - "after the load: b shows"
+            - 'after the load: no error at "actionName=\"noSuchAction\""'
+            - 'after the load: no error at "actionName=\"numberClicked\""'
+            - 'after the load: no error at "actionName=\"moveNumber\""'
+            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"otherType\" target=\"$ml[2]\"'
+            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"otherMove\" target=\"$ml[2]\"'
+            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"mc\" target=\"$ml[2]\"'
+            - "after step 1 (click): b shows"
+            - 'after step 1 (click): no error at "actionName=\"noSuchAction\""'
+            - 'after step 1 (click): no error at "actionName=\"numberClicked\""'
+            - 'after step 1 (click): no error at "actionName=\"moveNumber\""'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"otherType\" target=\"$ml[2]\"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"otherMove\" target=\"$ml[2]\"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"mc\" target=\"$ml[2]\"'
+            - "after step 2 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+principle: [legend.for-object, DIAGNOSTICS-2.7]
+name: a legend's label for an entry takes the entry's style, and one for an index past the end of a list the DoenetML fixes is an error and isn't drawn
+doenetML: |
+    <graph>
+      <list name="pl" type="point"><point styleNumber="2">(1,2)</point> (3,4)</list>
+      <legend name="lg"><label forObject="$pl[2]">second</label><label forObject="$pl[1]">first</label><label forObject="$pl[5]">none</label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: marker, label: second, style: { markerColor: "#1f5dff" } }
+                - { swatch: marker, label: first, style: { markerColor: "#D4042D" } }
+    diagnostics:
+        - { level: error, marks: "$pl[5]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is silent"
+        fails:
+            - 'after the load: no error at "$pl[5]"'
+    cells:
+        ref: "#3292, #4696"
+        reason: "forObject does not choose an entry's object: the entries take the list's styles in order; and a literal index past a fixed end in an attribute is silent"
+        fails:
+            - 'after the load: renders lg: entry 1: style.markerColor is "#D4042D", expected "#1f5dff"'
+            - 'after the load: renders lg: entry 2: style.markerColor is "#1f5dff", expected "#D4042D"'
+            - 'after the load: no error at "$pl[5]"'
+```
+
+```yaml case
+principle: [legend.for-object, DIAGNOSTICS-2.7]
+name: a legend's label for an entry the list grows to is drawn once the entry is there, with an info while it isn't
+doenetML: |
+    <graph>
+      <list name="pl" type="point"><repeatForSequence length="$k" valueName="v"><point>($v,1)</point></repeatForSequence></list>
+      <legend name="lg"><label forObject="$pl[3]">third</label></legend>
+    </graph>
+    <p name="v"><integer name="k">2</integer></p>
+    <updateValue name="grow" target="$k" newValue="3"><label>G</label></updateValue>
+    <updateValue name="shrink" target="$k" newValue="2"><label>S</label></updateValue>
+expect:
+    showsOf: [{ name: v, shows: "2" }]
+    renders: { lg: { entries: [] } }
+    diagnostics:
+        - { level: info, marks: "$pl[3]" }
+steps:
+    - do: click
+      name: grow
+      expect:
+          showsOf: [{ name: v, shows: "3" }]
+          renders: { lg: { entries: [{ swatch: marker, label: third }] } }
+    - do: click
+      name: shrink
+      expect:
+          showsOf: [{ name: v, shows: "2" }]
+          renders: { lg: { entries: [] } }
+          diagnostics:
+              - { level: info, marks: "$pl[3]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'after the load: no info at "$pl[3]"'
+            - 'after step 2 (click): no info at "$pl[3]"'
+    cells:
+        ref: "#4697"
+        reason: "a list holding a repeatForSequence of points is refused (cells-no-default-prop), so it draws nothing"
+        fails:
+            - 'after the load: no info at "$pl[3]"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"pl\" type=\"point\"><repeatForSequence'
+            - "after step 1 (click): renders lg: entries has 0 entries"
+            - 'after step 1 (click): unexpected error cells-no-default-prop at "<list name=\"pl\" type=\"point\"><repeatForSequence'
+            - 'after step 2 (click): no info at "$pl[3]"'
+            - 'after step 2 (click): unexpected error cells-no-default-prop at "<list name=\"pl\" type=\"point\"><repeatForSequence'
+```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
 
