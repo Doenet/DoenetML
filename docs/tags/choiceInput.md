@@ -688,13 +688,13 @@ expectedFailures:
         reason: "disabled is an unsupported attribute on a choice, and not a property: the choice is chosen"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "disabled"'
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "disabled"'
 ```
 
 ## Binding and writing
@@ -1204,13 +1204,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<choiceInput name=\"ci\"'
 ```
 
 ```yaml case

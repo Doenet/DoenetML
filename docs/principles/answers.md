@@ -1587,15 +1587,15 @@ expectedFailures:
         reason: "disableAfterCorrect is cells-unsupported-attribute on <problem>, and the answer takes the next submission"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 4 (submit): shows"
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
+            - 'after the load: unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
 ```
 
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight

@@ -787,5 +787,5 @@ expectedFailures:
         reason: "decorative is refused on a chart: an error, and no decorative property"
         fails:
             - "after the load: renders c: decorative"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<chart name=\"c\" type=\"bar\" decorative><number>1</number></chart>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "decorative"'
 ```
