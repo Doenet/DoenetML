@@ -3371,14 +3371,6 @@ steps:
     - { do: typeMath, name: a2, value: "1, 2", expect: {} }
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: { shows: "[answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a bare reference to a group holding a reference to a select of a list is no list in math (cells-bad-math)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
-            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a1\\\">$g</answer>\""
 ```
 
 ```yaml case
@@ -4965,13 +4957,6 @@ expect:
     diagnostics:
         - { level: error, marks: $t.foo, code: doenet-e0106 }
         - { level: error, marks: $P.X, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a text is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$t.'
 ```
 
 ```yaml case
