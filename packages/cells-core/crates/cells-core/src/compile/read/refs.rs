@@ -996,9 +996,7 @@ impl<'a> SourceReader<'a> {
             let Ok(r) = self.walk_ref_upto(ar, t, scope, m, Some(names.len() - k)) else {
                 continue;
             };
-            if ar.refs[r.index()].prop.is_none() {
-                return None;
-            }
+            ar.refs[r.index()].prop?;
             let of_text = match self.ref_value_kind(ar, t, r)? {
                 // A point's coordinates are the tuple of them.
                 ValueKind::Math | ValueKind::Number | ValueKind::Point => false,
