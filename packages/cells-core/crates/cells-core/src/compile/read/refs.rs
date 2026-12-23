@@ -2376,7 +2376,7 @@ impl<'a> SourceReader<'a> {
 }
 
 /// Whether `name`, in any spelling the type takes, is a prop of `ty`.
-fn names_prop(ty: ComponentType, name: &str) -> bool {
+pub(super) fn names_prop(ty: ComponentType, name: &str) -> bool {
     ty.resolve_prop(ty.canonical_prop(name)).is_some()
 }
 
