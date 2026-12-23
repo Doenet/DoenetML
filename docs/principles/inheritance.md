@@ -2184,13 +2184,6 @@ expect: { shows: "a [graph] 0 1" }
 name: styleNumber="0" returns text in a styled container to the page's text
 doenetML: <group styleNumber="2"><text name="t" styleNumber="0">a</text></group><p>$t.styleNumber $t.textColor</p>
 expect: { shows: "a 0 black" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
 ```
 
 ```yaml case
@@ -2202,53 +2195,28 @@ expect:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
 expectedFailures:
     cells:
-        ref: "#4198, #2983"
-        reason: "no error at styleNumber=\"0\" (#4198), and textColor isn't a property: $t.textColor is an error (#2983)"
+        ref: "#4198"
+        reason: 'no error at styleNumber="0" (#4198; ADR 0126, decision 5)'
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "styleNumber=\"0\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
 ```
 
 ```yaml case
 name: unstyled text is the page's text, in prose and in a graph
 doenetML: <text name="t">a</text><graph><text name="u">b</text></graph><p>$t.styleNumber $t.textColor $u.styleNumber $u.textColor</p>
 expect: { shows: "a [graph] 0 black 0 black" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.textColor"'
 ```
 
 ```yaml case
 name: a label on an unstyled point takes the point's style and that style's text color
 doenetML: <graph><point name="P"><label name="l">A</label></point></graph><p>$l.styleNumber $l.textColor</p>
 expect: { shows: "[graph] 1 blue" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.textColor"'
 ```
 
 ```yaml case
 name: a label's own styleNumber wins over its object's
 doenetML: <graph><point name="P" styleNumber="2"><label name="l" styleNumber="4">A</label></point><point><label name="m" styleNumber="2">B</label></point></graph><p>$l.styleNumber $l.textColor $m.styleNumber $m.textColor</p>
 expect: { shows: "[graph] 4 purple 2 red" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.textColor"'
 ```
 
 ```yaml case
@@ -2370,13 +2338,6 @@ expectedFailures:
 name: a graphical object drawn as text reports its own style's text color
 doenetML: <p><point name="P"/></p><p>$P.styleNumber $P.textColor</p>
 expect: { shows: "(0, 0) 1 blue" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.textColor"'
 ```
 
 ```yaml case
@@ -2553,15 +2514,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
+        reason: "no info at a styleNumber outside a graph: the diagnostics of ADR 0126, decision 5, are not made yet; the colors are right"
         fails:
-            - "after the load: $P.textColor is"
-            - "after the load: $P.backgroundColor is"
-            - "after the load: $P.textStyleDescription is"
             - 'after the load: no info at "styleNumber=\"$sn\""'
-            - "after step 1 (typeMath): $P.textColor is"
-            - "after step 1 (typeMath): $P.backgroundColor is"
-            - "after step 1 (typeMath): $P.textStyleDescription is"
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
@@ -2670,20 +2625,6 @@ steps:
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
               - { ref: $b.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $b.textColor is"
-            - "after step 1 (typeMath): $b.textStyleDescription is"
-            - "after step 2 (typeMath): $b.textColor is"
-            - "after step 2 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
 ```yaml case
@@ -2733,20 +2674,6 @@ steps:
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
               - { ref: $b.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "$a.textColor is"
-            - "$a.backgroundColor is"
-            - "$a.textStyleDescription is"
-            - "$f.textColor is"
-            - "$f.backgroundColor is"
-            - "$f.textStyleDescription is"
-            - "$b.textColor is"
-            - "$b.backgroundColor is"
-            - "$b.textStyleDescription is"
 ```
 
 ```yaml case
@@ -3525,18 +3452,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$s.backgroundColor"'
             - 'after the load: unexpected error doenet-e0106 at "$s.textStyleDescription"'
             - 'after the load: unexpected error doenet-e0106 at "$a.textColor"'
-    cells:
-        ref: "#4201"
-        reason: "a container has no style property: each is cells-unknown-prop"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$p.backgroundColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$p.textStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.backgroundColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.textStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.textColor"'
 ```
 
 
@@ -3595,16 +3510,6 @@ expect:
         - { ref: $C.styleDescription, value: gray }
         - { ref: $D.styleDescription, value: teal }
         - { ref: $E.styleDescription, value: blue }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $A.styleDescription is"
-            - "after the load: $B.styleDescription is"
-            - "after the load: $C.styleDescription is"
-            - "after the load: $D.styleDescription is"
-            - "after the load: $E.styleDescription is"
 ```
 
 ```yaml case
@@ -3622,19 +3527,6 @@ expect:
         - { ref: $t.textColor, value: black }
         - { ref: $t.textStyleDescription, value: black }
         - { ref: $u.textColor, value: red }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $P.styleDescription is"
-            - "after the load: $P.styleDescriptionWithNoun is"
-            - "after the load: $Q.styleDescription is"
-            - "after the load: $Q.styleDescriptionWithNoun is"
-            - "after the load: $l.styleDescriptionWithNoun is"
-            - "after the load: $t.textColor is"
-            - "after the load: $t.textStyleDescription is"
-            - "after the load: $u.textColor is"
 ```
 
 ```yaml case
@@ -3658,18 +3550,6 @@ expect:
         - { ref: $c.borderStyleDescription, value: thick dashed red }
         - { ref: $c.fillStyleDescription, value: blue dots }
         - { ref: $r.styleDescriptionWithNoun, value: thick dashed red 5-sided regular polygon }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $l.styleDescription is"
-            - "after the load: $l.styleDescriptionWithNoun is"
-            - "after the load: $p.styleDescriptionWithNoun is"
-            - "after the load: $c.styleDescriptionWithNoun is"
-            - "after the load: $c.borderStyleDescription is"
-            - "after the load: $c.fillStyleDescription is"
-            - "after the load: $r.styleDescriptionWithNoun is"
 ```
 
 ```yaml case
@@ -3683,15 +3563,6 @@ expect:
         - { ref: $t.textColor, value: black }
         - { ref: $t.backgroundColor, value: yellow }
         - { ref: $u.backgroundColor, value: none }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $t.textStyleDescription is"
-            - "after the load: $t.textColor is"
-            - "after the load: $t.backgroundColor is"
-            - "after the load: $u.backgroundColor is"
 ```
 
 ```yaml case
@@ -3705,15 +3576,6 @@ expect:
         - { ref: $t.textColor, value: navy }
         - { ref: $t.textStyleDescription, value: navy }
         - { ref: $u.textColor, value: orange }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $A.styleDescription is"
-            - "after the load: $t.textColor is"
-            - "after the load: $t.textStyleDescription is"
-            - "after the load: $u.textColor is"
 ```
 
 ```yaml case
@@ -3734,7 +3596,7 @@ expectedFailures:
             - "after the load: $t.textColor is"
     cells:
         ref: "#2983"
-        reason: "no style description properties"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet (cells_core::words; the bridge's to render, ADR 0126 decision 2)"
         fails:
             - "after the load: $P.styleDescription is"
             - "after the load: $P.styleDescriptionWithNoun is"
@@ -3761,19 +3623,6 @@ expect:
         - { ref: $m.styleDescription, value: thick dashed blue }
         - { ref: $n.styleDescription, value: hairline blue }
         - { ref: $o.styleDescription, value: thin blue }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $P.styleDescriptionWithNoun is"
-            - "after the load: $Q.styleDescriptionWithNoun is"
-            - "after the load: $R.styleDescriptionWithNoun is"
-            - "after the load: $S.styleDescriptionWithNoun is"
-            - "after the load: $l.styleDescriptionWithNoun is"
-            - "after the load: $m.styleDescription is"
-            - "after the load: $n.styleDescription is"
-            - "after the load: $o.styleDescription is"
 ```
 
 
@@ -4075,13 +3924,6 @@ expect:
         s.R: { style: { markerColor: purple } }
     showsOf:
         - { name: p, shows: The purple point. }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleDescription is not a property yet (ADR 0126, decision 2; CORE-REQUESTS row 10); the reader's styles themselves are drawn"
-        fails:
-            - 'after the load: p shows "The ⟦⟧ point.", expected "The purple point."'
-            - "after the load: unexpected error cells-unknown-prop at \"$P.styleDescription\": component 'P' has no prop 'styleDescription'"
 ```
 
 ```yaml case
@@ -4095,13 +3937,6 @@ expect:
         P: { style: { markerColor: purple } }
     showsOf:
         - { name: p, shows: The purple point. }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleDescription is not a property yet (ADR 0126, decision 2; CORE-REQUESTS row 10); the reader's styles themselves are drawn"
-        fails:
-            - 'after the load: p shows "The ⟦⟧ point.", expected "The purple point."'
-            - "after the load: unexpected error cells-unknown-prop at \"$P.styleDescription\": component 'P' has no prop 'styleDescription'"
 ```
 
 ```yaml case
@@ -4122,13 +3957,6 @@ expect:
         P: { style: { markerColor: "#000000" } }
     showsOf:
         - { name: p, shows: The black point. }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleDescription is not a property yet (ADR 0126, decision 2; CORE-REQUESTS row 10); the reader's styles themselves are drawn"
-        fails:
-            - 'after the load: p shows "The ⟦⟧ point.", expected "The black point."'
-            - "after the load: unexpected error cells-unknown-prop at \"$P.styleDescription\": component 'P' has no prop 'styleDescription'"
 ```
 
 ```yaml case

@@ -272,9 +272,9 @@ component_types! {
     Ol => containers::check_work::block::TAGS["ol"],
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
-    Introduction => containers::blocks::introduction::DEFINITION,
-    Conclusion => containers::blocks::conclusion::DEFINITION,
-    Statement => containers::blocks::statement::DEFINITION,
+    Introduction => containers::check_work::block::TAGS["introduction"],
+    Conclusion => containers::check_work::block::TAGS["conclusion"],
+    Statement => containers::check_work::block::TAGS["statement"],
     Figure => containers::blocks::figure::DEFINITION,
     Caption => containers::blocks::caption::DEFINITION,
     Footnote => containers::blocks::footnote::DEFINITION,
@@ -901,7 +901,7 @@ impl ComponentType {
                 Some(Role::BooleanValue)
             }
             // A flag read up the tree (ADR 0133).
-            PropSel::Derived { op, .. } if derived::up_of(op).is_some() => Some(Role::BooleanValue),
+            PropSel::Derived { op, .. } if derived::up_flag(op) => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).
             PropSel::Derived { op, .. }
                 if derived::echo_of(op).is_some_and(|e| {

@@ -174,4 +174,15 @@ spec! {
 "#;
         expect { "x.value" = "o", "y.value" = "u", "z.value" = "u" }
     }
+
+    // A tag made from a pick of a select of one option holds that pick's
+    // content, reached through its own name (#3894).
+    case "a group made from a pick holds its content" {
+        doenet r#"<select name="o" numToSelect="2" withReplacement>
+                    <option><text name="q">a</text><number name="n">7</number></option>
+                  </select>
+                  <group extend="$o[2]" name="g"/>
+                  <text name="x">$g.q</text><number name="y">$g.n</number>"#;
+        expect { "x.value" = "a", "y.value" = 7 }
+    }
 }

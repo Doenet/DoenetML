@@ -199,7 +199,9 @@ export type DoenetMLProps = {
     // Accepted, inactive (the README's table): taken so that a host
     // passing `DoenetViewer`'s props compiles, and not read.
     styleOverrides?: ReaderStyleOverrides | null;
-    /** `DoenetViewer`'s; not acted on (#2918). */
+    /** `false` runs the core without drawing the document, as
+     * `DoenetViewer`'s: the host still gets its callbacks (its document
+     * structure, variant, diagnostics). */
     render?: boolean;
     /** `DoenetViewer`'s starting values of the JavaScript core's counters;
      * not acted on (#2918). */
@@ -285,6 +287,7 @@ export function DoenetMLWithStore({
     initializedCallback,
     setDiagnosticsCallback: specifiedDiagnosticsCallback,
     setErrorsAndWarningsCallback,
+    render = true,
     coreStartFailedCallback,
     onInit,
     mathjaxUrl,
@@ -492,6 +495,7 @@ export function DoenetMLWithStore({
                                                                 localeResources,
                                                             ),
                                                     }}
+                                                    render={render}
                                                     host={{
                                                         activityId,
                                                         docId,

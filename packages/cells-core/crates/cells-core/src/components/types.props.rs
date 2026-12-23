@@ -642,6 +642,7 @@ impl ComponentType {
             ],
             Aside => &[
                 ("label", Code),
+                ("sectionNumber", Is(Text)),
                 ("title", Is(Text)),
                 ("collapsible", Is(Boolean)),
                 ("openState", Is(Boolean)),
@@ -941,6 +942,7 @@ impl ComponentType {
                 ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
+                ("rawRendererValue", Is(Text)),
             ],
             MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[
