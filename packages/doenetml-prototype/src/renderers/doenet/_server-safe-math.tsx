@@ -40,8 +40,9 @@ export const _ServerSafeMath: React.FC<
         mathStartMarker = `\\begin{equation}\\tag{${renderMode.numbered}}`;
         mathEndMarker = "\\end{equation}";
     } else if (renderMode === "align") {
-        mathStartMarker = "\\begin{align*}";
-        mathEndMarker = "\\end{align*}";
+        // As DoenetViewer's: each row carries its `\tag{}` or `\notag`.
+        mathStartMarker = "\\begin{align}";
+        mathEndMarker = "\\end{align}";
     }
 
     // better-react-mathjax cannot handle multiple children (it will not update

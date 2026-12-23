@@ -1,0 +1,3 @@
+cards sorted into the piles written earn credit; pile numbers do not matter: cells 81 · essential 15 · constant 36 · instrs 29 · components 9
+partial credit is the share of cards that would not have to move: cells 103 · essential 15 · constant 34 · instrs 53 · components 9
+a pile number not in use, or a card already alone, changes nothing: cells 58 · essential 11 · constant 25 · instrs 21 · components 6

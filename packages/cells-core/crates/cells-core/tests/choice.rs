@@ -216,3 +216,21 @@ fn a_name_a_pick_holds_as_a_one_pick_select_is_what_it_picked() {
     let shown = doc.rendered_text(doc.resolve_path("q").unwrap());
     assert!(shown == "red" || shown == "blue", "{shown}");
 }
+
+/// A conditional in a math whose cases are text is read as the case shown,
+/// a math of its own, where it is written (CORE-REQUESTS row 14).
+#[test]
+fn a_conditional_in_a_math_reads_the_case_shown() {
+    let doc = load(
+        r#"<number name="n">2</number><math name="k"><conditionalContent><case condition="$n > 1">$n</case><else>0</else></conditionalContent>+1</math>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "k", "value"), 3.0);
+}
