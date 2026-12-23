@@ -14,6 +14,10 @@
 //! - **dropped**: they hold what they held, and the tick reports the
 //!   request dropped;
 //! - **rebuilt**: the request changed the document's structure;
+//! - **reordered**: the value asked shows at an entry of a list whose
+//!   order its values decide (a `<sort>`, which sorts again after a write
+//!   through an entry lands on its operand: LISTS-1.2, ADR 0053 decision
+//!   8, amended), so asking again at the same place may move it again;
 //! - **unstable**: anything else. Asking again moves the cells.
 //!
 //! An outcome is *multipath* when the request wrote an essential cell that
@@ -45,18 +49,21 @@ pub enum Class {
     Dropped,
     /// The request changed the document's structure.
     Rebuilt,
+    /// The value asked shows at an entry of a list its values order.
+    Reordered,
     /// Anything else: asking again moves the cells.
     Unstable,
 }
 
 impl Class {
     /// Every class, in order.
-    pub const ALL: [Class; 6] = [
+    pub const ALL: [Class; 7] = [
         Class::Exact,
         Class::Projected,
         Class::Unchanged,
         Class::Dropped,
         Class::Rebuilt,
+        Class::Reordered,
         Class::Unstable,
     ];
 
@@ -68,6 +75,7 @@ impl Class {
             Class::Unchanged => "unchanged",
             Class::Dropped => "dropped",
             Class::Rebuilt => "rebuilt",
+            Class::Reordered => "reordered",
             Class::Unstable => "unstable",
         }
     }
@@ -162,6 +170,32 @@ pub fn sweep(doc: &Document) -> Vec<Outcome> {
     out
 }
 
+/// Whether `want`, one value or an x/y pair, is an entry of a list of
+/// `doc` with a `componentOrder`: a sort's, whose values decide it (a
+/// shuffle's is drawn at load, and a write through its entry is exact).
+fn sorted_shows(doc: &Document, want: &[f64]) -> bool {
+    CompIdx::below(doc.components.len()).any(|c| {
+        let Some(order) = doc.prop_cells(c, "componentOrder") else {
+            return false;
+        };
+        if order.is_empty() {
+            return false;
+        }
+        let Some(values) = doc.prop_cells(c, "values") else {
+            return false;
+        };
+        // A point's coordinate asked alone is any coordinate of an entry.
+        let width = match want.len() {
+            1 => 1,
+            _ => values.len() / order.len(),
+        };
+        values.chunks(width).any(|entry| {
+            let got: Vec<f64> = entry.iter().map(|e| doc.cells[e.index()]).collect();
+            got.len() == want.len() && all_close(&got, want)
+        })
+    })
+}
+
 fn close(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0) || (a.is_nan() && b.is_nan())
 }
@@ -243,6 +277,8 @@ fn classify(
         if lands(ask(&mut doc.clone(), target, &got)) && lands(ask(&mut doc.clone(), target, want))
         {
             Class::Projected
+        } else if sorted_shows(&doc, want) {
+            Class::Reordered
         } else {
             Class::Unstable
         }

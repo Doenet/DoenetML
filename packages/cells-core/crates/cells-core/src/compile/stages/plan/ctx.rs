@@ -190,6 +190,25 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
+                    // One whose items show separated (a `<lorem>`): their
+                    // texts so joined, its `text` (CORE-REQUESTS row 79).
+                    if ty.def().default_prop.is_none()
+                        && matches!(
+                            ty.text_kind(),
+                            Some(crate::components::TextKind::Separated(_))
+                        )
+                        && let Some(sel) = ty.resolve_prop("text")
+                    {
+                        let p = self.p.ar.push_ref(RefPlan::made(
+                            0,
+                            vec![Step::Elem(k)],
+                            Some(crate::compile::ir::RefProp::of(ty, sel)),
+                            RefDisplay::Spelled("(a child)".into()),
+                        ));
+                        let source = self.joined_ref(wiring, p);
+                        parts.push(wiring.hidden(source));
+                        continue;
+                    }
                     // One with no value of its own as it shows in text:
                     // an `<em>` its children's text, a `<q>` that between
                     // its quotes (a choice of `dark <em>blue</em>` is
@@ -1171,6 +1190,27 @@ impl<'a> PlanCtx<'_, 'a> {
         literal("displayDigits")
             .filter(|&n| n >= 1.0)
             .map(|n| (OpSpec::RoundDigits, n))
+    }
+
+    /// Whether reference `p` names a list written `displayWithCommas="false"`
+    /// (or `asList="false"`), whose items a text holds with nothing between
+    /// them (LISTS-1.1, #4311), as the view shows them.
+    pub(crate) fn referent_without_commas(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let rd = &self.p.rd;
+        let Some((rt, re)) = rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let node = rd.referent_row(rt, re).node;
+        node != NodeId::NONE
+            && rd
+                .dast
+                .attr_peek(node, "displayWithCommas")
+                .and_then(|a| rd.attr_text(a))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
     }
 
     /// The text attribute `name` holds as the element writes it, when it

@@ -1607,9 +1607,7 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => {
-                VariantDecl::Repeat
-            }
+            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
@@ -2236,7 +2234,10 @@ mod tests {
         // children, one type told apart by its tag (#3000). `place_text`
         // is what a `<cell>` that extends a spreadsheet's place holds: that
         // place's text (ADR 0134).
-        const PLAN_CTX_METHODS: usize = 117;
+        // `referent_without_commas`: a text of a list written
+        // `displayWithCommas="false"` joins its items with nothing between
+        // them (LISTS-1.1, #4311).
+        const PLAN_CTX_METHODS: usize = 118;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

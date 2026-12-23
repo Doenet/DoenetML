@@ -99,4 +99,14 @@ spec! {
         expect { "ce.value" = "<text name=\"t1\">hi</text>\n" }
         diagnostics["doenet-w0104"]
     }
+
+    // Markup the parser cannot read in its content is another document's
+    // to report: the editor is drawn holding it, as the current core
+    // draws it, with no error and no box (CORE-REQUESTS row 84). The tree
+    // keeps no source, so its text is a spelling of what was read.
+    case "invalid markup in its content is its text, with no error" {
+        doenet "<codeEditor name=\"ce\" showResults>\n<p>mismatched</div>\n</codeEditor>";
+        expect { "ce.value" = "<p>mismatched\n</p>\n" }
+        diagnostics[]
+    }
 }
