@@ -536,6 +536,16 @@ pub enum Role {
     TextValues,
     /// As [`Role::NumberValues`], of booleans.
     BooleanValues,
+    /// What a `$ref` child naming a capped list prop shows as: a value
+    /// list of its entries, its live length the referent's (ADR 0041
+    /// decision 2). Of numbers, maths, texts and booleans.
+    CappedNumberValues,
+    /// As [`Role::CappedNumberValues`], of maths.
+    CappedMathValues,
+    /// As [`Role::CappedNumberValues`], of texts.
+    CappedTextValues,
+    /// As [`Role::CappedNumberValues`], of booleans.
+    CappedBooleanValues,
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
@@ -619,6 +629,10 @@ impl Role {
         Role::MathValues,
         Role::TextValues,
         Role::BooleanValues,
+        Role::CappedNumberValues,
+        Role::CappedMathValues,
+        Role::CappedTextValues,
+        Role::CappedBooleanValues,
         Role::PointValues,
         Role::Case,
         Role::Response,
@@ -1789,6 +1803,10 @@ pub struct PropDef {
     /// saved state and the core itself read and write it by position (a
     /// typed input's `immediateEdit` and `immediateBase`, #3277).
     pub private: bool,
+    /// An attribute the core reads by name, not a property of the
+    /// element: a reference to it names nothing (LISTS-2.3), as a
+    /// collect's `maxNumber` or a repeat's `length` (#3852).
+    pub unnamed: bool,
     /// A value derived from the element's other props (a math's `text`),
     /// planned only in a document that reads a prop of its name: elsewhere
     /// it is the missing value, so no element pays for it (ADR 0127).

@@ -32,7 +32,11 @@ impl Outlining<'_> {
                     && let Some(e) = self.repeat_ref(t, id)
                 {
                     self.replace_ref_child(t, id, e);
-                    pending.push((t, e));
+                    // A clone of a table (`repeat_ref`) has nothing to
+                    // rebuild.
+                    if !self.outlined(t).elems[e.index()].cloned {
+                        pending.push((t, e));
+                    }
                 } else {
                     self.work.macros.push((t, id));
                 }
@@ -81,10 +85,15 @@ impl Outlining<'_> {
                 return None;
             }
             let (rt, re) = self.rd().static_target(&self.ar, t, p)?;
-            self.rebuilds(rt, re)
-                .then(|| (p, self.outlined(rt).elems[re.index()].component_type))
+            (self.rebuilds(rt, re) || self.derived(rt, re)).then(|| {
+                (
+                    p,
+                    self.outlined(rt).elems[re.index()].component_type,
+                    self.derived(rt, re),
+                )
+            })
         });
-        let Some((p, component_type)) = target else {
+        let Some((p, component_type, derived)) = target else {
             self.ar.truncate_refs(n);
             return None;
         };
@@ -95,6 +104,21 @@ impl Outlining<'_> {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.extend = Some(p);
             el.copy = CopyKind::Copy;
+        }
+        // One whose items follow its table (ADR 0091: a structural
+        // `<sequence>`, a `<lorem>`) has no DoenetML to rebuild: it is a
+        // clone of the referent's table with an item of its own, as in a
+        // copied container, showing the same entries (CORE-REQUESTS row 13).
+        if derived {
+            {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.copy = CopyKind::Extend;
+                el.cloned = true;
+            }
+            if self.clone_item_body(t, e).is_err() {
+                self.ar.truncate_refs(n);
+                return None;
+            }
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));
@@ -110,6 +134,17 @@ impl Outlining<'_> {
         el.node != NodeId::NONE
             && !el.cloned
             && rebuilt_on_copy(ty)
+            && !self.tables[t.index()].is_box(e)
+    }
+
+    /// Whether element `e` of template `t` is a written repeat whose items
+    /// follow its table alone (ADR 0091), not boxed.
+    fn derived(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        el.node != NodeId::NONE
+            && !el.cloned
+            && el.component_type.def().flags.derived_items
+            && matches!(el.body, Body::Repeat { .. })
             && !self.tables[t.index()].is_box(e)
     }
 

@@ -66,6 +66,15 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
   that entry, more a list, or a tuple alone in parentheses (`($ta)`).
   `<boolean>$c = 8</boolean>` compares the one value drawn. A capped
   list of texts is read as any list is.
+- A reference to a capped list's prop shown where it is written
+  (`<p>$c</p>`, `$ci.selectedValues`, an answer's
+  `submittedResponses.ci`) is a made value list of its own capped type
+  (`CappedNumberList`, `CappedMathList`, `CappedTextList`,
+  `CappedBooleanList`): its entries the referent's cells, its live
+  length the referent's (`ListShape::live_of`: a capped list's `live`,
+  a named sequence's own, a choice input's `numSelectedIndices`, or for
+  an answer's recorded places the count of those that hold a value,
+  one blank more before its first submission), its rows hidden past it.
 - Not done: a capped list among a list's children (`<list>$c 7</list>`)
   still counts as one entry holding its live entries' list, or, for a
   count fixed at load (a tally's), as its cap; that needs the list

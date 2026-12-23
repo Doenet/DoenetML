@@ -112,6 +112,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("inline", Is(C::Boolean)),
     ("isLatex", Is(C::Boolean)),
     ("labelIsName", Is(C::Boolean)),
+    ("styleNumber", Is(C::Integer)),
     ("layout", Is(C::Text)),
     ("legend", Is(C::Boolean)),
     ("legendPosition", Is(C::Text)),
@@ -196,6 +197,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numItems", Is(C::Integer)),
     // A math input's entries (#2996).
     ("list", ListOf(C::Math)),
+    ("matrix", Is(C::Math)),
     // How many characters a text has.
     ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
@@ -751,7 +753,6 @@ impl ComponentType {
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
-                ("styleNumber", Is(Integer)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),
                 ("median", Is(Number)),
@@ -1194,6 +1195,7 @@ impl ComponentType {
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
+            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList => &[],
             Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
@@ -1246,6 +1248,9 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("from", Is(Number)),
+                ("to", Is(Number)),
+                ("step", Is(Number)),
                 ("logMean", Is(Number)),
                 ("logStandardDeviation", Is(Number)),
                 ("logVariance", Is(Number)),
@@ -1329,6 +1334,26 @@ impl ComponentType {
                 ("exclude8", Is(Number)),
                 ("exclude9", Is(Number)),
                 ("exclude10", Is(Number)),
+                ("exclude11", Is(Number)),
+                ("exclude12", Is(Number)),
+                ("exclude13", Is(Number)),
+                ("exclude14", Is(Number)),
+                ("exclude15", Is(Number)),
+                ("exclude16", Is(Number)),
+                ("exclude17", Is(Number)),
+                ("exclude18", Is(Number)),
+                ("exclude19", Is(Number)),
+                ("exclude20", Is(Number)),
+                ("exclude21", Is(Number)),
+                ("exclude22", Is(Number)),
+                ("exclude23", Is(Number)),
+                ("exclude24", Is(Number)),
+                ("exclude25", Is(Number)),
+                ("exclude26", Is(Number)),
+                ("exclude27", Is(Number)),
+                ("exclude28", Is(Number)),
+                ("exclude29", Is(Number)),
+                ("exclude30", Is(Number)),
                 ("indexStored", Is(Number)),
                 ("zeroBased", Is(Number)),
                 ("quotient", Is(Number)),
@@ -1338,8 +1363,8 @@ impl ComponentType {
                 ("letters", Is(Boolean)),
                 ("lowercase", Is(Boolean)),
                 ("hasTarget", Is(Boolean)),
-                ("mode", Code),
                 ("direction", Code),
+                ("currentAnimationDirection", Is(Text)),
             ],
             // regions-geometry group
             AttractToConstraint | ConstraintUnion => &[],

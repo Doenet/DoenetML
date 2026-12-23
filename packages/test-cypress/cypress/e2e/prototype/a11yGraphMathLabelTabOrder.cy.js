@@ -78,9 +78,7 @@ function loadDoenetML(doenetML) {
     });
     cy.get("#ready").should("have.text", "ready");
 }
-import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
-
-const getOpenInlineChoiceMenu = openInlineChoiceMenu;
+import { knownFailure } from "./prototype";
 
 describe(
     "Prototype accessibility graphMathLabelTabOrder Tests",

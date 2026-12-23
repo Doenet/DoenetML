@@ -16,8 +16,9 @@ component! {
         count: aggregate(Count, Gathered),
         // NaN when not written: each copy hidden as its original is.
         hide: by_planner { rendered },
-        // NaN when not written: no maximum.
-        maxNumber: by_planner,
+        // NaN when not written: no maximum. An attribute, not a property
+        // (LISTS-2.3).
+        maxNumber: by_planner { unnamed },
     }
     alternate_names {
         // Its count, as a collection's is named (LISTS-2.3, #3003).

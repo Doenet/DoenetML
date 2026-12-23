@@ -21,9 +21,10 @@ component! {
     structure: Repeat { count: count },
     default_prop: iterates,
     props {
-        numIterates: attr(0.0),
-        numIteratesFloor: computed(OpSpec::Floor, [numIterates]),
-        numIteratesClamped: computed(OpSpec::Vec(VecOp::Clamp), [numIteratesFloor, (0.0), (10_000.0)]),
+        // An attribute, not a property (LISTS-2.3).
+        numIterates: attr(0.0) { unnamed },
+        numIteratesFloor: computed(OpSpec::Floor, [numIterates]) { unnamed },
+        numIteratesClamped: computed(OpSpec::Vec(VecOp::Clamp), [numIteratesFloor, (0.0), (10_000.0)]) { unnamed },
         count: computed(OpSpec::NanTo, [numIteratesClamped, (0.0)]),
         // How many iterates it makes, as the current core names it.
         numItems: computed(OpSpec::Copy, [count]),

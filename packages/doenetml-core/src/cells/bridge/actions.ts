@@ -1267,7 +1267,7 @@ function writtenPlace(
  * `responseOrder` (a list). A matching that does not shuffle shows them as
  * written; one whose `responseOrder` the document does not compute (no
  * renderer reads it) has responses of no known order. */
-function matchingOrders(
+export function matchingOrders(
     t: CellsTable,
     c: number,
 ): { premises: number[] | null; responses: number[] | null } {
