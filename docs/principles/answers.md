@@ -599,10 +599,8 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3706"
-        reason: "an entry of the list field is e0101"
+        reason: "an answer whose award's <when> doesn't read its input records nothing at a submit"
         fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.mi[2]'
             - "after step 2 (submit): shows"
 ```
 

@@ -1044,7 +1044,7 @@ pub(crate) mod clamp_number {
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
             // Its value as a math, read by its math shape's props, as the
             // current core's (a math there, #2866).
-            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false }), [value]) { private },
+            asMath: computed(OpSpec::Sym(crate::program::SymKind::NumberAsMath { writes: false, symbolic: false }), [value]) { private },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(crate::components::values::math::SIMPLIFY),
@@ -1139,7 +1139,10 @@ pub mod tuple {
         let value = match k {
             0 => Wire::absent(),
             1 => Wire::computed(
-                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
                 vec![xs[0]],
             ),
             _ => Wire::computed(

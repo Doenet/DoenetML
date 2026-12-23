@@ -351,7 +351,10 @@ impl<'c> Stamp<'c> {
                     self.set(
                         s,
                         Def::op(
-                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath { writes: false })),
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: false,
+                                symbolic: false,
+                            })),
                             vec![target],
                         ),
                     );
