@@ -126,7 +126,6 @@
 *.functionSymbols                  #2866
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
-*.hasLatex                         #2866
 *.hiddenControls                   #2866
 *.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
@@ -458,8 +457,6 @@ interval.unordered                 #2866
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
-label.latex                        #2866
-label.text                         #2866
 lcm@assumptions                    #2866
 lcm@createIntervals                #2866
 lcm@createVectors                  #2866

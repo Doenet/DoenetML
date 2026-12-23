@@ -126,14 +126,38 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `<q>` that between its quotes, a character itself). None when an
     /// element child has no value to join and is no such tag (an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        self.children_joined_as(wiring, false)
+        self.children_joined_as(wiring, Joined::Plain)
     }
 
     /// [`children_joined`](Self::children_joined), an element child as it
     /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
     /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
     pub(crate) fn children_shown(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        self.children_joined_as(wiring, true)
+        self.children_joined_as(wiring, Joined::Shown)
+    }
+
+    /// A label's children as plain text (`latex` false) or as LaTeX:
+    /// as [`children_shown`](Self::children_shown) joins them, but an
+    /// element child with a `text` (a `latex`) its own, an `<m>` or a
+    /// `<math>` its math so written (#4614).
+    pub(crate) fn children_as_text(
+        &mut self,
+        wiring: &mut ElemWiring,
+        latex: bool,
+    ) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, Joined::Text { latex })
+    }
+
+    /// A reference to element child `k`'s prop `name`, if its type has one.
+    fn child_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let sel = ty.resolve_prop(name)?;
+        Some(self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            Some(crate::compile::ir::RefProp::of(ty, sel)),
+            RefDisplay::Spelled("(a child)".into()),
+        )))
     }
 
     /// Element `k` as it shows in a label's text: an `<m>` written as text
@@ -166,7 +190,7 @@ impl<'a> PlanCtx<'_, 'a> {
     fn children_joined_as(
         &mut self,
         wiring: &mut ElemWiring,
-        shown: bool,
+        mode: Joined,
     ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
@@ -184,7 +208,14 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
                     self.joined_ref(wiring, p)
                 }
-                Child::Elem(k) if shown => match self.label_shown(k, wiring)? {
+                Child::Elem(k)
+                    if let Joined::Text { latex } = mode
+                        && let Some(p) =
+                            self.child_prop(k, if latex { "latex" } else { "text" }) =>
+                {
+                    self.joined_ref(wiring, p)
+                }
+                Child::Elem(k) if mode != Joined::Plain => match self.label_shown(k, wiring)? {
                     Some(source) => source,
                     None => return Ok(None),
                 },
@@ -3707,4 +3738,15 @@ pub(crate) struct ChoiceRun {
     pub(crate) end: usize,
     /// Each choice's literal text.
     pub(crate) texts: Vec<Option<String>>,
+}
+
+/// How [`PlanCtx::children_joined_as`] reads an element child.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Joined {
+    /// As its value joins.
+    Plain,
+    /// As it shows in a label's text.
+    Shown,
+    /// Its `text`, or its `latex`, where it has one, else as shown.
+    Text { latex: bool },
 }
