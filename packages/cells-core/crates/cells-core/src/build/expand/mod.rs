@@ -1843,7 +1843,10 @@ impl<'c> Builder<'c> {
                 let s = self.slot(idx, value);
                 let source = if as_math && component_type == Role::MathValue.ty() {
                     self.op_source(
-                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        OpSpec::Sym(SymKind::NumberAsMath {
+                            writes: false,
+                            symbolic: false,
+                        }),
                         &[targets[0]],
                     )
                 } else {

@@ -387,6 +387,10 @@ pub enum SymKind {
         /// Whether a request writes its number; a number read as math
         /// elsewhere is one-way.
         writes: bool,
+        /// Whether the number may be a symbolic one (ADR 0139), shown as
+        /// its math and written one where the math asked is no number: a
+        /// point's coordinate bound to a math input (#3441).
+        symbolic: bool,
     },
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
@@ -1391,7 +1395,7 @@ impl SymKind {
             // live length (#3892).
             SymKind::LiveList { width: 1, .. } => !1,
             // A number read as math writes the number it evaluates to.
-            SymKind::NumberAsMath { writes: true } => 1,
+            SymKind::NumberAsMath { writes: true, .. } => 1,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -2102,7 +2106,10 @@ mod arity {
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
-            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::AsWritten),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
