@@ -158,9 +158,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // The list holds the points given, up to three; more is an error
     // of the author's, warned about below.
     let mut wiring = ElemWiring::with_list(ComponentType::Circle, n.min(3));
-    // A radius that is a math list's entry is the number that entry is,
-    // not its handle, and a request writes the entry (#3818).
-    let radius = radius.map(|r| super::point::as_number(ctx, &mut wiring, r));
     // The area goes through a hidden square.
     let r2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![at.radius, at.radius]));
     // The radius shown is never negative; the prescribed radius, or an

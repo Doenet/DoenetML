@@ -18,3 +18,4 @@ calls over numbers are their operators: cells 22 · essential 2 · constant 11 �
 a point in its math is refused: cells 13 · essential 2 · constant 11 · instrs 0 · components 3
 valueOnBlank: cells 30 · essential 6 · constant 15 · instrs 9 · components 7
 a number of a coordinate or a radius that holds a list's math entry is its value: cells 34 · essential 10 · constant 17 · instrs 7 · components 11
+a numeric attribute that is a math list's entry is its number: cells 50 · essential 8 · constant 30 · instrs 9 · components 14
