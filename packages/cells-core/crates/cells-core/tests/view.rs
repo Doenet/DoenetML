@@ -4133,3 +4133,15 @@ fn a_math_holding_a_tuple_of_tuples_is_indexed_twice() {
         "3 2 (3, 4)"
     );
 }
+
+/// A name inside a list is reached through the list's extend, which
+/// holds no components of its own (#3163).
+#[test]
+fn a_name_in_a_list_is_reached_through_its_extend() {
+    let doc = load(
+        r#"<list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p name="p">$e.h</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "x");
+}
