@@ -79,6 +79,7 @@ impl ParseOpts {
             let wrapped = super::latex_input::wrap_words(text, !self.no_split, self.scientific);
             return me::LatexToAst::new(opts)
                 .convert(&wrapped)
+                .map(|e| with_empty_sets_written(e, text))
                 .map_err(|e| e.to_string());
         }
         let mut opts = super::engine::text_options();
@@ -91,6 +92,7 @@ impl ParseOpts {
         }
         me::TextToAst::new(opts)
             .convert(&super::workarounds::regroup_powers(text))
+            .map(|e| with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
 }
@@ -161,6 +163,59 @@ impl ParseOpts {
     }
 }
 
+/// `e`, read from `text`, with each set written with nothing in it
+/// (`{}`, `\{\}`), which the parser reads as a set holding a blank, the
+/// empty set, as the current core's `withEmptySetsWritten` (LISTS-2.9):
+/// `{x, {}}` is a set holding `x` and the empty set. With no `{` in the
+/// text it writes no set, and `e` is not walked.
+pub(crate) fn with_empty_sets_written(e: Expr, text: &str) -> Expr {
+    if !text.contains('{') {
+        return e;
+    }
+    empty_sets_written(&e)
+}
+
+fn empty_sets_written(e: &Expr) -> Expr {
+    use me::expr::SeqKind;
+    let f = empty_sets_written;
+    match e {
+        Expr::Seq(SeqKind::Set, xs) if matches!(xs.as_slice(), [Expr::Blank]) => {
+            Expr::Seq(SeqKind::Set, Vec::new())
+        }
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => e.clone(),
+        Expr::Add(xs) => Expr::Add(xs.iter().map(f).collect()),
+        Expr::Mul(xs) => Expr::Mul(xs.iter().map(f).collect()),
+        Expr::And(xs) => Expr::And(xs.iter().map(f).collect()),
+        Expr::Or(xs) => Expr::Or(xs.iter().map(f).collect()),
+        Expr::Union(xs) => Expr::Union(xs.iter().map(f).collect()),
+        Expr::Intersect(xs) => Expr::Intersect(xs.iter().map(f).collect()),
+        Expr::Div(a, b) => Expr::Div(Box::new(f(a)), Box::new(f(b))),
+        Expr::Pow(a, b) => Expr::Pow(Box::new(f(a)), Box::new(f(b))),
+        Expr::Index(a, b) => Expr::Index(Box::new(f(a)), Box::new(f(b))),
+        Expr::Neg(x) => Expr::Neg(Box::new(f(x))),
+        Expr::Not(x) => Expr::Not(Box::new(f(x))),
+        Expr::Prime(x) => Expr::Prime(Box::new(f(x))),
+        Expr::Apply(h, xs) => Expr::Apply(Box::new(f(h)), xs.iter().map(f).collect()),
+        Expr::Seq(k, xs) => Expr::Seq(*k, xs.iter().map(f).collect()),
+        Expr::Interval { endpoints, closed } => Expr::Interval {
+            endpoints: Box::new((f(&endpoints.0), f(&endpoints.1))),
+            closed: *closed,
+        },
+        Expr::Relation { operands, ops } => Expr::Relation {
+            operands: operands.iter().map(f).collect(),
+            ops: ops.clone(),
+        },
+        Expr::Matrix(m) => Expr::Matrix(m.map(f)),
+        Expr::OtherOp(name, xs) => Expr::OtherOp(*name, xs.iter().map(f).collect()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +239,25 @@ mod tests {
         assert_eq!(text("xy x2y 2x", true), "xy x2y * 2 x");
         assert_eq!(text("xy+uv", true), "xy + uv");
         assert_eq!(text("xy+uv", false), "x y + u v");
+    }
+
+    /// A set written with nothing in it is the empty set, in text and in
+    /// LaTeX, as the current core reads it; a blank written is a blank.
+    #[test]
+    fn a_set_written_empty_is_the_empty_set() {
+        let shown = |text: &str, latex: bool| {
+            let opts = ParseOpts {
+                latex,
+                ..ParseOpts::default()
+            };
+            super::super::Display::default().text(&opts.convert(text).unwrap())
+        };
+        assert_eq!(shown("{}", false), "{}");
+        assert_eq!(shown("{ }", false), "{}");
+        assert_eq!(shown("{x, {}}", false), "{x, {}}");
+        assert_eq!(shown("[{}, 2)", false), "[{}, 2)");
+        assert_eq!(shown(r"\{\}", true), "{}");
+        assert_eq!(shown(r"\left\{ \right\}", true), "{}");
+        assert_eq!(shown("(x, )", false), "(x, ＿)");
     }
 }

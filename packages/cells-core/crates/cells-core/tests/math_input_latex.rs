@@ -86,3 +86,37 @@ fn empty_latex_is_the_blank() {
     let mut doc = load(r#"<mathInput name="mi" prefill="x"/><p name="shown">$mi</p>"#).unwrap();
     assert_eq!(entered(&mut doc, "mi", "").unwrap(), "＿");
 }
+
+/// CORE-REQUESTS row 132: `$mi.rawRendererValue` is the LaTeX the box
+/// holds: empty at first, what was typed while it is typed and once
+/// entered (LaTeX that doesn't parse too), after a reload too; the value's
+/// own LaTeX once something else changes it, or for one never typed into.
+#[test]
+fn a_reference_to_raw_renderer_value_is_the_latex_the_box_holds() {
+    let src = r#"<mathInput name="mi"/><mathInput name="mj" prefill="x^2"/><updateValue name="uv" target="$mi" newValue="y"/><p name="shown">$mi.rawRendererValue|$mj.rawRendererValue</p>"#;
+    let mut doc = load(src).unwrap();
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("shown").unwrap());
+    assert_eq!(shown(&doc), "|x^{2}");
+    let mi = doc.resolve_path("mi").unwrap();
+    let typed = |doc: &mut Document, latex: &str, enter: bool| {
+        let h = doc.parse_math_latex_for(mi, latex).unwrap_or(f64::NAN);
+        let id = doc.typed_text(latex);
+        doc.act(mi, "updateImmediateValue", &[h, id]);
+        if enter {
+            doc.act(mi, "updateValue", &[]);
+        }
+    };
+    typed(&mut doc, "a^{bc+}", false);
+    assert_eq!(shown(&doc), "a^{bc+}|x^{2}");
+    typed(&mut doc, "a@", true);
+    assert_eq!(shown(&doc), "a@|x^{2}");
+    typed(&mut doc, r"\frac{x}{2}", true);
+    assert_eq!(shown(&doc), r"\frac{x}{2}|x^{2}");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh), r"\frac{x}{2}|x^{2}");
+    let uv = fresh.resolve_path("uv").unwrap();
+    fresh.act(uv, "updateValue", &[]);
+    assert_eq!(shown(&fresh), "y|x^{2}");
+}

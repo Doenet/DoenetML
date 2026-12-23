@@ -579,3 +579,20 @@ fn an_orbital_diagram_row_label_comes_back() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(shown(&fresh), before);
 }
+
+/// A list of its own entries with a `maxNumber` keeps a write through a
+/// reload: its given list, in a hidden port, is saved by its given id
+/// (#4112).
+#[test]
+fn a_capped_list_write_comes_back() {
+    let src = r#"<list name="m" type="number" maxNumber="2">5 6</list><updateValue name="one" target="$m" newValue="7"/>"#;
+    let mut doc = load(src).unwrap();
+    let c = doc.resolve_path("one").unwrap();
+    doc.act(c, "updateValue", &[]);
+    let shown = |d: &Document| d.rendered_text(d.resolve_path("m").unwrap());
+    assert_eq!(shown(&doc), "7");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh), "7");
+}

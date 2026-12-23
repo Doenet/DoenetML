@@ -574,6 +574,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         failure: None,
         context: NodeId::NONE,
         walking: RefId::NONE,
+        next_elem: false,
         order_index: FxMap::default(),
         engine: None,
         need: None,
@@ -657,6 +658,9 @@ pub(super) struct Stamp<'c> {
     pub(super) context: NodeId,
     /// The plan being walked, which a failure shows.
     pub(super) walking: RefId,
+    /// Whether the step after the one being walked names an element: a
+    /// pick of a select of one option then enters that option (#3894).
+    pub(super) next_elem: bool,
     /// Each component's position in `order`, which an unnamed one is
     /// shown by.
     pub(super) order_index: FxMap<Comp, u32>,
