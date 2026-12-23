@@ -372,7 +372,7 @@ pub enum Error {
     DynamicIndex(String),
     /// A reference's index is not a number. One that is a number but names
     /// no entry reads the missing value instead (ADR 0041).
-    #[error("bad index in '${0}'")]
+    #[error("'${0}' names nothing: an index is a number, or a reference to one")]
     BadIndex(String),
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
@@ -634,6 +634,20 @@ pub enum Error {
         need: f64,
         /// How many values the sequence holds.
         length: f64,
+    },
+    /// A parameter of a load-time choice whose range the load can't
+    /// analyse (`$a^2`): `doenet-e0074` at the attribute, quoting `part`,
+    /// what it can't analyse (CHOICES-2.6, #3163).
+    #[error(
+        "`{attr}` of `<{tag}>` reads `{part}`, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`."
+    )]
+    ChoiceNotAnalysable {
+        /// The choice's tag.
+        tag: String,
+        /// The parameter's attribute.
+        attr: String,
+        /// What it can't analyse, as written.
+        part: String,
     },
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).

@@ -45,6 +45,15 @@ component! {
     attributes {
         // How its value is typeset, as a `<math>`'s.
         renderMode: Choice(&["inline", "display"]),
+        // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
+            // Done to its value after the operator, as a `<math>`'s: a
+            // simplify one of its levels (ADR 0095).
+            simplify: Text,
+            expand: On,
         numDecimals: Scalar,
         numDigits: Scalar,
     }
@@ -87,12 +96,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_decimals =
         Wire::attr(attr::numDecimals, attrs.numDecimals).unwrap_or(Wire::constant(0.0));
     let num_digits = Wire::attr(attr::numDigits, attrs.numDigits).unwrap_or(Wire::absent());
+    let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     over_math::plan_one_input(
         ctx,
         &attrs.children,
         [at.operand, at.expr],
         |x| Wire::computed(op, vec![x, by]),
-        post,
+        post.map(|p| p.then(simplify, attrs.expand)),
         |w, [operand, expr, value]| {
             w.set_planned(Planned {
                 operand,

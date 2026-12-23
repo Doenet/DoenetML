@@ -328,7 +328,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><booleanInput name=\"bi\"/>'
-            - 'unexpected error cells-boxed-referent at "<boolean extend=\"$b.submittedResponse\" />"'
             - 'unexpected error doenet-e0065 at "<boolean extend=\"$b\" />"'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
@@ -488,14 +487,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] x hello" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text response before the first submission is an empty text, not ＿"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
 ```
 
 ```yaml case
@@ -611,13 +602,6 @@ expectedFailures:
             - 'after step 1 (submit): no error at "$a.currentResponses.mi"'
             - 'after step 1 (submit): no error at "$a.submittedResponses.mi"'
             - 'after step 1 (submit): no error at "$b.currentResponses.mi"'
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused, so answer a is an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi[1]'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -694,12 +678,12 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3, 4 | 3, 4 | 3" }] } }
 expectedFailures:
     cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused, and an entry of a list field isn't read (#3706)"
+        ref: "#3706"
+        reason: "an entry of a list field isn't read"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi <repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.currentResponses.mi[1]"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
+            - 'unexpected error cells-unknown-prop at "$a.currentResponses.mi[1]"'
+            - "after step 1 (submit): p shows"
+            - "after step 3 (submit): p shows"
 ```
 
 ```yaml case
@@ -864,11 +848,6 @@ expectedFailures:
     js:
         ref: "#3747"
         reason: "the list response shows nothing before the first submission"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4604"
-        reason: "a choice input's submitted response before any submission is the empty text, shown as nothing, not the blank"
         fails:
             - "after the load: shows"
 ```
@@ -1719,10 +1698,8 @@ expectedFailures:
         ref: "#3665"
         reason: 'an answer type=" videoWatched " is cells-unsupported'
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer type=\" videoWatched \" video=\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v'
-            - 'after the load: unexpected error cells-boxed-referent at "'
 ```
 
 ```yaml case
@@ -3422,8 +3399,7 @@ expectedFailures:
         ref: "#3668"
         reason: "groups that reference each other in a cycle aren't reported as a cycle"
         fails:
-            - 'after the load: no error at "$h"'
-            - 'after the load: no error at "$g"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3656,9 +3632,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a reference to a math in error is boxed, not missing"
         fails:
-            - 'after the load: shows'
-            - 'after step 4 (submit): shows'
-            - 'unexpected error cells-boxed-referent at "<math copy=\"$m\" name=\"c\"/>'
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
             - 'no info at "<answer name=\"a\">$m</answer>"'
             - 'after step 6 (typeMath): no info at "<answer name=\"b\">$c</answer>"'
 ```
@@ -3740,11 +3715,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a copy of a math in error is cells-boxed-referent, a select in an answer cells-unsupported or bad math, and a copy in an award an empty award"
+        reason: "a copy of a math in error is missing from the response, a select in an answer cells-unsupported or bad math, and a copy in an award an empty award"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-boxed-referent at "<math copy=\"$m5\" name=\"c51\"/>'
-            - 'unexpected error cells-boxed-referent at "<math copy=\"$c51\" name=\"c52\"/>'
             - 'unexpected error cells-bad-math at "<answer name=\"b2\">$s2</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"b3\">'
             - 'unexpected error cells-unsupported at "<answer name=\"b4\">'
@@ -4476,12 +4449,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "4 1" }] } }
     - { do: choose, name: ci, text: "3", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4338"
-        reason: "the selectedValue the award reads isn't recorded as the response: it stays a blank"
-        fails:
-            - "after the load: p shows \" 0\", expected \"＿ 0\""
 ```
 
 ```yaml case
@@ -4516,12 +4483,6 @@ steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "3 [x] (1,2) [answer] [answer] [answer] x 1 | (1,2) 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "the submittedResponse of an extend of an answer written in a setup is ＿"
-        fails:
-            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
@@ -5010,19 +4971,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        reason: "the answer in the extend of a section shows no submitted response (`sec2.s1`), and an index a reader enters gives an info (i0054) at each `$l[$i]`"
         fails:
             - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 1 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 2 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 3 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 4 (submit): p1 shows \"4 1 0 | 4 1 0 | ＿ 1 0 | ＿ 1 0\", expected \"4 1 0 | 4 1 0 | 4 1 0 | 4"
+            - "after step 4 (submit): p1 shows"
             - "after step 4 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 6 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 7 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 8 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 9 (submit): p1 shows \"5 1 0 | 5 1 0 | ＿ 1 0 | ＿ 1 0\", expected \"5 1 0 | 5 1 0 | 5 1 0 | 5"
+            - "after step 9 (submit): p1 shows"
             - "after step 9 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
@@ -5089,12 +5050,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|hello|true|1" }, { name: n, shows: "3" }] } }
     - { do: typeText, name: ti, value: bye, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|bye|true|0" }, { name: n, shows: "3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a text response missing before a submission shows nothing"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

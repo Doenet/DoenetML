@@ -80,12 +80,6 @@ means its content.
 name: a repeat in brackets is a tuple of its items
 doenetML: <math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>
 expect: { shows: "(2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <repeat> in a math is the list of its items: in brackets, not yet a tuple"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -376,12 +370,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -517,9 +505,8 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #4313 (on the cells core an index into a sort of points is a
-number), #4314 (the JavaScript core: once one drag of a sorted point passes its neighbor, the rest
-of the drag moves the neighbor).
+**Status.** Known violations: #4314 (both cores: once one drag of a sorted point passes its
+neighbor, the rest of the drag moves the neighbor).
 
 **Cases.**
 
@@ -642,18 +629,15 @@ expectedFailures:
         reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
-            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
 ```
 
 ```yaml case
@@ -805,12 +789,10 @@ expectedFailures:
     fails:
       - "after step 1 (drag): shows"
   cells:
-    ref: "#4313"
-    reason: "an index into a sort of points is a number, so the extend is an error (cells-arity-mismatch), with #4175's infos, and the drag step refuses a path on what is in error"
+    ref: "#4314"
+    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" extend=\"$s[1]\"/>"'
-      - "after step 1 (drag): Error: a drag passes through a path only for a point, not a <_error>"
+      - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2194,17 +2176,6 @@ doenetML: |
     <p>$g[2].list|$g[2].list[2]|<sum>$g[1].list[1] $g[2].list[1]</sum></p>
     <p><list name="cl" type="number">$g[1].list $g[2].list</list>|$cl.numItems</p>
 expect: { shows: "(1, 2), (3, 4) 3, 4|4|4 1, 2, 3, 4|4" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
 ```
 
 ```yaml case
@@ -4036,13 +4007,6 @@ expect:
 name: a function given a list takes its items as arguments
 doenetML: <setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>
 expect: { shows: "1, 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a list"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify>$$f($l)</math>"'
 ```
 
 ```yaml case
@@ -4052,14 +4016,6 @@ expect:
     shows: 1 2 ＿
     diagnostics:
         - { level: warning, marks: $g, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a group"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($g)</math>"'
 ```
 
 ```yaml case
@@ -4502,12 +4458,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"p\""'
 ```
 
 ```yaml case
@@ -4798,14 +4748,6 @@ expect: { shows: "[[3]], x" }
 name: a list-valued property after an index is its entries
 doenetML: <list name="g"><math>(1,2)</math><math>(3,4)</math></list><list type="number">$g[1].list $g[2].list</list>
 expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index into the list reaches the <math> written in it, which has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case
@@ -5128,7 +5070,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3796"
-        reason: "a repeat inside a math is refused"
+        reason: "a repeat whose iterations each hold several components is refused where a value is read (cells-no-default-prop); parked: a derived `products` prop (each iteration's product, read only by math leaves) would give it, while a sort of the same repeat stays an error"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$r"'

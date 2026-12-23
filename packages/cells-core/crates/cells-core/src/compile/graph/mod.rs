@@ -1390,7 +1390,7 @@ impl<'c> Stamp<'c> {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
                 Leaf::Given(v) => Def::Given(Some(*v)),
-                Leaf::GivenText(id) => Def::Given(Some(id.map_or(f64::NAN, StrId::to_value))),
+                Leaf::GivenText(id) => Def::Given(Some(crate::compile::ir::given_text_value(*id))),
                 // A handle, the engine's.
                 Leaf::GivenMath(tree) => {
                     self.origin = tree.as_deref().cloned().map(MathOrigin::Tree);
@@ -1628,7 +1628,10 @@ impl<'c> Stamp<'c> {
                     // A coordinate is a number.
                     return (self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![s]), None);
                 }
-                if nodes.len() < 2 || nodes.len() <= j as usize {
+                // The one coordinate of a point of one dimension (`$Q.xs`,
+                // #2989) is its first, as the build reads it.
+                let lone = nodes.len() == 1 && j == 0;
+                if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -1726,6 +1729,12 @@ impl<'c> Stamp<'c> {
     // ---- components ---------------------------------------------------------
 
     /// The type of component `c`.
+    /// The component made component `m` belongs to without being its
+    /// child: a stand-in's choice.
+    pub(super) fn made_owner(&self, m: u32) -> Option<Comp> {
+        self.g.made[m as usize].owner
+    }
+
     pub(super) fn component_type(&self, c: Comp) -> ComponentType {
         match c {
             Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).component_type,

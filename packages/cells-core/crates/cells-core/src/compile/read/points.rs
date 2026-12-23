@@ -18,8 +18,10 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         node: NodeId,
         a: AttrId,
+        planar: bool,
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
+        let mut dropped = false;
         let (toks, src) = self.math_tokens(ar, t, scope, d.attr_children(a))?;
         let mut out = Vec::new();
         let mut i = 0;
@@ -64,8 +66,17 @@ impl<'a> SourceReader<'a> {
                             reason: "unbalanced brackets".into(),
                         });
                     };
+                    // In the plane, a third coordinate is dropped, with
+                    // one warning at the attribute (#2989, #4072).
+                    let entries = match entries.len() {
+                        3 if planar => {
+                            dropped = true;
+                            &entries[..2]
+                        }
+                        _ => &entries[..],
+                    };
                     out.push(GivenPoint::Tuple(
-                        self.point_from_entries(ar, &entries, src)?,
+                        self.point_from_entries(ar, entries, src)?,
                     ));
                 }
                 Token::Comma => i += 1,
@@ -131,6 +142,18 @@ impl<'a> SourceReader<'a> {
                     });
                 }
             }
+        }
+        if dropped {
+            let _ = ar.warn_at_attribute(
+                node,
+                d.attr_name(a),
+                "cells-dropped-coordinate",
+                &format!(
+                    "a point of `{}` has a third coordinate, which is dropped: it is in the plane",
+                    d.attr_name(a)
+                ),
+                Default::default(),
+            );
         }
         Ok(out)
     }

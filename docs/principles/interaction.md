@@ -2499,12 +2499,6 @@ steps:
       name: P
       to: [7, 8]
       expect: { shows: "1 2 8 [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "the sum of two changeable values is written: a becomes 5"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2596,13 +2590,6 @@ steps:
               P2: { coords: [1, 2] }
               Q2: { coords: [3, 4] }
               M2: { coords: [2, 3] }
-expectedFailures:
-    cells:
-        ref: "#3374"
-        reason: "the drag is passed back to the point that is only draggable=\"false\""
-        fails:
-            - "after step 2 (drag): renders P2: coords"
-            - "after step 2 (drag): renders M2: coords"
 ```
 
 ```yaml case
@@ -3310,14 +3297,6 @@ expectedFailures:
         reason: "no warning: the input snaps back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning, and typing writes a: a becomes 8"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```

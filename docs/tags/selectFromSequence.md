@@ -559,17 +559,14 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
     cells:
-        ref: "#3892, #3178"
-        reason: "fixed false is ignored, so the writes snap back; no warning at a binding that can never write"
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
         fails:
             - 'after the load: no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (reload): shows"
 ```
 
 ```yaml case
@@ -601,14 +598,6 @@ steps:
       name: mb
       value: "3"
       expect: { shows: "[true] 9 [9]" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "fixed false is ignored, so the write snaps back"
-        fails:
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ### selectFromSequence.display: the display settings act on the values drawn

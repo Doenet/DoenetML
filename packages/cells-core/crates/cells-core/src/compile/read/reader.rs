@@ -205,6 +205,20 @@ impl<'a> SourceReader<'a> {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`
+    /// of template `t` (#3680): each repeat, its body template, and the
+    /// references its body makes, each with its response there.
+    pub(in crate::compile) fn considered_repeats_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [ConsideredRepeat] {
+        self.settled
+            .considered_repeats
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
     /// The responses answer `e` of template `t` owns in the iterations of
     /// a `<repeat>` in it: (body template, input, response).
     pub(in crate::compile) fn iteration_responses_of(
@@ -511,8 +525,20 @@ impl Arenas {
         message: &str,
         args: BTreeMap<&'static str, String>,
     ) -> Warned {
+        self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
+    }
+
+    /// [`Self::warn_at_attribute`], with arguments that may be lists.
+    pub(in crate::compile) fn warn_at_attribute_args(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Args,
+    ) -> Warned {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
-        d.args = crate::diagnostics::texts(args);
+        d.args = args;
         d.attribute = Some(attr.to_string());
         if !self.warnings.iter().any(|w| {
             w.node == d.node

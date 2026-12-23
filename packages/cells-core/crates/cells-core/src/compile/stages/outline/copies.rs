@@ -63,11 +63,13 @@ impl Outlining<'_> {
             return Ok(());
         }
         if !self.expanding.insert(key) {
-            return Err(Error::Cycle(self.rd().elem_label(t, e)));
+            return Err(self.copy_cycle(key));
         }
+        self.expanding_stack.push(key);
         let n = self.outlined(t).elems.len();
         let r = self.expand_container_copy_inner(t, e);
         self.expanding.remove(&key);
+        self.expanding_stack.pop();
         // A cell of a spreadsheet by its address waits for the grids, if
         // it has made nothing yet.
         if !self.grids_made
@@ -89,6 +91,17 @@ impl Outlining<'_> {
                     ElemId::from_index(x),
                     true,
                 );
+            }
+            // A cycle through copies written as `$ref` children
+            // (`<group name="g">$h</group><group name="h">$g</group>`) is
+            // reported at the reference written that the copy, or the
+            // copy it is a clone of, stands for: the copy has no node of
+            // its own to carry it (DIAGNOSTICS-2.5, NAMES-1.7, #3668).
+            if matches!(error, Error::Cycle(_) | Error::CycleAt { .. })
+                && self.outlined(t).elems[e.index()].node == NodeId::NONE
+                && let Some(node) = self.written_node(t, e)
+            {
+                self.boxes.record(node, &error);
             }
             self.boxes
                 .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
@@ -333,6 +346,53 @@ impl Outlining<'_> {
         el.children.insert(0, Child::Elem(ne));
         el.extend = None;
         Ok(())
+    }
+
+    /// The cycle copy `key` closes, reached again while it expands: marked
+    /// at the reference written for each copy on the loop (NAMES-1.7,
+    /// DIAGNOSTICS-2.4), the copies from `key` on in the order they started.
+    fn copy_cycle(&self, key: (TemplateId, ElemId)) -> Error {
+        let label = self.rd().elem_label(key.0, key.1);
+        let from = self
+            .expanding_stack
+            .iter()
+            .position(|k| *k == key)
+            .unwrap_or(0);
+        let mut marks: Vec<NodeId> = self.expanding_stack[from..]
+            .iter()
+            .filter_map(|&(t, e)| self.written_node(t, e))
+            .collect();
+        marks.sort();
+        marks.dedup();
+        if marks.is_empty() {
+            Error::Cycle(label)
+        } else {
+            Error::CycleAt {
+                label,
+                marks,
+                boxes: Vec::new(),
+            }
+        }
+    }
+
+    /// The node written for copy `e` of template `t`, which has none of
+    /// its own: the `$ref` it was made for, else that of the copy it is a
+    /// clone of, followed back.
+    fn written_node(&self, t: TemplateId, e: ElemId) -> Option<NodeId> {
+        let mut key = (t, e);
+        loop {
+            let el = &self.outlined(key.0).elems[key.1.index()];
+            if el.node != NodeId::NONE {
+                return Some(el.node);
+            }
+            if let Some(p) = el.extend {
+                let node = self.ar.refs[p.index()].node;
+                if node != NodeId::NONE && self.dast.kind(node) == NodeKind::Macro {
+                    return Some(node);
+                }
+            }
+            key = self.work.clones.of.get(&key)?.0;
+        }
     }
 
     /// Clones, in template `t`, of the children of `from`, an element of
@@ -647,6 +707,7 @@ impl Outlining<'_> {
         // A group of one stands in as its one component (§5): the extend
         // is of it.
         if !component_type.container()
+            && component_type.choice_prop().is_none()
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && let Some(one) = self.rd().stands_in_element(rt_t, re)
@@ -660,6 +721,7 @@ impl Outlining<'_> {
         // extended as that component of the case chosen (ADR 0076 §5): its
         // interface entry under the empty path.
         if !component_type.container()
+            && component_type.choice_prop().is_none()
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)

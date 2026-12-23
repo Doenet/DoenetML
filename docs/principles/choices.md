@@ -137,7 +137,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
             - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
-            - 'unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
 ```
 
 ```yaml case
@@ -1071,13 +1070,6 @@ expect:
           marks: to="$a^2+5"
           quotes: [$a^2]
           code: doenet-e0074
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <selectFromSequence>, and doesn't quote $a^2"
-        fails:
-            - 'after the load: no error at "to=\"$a^2+5\""'
-            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -2157,15 +2149,6 @@ steps:
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> named in every branch is refused, an error at the <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-unsupported at "$cc.x.numItems"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "$cc.x.numItems"'
 ```
 
 ```yaml case

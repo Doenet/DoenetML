@@ -1642,6 +1642,12 @@ impl<'c> Builder<'c> {
         let (target, prop) = self.resolve(plan, scope)?;
         let through_iteration = matches!(target, Resolved::Iter(..));
         let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty();
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313).
+        let point_entry = self.compiled.plans.refs[plan.index()]
+            .entries
+            .last()
+            .is_some_and(|x| x.width == 2);
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
@@ -1697,6 +1703,14 @@ impl<'c> Builder<'c> {
                     && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
                     && self.lists_points(&target, prop) =>
             {
+                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                self.made_point(idx, &targets);
+            }
+            // An entry of a sort of points shows as that point (#4313).
+            (target, Some(prop)) if point_entry => {
                 let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
@@ -1808,9 +1822,13 @@ impl<'c> Builder<'c> {
                 // list operator's entry) shows as a math of it, as the
                 // current core makes one (CORE-REQUESTS row 117).
                 let as_math = held == ValueType::Number && prop.of.declares_math(prop.sel);
+                // A derived prop its operator makes a boolean of (a sum's
+                // `isNumber`, #2987) shows as one.
+                let derived_boolean = prop.sel.derived().is_some()
+                    && crate::components::derived::derived_boolean(prop.of, &prop.name());
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
-                    None if boolean => Role::BooleanValue.ty(),
+                    None if boolean || derived_boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
                     None if held == ValueType::Math || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
@@ -2447,7 +2465,9 @@ impl<'c> Builder<'c> {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
                 Leaf::Given(v) => BuiltSource::Given(*v),
-                Leaf::GivenText(id) => BuiltSource::Given(id.map_or(f64::NAN, StrId::to_value)),
+                Leaf::GivenText(id) => {
+                    BuiltSource::Given(crate::compile::ir::given_text_value(*id))
+                }
                 Leaf::GivenMath(tree) => match tree {
                     Some(tree) => BuiltSource::Given(self.engine.import(tree).to_value()),
                     None => BuiltSource::Given(f64::NAN),

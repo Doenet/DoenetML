@@ -28,9 +28,14 @@ impl Outlining<'_> {
         loop {
             let mut pending = std::mem::take(&mut self.repeat_copies);
             for (t, id) in std::mem::take(&mut self.work.macros) {
-                if seen.insert((t, id))
-                    && let Some(e) = self.repeat_ref(t, id)
-                {
+                let fresh = seen.insert((t, id));
+                // A text's pieces (`$t.words`, #2988): a structure of its
+                // own where the reference stands.
+                if fresh && let Some(e) = self.pieces_ref(t, id) {
+                    self.replace_ref_child(t, id, e);
+                    continue;
+                }
+                if fresh && let Some(e) = self.repeat_ref(t, id) {
                     self.replace_ref_child(t, id, e);
                     // A clone of a table (`repeat_ref`) has nothing to
                     // rebuild.
@@ -120,6 +125,56 @@ impl Outlining<'_> {
                 return None;
             }
         }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        Some(e)
+    }
+
+    /// The structure a bare `$ref` child `id` naming a text's
+    /// `characters`, `words` or `list` (no index) stands as (#2988): an
+    /// element playing [`Role::TextPieces`] extending the reference, its
+    /// node the reference's, planned as one with the reference its child.
+    fn pieces_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        let site = self
+            .outlined(t)
+            .sites
+            .iter()
+            .any(|s| matches!(s.child, Child::Macro(k) if k == id));
+        let RefChild {
+            node: m,
+            owner,
+            has_index,
+        } = self.outlined(t).ref_children[id.index()];
+        if site || has_index || self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|&p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.entries.is_empty()
+                    && plan.prop.is_some_and(|rp| {
+                        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
+                            .is_some()
+                    })
+            });
+        let Some(p) = p else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, m, Role::TextPieces.ty(), StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(p);
+            el.copy = CopyKind::Extend;
+        }
+        // Its body: one piece, a text, per iteration.
+        self.add_item_body(t, e);
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));
         Some(e)
@@ -292,7 +347,10 @@ impl Outlining<'_> {
                     self.repeat_items.push((t, e));
                 }
             }
-            if let Some(iname) = name_of(self, "indexName") {
+            // An index of the value's name is not named (REPEATS-1.1).
+            if let Some(iname) = name_of(self, "indexName")
+                && name_of(self, "valueName") != Some(iname)
+            {
                 let x = self.add_synthetic(sub, Role::Index.ty(), iname);
                 if !own_names(self, "indexName") {
                     from_source.push(x);

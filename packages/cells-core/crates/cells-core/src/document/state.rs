@@ -247,8 +247,18 @@ impl Document {
                 }
                 continue;
             }
-            // `null` is NaN for every kind: an emptied input.
+            // `null` is NaN for every kind: an emptied input; a number or a
+            // text whose cell starts as the missing value (an unsubmitted
+            // response, #4604) is that again, which shows the blank.
+            let starts_missing = live.is_some_and(|cell| {
+                crate::program::is_missing(
+                    self.structure.essential_defaults[cell.index() - self.n_const],
+                )
+            });
             let value = match ty {
+                ValueType::Text | ValueType::Number if raw.is_null() && starts_missing => {
+                    crate::program::MISSING
+                }
                 _ if raw.is_null() => f64::NAN,
                 _ if as_text => self.intern(raw.as_str().ok_or_else(bad)?),
                 ValueType::Number => raw.as_f64().unwrap_or(f64::NAN),

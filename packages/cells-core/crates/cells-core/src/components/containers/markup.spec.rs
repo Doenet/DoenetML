@@ -66,4 +66,13 @@ spec! {
         request { "k.value" = 5 }
         expect { "d.value" = 10 }
     }
+
+    // An inline tag's text, read back: its children's, between its
+    // delimiters.
+    case "an inline tag's text is what it shows in text" {
+        doenet r#"<p><em name="e">hi <alert name="a">there</alert></em> <q name="q">z</q></p>
+                  <text name="t">$e.text|$a.text|$q.text</text>"#;
+        expect { "t.value" = "hi there|there|\"z\"" }
+        diagnostics []
+    }
 }

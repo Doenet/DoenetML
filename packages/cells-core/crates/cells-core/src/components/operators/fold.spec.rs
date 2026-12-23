@@ -224,4 +224,14 @@ spec! {
                   <text name="st">$s.text</text><boolean name="sn">$s.isNumeric</boolean>"#;
         expect { "st.value" = "x + 2.3", "sn.value" = 0 }
     }
+
+    // A simplify level, as a `<math>`'s (ADR 0095): `numbers` folds the
+    // numbers alone; one it does not name is an error, read as unwritten.
+    case "a fold simplifies to a math's level" {
+        doenet r#"<sum name="s" simplify="numbers"><math>x</math><math>x</math><number>1</number><number>2</number></sum>
+                  <variance name="v" simplify="normalizeOrder"><math>y</math><math>x</math></variance>
+                  <sum name="b" simplify="lots"><math>x</math><math>x</math></sum>"#;
+        expect { "s.expr" = "x + x + 3", "v.expr" = "(x^2 + y^2 - (x + y)^2/2)/1", "b.expr" = "x + x" }
+        diagnostics ["cells-bad-keyword"]
+    }
 }

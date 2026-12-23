@@ -513,17 +513,6 @@ steps:
           renders:
               c: { center: [5, 4], radius: 2 }
               e: { center: [5, 4], radius: 2 }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a center from a math input is an arity error: the circle and its extend aren't drawn, and a drag of it throws"
-        fails:
-            - "after step 3 (drag): renders c: center"
-            - "after step 3 (drag): renders e: center"
-            - "after step 3 (drag): $mc is [\"(-7, 2)\"], expected \"(-7,1)\""
-            - "after step 5 (drag): renders c: center"
-            - "after step 5 (drag): renders e: center"
-            - "after step 5 (drag): $mc is [\"(6, -4)\"], expected \"(6,9)\""
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
@@ -644,14 +633,6 @@ expectedFailures:
         reason: "dropped with no warning"
         fails:
             - 'after the load: no warning at "center=\"(1,2,3)\""'
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: the center is NaN, with a warning at the whole tag"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: $c.center is"
-            - 'after the load: no warning at "center=\"(1,2,3)\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
 ```
 
 ## Properties

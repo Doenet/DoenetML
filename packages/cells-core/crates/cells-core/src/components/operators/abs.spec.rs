@@ -89,4 +89,41 @@ spec! {
                   <number name="c" extend="$s.numColumns"/>"#;
         expect { "l.numItems" = 1, "m.expr" = "[[2]]", "v.numItems" = 2, "r.value" = 2, "c.value" = 1 }
     }
+
+    // Its text is read as a `<math>`'s, by its `format`, `splitSymbols`,
+    // `functionSymbols` and `parseScientificNotation` (the current core's
+    // operators are maths).
+    case "its text is read as a math's" {
+        doenet r#"<abs name="a" format="latex">\frac{-x}{2}</abs><abs name="b" splitSymbols="false">-xy</abs>
+                  <floor name="f" functionSymbols="h">h(x)</floor><round name="r" parseScientificNotation>1.234E2</round>
+                  <text name="at">$a.text</text><text name="bt">$b.text</text><text name="ft">$f.text</text>"#;
+        expect { "at.value" = "|-x/2|", "bt.value" = "|-xy|", "ft.value" = "floor(h(x))", "r.value" = 123 }
+    }
+
+    // One written with a reference is refused, as a `<math>`'s: they are
+    // read when the document loads.
+    case "refused: a reading written with a reference" {
+        doenet r#"<text name="t">false</text><abs splitSymbols="$t">-xy</abs>"#;
+        diagnostics ["doenet-e0090"]
+    }
+
+    // Its value simplified and expanded after the operator, as a
+    // `<math>`'s `simplify` (or one of its levels) and `expand` say.
+    case "it simplifies and expands as a math" {
+        doenet r#"<abs name="a" simplify>x+x</abs><abs name="n" simplify="numbers">x+x+1+2</abs>
+                  <floor name="f" simplify expand>(x+1)^2</floor>
+                  <text name="at">$a.text</text><text name="nt">$n.text</text><text name="ft">$f.text</text>
+                  <text name="ns">$n.simplify</text>"#;
+        expect {
+            "at.value" = "|2 x|", "nt.value" = "|x + x + 3|", "ft.value" = "floor(x² + 2 x + 1)",
+            "ns.value" = "numbers",
+        }
+    }
+
+    // A simplify it does not name is an error at it, read as unwritten.
+    case "refused: a simplify it does not name" {
+        doenet r#"<abs name="a" simplify="lots">x+x</abs><text name="at">$a.text</text>"#;
+        expect { "at.value" = "|x + x|" }
+        diagnostics ["cells-bad-keyword"]
+    }
 }

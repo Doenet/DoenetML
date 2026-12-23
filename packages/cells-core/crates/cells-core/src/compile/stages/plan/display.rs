@@ -227,6 +227,26 @@ impl Planning<'_> {
                 // A number setting written as math text (`displayDigits=
                 // "2+2"`) is read as math: plain text is read as the
                 // attribute's type, a number (ATTRIBUTES-1.1).
+                // A number written as text that is no number: an error at
+                // the attribute, and the tag is made as if it were not
+                // written (DIAGNOSTICS-2.8, #3163).
+                Some(text)
+                    if matches!(
+                        def.name,
+                        "displayDigits" | "displayDecimals" | "displaySmallAsZero"
+                    ) && literal_setting(def.name, &text).is_nan()
+                        && !text.trim().is_empty()
+                        && constant_math(text.trim()).is_none_or(f64::is_nan) =>
+                {
+                    self.ar.error_at(
+                        node,
+                        &Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        },
+                    );
+                    Source::constant(f64::NAN)
+                }
                 Some(text)
                     if def.name != "hide"
                         && literal_setting(def.name, &text).is_nan()
@@ -260,14 +280,23 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => self.rd.plan_value(
-                    &mut self.ar,
-                    t,
-                    scope,
-                    def.name,
-                    d.attr_children(a),
-                    None,
-                )?,
+                None => {
+                    let v = self.rd.plan_value(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        def.name,
+                        d.attr_children(a),
+                        None,
+                    )?;
+                    // A group of several is no one value: a type mismatch,
+                    // and the setting not given.
+                    if self.rd.several_in_one(&mut self.ar, t, a, &v) {
+                        Source::constant(f64::NAN)
+                    } else {
+                        v
+                    }
+                }
             };
             let source = if def.name == "hide" {
                 self.fit_boolean(t, source)
@@ -656,6 +685,47 @@ impl Planning<'_> {
             });
         };
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // A setting read from what a reader types is its default while
+        // that is none of its texts: an info at the attribute, decided at
+        // compile and there for good (DIAGNOSTICS-2.2, #3072, #3949).
+        // Only a graph's `grid` for now (graph.md's case; other settings'
+        // cases expect no info, left to decide).
+        let from_input = match self.rd.plan_elem_target(&self.ar, t, p) {
+            _ if name != "grid" => false,
+            Some(_) => self
+                .rd
+                .referent_type(
+                    &self.ar,
+                    self.boxes.visible(&self.tables),
+                    &mut self.planned.reads,
+                    t,
+                    e,
+                    p,
+                )?
+                // An input of typed text: one that chooses among values
+                // (a choice or boolean input) gives the settings it offers.
+                .is_some_and(|ty| {
+                    matches!(
+                        ty.response(),
+                        Some(crate::components::ResponseKind::Text(_))
+                    )
+                }),
+            None => false,
+        };
+        if from_input {
+            let attr = self.rd.dast.attr_name(a).to_string();
+            let mut d = crate::Diagnostic::info(
+                "cells-setting-default",
+                Some(node),
+                format!(
+                    "`{attr}` is read from `${}`, which a reader enters: while it is none of its settings, `{}` is used",
+                    self.rd.dast.macro_display(m),
+                    choice_value(choices[0]),
+                ),
+            );
+            d.attribute = Some(attr);
+            self.ar.report(d);
+        }
         let written = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Text) => Source::reference(p),
             // A boolean is the text `true` or `false`.

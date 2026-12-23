@@ -193,6 +193,11 @@ fn component_operands(
                 && ty.resolve_prop("displacement").is_none()
                 && ty.list_entry().is_none()
         });
+        // A conditional (a `<feedback>`) is content too, drawn whole with
+        // what it shows (#3767).
+        let component = component
+            || (drawn
+                && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
         // A group of several is one component, kept whole (LISTS-2.5).
         if drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p) {
             refs.push(*p);

@@ -125,7 +125,9 @@ spec! {
         doenet r#"<matrix name="A"><row>3 -1</row><row>1 2</row></matrix>
                   <point name="P">(1,2)</point><point name="Q">$A$P</point>
                   <point name="R">$A(1,0) + (1,1)</point>"#;
-        diagnostics["cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice"]
+        // Each coordinate of Q is a sum of two changeable terms, which
+        // doesn't run backward (INTERACTION-1.1): no diagnostic, as for a
+        // point written from any formula with no way back.
         expect { "Q.x" = 1, "Q.y" = 5, "R.x" = 4, "R.y" = 2 }
     }
 

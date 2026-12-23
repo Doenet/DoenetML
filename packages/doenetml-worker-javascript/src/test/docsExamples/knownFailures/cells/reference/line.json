@@ -1,8 +1,4 @@
 {
-    "reference/line.mdx#2f7f23ae5f": {
-        "ref": "#2999",
-        "reason": "cells-unknown-prop: component 'line1' has no prop 'coeffVar1'"
-    },
     "reference/line.mdx#4e41500c92": {
         "ref": "#2985",
         "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <line> in this core: nothing reads it, so the tag is made without it"

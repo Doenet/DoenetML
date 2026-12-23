@@ -140,6 +140,22 @@ const BOOLEAN_VALUED: &[ComponentType] = &[
 const TEXT_VALUED: &[ComponentType] =
     &[ComponentType::ExtractMathOperator, ComponentType::Pluralize];
 
+/// The row of a text's piece prop `name` (#2988): its text, one cell.
+const fn pieces_row(name: &'static str) -> Derived {
+    Derived {
+        of: &[ComponentType::Text, ComponentType::TextInput],
+        name,
+        spec: OpSpec::Sym(SymKind::Join {
+            n: 1,
+            kinds: 0,
+            booleans: false,
+        }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    }
+}
+
 /// The row of an echo of `of` named `name`.
 const fn echo(of: &'static [ComponentType], name: &'static str, default: &'static str) -> Derived {
     Derived {
@@ -651,6 +667,12 @@ pub(crate) const DERIVED: &[Derived] = &[
         },
         &["value"],
     ),
+    // A text's characters, words and list items (#2988): its text where
+    // a reference reads one cell; a `$ref` child of one shows the pieces
+    // (`operators::split::pieces`).
+    pieces_row("characters"),
+    pieces_row("words"),
+    pieces_row("list"),
     // A math input's prefill as LaTeX, as written (`""` unwritten).
     echo(&[ComponentType::MathInput], "prefillLatex", ""),
     // A math's shape, as the current core's `mathVectorMatrixStateVariables`
@@ -1125,8 +1147,17 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
         OpSpec::Sym(SymKind::EntriesList | SymKind::MatrixLines { .. }) => {
             Some(ListOf(ComponentType::Math))
         }
+        // A value's text: a text's `list` holds its text, not a math
+        // input's entries (#2988).
+        OpSpec::Sym(SymKind::Join { .. }) => Some(Is(ComponentType::Text)),
         _ => None,
     }
+}
+
+/// Whether the derived prop `name` of `ty` is a boolean its operator
+/// makes (a sum's `isNumber`, #2987), which a reference shows as one.
+pub(crate) fn derived_boolean(ty: ComponentType, name: &str) -> bool {
+    derived_type(ty, name) == Some(super::types::PropType::Is(ComponentType::Boolean))
 }
 
 /// The echo of `ty` named `name`, if it has one.
@@ -1176,6 +1207,14 @@ pub(crate) fn holds(op: u8) -> u8 {
 /// that holds a math (a math's `list`, a math input's `matrix`, #2996).
 pub(crate) fn indexed_in_handle(op: u8) -> bool {
     matrix_line(op).is_some() || holds(op) == 1
+}
+
+/// How derived prop `op` breaks its text when it is a text's piece prop
+/// (`$t.words[2]`, #2988): an index takes that piece (`SplitPiece`).
+pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> {
+    let d = &DERIVED[op as usize];
+    let &ty = d.of.first()?;
+    crate::components::operators::split::pieces::split_of(ty, d.name)
 }
 
 /// Whether derived prop `op` is a matrix's rows (`Some(false)`) or columns

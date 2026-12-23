@@ -261,36 +261,6 @@
             "origin": "docs/reference/callAction.mdx:492",
             "known": []
         },
-        "lock-5a4e2fa472": {
-            "origin": "cypress/tagSpecific/legend.cy.js:1036",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3010,
-                    "note": "graph width written with a reference"
-                },
-                {
-                    "diff": "dom:curve",
-                    "issue": 2922
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
-                    "diff": "dom:legend",
-                    "issue": 2921
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
-        },
         "lock-5aaba79f75": {
             "origin": "principles/answers.md:465",
             "known": [

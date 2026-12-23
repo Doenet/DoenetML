@@ -776,12 +776,6 @@ doenetML: |
     <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
     <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
 expect: { shows: "12|10|13|13 12|24|12 24|12" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error, and an extend of one is nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -792,19 +786,6 @@ doenetML: |
     <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
     <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
 expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group, and a group written there or extended, is an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-no-default-prop at \"<text>a $t b</text>\""
-            - "after the load: unexpected warning doenet-w0203 at \"$g\""
-            - "after the load: unexpected error cells-unsupported at \"<text>a <group extend=\\\"$t\\\"/> b</text>\""
-            - "after the load: unexpected error cells-unsupported at \"<text>a <group><text>ab</text> <text>cd</text></group> b</text>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$b</boolean>\""
-            - "after the load: unexpected error cells-unsupported at \"<boolean><group extend=\\\"$n\\\"/> = 12</boolean>\""
-            - "after the load: unexpected error cells-unsupported at \"<boolean><group><number>3</number><number>4</number></group> = 12</boolean>\""
 ```
 
 ```yaml case
@@ -827,16 +808,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$n"'
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -2285,7 +2256,7 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no caption is drawn"
+        reason: "the last caption, B, is the one drawn and `$f.caption`, but it is drawn after the content with its number (`Figure 1: B`), where the case expects it first and bare"
         fails:
             - "after the load: shows"
 ```
