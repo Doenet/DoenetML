@@ -1004,9 +1004,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4436"
-        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it"
+        reason: "content made as the reader types enters the edit of the input typed into"
         fails:
-            - "after the load: shows"
             - "after step 1 (editMath): shows"
 ```
 
