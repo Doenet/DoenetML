@@ -1509,11 +1509,8 @@ expectedFailures:
         ref: "#3585"
         reason: "no numListItems property: an error, not a warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "$m.numListItems"'
             - 'after the load: no warning at "$mi.numListItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.numListItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.numListItems"'
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order
@@ -1702,11 +1699,7 @@ expectedFailures:
             - "after the load: $im.anchor is"
             - "after the load: $tm.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
-            - "after step 1 (typeMath): $t.anchor is"
-            - "after step 1 (typeMath): $l.anchor is"
-            - "after step 1 (typeMath): $im.anchor is"
             - "after step 1 (typeMath): $tm.anchor is"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"

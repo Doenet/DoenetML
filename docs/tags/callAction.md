@@ -257,8 +257,6 @@ expectedFailures:
         ref: "#3011, #3013, #3822"
         reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing; a repeat inside a sum is an error (#3822)"
         fails:
-            - 'unexpected error cells-no-default-prop at "<sum><repeat for=\"$s\" valueName=\"v\">$v</repeat></sum>"'
-            - "after the load: shows"
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
             - "after step 1 (click): shows"

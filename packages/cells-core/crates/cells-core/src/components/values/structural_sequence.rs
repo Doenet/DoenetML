@@ -45,6 +45,9 @@ component! {
         hide: by_planner { rendered },
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
+        // The list of its iterations' values: what a bare reference to it
+        // reads where a value is read, as a repeat's (#3822, #4176).
+        values: aggregate(Values { first: None }, Iterations) { unnamed, derived },
     }
     alternate_names {
         // Its count, as a collection's is named (LISTS-2.3, #3003).

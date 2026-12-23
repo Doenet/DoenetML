@@ -1,7 +1,0 @@
-{
-    "reference/function.mdx#fe3f599b07": {
-        "ref": "#2983",
-        "reason": "no info at a styleNumber written on a function drawn as text",
-        "fails": ["after the load: no info at \"styleNumber=\\\"2\\\"\""]
-    }
-}

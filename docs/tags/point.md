@@ -177,8 +177,6 @@ expectedFailures:
             - 'after the load: no info at "<point name=\"P\">$mi</point>"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
-            - "after step 3 (drag): shows"
-            - "after step 3 (drag): renders P: coords"
 ```
 
 ```yaml case

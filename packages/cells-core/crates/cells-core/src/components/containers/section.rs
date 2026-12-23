@@ -98,6 +98,9 @@ component! {
         colorCorrectnessWritten: by_planner { private, boolean },
         // What its check-work button says (answer.submit-label).
         submitLabel: by_planner { text },
+        // Whether its heading bar shows its credit rather than its
+        // progress: its own, else the nearest section's around it.
+        completedColorRequiresCredit: by_planner { boolean, derived },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
@@ -153,6 +156,10 @@ component! {
         maxNumAttempts: Value,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
+        // Whether it is a distractor of the `<pretzel>` it is in, which
+        // reads it there; accepted on any division, as the current core
+        // accepts it on a problem, an exercise, a question or an activity.
+        isDistractor: Bool(false),
     }
     actions { submitAllAnswers: submit_all }
     planner: Plan(plan),
@@ -162,6 +169,30 @@ component! {
 /// the submission counts (ADR 0097).
 fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     check_work::submit_all(view, Props::AT.numAttemptsLeft, Props::AT.numSubmissions)
+}
+
+/// What its check-work button says (`submitLabel`) where a reference reads
+/// it, else not made (ADR 0127): a container's whose button the renderer
+/// labels from the attribute itself.
+pub(crate) fn submit_label_if_read(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+    if ctx.reads_prop("submitLabel") {
+        ctx.submit_label().into()
+    } else {
+        Wire::absent()
+    }
+}
+
+/// Whether its heading bar shows its credit rather than its progress
+/// (`completedColorRequiresCredit`): as written, else as the nearest
+/// section around it writes it, else false. Made only where a reference
+/// reads it (ADR 0127).
+pub(crate) fn completed_color_requires_credit(ctx: &PlanCtx<'_, '_>) -> Wire {
+    if !ctx.reads_prop("completedColorRequiresCredit") {
+        return Wire::absent();
+    }
+    Wire::constant(f64::from(
+        ctx.inherited_flag("completedColorRequiresCredit"),
+    ))
 }
 
 /// The word a section's title shows for its `label` ("Problem").
@@ -392,6 +423,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
         submitLabel: ctx.submit_label().into(),
+        completedColorRequiresCredit: completed_color_requires_credit(ctx),
         sectionWideCheckWork: check.section_wide,
         numSubmissions: check.num_submissions,
         maxNumAttempts: check.max_num_attempts,
