@@ -47,13 +47,16 @@ export const _ServerSafeMath: React.FC<
 
     // better-react-mathjax cannot handle multiple children (it will not update
     // when they change), so create a single string. Without a `latex` prop
-    // (rust core) fall back to joining the children.
+    // (rust core) fall back to joining the children. Neither is nothing to
+    // typeset, not the word `undefined` (CORE-REQUESTS row 123).
     const latexString = `${mathStartMarker}${
         hasLatex
             ? latex
-            : Array.isArray(children)
-              ? children.join("")
-              : String(children)
+            : children == null
+              ? ""
+              : Array.isArray(children)
+                ? children.join("")
+                : String(children)
     }${mathEndMarker}`;
     return (
         <MathJaxWhenReady onTypeset={onTypeset} immediate={immediate}>

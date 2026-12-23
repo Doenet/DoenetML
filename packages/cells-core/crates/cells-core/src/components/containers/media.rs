@@ -10,10 +10,10 @@
 //! `horizontalAlign` and `displayMode` are settings each type declares as
 //! a `choice` (ADR 0089).
 //!
-//! Not here: an image in a graph (its anchor, a drag, a size by the
-//! graph's scale), which reads attributes the planner does not, so the
-//! document is refused; a video's playback actions and the state they
-//! keep; an image's license attribution.
+//! An image in a graph has an anchor a drag moves, and is drawn as wide
+//! as [`percent_width`] says of the graph's width (CORE-REQUESTS row 72).
+//! Not here: a video's playback actions and the state they keep; an
+//! image's license attribution.
 
 use crate::compile::api::*;
 use crate::components::Length;
@@ -48,6 +48,13 @@ fn nearest(width: Length) -> &'static str {
 fn width_of(size: &str) -> f64 {
     let i = SIZES.iter().position(|&s| s == size).unwrap_or(2);
     (FRACTIONS[i] * MAX_WIDTH).floor()
+}
+
+/// The width of preset `size` in a graph, a percent of the graph's
+/// width (`percentWidthsBySize`).
+pub(crate) fn percent_width(size: &str) -> f64 {
+    let i = SIZES.iter().position(|&s| s.eq_ignore_ascii_case(size)).unwrap_or(2);
+    FRACTIONS[i] * 100.0
 }
 
 /// How an element is sized: its preset, a text cell, and its width.

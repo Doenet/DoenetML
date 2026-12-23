@@ -396,12 +396,14 @@ impl Document {
         // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
         // document drops every write, which is no fault of the target.
         // One its target can never take was said at load (#3178): once.
+        // One not said at load is decided by a value, which may change,
+        // so it is an info (DIAGNOSTICS-2.2, #4101).
         let said_at_load = self
             .diagnostics()
             .iter()
             .any(|d| d.code == "doenet-w0223" && d.node == Some(node));
         if warns && !self.read_only && !out.dropped.is_empty() && !said_at_load {
-            out.warnings.push(crate::Diagnostic::warning(
+            out.warnings.push(crate::Diagnostic::info(
                 "doenet-w0223",
                 (node != NodeId::NONE).then_some(node),
                 "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),

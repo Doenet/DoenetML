@@ -20,9 +20,12 @@
  * error that quotes no `message_id` is read as addressed to the open
  * request, as `DocViewer` reads it; a platform's code (an LTI platform's,
  * not a host's) and an error with no text are only logged.
- * (`DocViewer` also tells the reader when saved work is in a format its
- * core can't read, and holds the saves for it (#1944); the prototype
- * doesn't yet.)
+ * Saved work in a format the core can't read, another core's or
+ * release's, is the worker's to refuse (`stateRestore`): the load then
+ * tells of it and holds the saves (#1944, `coreThunks.setFlags`), whether
+ * the state came from here or from `initialState`. Unlike `DocViewer`,
+ * which tests the format first and leaves the request open for another
+ * answerer, the prototype has used up its request on that state by then.
  */
 import React from "react";
 import { cidFromText } from "@doenet/utils";

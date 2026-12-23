@@ -1455,10 +1455,11 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"msh\"'
     cells:
         ref: "#3178"
-        reason: "the shuffle's input has the warning twice, once for its value and once for its expression; the collect's bare reference is an error (#3015)"
+        reason: "the sort's and the shuffle's inputs have the warning twice, once for the value and once for the expression; the collect's bare reference is an error (#3015)"
         fails:
             - 'no warning at "<mathInput name=\"mc\"'
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mso\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
             - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
@@ -1858,13 +1859,6 @@ steps:
       expect:
           showsOf: [ { name: free, shows: "1" } ]
           diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
-expectedFailures:
-    cells:
-        ref: "#4101"
-        reason: "the refusal is a warning (w0223), not an info"
-        fails:
-            - 'no info at "<updateValue name=\"uv\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set

@@ -350,6 +350,25 @@ impl View {
         self.diff(&before, tick.rebuilt)
     }
 
+    /// What changing the document's styles (a reader's overrides,
+    /// INHERITANCE-1.13) changed in the flat DAST: every element sent is
+    /// described again, its ids kept, and what differs is the diff.
+    pub fn restyle(&mut self, doc: &Document) -> FlatDastDiff {
+        if self.sent.is_empty() {
+            return self.diff(&BTreeMap::new(), false);
+        }
+        let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
+            .into_iter()
+            .map(|(id, e)| (id, Some(e)))
+            .collect();
+        self.readers.clear();
+        self.deps.clear();
+        self.refs.clear();
+        self.in_graph.clear();
+        self.describe_tree(doc, doc.root, false);
+        self.diff(&before, true)
+    }
+
     /// Read the diagnostics and where their boxes go: per build, since
     /// only the elements a build stamps are in them.
     fn read_diagnostics(&mut self, doc: &Document) {

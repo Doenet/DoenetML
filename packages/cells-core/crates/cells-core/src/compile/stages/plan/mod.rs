@@ -22,6 +22,7 @@ mod remap;
 mod repeat_group;
 mod repeat_literal;
 mod rows;
+mod style;
 
 use crate::compile::*;
 use crate::components::HOLD_PROPS;
@@ -64,6 +65,9 @@ struct Planning<'a> {
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
     hide_named: bool,
+    /// Whether any element writes `styleNumber`: where none does, every
+    /// style number is its type's default (ADR 0126).
+    style_written: bool,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -72,6 +76,10 @@ struct Planning<'a> {
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
+    /// The `<cell>`s that extend a place of a spreadsheet's grid
+    /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
+    /// that place's text, which its planner reads as its content.
+    place_texts: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -141,7 +149,9 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let hide_named = rd.dast.mentions_part("hide");
+        let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
+            style_written,
             flags_named,
             hide_named,
             rd: Rows::new(rd),
@@ -156,6 +166,7 @@ impl<'a> Planning<'a> {
             clones: Clones::default(),
             response_kinds: Vec::new(),
             host: Default::default(),
+            place_texts: Default::default(),
         }
     }
 
@@ -273,7 +284,6 @@ impl<'a> Planning<'a> {
                 let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
                     continue;
                 };
-                let n = n as usize;
                 let Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k))))) =
                     self.tables[t.index()].plans[e.index()].props.get(n)
                 else {
@@ -619,6 +629,7 @@ impl<'a> Planning<'a> {
         self.plan_links(t, e)?;
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
+        crate::trace::tally("style").run(|| self.plan_style_number(t, e))?;
         Ok(())
     }
 
@@ -1172,12 +1183,25 @@ impl<'a> Planning<'a> {
         });
         // A place of a spreadsheet's grid (`$s.cellB3`) has a cell's text
         // but none of what else a `<cell>` holds: an extend of one is not
-        // modelled yet (ADR 0133), and is refused rather than read wrong.
+        // modelled yet (ADR 0134), and is refused rather than read wrong.
         if let Some(p) = extend
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)
             && crate::components::containers::spreadsheet::placement::is_place(ty)
         {
+            // A `<cell>` holds the place's text, as the current core's
+            // `cells` are texts: planned from its own record, its content
+            // that text.
+            if component_type.table_part() == Some(crate::components::TablePart::Cell)
+                && let Some(sel) = ty.resolve_prop("text")
+            {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.prop = Some(RefProp::of(ty, sel));
+                let text = self.ar.push_ref(plan);
+                self.place_texts.insert((t, e), text);
+                self.tables[t.index()].plans[e.index()].extend = None;
+                return Ok(ElemShape::ByType(None));
+            }
             return Err(Error::Unsupported(
                 "an extend of a spreadsheet's cell by its address ($s.cellB3): reference its text instead ($s.cellB3.text)".into(),
             ));

@@ -177,12 +177,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "palette=\"noSuchPalette\""'
             - 'after the load: unexpected info doenet-i0048 at "<stylePalette palette=\"noSuchPalette\"/>'
-    cells:
-        ref: "#3072"
-        reason: "an info at the whole tag, not an error at the attribute"
-        fails:
-            - 'after the load: no error at "palette=\"noSuchPalette\""'
-            - 'after the load: unexpected info doenet-i0048 at "<stylePalette palette=\"noSuchPalette\"/>'
 ```
 
 ```yaml case

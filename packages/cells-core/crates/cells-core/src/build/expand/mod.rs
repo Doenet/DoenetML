@@ -55,6 +55,8 @@ pub(in crate::build) enum PlannedOp {
         template: SymTemplateId,
         post: Post,
         blank: bool,
+        /// The template is one leaf alone: it writes nothing through.
+        lone: bool,
     },
 }
 
@@ -70,11 +72,11 @@ impl PlannedOp {
     pub(in crate::build) fn writes(&self) -> u64 {
         match self {
             PlannedOp::Spec(spec) => spec.writes(),
-            // A `<matrix>`'s template writes its entries (ADR 0060).
+            // A `<matrix>`'s template writes its entries (ADR 0060), a
+            // `<math>`'s its leaves (CORE-REQUESTS row 77).
             PlannedOp::Template {
-                post: Post::Matrix { .. },
-                ..
-            } => u64::MAX,
+                post, blank, lone, ..
+            } if post.writes_through(*blank || *lone) => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }
@@ -1742,18 +1744,27 @@ impl<'c> Builder<'c> {
                     },
                     None => self.value_type(targets[0]),
                 };
+                // A number its type declares a math (a circle's radius, a
+                // list operator's entry) shows as a math of it, as the
+                // current core makes one (CORE-REQUESTS row 117).
+                let as_math = held == ValueType::Number && prop.of.declares_math(prop.sel);
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
-                    None if held == ValueType::Math => Role::MathValue.ty(),
+                    None if held == ValueType::Math || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
                 };
                 let value = component_type.scalar_prop().expect("a value");
                 self.components.component_type[idx.index()] = component_type;
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
-                self.set_source(s, BuiltSource::Alias(targets[0]));
+                let source = if as_math && component_type == Role::MathValue.ty() {
+                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[targets[0]])
+                } else {
+                    BuiltSource::Alias(targets[0])
+                };
+                self.set_source(s, source);
                 // An answer's credit shows the digits the answer asks
                 // (`displayDigitsForCreditAchieved`, #3760).
                 if let Some((answer, digits)) = credit_digits
@@ -1998,8 +2009,16 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, n);
         for pi in 0..n {
             let s = self.slot(idx, pi);
-            let source = BuiltSource::Alias(self.slot(referent, pi));
-            self.set_source(s, source);
+            let from = self.slot(referent, pi);
+            // A math or a text the referent holds, held as such past what
+            // its template types (a list copy's entries, read through a
+            // conditional's interface: "0, 1" for "1, 2").
+            if pi >= component_type.prop_defs().len()
+                && let kind @ (ValueType::Math | ValueType::Text) = self.value_type(from)
+            {
+                self.typed_slots.push((s, kind));
+            }
+            self.set_source(s, BuiltSource::Alias(from));
         }
     }
 

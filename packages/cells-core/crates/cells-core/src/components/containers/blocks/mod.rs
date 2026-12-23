@@ -212,6 +212,8 @@ pub(crate) mod proof {
             noAutoTitle: echo("false"),
             includeAutoNameIfNoTitle: echo("true"),
             asList: echo("false"),
+            // As written, else its cascade's `boxAll` (the planner's).
+            boxed: echo("false"),
         }
         presentation { boxed, postponeRendering }
         attributes {
@@ -225,6 +227,11 @@ pub(crate) mod proof {
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::Proof);
+        if let Some(boxed) =
+            crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
+        {
+            wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+        }
         wiring.set_planned(Planned {
             collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),

@@ -61,6 +61,11 @@ impl<'c> Builder<'c> {
                     let flag = self.slot(case, at);
                     self.set_source(flag, BuiltSource::Const(0.0));
                 }
+                // Nor does it have a style of its own (ADR 0126).
+                if let Some(at) = Role::Case.ty().style_prop() {
+                    let style = self.slot(case, at);
+                    self.set_source(style, BuiltSource::Const(f64::NAN));
+                }
                 // Its `hide`, which every type has (ADR 0133): not given.
                 if let Some(at) = Role::Case.ty().prop_index("hide") {
                     let hide = self.slot(case, at);
@@ -299,8 +304,11 @@ impl<'c> Builder<'c> {
             let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
             let source = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);
             self.set_source(s, source);
-            if kind == ValueType::Text {
-                self.typed_slots.push((s, ValueType::Text));
+            // A text, and a math the members hold as an expression (a math
+            // list's entries): the stand-in holds the same kind, else its
+            // value is read as a number (CORE-REQUESTS row 32's "0, 1").
+            if matches!(kind, ValueType::Text | ValueType::Math) {
+                self.typed_slots.push((s, kind));
             }
         }
         if symbolic && let Some(pi) = component_type.prop_index("expr") {

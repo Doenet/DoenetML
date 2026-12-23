@@ -133,19 +133,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -492,11 +479,9 @@ expect:
 expectedFailures:
   cells:
     ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry has no styleNumber"
+    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c[4].styleNumber"'
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
@@ -640,20 +625,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c1[1].hidden is"
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -901,12 +872,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "componentType=\"abc\""'
             - 'after the load: unexpected warning doenet-w0073 at "componentType=\"abc\""'
-    cells:
-        ref: "#3075"
-        reason: "the error is marked at the whole collect, not at the attribute"
-        fails:
-            - 'after the load: no error at "componentType=\"abc\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$g\" componentType=\"abc\"/>"'
 ```
 
 ### collect.from-nothing: a `from` naming nothing is the reference's error, and the collect gathers nothing

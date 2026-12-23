@@ -127,21 +127,24 @@ fn census() {
     // `sir.doenet`'s ten count one each here. A graph's `xLabel` and
     // `yLabel` with no label child are blank texts an `<updateValue>`
     // writes, and its `decorative` a given flag (#3000): the golden set's
-    // fourteen graphs count three each here.
-    assert_eq!(golden.0, 579, "the golden set as Context counted it");
+    // fourteen graphs count three each here. A math input's typed LaTeX
+    // (CORE-REQUESTS row 92), essential and written as it is typed: the
+    // golden set's nine math inputs count one each, here and below.
+    assert_eq!(golden.0, 588, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a
     // given text of the label's join as its written text is (#2984):
     // `sir.doenet`'s three count one each. Its one graph's `xLabel`,
     // `yLabel` and `decorative` count one each (#3000).
-    // A spreadsheet's grid (ADR 0133) holds what a reader types at each
+    // A spreadsheet's grid (ADR 0134) holds what a reader types at each
     // place no `<cell>` fills, essential and written by `onChange`:
     // `sir.doenet`'s table of 202 rows by 4 columns counts its 808 places
     // here, and its four literal heading cells, now text a reader may type
     // over, one each; its spreadsheet's `fixed`, which `onChange` reads,
-    // one.
-    assert_eq!(sir.0, 2777, "sir.doenet as Context counted it");
+    // one. Its ten math inputs' typed LaTeX (CORE-REQUESTS row 92), one
+    // each, here and below.
+    assert_eq!(sir.0, 2787, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
@@ -150,11 +153,13 @@ fn census() {
     // `numIncorrectSubmissions` (#3760): one each. An answer's `credit`,
     // recorded at each submission (#3009): one each. A circle's radius,
     // which the graph controls' radius field writes (CORE-REQUESTS row
-    // 30): `circles.doenet`'s six written radii, one each.
-    assert!(golden.1 > 0 && golden.1 <= 230, "golden set: {golden:?}");
+    // 30): `circles.doenet`'s six written radii, one each. A math input's
+    // typed LaTeX (CORE-REQUESTS row 92): one each, the golden set's nine.
+    assert!(golden.1 > 0 && golden.1 <= 239, "golden set: {golden:?}");
     // A label's anchor, which a drag of a label drawn in a graph writes:
     // `sir.doenet`'s three legend labels count two each.
     // A spreadsheet's places and its literal cells, which a reader types
-    // into (ADR 0133): `sir.doenet`'s 808 places and four heading cells.
-    assert!(sir.1 > 0 && sir.1 <= 880, "sir.doenet: {sir:?}");
+    // into (ADR 0134): `sir.doenet`'s 808 places and four heading cells.
+    // Its ten math inputs' typed LaTeX (CORE-REQUESTS row 92).
+    assert!(sir.1 > 0 && sir.1 <= 890, "sir.doenet: {sir:?}");
 }

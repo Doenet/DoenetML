@@ -44,6 +44,7 @@ enum DeclaredSource {
     ListLen,
     Display,
     Hold,
+    Style,
 }
 
 /// A prop with nothing set: what every prop starts from.
@@ -211,6 +212,11 @@ const fn hold_flag(name: &'static str) -> Prop {
     p
 }
 
+/// The style number every type has ([`PropFrom::Style`], ADR 0126),
+/// before the flags that hold it: an integer, NaN where nothing planned
+/// one (a component the build makes).
+pub(super) const STYLE_NUMBER: Prop = prop_from("styleNumber", f64::NAN, DeclaredSource::Style);
+
 /// The props every table ends with, in order: the flags that hold the
 /// element ([`super::HOLD_PROPS`]).
 pub(super) const HOLD_FLAGS: [Prop; 3] = [
@@ -224,9 +230,9 @@ pub(super) const HOLD_FLAGS: [Prop; 3] = [
 /// the hold flags in a table that declares no `hide` of its own.
 pub(super) const HIDE: Prop = display("hide");
 
-/// What a table's macro appends to the declared props: [`HIDE`] and the
-/// [`HOLD_FLAGS`].
-pub(crate) const TRAILER_LEN: usize = 1 + HOLD_FLAGS.len();
+/// What a table's macro appends to the declared props: [`HIDE`], the
+/// [`STYLE_NUMBER`] and the [`HOLD_FLAGS`].
+pub(crate) const TRAILER_LEN: usize = 2 + HOLD_FLAGS.len();
 
 /// The length of `raw`, declared props then the trailer, without the
 /// trailer's `hide` where a declared prop is named `hide`.
@@ -266,13 +272,19 @@ pub(super) const fn trailed<const N: usize>(raw: &[Prop]) -> [Prop; N] {
     out
 }
 
-/// The table of a type that declares no props: `hide` and the flags.
-pub(super) const ONLY_HOLD_FLAGS: &[PropDef] =
-    &props([HIDE, HOLD_FLAGS[0], HOLD_FLAGS[1], HOLD_FLAGS[2]]);
+/// The table of a type that declares no props: `hide`, the style number
+/// and the flags.
+pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props([
+    HIDE,
+    STYLE_NUMBER,
+    HOLD_FLAGS[0],
+    HOLD_FLAGS[1],
+    HOLD_FLAGS[2],
+]);
 
 /// The table of a type that declares no props and has no `disabled`:
-/// `hide`, `fixed` and `fixLocation` (ADR 0122).
-pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(3).0;
+/// `hide`, the style number, `fixed` and `fixLocation` (ADR 0122).
+pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(4).0;
 
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
@@ -309,6 +321,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     AggOp::PlacedRows | AggOp::PlacedColumns | AggOp::PlaceText,
                     Collection::PlacedCells
                 )
+                | (AggOp::Texts, Collection::Iterations)
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -441,6 +454,7 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
             DeclaredSource::Anchor(coord) => PropFrom::Anchor { coord },
             DeclaredSource::Display => PropFrom::Display,
             DeclaredSource::Hold => PropFrom::Hold,
+            DeclaredSource::Style => PropFrom::Style,
             DeclaredSource::AttributeOr(or) => PropFrom::AttributeOr {
                 alias: at(&out, or) as u8,
             },
@@ -513,6 +527,7 @@ pub(super) const fn definition(
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
+            gathered_whole: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -908,6 +923,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
+    pub(super) const fn gathered_whole(mut self) -> Self {
+        self.flags.gathered_whole = true;
         self
     }
     /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).
@@ -1735,6 +1755,8 @@ macro_rules! component {
             // `hide`, which every type has (ADR 0133), unless it
             // declares its own.
             $crate::components::define::HIDE,
+            // Its style number, which every type has (ADR 0126).
+            $crate::components::define::STYLE_NUMBER,
             // The flags that hold it, which every type has (ADR 0087).
             $crate::components::define::HOLD_FLAGS[0],
             $crate::components::define::HOLD_FLAGS[1],
@@ -1782,8 +1804,9 @@ macro_rules! component {
 
         #[allow(dead_code)]
         impl<T: $crate::compile::api::Absent> Props<T> {
-            /// The props in table order, then the flags that hold the
-            /// element absent, for the compile to plan (ADR 0087).
+            /// The props in table order, then the style number and the
+            /// flags that hold the element absent, for the compile to plan
+            /// (ADR 0126, ADR 0087).
             pub(crate) fn into_vec(self) -> Vec<T> {
                 let mut v = vec![
                     $(self.$pname,)*
@@ -1799,8 +1822,9 @@ macro_rules! component {
             }
         }
 
-        /// The table's declared props, without the hold flags every table
-        /// ends with (ADR 0087), which no planner writes.
+        /// The table's declared props, without the style number and the
+        /// hold flags every table ends with (ADR 0126, ADR 0087), which no
+        /// planner writes.
         #[allow(dead_code)]
         const PROPS_LEN: usize =
             RAW_PROPS.len() - $crate::components::define::TRAILER_LEN;

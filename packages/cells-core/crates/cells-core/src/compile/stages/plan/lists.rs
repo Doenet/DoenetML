@@ -758,6 +758,63 @@ impl<'a> Planning<'a> {
         Some(out)
     }
 
+    /// The one component each iteration of the repeat reference `p`
+    /// names holds (a `<line>` in each), with its type, as one reference
+    /// per iteration: as many as its count, when written literally, else
+    /// `cap`, an iteration past the count it has as the document runs
+    /// naming nothing, the missing value (ADR 0046). None for a reference
+    /// to anything else, or a repeat whose iterations hold other than one
+    /// component.
+    pub(super) fn repeat_object_refs(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(ComponentType, Vec<RefId>)> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (st, se) = self.rd.static_target(&self.ar, t, p)?;
+        let row = self.rd.referent_row(st, se);
+        let Body::Repeat { template } = row.body else {
+            return None;
+        };
+        if !matches!(
+            row.component_type.structure_kind(),
+            Some(crate::components::StructureKind::Repeat { .. })
+        ) {
+            return None;
+        }
+        let d = self.rd.dast;
+        let mut one = None;
+        for ch in self.rd.template_children(template) {
+            match *ch {
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                Child::Text(s) if d.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let ty = self.rd.own_row(template, x).component_type;
+        let n = match tag_of(d, row) {
+            Some("repeatForSequence") => self
+                .literal_sequence_count(row)
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map_or(cap, |n| (n as usize).min(cap)),
+            _ => cap,
+        };
+        let refs = (1..=n as i64)
+            .map(|k| {
+                let mut q = plan.clone();
+                q.steps.push(Step::Iter(IndexPlan::constant(k)));
+                q.steps.push(Step::Elem(x));
+                self.ar.push_ref(q)
+            })
+            .collect();
+        Some((ty, refs))
+    }
+
     /// The count of sequence `row` (a `<sequence>`, a
     /// `<repeatForSequence>`) when its parameters are written literally,
     /// as numbers, and it excludes none; None otherwise.

@@ -41,7 +41,7 @@
         "fails": [
             "after the load: shows",
             "after step 1 (typeText): shows",
-            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"input\\\" anchor"
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(4,5)\\\"\""
         ]
     },
     "reference/label.mdx#bc03f29e5b": {

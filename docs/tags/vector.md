@@ -96,13 +96,6 @@ expect:
         - { ref: $v.head, value: "(8,10)" }
     diagnostics:
         - { level: warning, marks: 'head="(1,2)"', code: doenet-w0007 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "a diagnostic about an attribute marks the whole tag"
-        fails:
-            - 'after the load: no warning at "head=\"(1,2)\""'
-            - 'after the load: unexpected warning doenet-w0007 at'
 ```
 
 ```yaml case

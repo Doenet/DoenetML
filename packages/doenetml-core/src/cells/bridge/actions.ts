@@ -379,7 +379,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // What a reader typed into a spreadsheet's grid: Handsontable's
     // changes, `[row, column, before, after]` each, from 0, as the current
     // core's `onChange` takes them; a cleared cell is the empty text. The
-    // core writes each place's text (ADR 0133).
+    // core writes each place's text (ADR 0134).
     spreadsheet: {
         onChange: (t, c, { changes }) => {
             if (!Array.isArray(changes)) return { kind: "none" };
@@ -605,13 +605,15 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             }
             const handle = parseTypedLatex(t.core, c, latex);
             t._typedLatex.set(c, { latex, handle, base });
-            // The core's view shows it too (ADR 0120, step 5).
+            // The core's view shows it too (ADR 0120, step 5), and the
+            // core saves it with the edit, so a reload shows the field as
+            // typed (CORE-REQUESTS row 92).
             t.core.view_type_latex(c, latex, handle, base);
             return {
                 kind: "act",
                 component: c,
                 action: "updateImmediateValue",
-                args: [handle],
+                args: [handle, t.core.typed_text(latex)],
             };
         },
         updateValue: (t, c, { text }) => {
@@ -1257,10 +1259,15 @@ function coreActs(names: string[]): Record<string, Resolver> {
     );
 }
 
-/** A value's drag in a graph, as the current core's `moveText`, `moveMath`
- * and `moveNumber`: its anchor, a point (`anchorX`, `anchorY`), for every
- * type that has one. */
-const ANCHOR_MOVES = new Set(["moveText", "moveMath", "moveNumber"]);
+/** A value's drag in a graph, as the current core's `moveText`, `moveMath`,
+ * `moveNumber` and `moveImage`: its anchor, a point (`anchorX`,
+ * `anchorY`), for every type that has one. */
+const ANCHOR_MOVES = new Set([
+    "moveText",
+    "moveMath",
+    "moveNumber",
+    "moveImage",
+]);
 
 function moveAnchor(
     t: CellsTable,

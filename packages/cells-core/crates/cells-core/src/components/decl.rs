@@ -277,7 +277,7 @@ pub enum AttrKind {
         default: bool,
     },
     /// A literal number, `default` when absent; text that is no number is
-    /// `default` too, with a warning (`cells-invalid-attribute-value`).
+    /// `default` too, with an error at the attribute (`cells-bad-number`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
@@ -304,13 +304,13 @@ pub enum AttrKind {
     /// Literal text, none when it holds a reference.
     Text,
     /// Literal text among `choices`, trimmed and lower-cased; text that
-    /// is none of them is the first, with a warning
-    /// (`cells-invalid-attribute-value`). None when absent.
+    /// is none of them is none, as if the attribute were not written, with
+    /// an error at the attribute (`cells-bad-keyword`). None when absent.
     Choice(&'static [&'static str]),
     /// A literal length as the current core's `<componentSize>` reads it:
     /// a number and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]).
-    /// Text that is no length is none, with a warning
-    /// (`cells-invalid-attribute-value`).
+    /// Text that is no length is none, with an error at the attribute
+    /// (`cells-bad-size`).
     Length,
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
@@ -540,6 +540,11 @@ pub enum Role {
     /// list of its entries, its live length the referent's (ADR 0041
     /// decision 2). Of numbers, maths, texts and booleans.
     CappedNumberValues,
+    /// A list of texts written as a whole (#4107): what it holds a text a
+    /// write replaces, its items that text's.
+    WrittenTexts,
+    /// As [`Role::WrittenTexts`], of booleans.
+    WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
     CappedMathValues,
     /// As [`Role::CappedNumberValues`], of texts.
@@ -549,6 +554,9 @@ pub enum Role {
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
+    /// What an `<indexOf>` whose `target` is a list settles as (#3984):
+    /// a number list, one position per target entry.
+    IndexPositions,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -630,10 +638,13 @@ impl Role {
         Role::TextValues,
         Role::BooleanValues,
         Role::CappedNumberValues,
+        Role::WrittenTexts,
+        Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
         Role::CappedBooleanValues,
         Role::PointValues,
+        Role::IndexPositions,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
@@ -1464,6 +1475,10 @@ pub struct Flags {
     /// is the repeat rebuilt from that DoenetML where the copy stands
     /// (COPIES-1.10), sharing nothing with its iterations.
     pub rebuilt_on_copy: bool,
+    /// A `<collect>` may gather it, a copy with copies of what it holds
+    /// (a `<p>`, CORE-REQUESTS 89): a container a copy of which is its
+    /// content, with no numbering, checking or state of its own.
+    pub gathered_whole: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
@@ -1576,6 +1591,13 @@ pub enum PropFrom {
     /// container's, else the referent's of a copy, else a value of its own,
     /// 0 to start; the element's hold reads it.
     Hold,
+    /// Its style number (`styleNumber`, ADR 0126), which every type has,
+    /// before the flags that hold it: planned by the compile for every
+    /// element after the planner runs, in INHERITANCE-1.5's order: what
+    /// it writes, a literal or a reference, then what its referent
+    /// writes, then the nearest container's, else its type's default, 1
+    /// for a graphical object and for what is inside one, else 0.
+    Style,
 }
 
 /// The flags every type has, last in its table, in this order
@@ -1634,7 +1656,7 @@ pub enum Collection {
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
-    /// A spreadsheet's cells as placed when built (ADR 0133): its
+    /// A spreadsheet's cells as placed when built (ADR 0134): its
     /// `<cell>`s, through its rows, columns, blocks and the structure
     /// around them, each at its row and column by the current core's rule.
     PlacedCells,
@@ -1647,12 +1669,12 @@ pub enum Collection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AggOp {
     /// How many rows the cells placed reach: one past the last row a
-    /// cell is placed in, 0 with none (ADR 0133).
+    /// cell is placed in, 0 with none (ADR 0134).
     PlacedRows,
     /// How many columns the cells placed reach, and the columns placed.
     PlacedColumns,
     /// A grid place's text: the text of the cell placed there, else the
-    /// place's own `typed` (ADR 0133).
+    /// place's own `typed` (ADR 0134).
     PlaceText,
     /// The weighted mean of the items' credit, each weight gated; 1 with
     /// no item (nothing scored, or nothing active).
@@ -1704,6 +1726,11 @@ pub enum AggOp {
         /// answers' buttons.
         suppress: u8,
     },
+    /// The items' texts, separated by a space
+    /// ([`SymKind::JoinWith`](crate::program::SymKind::JoinWith)): a
+    /// `<lorem>`'s words or sentences as they show in text, which a
+    /// `<choice>` of one is (CORE-REQUESTS row 79).
+    Texts,
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`

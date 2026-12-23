@@ -303,7 +303,7 @@ impl<'a> Planning<'a> {
             .iter()
             .enumerate()
             .map(|(i, d)| match d.from {
-                PropFrom::Hold => Source::absent(),
+                PropFrom::Hold | PropFrom::Style => Source::absent(),
                 PropFrom::Display if (d.choices.is_some() || d.echo.is_some()) && of_prop => {
                     Source::absent()
                 }

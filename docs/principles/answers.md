@@ -1587,15 +1587,15 @@ expectedFailures:
         reason: "disableAfterCorrect is cells-unsupported-attribute on <problem>, and the answer takes the next submission"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 4 (submit): shows"
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
+            - 'after the load: unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
 ```
 
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight
@@ -3146,12 +3146,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[2] [] [answer] [answer] 1 1 | 0 1" } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "an input referencesAreResponses names that no when reads is a response all the same, so the answer records it and gives no credit while it is empty"
-        fails:
-            - "after step 3 (submit): shows"
 ```
 
 ```yaml case

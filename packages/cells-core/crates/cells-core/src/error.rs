@@ -12,7 +12,7 @@ pub enum Error {
     #[error("invalid binary DAST: {0}")]
     WireFormat(String),
     /// The source uses a tag (or `<division type>`) this core has no component for.
-    #[error("unsupported tag <{0}>")]
+    #[error("Invalid component type: `<{0}>`.")]
     UnsupportedTag(String),
     /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
     /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
@@ -297,6 +297,48 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// An attribute that takes a literal number holds text that is no
+    /// number: the element is made as if it were not written
+    /// (DIAGNOSTICS-2.8).
+    #[error("Invalid value `{text}` for attribute `{attr}`, ignoring it")]
+    BadNumber {
+        /// The attribute, as written.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+    },
+    /// A function's variable written as what is no symbol (`variables="2"`):
+    /// the variable is as if not written (DIAGNOSTICS-2.8).
+    #[error("Invalid value of a variable: `{text}` (in `{attr}`)")]
+    BadVariable {
+        /// The attribute, as written.
+        attr: String,
+        /// The entry, as written.
+        text: String,
+    },
+    /// A `domain` written as what is not the intervals it takes: the
+    /// function is made as if it were not written (DIAGNOSTICS-2.8).
+    #[error("{message}")]
+    BadDomain {
+        /// The attribute, as written.
+        attr: String,
+        /// What is wrong, and what the function is made with.
+        message: String,
+    },
+    /// A style attribute holds a value it can't take (a marker shape
+    /// that is none, an opacity past 1, text that is no color): the
+    /// style keeps its own value (DIAGNOSTICS-2.8).
+    #[error(
+        "{attr}=\"{text}\" can't be read: {attr} takes {takes}, so the style's own {attr} is used"
+    )]
+    BadStyleValue {
+        /// The attribute, as written.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// What it takes.
+        takes: String,
+    },
     /// A size that can't be read or is negative (`width="abc"`): the
     /// element is made as if it were not written (textInput.size,
     /// DIAGNOSTICS-2.8).
@@ -310,11 +352,11 @@ pub enum Error {
         text: String,
     },
     /// Values depend on each other in a loop, at load or in a later build.
-    #[error("dependency cycle involving component '{0}'")]
+    #[error("Circular dependency involving component '{0}'.")]
     Cycle(String),
     /// [`Error::Cycle`], marked at each reference written on the loop and
     /// boxing each component on it (NAMES-1.7, DIAGNOSTICS-2.4, 2.5).
-    #[error("dependency cycle involving component '{label}'")]
+    #[error("Circular dependency involving component '{label}'.")]
     CycleAt {
         /// The component the cycle is named by.
         label: String,
@@ -440,6 +482,12 @@ pub enum Error {
     /// 0076 §4): the chain.
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
+    /// A cell of a spreadsheet by its address, read before the
+    /// spreadsheet's grid is made (a container copy, `<cell
+    /// extend="$s.cells[2][1]"/>`): tried again once the grids are made,
+    /// and refused as unsupported if still not known.
+    #[error("{0}")]
+    NoGridYet(String),
     /// A field of an answer's responses naming none of them
     /// (`doenet-e0101`, ANSWERS-1.2).
     #[error("'${0}' names no response of the answer: name an input it records")]
@@ -546,6 +594,16 @@ pub enum Error {
     /// as the current core words it.
     #[error("{}", choice_not_constant(.0))]
     ChoiceNotConstant(Box<ChoiceNotConstant>),
+    /// A `<selectFromSequence>` whose literal sequence holds fewer values
+    /// than it selects (`doenet-e0036`, as the current core words it,
+    /// CORE-REQUESTS row 98).
+    #[error("Cannot select {need} values from a sequence of length {length}.")]
+    SelectTooFewValues {
+        /// How many it selects.
+        need: f64,
+        /// How many values the sequence holds.
+        length: f64,
+    },
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).
     #[error("<{tag}>: {reason}")]

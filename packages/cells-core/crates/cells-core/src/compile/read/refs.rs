@@ -1002,7 +1002,7 @@ impl<'a> SourceReader<'a> {
                     ));
                     break;
                 }
-                // A spreadsheet's cells by address (ADR 0133): `$s.cellB3`,
+                // A spreadsheet's cells by address (ADR 0134): `$s.cellB3`,
                 // `$s.cells[3][2]`, `$s.rows[3][2]`, `$s.columns[2][3]`,
                 // `$s.row3[2]`, `$s.columnB[3]`: the place of its grid at that
                 // row and column, read as a cell.
@@ -1061,8 +1061,8 @@ impl<'a> SourceReader<'a> {
                         }
                     }
                     let grid = grid.ok_or_else(|| {
-                        Error::Unsupported(format!(
-                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written (an extend of a cell by its address: extend its `.text` instead)"
+                        Error::NoGridYet(format!(
+                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written"
                         ))
                     })?;
                     let Body::Repeat { template: rows } =
@@ -1092,7 +1092,8 @@ impl<'a> SourceReader<'a> {
                                 if self.outlined(cur_t).elems[e.index()]
                                     .component_type
                                     .prop_index(name)
-                                    .is_none() =>
+                                    .is_none()
+                                    && !crate::components::derived::of_every_type(name) =>
                             {
                                 Some(cid)
                             }
@@ -2085,6 +2086,27 @@ impl<'a> SourceReader<'a> {
         Ok(Some((s, indices)))
     }
 
+    /// The nodes of an index, each `$$k` (an evaluation with no input) the
+    /// `$k` it evaluates, as the current core reads it there
+    /// (`$hex[$$hex2number]`).
+    fn index_nodes(&self, expr: &[NodeId]) -> Vec<NodeId> {
+        let d = self.dast;
+        expr.iter()
+            .map(|&n| {
+                if d.kind(n) == NodeKind::Element
+                    && d.str(n) == "evaluate"
+                    && d.attr_peek(n, "input").is_none()
+                    && let Some(f) = d.attr(n, "function")
+                    && let Some(m) = self.single_macro(f)
+                {
+                    m
+                } else {
+                    n
+                }
+            })
+            .collect()
+    }
+
     /// The index of an entry of a port's sequence (`$P[k]`,
     /// `$l.points[k]`, ADR 0041): a literal, or one reference to a cell
     /// (`$P[$k]`), an iteration's index name among them. A literal that is
@@ -2097,6 +2119,7 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
+        let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
         // the document runs (`$P[$k]`, `$s[$i+$j]`, `$s[$i-1+1]`,
@@ -2169,7 +2192,8 @@ impl<'a> SourceReader<'a> {
         let mut terms = Vec::new();
         let mut nothing = false;
         let mut neg = false;
-        for &n in expr {
+        let expr = self.index_nodes(expr);
+        for &n in &expr {
             match d.kind(n) {
                 NodeKind::Text => {
                     let s = d.str(n);
@@ -3047,7 +3071,7 @@ mod tests {
     }
 }
 
-/// A name a spreadsheet's cells go by (ADR 0133), with the row and column
+/// A name a spreadsheet's cells go by (ADR 0134), with the row and column
 /// it names, 1-based, when the name gives them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GridAddress {
