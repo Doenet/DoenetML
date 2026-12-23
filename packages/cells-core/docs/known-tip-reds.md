@@ -15,7 +15,7 @@ _decided_ (an accepted divergence, with its reference).
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| cargo `components::tests::the_core_names_no_type`: `compile/ir/record.rs:749` (`planned_as == ComponentType::Text`) | e3fe4e585 | stream 2 | routed (orchestrator) | reported by stream 21, 2026-12-23 17:06, tip 254c9af36 |
+| cargo `components::tests::the_core_names_no_type`: `compile/ir/record.rs:749` (`planned_as == ComponentType::Text`) | e3fe4e585 | stream 2 | fixed in the commit that adds this note (a contract query) | reported by stream 21, 2026-12-23 17:06, tip 254c9af36 |
 | `principles/screening.test.ts`: `propertyTypesAtLoad.md` lists every test it covers (`:38`, tagged TYPES-2.6, test is TYPES-2.5) | main merge 592d64ab9 | stream 6 | routed | 2026-12-23 16:50, d24e284c9 |
 | `principles/screening.test.ts`: `select.md` lists every test it covers (`:72`, the test now starts on line 2783) | main merge 592d64ab9 | stream 6 | routed | 2026-12-23 16:50, d24e284c9 |
 | `principles/runCase.test.ts` (cells): "an edit typed and not entered" (`mi shows "[x + 1]"`) | e69079684 (#3627) | prototype team | owned: the core is right, and the two-line expectation change is posted on #4042 | 2026-12-23 16:50, d24e284c9 |
@@ -33,7 +33,7 @@ an unexpected pass, or the lines below drift, and the integrator clears them.
 | `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`) | fc9420adf | stream 11 | routed |
 | `lists.md` "a list operator's results are read as its entries by each kind of parent…" (`cells-arity-mismatch` at `<list type="number">$which</list>`) | 5477df1d0 | stream 11 | routed |
 | `lists.md` "hidden content between an entry and its list…" and "in a shuffle, a hidden repeat around an item…" (`cells-arity-mismatch` at a sort or shuffle of a hidden `repeatForSequence`) | likely 5477df1d0 | stream 11 | routed |
-| `answers.md` "each written list award compares with the list input entry by entry…" (`$q30.creditAchieved` is 0, for an unordered math list award) | a #3668 list-award commit (7bc7bb412, 06ecc2ece, 2278cb218 or 77080e74c) | stream 2 | routed |
+| `answers.md` "each written list award compares with the list input entry by entry…" (`$q30.creditAchieved` is 0, for an unordered math list award) | older: a literal relation in a math list was blank, exposed once an award's list was read as its entries | stream 2 | fixed in bedb08078 (marker re-recorded to q17) |
 | `tags/repeat.md` "in an award, isResponse designates each iteration" (`$v` unknown, w0104; shows 0) | between 8c74e20fb and d24e284c9 | stream 2 | routed |
 | `copies.md` "a copy made as its source's case changes…" (`cells-unsupported`: a `<p>` in a branch interface) | likely f9d36313e (#3840) | stream 21 | routed via stream 2 |
 | `tags/polygon.md`, `tags/lineSegment.md` "an index from an input reaches…" and `tags/conditionalContent.md` "what is entered in an extend's case…" (shows `( ＿, ＿ )` where ＿ is expected) | likely 7b3196d15 or f63ea24c3 (#3447, #2989) | unassigned | to bisect |

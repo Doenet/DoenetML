@@ -446,14 +446,6 @@ expect:
     references:
         - { ref: $l.numDimensions, value: 3 }
         - { ref: "$l.points[2][3]", value: 6 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a third coordinate is refused: an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: $l.numDimensions is"
-            - "after the load: $l.points[2][3] is"
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -471,14 +463,6 @@ expectedFailures:
         reason: "padded with no warning"
         fails:
             - 'after the load: no warning at "through=\"(1,2) (4,5,6)\""'
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: $l.numDimensions is"
-            - "after the load: $l.points[1][3] is"
-            - 'after the load: no warning at "through=\"(1,2) (4,5,6)\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"l\"'
 ```
 
 ### line.not-a-line: an equation that isn't a line is a blank line, with a warning

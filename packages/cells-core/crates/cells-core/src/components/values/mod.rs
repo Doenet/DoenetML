@@ -394,6 +394,18 @@ fn entry_wire(
                         let tree = crate::sym::Engine::new()
                             .parse_tree_as(text.trim(), opts.as_ref())
                             .ok();
+                        // A relation is no given math (`x=1`): read as a
+                        // `<math>` reads its text, an expression of its
+                        // own, which no write changes (ANSWERS-1.8).
+                        if tree.is_none()
+                            && let Some(expr) = ctx.entry_math(&ListEntry::Text(k, text.clone()))
+                        {
+                            return Source::sym_expr(
+                                expr,
+                                Post::None.with_shapes(false, intervals),
+                            )
+                            .into();
+                        }
                         Wire::given_math(
                             id,
                             tree.map(|t| if intervals { t.intervals() } else { t }),

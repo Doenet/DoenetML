@@ -38,10 +38,18 @@ refused (`<award extend> of an award with a <when>`).
    the copy's answer's.
 
 3. **What the scope can't rename is refused.** A copied when holding an
-   element written as a value (`<when><math>$mi</math> = 2</when>`, ADR
-   0113) reads that element's references under the element, the
+   element written as a value (`<when><number>$n</number> = 3</when>`,
+   ADR 0113) reads that element's references under the element, the
    source's, so it is refused (`cells-unsupported`), not read against the
    wrong answer.
+
+   *Amended (#3705):* a plain `<math>` there, with no attribute but
+   `simplify` and an `extend` naming one reference, is read as its
+   content in parentheses (`<math>$n</math> = 3` as `($n) = 3`), its
+   references under the copy, as the when's own are
+   (`SourceReader::copied_when_macros`, `Arenas::copied_when`). Its
+   `simplify` changes nothing an equality by value compares; under
+   `symbolicEquality`, where it would, it is refused.
 
 ## Consequences
 

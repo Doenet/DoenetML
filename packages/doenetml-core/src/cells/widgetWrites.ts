@@ -14,6 +14,7 @@
  */
 import type { CellsBridge } from "./bridge/bridge";
 import { parsonsAuthoredPlace, parsonsBlocks } from "./bridge/items";
+import { chosenAgain } from "./bridge/actions";
 import type { RefusalReason } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** What a request for one widget property does. */
@@ -218,16 +219,18 @@ const WIDGETS: Record<string, Record<string, Widget>> = {
     choiceInput: {
         selectedIndices: {
             guard: "selectedIndex",
-            write: (_bridge, _c, value) => {
+            write: (bridge, c, value) => {
                 if (!Array.isArray(value)) return invalid;
                 const places = value.map(place);
-                return places.every((p) => p !== undefined)
-                    ? {
+                if (!places.every((p) => p !== undefined)) return invalid;
+                // The choice it has, chosen again, is no change (#3726).
+                return chosenAgain(bridge.table, c, places as number[])
+                    ? { kind: "cells", pairs: [] }
+                    : {
                           kind: "act",
                           action: "updateSelectedIndices",
                           args: places as number[],
-                      }
-                    : invalid;
+                      };
             },
         },
     },
