@@ -7,13 +7,6 @@
             "after the load: unexpected error cells-unknown-prop at \"$label1.latex\""
         ]
     },
-    "reference/label.mdx#08b3b58f97": {
-        "ref": "#3013",
-        "reason": "addChildren is unsupported: a warning at the button",
-        "fails": [
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction"
-        ]
-    },
     "reference/label.mdx#242645fb72": {
         "ref": "#3293, #3001",
         "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no text property (#3001)",
@@ -26,14 +19,5 @@
         "ref": "#3993",
         "reason": "the button's label is sent with labelHasLatex false, so its math shows as LaTeX source",
         "fails": ["after the load: shows"]
-    },
-    "reference/label.mdx#8c009cb2ba": {
-        "ref": "#3347, #2995",
-        "reason": "anchor (#3347) and width (#2995) are unsupported attributes on a <textInput> in a graph: error boxes",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (typeText): shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(4,5)\\\"\""
-        ]
     }
 }

@@ -174,6 +174,16 @@ impl Graph for Cells<'_> {
         )
     }
 
+    fn first_only(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Sym(kind)) if kind.reads_fallback()
+            )
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)
@@ -576,29 +586,15 @@ pub(crate) fn refuse_warnings(
                     && !on_index
                     && cells.producer(cell).is_some_and(|p| {
                         let def = &g.defs[p.index()];
-                        // A pick among texts the author writes (a choice
-                        // input's) is a choice of which, not several values
-                        // with no way back (#3695). One among constants
-                        // stays: a sequence's entries are generated
-                        // (INHERITANCE-2.3), and a literal `for`'s, which
-                        // take no change yet (#3819), fold the same.
-                        let picks_constants = matches!(def, Def::Op(op)
-                            if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { .. })))
-                                && op.inputs()[1..]
-                                    .iter()
-                                    .all(|&k| authored_constant(&cells, g, d.cell_of(k))));
-                        if picks_constants {
-                            return false;
-                        }
                         // The number of a math made of several: a list
                         // input's value over a `<collect>`'s list (#3178).
-                        from_several(def)
+                        from_several(&cells, def)
                             || matches!(def, Def::Op(op) if matches!(**op,
                                 GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Evaluate)))
                                 && op.inputs().len() == 1
                                 && cells
                                     .producer(d.cell_of(op.inputs()[0]))
-                                    .is_some_and(|q| from_several(&g.defs[q.index()])))
+                                    .is_some_and(|q| from_several(&cells, &g.defs[q.index()])))
                     }) =>
             {
                 Finding::Unwritable { drops: true }
@@ -730,19 +726,9 @@ fn binds(ty: crate::components::ComponentType, pi: usize) -> bool {
 
 /// Whether `def` computes one value from several with no way back to any:
 /// the max or min of several values, a text joined from several pieces, or
-/// the value a repeat's iteration takes from a generated sequence (#3178).
-/// Whether `cell` is a text the author writes, joined from constants (a
-/// choice's text). A bare constant may be a value a tag generates (a
-/// sequence's entry, folded), so it is not one.
-fn authored_constant(cells: &Cells<'_>, g: &TemplateGraph, cell: GraphNode) -> bool {
-    cells.producer(cell).is_some_and(|p| {
-        matches!(&g.defs[p.index()], Def::Op(op)
-            if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::JoinWith { .. }))))
-            && cells.inputs(p).all(|c| cells.constant(c).is_some())
-    })
-}
-
-fn from_several(def: &Def) -> bool {
+/// the value a repeat's iteration takes from a generated sequence, whose
+/// entries are all constants (#3178).
+fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
     use crate::program::{Reduction, SymKind, VecOp};
     let Def::Op(op) = def else {
         return false;
@@ -753,7 +739,14 @@ fn from_several(def: &Def) -> bool {
             n,
         })) => n >= 2,
         GraphOp::Spec(OpSpec::Sym(SymKind::JoinWith { n, .. })) => n >= 2,
-        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => true,
+        // A value an iteration takes from a generated sequence: every
+        // entry the choose picks among a constant. One from literal text
+        // (`for="1 2"`) or a selection takes a change through its entry.
+        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => op
+            .inputs()
+            .iter()
+            .skip(1)
+            .all(|&s| cells.constant(cells.d.cell_of(s)).is_some()),
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
         GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,

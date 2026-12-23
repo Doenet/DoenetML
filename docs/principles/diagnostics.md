@@ -283,6 +283,8 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
 - A title color with too little contrast: the `<section>` spec (`section.title-contrast`).
+- A style's color with too little contrast: the `<styleDefinition>` spec
+  (`styleDefinition.contrast`).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
@@ -294,7 +296,8 @@ is shown would tell the author after a reader had met it.
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
-after its input), #3982 (the cells core refuses `for`), #4410 (the cells core sends an input in an
+after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the cells core
+gives no warning for a label that labels nothing), #4410 (the cells core sends an input in an
 equation no name from it, and reports it).
 
 **Cases.**
@@ -579,8 +582,8 @@ expect:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
+        ref: "#4128"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
 ```
@@ -1319,6 +1322,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index from a blank input in an iteration lifted out by a reference is one info at the index, and follows the input
+doenetML: |
+    <mathInput name="n"/>
+    <list name="g">7</list>
+    <repeatForSequence from="1" to="5" valueName="i" name="r"><p><number>$i</number> $g[$n]</p></repeatForSequence>
+    <div>$r[3]</div>
+expect:
+    shows: "[] 7 1 ＿ 2 ＿ 3 ＿ 4 ＿ 5 ＿ 3 ＿"
+    diagnostics:
+        - { level: info, marks: "$g[$n]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" } }
+expectedFailures:
+    cells:
+        ref: "#3794, #3949"
+        reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "$r[3]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$g[$n]"'
+```
+
+```yaml case
 name: a sampler the DoenetML makes invalid is an error at the attribute, and its sample is a blank
 doenetML: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
 expect:
@@ -1843,8 +1869,10 @@ one, shows the blank or the error box again but reports nothing more.
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
 **Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
-`extend="$cc.x"` at the tag, not at the reference). Open: #2857 (whether a tag made with a blank for
-a reference in error also reports what the blank does to it).
+`extend="$cc.x"` at the tag, not at the reference), #3903 (a select with no options is no error at
+the select; both cores report at the references into it instead, bare and through groups holding
+it). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+blank does to it).
 
 **Cases.**
 
@@ -1895,6 +1923,33 @@ expectedFailures:
         reason: "an unknown tag inside a math makes the whole math the error"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a reference into a select with no options, bare or through groups, reports nothing more than the select's error
+doenetML: <select name="s"/><group name="g">$s</group><group name="h">$g</group><p>|$s[1]|$g[1]|$h[1]|<math extend="$g[1]"/>|</p>
+expect:
+    diagnostics:
+        - { level: error, marks: <select name="s"/> }
+expectedFailures:
+    js:
+        ref: "#3903"
+        reason: "no error at the select; an index after it is an error (e0103), one through a group a warning (w0181), and the math made from one an info (i0054)"
+        fails:
+            - 'after the load: no error at "<select name=\"s\"/>"'
+            - 'after the load: unexpected error doenet-e0103 at "$s[1]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$g[1]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$h[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$g[1]\"/>"'
+    cells:
+        ref: "#3903"
+        reason: "no error at the select; $s and $s[1] are cells-unsupported, and an index after a group holding it cells-not-indexable"
+        fails:
+            - 'after the load: no error at "<select name=\"s\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "$s"'
+            - 'after the load: unexpected error cells-unsupported at "$s[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$g[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
 ```
 
 ```yaml case
@@ -2208,10 +2263,12 @@ reference, decided at load, bare or on a tag. That covers a name with no referen
 ambiguous name, a property the component doesn't have, a literal index below 1 or past an end the
 DoenetML fixes (a coordinate past the dimension of a point written in two, `$P.xs[3]`,
 INTERACTION-1.6), an index into a group of several, a name or property after a collection, and a
-name or index whose meaning depends on the branch shown (CHOICES-1.5). A reference that may give
-something as the document runs is missing instead, with an info or a warning (DIAGNOSTICS-2.2): an
-index past the end of a list whose length can change, an index from an input, a case or iteration
-not made yet.
+name or index whose meaning depends on the branch shown (CHOICES-1.5). A tag made from such a
+reference is made without it: a tag of one component shows `＿`, then the error box; a `<group>`
+or `<list>` holds nothing, so only its error box shows, and a list's `numItems` is 0. A reference
+that may give something as the document runs is missing instead, with an info or a warning
+(DIAGNOSTICS-2.2): an index past the end of a list whose length can change, an index from an input,
+a case or iteration not made yet.
 
 **Examples.**
 | Written | Result |
@@ -2225,6 +2282,7 @@ not made yet.
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
 | the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
 | `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing` |
+| `<p>[<list name="L" extend="$nothing"/>]</p><p>$L.numItems</p>` | the list is made without the reference and holds nothing: shows `[`, an error box, `]`, then `0`; `e0104` at `$nothing` |
 | `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error, since the length can change: shows `＿`, with an info at `$r[3]` while it is past the end |
 
 **Exceptions.**
@@ -2246,9 +2304,14 @@ shown.
 two dimensions is an info when clicked), #3886 (it marks the error of a property a component
 doesn't have, on a tag made from it, at the tag). #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
-so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is an error box in place of
-the math, not the math as `＿` with its error box after it. #1499: an index past an end that can change
-is a silent `＿`, with no info.
+so are the other forms of an index or a name after a property or collection. A tag of one component
+made from a reference in error (`<math extend="$nothing"/>`) is an error box in place of the tag,
+not the tag as `＿` with its error box after it, and a `<list>` made from `$nothing` has
+`numItems` `＿`, not 0. #3075 (the cells core: a `<list>` made from a reference in error has
+`numItems` `＿`, and a tag made from an index right after an answer's record,
+`$a.submittedResponses[1]`, is the error box alone). #4594 (the cells core: a tag made from a
+reference that is an error by the branch rule is the error box alone). #1499: an index past an end
+that can change is a silent `＿`, with no info.
 
 **Cases.**
 
@@ -2305,6 +2368,37 @@ expectedFailures:
         reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a list made from a reference in error holds nothing, so only its error box shows, and its numItems is 0
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent>
+    <p name="p1">[<list name="L1" extend="$nothing"/>]</p><p name="n1">$L1.numItems</p>
+    <p name="p2">[<list name="L2" extend="$cc.x"/>]</p><p name="n2">$L2.numItems</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "[⟦e0104⟧]" }
+        - { name: n1, shows: "0" }
+        - { name: p2, shows: "[⟦e0094⟧]" }
+        - { name: n2, shows: "0" }
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "a list made from a name with no referent is missing, so its numItems is ＿, not 0; the error of the reference on the list is marked at the tag"
+        fails:
+            - "after the load: n1 shows"
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error doenet-e0094 at "<list name=\"L2\" extend=\"$cc.x\"/>"'
+    cells:
+        ref: "#3075"
+        reason: "a list made from a reference in error is missing, so its numItems is ＿, not 0"
+        fails:
+            - "after the load: n1 shows"
+            - "after the load: n2 shows"
 ```
 
 ```yaml case

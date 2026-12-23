@@ -58,6 +58,11 @@ pub(crate) struct ChoiceDef {
     /// With `follows`: the one pick of the followed select this choice
     /// picks as, from 1 (a copy of `$o[k]` of a select of several, #3894).
     pub(crate) follow_pick: Option<u32>,
+    /// A conditional made for a copy of an interface name (`<p
+    /// copy="$cc.p"/>`, #3840) follows the choice `follows` names: its
+    /// case is that choice's, held at load for a copy (`copy`, COPIES-1.1)
+    /// and kept in step for an extend.
+    pub(crate) follow_held: bool,
 }
 
 /// What sealing finds of a choice: its branch interface and the interface

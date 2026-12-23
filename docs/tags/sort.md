@@ -16,7 +16,8 @@ What every list does is the principles', and a sort is a list:
 - **It shows** its items separated by commas, `$s[2]` is its second, and a change to an entry goes
   back to where the entry came from, and the sort sorts again (LISTS-1.1, LISTS-1.2).
 - **A sort only reorders**: an item keeps its own value and display, and its dimension (LISTS-2.2,
-  LISTS-1.4). A hidden item isn't drawn but still counts (LISTS-1.5).
+  LISTS-1.4); a display setting written on the sort decides over the one an item's source writes,
+  as a list's does (LISTS-1.5). A hidden item isn't drawn but still counts (LISTS-1.5).
 - **`numItems`** and its other properties are its own; an index reaches an item (LISTS-1.3,
   LISTS-2.3). `displayWithCommas`, written `asList` before, is LISTS-1.1's.
 - **A write to the sort as a whole** is refused (ACTIONS-1.4, INTERACTION-1.7).

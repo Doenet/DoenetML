@@ -1,18 +1,6 @@
 {
-    "reference/textInput.mdx#08213df71f": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/textInput.mdx#089a6f3eb8": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/textInput.mdx#6cc66ec05f": {
         "ref": "#2995",
         "reason": "cells-unsupported-attribute: attribute 'forAnswer' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/textInput.mdx#d11cc77237": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
     }
 }

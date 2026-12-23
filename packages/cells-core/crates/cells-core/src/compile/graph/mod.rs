@@ -1433,6 +1433,19 @@ impl<'c> Stamp<'c> {
                 // An evaluate of one reference reads the number the cell
                 // is, as the build wires it: the cell itself where it
                 // holds a number.
+                // A coordinate read from a value, as the build wires it.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
+                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                {
+                    let expr = self.arg(t, e, pi, from, args[0]);
+                    let number = self.arg(t, e, pi, from, args[1]);
+                    if self.value_type(expr) == PortType::Math {
+                        Def::op(GraphOp::Spec(**spec), vec![expr])
+                    } else {
+                        Def::Alias(number)
+                    }
+                }
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
                         && matches!(**args, [Arg::Ref(..)]) =>

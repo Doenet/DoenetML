@@ -292,3 +292,19 @@ fn a_select_in_a_cloned_container_follows_its_original_unless_copied() {
     assert_eq!(text("w"), text("p1"));
     assert_ne!(text("c"), text("p1"));
 }
+
+/// A bare reference to a select whose options are text alone shows its
+/// pick's text, there and in a `<text>` (CHOICES-1.8).
+#[test]
+fn a_bare_reference_to_a_select_of_text_options_shows_its_pick() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<p name="a"><select name="s"><option>horse</option><option>monkey</option></select></p><p name="b">$s</p><text name="t">$s</text>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    let pick = text("a");
+    assert!(pick == "horse" || pick == "monkey", "{pick}");
+    assert_eq!(text("b"), pick);
+    assert_eq!(text("t"), pick);
+}
