@@ -3754,3 +3754,34 @@ fn a_math_over_a_number_in_notation_is_rounded_as_drawn() {
         "{lg:?}"
     );
 }
+
+/// A graph's short description that names a point is sent again when the
+/// point moves: the view reads what its text shows (CORE-REQUESTS row 69).
+#[test]
+fn a_short_description_naming_a_point_follows_it() {
+    let mut doc = load(
+        r#"<graph name="g"><shortDescription>A graph of the point $p</shortDescription><point name="p"/></graph>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let g = doc.resolve_path("g").unwrap();
+    let id = v.id_of(g).unwrap();
+    assert_eq!(
+        props(&root.elements[&id])["shortDescription"],
+        "A graph of the point (0, 0)"
+    );
+    let p = doc.resolve_path("p").unwrap();
+    let x = doc.prop_cells(p, "x").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: x,
+        value: 3.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let said = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["shortDescription"].clone(),
+        (None, Some(whole)) => props(whole)["shortDescription"].clone(),
+        _ => panic!("the graph changes"),
+    };
+    assert_eq!(said, Value::from("A graph of the point (3, 0)"));
+}

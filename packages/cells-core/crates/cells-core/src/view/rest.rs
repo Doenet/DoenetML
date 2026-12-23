@@ -55,12 +55,41 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 /// else the `shortDescription` attribute; trimmed, as the current core's
 /// graph, chart and image trim it, so one written across lines doesn't
 /// start with a newline (CORE-REQUESTS 46).
-pub(crate) fn short_description(doc: &Document, c: CompIdx) -> String {
+pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
     let text = match children_of_type(doc, c, "shortDescription").last() {
-        Some(&k) => doc.rendered_text(k),
+        Some(&k) => shown_text(r, k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
     };
     text.trim().to_string()
+}
+
+/// The text component `k` shows, its children's composed (a
+/// `<shortDescription>` naming `$p`), with every cell it can show read,
+/// so the view diff sends it again when one changes (CORE-REQUESTS row
+/// 69): the cells of `k`, of what is inside it, and of what each
+/// reference there names.
+pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
+    let doc = r.doc;
+    let mut stack = vec![k];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(c) = stack.pop() {
+        if !seen.insert(c) {
+            continue;
+        }
+        for &cell in doc.comp_cells(c) {
+            r.cell(cell);
+        }
+        if let Some(referent) = doc.components.referent(c) {
+            stack.push(referent);
+        }
+        for child in doc.children(c) {
+            if let crate::document::Child::Component(x) = child {
+                stack.push(x);
+            }
+        }
+    }
+    doc.rendered_text(k)
 }
 
 /// An image's and a video's place in the flow (ADR 0078): their width in
@@ -75,10 +104,7 @@ fn media_layout(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         r.text(c, "horizontalAlign").into(),
     );
     out.insert("displayMode".into(), r.text(c, "displayMode").into());
-    out.insert(
-        "shortDescription".into(),
-        short_description(r.doc, c).into(),
-    );
+    out.insert("shortDescription".into(), short_description(r, c).into());
     out.insert("hidden".into(), false.into());
 }
 
@@ -753,7 +779,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props([
                     ("chartType", chart_type),
                     ("categories", categories.into()),
-                    ("shortDescription", short_description(r.doc, c).into()),
+                    ("shortDescription", short_description(r, c).into()),
                 ])
             }),
         ),
