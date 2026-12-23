@@ -1591,6 +1591,26 @@ steps:
 ```
 
 ```yaml case
+name: a copy of an input's value holds it as the input changes, and a copy of a text as a number follows what the text holds
+principle: [COPIES-2.2, COPIES-1.6]
+doenetML: <textInput name="ti" prefill="3"/><setup><text name="t">$ti</text></setup><p><number copy="$ti.value"/>|<number copy="$t"/></p>
+expect: { shows: "[3] 3|3" }
+steps:
+    - { do: typeText, name: ti, value: "5", expect: { shows: "[5] 3|5" } }
+expectedFailures:
+    cells:
+        ref: "#4520"
+        reason: "a copy of a text, or of its value, as a number is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<number copy=\"$ti.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<number copy=\"$t\"/>"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<number copy=\"$ti.value\"/>"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<number copy=\"$t\"/>"'
+```
+
+```yaml case
 name: a copy or an extend of a property that is a list takes the display settings it writes, and one writing none the component's
 doenetML: |
     <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
@@ -1607,7 +1627,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<list type=\"number\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\"/>"'
 ```
-
 ```yaml case
 name: a copy of a tag made from a property keeps the display settings the tag showed, taken from the source or its default, as the source changes
 principle: [PROPERTIES-1.1, COPIES-2.1]
@@ -1790,7 +1809,10 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
-`y`, `xs` or `coords`), #4426 (and a `<choice>` written in a copy of a `<choiceInput>` isn't added).
+`y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
+error), #4521 (the cells core ignores content in a copy of a property), #4543 (and drops the
+source's `convertBoolean`), #4426 (and a `<choice>` written in a copy of a `<choiceInput>` isn't
+added).
 
 **Cases.**
 
@@ -1896,6 +1918,102 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<point name=\"D\"'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"E\"'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"F\"'
+```
+
+```yaml case
+name: content written in a copy of a number, a math, a text, a boolean or a function replaces what it held, and the source keeps its own
+doenetML: |
+    <setup><number name="n">2</number><math name="m">x+1</math><text name="t">hi</text><boolean name="b">true</boolean><function name="f">x^2</function></setup>
+    <p><number copy="$n">5</number>|<math copy="$m">y</math>|<text copy="$t">there</text>|<boolean copy="$b">false</boolean></p>
+    <p>$n|$m|$t|$b</p><setup><function name="g" copy="$f">x^3</function></setup><p>$g.formula $f.formula</p>
+expect: { shows: "5|y|there|false 2|x + 1|hi|true x^{3} x^{2}" }
+```
+
+```yaml case
+name: entries written in a copy of a list come after the source's, with the source's display settings
+principle: [LISTS-1.8, REFERENCES-1.5]
+doenetML: <setup><list name="ml" type="math">1 2</list><list name="nl" type="number" displayDigits="2">1.2345 2</list></setup><p><list copy="$ml">3</list></p><p><list copy="$nl">7.123</list></p><p>$ml</p>
+expect: { shows: "1, 2, 3 1.2, 2, 7.1 1, 2" }
+```
+
+```yaml case
+name: coordinates written in a copy of a point replace the source's, a math's too, and the label stays unless one is written
+principle: COPIES-1.11
+doenetML: |
+    <graph><point name="P"><label>A</label>(1,2)</point><point name="Q"><math>(1,2)</math></point>
+    <point name="a" copy="$P">(3,4)</point><point name="b" copy="$P"><label>C</label>(5,6)</point><point name="c" copy="$Q">(3,4)</point><point name="d" copy="$Q"><math>(5,6)</math></point></graph>
+expect:
+    renders:
+        a: { coords: [3, 4], label: A }
+        b: { coords: [5, 6], label: C }
+        c: { coords: [3, 4] }
+        d: { coords: [5, 6] }
+        P: { coords: [1, 2], label: A }
+```
+
+```yaml case
+name: a constraint written in a copy of a point leaves its coordinates, and coordinates written in one leave its constraint
+principle: COPIES-1.1
+doenetML: |
+    <graph><point name="P">(1.2,3.4)</point><point name="Q">(1.2,3.4)<constrainToGrid/></point>
+    <point name="a" copy="$P"><constrainToGrid/></point><point name="b" copyWithState="$P"><constrainToGrid/></point><point name="c" copy="$P">(5.3,6.2)<constrainToGrid/></point><point name="d" copy="$Q">(5.3,6.2)</point></graph>
+expect: { renders: { a: { coords: [1, 3] }, b: { coords: [1, 3] }, c: { coords: [5, 6] }, d: { coords: [5, 6] }, P: { coords: [1.2, 3.4] } } }
+steps:
+    - { do: drag, name: a, to: [4.4, 7.6], expect: { renders: { a: { coords: [4, 8] }, P: { coords: [1.2, 3.4] } } } }
+```
+
+```yaml case
+name: a constraint written in a copy of a list of points applies to each
+doenetML: <graph><list type="point" name="pl">(1.2,3.4) (5.1,6.2)</list><list name="plg" copy="$pl"><constrainToGrid/></list></graph><p name="p">$plg</p>
+expect: { showsOf: [{ name: p, shows: "(1, 3), (5, 6)" }] }
+expectedFailures:
+    js:
+        ref: "#4519"
+        reason: "the constraint is counted as an item, and the copy is an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"plg\"'
+    cells:
+        ref: "#4632"
+        reason: "the points are constrained, but a warning says the constraint is an invalid child"
+        fails:
+            - 'after the load: unexpected warning doenet-w0107 at "<list name=\"plg\"'
+```
+
+```yaml case
+name: a paragraph written in a copy of a section comes after the source's, whose title it keeps, and an action in a copy of a triggerSet runs with the source's
+doenetML: |
+    <section name="s"><title>T</title><p>one</p></section><section name="sc" copy="$s"><p>two</p></section>
+    <setup><number name="n">1</number><number name="m">1</number></setup>
+    <triggerSet name="ts"><updateValue target="$n" newValue="$n+1"/></triggerSet><triggerSet name="ts2" copy="$ts"><updateValue target="$m" newValue="$m+1"/></triggerSet>
+    <p name="p">$sc.title $n $m</p>
+expect: { showsOf: [{ name: s, shows: "T one" }, { name: sc, shows: "T one two" }, { name: p, shows: "T 1 1" }] }
+steps:
+    - { do: click, name: ts2, expect: { showsOf: [{ name: p, shows: "T 2 2" }] } }
+    - { do: click, name: ts, expect: { showsOf: [{ name: p, shows: "T 3 2" }] } }
+```
+
+```yaml case
+name: a value typed into a copy that has content of its own stays its own, through a reload
+principle: [COPIES-1.1, SAVING-2.1]
+doenetML: <number name="n">2</number> <number name="c" copy="$n">5</number> <mathInput name="mi" bindValueTo="$c"/>
+expect: { shows: "2 5 [5]" }
+steps:
+    - { do: typeMath, name: mi, value: "8", expect: { shows: "2 8 [8]" } }
+    - { do: reload, expect: { shows: "2 8 [8]" } }
+```
+
+```yaml case
+name: content written in a copy of a property replaces the value it held
+principle: COPIES-1.5
+doenetML: <setup><line name="l" through="(0,0) (1,2)"/></setup><p><number copy="$l.slope"/>|<number copy="$l.slope">5</number>|$l.slope</p>
+expect: { shows: "2|5|2" }
+expectedFailures:
+    cells:
+        ref: "#4521"
+        reason: "the content written is ignored: 2"
+        fails:
+            - "after the load: shows"
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
