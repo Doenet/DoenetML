@@ -3484,16 +3484,16 @@ doenetML: <select name="s2"><option><section name="s1"><select name="s"><option>
 expect:
     shows: ax|x||x||⟦⟧||⟦⟧|
     diagnostics:
-        - { level: error, marks: "$s2.s1.cc[2]", code: doenet-w0100 }
-        - { level: error, marks: "$s2.s1.s.s0.cc[2]", code: doenet-w0100 }
+        - { level: error, marks: "$s2.s1.cc[2]" }
+        - { level: error, marks: "$s2.s1.s.s0.cc[2]" }
 steps:
     - do: load
       doenetML: <select name="s2"><option><section name="s1"><select name="s"><option><section name="s0"><p>a</p><conditionalContent name="cc"><case condition="true"><math>x</math></case></conditionalContent></section></option></select></section></option></select><p>|$s2.s1.cc|</p><p>|$s2.s1.s.s0.cc|</p><p>|$s2.s1.cc[2]|</p><p>|$s2.s1.s.s0.cc[2]|</p>
       expect:
           shows: ax|x||x||⟦⟧||⟦⟧|
           diagnostics:
-              - { level: error, marks: "$s2.s1.cc[2]", code: doenet-w0100 }
-              - { level: error, marks: "$s2.s1.s.s0.cc[2]", code: doenet-w0100 }
+              - { level: error, marks: "$s2.s1.cc[2]" }
+              - { level: error, marks: "$s2.s1.s.s0.cc[2]" }
 expectedFailures:
     js:
         ref: "#2674"
@@ -3638,7 +3638,7 @@ expect:
     shows: "[false] t1, t2⟦⟧＿⟦⟧⟦⟧2"
     diagnostics:
         - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
-        - { level: error, marks: $cc.x.value, code: doenet-w0200 }
+        - { level: error, marks: $cc.x.value }
         - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
 steps:
     - do: load
@@ -3647,7 +3647,7 @@ steps:
           shows: "[false] b, a⟦⟧＿⟦⟧⟦⟧2"
           diagnostics:
               - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
-              - { level: error, marks: $cc.x.value, code: doenet-w0200 }
+              - { level: error, marks: $cc.x.value }
               - { level: error, marks: "$cc.x[1].value", code: doenet-e0094 }
 expectedFailures:
     js:
@@ -3714,6 +3714,21 @@ steps:
           diagnostics:
               - { level: error, marks: "$outer[1].cc.r", code: doenet-e0094 }
               - { level: error, marks: "$outer[1].cc.r", code: doenet-e0094 }
+    - do: load
+      doenetML: <booleanInput name="b"/><section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else><text name="r">t</text></else></conditionalContent></section><section name="sec2" copy="$sec"/><p>$sec2.cc.r</p><p><math extend="$sec2.cc.r"/></p>
+      expect:
+          shows: "[false] tt⟦⟧＿⟦⟧"
+          diagnostics:
+              - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
+              - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 11⟦⟧＿⟦⟧"
+          diagnostics:
+              - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
+              - { level: error, marks: $sec2.cc.r, code: doenet-e0094 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
@@ -3725,6 +3740,12 @@ expectedFailures:
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no error at "$outer[1].cc.r"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "<math extend=\"$outer[1].cc.r\"/>"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$sec2.cc.r"'
+            - 'after step 2 (load): unexpected error doenet-e0094 at "<math extend=\"$sec2.cc.r\"/>"'
+            - 'after step 3 (setBoolean): shows'
+            - 'after step 3 (setBoolean): no error at "$sec2.cc.r"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0094 at "<math extend=\"$sec2.cc.r\"/>"'
     cells:
         ref: "#3840, #3839"
         reason: "the error is at the <conditionalContent> in the iteration, and the copied section's conditional shows nothing"
@@ -3737,6 +3758,8 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "$outer[1].cc.r"'
             - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
             - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math extend=\"$outer[1].cc.r\"/>"'
+            - 'after step 2 (load): shows'
+            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -4800,7 +4823,7 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     shows: "[false] 2 [2] [⟦⟧]"
     diagnostics:
-        - { level: error, marks: $cc.notThere, code: doenet-w0104 }
+        - { level: error, marks: $cc.notThere }
 expectedFailures:
     js:
         ref: "#2674"
@@ -4938,8 +4961,8 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     shows: "[false] 2 [⟦⟧] [⟦⟧]"
     diagnostics:
-        - { level: error, marks: $x.nonexistent, code: doenet-w0104 }
-        - { level: error, marks: $cc.x.nonexistent, code: doenet-w0104 }
+        - { level: error, marks: $x.nonexistent }
+        - { level: error, marks: $cc.x.nonexistent }
 steps:
     - do: setBoolean
       name: b
@@ -4947,14 +4970,14 @@ steps:
       expect:
           shows: "[true] 1 [⟦⟧] [⟦⟧]"
           diagnostics:
-              - { level: error, marks: $x.nonexistent, code: doenet-w0104 }
-              - { level: error, marks: $cc.x.nonexistent, code: doenet-w0104 }
+              - { level: error, marks: $x.nonexistent }
+              - { level: error, marks: $cc.x.nonexistent }
     - do: load
       doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>[$s[1].x.nonexistent]</p>
       expect:
           shows: "[false] 1, 2 [⟦⟧]"
           diagnostics:
-              - { level: error, marks: "$s[1].x.nonexistent", code: doenet-w0104 }
+              - { level: error, marks: "$s[1].x.nonexistent" }
 expectedFailures:
     js:
         ref: "#2674"
@@ -5042,7 +5065,7 @@ doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math
 expect:
     shows: "[false] 1, 2＿⟦⟧"
     diagnostics:
-        - { level: error, marks: "$s[3].x", code: doenet-w0181 }
+        - { level: error, marks: "$s[3].x" }
 expectedFailures:
     js:
         ref: "#3906, #3886"
@@ -5066,7 +5089,7 @@ doenetML: <booleanInput name="b"/><select name="s" numToSelect="2"><option><math
 expect:
     shows: "[false] 1, 2＿⟦⟧"
     diagnostics:
-        - { level: error, marks: "$s[3].x", code: doenet-w0181 }
+        - { level: error, marks: "$s[3].x" }
 expectedFailures:
     js:
         ref: "#3906, #3886"
@@ -5092,14 +5115,14 @@ doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><sele
 expect:
     shows: "[false] 4, 2＿⟦⟧"
     diagnostics:
-        - { level: error, marks: "$h[3].x", code: doenet-w0181 }
+        - { level: error, marks: "$h[3].x" }
 steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><select name="h" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">3</math></option></select></case><else><select name="h" numToSelect="3"><option><math name="x">6</math></option><option><math name="x">2</math></option><option><math name="x">4</math></option></select></else></conditionalContent><p><math extend="$h[4].x"/></p>
       expect:
           shows: "[false] 4, 6, 2＿⟦⟧"
           diagnostics:
-              - { level: error, marks: "$h[4].x", code: doenet-w0181 }
+              - { level: error, marks: "$h[4].x" }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><select name="h" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">3</math></option></select></case><else><select name="h" numToSelect="2"><option><math name="x">2</math></option><option><math name="x">4</math></option></select></else></conditionalContent><p><math extend="$h[2].x"/></p>
       expect: { shows: "[false] 4, 22" }
@@ -5766,8 +5789,12 @@ doenetML: <selectFromSequence name="s" from="5" to="5"/><p>$s</p><p>|$s[1]|</p><
 expect:
     shows: 55|⟦⟧||⟦⟧|
     diagnostics:
-        - { level: error, marks: "$s[1]", code: doenet-w0100 }
-        - { level: error, marks: $s.numItems, code: doenet-w0104 }
+        - { level: error, marks: "$s[1]" }
+        - { level: error, marks: $s.numItems }
+steps:
+    - do: load
+      doenetML: <selectFromSequence name="s" from="5" to="6" numToSelect="2"/><p>$s[1]</p><p>$s.numItems</p>
+      expect: { shows: "5, 652" }
 expectedFailures:
     js:
         ref: "#2674"
@@ -5793,8 +5820,8 @@ doenetML: <conditionalContent name="cc"><case condition="true"><math>(1,2)</math
 expect:
     shows: ( 1, 2 )3|⟦⟧||⟦⟧|
     diagnostics:
-        - { level: error, marks: $cc.numItems, code: doenet-w0104 }
-        - { level: error, marks: $s.numItems, code: doenet-w0104 }
+        - { level: error, marks: $cc.numItems }
+        - { level: error, marks: $s.numItems }
 expectedFailures:
     js:
         ref: "#2674"
@@ -5814,7 +5841,30 @@ principle:
 name: a copy of a select picks as many as its own numToSelect says, else as many as its source
 doenetML: <select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><selectFromSequence name="q" from="1" to="5"/><selectFromSequence name="q2" copy="$q" numToSelect="3"/><p>$s2.numItems</p><p>$q2.numItems</p><p>$q2[2]</p>
 expect: { shows: "21, 211, 3, 4233" }
+steps:
+    - do: load
+      doenetML: <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="1"/><p>|$s2.numItems|</p>
+      expect:
+          shows: 1, 21|⟦⟧|
+          diagnostics:
+              - { level: error, marks: $s2.numItems }
+    - do: load
+      doenetML: <select name="s"><option><math>1</math></option></select><select name="s2" copy="$s"/><p>|$s2.numItems|</p>
+      expect:
+          shows: 11|⟦⟧|
+          diagnostics:
+              - { level: error, marks: $s2.numItems }
 expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "$s2.numItems of a copy that picks one is a warning (w0104) and a blank, not an error"
+        fails:
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$s2.numItems"'
+            - 'after step 1 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$s2.numItems"'
+            - 'after step 2 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
     cells:
         ref: "#3893"
         reason: "a copy of a <select> is refused (cells-banned), so its numItems is unknown"
@@ -5822,6 +5872,10 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"2\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$s2.numItems"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\" numToSelect=\"1\"/>"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -5833,13 +5887,24 @@ doenetML: <select name="s"><option><point>(1,2)</point></option></select><select
 expect:
     shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
     diagnostics:
-        - { level: error, marks: $s2.numItems, code: doenet-w0104 }
+        - { level: error, marks: $s2.numItems }
 steps:
     - do: reload
       expect:
           shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
           diagnostics:
-              - { level: error, marks: $s2.numItems, code: doenet-w0104 }
+              - { level: error, marks: $s2.numItems }
+    - do: load
+      doenetML: <select name="s"><option><point>(1,2)</point></option></select><select name="s2" copy="$s"/><select name="s3" copy="$s2"/><p>$s2</p><p>$s2[1]</p><p>$s2[2]</p><p>$s3[1]</p><p>|$s2.numItems|</p>
+      expect:
+          shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
+          diagnostics:
+              - { level: error, marks: $s2.numItems }
+    - do: reload
+      expect:
+          shows: ( 1, 2 ) ( 1, 2 ) ( 1, 2 ) ( 1, 2 )121|⟦⟧|
+          diagnostics:
+              - { level: error, marks: $s2.numItems }
 expectedFailures:
     js:
         ref: "#2674"
@@ -5851,6 +5916,12 @@ expectedFailures:
             - 'after step 1 (reload): shows'
             - 'after step 1 (reload): no error at "$s2.numItems"'
             - 'after step 1 (reload): unexpected warning doenet-w0104 at "$s2.numItems"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$s2.numItems"'
+            - 'after step 2 (load): unexpected warning doenet-w0104 at "$s2.numItems"'
+            - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): no error at "$s2.numItems"'
+            - 'after step 3 (reload): unexpected warning doenet-w0104 at "$s2.numItems"'
     cells:
         ref: "#3893, #4584"
         reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable"
@@ -5867,6 +5938,18 @@ expectedFailures:
             - 'after step 1 (reload): unexpected error cells-not-indexable at "$s2[1]"'
             - 'after step 1 (reload): unexpected error cells-not-indexable at "$s2[2]"'
             - 'after step 1 (reload): unexpected error cells-not-indexable at "$s3[1]"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
+            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
+            - 'after step 2 (load): unexpected error cells-not-indexable at "$s2[1]"'
+            - 'after step 2 (load): unexpected error cells-not-indexable at "$s2[2]"'
+            - 'after step 2 (load): unexpected error cells-not-indexable at "$s3[1]"'
+            - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): unexpected error cells-banned at "<select name=\"s2\" copy=\"$s\"/>"'
+            - 'after step 3 (reload): unexpected error cells-banned at "<select name=\"s3\" copy=\"$s2\"/>"'
+            - 'after step 3 (reload): unexpected error cells-not-indexable at "$s2[1]"'
+            - 'after step 3 (reload): unexpected error cells-not-indexable at "$s2[2]"'
+            - 'after step 3 (reload): unexpected error cells-not-indexable at "$s3[1]"'
 ```
 
 ```yaml case
@@ -5879,8 +5962,8 @@ doenetML: <selectFromSequence name="a" from="5" to="5"/><selectFromSequence name
 expect:
     shows: 5555 5|⟦⟧|⟦⟧|
     diagnostics:
-        - { level: error, marks: "$a2[1]", code: doenet-w0100 }
-        - { level: error, marks: "$a3[1]", code: doenet-w0100 }
+        - { level: error, marks: "$a2[1]" }
+        - { level: error, marks: "$a3[1]" }
 expectedFailures:
     js:
         ref: "#2674"

@@ -20,7 +20,6 @@ conformance/collections.test.ts
 copying/attribute_values.test.ts
 copying/blank_is_one_value.test.ts
 copying/boolean_number_mix.test.ts
-copying/branch_names.test.ts
 copying/collections_keep_their_kind.test.ts
 copying/container_copy_variants.test.ts
 copying/context_attributes.test.ts
@@ -42,9 +41,7 @@ copying/index_into_value.test.ts
 copying/list_extend_attributes.test.ts
 copying/missing_values.test.ts
 copying/never_shows_null.test.ts
-copying/one_shown_thing.test.ts
 copying/property_types_at_load.test.ts
-copying/references_to_hidden.test.ts
 copying/sampler_copies.test.ts
 copying/type_change.test.ts
 copying/type_change_run_time.test.ts
