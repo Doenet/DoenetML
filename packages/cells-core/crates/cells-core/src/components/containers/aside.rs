@@ -21,6 +21,8 @@ component! {
     numbered: Titled(includeParentNumber, label, title_word),
     props {
         number: aggregate(Count, SectionsThrough) { rendered },
+        // Its own place among its siblings, `number`, as a section's.
+        ownNumber: computed(OpSpec::Copy, [number]),
         includeParentNumber: by_planner { rendered },
         // Its full number shown, after its parent's under
         // `includeParentNumber`, as a section's.
@@ -63,6 +65,11 @@ component! {
         showCorrectness: by_planner { boolean },
         colorCorrectness: by_planner { boolean },
         colorCorrectnessWritten: by_planner { private, boolean },
+        // What its check-work button says (answer.submit-label).
+        submitLabel: by_planner { text, derived },
+        // Whether its heading bar shows its credit rather than its
+        // progress: its own, else the nearest section's around it.
+        completedColorRequiresCredit: by_planner { boolean, derived },
     }
     presentation {
         postponeRendering,
@@ -149,6 +156,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
+        submitLabel: super::section::submit_label_if_read(ctx),
+        completedColorRequiresCredit: super::section::completed_color_requires_credit(ctx),
         sectionWideCheckWork: w.section_wide,
         numSubmissions: w.num_submissions,
         maxNumAttempts: w.max_num_attempts,

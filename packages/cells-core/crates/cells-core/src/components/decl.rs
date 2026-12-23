@@ -1716,6 +1716,10 @@ pub enum Collection {
     /// the element, counted as [`Collection::Equations`] are, in one
     /// count (ADR 0044): one whose `number` is false takes no number (#3001).
     Figures,
+    /// The footnotes of the document up to and including the element,
+    /// counted as [`Collection::Equations`] are (ADR 0044): each takes a
+    /// number, its marker.
+    Footnotes,
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
