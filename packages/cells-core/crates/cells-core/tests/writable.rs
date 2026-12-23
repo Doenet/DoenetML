@@ -148,8 +148,10 @@ fn census() {
     // input's edit, its base and `immediateValueChanged` (#3277): three
     // each, the golden set's nine and `sir.doenet`'s ten. An answer's
     // `numIncorrectSubmissions` (#3760): one each. An answer's `credit`,
-    // recorded at each submission (#3009): one each.
-    assert!(golden.1 > 0 && golden.1 <= 224, "golden set: {golden:?}");
+    // recorded at each submission (#3009): one each. A circle's radius,
+    // which the graph controls' radius field writes (CORE-REQUESTS row
+    // 30): `circles.doenet`'s six written radii, one each.
+    assert!(golden.1 > 0 && golden.1 <= 230, "golden set: {golden:?}");
     // A label's anchor, which a drag of a label drawn in a graph writes:
     // `sir.doenet`'s three legend labels count two each.
     // A spreadsheet's places and its literal cells, which a reader types

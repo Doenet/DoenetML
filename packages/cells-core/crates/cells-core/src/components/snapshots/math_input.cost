@@ -9,6 +9,6 @@ bound to a number it stays numeric: cells 27 · essential 10 · constant 11 · i
 a reference child binds it as bindValueTo does: cells 19 · essential 5 · constant 11 · instrs 3 · components 4
 bound to a math list's entry, typing writes an expression there: cells 28 · essential 10 · constant 12 · instrs 6 · components 8
 bound to a symbolic math, it shows and writes its expression: cells 38 · essential 14 · constant 12 · instrs 12 · components 9
-bound to a point, typing a pair writes its coordinates: cells 59 · essential 21 · constant 24 · instrs 14 · components 8
+bound to a point, typing a pair writes its coordinates: cells 60 · essential 22 · constant 23 · instrs 15 · components 8
 splitSymbols written with a reference is an error at it: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
 reading settings, prefillLatex and entries: cells 56 · essential 25 · constant 11 · instrs 20 · components 6
