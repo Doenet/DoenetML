@@ -56,7 +56,9 @@ impl AwardForm {
     /// Each reference in its `<when>`, with the scope it is read under:
     /// where the when is written, or, for an award copied from one, the
     /// copy, so its answer maps it to a response of its own (ADR 0130).
-    /// A copied when holding an element written as a value is refused.
+    /// A copied when's plain `<math>` is read as its content there, its
+    /// references the copy's too; any other element written as a value is
+    /// refused.
     pub(in crate::compile) fn when_macros(
         &self,
         rd: &SourceReader<'_>,
@@ -65,16 +67,10 @@ impl AwardForm {
         let Some((w, w_el)) = self.when else {
             return Ok(Vec::new());
         };
-        let macros = rd.when_macros(t, w, w_el);
         if self.based_on.is_empty() {
-            return Ok(macros);
+            return Ok(rd.when_macros(t, w, w_el));
         }
-        if macros.iter().any(|&(_, scope)| scope != w) {
-            return Err(Error::Unsupported(
-                "a copy of an award whose <when> holds an element".into(),
-            ));
-        }
-        Ok(macros.into_iter().map(|(m, _)| (m, self.e)).collect())
+        rd.copied_when_macros(t, w_el, self.e)
     }
 
     /// Whether its `<when>` is another award's, copied.

@@ -48,7 +48,7 @@ info while a value decides it (DIAGNOSTICS-2.2).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p><math extend="$nothing"/></p><p>a</p>` | shows an error box, then `a`; an error at `$nothing` (today `e0104`) |
+| `<p><math extend="$nothing"/></p><p>a</p>` | shows `＿`, then an error box, then `a`; an error at `$nothing` (today `e0104`) |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
 | `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
 | `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
@@ -62,7 +62,8 @@ info while a value decides it (DIAGNOSTICS-2.2).
 - An entry that has no value yet but can be written (`<text extend="$ci.selectedValue"/>` before a
   choice, `<feedback extend="$aw.feedback"/>`) is linked to the entry, so a write reaches it, and is
   not missing; the bare `$ci.selectedValue` is `＿`.
-- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2).
+- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2). A `<group>` or
+  `<list>` made from a reference in error holds nothing too (DIAGNOSTICS-2.7).
 - Which pairs of types are allowed: REFERENCES-2.2.
 
 **Why.** An author who writes `<math>` needs to know it is a math. A value that is sometimes missing
@@ -83,13 +84,13 @@ conditionalContent of texts is `NaN` once its case changes).
 name: a tag whose referent can never be found is an error at the reference
 doenetML: <p><math extend="$nothing"/></p><p>a</p>
 expect:
-    shows: ⟦e0104⟧ a
+    shows: ＿ ⟦e0104⟧ a
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "a blank and the box, the error not marked as the bare one's"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
             - "after the load: shows"
 ```
@@ -209,8 +210,8 @@ steps:
               - { level: info, marks: <point name="P" extend="$mi"/>, code: doenet-i0053 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates, with no info"
+        ref: "ADR 0126, #3163"
+        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0126, decision 5; the maintainer's decision). The value is not covered by it: a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates (#3163)"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
@@ -386,7 +387,7 @@ once it has any of these it is no longer the bare form.
 | Written | Result |
 |---|---|
 | `<math name="m">x</math><p>$m</p><p><math extend="$m"/></p>` | shows `x x x` |
-| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows two error boxes; an error at each `$nothing` |
+| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows an error box, then `＿` and an error box; an error at each `$nothing` |
 | `<mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>` | shows `[x] x x`. Type `y` in `mi`: `[y] y y` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>` | shows `1, 2 [3] ＿`, with an info at `$l[$i]`. Type `1` in `i`: `1, 2 [1] 1` |
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>` | shows `a`, then an error box; an error at `$c` (today `e0061`) |
@@ -394,6 +395,9 @@ once it has any of these it is no longer the bare form.
 **Exceptions.**
 - A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
 - A name alone already changes the click identity: REFERENCES-2.3.
+- A reference in error: a tag of one component is made without it and shows `＿`, then its error
+  box, where the bare form is the box alone; a `<group>` or `<list>` holds nothing
+  (DIAGNOSTICS-2.7).
 
 **Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
 
@@ -411,18 +415,24 @@ expect: { shows: x x x }
 
 ```yaml case
 name: with no referent, the bare form and the tag report the same error
-doenetML: <p>$nothing</p><p><math extend="$nothing"/></p>
+doenetML: <p>$nothing</p>
 expect:
-    shows: ⟦e0104⟧ ⟦e0104⟧
+    shows: ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
-        - { level: error, marks: $nothing, code: doenet-e0104 }
+steps:
+    - do: load
+      doenetML: <p><math extend="$nothing"/></p>
+      expect:
+          shows: ＿ ⟦e0104⟧
+          diagnostics:
+              - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the tag shows a blank beside its box"
+    js:
+        ref: "#2674"
+        reason: "a box in place of the math, not the math as `＿` with its box after it"
         fails:
-            - "after the load: shows"
+            - "after step 1 (load): shows"
 ```
 
 ```yaml case
@@ -815,14 +825,6 @@ doenetML: |
     <setup><group name="g"><math>2</math></group><conditionalContent name="cc"><case condition="true"><math>3</math></case></conditionalContent><group name="g2"><point>(1,2)</point><math>1</math></group></setup>
     <p><number>$g</number>|<math>$g+1</math>|<number>$cc</number></p><p>$g2</p>
 expect: { shows: "2|2 + 1|3 (1, 2)1" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group or a conditionalContent in a number is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -1627,8 +1629,8 @@ steps:
               - { ref: $g1.k.yIntercept, value: 2 }
 expectedFailures:
     cells:
-        ref: "#4102, #2999"
-        reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
+        ref: "#2999"
+        reason: "variables and the coefficients of the variables have no value"
         fails:
             - "after the load: $g3.l.variables is"
 ```
@@ -2664,9 +2666,8 @@ expectedFailures:
         ref: "#4517"
         reason: "an extend of a matrix input is refused, and it has no label property"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: unexpected error cells-banned at "<matrixInput name=\"m2\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.label"'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -3473,18 +3474,14 @@ expectedFailures:
         ref: "#4513"
         reason: "a line, an m or a function is an error box or NaN with no warning, and a label is read as a math"
         fails:
-            - "after the load: n shows"
-            - "after the load: m shows"
-            - "after the load: b shows"
+            - 'after the load: n shows'
+            - 'after the load: m shows'
             - 'after the load: no warning at "$l"'
             - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
             - 'after the load: no warning at "$f"'
             - 'after the load: no warning at "$lb"'
-            - 'after the load: no warning at "$e"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$l</number>"'
             - 'after the load: unexpected error cells-unsupported at "<number><line through=\"(0,0) (1,1)\"/></number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$l</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$e</boolean>"'
 ```
 
 ```yaml case
@@ -3506,10 +3503,9 @@ expectedFailures:
         ref: "#4513"
         reason: "each is an error, with an error box"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no warning at "$i"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$i</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$i</boolean>"'
 ```
 
 ```yaml case
@@ -3537,8 +3533,8 @@ expectedFailures:
         ref: "#4513, #4514"
         reason: "the line is an error, not a warning, and its slope an unknown property"
         fails:
-            - "after the load: n shows"
-            - "after the load: v shows"
+            - 'after the load: n shows'
+            - 'after the load: v shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$s"'
@@ -3548,9 +3544,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<number>$s</number>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$r[1]</number>"'
             - 'after the load: unexpected error doenet-w0104 at "$cc.slope"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.slope"'
             - 'after the load: unexpected error doenet-w0104 at "$s.slope"'
-            - 'after the load: unexpected error doenet-w0104 at "$r[1].slope"'
 ```
 
 ```yaml case
@@ -3569,10 +3563,10 @@ expectedFailures:
         ref: "#4513"
         reason: "a reference to the conditionalContent is an error in each boolean"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<boolean>$cc</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$cc = true</boolean>"'
+            - 'after the load: unexpected error cells-unsupported at "<boolean>$cc = true</boolean>"'
 ```
 
 ```yaml case

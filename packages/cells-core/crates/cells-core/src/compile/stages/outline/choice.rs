@@ -144,6 +144,12 @@ impl Outlining<'_> {
             branch_keys.push("body".into());
             keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
         } else {
+            // A `condition` written beside cases is read, so that it is
+            // ignored with the warning planning gives at it, not refused
+            // as unread (conditionalContent.md).
+            if reactive {
+                d.attr(el, "condition");
+            }
             let want = if reactive {
                 "<case> or <else>"
             } else {
@@ -360,6 +366,7 @@ impl Outlining<'_> {
             used_at: HashMap::default(),
             follows: None,
             follow_pick: None,
+            follow_held: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -606,6 +613,7 @@ impl Outlining<'_> {
             used_at: HashMap::default(),
             follows: None,
             follow_pick: None,
+            follow_held: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())

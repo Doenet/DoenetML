@@ -2543,7 +2543,11 @@ mod tests {
         // cell, an entry of a capped list over it (ADR 0129, amended).
         // `children_as_text`: a label's `text` and `latex`, its children
         // with each math's own text or LaTeX (#4614).
-        const PLAN_CTX_METHODS: usize = 154;
+        // `written_text`: content or an attribute written as an array, a
+        // set or an interval isn't a point's coordinates (#3327).
+        // `warn_decided`: such content written literally is a warning,
+        // though its code is the current core's info (#3327).
+        const PLAN_CTX_METHODS: usize = 156;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
