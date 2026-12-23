@@ -4403,3 +4403,21 @@ fn reductions_of_a_sequences_values_are_numbers() {
     assert_eq!(text("2"), "3|2|1.5|0.5|0.707");
     assert_eq!(text("0"), "0|＿|＿|＿|＿");
 }
+
+/// A collect's copy of a component that writes no style number takes the
+/// collect's, not the one its source inherits; one whose source writes
+/// one keeps it (INHERITANCE-1.7, #2983).
+#[test]
+fn a_collects_style_number_fills_in_what_an_entrys_source_doesnt_set() {
+    let doc = load(
+        r#"<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p name="p">$c[1].styleNumber $c[2].styleNumber</p>"#,
+    )
+    .unwrap();
+    let at = |n: &str| doc.style_number(doc.resolve_path(n).unwrap()).0;
+    assert_eq!((at("c[1]"), at("c[2]")), (3.0, 2.0));
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(
+        doc.rendered_text(p).split_whitespace().collect::<Vec<_>>(),
+        ["3", "2"]
+    );
+}

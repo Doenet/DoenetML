@@ -5024,11 +5024,10 @@ expect:
     diagnostics: [{ level: warning, marks: $P.xs }]
 expectedFailures:
     cells:
-        ref: "#2989"
-        reason: "a point's xs outside brackets is read as a tuple, with no warning"
+        ref: "#4315"
+        reason: "a list alone in a function's brackets is one tuple argument, f((1, 2)), not its items"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$P.xs"'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
