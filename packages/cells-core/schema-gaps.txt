@@ -374,12 +374,6 @@ extractMath@splitSymbols           #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
-fractionInput@format               #2866
-fractionInput@functionSymbols      #2866
-fractionInput@parseScientificNotation #2866
-fractionInput@splitSymbols         #2866
-fractionInput.immediateValue       #2866
-fractionInput.text                 #2866
 function@applyStyleToLabel         #2866
 function.latex                     #2866
 function.text                      #2866
@@ -427,11 +421,7 @@ matrix@unordered                   #2866
 matrix.unordered                   #2866
 matrix.x                           #2866
 matrix.y                           #2866
-matrixInput@functionSymbols        #2866
-matrixInput@parseScientificNotation #2866
-matrixInput@splitSymbols           #2866
 matrixInput.rows                   #2866
-matrixInput.text                   #2866
 max@assumptions                    #2866
 max@createIntervals                #2866
 max@createVectors                  #2866
