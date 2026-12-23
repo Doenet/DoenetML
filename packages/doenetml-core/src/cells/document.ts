@@ -42,6 +42,7 @@ import {
 import { stateReport } from "./bridge/stateReport";
 import { boundToNumber, parseTypedLatex } from "./bridge/actions";
 import { NONE } from "./bridge/table";
+import { vertexCells } from "./bridge/items";
 import { resolveRendererAction } from "./bridge/actions";
 import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
@@ -1195,6 +1196,17 @@ export class CellsDocument implements DoenetDocument {
         const property = propertiesOf(type).get(prop);
         if (property === undefined) return { reason: "notWritable" };
         const core = bridge.core;
+        // A shape over a repeat's points (ADR 0075) holds no vertices of
+        // its own: they are the points', and a write of them, or of one,
+        // is of the points' coordinates, as the cells bridge's move.
+        const over =
+            prop === "vertices" &&
+            (core.prop_cells(c, prop) as Uint32Array).length === 0
+                ? vertexCells(bridge.table, c)
+                : [];
+        if (over.length > 0) {
+            return this._writeOverPoints(bridge, c, over, index, value, alone);
+        }
         // One item of a list is the list's prop of that item (`vertex2`).
         const item =
             index === undefined ? undefined : core.item_prop(c, prop, index);
@@ -1297,6 +1309,52 @@ export class CellsDocument implements DoenetDocument {
             pairs.push([cells[i], encoded]);
         }
         return { pairs, points: core.is_point_prop(c, target) };
+    }
+
+    /** A write of the vertices of shape `c` over a repeat's points,
+     * `over` (`[xCell, yCell]` each), whole or, with `index`, one: a point
+     * group of the points' coordinates, refused as a list of points is. */
+    _writeOverPoints(
+        bridge: CellsBridge,
+        c: number,
+        over: [number, number][],
+        index: number | undefined,
+        value: unknown,
+        alone: boolean,
+    ):
+        | { pairs: [number, number][]; points: boolean }
+        | { reason: RefusalReason } {
+        const core = bridge.core;
+        const moved =
+            index === undefined
+                ? over
+                : over[index - 1] !== undefined
+                  ? [over[index - 1]]
+                  : [];
+        if (
+            moved.length === 0 ||
+            core.comp_disabled(c) ||
+            core.is_drag_refused(c, "vertices", index !== undefined, alone)
+        ) {
+            return { reason: "notWritable" };
+        }
+        const cells = moved.flat();
+        if (cells.some((k) => core.is_held(k))) {
+            return {
+                reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+            };
+        }
+        const flat = Array.isArray(value) ? value.flat() : undefined;
+        if (flat === undefined || flat.length !== cells.length) {
+            return { reason: "invalidValue" };
+        }
+        const pairs: [number, number][] = [];
+        for (let i = 0; i < cells.length; i++) {
+            const encoded = encodeValue(bridge, c, cells[i], flat[i]);
+            if (encoded === undefined) return { reason: "invalidValue" };
+            pairs.push([cells[i], encoded]);
+        }
+        return { pairs, points: true };
     }
 
     /** Why widget property `widget` of component `c` may not be written

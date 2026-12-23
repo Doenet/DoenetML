@@ -1174,6 +1174,38 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("reads and writes a polygon's vertices over a repeat's points as the points' (#4388)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><setup><sequence from="1" to="3" name="s"/></setup>
+                <repeat hide for="$s" name="r" valueName="x"><point name="P">($x + <math>0</math>, 2$x + <math>0</math>)</point></repeat>
+                <polygon vertices="$r" name="pg"/></graph>`,
+        });
+        const pg = idOf(doc, "pg");
+        expect(doc.readProperties(pg, ["vertices"])).toEqual({
+            vertices: [1, 2, 2, 4, 3, 6],
+        });
+        const whole = doc.request([
+            {
+                component: pg,
+                prop: "vertices",
+                value: [
+                    [5, 6],
+                    [2, 4],
+                    [3, 6],
+                ],
+            },
+        ]);
+        expect(whole.refusedChanges).toEqual([]);
+        doc.request([
+            { component: pg, prop: "vertices", index: 3, value: [-1, 0] },
+        ]);
+        expect(doc.readProperties(pg, ["vertices"])).toEqual({
+            vertices: [5, 6, 2, 4, -1, 0],
+        });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
