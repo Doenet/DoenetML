@@ -150,9 +150,8 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 - With MathJax loaded by each iframe, each extra iframe costs about 65 MB.
 - One engine on the parent page, with a MathDocument per iframe (`mathjax.document(iframeDocument, …)` with a handler on the iframe's window), still starts a speech worker per document and costs the same.
 - Pointing every document at one speech worker (`doc.webworker = MathJax.startup.document.webworker`) costs about 5–7 MB per extra iframe, with speech on every expression and each document's CHTML styles in its own head.
-- What it still lacks:
-  - MathJax's context menu fails in an iframe document: its `instanceof HTMLElement` check is the parent realm's, and its popup lives in the parent document.
-  - A CHTML output per document built from the configuration alone renders 46.5 px wide where MathJax's own renders 50.2 px. It needs the startup output's options.
+- What it still lacks: MathJax's context menu fails in an iframe document. Its `instanceof HTMLElement` check is the parent realm's, and its popup lives in the parent document.
+- Layout: a CHTML output per document renders 46.5 px wide where MathJax's own renders 50.2 px, even built from the startup output's options. With the one startup output shared instead, and a copy of its stylesheet (`chtmlStyles`) put in each iframe's head after typesetting, every iframe renders at 50.2 px. The copy is a snapshot: characters typeset later add rules to the shared sheet, so the copy must be refreshed after each typeset.
 
 ## Caveats
 
