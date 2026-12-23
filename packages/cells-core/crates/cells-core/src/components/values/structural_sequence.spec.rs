@@ -7,6 +7,17 @@ use crate::spec;
 spec! {
     structural_sequence;
 
+    // A math sequence whose length follows a value (CORE-REQUESTS row 96).
+    case "a math sequence's length follows a number input" {
+        doenet r#"<numberInput name="n" value="3"/>
+                  <sequence name="s" type="math" from="x" step="y" length="$n"/>
+                  <math name="third">$s[3]</math>"#;
+        diagnostics["doenet-i0054"]
+        expect { "s.numComponents" = 3, "third.expr" = "x + 2 y" }
+        request { "n.value" = 2 }
+        expect { "s.numComponents" = 2 }
+    }
+
     case "to follows a number input" {
         doenet r#"<numberInput name="n" value="3"/>
                   <sequence name="s" from="2" to="$n"/>

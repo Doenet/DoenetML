@@ -524,7 +524,7 @@ impl<'a> PlanCtx<'_, 'a> {
             match term {
                 IndexTerm::Const(_) => {}
                 IndexTerm::Iter(hops) => *hops = hops.checked_sub(1)?,
-                IndexTerm::Cell(q) => *q = self.lifted(*q)?,
+                IndexTerm::Cell(q, _) => *q = self.lifted(*q)?,
             }
         }
         Some(())
