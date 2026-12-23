@@ -2399,11 +2399,17 @@ doenetML: |
     <mathInput name="b" bindValueTo="$g[2].matrix[2]"/>
     <mathInput name="d" bindValueTo="$g[2].matrix"/>
     <p>$g</p>
-expect: { shows: "1, \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}\n[1]\n[\\begin{bmatrix} 3 & 4 \\end{bmatrix}]\n[\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}]\n1, \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" }
+    <setup><math name="w" format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\end{bmatrix}</math></setup>
+    <mathInput name="wa" bindValueTo="$w.matrix[1][1]"/><mathInput name="wb" bindValueTo="$w.matrix[2]"/><mathInput name="wd" bindValueTo="$w.matrix"/>
+    <p name="pw">$w</p>
+expect: { shows: "1, \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}\n[1]\n[\\begin{bmatrix} 3 & 4 \\end{bmatrix}]\n[\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}]\n1, \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix} [1][\\begin{bmatrix} 3 & 4 \\end{bmatrix}][\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}] \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" }
 steps:
-    - { do: typeMath, name: a, value: "9", expect: { shows: "1, \\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}\n[9]\n[\\begin{bmatrix} 3 & 4 \\end{bmatrix}]\n[\\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}" } }
-    - { do: typeMath, name: b, value: "\\begin{bmatrix}7&8\\end{bmatrix}", expect: { shows: "1, \\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}\n[9]\n[\\begin{bmatrix}7&8\\end{bmatrix}]\n[\\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}" } }
-    - { do: typeMath, name: d, value: "\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}", expect: { shows: "1, \\begin{bmatrix} 9 & 8 \\ 7 & 6 \\end{bmatrix}\n[9]\n[\\begin{bmatrix} 7 & 6 \\end{bmatrix}]\n[\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 8 \\ 7 & 6 \\end{bmatrix}" } }
+    - { do: typeMath, name: a, value: "9", expect: { shows: "1, \\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}\n[9]\n[\\begin{bmatrix} 3 & 4 \\end{bmatrix}]\n[\\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix} [1][\\begin{bmatrix} 3 & 4 \\end{bmatrix}][\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}] \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" } }
+    - { do: typeMath, name: b, value: "\\begin{bmatrix}7&8\\end{bmatrix}", expect: { shows: "1, \\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}\n[9]\n[\\begin{bmatrix}7&8\\end{bmatrix}]\n[\\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix} [1][\\begin{bmatrix} 3 & 4 \\end{bmatrix}][\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}] \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" } }
+    - { do: typeMath, name: d, value: "\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}", expect: { shows: "1, \\begin{bmatrix} 9 & 8 \\ 7 & 6 \\end{bmatrix}\n[9]\n[\\begin{bmatrix} 7 & 6 \\end{bmatrix}]\n[\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}]\n1, \\begin{bmatrix} 9 & 8 \\ 7 & 6 \\end{bmatrix} [1][\\begin{bmatrix} 3 & 4 \\end{bmatrix}][\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}] \\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" } }
+    - { do: typeMath, name: wa, value: "9", expect: { showsOf: [{ name: pw, shows: "\\begin{bmatrix} 9 & 2 \\ 3 & 4 \\end{bmatrix}" }] } }
+    - { do: typeMath, name: wb, value: "\\begin{bmatrix}7&8\\end{bmatrix}", expect: { showsOf: [{ name: pw, shows: "\\begin{bmatrix} 9 & 2 \\ 7 & 8 \\end{bmatrix}" }] } }
+    - { do: typeMath, name: wd, value: "\\begin{bmatrix}9&8\\\\7&6\\end{bmatrix}", expect: { showsOf: [{ name: pw, shows: "\\begin{bmatrix} 9 & 8 \\ 7 & 6 \\end{bmatrix}" }] } }
 expectedFailures:
     js:
         ref: "#4432"
@@ -2421,6 +2427,9 @@ expectedFailures:
             - "after step 1 (typeMath)"
             - "after step 2 (typeMath)"
             - "after step 3 (typeMath)"
+            - "after step 4 (typeMath)"
+            - "after step 5 (typeMath)"
+            - "after step 6 (typeMath)"
 ```
 
 ```yaml case
@@ -5905,11 +5914,12 @@ name: text a list would split, in a conditional's case, or a repeat whose iterat
 doenetML: |
     <booleanInput name="b"/>
     <p><list name="nl" type="number">1 <conditionalContent><case condition="$b">2 3</case></conditionalContent> 4</list></p>
-    <p><list name="tl" type="text">p <conditionalContent><case condition="$b">c</case><else>c</else></conditionalContent> d</list></p>
+    <p name="ptl"><list name="tl" type="text">p <conditionalContent><case condition="$b">c</case><else>c</else></conditionalContent> d</list></p>
     <p><list name="tr" type="text">x <repeat for="u v" valueName="w"><text>$w</text> q</repeat> y</list></p>
     <textInput name="tt" bindValueTo="$tl[2]"/>
 expect:
     shows: "[false]\n1, ＿, 4⟦⟧\np, c, d\nx, ＿, y⟦⟧\n[c]"
+    showsOf: [{ name: ptl, shows: "p, c, d" }]
     diagnostics:
         - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
         - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
@@ -5919,6 +5929,7 @@ steps:
       value: "X"
       expect:
           shows: "[false]\n1, ＿, 4⟦⟧\np, X, d\nx, ＿, y⟦⟧\n[X]"
+          showsOf: [{ name: ptl, shows: "p, X, d" }]
           diagnostics:
                 - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
                 - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
@@ -5926,7 +5937,33 @@ steps:
       name: b
       value: true
       expect:
-          shows: "[true]\n1, ＿, 4⟦⟧\np, X, d\nx, ＿, y⟦⟧\n[X]"
+          shows: "[true]\n1, ＿, 4⟦⟧\np, c, d\nx, ＿, y⟦⟧\n[c]"
+          showsOf: [{ name: ptl, shows: "p, c, d" }]
+          diagnostics:
+                - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
+                - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
+    - do: typeText
+      name: tt
+      value: "Y"
+      expect:
+          shows: "[true]\n1, ＿, 4⟦⟧\np, Y, d\nx, ＿, y⟦⟧\n[Y]"
+          showsOf: [{ name: ptl, shows: "p, Y, d" }]
+          diagnostics:
+                - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
+                - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
+    - do: reload
+      expect:
+          shows: "[true]\n1, ＿, 4⟦⟧\np, Y, d\nx, ＿, y⟦⟧\n[Y]"
+          showsOf: [{ name: ptl, shows: "p, Y, d" }]
+          diagnostics:
+                - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
+                - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          shows: "[false]\n1, ＿, 4⟦⟧\np, X, d\nx, ＿, y⟦⟧\n[X]"
+          showsOf: [{ name: ptl, shows: "p, X, d" }]
           diagnostics:
                 - { level: error, marks: <conditionalContent><case condition="$b">2 3</case></conditionalContent> }
                 - { level: error, marks: <repeat for="u v" valueName="w"><text>$w</text> q</repeat> }
@@ -5941,11 +5978,18 @@ expectedFailures:
             - "after step 1 (typeText): no error"
             - "after step 2 (setBoolean): shows"
             - "after step 2 (setBoolean): no error"
+            - "after step 3 (typeText): shows"
+            - "after step 3 (typeText): no error"
+            - "after step 4 (reload): shows"
+            - "after step 4 (reload): no error"
+            - "after step 5 (setBoolean): shows"
+            - "after step 5 (setBoolean): no error"
     cells:
         ref: "#4273, #3822"
         reason: "a conditional and a repeat among a list's items are each an error at the list (cells-no-default-prop), and typing fails"
         fails:
             - "after the load: shows"
+            - "after the load: ptl shows"
             - "after the load: no error"
             - "after the load: unexpected error cells-no-default-prop"
             - "after the load: unexpected error cells-value-does-not-fit"
@@ -6662,7 +6706,13 @@ doenetML: |
     <p><list name="h" type="boolean" hide>true true false</list></p>
     <p><list name="l" type="boolean"><boolean>false</boolean> $h <boolean hide>true</boolean> <list extend="$h" hide="false"/></list></p>
     <p><list extend="$l" maxNumber="6"/> $l.numItems</p>
-expect: { shows: "false, true, true, false false, true 8" }
+expect:
+    shows: "false, true, true, false false, true 8"
+    references:
+        - { ref: "$l[2]", value: true }
+        - { ref: "$l[3]", value: true }
+        - { ref: "$l[4]", value: false }
+        - { ref: "$l[5]", value: true }
 expectedFailures:
     cells:
         ref: "#4278"

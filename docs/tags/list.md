@@ -715,6 +715,16 @@ expect:
 ```
 
 ```yaml case
+principle: LISTS-2.11
+name: a list nested two deep is cut to its own maxNumber before each join, in a list of booleans
+doenetML: |
+    <p><list name="b1" type="boolean" maxNumber="7"><boolean>true</boolean> <list name="b2" type="boolean" maxNumber="2">true false true false</list> <boolean>false</boolean> <list name="b3" type="boolean" maxNumber="4"><list name="b4" type="boolean" maxNumber="2"><boolean>false</boolean> <list name="b5" type="boolean">false true</list></list> <list name="b6" type="boolean">false true true</list></list></list></p>
+    <p>$b2 | $b3 | $b4 | $b5 | $b6</p>
+expect:
+    shows: "true, true, false, false, false, false, false true, false | false, false, false, true | false, false | false, true | false, true, true"
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.8
 name: a maxNumber from an input is followed as it grows and shrinks, and while blank sets no limit
 doenetML: |

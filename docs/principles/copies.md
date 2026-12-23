@@ -1204,6 +1204,10 @@ steps:
       name: c.h
       value: "7"
       expect: { shows: "[1] 1 [7] 7" }
+    - do: typeMath
+      name: h
+      value: "3"
+      expect: { shows: "[3] 3 [7] 7" }
 ```
 
 ```yaml case
