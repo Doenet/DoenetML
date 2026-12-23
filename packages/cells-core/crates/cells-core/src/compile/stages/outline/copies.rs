@@ -386,6 +386,9 @@ impl Outlining<'_> {
         let scope = self.rd().child_scope(t, e);
         let ne = self.push_elem_visible_to(t, NodeId::NONE, cc_ty, StrId::NONE, scope, e)?;
         let plan = self.ar.refs[p.index()].clone();
+        // Each case's element is made as the one written is: a copy's
+        // inputs are its own, an extend's its referent's (ADR 0056).
+        let copy = self.outlined(t).elems[e.index()].copy;
         let mut branches = Vec::with_capacity(def.branches.len());
         for (k, (&b, &x)) in def.branches.iter().zip(xs).enumerate() {
             let bt = self.push_template(Some((t, ne)));
@@ -414,6 +417,7 @@ impl Outlining<'_> {
                         ));
                     };
                     let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
+                    self.outlined_mut(bt).elems[r.index()].copy = copy;
                     let inner_ne = self.copy_cases(bt, r, rp, icid, &ixs, held)?;
                     self.outlined_mut(bt).elems[r.index()].children = vec![Child::Elem(inner_ne)];
                     self.work.to_plan.push((bt, r));
@@ -422,7 +426,9 @@ impl Outlining<'_> {
                 _ => {
                     let ty = x_el.component_type;
                     let r = self.add_synthetic(bt, ty, StrId::NONE);
-                    self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
+                    let el = &mut self.outlined_mut(bt).elems[r.index()];
+                    el.extend = Some(rp);
+                    el.copy = copy;
                     self.expand_container_copy(bt, r)?;
                     self.work.to_plan.push((bt, r));
                     r
@@ -864,9 +870,11 @@ impl Outlining<'_> {
         }
         // A select extended is shown again whole (ADR 0140).
         self.ar.whole_select = self.dast.str(node) == "select";
+        self.ar.case_copy = true;
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
         self.ar.whole_grid = false;
         self.ar.whole_select = false;
+        self.ar.case_copy = false;
         let p = p?;
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,
@@ -1204,12 +1212,11 @@ impl Outlining<'_> {
         // Planned to find what it names, recording no error: one that
         // names nothing is planned again once the repeats' items are
         // typed, and reported then if it still names nothing.
-        let p = match Reader::new(self.dast, &self.settled).plan_ref_naming(
-            &mut self.ar,
-            t,
-            scope,
-            m,
-        ) {
+        self.ar.case_copy = true;
+        let planned =
+            Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        self.ar.case_copy = false;
+        let p = match planned {
             Ok(p) => Some(p),
             Err(_) => {
                 self.unnamed_refs.push((t, scope, m));

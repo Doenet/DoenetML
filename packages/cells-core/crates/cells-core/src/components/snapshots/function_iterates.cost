@@ -5,4 +5,4 @@ a function of several variables iterates a tuple: cells 18 · essential 0 · con
 its lists are the iterates' values, with the initial value first in one: cells 12 · essential 1 · constant 8 · instrs 3 · components 7
 the iterates of a function of several variables are tuples: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 an index picks an iterate, and a sum of them is a number: cells 43 · essential 1 · constant 19 · instrs 23 · components 13
-a typed list of its iterates has one entry per iterate: cells 52 · essential 0 · constant 29 · instrs 23 · components 19
+a typed list of its iterates has one entry per iterate: cells 56 · essential 0 · constant 33 · instrs 23 · components 19

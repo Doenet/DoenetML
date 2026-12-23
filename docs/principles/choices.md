@@ -3573,15 +3573,17 @@ expectedFailures:
             - 'after step 3 (load): no error at "$k"'
             - 'after step 3 (load): unexpected error doenet-e0005 at "<option copy=\"$k\"/>"'
     cells:
-        ref: "#3836, #3894, #4595"
-        reason: "copy on a <case> is not read, so there is no cycle, and the index after $outer.cc is refused (cells-banned); an <option copy> of the option holding it, through a nested select, stops the core"
+        ref: "#3836, #3894"
+        reason: "a branch that copies the one it is in is an error (#4595), but the whole choice is drawn as error boxes, and an index after $outer.cc or an extend of $outer reads none of it"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$k"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$k\"/>"'
-            - 'after the load: unexpected error cells-banned at "$outer.cc[1]"'
-            - 'after step 1 (load): RuntimeError: unreachable: The cells core stopped: memory access out of bounds. Load the document again, from its last saved state.'
-            - 'after a save and reload: Error: This headless core has been terminated.'
+            - 'after the load: unexpected error doenet-w0104 at "$outer.cc[1]"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error doenet-w0104 at "$outer.cc[1]"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): unexpected error doenet-e0065 at "<math extend=\"$outer\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): unexpected error cells-unsupported at "<math extend=\"$outer\"/>"'
 ```
 
 ```yaml case

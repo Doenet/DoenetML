@@ -178,10 +178,13 @@ async function snapshot(page) {
         // An id React's `useId` made differs from one load to the next,
         // as does an opaque id the cells core gives a component that
         // hides its authored order (`_oid_`, keyed by the host's entropy:
-        // a matching's selects, CORE-REQUESTS row 64): such a control is
+        // a matching's selects, CORE-REQUESTS row 64), and the `_id_<n>`
+        // of a component with no name, `n` its element id, which counts
+        // the components made so far (a matrix input's cells, made as it
+        // grows, are made at the load after a reload): such a control is
         // named by its place instead.
         const stable = (id) =>
-            id && !/^_r_|^:r|^«r|^_oid_/.test(id) ? id : null;
+            id && !/^_r_|^:r|^«r|^_oid_|^_id_\d/.test(id) ? id : null;
         let place = 0;
         const name = (el) =>
             stable(el.id) ||
@@ -241,7 +244,12 @@ async function snapshot(page) {
  *   viewer's panel about the document (the diagnostics themselves are
  *   restored, DIAGNOSTICS-2.6, and are compared where they are drawn);
  * - the class names CodeMirror generates for its styles (`ͼ1z`), which
- *   follow its focus and theme, not the code typed.
+ *   follow its focus and theme, not the code typed;
+ * - what a screen-reader-only live region last announced (a matching's
+ *   "All matches cleared."): an announcement of a change the reader just
+ *   made, not the reader's work, which a reload has nothing to announce
+ *   about. The region itself is compared, and anything a live region shows
+ *   on screen.
  */
 function viewerOnly(nodes) {
     const out = [];
@@ -252,6 +260,12 @@ function viewerOnly(nodes) {
         if (
             /(^|\.)(description-popover|diagnostic-panel)([.\[]|$)/.test(n.sig)
         ) {
+            skipBelow = n.d;
+            continue;
+        }
+        // A screen-reader-only announcement: the region, not what it said.
+        if (/visually-hidden/.test(n.sig) && /aria-live=/.test(n.sig)) {
+            out.push(n);
             skipBelow = n.d;
             continue;
         }

@@ -193,6 +193,13 @@ const TEXT_STYLE_KEYS: [&str; 4] = [
 /// list the core resolves that default as style 1, the list's `marker`
 /// counting as graphical (#4042, comment 7939327234).
 pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // A graphical object drawn as text (a function in a paragraph) is in
+    // the text color of where it sits: its own style is its drawing's in a
+    // graph (INHERITANCE-1.5).
+    let c = match r.doc.parent(c) {
+        Some(p) if r.doc.component_type(c).is_graphical() => p,
+        _ => c,
+    };
     if !r.doc.writes_style_number(c) {
         return;
     }
@@ -684,9 +691,15 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // Or a list of vectors' entry that is no coordinates (row 70).
         let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
             || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
+        // A coordinate that is no number shows its math (#3441).
         let entries: Vec<String> = cells
             .into_iter()
-            .map(|cell| math_number(r.cell(cell)))
+            .map(|cell| match r.cell(cell) {
+                v if crate::program::symbolic_handle(v).is_some() => {
+                    r.number_shown_latex(v, &crate::sym::Display::default())
+                }
+                v => math_number(v),
+            })
             .collect();
         let latex = match &entries[..] {
             _ if missing => BLANK.to_string(),

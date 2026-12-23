@@ -800,8 +800,9 @@ an error at load, at the `for`, shown in place of the iterations.
 | `<repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>` | the second repeat shows `1 is labelled P1.` and `4 is labelled P2.` |
 | `<group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math>2</math><text>b</text></group><repeat for="$g1 $g2" valueName="d"><p>$d.P</p></repeat>` | an error at `$d.P` (today `e0093`): an error box in each iteration |
 
-**Exceptions.** Graphical objects of different tags (a point and a line) are not one type: write a
-repeat for each. A property after a collection is the collection's own, not each item's, so
+**Exceptions.** Graphical objects whose tags have no common tag an author can write (a point and
+a line) are not one type: write a repeat for each. Objects of tags built on one common tag are of
+the nearest such tag (LISTS-2.5): a `<rectangle>` and a `<triangle>` are polygons. A property after a collection is the collection's own, not each item's, so
 every item's property is read with a repeat over it or by index (`$r[2].P`); a slice for every
 item (`$r[:].P`) is not available: LISTS-2.3.
 
