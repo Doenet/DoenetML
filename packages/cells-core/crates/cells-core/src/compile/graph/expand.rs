@@ -80,6 +80,15 @@ impl<'c> Stamp<'c> {
                 self.set(s, Def::Const(Some(1.0)));
             }
         }
+        // And a choice input's `inline` written on it (#3692).
+        let plan = self.c.plans.templates[t.index()].plan(e);
+        if let Some((pi, v)) =
+            crate::components::own_copy_inline(component_type, |pi| plan.props.get(pi).cloned())
+            && pi < n
+        {
+            let s = self.g.port(t, e, pi);
+            self.set(s, Def::Const(Some(v)));
+        }
     }
 
     /// Place `$ref` child `id` of template `t`: the missing value is a

@@ -148,6 +148,11 @@ impl View {
             }
             if wrapped && self.is_list(doc, c, c) {
                 self.list_items(&mut r, c, &mut children, c);
+            } else if tag == "choiceInput" && super::inputs::choice_source(doc, c) != c {
+                // An extend of a choice input draws its source's choices
+                // (#3692), as a copy of a label draws the label's children.
+                let src = super::inputs::choice_source(doc, c);
+                self.children(&mut r, src, &mut children, src);
             } else if let Some(label) = label_copied {
                 // A copy of a label (`$ti.label`) draws the label's
                 // children, its markup kept (CORE-REQUESTS row 118).
