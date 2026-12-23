@@ -244,7 +244,12 @@ async function snapshot(page) {
  *   viewer's panel about the document (the diagnostics themselves are
  *   restored, DIAGNOSTICS-2.6, and are compared where they are drawn);
  * - the class names CodeMirror generates for its styles (`ͼ1z`), which
- *   follow its focus and theme, not the code typed.
+ *   follow its focus and theme, not the code typed;
+ * - what a screen-reader-only live region last announced (a matching's
+ *   "All matches cleared."): an announcement of a change the reader just
+ *   made, not the reader's work, which a reload has nothing to announce
+ *   about. The region itself is compared, and anything a live region shows
+ *   on screen.
  */
 function viewerOnly(nodes) {
     const out = [];
@@ -255,6 +260,12 @@ function viewerOnly(nodes) {
         if (
             /(^|\.)(description-popover|diagnostic-panel)([.\[]|$)/.test(n.sig)
         ) {
+            skipBelow = n.d;
+            continue;
+        }
+        // A screen-reader-only announcement: the region, not what it said.
+        if (/visually-hidden/.test(n.sig) && /aria-live=/.test(n.sig)) {
+            out.push(n);
             skipBelow = n.d;
             continue;
         }
