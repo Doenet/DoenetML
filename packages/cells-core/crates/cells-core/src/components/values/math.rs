@@ -105,6 +105,12 @@ component! {
         simplify: echo_choice(crate::components::values::math::SIMPLIFY),
         format: echo_choice(&["text", "latex"]),
         renderMode: echo_choice(&["inline", "display"]),
+        // What a full simplify assumes, its `assumptions` as written,
+        // else the blank; the symbols its text reads as functions, as
+        // written, else `f, g` (the current core's). Made only where read
+        // (ADR 0127).
+        assumptions: by_planner { derived, expr_of: assumptions },
+        functionSymbols: by_planner { text, derived },
         ..anchor
     }
     combined_props {
@@ -239,6 +245,10 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
             at.written,
             Wire::from(Source::Flow(Flow::MathWritten(id, post))),
         ));
+        // Planned where read, by `plan` (ADR 0127); a math made for
+        // another's part has neither.
+        planned.push((at.assumptions, Wire::absent()));
+        planned.push((at.functionSymbols, Wire::absent()));
     }
     wiring.set_planned(planned);
     wiring
@@ -295,6 +305,8 @@ fn assuming(
         Post::None.with_shapes(shapes.0, shapes.1),
     ));
     wiring.set_planned(Planned {
+        assumptions: Wire::absent(),
+        functionSymbols: Wire::absent(),
         expr: Wire::computed(
             OpSpec::Sym(SymKind::SimplifyAssuming { expand }),
             vec![held, assumed],
@@ -401,6 +413,8 @@ fn with_entry_cells(
     let ports = wiring.sequence_ports("entries");
     let at = Props::PORTS;
     wiring.set_planned(Planned {
+        assumptions: Wire::absent(),
+        functionSymbols: Wire::absent(),
         expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
         value: Source::value_of(at.expr, at.expr).into(),
         // It shows its `expr`, the tuple.
@@ -442,6 +456,40 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         }
     };
     let post = level_post(simplify, attrs.expand)?;
+    let mut wiring = planned_math(ctx, ty, coords, &attrs, post)?;
+    if ctx.reads_prop("assumptions") {
+        let assumed = match &attrs.assumptions {
+            Some(nodes) => Source::sym_expr(ctx.lenient_math(nodes)?, Post::None),
+            None => Source::constant(crate::program::MISSING),
+        };
+        wiring.set_planned([(Props::PORTS.assumptions, Wire::from(assumed))]);
+    }
+    if ctx.reads_prop("functionSymbols") {
+        let written = ctx.written_attr_text("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .collect::<Vec<_>>()
+                .join(", ")
+        });
+        let id = ctx.intern(written.as_deref().unwrap_or("f, g"));
+        wiring.set_planned([(
+            Props::PORTS.functionSymbols,
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))),
+        )]);
+    }
+    Ok(wiring)
+}
+
+/// Its expression and value, as written and as `simplify`, `expand`,
+/// `createVectors`, `createIntervals`, `assumptions` and `valueOnBlank`
+/// make them.
+fn planned_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    coords: bool,
+    attrs: &Attrs,
+    post: Post,
+) -> Result<ElemWiring> {
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries, post)?,
         ParsedMath::Expr(id) => {

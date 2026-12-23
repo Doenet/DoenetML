@@ -1202,3 +1202,26 @@ fn an_award_of_a_group_of_a_collect_of_maths_is_a_list() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()), "1");
 }
+
+/// A select's pick of a list, and a group holding a reference to it, are
+/// lists as an answer's content: the input it makes takes one (#3668).
+#[test]
+fn a_pick_of_a_list_and_a_group_of_a_reference_to_it_are_lists() {
+    for content in ["$sl", "$g"] {
+        let mut doc = load(&format!(
+            r#"<setup><select name="sl"><option><list>1 2</list></option></select><group name="g">$sl</group></setup><answer name="a">{content}</answer><p name="c">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, "1, 2").unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("c").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}

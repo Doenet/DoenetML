@@ -986,6 +986,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => v(0),
             };
         }
+        SymKind::EntriesVector => {
+            out[0] = match shaped(engine, cells, inputs) {
+                Some(h) => crate::sym::math_ops::entries_vector(engine, h).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::AsMatrix => {
             out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => engine.as_matrix(h).to_value(),

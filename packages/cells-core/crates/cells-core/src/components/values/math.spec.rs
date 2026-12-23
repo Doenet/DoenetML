@@ -542,4 +542,15 @@ spec! {
                   <list name="l" type="math"><m>x^2</m> 2</list>"#;
         expect { "a.expr" = "x^2", "b.expr" = "y + 1", "l.numItems" = 2 }
     }
+
+    // Its entries as a vector and by name, what it assumes, and the
+    // symbols it reads as functions, read back (#2866).
+    case "a math's vector, x, assumptions, functionSymbols and draggable" {
+        doenet r#"<math name="v">(1,2,3)</math><math name="w">(1,2)'</math><matrix name="c"><column>4 5</column></matrix>
+                  <math name="m" simplify assumptions="x > 0" functionSymbols="h k">sqrt(x^2)</math><math name="n">h(2)</math>
+                  <math name="d" draggable="false">1</math><text name="g">$v.draggable $d.draggable</text>
+                  <text name="t">$v.vector|$w.vector|$c.vector|$v.vector[2]|$v.y|$m.assumptions|[$n.assumptions]|$m.functionSymbols|$n.functionSymbols</text>"#;
+        expect { "t.value" = "(1, 2, 3)|(1, 2)|(4, 5)|2|2|x > 0|[＿]|h, k|f, g", "g.value" = "true false" }
+        diagnostics []
+    }
 }
