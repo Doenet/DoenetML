@@ -3354,3 +3354,31 @@ fn a_legend_label_for_an_object_is_not_its_own_label() {
     let legend = serde_json::to_string(&props(element(&root, &v, &doc, "lg"))).unwrap();
     assert!(legend.contains("a point"), "{legend}");
 }
+
+/// A label written in a caption, a title or code text labels nothing: it is
+/// drawn where it is written, as DoenetViewer draws it.
+#[test]
+fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
+    for (tag, wrap) in [
+        ("caption", "<figure>{}<p>z</p></figure>"),
+        ("title", "<section>{}</section>"),
+        ("c", "<p>{}</p>"),
+        ("tag", "<p>{}</p>"),
+        ("attr", "<p>{}</p>"),
+    ] {
+        let src = wrap.replace(
+            "{}",
+            &format!(r#"<{tag} name="x"><label name="l">Lab</label> more</{tag}>"#),
+        );
+        let doc = load(&src).unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let label = element_id(&root, &view, &doc, "l");
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "x") else {
+            panic!("{tag}: an error box");
+        };
+        assert!(
+            matches!(children.first(), Some(FlatDastContent::Element(e)) if e.id == label),
+            "{tag}: its label is drawn first, in place: {children:?}"
+        );
+    }
+}
