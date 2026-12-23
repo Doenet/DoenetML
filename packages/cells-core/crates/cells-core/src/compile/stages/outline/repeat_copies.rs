@@ -186,7 +186,9 @@ impl Outlining<'_> {
     fn rebuilds(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
-        el.node != NodeId::NONE
+        // Written, or rebuilt from what is written (a repeat in a copy
+        // that is copied again, #3868).
+        (el.node != NodeId::NONE || el.source != NodeId::NONE)
             && !el.cloned
             && rebuilt_on_copy(ty)
             && !self.tables[t.index()].is_box(e)

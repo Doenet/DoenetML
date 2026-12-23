@@ -159,20 +159,27 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
-            let lists: Vec<(usize, Option<u8>, Collection)> = self.c.plans.templates[t.index()]
-                .plan(e)
-                .props
-                .iter()
-                .enumerate()
-                .filter_map(|(pi, p)| match p {
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Values { first },
-                        over: over @ (Collection::Iterations | Collection::Gathered),
-                    })) => Some((pi, *first, *over)),
-                    _ => None,
-                })
-                .collect();
-            for (pi, first, over) in lists {
+            // Each a list of values, or of products where each iteration
+            // holds several (ADR 0136).
+            let lists: Vec<(usize, Option<u8>, Collection, bool)> = self.c.plans.templates
+                [t.index()]
+            .plan(e)
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Values { first },
+                    over: over @ (Collection::Iterations | Collection::Gathered),
+                })) => Some((pi, *first, *over, false)),
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Products,
+                    over: over @ Collection::Iterations,
+                })) => Some((pi, None, *over, true)),
+                _ => None,
+            })
+            .collect();
+            for (pi, first, over, products) in lists {
                 // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<GraphNode> = first
                     .map(|f| self.slot(c, usize::from(f)))
@@ -200,12 +207,35 @@ impl<'c> Stamp<'c> {
                         _ => Vec::new(),
                     },
                 };
+                // The one stamped iteration's components: an entry's worth.
+                let per = crate::limits::byte(items.len());
                 for item in items {
                     let ty = self.component_type(item);
                     // The expression its value stands for, a math's handle,
                     // and the value, a lowered math's or a number's number.
-                    let pair = match ty.math_list_ports() {
-                        Some((expr, value)) => (
+                    let coords = ty
+                        .lists_as_coords()
+                        .then(|| ty.default_sel())
+                        .flatten()
+                        .and_then(|sel| self.sel_slots(item, sel));
+                    let pair = match (coords, ty.math_list_ports()) {
+                        // A point's or a vector's coordinates: the tuple of
+                        // them, one alone its number.
+                        (Some(xs), _) => {
+                            let missing = self.missing();
+                            let xs: Vec<GraphNode> =
+                                xs.into_iter().map(|x| x.unwrap_or(missing)).collect();
+                            match xs[..] {
+                                [one] => (self.constant(f64::NAN), one),
+                                _ => {
+                                    let n = crate::limits::byte(xs.len());
+                                    let tuple =
+                                        self.op(t, OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), xs);
+                                    (tuple, self.constant(f64::NAN))
+                                }
+                            }
+                        }
+                        (None, Some((expr, value))) => (
                             match expr {
                                 Some(x) => self.slot(item, x),
                                 None => self.constant(f64::NAN),
@@ -214,7 +244,7 @@ impl<'c> Stamp<'c> {
                         ),
                         // A value the element types: read as a number here;
                         // the build reads it as its cell is typed.
-                        None => match ty
+                        (None, None) => match ty
                             .value_typed_by_element()
                             .then(|| ty.default_prop().and_then(|p| ty.prop_index(p)))
                             .flatten()
@@ -227,10 +257,12 @@ impl<'c> Stamp<'c> {
                 }
                 let s = self.slot(c, pi);
                 self.g.counted.push(s);
-                self.set(
-                    s,
-                    Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)), inputs),
-                );
+                let kind = if products {
+                    SymKind::ListOfProducts { per }
+                } else {
+                    SymKind::ListOfMath
+                };
+                self.set(s, Def::op(GraphOp::Spec(OpSpec::Sym(kind)), inputs));
             }
         }
     }

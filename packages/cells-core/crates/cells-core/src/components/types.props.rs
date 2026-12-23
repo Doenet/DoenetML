@@ -208,6 +208,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
     ("ownNumber", Is(C::Integer)),
+    // What a math assumes, and the symbols it reads as functions.
+    ("assumptions", Is(C::Math)),
+    ("functionSymbols", Is(C::Text)),
     // Whether a section's heading bar shows its credit, not its progress.
     ("completedColorRequiresCredit", Is(C::Boolean)),
     // A figure's caption's text; a footnote's marker.
@@ -494,7 +497,6 @@ impl ComponentType {
             | Footnote
             | PostponeRenderContainer
             | SbsGroup
-            | Latex
             | Pretext
             | Article
             | Book
@@ -797,6 +799,14 @@ impl ComponentType {
                 ("value", Is(Text)),
                 // What it reads as (#2988): its characters, words and list
                 // items counted, and the math it is.
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
+            // Its LaTeX, that read as math, and what it reads as (#2866).
+            Latex => &[
+                ("value", Is(Text)),
                 ("numWords", Is(Integer)),
                 ("numListItems", Is(Integer)),
                 ("math", Is(Math)),
@@ -1243,7 +1253,7 @@ impl ComponentType {
                 ("hidden", Is(Boolean)),
             ],
             Collect => &[("values", Is(Math))],
-            RepeatFor => &[("values", Is(Math))],
+            RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -1257,6 +1267,7 @@ impl ComponentType {
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
                 ("values", Is(Math)),
+                ("products", Is(Math)),
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
@@ -1535,6 +1546,9 @@ impl ComponentType {
                 ("asList", Is(Math)),
             ],
             Chart => &[
+                ("aspectRatio", Is(Number)),
+                ("barWidth", Is(Number)),
+                ("title", Is(Text)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),

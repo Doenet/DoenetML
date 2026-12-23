@@ -209,6 +209,7 @@ pub(crate) fn compile(
     })?;
     plans.styles = styles.clone();
     let (warnings, written_maths) = warnings;
+    style_zero_warnings(&plans, &mut list);
     // The check's warnings are the document's: no build finds one the
     // check did not (ADR 0014). With them, the lint findings,
     // the boxes' errors and the planners' warnings, which the loop added.
@@ -239,6 +240,40 @@ pub(crate) fn compile(
             styles,
         }),
     })
+}
+
+/// A graphical object's `styleNumber` given by a reference to a value the
+/// DoenetML gives as 0, which nothing writes: decided by the DoenetML, a
+/// warning at the attribute, the 0 read as if it weren't written (ADR
+/// 0126, decision 5; DIAGNOSTICS-2.2). One the document can change is no
+/// diagnostic.
+fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
+    for z in &plans.style_zero {
+        let Some(tpl) = plans.templates.get(z.template.index()) else {
+            continue;
+        };
+        let Some(el) = tpl.sealed.elems.get(z.elem.index()) else {
+            continue;
+        };
+        let attrs = tpl
+            .checked
+            .attrs
+            .get(el.slot_off.index() + z.port)
+            .copied()
+            .unwrap_or_default();
+        if attrs.has(PortAttrs::WRITABLE) {
+            continue;
+        }
+        let mut d = Diagnostic::warning(
+            "doenet-i0048",
+            Some(z.node),
+            "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
+        );
+        d.attribute = Some("styleNumber".to_string());
+        if !list.iter().any(|w| w.node == d.node && w.code == d.code) {
+            list.push(d);
+        }
+    }
 }
 
 /// A blank written in a `<math>` an input or an action writes to is an
@@ -519,6 +554,7 @@ impl Compiler {
             list_answers,
             latex_texts,
             inlined_refs,
+            style_zero,
             ..
         } = ar;
         let Settled {
@@ -555,6 +591,7 @@ impl Compiler {
             expr_class: Vec::new(),
             variants: Arc::new(variants),
             list_answers: list_answers.into(),
+            style_zero,
         };
         // Equal computations share one cell (ADR 0033), once every port's
         // type is known.
@@ -705,7 +742,27 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
         let reads_values = ComponentType::from_tag(dast.str(n))
             .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root));
-        values_read |= reads_values && dast.children(n).iter().any(|&c| is_collection(c));
+        // Through groups of one, each standing for what it holds
+        // (LISTS-2.4, #3668).
+        let held = |mut c: crate::dast::NodeId| {
+            for _ in 0..8 {
+                if is_collection(c) {
+                    return true;
+                }
+                if dast.kind(c) != crate::dast::NodeKind::Element || dast.str(c) != "group" {
+                    return false;
+                }
+                let mut kids = dast.children(c).iter().copied().filter(|&k| {
+                    !(dast.kind(k) == crate::dast::NodeKind::Text && dast.str(k).trim().is_empty())
+                });
+                match (kids.next(), kids.next()) {
+                    (Some(one), None) => c = one,
+                    _ => return false,
+                }
+            }
+            false
+        };
+        values_read |= reads_values && dast.children(n).iter().any(|&c| held(c));
         if is_collection(n)
             && let Some(a) = dast.attr_peek(n, "name")
         {
@@ -726,6 +783,26 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
     }
     if values_read && let Some(&name) = all.iter().find(|&&a| a == "values") {
+        read.push(name);
+    }
+    // What math reads of a repeat whose iterations each hold several
+    // (ADR 0136): read as `values` is, where a collection writes more
+    // than one element in its template.
+    let several = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            is_collection(n)
+                && dast
+                    .children(n)
+                    .iter()
+                    .filter(|&&c| dast.kind(c) == crate::dast::NodeKind::Element)
+                    .count()
+                    > 1
+        });
+    if values_read
+        && several
+        && let Some(&name) = all.iter().find(|&&a| a == "products")
+    {
         read.push(name);
     }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {

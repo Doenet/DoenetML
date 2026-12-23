@@ -1770,6 +1770,14 @@ impl ComponentType {
             })
     }
 
+    /// Whether a math list reads an item of this type as the tuple of its
+    /// coordinates (`SymKind::ListOfMath`): a point's or a vector's, of
+    /// as many as it has (a repeat of points read as a value).
+    pub fn lists_as_coords(self) -> bool {
+        matches!(self.text_kind(), Some(TextKind::Coords(..)))
+            && matches!(self.default_sel(), Some(PropSel::Parts { .. }))
+    }
+
     /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
     /// its expression's port (None for a number, held as one) and its
     /// value's. None for a text, boolean or point.
@@ -2483,7 +2491,13 @@ mod tests {
         // around writes it (a section's `completedColorRequiresCredit`).
         // `ref_written_choice_texts`: the choices a literal newValue of an
         // updateValue must name (#4120).
-        const PLAN_CTX_METHODS: usize = 147;
+        // `ref_never_shown`: a conditionalContent whose conditions are all
+        // written false, which an updateValue can never act on (#4120).
+        // `expr_reads_nothing`: a simplified math of text alone holds what
+        // is written to it, shown simplified (#4325).
+        // `ref_written_content`: a math input's prefillLatex naming an
+        // element is that element's literal LaTeX (#2996).
+        const PLAN_CTX_METHODS: usize = 150;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

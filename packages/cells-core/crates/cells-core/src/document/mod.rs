@@ -190,7 +190,7 @@ pub struct Loaded {
     /// For each error diagnostic, by index, the nodes from its cause up to
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
-    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, error_boxes::Cause)>>,
     /// Each DAST node's tag (or text), by node: the tag an element was
     /// written with, which a type with several tags does not keep.
     pub(crate) written: Arc<Vec<StrId>>,
@@ -512,11 +512,24 @@ impl Document {
         {
             return true;
         }
+        // A copy's input is its referent's again (ADR 0056): the answer
+        // it copies decides.
         self.components.dast_node[input.index()] == crate::dast::NodeId::NONE
-            && self.parent(input).is_some_and(|a| {
-                self.loaded
-                    .list_answers
-                    .contains(&self.components.dast_node[a.index()])
+            && self.parent(input).is_some_and(|mut a| {
+                for _ in 0..16 {
+                    if self
+                        .loaded
+                        .list_answers
+                        .contains(&self.components.dast_node[a.index()])
+                    {
+                        return true;
+                    }
+                    match self.components.referent[a.index()] {
+                        r if r != CompIdx::NONE && r != a => a = r,
+                        _ => return false,
+                    }
+                }
+                false
             })
     }
 

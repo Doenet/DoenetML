@@ -119,19 +119,14 @@ steps:
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
+        ref: "#4176"
+        reason: "a sequence of run-time length among a for's pieces is one iteration holding the sequence as a tuple, not an iteration per entry"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"0 $s $s10\"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop"
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop"
             - "after step 3 (typeMath): shows"
-            - "after step 3 (typeMath): unexpected error cells-no-default-prop"
             - "after step 4 (reload): shows"
-            - "after step 4 (reload): unexpected error cells-no-default-prop"
 ```
 
 ```yaml case
@@ -767,14 +762,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the updateValue is a button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1374,21 +1361,6 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#3178, #3823"
-        reason: "no warning at either binding; the write through the <number> template runs back through the product into l[2] (7.5)"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after the load: no warning at "<mathInput name=\"mim\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1413,15 +1385,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"u2\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"u2\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
 ```
@@ -1590,14 +1553,6 @@ steps:
                 }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding to a generated value: the input snaps back silently"
         fails:

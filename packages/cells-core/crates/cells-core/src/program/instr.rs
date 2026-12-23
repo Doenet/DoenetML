@@ -583,6 +583,14 @@ pub enum SymKind {
     /// ([`AggOp::Values`](crate::components::AggOp::Values)), which may
     /// hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
+    /// [`SymKind::ListOfMath`]'s pairs, each `per` of them one entry,
+    /// their product: a repeat's iterations of several read in math
+    /// ([`AggOp::Products`](crate::components::AggOp::Products), ADR
+    /// 0136). One-way.
+    ListOfProducts {
+        /// Values per entry.
+        per: u8,
+    },
     /// A capped list read whole as one value (ADR 0041 decision 5): input
     /// 0 its live length, then its `n` entries of `width` cells each (a
     /// tuple when more than one). The first live entries: none the
@@ -647,6 +655,14 @@ pub enum SymKind {
     /// ([`crate::sym::extract::OPERATORS`]): a lookup that makes none, the
     /// missing value for an operator not among them.
     MathOperator,
+    /// Input 0, a math, with `post` applied: a `<math simplify>` of text
+    /// alone, whose state holds what is written to it and whose
+    /// expression is that simplified (the current core simplifies a
+    /// value written to it). A request writes its input.
+    Normalize {
+        /// What to do to the input.
+        post: Post,
+    },
     /// Inputs (math, assumptions): the math simplified under the
     /// assumptions (a relation, an `and` of them, or a list of either;
     /// none when not a math), expanded first when the flag says: a
@@ -717,6 +733,11 @@ pub enum SymKind {
     /// itself, anything else a list of it: a math input's `list` (#2996).
     /// One-way.
     EntriesList,
+    /// Input 0 a math read as a vector, as the current core's `vector`:
+    /// the tuple of its entries (a list's, tuple's or vector's, a one-row
+    /// or one-column matrix's, a vector transposed's), one alone itself.
+    /// One-way.
+    EntriesVector,
     /// A list of texts a reader typed (input 0, split at commas outside
     /// matching brackets, each entry trimmed), or the `typed` texts first
     /// (a condition's list of texts, a comma in each kept), compared with
@@ -1315,7 +1336,7 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
-            SymKind::Substitute { .. } => 1,
+            SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
             // The text or the math at the place asked, to what it reads.
@@ -1468,6 +1489,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ListOfProducts { .. }
                 | SymKind::ListAsTuple
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
@@ -1483,6 +1505,7 @@ impl SymKind {
                 | SymKind::PiecewiseCases
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
+                | SymKind::Normalize { .. }
                 | SymKind::MathOnBlank
                 // Its first output, the set; the second a number; the
                 // third its listing.
@@ -1495,6 +1518,7 @@ impl SymKind {
                 | SymKind::Substitute { .. }
                 | SymKind::SetToList
                 | SymKind::EntriesList
+                | SymKind::EntriesVector
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
                 | SymKind::MatrixLines { .. }
@@ -1662,7 +1686,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
-            OpSpec::Sym(SymKind::ListOfMath) => usize::MAX,
+            OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
@@ -1691,6 +1715,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
             OpSpec::Sym(SymKind::MathOperator) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
+            OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
@@ -1711,6 +1736,7 @@ impl OpSpec {
                 SymKind::SetToList
                 | SymKind::ListAsTuple
                 | SymKind::EntriesList
+                | SymKind::EntriesVector
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
                 | SymKind::MatrixLines { .. }
@@ -1740,9 +1766,12 @@ impl OpSpec {
             // A math's written text last, where it has one (#3471).
             OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
             // A math, then, where it may be lowered to one, its number.
-            OpSpec::Sym(SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. }) => {
-                n == 1 || n == 2
-            }
+            OpSpec::Sym(
+                SymKind::EntriesList
+                | SymKind::EntriesVector
+                | SymKind::AsMatrix
+                | SymKind::MatrixLines { .. },
+            ) => n == 1 || n == 2,
             // A style number, then whether it is filled and its sides.
             OpSpec::Sym(SymKind::StyleText { .. }) => n >= 1 && n <= 3,
             // A domain and at least one piece, after the input or range.
@@ -1762,7 +1791,7 @@ impl OpSpec {
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
             // Any number of entries, none included.
-            OpSpec::Sym(SymKind::ListOfMath) => true,
+            OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
             OpSpec::Sym(SymKind::PiecewiseCases) => n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS),
             _ => self.arity() == n,
@@ -1976,6 +2005,7 @@ mod arity {
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
             OpSpec::Sym(SymKind::ListOfMath),
+            OpSpec::Sym(SymKind::ListOfProducts { per: 2 }),
             OpSpec::Sym(SymKind::ListJoin {
                 n: 2,
                 lists: 0b01,
@@ -2044,6 +2074,9 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::MathOperator),
             OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
+            OpSpec::Sym(SymKind::Normalize {
+                post: Post::Simplify,
+            }),
             OpSpec::Sym(SymKind::MathOnBlank),
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
@@ -2058,6 +2091,7 @@ mod arity {
             OpSpec::Sym(SymKind::SetToList),
             OpSpec::Sym(SymKind::ListAsTuple),
             OpSpec::Sym(SymKind::EntriesList),
+            OpSpec::Sym(SymKind::EntriesVector),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
             OpSpec::Sym(SymKind::MatrixLines { cols: false }),
@@ -2265,6 +2299,7 @@ mod arity {
                     SymKind::NumberPlace { .. } => 101,
                     SymKind::NotationText { .. } => 102,
                     SymKind::EntriesList => 103,
+                    SymKind::EntriesVector => 118,
                     SymKind::AsMatrix => 104,
                     SymKind::MatrixSizeList => 105,
                     SymKind::TextListEquals { .. } => 106,
@@ -2276,13 +2311,15 @@ mod arity {
                     SymKind::TextItemsNamed { .. } => 112,
                     SymKind::SheetEvaluated => 115,
                     SymKind::ListAsTuple => 114,
+                    SymKind::ListOfProducts { .. } => 117,
+                    SymKind::Normalize { .. } => 119,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 145;
+    const N_TAGS: usize = 148;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2352,7 +2389,10 @@ mod arity {
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 OpSpec::Sym(
-                    SymKind::EntriesList | SymKind::AsMatrix | SymKind::MatrixLines { .. },
+                    SymKind::EntriesList
+                    | SymKind::EntriesVector
+                    | SymKind::AsMatrix
+                    | SymKind::MatrixLines { .. },
                 ) => 2,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),

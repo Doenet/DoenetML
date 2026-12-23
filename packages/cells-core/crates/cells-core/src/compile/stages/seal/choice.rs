@@ -81,7 +81,7 @@ impl Seal<'_> {
                         .iter()
                         .map(|&b| match self.names.at(b, ROOT_SCOPE, name) {
                             NameHit::One(x) => Some(self.stands_for(b, x).1),
-                            _ => None,
+                            _ => self.through_unnamed_choice(b, name),
                         })
                         .collect();
                     // A group that stands for no one component (a group of
@@ -115,7 +115,10 @@ impl Seal<'_> {
                     // The empty path: each case's one element, of the type
                     // theirs join at (an extend of the choice, ADR 0076 §5).
                     if path.is_empty() {
-                        if empty_branch {
+                        // With no else, no one component an extend of it
+                        // could be; a value read of it is the shown case's,
+                        // the missing value while none is (#3668).
+                        if empty_branch && self.choice_seals[cid].read_whole.contains("") {
                             continue;
                         }
                         let per_branch: Option<Vec<ElemId>> = def
@@ -143,6 +146,42 @@ impl Seal<'_> {
                         });
                         if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
                             iface.insert(String::new(), (ty, per_branch));
+                        }
+                        continue;
+                    }
+                    // One name none of whose branches' roots see it in
+                    // the first: through an unnamed choice in a branch
+                    // (#3840), joined as above.
+                    if let [id] = path[..] {
+                        let name = self.names.path_text(&[id]);
+                        if iface.contains_key(&name) {
+                            continue;
+                        }
+                        let per_branch: Option<Vec<ElemId>> = def
+                            .branches
+                            .iter()
+                            .map(|&b| match self.names.at(b, ROOT_SCOPE, &name) {
+                                NameHit::One(x) => Some(self.stands_for(b, x).1),
+                                _ => self.through_unnamed_choice(b, &name),
+                            })
+                            .collect();
+                        let joined = per_branch.as_ref().and_then(|elems| {
+                            let types: Vec<ComponentType> = def
+                                .branches
+                                .iter()
+                                .zip(elems)
+                                .map(|(&b, &x)| self.stand_type(b, x))
+                                .collect();
+                            if types.iter().all(|&ty| ty == types[0]) {
+                                return Some(types[0]);
+                            }
+                            if types.iter().any(|ty| ty.plays(Role::Group)) {
+                                return None;
+                            }
+                            crate::components::types::join(&types)
+                        });
+                        if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
+                            iface.insert(name, (ty, per_branch));
                         }
                         continue;
                     }
@@ -184,7 +223,9 @@ impl Seal<'_> {
                         let error = self.not_in_interface(
                             ChoiceId::from_index(cid),
                             name,
-                            empty_branch && name.is_empty(),
+                            empty_branch
+                                && name.is_empty()
+                                && self.choice_seals[cid].read_whole.contains(name),
                         );
                         // At a reference that uses the name, when one is
                         // written: the error is the reference's, and the
@@ -338,6 +379,28 @@ impl Seal<'_> {
                 .collect();
         }
         vec![(t, x)]
+    }
+
+    /// The unnamed choice branch `b` holds as its one component, when the
+    /// one component of each of its branches is named `name` (#3840): an
+    /// interface member standing for its cases' components.
+    pub(super) fn through_unnamed_choice(&self, b: TemplateId, name: &str) -> Option<ElemId> {
+        let y = self.one_child(b)?;
+        let row = self.view(b).row(y);
+        let Body::Choice(icid) = row.body else {
+            return None;
+        };
+        if row.name != StrId::NONE {
+            return None;
+        }
+        let def = &self.choices[icid.index()];
+        let every = !def.branches.is_empty()
+            && def.branches.iter().all(|&ib| {
+                self.one_child(ib).is_some_and(
+                    |z| matches!(self.names.at(ib, ROOT_SCOPE, name), NameHit::One(w) if w == z),
+                )
+            });
+        every.then_some(y)
     }
 
     /// The one component branch template `b` holds at its top, beside

@@ -6,7 +6,6 @@
  * reason is a known failure naming its issue (`knownFailure` in
  * `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 import { expectNoColorContrastViolations } from "../../support/colorContrast";
 
 /**
@@ -634,40 +633,32 @@ describe(
             });
         }
 
-        knownFailure(
-            "#2921",
-            "the cells core has no alwaysVisible on bezierControls",
-            "bezier handles update after a dark-mode toggle",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
-                cy.get("#testRunner_toggleControls").should("exist");
+        it("bezier handles update after a dark-mode toggle", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
+            cy.get("#testRunner_toggleControls").should("exist");
 
-                cy.window().then((win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: DOENETML,
-                            darkMode: "light",
-                        },
-                        "*",
-                    );
-                });
-                cy.get("#g").should("exist");
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: DOENETML,
+                        darkMode: "light",
+                    },
+                    "*",
+                );
+            });
+            cy.get("#g").should("exist");
 
-                assertVisiblePointFillIncludesColor("#404040");
+            assertVisiblePointFillIncludesColor("#404040");
 
-                cy.window().then((win) => {
-                    win.postMessage(
-                        { usePrototype: true, darkMode: "dark" },
-                        "*",
-                    );
-                });
-                cy.get('[data-theme="dark"]').should("exist");
+            cy.window().then((win) => {
+                win.postMessage({ usePrototype: true, darkMode: "dark" }, "*");
+            });
+            cy.get('[data-theme="dark"]').should("exist");
 
-                assertVisiblePointFillIncludesColor("#b0b0b0");
-            },
-        );
+            assertVisiblePointFillIncludesColor("#b0b0b0");
+        });
     },
 );
 
