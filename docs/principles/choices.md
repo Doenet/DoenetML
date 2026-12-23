@@ -1038,12 +1038,6 @@ expect:
         - { ref: "$c[5]", value: 1.4 }
         - { ref: "$d[1]", value: 1 }
         - { ref: "$d[5]", value: 1.4 }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
-        fails:
-            - "after the load: shows"
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
