@@ -218,7 +218,47 @@ pub(crate) fn refuse_warnings(
             }
         }
     }
-    let findings = refuse::analyze(&cells, &asked);
+    let mut findings = refuse::analyze(&cells, &asked);
+    // An input in a repeat's iteration bound to a constant there (the
+    // iteration's index): neither computed nor a value a request may
+    // write, so no request on it lands (INTERACTION-1.1, INHERITANCE-1.6,
+    // #3178). The analysis finds nothing there, as for an action's unused
+    // slot, which is not asked.
+    {
+        let found: crate::fx::HashSet<GraphNode> = findings.iter().map(|(c, _)| *c).collect();
+        let mut extra = Vec::new();
+        for (at, &cell) in asked[..n_reader_asked].iter().enumerate() {
+            let comp = g.comps[owner[at].0];
+            let ty = comp.component_type;
+            // Bound by the author: a `bindValueTo`, or a reference as its
+            // content.
+            let bound = comp.elem.is_some_and(|(t, e)| {
+                let n = c.plans.templates[t.index()].row(e).node;
+                !n.is_none()
+                    && (c.dast.attr_peek(n, "bindValueTo").is_some()
+                        || c.dast
+                            .children(n)
+                            .iter()
+                            .any(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro))
+            });
+            if bound
+                && ty.response().is_some()
+                && !found.contains(&cell)
+                && cells.producer(cell).is_none()
+                && !cells.is_essential(cell)
+                && matches!(*cells.def(cell), Def::Const(Some(v)) if !v.is_nan())
+                && comp.elem.is_some_and(|(t, _)| t.index() != 0)
+            {
+                extra.push((cell, Finding::Nowhere));
+            }
+        }
+        if !extra.is_empty() {
+            let order: FxMap<GraphNode, usize> =
+                asked.iter().enumerate().map(|(i, &c)| (c, i)).collect();
+            findings.extend(extra);
+            findings.sort_by_key(|(c, _)| order[c]);
+        }
+    }
     // The findings come in the order of `asked`.
     let mut at = 0;
     let mut warnings = Vec::with_capacity(findings.len());
@@ -302,6 +342,31 @@ pub(crate) fn refuse_warnings(
         // change, or it is computed with no way back (a power, a
         // comparison). Warned at an input only (#3178); a drag through
         // such a value is ordinary (a coordinate written as a formula).
+        // An input's value an operator computes from several values with
+        // no way back to any (the max or min of several, a text of several
+        // pieces), or a value a repeat generates over a sequence, can never
+        // land either: warned the same (INTERACTION-1.1, INTERACTION-2.2,
+        // INHERITANCE-2.3, #3178).
+        let bound = node.is_some_and(|n| {
+            c.dast.attr_peek(n, "bindValueTo").is_some()
+                || c.dast
+                    .children(n)
+                    .iter()
+                    .any(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro)
+        });
+        let finding = match finding {
+            Finding::Unwritable { drops: false }
+                if ty.response().is_some()
+                    && bound
+                    && !on_index
+                    && cells
+                        .producer(cell)
+                        .is_some_and(|p| from_several(&g.defs[p.index()])) =>
+            {
+                Finding::Unwritable { drops: true }
+            }
+            finding => finding,
+        };
         if matches!(
             finding,
             Finding::Nowhere | Finding::Unwritable { drops: true }
@@ -381,6 +446,25 @@ pub(crate) fn refuse_warnings(
         });
     }
     Ok(warnings)
+}
+
+/// Whether `def` computes one value from several with no way back to any:
+/// the max or min of several values, a text joined from several pieces, or
+/// the value a repeat's iteration takes from a generated sequence (#3178).
+fn from_several(def: &Def) -> bool {
+    use crate::program::{Reduction, SymKind, VecOp};
+    let Def::Op(op) = def else {
+        return false;
+    };
+    match **op {
+        GraphOp::Spec(OpSpec::Vec(VecOp::Reduce {
+            op: Reduction::Max | Reduction::Min,
+            n,
+        })) => n >= 2,
+        GraphOp::Spec(OpSpec::Sym(SymKind::JoinWith { n, .. })) => n >= 2,
+        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => true,
+        _ => false,
+    }
 }
 
 /// The type of the component whose ports hold node `n`, if any.

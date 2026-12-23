@@ -517,13 +517,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$v</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
 ```
 
 ### repeat.index: the index is an integer, generated, and fixed
@@ -644,13 +637,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
 ```
 
 ```yaml case
@@ -741,18 +727,6 @@ steps:
                 }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding to a fixed value: the input snaps back silently"
         fails:
