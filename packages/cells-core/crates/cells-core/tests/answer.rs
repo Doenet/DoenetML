@@ -1202,3 +1202,87 @@ fn an_award_of_a_group_of_a_collect_of_maths_is_a_list() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()), "1");
 }
+
+/// A select's pick of a list, and a group holding a reference to it, are
+/// lists as an answer's content: the input it makes takes one (#3668).
+#[test]
+fn a_pick_of_a_list_and_a_group_of_a_reference_to_it_are_lists() {
+    for content in ["$sl", "$g"] {
+        let mut doc = load(&format!(
+            r#"<setup><select name="sl"><option><list>1 2</list></option></select><group name="g">$sl</group></setup><answer name="a">{content}</answer><p name="c">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, "1, 2").unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("c").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}
+
+/// A reference in a `<considerAsResponses>` naming no property is an
+/// error at it, and the answer records its other responses (#3680).
+#[test]
+fn a_reference_in_error_in_consider_as_responses_leaves_the_others() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<text name="t">hi</text> <point name="P">(1,2)</point><answer name="a"><considerAsResponses>$t.foo $P.X $t</considerAsResponses><award><when>true</when></award></answer><p name="p">$a.currentResponses.t</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "hi");
+}
+
+/// An input in a case not shown that a `<considerAsResponses>` names is
+/// a field of the answer by its name, missing until the case shows
+/// (#3680).
+#[test]
+fn an_input_in_a_case_not_shown_is_a_field_missing_until_shown() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="m2"/></case></conditionalContent>
+        <answer name="a"><mathInput name="m1"/><considerAsResponses>$m2</considerAsResponses><award><when>$m1 = 1</when></award></answer>
+        <p name="p">$a.currentResponses.m2</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿");
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+    common::type_into(&mut doc, "m2", "3");
+    assert_eq!(doc.rendered_text(p), "3");
+}
+
+/// A reference to an answer in a copy of a section, a clone with no node
+/// of its own, is typed as the answer it was copied from: the compile
+/// followed no node there, and failed (#3705).
+#[test]
+fn a_reference_to_an_answer_in_a_copied_section_is_typed_as_its_original() {
+    let doc = load(
+        r#"<setup><section name="sec"><answer name="s1"><mathInput name="q" prefill="4"/><award><when>$q = 4</when></award></answer></section></setup>
+           <section name="sec4" copy="$sec" />
+           <number name="ny">$sec4.s1.submittedResponse</number>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("sec4.s1").unwrap();
+    let mut doc = doc;
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(common::v(&doc, "ny", "value"), 4.0);
+}

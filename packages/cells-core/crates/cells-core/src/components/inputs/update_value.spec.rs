@@ -339,4 +339,12 @@ spec! {
                   <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
         diagnostics["cells-action-never-acts"]
     }
+
+    // An input bound to a repeatForSequence's value can never land, a
+    // warning at the binding, and an action on that value, whose cell the
+    // input asks already, can never act: an error at load (#4120, #3178).
+    case "a repeatForSequence's value an input is bound to can't be an action's target" {
+        doenet r#"<repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"><label>v</label></mathInput></repeatForSequence><updateValue name="uv" target="$r[2].v" newValue="100"/>"#;
+        diagnostics["cells-request-lands-nowhere", "cells-action-never-acts"]
+    }
 }

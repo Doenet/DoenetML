@@ -416,16 +416,20 @@ describe("Every property's type is decided at load (TYPES-1.1) @group4", () => {
     );
 
     it(
-        "a select whose type its text can't be read as reports it, and reads the text as math (TYPES-2.6)",
-        { tags: principle("TYPES-2.6") },
+        "a select whose type names no type is an error at it, and reads the text as math (TYPES-2.5)",
+        { tags: principle("TYPES-2.5") },
         async () => {
             const d = await load(`
 <select name="s" type="banana" numToSelect="2">x+x y</select>
 <p name="p">$s</p>
 `);
-            expect(d.warnings).eqls([
-                "doenet-w0145: Invalid type banana for select component. Must be one of math, text, number, or boolean. Ignoring it and reading the values as though no type had been given.",
+            // A `type` naming no type is an error at the attribute
+            // (`doenet-e0099`, TYPES-2.5), and the select is made as if it
+            // weren't written.
+            expect(d.errors.map((e) => e.split(":")[0])).eqls([
+                "doenet-e0099",
             ]);
+            expect(d.warnings).eqls([]);
             // both options are picked, as maths
             expect(["x + x, y", "y, x + x"]).toContain(
                 (await d.shown("p")).text,

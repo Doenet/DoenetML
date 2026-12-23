@@ -2881,6 +2881,11 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, k, n)?;
+                    // A reference that names nothing is an error at it,
+                    // reported where it is written; no response.
+                    if self.ar.refs[p.index()].names_nothing() {
+                        continue;
+                    }
                     let named = self.rd.input_named(&self.ar, t, p);
                     let input =
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
@@ -3157,8 +3162,30 @@ impl<'a> Planning<'a> {
                     let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, n) else {
                         return false;
                     };
+                    // A group of one reference is what it names (#3668).
+                    let p = self.rd.group_of_one_ref(&mut self.ar, t, p).unwrap_or(p);
                     if self.rd.names_a_list(&self.ar, t, p) {
                         return true;
+                    }
+                    // A select's pick, every option holding one list of
+                    // maths (#3668).
+                    if let [
+                        ..,
+                        Step::Elem(x),
+                        Step::Item(crate::components::Collection::Picks, _),
+                    ] = self.ar.refs[p.index()].steps[..]
+                        && self.ar.refs[p.index()].prop.is_none()
+                        && self.ar.refs[p.index()].hops == 0
+                        && let Body::Choice(cid) = self.rd.referent_row(t, x).body
+                    {
+                        let branches = self.rd.choice(cid).branches.clone();
+                        return !branches.is_empty()
+                            && branches.iter().all(|&b| {
+                                self.rd.one_elem(b).is_some_and(|k| {
+                                    let node = self.rd.referent_row(b, k).node;
+                                    node != NodeId::NONE && self.written_math_list(node)
+                                })
+                            });
                     }
                     // A collection of maths, or a group of one, named
                     // whole (#3668).
@@ -3214,6 +3241,11 @@ impl<'a> Planning<'a> {
                     .copied()
                     .filter(|&c| !self.rd.is_blank(c));
                 match (kids.next(), kids.next()) {
+                    // Text with a comma outside brackets, a list of what
+                    // it writes (`<group>1, 2</group>`).
+                    (Some(one), None) if d.kind(one) == crate::dast::NodeKind::Text => {
+                        crate::components::one_value::comma_outside_brackets(d.str(one))
+                    }
                     (Some(one), None) => self.written_math_list(one),
                     _ => false,
                 }

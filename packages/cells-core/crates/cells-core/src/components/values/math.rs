@@ -105,6 +105,12 @@ component! {
         simplify: echo_choice(crate::components::values::math::SIMPLIFY),
         format: echo_choice(&["text", "latex"]),
         renderMode: echo_choice(&["inline", "display"]),
+        // What a full simplify assumes, its `assumptions` as written,
+        // else the blank; the symbols its text reads as functions, as
+        // written, else `f, g` (the current core's). Made only where read
+        // (ADR 0127).
+        assumptions: by_planner { derived, expr_of: assumptions },
+        functionSymbols: by_planner { text, derived },
         ..anchor
     }
     combined_props {
@@ -239,6 +245,10 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
             at.written,
             Wire::from(Source::Flow(Flow::MathWritten(id, post))),
         ));
+        // Planned where read, by `plan` (ADR 0127); a math made for
+        // another's part has neither.
+        planned.push((at.assumptions, Wire::absent()));
+        planned.push((at.functionSymbols, Wire::absent()));
     }
     wiring.set_planned(planned);
     wiring
@@ -295,6 +305,8 @@ fn assuming(
         Post::None.with_shapes(shapes.0, shapes.1),
     ));
     wiring.set_planned(Planned {
+        assumptions: Wire::absent(),
+        functionSymbols: Wire::absent(),
         expr: Wire::computed(
             OpSpec::Sym(SymKind::SimplifyAssuming { expand }),
             vec![held, assumed],
@@ -377,9 +389,10 @@ fn with_entry_cells(
             expand: false
         }
     );
-    let cells: Vec<Wire> = entries
-        .into_iter()
-        .map(|id| match ctx.plan_expr(id) {
+    let mut wiring = ElemWiring::with_list(ty, n);
+    let mut cells: Vec<Wire> = Vec::with_capacity(n);
+    for id in entries {
+        cells.push(match ctx.plan_expr(id) {
             reference @ Source::Flow(Flow::Alias(_)) => reference.into(),
             Source::Leaf(_)
                 if keeps_numbers
@@ -389,18 +402,27 @@ fn with_entry_cells(
             {
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
+            // Text alone holds what is written to it, shown simplified,
+            // as a simplified math of text alone does (#4325).
+            Source::Flow(Flow::Math(id))
+                if post != Post::None && !ctx.expr_is_numeric(id) && ctx.expr_reads_nothing(id) =>
+            {
+                let held = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                Wire::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![held])
+            }
             Source::Flow(Flow::Math(id)) if post != Post::None && !ctx.expr_is_numeric(id) => {
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
             Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
             planned => planned.into(),
-        })
-        .collect();
-    let mut wiring = ElemWiring::with_list(ty, n);
+        });
+    }
     wiring.set_sequence("entries", cells);
     let ports = wiring.sequence_ports("entries");
     let at = Props::PORTS;
     wiring.set_planned(Planned {
+        assumptions: Wire::absent(),
+        functionSymbols: Wire::absent(),
         expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
         value: Source::value_of(at.expr, at.expr).into(),
         // It shows its `expr`, the tuple.
@@ -442,6 +464,40 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         }
     };
     let post = level_post(simplify, attrs.expand)?;
+    let mut wiring = planned_math(ctx, ty, coords, &attrs, post)?;
+    if ctx.reads_prop("assumptions") {
+        let assumed = match &attrs.assumptions {
+            Some(nodes) => Source::sym_expr(ctx.lenient_math(nodes)?, Post::None),
+            None => Source::constant(crate::program::MISSING),
+        };
+        wiring.set_planned([(Props::PORTS.assumptions, Wire::from(assumed))]);
+    }
+    if ctx.reads_prop("functionSymbols") {
+        let written = ctx.written_attr_text("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .collect::<Vec<_>>()
+                .join(", ")
+        });
+        let id = ctx.intern(written.as_deref().unwrap_or("f, g"));
+        wiring.set_planned([(
+            Props::PORTS.functionSymbols,
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))),
+        )]);
+    }
+    Ok(wiring)
+}
+
+/// Its expression and value, as written and as `simplify`, `expand`,
+/// `createVectors`, `createIntervals`, `assumptions` and `valueOnBlank`
+/// make them.
+fn planned_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    coords: bool,
+    attrs: &Attrs,
+    post: Post,
+) -> Result<ElemWiring> {
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries, post)?,
         ParsedMath::Expr(id) => {
@@ -459,6 +515,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
                 Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
                 _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
             };
+            // Symbolic text alone, simplified or expanded: its state holds
+            // what is written to it, and its expression is that simplified,
+            // so a value written (`x + x` by an `<updateValue>`) shows
+            // simplified, `2 x`, as the current core's (#4325).
+            if post != Post::None
+                && attrs.assumptions.is_none()
+                && !ctx.expr_is_numeric(id)
+                && ctx.expr_reads_nothing(id)
+            {
+                let held = wiring.hidden(Source::Flow(Flow::MathHandle(
+                    id,
+                    Post::None.with_shapes(shapes.0, shapes.1),
+                )));
+                wiring.set_planned([(
+                    Props::PORTS.expr,
+                    Wire::computed(
+                        OpSpec::Sym(SymKind::Normalize {
+                            post: post.with_shapes(shapes.0, shapes.1),
+                        }),
+                        vec![held],
+                    ),
+                )]);
+            }
             // A literal number is one as it stands, though the build lowers
             // it to a number with no expression (#3646).
             if ctx
