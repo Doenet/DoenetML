@@ -173,16 +173,6 @@ expect:
     diagnostics:
         - { level: error, marks: styleNumber="0" }
         - { level: error, marks: styleNumber="-1" }
-expectedFailures:
-    cells:
-        ref: "#4198"
-        reason: "no error, and both definitions restyle style 1"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders P: style.labelColor"
-            - 'after the load: no error at "styleNumber=\"0\""'
-            - 'after the load: no error at "styleNumber=\"-1\""'
 ```
 
 ```yaml case
@@ -198,14 +188,6 @@ expect:
         Q: { style: { markerColor: "#D4042D" } }
     diagnostics:
         - { level: error, marks: styleNumber="$n" }
-expectedFailures:
-    cells:
-        ref: "#4204"
-        reason: "no error, and the definition restyles style 1"
-        fails:
-            - 'after the load: shows "2\n\n[graph: point, point]", expected "2 ⟦⟧ [graph: point, point]"'
-            - "after the load: renders P: style.markerColor"
-            - 'after the load: no error at "styleNumber=\"$n\""'
 ```
 
 ### styleDefinition.colors: a color is any color CSS draws, read without case

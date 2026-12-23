@@ -187,25 +187,35 @@ fn count(record: &Record) -> Option<usize> {
 }
 
 /// Its entries: constants the planner counts from its literal parameters,
-/// numbers, or strings or expressions shown, which no request passes.
+/// numbers, or strings or expressions shown, which no request passes;
+/// numbers given, which a request writes, with `fixed="false"`.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let hide = Wire::scalar(attrs.hide.clone(), GivenId::Attr(attr::hide, 0));
+    // With `fixed="false"` written on it, its numbers take a write, as
+    // the current core's do (#3799): each a value given, kept through a
+    // reload, which a generated sequence otherwise holds.
+    let writable = ctx
+        .written_attr_text("fixed")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
     let mut wiring = match values(attrs)? {
         Values::Numbers(values) => {
             let mut wiring = ElemWiring::with_list(ctx.component_type(), values.len());
-            wiring.set_entries(
-                values
-                    .into_iter()
-                    .map(|v| {
-                        if v.is_nan() {
-                            Wire::absent()
-                        } else {
-                            Wire::constant(v)
-                        }
-                    })
-                    .collect(),
-            );
+            let entries = values
+                .into_iter()
+                .enumerate()
+                .map(|(k, v)| {
+                    if v.is_nan() {
+                        Wire::absent()
+                    } else if writable {
+                        let given = Wire::given(GivenId::Children(k as u32), v);
+                        Wire::own(wiring.hidden_wire(given))
+                    } else {
+                        Wire::constant(v)
+                    }
+                })
+                .collect();
+            wiring.set_entries(entries);
             wiring
         }
         Values::Letters(run) => {

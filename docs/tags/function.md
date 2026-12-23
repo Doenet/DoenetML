@@ -640,12 +640,6 @@ expect:
         - { name: p, shows: "f(x) = x^{2} + 1" }
     diagnostics:
         - { level: info, marks: 'styleNumber="2"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a function drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ## Properties

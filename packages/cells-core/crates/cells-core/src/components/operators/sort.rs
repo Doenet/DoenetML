@@ -57,7 +57,7 @@ component! {
         "shuffle" => Order::Drawn,
     }
     // `numValues`, an older count name, names nothing (LISTS-2.3).
-    flags: [copyable, no_num_values],
+    flags: [copyable, no_num_values, takes_no_whole_write],
     default_prop: values,
     props {
         numComponents: list_len { rendered },
@@ -141,7 +141,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let drawn = order == Order::Drawn;
     // Its operands components, objects or content, with no value (LISTS-2.5):
     // they themselves, drawn in its order.
-    if let Some(refs) = component_operands(ctx, &how.children)? {
+    if let Some(refs) = component_operands(ctx, &how.children, drawn)? {
         let n = refs.len();
         let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
         wiring.set_planned(Planned {
@@ -162,10 +162,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
 
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
 /// components, objects or content, each an element written in it (LISTS-2.5): a
-/// reference to each; none where any child is text or a value.
+/// reference to each; none where any child is text or a value. A
+/// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole.
 fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
     children: &[ListPiece],
+    drawn: bool,
 ) -> Result<Option<Vec<RefId>>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
@@ -191,6 +193,11 @@ fn component_operands(
                 && ty.resolve_prop("displacement").is_none()
                 && ty.list_entry().is_none()
         });
+        // A group of several is one component, kept whole (LISTS-2.5).
+        if drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p) {
+            refs.push(*p);
+            continue;
+        }
         if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
             return Ok(None);
         }

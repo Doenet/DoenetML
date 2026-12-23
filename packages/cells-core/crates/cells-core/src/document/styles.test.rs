@@ -235,3 +235,17 @@ fn a_style_s_words_follow_the_reader_s_styles() {
     doc.set_style_overrides(None).unwrap();
     assert_eq!(shown(&doc, "d"), "blue square");
 }
+
+// A type the current core makes as another's (a `<bestFitLine>` is a
+// `<line>`, an `<endpoint>` a `<point>`) describes its style with that
+// one's noun.
+#[test]
+fn a_type_made_as_another_describes_its_style_with_its_noun() {
+    let src = r#"<function name="f">x^2</function><graph><bestFitLine name="b" data="(1,2) (2,3)"/><endpoint name="e">(1,2)</endpoint><equilibriumPoint name="q">(1,1)</equilibriumPoint><equilibriumLine name="l">y=2</equilibriumLine><equilibriumCurve name="c" through="(1,2) (3,4)"/><cobwebPolyline name="w" function="$f" initialPoint="(0.5,0)" nIterationsRequired="2"/></graph>
+<p name="p">$b.styleDescriptionWithNoun|$e.styleDescriptionWithNoun|$q.styleDescriptionWithNoun|$l.styleDescriptionWithNoun|$c.styleDescriptionWithNoun|$w.styleDescriptionWithNoun|$b.styleDescription</p>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(
+        doc.rendered_text(find(&doc, "p")),
+        "thick blue line|blue point|blue point|thick blue line|thick blue curve|thick blue polyline|thick blue"
+    );
+}

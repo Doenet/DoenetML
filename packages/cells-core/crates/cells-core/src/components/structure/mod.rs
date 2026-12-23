@@ -124,3 +124,18 @@ pub mod case {
         owner: ConditionalContent,
     }
 }
+
+/// The attribute that says how many values an element of type `ty` draws,
+/// when it is a sampler or a selection of numbers that draws one unless
+/// told otherwise: as the current core has it, one drawn is one value,
+/// which a math reads as that number, not as a list (LISTS-1.7).
+pub(crate) fn one_draw_count_attr(ty: crate::components::ComponentType) -> Option<&'static str> {
+    use crate::components::ComponentType as C;
+    match ty {
+        C::SampleRandomNumbers | C::SamplePrimeNumbers => Some("numSamples"),
+        C::SelectRandomNumbers | C::SelectPrimeNumbers | C::SelectFromSequence => {
+            Some("numToSelect")
+        }
+        _ => None,
+    }
+}

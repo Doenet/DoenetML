@@ -58,3 +58,18 @@ fn a_choice_of_a_lorem_is_its_words() {
     assert_eq!(words.split(' ').count(), 3, "{words}");
     assert_eq!(text(&doc, "v"), words);
 }
+
+/// A text made by extending a choice input's selected value is a text of
+/// it: its words and characters follow the choice (#2988).
+#[test]
+fn a_text_extending_the_selected_value_counts_its_words() {
+    let mut doc = load(
+        r#"<choiceInput name="ci"><choice>a b c</choice><choice>d e</choice></choiceInput>
+           <p name="p"><text name="t" extend="$ci.selectedValue"/>|$t.numWords|$t.numCharacters</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "|0|0");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    assert_eq!(text(&doc, "p"), "d e|2|3");
+}

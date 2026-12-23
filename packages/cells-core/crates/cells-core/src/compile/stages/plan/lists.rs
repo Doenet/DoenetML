@@ -384,7 +384,14 @@ impl<'a> Planning<'a> {
                     if let Some(&Step::Elem(x)) = plan.steps.last() {
                         let rt = self.rd.template_up(t, plan.hops);
                         let row = self.rd.referent_row(rt, x);
-                        if matches!(row.body, Body::Repeat { .. } | Body::Collect { .. }) {
+                        // A list written as a whole, over a value of its
+                        // own, is one list its writes count (ACTIONS-1.4).
+                        let over_value = row.component_type.is_over_value()
+                            || row.component_type.plays(Role::WrittenTexts)
+                            || row.component_type.plays(Role::WrittenBooleans);
+                        if matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
+                            && !over_value
+                        {
                             return Err(Error::Unsupported(format!(
                                 "a <{}> beside other items of a typed <list>: write it alone in the list",
                                 self.rd.dast.str(row.node)
@@ -569,6 +576,26 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from template `t`, names a `<group>`
+    /// holding several components (no list).
+    pub(super) fn names_group_of_several(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        matches!(
+            self.group_holds(rt, self.rd.referent_row(rt, x)),
+            Some(GroupItem::Several { collection: false })
+        )
+    }
+
     /// What the `<group>` reference `p`, planned from template `t`, names
     /// holds, when it names a group by its path alone (ADR 0076 §5,
     /// LISTS-2.11): `None` for anything else.
@@ -596,7 +623,9 @@ impl<'a> Planning<'a> {
                 _ => false,
             })
         {
-            return Some(GroupItem::Several { collection: true });
+            // An error where entries are values; a list of components, a
+            // shuffle or a sort keeps the group whole.
+            return Some(GroupItem::Several { collection: false });
         }
         self.group_holds(rt, el)
     }
@@ -829,6 +858,24 @@ impl<'a> Planning<'a> {
                         }
                     }
                     out.push(GivenPoint::Tuple(self.piece_point(&toks, &spelled)?));
+                }
+                // A group of several is not one point: an error at the
+                // item, which is a missing point (LISTS-2.11).
+                ListPiece::Reference(p) | ListPiece::Element(p)
+                    if matches!(self.group_item(t, p), Some(GroupItem::Several { .. })) =>
+                {
+                    let plan = &self.ar.refs[p.index()];
+                    let node = match (&piece, plan.steps.last()) {
+                        (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                            let rt = self.rd.template_up(t, plan.hops);
+                            self.rd.referent_row(rt, x).node
+                        }
+                        _ => plan.node,
+                    };
+                    if node != NodeId::NONE {
+                        self.ar.error_at(node, &Error::ListOfLists);
+                    }
+                    out.push(GivenPoint::Ref(self.nothing_ref(p)));
                 }
                 ListPiece::Reference(p) | ListPiece::Element(p) => match self.splice(t, e, p) {
                     // An entry past a list's end: a missing point (ADR 0046).
