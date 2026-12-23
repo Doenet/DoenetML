@@ -22,7 +22,7 @@ import type {
     DoenetCoreWorker,
     LoadedVariant,
 } from "../coreWorkerInterface";
-import { CellsSession, theCore } from "./session";
+import { CellsSession, provideCellsWasmModule, theCore } from "./session";
 import {
     type DisplayFlags,
     type ForceFlags,
@@ -171,6 +171,18 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         if (coreType !== "cells") {
             throw Error(`The cells worker runs only the cells core`);
         }
+    }
+
+    /**
+     * The cells core's wasm, compiled once by the host for every worker it
+     * starts (`compileCellsWasm`): this worker instantiates it in place of
+     * fetching and compiling its own, which saves most of a worker's
+     * memory. Call before `initialize`; false when the core was already
+     * instantiated, and the worker goes on with its own. Without it, the
+     * worker fetches the wasm beside its script, as before.
+     */
+    setWasmModule(module: WebAssembly.Module): Promise<boolean> {
+        return this._run(() => provideCellsWasmModule(module));
     }
 
     setSource(args: { source: string; dast: DastRoot }) {
@@ -597,7 +609,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 verb: "submitted",
                 object: {
                     componentIdx: answer.component,
-                    componentType: "answer",
+                    // A block scored as one (a `<matching>`) by its type.
+                    componentType: answer.componentType ?? "answer",
                     answerNumber: answer.answerNumber,
                     rootName: answer.rootName,
                 },

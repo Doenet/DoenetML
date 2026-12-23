@@ -962,6 +962,13 @@ pub enum Reduction {
         /// Partial credit, one share per premise (`matchPartial`).
         partial: bool,
     },
+    /// A `<cardSort>`'s grading, as the current core's
+    /// `calculateCardSortCredit`, over a pair per card in the order
+    /// written (its pile, its key group): see `program/card_sort.rs`.
+    CardSort {
+        /// What it gives.
+        out: super::card_sort::CardSortOut,
+    },
 }
 
 /// Whether award `j` of an answer that credits `k` awards is used, over
@@ -1410,6 +1417,7 @@ impl Reduction {
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
+            Reduction::CardSort { out } => super::card_sort::card_sort(out, inp),
             Reduction::AwardCredited { k, j } => {
                 let (n, rest) = award_count(k, inp);
                 match award_rank(n, j, rest) {
@@ -2528,6 +2536,7 @@ impl VecOp {
                     | Reduction::ParsonsCredit { .. }
                     | Reduction::PretzelCredit { .. }
                     | Reduction::MatchingCredit { .. }
+                    | Reduction::CardSort { .. }
             ),
             _ => true,
         }

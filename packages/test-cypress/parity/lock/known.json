@@ -96,30 +96,11 @@
         },
         "lock-155ef1d918": {
             "origin": "cypress/tagSpecific/image.cy.js:598",
-            "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3002,
-                    "note": "image authorName and licenseCodes unsupported"
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-1ac4f79547": {
             "origin": "tags/vector.md:296",
-            "known": [
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                }
-            ]
+            "known": []
         },
         "lock-1c43fb3aa4": {
             "origin": "tags/answer.md:4578",
@@ -170,10 +151,6 @@
                     "diff": "dom:(page)",
                     "issue": 3010,
                     "note": "image source written with a reference"
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
                 },
                 {
                     "diff": "dom:image",

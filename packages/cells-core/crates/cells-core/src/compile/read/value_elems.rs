@@ -38,6 +38,75 @@ impl SourceReader<'_> {
         self.is_value_element_in(&def.children, n)
     }
 
+    /// Whether element child `n` of an element of type `owner` is a
+    /// reactive choice (a `<conditionalContent>`) that is the owner's whole
+    /// content where it reads a value (`<integer><conditionalContent>…`):
+    /// built as a component of the owner, never drawn, whose `choice` the
+    /// owner's value follows, the value of the case shown (ADR 0113,
+    /// amended).
+    pub(in crate::compile) fn is_value_choice(
+        &self,
+        owner: ComponentType,
+        owner_node: NodeId,
+        n: NodeId,
+    ) -> bool {
+        let def = owner.def();
+        let d = self.dast;
+        if !matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
+            || def.flags.joins_elements
+            || d.kind(n) != NodeKind::Element
+            || !ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                matches!(
+                    ty.structure_kind(),
+                    Some(crate::components::StructureKind::Transparent { choice: Some(_) })
+                ) && ty.def().machinery == Some(crate::components::Machinery::Choice)
+            })
+        {
+            return false;
+        }
+        // In math text, anywhere, when each case is text and references:
+        // each is a math of its own (`add_choice`, CORE-REQUESTS row 14),
+        // its value read in place.
+        let text = |c: NodeId| {
+            matches!(
+                d.kind(c),
+                NodeKind::Text | NodeKind::Macro | NodeKind::Other
+            )
+        };
+        // A case's body, as the normalizer wraps it in a `<group>`.
+        let branch_text = |b: NodeId| {
+            let kids = d.children(b);
+            let body = match kids {
+                [g] if d.kind(*g) == NodeKind::Element
+                    && d.str(*g) == "group"
+                    && d.attrs(*g).len() == 0 =>
+                {
+                    d.children(*g)
+                }
+                _ => kids,
+            };
+            body.iter().all(|&c| text(c))
+        };
+        let cases_text = d.children(n).iter().all(|&c| {
+            text(c)
+                || (d.kind(c) == NodeKind::Element
+                    && matches!(d.str(c), "case" | "else" | "option")
+                    && branch_text(c))
+        });
+        if def.children.kind == ChildrenKind::Math && cases_text {
+            return owner_node != NodeId::NONE && d.children(owner_node).contains(&n);
+        }
+        // The owner's whole content: nothing but space around it.
+        owner_node != NodeId::NONE
+            && d.children(owner_node).contains(&n)
+            && d.children(owner_node).iter().all(|&c| {
+                c == n
+                    || self.is_not_content(c)
+                    || (d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
+                    || (d.kind(c) == NodeKind::Element && self.is_presentation_child(c))
+            })
+    }
+
     /// Whether `n` is a `<list>` written as content.
     fn is_list_element(&self, n: NodeId) -> bool {
         let d = self.dast;

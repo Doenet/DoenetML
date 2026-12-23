@@ -4685,13 +4685,6 @@ expectedFailures:
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
             - 'after the load: no warning at "isResponse'
-    cells:
-        ref: "#2982"
-        reason: "a <p> has no isResponse property: a derived prop (ADR 0127) is declared per type, and isResponse would be one of every type, true where an award designates the component"
-        fails:
-            - "after the load: $r[1].p.isResponse is"
-            - "after the load: $r[2].p.isResponse is"
-            - "after the load: $r2[1].p.isResponse is"
 ```
 
 ```yaml case
@@ -5828,13 +5821,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning, and a choice's credit written through a bound input is lost at a reload"
+        reason: "a choice's credit written through a bound input is lost at a reload"
         fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
-            - "after step 3 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
-            - "after step 9 (click): shows"
-            - "after step 11 (submit): $ans2.creditAchieved is"
             - "after a save and reload"
 ```
 
@@ -5862,13 +5850,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning; the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
         fails:
             - 'no error at "type=\"boolean\"'
             - 'no error at "type=\"text\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue='
-            - "after step 1 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue='
             - "after step 3 (click): shows"
             - "after a save and reload"
 ```

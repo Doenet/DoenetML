@@ -4,6 +4,7 @@
 //! walk is labelled, one coordinate per level of nesting of its target.
 
 use super::*;
+use crate::components::derived::Up;
 
 /// Where a walk stands.
 #[derive(Debug, Clone)]
@@ -246,7 +247,7 @@ impl<'c> Stamp<'c> {
     /// of `t` reading each cell with its label, as a build sums them
     /// (`Expander::dynamic_index`).
     fn dynamic_index(&mut self, ip: &IndexPlan, t: TemplateId) -> (Option<GraphNode>, Label) {
-        if let [IndexTerm::Cell(cell)] = ip.terms[..] {
+        if let [IndexTerm::Cell(cell, false)] = ip.terms[..] {
             return self.resolve_one(cell, t);
         }
         // The sum so far, and the label its reader reads it with: a cell's
@@ -255,13 +256,19 @@ impl<'c> Stamp<'c> {
         let mut k = 0i64;
         for term in &ip.terms {
             match term {
-                IndexTerm::Cell(cell) => {
+                IndexTerm::Cell(cell, neg) => {
                     let (node, label) = self.resolve_one(*cell, t);
                     let node = self.or_missing(node);
-                    index = Some(match index {
+                    // A cell subtracted first is subtracted from 0.
+                    let first = match (index.take(), neg) {
+                        (None, true) => Some((self.constant(0.0), Label::new())),
+                        (first, _) => first,
+                    };
+                    let op = if *neg { OpSpec::Sub } else { OpSpec::Add };
+                    index = Some(match first {
                         None => (node, label),
                         Some((a, a_label)) => {
-                            let s = self.op(t, OpSpec::Add, vec![a, node]);
+                            let s = self.op(t, op, vec![a, node]);
                             self.label(s, a, &a_label);
                             self.label(s, node, &label);
                             (s, Label::new())
@@ -298,7 +305,7 @@ impl<'c> Stamp<'c> {
                     }
                     self.position(s)
                 }
-                IndexTerm::Cell(_) => unreachable!("a cell index is a choose"),
+                IndexTerm::Cell(..) => unreachable!("a cell index is a choose"),
             };
         }
         total
@@ -423,6 +430,24 @@ impl<'c> Stamp<'c> {
             let node = self.echo_node(at, op, 0);
             return (vec![Some(node)], label);
         }
+        // A derived prop read up the tree: `hidden`, or the `disabled` of
+        // a type with no flag (ADR 0133).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(up) = crate::components::derived::up_of(op)
+            && let At::Comp(Comp::Elem(at_t, at_e)) = at
+        {
+            let node = self.up_node(t, at_t, at_e, up);
+            return (vec![Some(node)], label);
+        }
+        // What reaches no element has no ancestors to read: no `disabled`
+        // from one.
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op) == Some(Up::Disabled)
+        {
+            return (vec![Some(self.constant(0.0))], label);
+        }
         // A derived prop: its operator over the props it reads, made here
         // (ADR 0127).
         if let Some(RefProp { of, sel }) = prop
@@ -451,6 +476,54 @@ impl<'c> Stamp<'c> {
             self.walking = p;
         }
         (nodes, label)
+    }
+
+    /// The element `e` of template `t` sits in: its parent in the
+    /// template, else the repeat or choice the template belongs to.
+    fn enclosing(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let template = &self.c.plans.templates[t.index()];
+        let scope = template.row(e).name_scope;
+        if scope != ROOT_SCOPE && scope != e {
+            Some((t, scope))
+        } else {
+            template.outlined.parent
+        }
+    }
+
+    /// `up` of element `e` of template `at`, read in template `t` (ADR
+    /// 0133): for `hidden`, whether its `hide` or an ancestor's holds; for
+    /// `disabled`, its nearest ancestor's flag, else 0. The build reads
+    /// the same ports (`Expand::up_slot`).
+    fn up_node(&mut self, t: TemplateId, at: TemplateId, e: ElemId, up: Up) -> GraphNode {
+        let mut here = Some((at, e));
+        if up == Up::Disabled {
+            here = self.enclosing(at, e);
+        }
+        let mut acc: Option<GraphNode> = None;
+        while let Some((tx, ex)) = here {
+            let ty = self.component_type(Comp::Elem(tx, ex));
+            match up {
+                Up::Hidden => {
+                    if let Some(pi) = ty.prop_index("hide") {
+                        let hide = self.slot(Comp::Elem(tx, ex), pi);
+                        let holds = self.op(t, OpSpec::Truthy, vec![hide]);
+                        acc = Some(match acc {
+                            Some(a) => self.op(t, OpSpec::Max, vec![a, holds]),
+                            None => holds,
+                        });
+                    }
+                }
+                Up::Disabled => {
+                    if ty.disabled_prop().is_some() {
+                        let pi = ty.disabled_prop().expect("a disabled prop");
+                        let flag = self.slot(Comp::Elem(tx, ex), pi);
+                        return self.op(t, OpSpec::Truthy, vec![flag]);
+                    }
+                }
+            }
+            here = self.enclosing(tx, ex);
+        }
+        acc.unwrap_or_else(|| self.constant(0.0))
     }
 
     /// Echo row `op` of what `at` stands at: the hidden port holding what
