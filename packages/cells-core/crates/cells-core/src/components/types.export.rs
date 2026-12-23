@@ -385,12 +385,24 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
             .filter(|d| d.of_type(t))
             .map(|d| d.name),
     );
+    // An answer's responses, records a reference reaches by name
+    // (ANSWERS-1.2), not props of its table.
+    let records: &[&'static str] = if def.machinery == Some(crate::components::Machinery::Answer) {
+        &["currentResponses", "submittedResponses"]
+    } else {
+        &[]
+    };
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
         let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);
         seen.push(n);
         keep
     });
+    for &n in records {
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
     names
 }
 

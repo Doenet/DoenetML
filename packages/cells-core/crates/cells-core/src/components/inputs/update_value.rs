@@ -156,6 +156,49 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    // A written `type` that disagrees with the target's is an error at
+    // it, and ignored: the target's is used. A number and a math agree
+    // (`doenet-e0096`, ACTIONS-1.3).
+    let target_type = match kind {
+        Some(ValueKind::Number) => Some("number"),
+        Some(ValueKind::Math) => Some("math"),
+        Some(ValueKind::Text) => Some("text"),
+        Some(ValueKind::Boolean) => Some("boolean"),
+        _ => None,
+    };
+    let written_type = attrs
+        .r#type
+        .as_deref()
+        .map(|t| t.trim().to_ascii_lowercase());
+    let numeric = |t: &str| matches!(t, "number" | "math");
+    // A known type other than the target's: ignored, the target's used;
+    // an error unless both are numbers or maths.
+    let overridden = match (written_type.as_deref(), target_type) {
+        (Some(w), Some(t)) => matches!(w, "number" | "math" | "text" | "boolean") && w != t,
+        _ => false,
+    };
+    let disagrees = overridden
+        && !written_type
+            .as_deref()
+            .zip(target_type)
+            .is_some_and(|(w, t)| numeric(w) && numeric(t));
+    if disagrees && let (Some(w), Some(t)) = (attrs.r#type.as_deref(), target_type) {
+        let target_tag = match &attrs.target {
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => {
+                ctx.ref_written_tag(*p).map(str::to_string)
+            }
+            _ => None,
+        }
+        .unwrap_or_else(|| t.to_string());
+        ctx.error_not_boxing(
+            &crate::error::Error::UpdateValueTypeDisagrees {
+                written: w.trim().to_string(),
+                target_tag,
+                ty: t.to_string(),
+            }
+            .at_attr("type"),
+        );
+    }
     let choice_target = match &attrs.target {
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx
             .reference_type(*p)
@@ -184,6 +227,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             attrs
                 .r#type
                 .as_deref()
+                .filter(|_| !overridden)
                 .or((kind == Some(ValueKind::Text) && !choice_target).then_some("text")),
             target_expr.is_some().then_some(post),
             &mut wiring,
@@ -354,15 +398,26 @@ fn reads_as_condition(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) 
 }
 
 /// `trigger` (and the current core's `updateValue`): requests
-/// `newValue`'s current value on its target: an expression on the
-/// target's expression, anything else on its value. An expression for a
+/// `newValue`'s current value on its target: an expression, or a number
+/// for a target that holds one, on the target's expression, anything
+/// else on its value. An expression for a
 /// target that holds none (a numeric `<math>`) is no value it can take.
 fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
         (true, true) => at.targetExpr,
         (true, false) => return Vec::new(),
-        (false, _) => at.target,
+        // A number for a target that holds an expression (a math list's
+        // entry, `$l[2]`, whose value is its expression): that number as
+        // the expression (#3163).
+        (false, true) => {
+            view.request_math(
+                at.targetExpr,
+                crate::sym::engine::number(view.value(at.newValue)),
+            );
+            return Vec::new();
+        }
+        (false, false) => at.target,
     };
     vec![view.request(prop, view.value(at.newValue))]
 }

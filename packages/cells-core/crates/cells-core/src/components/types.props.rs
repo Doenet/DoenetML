@@ -989,6 +989,7 @@ impl ComponentType {
                 ("numFeedbacks", Is(Integer)),
             ],
             Choice => &[
+                ("math", Is(Math)),
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
                 ("submittedRank", Is(Integer)),
