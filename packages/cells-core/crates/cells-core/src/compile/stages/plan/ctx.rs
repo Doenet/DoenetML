@@ -2481,6 +2481,57 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(out)
     }
 
+    /// References to the hide of each of the `n` entries of the capped
+    /// list that `p` names as a whole, when one can hide but with the list
+    /// (a sort's entry while its operand is hidden, #2982): what leaves an
+    /// entry out of the list's text. None where none can.
+    pub(crate) fn entry_hides(&mut self, p: RefId, n: usize) -> Option<Vec<RefId>> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let ty = self.p.rd.referent_row(rt, re).component_type;
+        ty.live_len()?;
+        // Whether an entry can hide but with the list: an element among
+        // its children, or in one of them (a `<group>` of one), writes its
+        // `hide`. Read from the rows, as the list may be planned later.
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let writes_hide = |k: ElemId| {
+            let node = rd.own_row(rt, k).node;
+            node != NodeId::NONE && d.attr_peek(node, "hide").is_some()
+        };
+        let kids = |e: ElemId| {
+            rd.own_row(rt, e)
+                .children
+                .iter()
+                .filter_map(|c| match c {
+                    Child::Elem(k) => Some(*k),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let hides = kids(re)
+            .into_iter()
+            .any(|k| writes_hide(k) || kids(k).into_iter().any(writes_hide));
+        if !hides {
+            return None;
+        }
+        let shape = ty.shape();
+        let slots = shape.hide_slots(ty.prop_defs().len() + shape.list_props(n));
+        let base = self.p.ar.refs[p.index()].clone();
+        Some(
+            slots
+                .map(|i| {
+                    let mut plan = base.clone();
+                    plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(i))));
+                    self.p.ar.push_ref(plan)
+                })
+                .collect(),
+        )
+    }
+
     pub(crate) fn ref_prop(&mut self, p: RefId, name: &str) -> Option<RefId> {
         let ty = self.ref_elem_type(p)?;
         let sel = ty.resolve_prop(name).or_else(|| {

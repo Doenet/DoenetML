@@ -8535,19 +8535,6 @@ steps:
     - { do: reload, expect: { shows: "[true] [1] 1, 3 1 2 3 4|1, 3 []", references: [{ ref: $ch.text, value: "1, 3" }] } }
     - { do: typeMath, name: mi, value: "10", expect: { shows: "[true] [10] 3, 10 2 3 4 10|3, 10 []", references: [{ ref: $ch.text, value: "3, 10" }] } }
     - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [10] 2, 3, 4, 10 2 3 4 10|2, 3, 4, 10 []", references: [{ ref: $ch.text, value: "2, 3, 4, 10" }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a group is unsupported, so the hidden items are drawn"
-        fails:
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): $ch.text is'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): $ch.text is'
-            - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): $ch.text is'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): $ch.text is'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
