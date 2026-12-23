@@ -1,6 +1,6 @@
 # A lowered math keeps the exact number typed
 
-Status: proposed 2026-12-23 (#4371, #4353). Extends ADR 0139 (a symbolic
+Status: accepted 2026-12-23 (#4371, #4353), the orchestrator's call; stream 18, which owns ADR 0139, to confirm. Extends ADR 0139 (a symbolic
 number). Amends ADR 0005 (a numeric math is lowered to operators).
 
 ## Context
@@ -86,3 +86,30 @@ point at `($a, 0)` is drawn at 2.5).
   0005's other branch). Rejected: the choice is made at build time from
   leaf kinds, and a math cell inverts only by template matching. `2$a`
   set to `5` is no match, and its readers would lose lowered arithmetic.
+
+## Implementation (2026-12-23)
+
+- The map is `Built::exact`. The inverse carries an exact number in
+  `RequestEngine::exact`, beside the requested numbers, and reports what
+  lands as `Inversion::exact`. The document keeps only those that land on a
+  `<math>`'s value (`math_value_cells`), so a `<number>` stays decimal and
+  so do its readers. After a recompute, `carry_exact` drops an entry whose
+  number its cell no longer holds and computes the arithmetic's
+  (`Engine::exact_arith`).
+- An exact number is an integer or a fraction (`Engine::is_exact_number`).
+  An entry that parses straight to a rational literal is a decimal typed
+  (`2.5`, `Engine::is_decimal_literal`): it lands as a number, with no
+  exact form.
+- Only a math input bound to a `<math simplify>` of one number takes an
+  entry as math this way (`NumberAsMath { writes, symbolic: false }`; no
+  tuple in its content, `PlanCtx::ref_content_is_tuple`). A math that
+  isn't simplified shows its formula and writes through its leaves (row 77),
+  as before.
+- Saved as kind `"x"`, its number and its math, and restored to both.
+  A quotient of two numbers is saved as its tree, as a
+  rational number already is, so a reload saves either the same way.
+- A rebuild makes a new `Built` and so drops the map. Keeping a surviving
+  cell's entry is open.
+- Not yet: a coordinate written as a product (`x="2$f"` with `f` a math
+  input) and a math input's own expression (#4353). Both write a math
+  cell, not a lowered number.
