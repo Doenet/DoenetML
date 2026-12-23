@@ -1321,7 +1321,7 @@ impl ComponentType {
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
-    /// `onChange` reads (ADR 0133): the places no `<cell>` fills are held
+    /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held
     /// by nothing else; or a cell's `disabled`, which its spreadsheet's
     /// `onChange` reads to keep typing out of the place it fills.
     fn sheet_hold(self, pi: usize) -> bool {
@@ -1544,7 +1544,7 @@ impl ComponentType {
     /// Whether the type is an input another type owns ([`InnerInput`],
     /// ADR 0045): a fraction input's box, a pretzel's.
     pub fn is_inner_input(self) -> bool {
-        // A repeat another type owns (a spreadsheet's grid, ADR 0133)
+        // A repeat another type owns (a spreadsheet's grid, ADR 0134)
         // holds its places; it is no input.
         !matches!(self.structure_kind(), Some(StructureKind::Repeat { .. }))
             && ComponentType::ALL
@@ -2230,11 +2230,13 @@ mod tests {
         // `answer_list_entry`: a choice input that selects several reads
         // each place its answer submitted, its response's texts (#3762).
         // `own_elem` names the element a spreadsheet plans, whose grid's
-        // counts alias its own (ADR 0133). `within` says a `<cell>` sits in
-        // a spreadsheet, whose cells a reader types into (ADR 0133).
+        // counts alias its own (ADR 0134). `within` says a `<cell>` sits in
+        // a spreadsheet, whose cells a reader types into (ADR 0134).
         // `last_child_written` finds a graph's `<xLabel>` and `<yLabel>`
-        // children, one type told apart by its tag (#3000).
-        const PLAN_CTX_METHODS: usize = 116;
+        // children, one type told apart by its tag (#3000). `place_text`
+        // is what a `<cell>` that extends a spreadsheet's place holds: that
+        // place's text (ADR 0134).
+        const PLAN_CTX_METHODS: usize = 117;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

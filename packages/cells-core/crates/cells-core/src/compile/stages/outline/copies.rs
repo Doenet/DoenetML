@@ -66,6 +66,15 @@ impl Outlining<'_> {
         let n = self.outlined(t).elems.len();
         let r = self.expand_container_copy_inner(t, e);
         self.expanding.remove(&key);
+        // A cell of a spreadsheet by its address waits for the grids, if
+        // it has made nothing yet.
+        if !self.grids_made
+            && matches!(r, Err(Error::NoGridYet(_)))
+            && self.outlined(t).elems.len() == n
+        {
+            self.grid_copies.push(key);
+            return Ok(());
+        }
         self.expanded.insert(key);
         // Its clones are made, or it is boxed and has none to read.
         self.outlined_mut(t).elems[e.index()].clones_pending = false;
