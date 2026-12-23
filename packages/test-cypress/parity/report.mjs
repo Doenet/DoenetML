@@ -53,6 +53,27 @@ export function maskedSame(r) {
     return !m.dom.length && !m.styles.length;
 }
 
+/** Accepted: random draw. A document with random content (`random`) whose
+ * only difference, with errors masked, is the value drawn: every differing
+ * element has a counterpart of the same tag and attributes on the other
+ * side, with text on both, and no style differs. The spec requires the same
+ * draw within a variant and through a reload (CHOICES-1.6), not the JS
+ * core's values, so such a document isn't a failure; it is counted apart
+ * and listed. What it can't check: that the draw is from its set, and that
+ * it holds through a reload (the round trip checks that). */
+export function randomDrawOnly(r) {
+    if (r.failed || !r.random || maskedSame(r)) return false;
+    const m = maskedDiffs(r);
+    if (m.styles.length || !m.dom.length) return false;
+    const count = new Map();
+    for (const d of m.dom) {
+        if (!/ ".*"$/.test(d.line)) return false;
+        const k = d.comp + "\0" + stripText(d.line);
+        count.set(k, (count.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
+    }
+    return [...count.values()].every((v) => v === 0);
+}
+
 function stripText(line) {
     return line.replace(/ ".*"$/, "");
 }
@@ -82,6 +103,8 @@ export function aggregate(results) {
         return comps.get(name);
     }
     for (const r of ok) {
+        // an accepted random draw is counted apart, not ranked
+        if (randomDrawOnly(r)) continue;
         // ranked on what's left with error boxes masked; a document's
         // pixels count only when it holds no error box, since a box moves
         // every pixel after it
@@ -166,6 +189,7 @@ export function aggregate(results) {
     const same = ok.filter((r) => !r.visible).length;
     const masked = ok.filter(maskedSame).length;
     const maskedFixed = ok.filter((r) => !r.random && maskedSame(r)).length;
+    const randomDraws = ok.filter(randomDrawOnly);
     const sameAligned = ok.filter((r) => !r.visibleAligned).length;
     const fixed = ok.filter((r) => !r.random);
     const sameFixed = fixed.filter((r) => !r.visible).length;
@@ -190,6 +214,10 @@ export function aggregate(results) {
         masked,
         maskedShare: ok.length ? masked / ok.length : 0,
         maskedFixed,
+        randomDraws: randomDraws.map((r) =>
+            r.private ? "(private)" : r.origin,
+        ),
+        maskedWithDraws: masked + randomDraws.length,
         same,
         share: ok.length ? same / ok.length : 0,
         sameAligned,
@@ -229,6 +257,15 @@ export function writeReport(results, outDir, meta = {}) {
             `the cells core refuses an attribute or reference: no markup or style difference is left once its error boxes ` +
             `and banner are set aside. Every attribute is to be supported before students see the viewer, so this is the ` +
             `number that tracks the renderers. Leaving out random content: ${a.maskedFixed} of ${a.notRandom}.`,
+    );
+    L.push("");
+    L.push(
+        `**Accepted: random draw.** ${a.randomDraws.length} more documents differ only in a value drawn at random (the same element, ` +
+            `another value): the spec asks for the same draw within a variant and through a reload, not the JavaScript core's (CHOICES-1.6). ` +
+            `With them, ${a.maskedWithDraws} of ${a.compared} (${pct(a.compared ? a.maskedWithDraws / a.compared : 0)}).` +
+            (a.randomDraws.length
+                ? ` They are: ${a.randomDraws.join(", ")}.`
+                : ""),
     );
     L.push("");
     L.push(
@@ -349,7 +386,7 @@ export function writeReport(results, outDir, meta = {}) {
     // the console summary
     const S = [];
     S.push(
-        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked; ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
+        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked (${a.maskedWithDraws} with ${a.randomDraws.length} accepted random draws); ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
     );
     for (const r of a.ranked.slice(0, 25)) {
         S.push(

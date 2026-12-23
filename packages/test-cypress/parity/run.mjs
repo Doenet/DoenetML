@@ -23,7 +23,7 @@ import { compareRenders } from "./compare.mjs";
 import { writeReport } from "./report.mjs";
 
 const RANDOM =
-    /<(select|sample|shuffle)|\b(randomizeOrder|shuffleOrder|randomize)\s*(=|\b)/i;
+    /<(select|sample|shuffle|lorem)|\b(randomizeOrder|shuffleOrder|randomize)\s*(=|\b)/i;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(here, "..");

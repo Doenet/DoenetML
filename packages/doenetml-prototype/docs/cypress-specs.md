@@ -528,9 +528,9 @@ reload/host cases, which move to family 7.
        are known failures;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
-       not `callAction1`. The prototype restores state saved for other DoenetML and reports
-       no state as a document loads (#3996), so those cases are known failures; one more
-       reloads through `initialState`;
+       not `callAction1`; one more case reloads through `initialState`. All pass: the cells
+       worker throttles its reports to the host as the JavaScript core does, and the
+       prototype hands the host what the throttle holds back when the page hides;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
        `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);

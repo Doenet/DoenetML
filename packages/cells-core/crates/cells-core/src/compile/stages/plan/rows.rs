@@ -254,6 +254,18 @@ impl<'a> Rows<'a> {
         &self.whole.outlined(t).children
     }
 
+    /// `nodes`, content written in template `t` (a case's), read as a
+    /// value's children from `scope`, as a record reads them.
+    pub(super) fn value_children(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: Vec<NodeId>,
+    ) -> Result<ValueChildren> {
+        self.whole.parse_value_children(ar, t, scope, nodes)
+    }
+
     /// The repeat or choice template `t` belongs to, with its template.
     pub(super) fn template_parent(&self, t: TemplateId) -> Option<(TemplateId, ElemId)> {
         self.whole.outlined(t).parent

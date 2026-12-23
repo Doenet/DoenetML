@@ -937,13 +937,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $t.width is"
             - "after the load: $t.height is"
-    cells:
-        ref: "#2995"
-        reason: "a size written with a reference is doenet-e0090: sizes are read at load"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders u: it is"
-            - 'after the load: unexpected error doenet-e0090 at "width=\"$t.width\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
