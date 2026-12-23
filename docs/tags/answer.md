@@ -692,15 +692,6 @@ steps:
     - { do: typeText, name: b, value: hello there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0.5 0" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list of texts in an answer or an award is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" matchPartial><list'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -733,6 +724,13 @@ steps:
     - { do: typeText, name: ti1, value: there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[there] [] [answer] [answer] 0.5 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3668"
+        reason: "a <list type=\"text\" isResponse> is recorded as one response per text, not one response holding the list"
+        fails:
+            - "after step 7 (submit): $a.numSubmittedResponses is"
+            - "after step 7 (submit): $a.submittedResponse[2] is"
 ```
 
 ### answer.added-input: an answer with no input adds one of its type
@@ -2422,11 +2420,6 @@ expectedFailures:
         reason: "two empty lists aren't equal"
         fails:
             - "after step 5 (submit): shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a <when> is refused"
-        fails:
-            - 'after step 5 (submit): shows'
 ```
 
 ```yaml case

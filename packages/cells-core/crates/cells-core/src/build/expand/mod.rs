@@ -205,6 +205,9 @@ pub(in crate::build) struct Builder<'c> {
     /// Point lists awaiting their synthesized children.
     pub(in crate::build) pointlists: Vec<CompIdx>,
     pub(in crate::build) collected: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Bare copies of a collect, given copies of what it gathers once it
+    /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
+    pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
@@ -711,6 +714,7 @@ impl<'c> Builder<'c> {
             collects: Vec::new(),
             pointlists: Vec::new(),
             collected: HashMap::default(),
+            collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
             stand_ins: HashMap::default(),
@@ -1461,6 +1465,9 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
+            self.copy_gathered(copy, collect, scope);
+        }
         let pointlists = std::mem::take(&mut self.pointlists);
         for comp in pointlists {
             if let Err(e) = self.expand_pointlist(comp) {
@@ -1849,6 +1856,13 @@ impl<'c> Builder<'c> {
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
                 let read_as_value = !through_iteration && reads_as.is_some();
+                // A bare `$c` of a collect shows copies of what it gathers,
+                // made once the collect is expanded (CORE-REQUESTS row 97).
+                if component_type.gathers() && !component_type.copyable() && !read_as_value {
+                    self.copy_into(idx, referent);
+                    self.collect_copies.push((idx, referent, scope));
+                    return Ok(());
+                }
                 if !component_type.copyable() && !read_as_value {
                     return Err(Error::UncopyableType(component_type.tag().into()));
                 }

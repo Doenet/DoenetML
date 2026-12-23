@@ -575,11 +575,12 @@ fn a_collect_read_as_a_value_is_the_list_of_its_items() {
 }
 
 /// A collect of inputs whose values are no math (texts, booleans, choice
-/// indices) is no list of maths: read as a value it holds blanks, and its
-/// cells are never read as expressions (lists.md, a collected input).
+/// indices) is no list of maths: read as a value it is refused, as a
+/// component with no value is, and its cells are never read as
+/// expressions (lists.md, a collected input).
 #[test]
 fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
-    let doc = load(
+    let doc = cells_core::testing::test_utils::load_unpruned(
         r#"<group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><choiceInput name="d"><choice>p</choice></choiceInput></group>
         <collect name="ct" from="$g" componentType="textInput"/>
         <collect name="cb" from="$g" componentType="booleanInput"/>
@@ -589,9 +590,12 @@ fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
     )
     .unwrap();
     assert_eq!(common::text(&doc, "mm"), "x");
-    for m in ["mt", "mb", "mc"] {
-        assert_eq!(common::text(&doc, m), "＿", "{m}");
-    }
+    let refused = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-default-prop")
+        .count();
+    assert_eq!(refused, 3, "{:?}", doc.diagnostics());
 }
 
 /// An entry of a list that `<considerAsResponses>` names is a response,

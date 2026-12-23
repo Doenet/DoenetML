@@ -722,8 +722,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 out.insert("youtube".into(), or_null(r.text(c, "youtube")));
                 out.insert("source".into(), or_null(r.text(c, "source")));
                 out.insert("aspectRatio".into(), (16.0 / 9.0).into());
-                out.insert("state".into(), "initializing".into());
-                out.insert("time".into(), 0.into());
+                // What its player reported (#3002), which a renderer
+                // plays, pauses and seeks by.
+                out.insert("state".into(), r.text(c, "state").into());
+                out.insert("time".into(), r.num(c, "time").into());
                 out
             }),
         ),

@@ -41,3 +41,4 @@ attracted to a line: projected onto it only when near it: cells 41 · essential 
 attracted to a point: lands on it only when near it: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
 one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 · components 8
 a graphical object's layer reads back: cells 61 · essential 27 · constant 27 · instrs 7 · components 18
+a coordinate given a list is the blank, with a warning: cells 32 · essential 7 · constant 24 · instrs 1 · components 9

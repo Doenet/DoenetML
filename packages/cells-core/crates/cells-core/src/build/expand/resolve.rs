@@ -331,6 +331,25 @@ impl<'c> Builder<'c> {
             }
             other => self.single_component(other, plan)?,
         };
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let comp = match self.child_comps(comp)[..] {
+            [one]
+                if prop.is_none()
+                    && self.components.component_type[comp.index()]
+                        .value_sel()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .default_prop()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .value_sel()
+                        .is_some() =>
+            {
+                one
+            }
+            _ => comp,
+        };
         let component_type = self.components.component_type[comp.index()];
         // An error box has no props: what reads one reads the missing
         // value, as the template graph check takes it (`targets_of` there).
@@ -352,8 +371,21 @@ impl<'c> Builder<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match component_type.value_sel() {
-                Some(sel) => Some(sel),
-                None => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
+                // A collection whose items each hold a math or a number.
+                Some(sel)
+                    if component_type.default_prop().is_some()
+                        || self.child_comps(comp).iter().all(|&k| {
+                            let k = match self.components.referent[k.index()] {
+                                r if r != CompIdx::NONE => r,
+                                _ => k,
+                            };
+                            let kt = self.components.component_type[k.index()];
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) =>
+                {
+                    Some(sel)
+                }
+                _ => return Err(Error::NoDefaultProp(self.slots().comp_label(comp))),
             },
         };
         let slots = sel
