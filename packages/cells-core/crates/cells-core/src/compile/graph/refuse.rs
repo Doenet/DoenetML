@@ -409,6 +409,12 @@ pub(crate) fn refuse_warnings(
                         owner[at].0
                     },
                 )
+                // A reader in an iteration. One outside, bound through an
+                // entry, may name past the repeat's end (`$r[3].x` of a
+                // repeat of two, values.md), which the analysis can't tell
+                // from an iteration there (`$r[2]`).
+                && (at >= n_reader_asked
+                    || g.comps[owner[at].0].elem.is_some_and(|(t, _)| t.index() != 0))
             {
                 *finding = Finding::Nowhere;
             }
@@ -570,6 +576,20 @@ pub(crate) fn refuse_warnings(
                     && !on_index
                     && cells.producer(cell).is_some_and(|p| {
                         let def = &g.defs[p.index()];
+                        // A pick among texts the author writes (a choice
+                        // input's) is a choice of which, not several values
+                        // with no way back (#3695). One among constants
+                        // stays: a sequence's entries are generated
+                        // (INHERITANCE-2.3), and a literal `for`'s, which
+                        // take no change yet (#3819), fold the same.
+                        let picks_constants = matches!(def, Def::Op(op)
+                            if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { .. })))
+                                && op.inputs()[1..]
+                                    .iter()
+                                    .all(|&k| authored_constant(&cells, g, d.cell_of(k))));
+                        if picks_constants {
+                            return false;
+                        }
                         // The number of a math made of several: a list
                         // input's value over a `<collect>`'s list (#3178).
                         from_several(def)
@@ -711,6 +731,17 @@ fn binds(ty: crate::components::ComponentType, pi: usize) -> bool {
 /// Whether `def` computes one value from several with no way back to any:
 /// the max or min of several values, a text joined from several pieces, or
 /// the value a repeat's iteration takes from a generated sequence (#3178).
+/// Whether `cell` is a text the author writes, joined from constants (a
+/// choice's text). A bare constant may be a value a tag generates (a
+/// sequence's entry, folded), so it is not one.
+fn authored_constant(cells: &Cells<'_>, g: &TemplateGraph, cell: GraphNode) -> bool {
+    cells.producer(cell).is_some_and(|p| {
+        matches!(&g.defs[p.index()], Def::Op(op)
+            if matches!(**op, GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::JoinWith { .. }))))
+            && cells.inputs(p).all(|c| cells.constant(c).is_some())
+    })
+}
+
 fn from_several(def: &Def) -> bool {
     use crate::program::{Reduction, SymKind, VecOp};
     let Def::Op(op) = def else {
