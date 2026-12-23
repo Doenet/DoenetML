@@ -1497,16 +1497,12 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         cy.contains("#spreadsheet1 td", "head1").should("not.exist");
     });
 
-    knownFailure(
-        "#2934",
-        "a cell that becomes fixed while the page is open isn't drawn read-only",
-        "a cell that becomes fixed while the page is open turns read-only",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a cell that becomes fixed while the page is open turns read-only", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
     <booleanInput name="bi" />
     <spreadsheet minNumRows="2" minNumColumns="2" name="spreadsheet1">
@@ -1516,38 +1512,37 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
       </row>
     </spreadsheet>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#a").should("have.text", "a"); // to wait for page to load
+        cy.get("#a").should("have.text", "a"); // to wait for page to load
 
-            const cell = (row, column) =>
-                `#spreadsheet1 tbody > :nth-child(${row}) > :nth-child(${column + 1})`;
+        const cell = (row, column) =>
+            `#spreadsheet1 tbody > :nth-child(${row}) > :nth-child(${column + 1})`;
 
-            cy.get(cell(1, 1)).should("not.have.class", "htDimmed");
+        cy.get(cell(1, 1)).should("not.have.class", "htDimmed");
 
-            cy.get("#bi").click();
+        cy.get("#bi").click();
 
-            cy.get(cell(1, 1)).should("have.class", "htDimmed");
-            cy.get(cell(1, 2)).should("not.have.class", "htDimmed");
+        cy.get(cell(1, 1)).should("have.class", "htDimmed");
+        cy.get(cell(1, 2)).should("not.have.class", "htDimmed");
 
-            // and the grid now refuses the edit it would have taken before
-            cy.get(cell(1, 1)).click({ force: true });
-            cy.get("#spreadsheet1 .handsontableInput").should("not.exist");
-            cy.get(cell(1, 1)).should("have.text", "maybe");
+        // and the grid now refuses the edit it would have taken before
+        cy.get(cell(1, 1)).click({ force: true });
+        cy.get("#spreadsheet1 .handsontableInput").should("not.exist");
+        cy.get(cell(1, 1)).should("have.text", "maybe");
 
-            cy.get("#bi").click();
-            cy.get(cell(1, 1)).should("not.have.class", "htDimmed");
-            enterSpreadsheetText({
-                row: 1,
-                column: 1,
-                text: "yes",
-                clear: true,
-            });
-        },
-    );
+        cy.get("#bi").click();
+        cy.get(cell(1, 1)).should("not.have.class", "htDimmed");
+        enterSpreadsheetText({
+            row: 1,
+            column: 1,
+            text: "yes",
+            clear: true,
+        });
+    });
     it("a fixed spreadsheet is read-only throughout, an unfixed one is not", () => {
         cy.window().then(async (win) => {
             win.postMessage(
@@ -1731,16 +1726,12 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
         inClone("ht_clone_inline_start", "lockA").should("have.text", "lockA");
     });
 
-    knownFailure(
-        "#2934",
-        'a row that becomes a header while the page is open (header="$bi") gets no columnheader role',
-        "a row that stops being a header gives up its header role",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a row that stops being a header gives up its header role", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
     <booleanInput name="bi" />
     <spreadsheet minNumRows="2" minNumColumns="2" name="spreadsheet1">
@@ -1752,29 +1743,28 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
       </row>
     </spreadsheet>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#a").should("have.text", "a"); // to wait for page to load
+        cy.get("#a").should("have.text", "a"); // to wait for page to load
 
-            const cell = (row, column) =>
-                `#spreadsheet1 tbody > :nth-child(${row}) > :nth-child(${column + 1})`;
+        const cell = (row, column) =>
+            `#spreadsheet1 tbody > :nth-child(${row}) > :nth-child(${column + 1})`;
 
-            // Handsontable reuses its `<td>` elements as the grid redraws, so a
-            // role left behind would outlive the header row it was set for
-            cy.get(cell(1, 1)).should("not.have.attr", "role");
+        // Handsontable reuses its `<td>` elements as the grid redraws, so a
+        // role left behind would outlive the header row it was set for
+        cy.get(cell(1, 1)).should("not.have.attr", "role");
 
-            cy.get("#bi").click();
-            cy.get(cell(1, 1)).should("have.attr", "role", "columnheader");
-            cy.get(cell(1, 1)).should("have.css", "font-weight", "700");
+        cy.get("#bi").click();
+        cy.get(cell(1, 1)).should("have.attr", "role", "columnheader");
+        cy.get(cell(1, 1)).should("have.css", "font-weight", "700");
 
-            cy.get("#bi").click();
-            cy.get(cell(1, 1)).should("not.have.attr", "role");
-            cy.get(cell(1, 1)).should("not.have.css", "font-weight", "700");
-        },
-    );
+        cy.get("#bi").click();
+        cy.get(cell(1, 1)).should("not.have.attr", "role");
+        cy.get(cell(1, 1)).should("not.have.css", "font-weight", "700");
+    });
 
     it("column widths hold after the table stretches to its width", () => {
         cy.window().then(async (win) => {
