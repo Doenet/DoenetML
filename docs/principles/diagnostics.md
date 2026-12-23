@@ -2903,18 +2903,6 @@ expectedFailures:
             - "after the load: $m.slope is"
             - 'after the load: no warning at "slope=\"\""'
             - 'after the load: no warning at "equation=\"\""'
-    cells:
-        ref: "#4169, #4170"
-        reason: "an empty slope is read as a blank, with no warning; an empty equation is an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: points"
-            - "after the load: renders m: it is not drawn"
-            - "after the load: $l.slope is"
-            - "after the load: $m.slope is"
-            - 'after the load: no warning at "slope=\"\""'
-            - 'after the load: no warning at "equation=\"\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
 ```
 
 ```yaml case

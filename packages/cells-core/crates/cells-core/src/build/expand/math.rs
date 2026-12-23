@@ -458,9 +458,17 @@ impl<'c> Builder<'c> {
         }
         // A choose holds what its branches hold: text or math when one
         // does (`$tl[$k]`, `$r[$k].t`; ADR 0041).
-        if let BuiltSource::Op(op, start, _) = &self.sources[slot.index()]
-            && let PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })) = **op
-        {
+        // A follow holds what its source and what was written hold (ADR
+        // 0012, amended): its two branches.
+        let branches = match &self.sources[slot.index()] {
+            BuiltSource::Op(op, start, _) => match **op {
+                PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })) => Some((*start, n)),
+                PlannedOp::Spec(OpSpec::Vec(VecOp::Follow)) => Some((*start, 2)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((start, n)) = branches {
             let start = start.index() + 1;
             let mut kind = ValueType::Number;
             for &t in &self.op_inputs[start..start + n as usize] {

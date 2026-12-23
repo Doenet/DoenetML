@@ -664,13 +664,6 @@ steps:
     - { do: typeText, name: ti1, value: there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[there] [] [answer] [answer] 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
-        fails:
-            - "after step 7 (submit): $a.numSubmittedResponses is"
-            - "after step 7 (submit): $a.submittedResponse[2] is"
 ```
 
 ### answer.added-input: an answer with no input adds one of its type
@@ -8524,8 +8517,8 @@ expectedFailures:
         fails:
             - "after step 1 (load): shows"
     cells:
-        ref: "#3075"
-        reason: "the unknown property is an error at the reference in the extend, not at the extend"
+        ref: "#3075, #3886"
+        reason: "the case disagrees with REFERENCES-1.2's case (diagnostics.md), which marks the reference in an extend, and with a tag whose reference names nothing being made with a blank before its box: cells does both"
         fails:
             - 'after step 1 (load): no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
             - 'after step 1 (load): no error at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'

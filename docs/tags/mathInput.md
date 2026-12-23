@@ -1534,13 +1534,6 @@ expect:
         - { ref: $u3, value: A union B }
         - { ref: $u4, value: A union B }
         - { ref: $u5, value: A union B }
-expectedFailures:
-    cells:
-        ref: "#3602"
-        reason: "a prefill naming a computed math is unsupported; format and prefillLatex are unsupported (#2996)"
-        fails:
-            - "after the load: $u1 is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"u1\" prefill=\"$u\"/>"'
 ```
 
 ```yaml case
@@ -1562,14 +1555,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: 'h y|h x|h(x)|\operatorname{xy}' }
-expectedFailures:
-    cells:
-        ref: "#3602"
-        reason: "a prefill naming a computed math is unsupported, so `a` is an error that takes no entry; functionSymbols is unsupported (#2996); a text prefill is split whatever splitSymbols says (#3598)"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"a\" prefill=\"$h\"/>"'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -1621,16 +1606,6 @@ steps:
       name: mipf
       value: (1,7)
       expect: { shows: "[(1, 9)] [(1, 7)]" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop prefill"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.prefill"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1641,14 +1616,6 @@ doenetML: |
     <mathInput name="a" prefillLatex="xy"/><mathInput name="b" prefillLatex="xy" splitSymbols="false"/><mathInput name="c" prefillLatex="h(x)"/><mathInput name="d" prefillLatex="h(x)" functionSymbols="h"/><mathInput name="e" prefill="$n"/><mathInput name="f" prefill="$t" format="latex"/>
     <p name="p">$a|$b|$c|$d|$e|$f</p>
 expect: { showsOf: [{ name: c, shows: "[h(x)]" }, { name: p, shows: 'x y|\operatorname{xy}|h x|h(x)|\operatorname{xy}|A \cup B' }] }
-expectedFailures:
-    cells:
-        ref: "#2996, #3602"
-        reason: "prefillLatex and functionSymbols are unsupported attributes, and a prefill can't name a computed math"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"e\" prefill=\"$n\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"f\"'
 ```
 
 ```yaml case

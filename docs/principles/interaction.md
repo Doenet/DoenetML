@@ -413,18 +413,6 @@ steps:
           shows: "[4] [5] 5"
           references:
               - { ref: $b, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3602"
-        reason: "a prefill naming another input is unsupported: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $b is"
-            - "after step 1 (typeMath): $b.valueChanged is"
-            - "after step 2 (typeMath): Error"
 ```
 
 ```yaml case
@@ -582,13 +570,10 @@ expectedFailures:
             - "after step 2 (typeMath): $b is"
     cells:
         ref: "#3602"
-        reason: "a prefill naming another input is unsupported: errors, and no inputs"
+        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue: the prototype team's); the core ends it"
         fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"c\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): Error"
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $b is"
 ```
 
 ```yaml case

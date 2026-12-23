@@ -125,6 +125,25 @@ struct Outlining<'a> {
     /// Whether the element whose children are being outlined is inside an
     /// `<answer parseScientificNotation>`, whose maths read it (#2986).
     scientific_answer: bool,
+    /// How the math operator whose children are being outlined reads
+    /// math text, its literal settings over those of an operator around
+    /// it: what a `<math>` written in it reads where it writes none.
+    operator_read: Option<OperatorRead>,
+    /// What each `<math>` written in a math operator takes from it where
+    /// it writes none (`math_read`).
+    operand_reads: HashMap<NodeId, OperatorRead>,
+}
+
+/// The settings a math operator's own `<math>` children take from it
+/// where they write none, as the current core's `<math>` falls back to its
+/// parent's `splitSymbols`, `functionSymbols` and
+/// `parseScientificNotation` (`fallBackToParentStateVariable`): each as
+/// literally written, on it or an operator around it.
+#[derive(Clone, Default)]
+struct OperatorRead {
+    split: Option<bool>,
+    function_symbols: Option<String>,
+    scientific: Option<bool>,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -220,6 +239,8 @@ impl<'a> Outlining<'a> {
             math_choices: HashMap::default(),
             blank_receiver: true,
             scientific_answer: false,
+            operator_read: None,
+            operand_reads: HashMap::default(),
         }
     }
 
@@ -727,7 +748,18 @@ impl<'a> Outlining<'a> {
                 .attr_text(a)
                 .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false"));
         }
+        // A math operator's settings reach the `<math>`s written in it.
+        let given = self.operator_read.take();
+        if let Some(read) = &given {
+            self.operand_reads.insert(el, read.clone());
+        }
+        if ComponentType::from_tag(&tag)
+            .is_some_and(crate::components::operators::over_math::gives_math_read)
+        {
+            self.operator_read = Some(self.operator_read_of(el, given.clone()));
+        }
         let made = self.add_elem_inner(t, el, name_scope);
+        self.operator_read = given;
         self.blank_receiver = receiver;
         self.scientific_answer = scientific;
         match made {
@@ -1401,13 +1433,39 @@ impl<'a> Outlining<'a> {
         Ok(())
     }
 
+    /// The settings math operator `el` gives the `<math>`s written in it:
+    /// its literal ones, else those `around` gives it.
+    fn operator_read_of(&self, el: NodeId, around: Option<OperatorRead>) -> OperatorRead {
+        let d = self.dast;
+        let text = |name: &str| d.attr_peek(el, name).and_then(|a| self.rd().attr_text(a));
+        let flag = |name: &str| text(name).map(|s| !s.trim().eq_ignore_ascii_case("false"));
+        let around = around.unwrap_or_default();
+        OperatorRead {
+            split: flag("splitSymbols").or(around.split),
+            function_symbols: text("functionSymbols").or(around.function_symbols),
+            scientific: flag("parseScientificNotation").or(around.scientific),
+        }
+    }
+
     /// How a `<math>`'s own text is read, from its literal `format`,
     /// `splitSymbols`, `functionSymbols` (ADR 0083) and
     /// `parseScientificNotation` (ADR 0104). One written with a
     /// reference is read by default here; its record refuses it.
     pub(super) fn math_read(&self, el: NodeId) -> MathRead {
         let d = self.dast;
-        let text = |name: &str| d.attr(el, name).and_then(|a| self.rd().attr_text(a));
+        // Written on it, else as a math operator it is written in says.
+        let given = self.operand_reads.get(&el).cloned().unwrap_or_default();
+        let flag = |b: bool| b.to_string();
+        let text = |name: &str| {
+            d.attr(el, name)
+                .and_then(|a| self.rd().attr_text(a))
+                .or_else(|| match name {
+                    "splitSymbols" => given.split.map(flag),
+                    "functionSymbols" => given.function_symbols.clone(),
+                    "parseScientificNotation" => given.scientific.map(flag),
+                    _ => None,
+                })
+        };
         let opts = crate::sym::ParseOpts {
             latex: text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
             no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),

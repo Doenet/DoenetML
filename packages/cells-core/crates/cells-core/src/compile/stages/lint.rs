@@ -42,8 +42,30 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_graphics(dast, &shown));
     list.extend(math_in_short_descriptions(dast, &shown));
     list.extend(style_numbers(dast, &shown));
+    list.extend(empty_values(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// A warning at each attribute that takes one number, math or point and
+/// is written empty (`doenet-e0072`, DIAGNOSTICS-2.8, #3250): it is read
+/// as not written, as loading hid it ([`Dast::emptied`]).
+fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    d.emptied()
+        .iter()
+        .filter(|(n, _)| !shown.contains(n))
+        .map(|&(n, a)| {
+            let name = d.attr_name(a).to_string();
+            let mut w = Diagnostic::warning(
+                "doenet-e0072",
+                Some(n),
+                format!("the `{name}` attribute is empty, so it is read as not written"),
+            );
+            w.args.insert("attribute", name.clone().into());
+            w.attribute = Some(name);
+            w
+        })
+        .collect()
 }
 
 /// What a `styleNumber` written on a graphical object does, decided at

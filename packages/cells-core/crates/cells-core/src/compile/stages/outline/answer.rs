@@ -334,14 +334,24 @@ impl Outlining<'_> {
             };
             // A copied when's references are read under the copy (ADR 0130).
             let copied = form.copied_when();
-            let mut stack = vec![(w_el, w)];
-            while let Some((n, scope)) = stack.pop() {
+            // Whether `n` is in the body of a repeat or a choice, a
+            // template of its own: a name only that body knows there (an
+            // iteration's `valueName`) names no input of the when.
+            let mut stack = vec![(w_el, w, false)];
+            while let Some((n, scope, in_body)) = stack.pop() {
                 let mut macros = Vec::new();
                 for &c in d.children(n) {
                     match d.kind(c) {
                         NodeKind::Element => {
-                            let inner = self.settled.elem_at.get(&(t, c)).copied().unwrap_or(scope);
-                            stack.push((c, inner));
+                            let at = self.settled.elem_at.get(&(t, c)).copied();
+                            let body = in_body
+                                || ComponentType::from_tag(d.str(c)).is_some_and(|ty| {
+                                    matches!(
+                                        ty.structure_kind(),
+                                        Some(StructureKind::Repeat { .. })
+                                    ) || ty.def().machinery == Some(Machinery::Choice)
+                                });
+                            stack.push((c, at.unwrap_or(scope), body));
                         }
                         NodeKind::Macro => macros.push(c),
                         _ => {}
@@ -357,6 +367,9 @@ impl Outlining<'_> {
                 }
                 for m in macros {
                     let at = if copied { form.e } else { scope };
+                    if in_body {
+                        continue;
+                    }
                     let p =
                         Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, at, m)?;
                     if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
@@ -603,6 +616,7 @@ impl Outlining<'_> {
         // its extend's reference, else the references it holds (ADR 0098,
         // #2982); a `<list>` is one response, its list of values (#3668).
         let mut list_responses: Vec<(ElemId, NodeId)> = Vec::new();
+        let mut entry_lists: Vec<(ElemId, NodeId, ElemId)> = Vec::new();
         for form in &forms {
             let Some((_, w_el)) = form.when else {
                 continue;
@@ -636,22 +650,96 @@ impl Outlining<'_> {
                 if written.trim().eq_ignore_ascii_case("false") {
                     continue;
                 }
-                // Of maths or numbers: one math holding the list. A list
-                // of texts or booleans names its references, as before.
-                if d.str(n) == "list"
-                    && let Some(x) = self.rd().value_elem(t, n)
+                // A `<repeat isResponse>`: each element its body holds is
+                // a response of its own, a response per iteration, made
+                // once in the body template, as a repeat a
+                // `<considerAsResponses>` holds makes them (#3680).
+                if let Some(x) = self.rd().value_elem(t, n)
+                    && let Body::Repeat { template: tb } = self.outlined(t).elems[x.index()].body
                     && matches!(
                         self.outlined(t).elems[x.index()]
                             .component_type
-                            .list_entry(),
-                        Some(
-                            crate::components::EntryKind::Math
-                                | crate::components::EntryKind::Number
-                        )
+                            .structure_kind(),
+                        Some(StructureKind::Repeat { .. })
                     )
                 {
-                    list_responses.push((x, n));
+                    let made = self
+                        .settled
+                        .considered_repeats
+                        .get(&(t, e))
+                        .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
+                    if !made {
+                        let mut refs = Vec::new();
+                        let body: Vec<ElemId> = self
+                            .outlined(tb)
+                            .children
+                            .iter()
+                            .filter_map(|c| match c {
+                                Child::Elem(y) => Some(*y),
+                                _ => None,
+                            })
+                            .collect();
+                        for y in body {
+                            let row = &self.outlined(tb).elems[y.index()];
+                            if row.component_type.default_prop().is_none() {
+                                continue;
+                            }
+                            let tag = row.component_type.tag();
+                            let p = self.ar.push_ref(RefPlan::made(
+                                0,
+                                vec![Step::Elem(y)],
+                                None,
+                                RefDisplay::Spelled(
+                                    format!("(each iteration's <{tag}>, a response)").into(),
+                                ),
+                            ));
+                            let r = self
+                                .push_elem(
+                                    tb,
+                                    NodeId::NONE,
+                                    Role::Response.ty(),
+                                    StrId::NONE,
+                                    ROOT_SCOPE,
+                                )
+                                .expect("unnamed");
+                            self.outlined_mut(tb).children.push(Child::Elem(r));
+                            refs.push((p, r));
+                        }
+                        self.settled
+                            .considered_repeats
+                            .entry((t, e))
+                            .or_default()
+                            .push((x, tb, refs));
+                    }
                     continue;
+                }
+                // Of maths or numbers: one math holding the list. Of texts
+                // written as references: one response of its entries
+                // (#3668). Otherwise (a list of booleans, whose entries a
+                // response's cells don't type) it names its references.
+                if d.str(n) == "list"
+                    && let Some(x) = self.rd().value_elem(t, n)
+                {
+                    use crate::components::EntryKind;
+                    match self.outlined(t).elems[x.index()]
+                        .component_type
+                        .list_entry()
+                    {
+                        Some(EntryKind::Math | EntryKind::Number) => {
+                            list_responses.push((x, n));
+                            continue;
+                        }
+                        Some(EntryKind::Text)
+                            if d.children(n).iter().any(|&c| d.kind(c) == NodeKind::Macro)
+                                && d.children(n).iter().all(|&c| {
+                                    d.kind(c) == NodeKind::Macro || self.rd().is_blank(c)
+                                }) =>
+                        {
+                            entry_lists.push((x, n, form.e));
+                            continue;
+                        }
+                        _ => {}
+                    }
                 }
                 let from = match d.attr_peek(n, "extend") {
                     Some(e) => d.attr_children(e).to_vec(),
@@ -666,7 +754,7 @@ impl Outlining<'_> {
         }
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
-        let selects = !names.is_empty() || !list_responses.is_empty();
+        let selects = !names.is_empty() || !list_responses.is_empty() || !entry_lists.is_empty();
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].written();
             names.extend(d.children(node).iter().map(|&n| (k, n)));
@@ -904,6 +992,24 @@ impl Outlining<'_> {
         for (x, n) in list_responses {
             let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
             self.add_value_response(t, e, p);
+        }
+        // Each `<list isResponse>` of texts written as references, one
+        // response of its entries, one reference each.
+        for (x, n, scope) in entry_lists {
+            let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
+            let mut items = Vec::new();
+            for &c in d.children(n) {
+                if d.kind(c) == NodeKind::Macro {
+                    items.push(Reader::new(self.dast, &self.settled).plan_ref(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        c,
+                    )?);
+                }
+            }
+            let r = self.add_value_response(t, e, p);
+            self.settled.entry_responses.insert((t, r), items);
         }
         // A reference through an index that no when reads is no response
         // (ANSWERS-2.1, #3679), but where `<considerAsResponses>` names it:
