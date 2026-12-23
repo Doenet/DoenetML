@@ -1862,6 +1862,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.item_refs(self.t, p)
     }
 
+    /// Whether reference `p` names a `<group>` holding several components,
+    /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
+    pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
+        self.p.names_group_of_several(self.t, p)
+    }
+
     /// How this list reads the text of its items: its literal
     /// `splitSymbols` and `functionSymbols` (#2986), read.
     pub(crate) fn list_read_opts(&self) -> Option<crate::sym::ParseOpts> {

@@ -62,8 +62,24 @@ each place across rebuilds, by its row and column.
     - each is a path through the grid's rows and places, so a dynamic
       index works as it does for any repeat.
 
-    A whole row, column or range read as one value is refused
-    (`cells-unsupported`) for now.
+    A whole row, column, range or grid (`row2`, `columnB`, `rangeB2C3`,
+    `cells`) is copied as cells where a copy reads it so: extended by a
+    `<cellBlock>`, `<row>` or `<column>`, or written as a `$ref` child of
+    a spreadsheet. The reference then ends at the source's grid
+    (`Arenas::whole_grid`), and outlining gives the copy a synthetic
+    `<cell>` extending each place, in a `<row>` for each line of a block
+    (`copy_grid_lines`, `make_grid_refs`). The copy extends nothing after
+    that: it is planned from its own record and places its cells as
+    written ones are. A range names its places. A row, column or grid
+    needs the source's size, known at compile only when its DoenetML
+    fixes it (a literal least size, cells every build places alike);
+    for another source, and anywhere a whole address is read as one
+    value, it is refused (`cells-unsupported`).
+
+    A cell that holds a place's text takes no `fixed` from the place,
+    which has none: what is typed into it reaches the place, through
+    the place's alias, and is held where it lands (a fixed source
+    cell refuses it).
 
 5. A `<cell>` in a spreadsheet whose content is one literal text, or
    nothing (its `prefill`; white space alone is nothing), holds that text
@@ -127,8 +143,10 @@ each place across rebuilds, by its row and column.
   a place is kept by its row and column (ADR 0045).
 - The grid's repeats are keyed by their owner (`repeat_node`), so two
   spreadsheets in one scope don't share a count.
-- `evaluatedCells`, `pointsInCells` and the whole-row, whole-column and
-  range values are not planned yet. They stay marked on their cases.
+- `evaluatedCells` and `pointsInCells` are not planned yet. They stay
+  marked on their cases. A whole row, column or grid of a spreadsheet
+  whose size a value or a repeat decides is refused, not sized when
+  built.
 - Every literal cell of a spreadsheet is now a given text a reader may
   write: `sir.doenet`'s table counts its 808 places and its literal cells
   as reader-written state (`tests/writable.rs`).

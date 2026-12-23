@@ -1808,9 +1808,13 @@ impl<'c> Builder<'c> {
                 // list operator's entry) shows as a math of it, as the
                 // current core makes one (CORE-REQUESTS row 117).
                 let as_math = held == ValueType::Number && prop.of.declares_math(prop.sel);
+                // A derived prop its operator makes a boolean of (a sum's
+                // `isNumber`, #2987) shows as one.
+                let derived_boolean = prop.sel.derived().is_some()
+                    && crate::components::derived::derived_boolean(prop.of, &prop.name());
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
-                    None if boolean => Role::BooleanValue.ty(),
+                    None if boolean || derived_boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
                     None if held == ValueType::Math || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
@@ -2447,7 +2451,9 @@ impl<'c> Builder<'c> {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
                 Leaf::Given(v) => BuiltSource::Given(*v),
-                Leaf::GivenText(id) => BuiltSource::Given(id.map_or(f64::NAN, StrId::to_value)),
+                Leaf::GivenText(id) => {
+                    BuiltSource::Given(crate::compile::ir::given_text_value(*id))
+                }
                 Leaf::GivenMath(tree) => match tree {
                     Some(tree) => BuiltSource::Given(self.engine.import(tree).to_value()),
                     None => BuiltSource::Given(f64::NAN),
@@ -2513,6 +2519,25 @@ impl<'c> Builder<'c> {
             Source::Flow(flow) => match flow {
                 Flow::Alias(arg) => {
                     BuiltSource::Alias(self.arg_slot(*arg, comp, inst.scope, component_type, pi)?)
+                }
+                // An evaluate of one reference (a numeric attribute that is
+                // a math list's entry, `plan_scalar`) reads the number the
+                // cell is: its expression evaluated where it holds math,
+                // the cell itself where it holds a number.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
+                        && matches!(**args, [Arg::Ref(..)]) =>
+                {
+                    let slot = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
+                    if self.value_type(slot) == ValueType::Math {
+                        BuiltSource::Alias(self.op_slot(
+                            OpSpec::Sym(SymKind::Evaluate),
+                            &[slot],
+                            inst.scope,
+                        ))
+                    } else {
+                        BuiltSource::Alias(slot)
+                    }
                 }
                 Flow::Op(spec, args) => {
                     let start = OpInputIdx::from_index(self.op_inputs.len());

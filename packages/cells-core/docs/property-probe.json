@@ -14,7 +14,7 @@
         "probed_tags": 268,
         "properties": 6151,
         "property_errors": 15,
-        "refused_attributes": 911,
+        "refused_attributes": 910,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -530,7 +530,7 @@
                 "attribute echo": ["feedbackCodes"]
             },
             "properties": 15,
-            "refused": ["disabled"]
+            "refused": []
         },
         "choiceInput": {
             "attribute_errors": ["bindValueTo: cells-bad-attribute-value"],

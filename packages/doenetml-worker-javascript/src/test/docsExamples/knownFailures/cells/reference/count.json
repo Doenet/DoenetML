@@ -1,6 +1,0 @@
-{
-    "reference/count.mdx#8d9f211bf0": {
-        "ref": "#3015",
-        "reason": "cells-uncopyable-type: cannot copy a <collect>"
-    }
-}

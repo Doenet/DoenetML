@@ -529,6 +529,7 @@ pub(super) const fn definition(
             style_palette: false,
             collapsible: false,
             no_num_values: false,
+            takes_no_whole_write: false,
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
@@ -890,6 +891,11 @@ impl ComponentDef {
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
+    pub(super) const fn takes_no_whole_write(mut self) -> Self {
+        self.flags.takes_no_whole_write = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).

@@ -1390,7 +1390,7 @@ impl<'c> Stamp<'c> {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
                 Leaf::Given(v) => Def::Given(Some(*v)),
-                Leaf::GivenText(id) => Def::Given(Some(id.map_or(f64::NAN, StrId::to_value))),
+                Leaf::GivenText(id) => Def::Given(Some(crate::compile::ir::given_text_value(*id))),
                 // A handle, the engine's.
                 Leaf::GivenMath(tree) => {
                     self.origin = tree.as_deref().cloned().map(MathOrigin::Tree);
@@ -1430,6 +1430,20 @@ impl<'c> Stamp<'c> {
             },
             Source::Flow(flow) => match flow {
                 Flow::Alias(arg) => Def::Alias(self.arg(t, e, pi, from, *arg)),
+                // An evaluate of one reference reads the number the cell
+                // is, as the build wires it: the cell itself where it
+                // holds a number.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
+                        && matches!(**args, [Arg::Ref(..)]) =>
+                {
+                    let input = self.arg(t, e, pi, from, args[0]);
+                    if self.value_type(input) == PortType::Math {
+                        Def::op(GraphOp::Spec(**spec), vec![input])
+                    } else {
+                        Def::Alias(input)
+                    }
+                }
                 Flow::Op(spec, args) => {
                     let mut inputs = Vec::with_capacity(args.len());
                     for &a in args {

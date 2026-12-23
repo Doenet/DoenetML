@@ -85,3 +85,17 @@ fn a_clone_holds_its_originals_entries() {
         assert_eq!(v(&doc, "y", "value"), 4.0, "{src}");
     }
 }
+
+/// A sum's `isNumber`, a boolean its operator makes, shows as a boolean
+/// in text, as in a `<boolean>` (#2987).
+#[test]
+fn a_derived_boolean_prop_shows_as_a_boolean() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<number name="a">2</number><math name="x">x</math><p><sum name="s">$a $a</sum>|<sum name="t">$a $x</sum></p><p name="q">$s.isNumber|$t.isNumber|<boolean>$s.isNumber</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("q").unwrap()),
+        "true|false|true"
+    );
+}
