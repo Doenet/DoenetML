@@ -312,6 +312,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     // A matrix input's.
     ("prefill", Is(C::Math)),
     ("defaultEntry", Is(C::Math)),
+    // A fraction input's boxes' prefills.
+    ("prefillNumerator", Is(C::Math)),
+    ("prefillDenominator", Is(C::Math)),
     ("bound", Is(C::Math)),
     // Section-wide check work (ADR 0097): a container's and an answer's.
     ("sectionWideCheckWork", Is(C::Boolean)),
@@ -1290,6 +1293,8 @@ impl ComponentType {
                 ("variablesExpr", Code),
                 ("multiExpr", Code),
                 ("domainsExpr", Code),
+                // An interval per variable, as the current core's.
+                ("domain", ListOf(Math)),
             ],
 
             // Lists and structure.
