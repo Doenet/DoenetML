@@ -1096,12 +1096,6 @@ steps:
     - { do: editMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "x" }] } }
     - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "2 x" }] } }
     - { do: typeMath, name: mi, value: "y+x", expect: { showsOf: [{ name: p, shows: "3 x + y" }] } }
-expectedFailures:
-    cells:
-        ref: "#4325"
-        reason: "the action runs at each edit, and three times at an entry"
-        fails:
-            - 'after a save and reload: <p>'
 ```
 
 ```yaml case

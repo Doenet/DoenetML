@@ -5120,15 +5120,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[y]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <answer>: the answer is drawn, with an error box, and $a shows it again"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
-            - 'after step 1 (submit): shows'
-            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
 ```
 
 ```yaml case

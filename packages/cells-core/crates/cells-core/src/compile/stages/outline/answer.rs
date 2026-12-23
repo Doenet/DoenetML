@@ -272,7 +272,26 @@ impl Outlining<'_> {
                 }
                 found
             };
-            if at != t || !is_answer || inside {
+            // One naming what isn't an answer is for no answer: a warning
+            // at the attribute (#3686).
+            if !is_answer {
+                let tag = self.outlined(at).elems[answer.index()]
+                    .component_type
+                    .tag()
+                    .to_string();
+                let mut warning = crate::diagnostics::Diagnostic::warning(
+                    "doenet-w0270",
+                    Some(node),
+                    format!(
+                        "`forAnswer` names a `<{tag}>`, not an `<answer>`, so this input is for no answer. Name the `<answer>` it is for."
+                    ),
+                );
+                warning.attribute = Some("forAnswer".to_string());
+                warning.args = crate::diagnostics::texts([("componentType", tag)]);
+                self.ar.warnings.push(warning);
+                continue;
+            }
+            if at != t || inside {
                 continue;
             }
             let name = d.str(node).to_string();
@@ -767,7 +786,8 @@ impl Outlining<'_> {
                             list_responses.push((x, n));
                             continue;
                         }
-                        Some(EntryKind::Text)
+                        // Of booleans too, in boolean entries.
+                        Some(EntryKind::Text | EntryKind::Boolean)
                             if d.children(n).iter().any(|&c| d.kind(c) == NodeKind::Macro)
                                 && d.children(n).iter().all(|&c| {
                                     d.kind(c) == NodeKind::Macro || self.rd().is_blank(c)

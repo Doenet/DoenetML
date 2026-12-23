@@ -255,6 +255,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+    // Bound to an expression (`bindValueTo="$a+$b"`): that math, its
+    // expression the input's, which typing writes through to the values it
+    // reads, a sum's one changeable term taking the entry (INTERACTION-1.3,
+    // CORE-REQUESTS row 168).
+    if attrs.bindValueTo.is_none()
+        && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
+        && let Some(id) = ctx.content_math(&nodes)
+    {
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+            default_digits,
+        );
+        return Ok(wiring);
+    }
     // A list input bound to a list: the list of its entries, which typing
     // writes as a whole (INTERACTION-1.7), entry by entry where the counts
     // agree, and not at all where they don't.

@@ -944,6 +944,16 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // An entry of a named sequence the type declares a list of
+            // booleans (a cobweb's `correctVertices`, a response's
+            // boolean entries).
+            PropSel::At(PropAt::Sequence(_))
+                if self.sel_type(sel).is_some_and(
+                    |t| matches!(t, PropType::ListOf(e) if PropType::Is(e).is_boolean()),
+                ) =>
+            {
+                Some(Role::BooleanValue)
+            }
             // A flag read up the tree (ADR 0133).
             PropSel::Derived { op, .. } if derived::up_flag(op) => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).

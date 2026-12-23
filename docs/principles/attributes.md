@@ -592,19 +592,11 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
     cells:
-        ref: "#4507, #3178"
-        reason: "a bindValueTo written as an expression is refused: an error with a box, and there is no input to type in"
+        ref: "#4507"
+        reason: "the box of an input bound to a product of a symbol and a number writes it with `*`: `y * 2`"
         fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
             - "after the load: p4 shows"
-            - 'after the load: no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"s\"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"t\"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"u\"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"p\"'
-            - "after step 1 (typeMath): Error"
+            - "after step 4 (typeMath): p4 shows"
 ```
 
 ```yaml case
