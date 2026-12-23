@@ -81,8 +81,8 @@ impl Document {
                 if let Some(v) = self.own_style_number(r, &mut reads) {
                     // Style 0 draws no graphics: a 0 written on what draws
                     // in a style's colors, or around it, is read as if it
-                    // weren't written (INHERITANCE-1.5): a copy's source's
-                    // is read next.
+                    // weren't written (INHERITANCE-1.5): its referent's,
+                    // then its container's, decides.
                     if v != 0.0 || !graphical {
                         return (v, reads);
                     }
@@ -94,15 +94,17 @@ impl Document {
         (if graphical { 1.0 } else { 0.0 }, reads)
     }
 
-    /// `styleNumber` as `k` writes it, rounded as an integer attribute is.
+    /// `styleNumber` as `k` has it: its cell where it has one that holds a
+    /// value (ADR 0126: one a reference gives, or that a reference reads,
+    /// is the whole walk's), else what it writes, a literal, rounded as an
+    /// integer attribute is. A constant nothing reads holds no value
+    /// (ADR 0123).
     fn own_style_number(&self, k: CompIdx, reads: &mut Vec<CellIdx>) -> Option<f64> {
         if let Some(pi) = self.component_type(k).prop_index("styleNumber")
             && let Some(&cell) = self.comp_cells(k).get(pi)
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
-            // A value of its own; with none (a literal, or none written,
-            // where it is planned as none), the attribute as written.
             if !v.is_nan() {
                 return Some(v.round());
             }

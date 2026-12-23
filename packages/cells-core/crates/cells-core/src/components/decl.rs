@@ -1584,6 +1584,13 @@ pub enum PropFrom {
     /// container's, else the referent's of a copy, else a value of its own,
     /// 0 to start; the element's hold reads it.
     Hold,
+    /// Its style number (`styleNumber`, ADR 0126), which every type has,
+    /// before the flags that hold it: planned by the compile for every
+    /// element after the planner runs, in INHERITANCE-1.5's order: what
+    /// it writes, a literal or a reference, then what its referent
+    /// writes, then the nearest container's, else its type's default, 1
+    /// for a graphical object and for what is inside one, else 0.
+    Style,
 }
 
 /// The flags every type has, last in its table, in this order
