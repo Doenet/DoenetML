@@ -528,6 +528,7 @@ pub(super) const fn definition(
             derived_items: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
+            value_in_text: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -923,6 +924,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// Drawn in text as its value ([`super::Flags::value_in_text`]).
+    pub(super) const fn value_in_text(mut self) -> Self {
+        self.flags.value_in_text = true;
         self
     }
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).

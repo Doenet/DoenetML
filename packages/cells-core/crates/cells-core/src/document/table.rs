@@ -167,16 +167,23 @@ impl ComponentTable {
     /// is and its type's rule ([`Renders`](crate::components::Renders)) allows it where it is, `InGraph`
     /// only with a `<graph>` above it. A component no children list
     /// reaches (an iterate's tuple) is not rendered.
-    pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>) {
+    /// The third: drawn in text as its value
+    /// ([`Flags::value_in_text`](crate::components::Flags)), where its type
+    /// is not rendered (a function outside a graph).
+    pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>, Vec<bool>) {
         use crate::components::Renders;
         let n = self.component_type.len();
         let (mut rendered, mut in_sticky) = (vec![false; n], vec![false; n]);
+        let mut as_value = vec![false; n];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
                 Renders::Never => continue,
-                Renders::InGraph | Renders::InGraphAlone if !in_graph => continue,
+                Renders::InGraph | Renders::InGraphAlone if !in_graph => {
+                    as_value[c.index()] = ty.def().flags.value_in_text;
+                    continue;
+                }
                 _ => {}
             }
             rendered[c.index()] = true;
@@ -194,7 +201,7 @@ impl ComponentTable {
                 }
             }
         }
-        (rendered, in_sticky)
+        (rendered, in_sticky, as_value)
     }
 
     /// The heap memory the table holds, in bytes.

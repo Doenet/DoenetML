@@ -3504,8 +3504,8 @@ fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
 /// A function drawn in text is its formula, typeset inline
 /// (function.text, CORE-REQUESTS row 123), not a math with no LaTeX,
 /// which the prototype typeset as the word `undefined`. Its formula is
-/// read here where something reads it (`$f.formula`): one nothing else
-/// reads is not yet live in text (#3645).
+/// read here where something reads it (`$f.formula`); one nothing else
+/// reads is live too (row 130, below).
 #[test]
 fn a_function_in_text_is_drawn_as_its_formula() {
     let doc = load(
@@ -3648,4 +3648,19 @@ fn a_math_inputs_typed_latex_comes_back_after_a_reload() {
     let p = props(element(&root, &v, &fresh, "mi"));
     assert_eq!(p["rawRendererValue"], p["latex"]);
     assert_eq!(p["text"], "y");
+}
+
+/// A function in text that nothing else reads is drawn as its formula
+/// (function.text, CORE-REQUESTS 130): its formula is an output there,
+/// though a function is rendered only in a graph; its samples are not.
+#[test]
+fn a_function_in_text_nothing_reads_sends_its_formula() {
+    let doc = load(r#"<p><function name="f">x</function></p><p><piecewiseFunction name="g"><function domain="(-inf,0)">-x</function><function domain="[0,inf)">x^2</function></piecewiseFunction></p>"#)
+        .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let f = props(element(&root, &view, &doc, "f"));
+    assert_eq!(f.get("latex"), Some(&serde_json::json!("x")));
+    assert_eq!(f.get("renderMode"), Some(&serde_json::json!("inline")));
+    let g = props(element(&root, &view, &doc, "g"));
+    assert_ne!(g.get("latex"), Some(&serde_json::json!("＿")), "{g:?}");
 }

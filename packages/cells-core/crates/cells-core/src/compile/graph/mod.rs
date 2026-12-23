@@ -398,6 +398,9 @@ pub(crate) struct GraphComp {
     pub(crate) n_ports: u32,
     /// Whether a renderer shows it.
     pub(crate) rendered: bool,
+    /// Whether it is drawn in text as its value, not rendered there (a
+    /// function outside a graph): its default prop an output.
+    pub(crate) as_value: bool,
     /// Whether it is under a sticky group, where snapping reads it.
     pub(crate) in_sticky: bool,
     /// Its parent's position in `comps`, when the stamping was asked for
@@ -801,13 +804,19 @@ impl<'c> Stamp<'c> {
     fn place_comps(&mut self) {
         use crate::components::Renders;
         let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
+        let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
                 Renders::Never => continue,
-                Renders::InGraph | Renders::InGraphAlone if !in_graph => continue,
+                Renders::InGraph | Renders::InGraphAlone if !in_graph => {
+                    if ty.def().flags.value_in_text {
+                        as_value.insert(c, true);
+                    }
+                    continue;
+                }
                 _ => {}
             }
             placed.insert(c, (true, sticky));
@@ -872,6 +881,7 @@ impl<'c> Stamp<'c> {
                         Comp::Made(_) => n_public as u32,
                     },
                     rendered,
+                    as_value: as_value.get(&c).copied().unwrap_or(false),
                     in_sticky,
                     parent: parent.get(&c).copied().unwrap_or(u32::MAX),
                     elem: match c {

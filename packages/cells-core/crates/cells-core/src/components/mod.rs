@@ -1328,6 +1328,13 @@ impl ComponentType {
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
     }
 
+    /// Whether prop `pi` is an output of a component of this type drawn in
+    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    pub fn is_value_prop(self, pi: usize) -> bool {
+        self.def().flags.value_in_text
+            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+    }
+
     /// Whether prop `pi` of an element with `n_props` public props is one
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so, or a graphical type's hold flag (`fixed`,
