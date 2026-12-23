@@ -650,7 +650,9 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - "after a save and reload: <span> (<span> (<document> (the document's child 1)'s child 13)'s child 1)'s child 1 is {\"element\":\"math\",\"props\":{\"latex\":\"6, ＿, ＿\",\"renderMode\":\"inline\"},\"children\":[]}, was {\"element\":\"math\",\"props\":{\"latex\":\"5, "
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
 ```
 
 ```yaml case
@@ -4525,12 +4527,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"p\""'
 ```
 
 ```yaml case

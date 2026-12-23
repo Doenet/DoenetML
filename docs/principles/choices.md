@@ -1091,13 +1091,6 @@ expect:
           marks: to="$a^2+5"
           quotes: [$a^2]
           code: doenet-e0074
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <selectFromSequence>, and doesn't quote $a^2"
-        fails:
-            - 'after the load: no error at "to=\"$a^2+5\""'
-            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case

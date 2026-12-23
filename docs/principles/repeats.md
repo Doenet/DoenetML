@@ -79,11 +79,6 @@ expectedFailures:
             - 'after the load: no error at "indexName=\"v\""'
             - 'after the load: unexpected error doenet-e0105 at "$v"'
             - 'after the load: unexpected warning doenet-w0189 at "<repeatForSequence from=\"1\" to=\"2\"'
-    cells:
-        ref: "#3163"
-        reason: "one error at the attribute, but with a box in place of the repeat"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

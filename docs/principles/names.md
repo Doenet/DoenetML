@@ -139,14 +139,6 @@ expect:
     shows: (1, 2) a (1, 2)
     diagnostics:
         - { level: warning, marks: componentType="Point", code: doenet-w0197 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the `<collect>` (`cells-bad-collect-type`), not the tag applied with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "componentType=\"Point\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"Point\""'
 ```
 
 ```yaml case
