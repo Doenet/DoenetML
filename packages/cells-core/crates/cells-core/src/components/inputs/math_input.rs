@@ -206,7 +206,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .reference_type(p)
             .ok()
             .flatten()
-            .is_some_and(crate::components::values::over_value::is_over_value)
+            // A `<collect>`: the list of what it gathers, a value no write
+            // reaches, so typing snaps back with a warning (#3178).
+            .is_some_and(|ty| {
+                crate::components::values::over_value::is_over_value(ty) || ty.gathers()
+            })
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
@@ -302,6 +306,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             crate::sym::latex_input::wrap_words(&normalized, attrs.splitSymbols, opts.scientific);
         let latex_opts = crate::sym::ParseOpts {
             latex: true,
+            // Read at load too as an entry is (`y_{_{3}}` is `y_{3}`).
+            input_latex: Some(crate::sym::InputLatex {
+                remove_strings: words(&attrs.removeStrings),
+                union_from_u: attrs.unionFromU,
+            }),
             ..opts.clone()
         };
         let given = GivenId::Attr(attr::prefillLatex, 0);

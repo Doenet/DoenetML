@@ -1,14 +1,6 @@
 {
-    "reference/when.mdx#544d548c7c": {
-        "ref": "#3163",
-        "reason": "cells-unsupported: unsupported: a <list> inside a <when>"
-    },
     "reference/when.mdx#5c3eaec55f": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: a <list> inside a <when>"
-    },
-    "reference/when.mdx#95f425af0e": {
-        "ref": "#2990",
-        "reason": "cells-unsupported: unsupported: <award caseInsensitiveMatch>"
     }
 }

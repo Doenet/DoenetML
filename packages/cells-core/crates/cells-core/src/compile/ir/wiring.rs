@@ -697,6 +697,14 @@ impl ElemWiring {
     }
 
     /// `set_public` for a typed plan of sources that hold no shared state.
+    /// One prop, at `port`, with its given leaf: for a planner that fills
+    /// its table's start by position (`set_public`) and a prop after it.
+    pub(crate) fn set_prop(&mut self, port: Port, p: Wire) {
+        self.props[port.index()] = Some(p.source);
+        if let Some(id) = p.given {
+            self.given.insert(id, port);
+        }
+    }
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
     }

@@ -264,6 +264,9 @@ impl SourceReader<'_> {
                 }
                 _ => p,
             };
+            // A repeat whose iterations each hold several is, in math, the
+            // list of their products (ADR 0136).
+            let products = self.read_products(ar, t, p);
             // A group of several is read as its content where it is read
             // (PLACEMENT-1.1): `2$s` of `<number>3</number> + <number>4</number>`
             // is `2 3 + 4`.
@@ -287,7 +290,7 @@ impl SourceReader<'_> {
             } else if one_value
                 && !ar.booleans_in_math
                 && self.dast.kind(m) == NodeKind::Macro
-                && self.names_a_list_value(ar, t, p)
+                && (products || self.names_a_list_value(ar, t, p))
                 && !placeholder_bracketed(toks, k)
             {
                 let display = self.dast.macro_display(m);
@@ -1064,6 +1067,35 @@ impl SourceReader<'_> {
 impl SourceReader<'_> {
     /// Whether reference `p`, planned from template `t`, names a `<list>`
     /// written with nothing in it: no children, no `extend`.
+    /// Reference `p`, planned from `t`, naming a repeat bare whose
+    /// iterations each hold several components, made to read its
+    /// `products` (ADR 0136).
+    fn read_products(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(rt).elems[re.index()];
+        let Body::Repeat { template } = el.body else {
+            return false;
+        };
+        let several = self
+            .outlined(template)
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)))
+            .count()
+            > 1;
+        if several && let Some(prop) = RefProp::named(el.component_type, "products") {
+            ar.ref_mut(p).prop = Some(prop);
+            return true;
+        }
+        false
+    }
+
     /// References to entries 1 to `n` of the value list reference `p`,
     /// planned from `t`, names whole: none where it names no such list.
     fn list_entry_refs(

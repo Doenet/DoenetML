@@ -371,9 +371,18 @@ pub(crate) fn refuse_warnings(
                 if ty.response().is_some()
                     && bound
                     && !on_index
-                    && cells
-                        .producer(cell)
-                        .is_some_and(|p| from_several(&g.defs[p.index()])) =>
+                    && cells.producer(cell).is_some_and(|p| {
+                        let def = &g.defs[p.index()];
+                        // The number of a math made of several: a list
+                        // input's value over a `<collect>`'s list (#3178).
+                        from_several(def)
+                            || matches!(def, Def::Op(op) if matches!(**op,
+                                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Evaluate)))
+                                && op.inputs().len() == 1
+                                && cells
+                                    .producer(d.cell_of(op.inputs()[0]))
+                                    .is_some_and(|q| from_several(&g.defs[q.index()])))
+                    }) =>
             {
                 Finding::Unwritable { drops: true }
             }
@@ -398,6 +407,15 @@ pub(crate) fn refuse_warnings(
             if ty.response().is_none() || !(on_value || on_index) || own_hold || disabled {
                 continue;
             }
+        }
+        // One warning an element: its value and its expression reach the
+        // same source the same way (INTERACTION-1.1).
+        if matches!(finding, Finding::Twice { .. })
+            && warnings
+                .iter()
+                .any(|w| w.node == node && w.code == "cells-request-reaches-its-source-twice")
+        {
+            continue;
         }
         let prop = match comp.prop_name(pi) {
             Some(name) => format!("{who}.{name}"),
@@ -475,6 +493,9 @@ fn from_several(def: &Def) -> bool {
         })) => n >= 2,
         GraphOp::Spec(OpSpec::Sym(SymKind::JoinWith { n, .. })) => n >= 2,
         GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => true,
+        // A list of the maths a `<collect>` gathers, which no write
+        // reaches as a whole (#3178).
+        GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,
         _ => false,
     }
 }

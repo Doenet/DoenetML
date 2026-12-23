@@ -54,6 +54,26 @@ impl Document {
         (if graphical { 1.0 } else { 0.0 }, reads)
     }
 
+    /// Whether `c`, what it refers to, or what is around it, writes a
+    /// `styleNumber`: a literal, or one its cell holds (`styleNumber="$sn"`,
+    /// #4227), with the cells read recorded in `reads`.
+    pub(crate) fn writes_style_number(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> bool {
+        let mut at = Some(c);
+        while let Some(p) = at {
+            let mut k = Some(p);
+            while let Some(r) = k {
+                if self.own_style_number(r, reads).is_some()
+                    || self.attr_text(r, "styleNumber").is_some()
+                {
+                    return true;
+                }
+                k = self.components.referent(r);
+            }
+            at = self.parent(p);
+        }
+        false
+    }
+
     /// `styleNumber` as `k` has it: its cell where it has one that holds a
     /// value (ADR 0126: one a reference gives, or that a reference reads,
     /// is the whole walk's), else what it writes, a literal, rounded as an
