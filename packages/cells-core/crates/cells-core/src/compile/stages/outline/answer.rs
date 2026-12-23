@@ -301,6 +301,35 @@ impl Outlining<'_> {
         self.mark_values(t, &values);
     }
 
+    /// Record the award each award copy in answer `e` is made from, an
+    /// award of the same template, followed through copies of copies
+    /// ([`Settled::award_sources`], #3705).
+    fn settle_award_sources(&mut self, t: TemplateId, e: ElemId) {
+        for a in self.rd().elem_children(t, e) {
+            let mut at = a;
+            for _ in 0..8 {
+                let row = &self.outlined(t).elems[at.index()];
+                if !row.component_type.plays(Role::Award) {
+                    break;
+                }
+                let Some(source) = row
+                    .extend
+                    .and_then(|p| self.rd().plan_elem_target(&self.ar, t, p))
+                    .filter(|&s| {
+                        s != at
+                            && self.outlined(t).elems[s.index()]
+                                .component_type
+                                .plays(Role::Award)
+                    })
+                else {
+                    break;
+                };
+                self.settled.award_sources.insert((t, at), source);
+                at = source;
+            }
+        }
+    }
+
     /// Add answer `e`'s synthetic children. Stops early where the answer's
     /// planner would refuse it.
     fn add_answer_children_of(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -323,6 +352,7 @@ impl Outlining<'_> {
         }) {
             return Ok(());
         }
+        self.settle_award_sources(t, e);
         self.settle_answer_ref_kind(t, e, el);
         // Its inputs' kind (ANSWERS-1.3) is the typing stage's once outlining is
         // done; here, an answer with no `type` whose inputs written in it
@@ -420,6 +450,9 @@ impl Outlining<'_> {
                     }
                 }
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // A child boxed as an error (an unknown tag, NAMES-1.1): the
+                // error is at it, as at an award boxed for how it is made.
+                ty if ty.plays(Role::Refused) => boxed_awards = true,
                 // Content, or a group, holding inputs: the answer's (ANSWERS-1.2).
                 // Content written as a value (ADR 0113).
                 _ => match self.rd().inputs_inside(t, k) {

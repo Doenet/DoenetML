@@ -188,11 +188,16 @@ impl<'c> Builder<'c> {
         let mut k = 0i64;
         for term in &ip.terms {
             match term {
-                IndexTerm::Cell(cell) => {
+                IndexTerm::Cell(cell, neg) => {
                     let s = self.resolve_one(*cell, scope)?;
-                    index = Some(match index {
-                        None => s,
-                        Some(a) => self.op_slot(OpSpec::Add, &[a, s], scope),
+                    index = Some(match (index, neg) {
+                        (None, false) => s,
+                        (None, true) => {
+                            let zero = self.const_slot(0.0);
+                            self.op_slot(OpSpec::Sub, &[zero, s], scope)
+                        }
+                        (Some(a), false) => self.op_slot(OpSpec::Add, &[a, s], scope),
+                        (Some(a), true) => self.op_slot(OpSpec::Sub, &[a, s], scope),
                     });
                 }
                 IndexTerm::Const(c) => k += c,
@@ -231,7 +236,7 @@ impl<'c> Builder<'c> {
                     }
                     self.scopes[s].2 as i64
                 }
-                IndexTerm::Cell(_) => unreachable!("a cell index is resolved as `Chosen`"),
+                IndexTerm::Cell(..) => unreachable!("a cell index is resolved as `Chosen`"),
             };
         }
         total
