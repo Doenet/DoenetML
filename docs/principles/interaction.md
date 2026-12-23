@@ -1295,7 +1295,7 @@ expectedFailures:
             - "after step 3 (choose): shows"
     cells:
         ref: "#2995"
-        reason: "a choice input bound to a list (values) is refused: an error in its place; valueChanged is 1 or 0 (#3696)"
+        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back; valueChanged is 1 or 0 (#3696)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
