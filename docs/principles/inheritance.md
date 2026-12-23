@@ -5356,12 +5356,6 @@ doenetML: |
     </setup>
     <p><number>$a</number> <number>$b</number> <number>$c</number> <number>$d</number> <number>$e</number> <number>$f</number> <number>$g</number> <number>$h</number></p>
 expect: { shows: "12.3 12.0 12.346 12.34567891 12.346 12.3 12.0 12.34567891" }
-expectedFailures:
-    cells:
-        ref: "#3920"
-        reason: "the number takes the default display settings: 12.35 12 12.35 12.35 12.35 12.35 12 12.35"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
