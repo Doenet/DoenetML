@@ -1783,7 +1783,9 @@ one, shows the blank or the error box again but reports nothing more.
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
 **Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
-`extend="$cc.x"` at the tag, not at the reference). Open: #2857 (whether a tag made with a blank for
+`extend="$cc.x"` at the tag, not at the reference), #3903 (a select with no options is no error at
+the select; the JavaScript core reports one at an index into it instead, and more through groups
+holding it). Open: #2857 (whether a tag made with a blank for
 a reference in error also reports what the blank does to it).
 
 **Cases.**
@@ -1841,6 +1843,33 @@ expectedFailures:
         reason: "an unknown tag inside a math makes the whole math the error"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a reference into a select with no options, bare or through groups, reports nothing more than the select's error
+doenetML: <select name="s"/><group name="g">$s</group><group name="h">$g</group><p>|$s[1]|$g[1]|$h[1]|<math extend="$g[1]"/>|</p>
+expect:
+    diagnostics:
+        - { level: error, marks: <select name="s"/> }
+expectedFailures:
+    js:
+        ref: "#3903"
+        reason: "no error at the select; an index after it is an error (e0103), one through a group a warning (w0181), and the math made from one an info (i0054)"
+        fails:
+            - 'after the load: no error at "<select name=\"s\"/>"'
+            - 'after the load: unexpected error doenet-e0103 at "$s[1]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$g[1]"'
+            - 'after the load: unexpected warning doenet-w0181 at "$h[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$g[1]\"/>"'
+    cells:
+        ref: "#3903"
+        reason: "no error at the select; $s and $s[1] are cells-unsupported, and an index after a group holding it cells-not-indexable"
+        fails:
+            - 'after the load: no error at "<select name=\"s\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "$s"'
+            - 'after the load: unexpected error cells-unsupported at "$s[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$g[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
 ```
 
 ```yaml case

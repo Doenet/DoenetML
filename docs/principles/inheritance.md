@@ -5438,6 +5438,11 @@ doenetML: |
     <p><repeat for="1 2" valueName="v" name="r"><group name="g" hide><text>a$v</text></group>[$g][$outer]</repeat></p>
     <p>[$r[1].g] [$r[1]]</p>
 expect: { shows: "[true] [] [], [] [] [] [[] []]" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] [] [], [] [] [] [[] []]" }
 expectedFailures:
     cells:
         ref: "#3015, #4586"
@@ -5447,6 +5452,10 @@ expectedFailures:
             - 'after the load: unexpected error cells-uncopyable-type at "$outer"'
             - 'after the load: unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$outer"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$r[1].g"'
+            - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
 ```yaml case
