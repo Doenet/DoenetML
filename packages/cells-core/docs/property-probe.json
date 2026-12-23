@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 97,
-            "computed": 1029,
+            "computed": 854,
             "meta": 64,
             "style": 42
         },
-        "missing_properties": 1232,
+        "missing_properties": 1057,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1027,
+        "refused_attributes": 1026,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -37,19 +37,7 @@
             "attributes": 28,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -543,19 +531,7 @@
             "attributes": 28,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -922,18 +898,7 @@
             "attributes": 27,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 49,
@@ -976,19 +941,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -1146,7 +1099,7 @@
             "attributes": 11,
             "missing": {},
             "properties": 16,
-            "refused": ["displayDigitsForCreditAchieved", "xmlns", "type"]
+            "refused": ["displayDigitsForCreditAchieved", "xmlns"]
         },
         "eigenDecomposition": {
             "attributes": 11,
@@ -1413,19 +1366,7 @@
             "attributes": 31,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -1489,19 +1430,7 @@
             "attributes": 28,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -1600,19 +1529,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -2002,19 +1919,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -2168,15 +2073,7 @@
             "attributes": 29,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["vector"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -2193,14 +2090,7 @@
                     "removedFunctionNames",
                     "resetFunctionNames"
                 ],
-                "computed": [
-                    "shortDescription",
-                    "focused",
-                    "anchor",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 53,
@@ -2280,19 +2170,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -2349,19 +2227,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -2383,19 +2249,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -2426,19 +2280,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -2460,19 +2302,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -2648,9 +2478,7 @@
         },
         "page": {
             "attributes": 6,
-            "missing": {
-                "computed": ["asList"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -2952,19 +2780,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -3169,21 +2985,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "latex",
-                    "text",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "latex", "text", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -3407,19 +3209,7 @@
             "attributes": 29,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 51,
@@ -3477,19 +3267,7 @@
             "attributes": 28,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 50,
@@ -3610,19 +3388,7 @@
             "attributes": 31,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 53,
@@ -3775,19 +3541,7 @@
             "attributes": 30,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 52,
@@ -3973,19 +3727,7 @@
             "attributes": 31,
             "missing": {
                 "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": [
-                    "anchor",
-                    "unordered",
-                    "vector",
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ],
+                "computed": ["anchor", "unordered", "vector"],
                 "meta": ["draggable"]
             },
             "properties": 53,
@@ -4032,14 +3774,7 @@
         "video": {
             "attributes": 13,
             "missing": {
-                "computed": [
-                    "aspectRatio",
-                    "state",
-                    "time",
-                    "duration",
-                    "secondsWatched",
-                    "fractionWatched"
-                ]
+                "computed": ["aspectRatio"]
             },
             "properties": 20,
             "refused": ["disabled", "aspectRatio"]
