@@ -304,12 +304,23 @@ pub(crate) const MAX_LIVE_ITEMS: usize = 32;
 /// is a cell (a repeat, a structural sequence, a collect), each item one
 /// value, replaced, in
 /// place, by [`MAX_LIVE_ITEMS`] references to its items, the missing value
-/// past its count; the references to those counts; and whether there is
-/// one such collection, after every other entry, so that its live items
-/// are the live entries' last.
+/// past its count, and each to a capped list read whole likewise, its
+/// first [`MAX_LIVE_ITEMS`] entries; the references to those counts; and
+/// whether there is at most one such collection, after every other
+/// entry, so that its live items are the live entries' last.
 pub(crate) fn live_operands(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
+) -> (Vec<ListEntry>, Vec<RefId>, bool) {
+    live_operands_of(ctx, entries, true)
+}
+
+/// [`live_operands`], a capped list read whole among `entries` left as
+/// it is (one value of its live entries) unless `capped`.
+pub(crate) fn live_operands_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    entries: Vec<ListEntry>,
+    capped: bool,
 ) -> (Vec<ListEntry>, Vec<RefId>, bool) {
     let mut out = Vec::with_capacity(entries.len());
     let mut counts = Vec::new();
@@ -327,12 +338,20 @@ pub(crate) fn live_operands(
             counts.push(q);
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
+        } else if let ListEntry::Ref(p) = entry
+            && capped
+            && let Some((q, items)) = ctx.capped_items(p, MAX_LIVE_ITEMS)
+        {
+            // A capped list: its live entries, the rest missing.
+            counts.push(q);
+            out.extend(items.into_iter().map(ListEntry::Ref));
+            last = true;
         } else {
             out.push(entry);
             last = false;
         }
     }
-    let trailing = counts.len() == 1 && last;
+    let trailing = counts.is_empty() || counts.len() == 1 && last;
     (out, counts, trailing)
 }
 

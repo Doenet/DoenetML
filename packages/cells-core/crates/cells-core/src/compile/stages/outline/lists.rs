@@ -126,7 +126,8 @@ impl Outlining<'_> {
     /// Whether `<list>` `e` of template `t`, its references `refs`, holds
     /// beside other items, or as a structural `<sequence>`, a repeat or a
     /// collect, by an element child or a reference naming one whole: a
-    /// collection whose count is a cell. A list written as a whole over a
+    /// collection whose count is a cell; or, alone too, a reference to a
+    /// capped list. A list written as a whole over a
     /// value of its own is one list (ACTIONS-1.4), not one of these.
     fn holds_live_collection(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> bool {
         let d = self.dast;
@@ -154,6 +155,7 @@ impl Outlining<'_> {
             .count();
         let mut found = false;
         let mut sequence = false;
+        let mut capped = false;
         for x in el.children.iter().filter_map(|c| match c {
             Child::Elem(x) => Some(*x),
             _ => None,
@@ -177,8 +179,13 @@ impl Outlining<'_> {
             };
             let rt = self.rd().template_up(t, plan.hops);
             found |= live(rt, x);
+            // A capped list read whole: its live entries, alone too.
+            capped |= self.outlined(rt).elems[x.index()]
+                .component_type
+                .live_len()
+                .is_some();
         }
-        found && (written > 1 || sequence)
+        capped || found && (written > 1 || sequence)
     }
 
     /// The hint for `<list>` `e` of template `t`, an info, where it has no

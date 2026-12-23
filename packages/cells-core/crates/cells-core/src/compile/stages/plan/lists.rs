@@ -254,8 +254,9 @@ impl<'a> Planning<'a> {
 
     /// Whether reference `q` of template `t` names, by a path of names
     /// alone and read whole, a repeat (a structural sequence among them) or
-    /// a collect: a collection whose count is a cell, which an operator
-    /// listing its operands lists as the live entries of a capped list.
+    /// a collect: a collection whose count is a cell, or a capped list,
+    /// which an operator listing its operands lists as the live entries of
+    /// a capped list.
     fn live_collection(&self, t: TemplateId, q: RefId) -> bool {
         let plan = &self.ar.refs[q.index()];
         if plan.prop.is_some()
@@ -268,10 +269,43 @@ impl<'a> Planning<'a> {
             return false;
         };
         let rt = self.rd.template_up(t, plan.hops);
-        matches!(
-            self.rd.referent_row(rt, x).body,
-            Body::Repeat { .. } | Body::Collect { .. }
-        )
+        let row = self.rd.referent_row(rt, x);
+        // A capped list read whole lists its live entries likewise.
+        matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
+            || plan.prop.is_none() && row.component_type.live_len().is_some()
+    }
+
+    /// Whether reference `q` of template `t` names a repeat or a collect
+    /// whole ([`Self::live_collection`], not a capped list).
+    fn counted_collection(&self, t: TemplateId, q: RefId) -> bool {
+        let plan = &self.ar.refs[q.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        self.live_collection(t, q)
+            && matches!(
+                self.rd.referent_row(rt, x).body,
+                Body::Repeat { .. } | Body::Collect { .. }
+            )
+    }
+
+    /// Whether piece reference `q` of template `t` lists live entries: a
+    /// repeat or a collect whose count is a cell, or (`lists`) a capped
+    /// list with no count of its own (a selection of a known count has
+    /// one, and splices as its entries).
+    fn live_piece(
+        &self,
+        t: TemplateId,
+        q: RefId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+        lists: bool,
+    ) -> bool {
+        self.counted_collection(t, q)
+            || lists
+                && self.live_collection(t, q)
+                && matches!(self.splice_within(t, q, visiting, points), Splice::Value)
     }
 
     /// How many entries value list `x` of template `t` has, when its
@@ -321,10 +355,16 @@ impl<'a> Planning<'a> {
                 Some(counted) => (counted.pieces)(record),
                 None => record.list_pieces().to_vec(),
             };
+            // A capped list among them counts only where it has no count
+            // of its own (a selection of a known count has one).
+            visiting.push((t, x));
             let live = pieces.iter().any(|piece| match piece {
-                ListPiece::Reference(q) | ListPiece::Element(q) => self.live_collection(t, *q),
+                ListPiece::Reference(q) | ListPiece::Element(q) => {
+                    self.live_piece(t, *q, visiting, points, true)
+                }
                 _ => false,
             });
+            visiting.pop();
             if live {
                 return None;
             }
@@ -785,6 +825,7 @@ impl<'a> Planning<'a> {
         e: ElemId,
         pieces: &[ListPiece],
         n: usize,
+        wide: bool,
     ) {
         let Some(row) = self.rd.own_row(t, e).component_type.entry_row() else {
             return;
@@ -797,9 +838,17 @@ impl<'a> Planning<'a> {
             k += match piece {
                 ListPiece::Text(_) | ListPiece::Math(_) => 1,
                 // A collection whose count is a cell, in a capped list: as
-                // many entries as it lists (ADR 0129, amended).
+                // many entries as it lists (ADR 0129, amended); a capped
+                // list too where it lists its entries (`wide`).
                 ListPiece::Reference(q) | ListPiece::Element(q)
-                    if capped && self.live_collection(t, *q) =>
+                    if capped
+                        && self.live_piece(
+                            t,
+                            *q,
+                            &mut Vec::new(),
+                            row.entry_ports().len() == 2,
+                            wide,
+                        ) =>
                 {
                     crate::components::operators::sort::MAX_LIVE_ITEMS
                 }

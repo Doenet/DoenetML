@@ -245,11 +245,19 @@ pub(crate) fn plan_list_as(
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
     let entries = ctx.list_entries(pieces.clone(), max)?;
+    let entries_written = entries.clone();
     // A capped typed list: each collection whose count is a cell is its
     // items, the live entries (ADR 0129, amended).
+    let mut wide = true;
     let (entries, counts) = if component_type.live_len().is_some() {
-        let (entries, counts, trailing) =
-            crate::components::operators::sort::live_operands(ctx, entries);
+        use crate::components::operators::sort::live_operands_of;
+        let (mut entries, mut counts, mut trailing) = live_operands_of(ctx, entries.clone(), true);
+        // A capped list before other items is one value of its live
+        // entries, as before (ADR 0129).
+        if !trailing {
+            (entries, counts, trailing) = live_operands_of(ctx, entries_written, false);
+            wide = false;
+        }
         // Its live entries first: one such collection, written last.
         if !trailing {
             return Err(crate::error::Error::Unsupported(
@@ -262,7 +270,9 @@ pub(crate) fn plan_list_as(
         (entries, Vec::new())
     };
     let n = entries.len();
-    ctx.element_rows(&pieces, n);
+    // Its rows count a capped list read whole as its cap only where it is
+    // listed so.
+    ctx.element_rows(&pieces, n, wide);
     let mut wiring = ElemWiring::with_list(component_type, n);
     // A boolean list's entry written as math text with references
     // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.
