@@ -3673,9 +3673,9 @@ reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). Th
   `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
 - **an object** (`<point>`, `<line>`, `<circle>`, `<function>`, `<interval>`, `<matrix>`,
   `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it (a `<triangle>` is
-  a `<polygon>`). Items of one tag are of that tag, and a tag beside one built on it is of the
-  first: two `<rectangle>`s are a list of rectangles, and a `<rectangle>` beside a `<polygon>` a
-  list of polygons, whose entries have only a polygon's properties (LISTS-2.8);
+  a `<polygon>`). Items of one tag are of that tag, and items of a tag and of tags built on it are
+  of that tag: two `<rectangle>`s are a list of rectangles, and a `<rectangle>` beside a
+  `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8);
 - **content** (`<p>`, `<div>`, sections, `<feedback>`, `<graph>`, `<image>`, `<table>`, `<m>`,
   `<label>`, and a wrapper of several) is one type.
 
@@ -7147,8 +7147,8 @@ list's type, not by the tag written (TYPES-2.1): in a list of polygons, a `<rect
 is an error at load, read as `$v.width` in a repeat over the list, as `$l[1].width` or by
 `<sort sortByProp="width">`; in a list of rectangles each of them reads the width. Only a `type`
 converts: one written on the list, or on a `<sort>` or another list operator that takes one, or
-the type a tag that does arithmetic already knows (LISTS-2.5). With no `type`, the type is decided from the items, and items of more than one
-type are an error (LISTS-2.5).
+the type a tag that does arithmetic already knows (LISTS-2.5). With no `type`, the type is decided
+from the items, and items of more than one type are an error (LISTS-2.5).
 
 An extend takes its type from its source, and its added children (REFERENCES-1.6) are typed with
 the source's items: of a list with `type` written, it converts them under that type; of a list
@@ -7973,7 +7973,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an object type takes each tag built on it, and an entry keeps the properties of its own tag
+name: an object type takes each tag built on it, and an entry has the type's properties
 doenetML: |
     <graph><list name="l" type="polygon"><triangle/><rectangle/><polygon vertices="(0,0) (1,0) (1,1) (0,1)"/></list></graph>
     <p>$l.numItems $l[2].numVertices</p>
@@ -7982,13 +7982,14 @@ expect: { shows: "[graph: triangle, rectangle, polygon] 3 4" }
 
 ```yaml case
 principle: TYPES-2.1
-name: an entry of a list of polygons has only a polygon's properties, so a rectangle's width read in a repeat, by index or by a sort is an error at load
+name: an entry of a list of polygons has only a polygon's properties, so its numVertices is read in a repeat, and a rectangle's width read in a repeat, by index or by a sort is an error at load
 doenetML: |
     <graph><list name="l" type="polygon"><rectangle width="4"><label>A</label></rectangle><rectangle width="2"><label>B</label></rectangle></list></graph>
+    <p><repeat for="$l" valueName="w">$w.numVertices</repeat></p>
     <p><repeat for="$l" valueName="v">$v.width</repeat></p><p>$l[1].width</p>
     <setup><sort name="s" sortByProp="width">$l</sort></setup><p>$s[1].label $s[2].label</p>
 expect:
-    shows: "[graph: rectangle, rectangle] ⟦⟧, ⟦⟧ ⟦⟧ A B"
+    shows: "[graph: rectangle, rectangle] 4, 4 ⟦⟧, ⟦⟧ ⟦⟧ A B"
     diagnostics:
         - { level: error, marks: $v.width }
         - { level: error, marks: "$l[1].width" }
@@ -8011,6 +8012,7 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$w.numVertices"'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
 ```
 
@@ -8169,8 +8171,8 @@ expectedFailures:
 `⟨$l⟩` a vector; `($l, 7)` and `{$l, 7}` append. Whether the list shows commas doesn't matter.
 
 - **An empty list adds no items:** `($l)`, `[$l]` and `⟨$l⟩` are `＿`, with an info that the list
-  is empty (there is no empty tuple); `{$l}` is the empty set; `($l, 7)` is `7`. Brackets holding
-  only an empty list are `＿` wherever they are written, inside other brackets too: `(($l), 7)` is
+  is empty (there is no empty tuple); `{$l}` is the empty set; `($l, 7)` is `7`. `($l)`, `[$l]`
+  and `⟨$l⟩` are `＿` wherever they are written, inside other brackets too: `(($l), 7)` is
   `(＿, 7)`, with the info at `$l`.
 - **A list of one** adds one item: `($l)` is that item (there is no 1-tuple), `{$l}` a set of one.
 - **`{$l}` is exactly the set written out**, duplicates and all. A written `{}` (`{ }`, `\{\}`) is
