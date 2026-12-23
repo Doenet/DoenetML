@@ -183,623 +183,592 @@ describe(
             cy.get("#x_on").should("have.text", "false");
         });
 
-        knownFailure(
-            "#2934",
-            "starting an animation doesn't first take its target's current value (CORE-REQUESTS row 86)",
-            "decrease from z to e by 3",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-                <p>value: <text name="a">z</text></p>
+        it("decrease from z to e by 3", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+            <p>value: <text name="a">z</text></p>
 
-                <animateFromSequence type="letters" name="x" animationMode='decrease' animationOn='$b' target='$a' animationInterval='100' from="e" to="z" step="3" />
-                <booleanInput name="b" />
-                
-                <p>copy: <text extend="$a" name="a2" /></p>
+            <animateFromSequence type="letters" name="x" animationMode='decrease' animationOn='$b' target='$a' animationInterval='100' from="e" to="z" step="3" />
+            <booleanInput name="b" />
+            
+            <p>copy: <text extend="$a" name="a2" /></p>
     <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#a").should("have.text", "z");
-                cy.get("#a2").should("have.text", "z");
-                cy.get("#x_value").should("have.text", "e");
-                cy.get("#a").should("have.text", "z");
-                cy.get("#a2").should("have.text", "z");
-                cy.get("#x_index").should("have.text", "1");
-                cy.get("#x_on").should("have.text", "false");
+            cy.get("#a").should("have.text", "z");
+            cy.get("#a2").should("have.text", "z");
+            cy.get("#x_value").should("have.text", "e");
+            cy.get("#a").should("have.text", "z");
+            cy.get("#a2").should("have.text", "z");
+            cy.get("#x_index").should("have.text", "1");
+            cy.get("#x_on").should("have.text", "false");
 
-                cy.log("advance at most one when click twice");
-                cy.get("#b").click();
-                cy.get("#b").click();
+            cy.log("advance at most one when click twice");
+            cy.get("#b").click();
+            cy.get("#b").click();
 
-                cy.get("#x_on").should("have.text", "false");
-                cy.get("#x_value").should(($el) => {
-                    const lastValue = readShown($el.text());
+            cy.get("#x_on").should("have.text", "false");
+            cy.get("#x_value").should(($el) => {
+                const lastValue = readShown($el.text());
+                expect(lastValue === "z" || lastValue === "w").be.true;
+            });
+
+            cy.get("#a").contains(/w|z/);
+
+            cy.get("#x_value")
+                .invoke("text")
+                .then((text) => {
+                    let lastValue = readShown(text);
                     expect(lastValue === "z" || lastValue === "w").be.true;
+                    cy.get("#a").should("have.text", shown(lastValue));
+                    cy.get("#a2").should("have.text", shown(lastValue));
+                    cy.get("#x_index").should(
+                        "have.text",
+                        shown(lastValue === "z" ? 8 : 7),
+                    );
+                    cy.get("#x_on").should("have.text", "false");
+                    cy.get("#a").should("have.text", lastValue);
+                    cy.get("#a2").should("have.text", lastValue);
                 });
 
-                cy.get("#a").contains(/w|z/);
+            cy.get("#b").click();
+            cy.get("#a").should("have.text", "t");
+            cy.get("#a2").should("have.text", "t");
+            cy.get("#a").should("have.text", "q");
+            cy.get("#a2").should("have.text", "q");
+            cy.get("#a").should("have.text", "n");
+            cy.get("#a2").should("have.text", "n");
+            cy.get("#a").should("have.text", "k");
+            cy.get("#a2").should("have.text", "k");
+            cy.get("#a").should("have.text", "h");
+            cy.get("#a2").should("have.text", "h");
+            cy.get("#a").should("have.text", "e");
+            cy.get("#a2").should("have.text", "e");
+            cy.get("#a").should("have.text", "z");
+            cy.get("#a2").should("have.text", "z");
+            cy.get("#a").should("have.text", "w");
+            cy.get("#a2").should("have.text", "w");
+            cy.get("#a").should("have.text", "t");
+            cy.get("#a2").should("have.text", "t");
+            cy.get("#a").should("have.text", "q");
+            cy.get("#a2").should("have.text", "q");
 
-                cy.get("#x_value")
-                    .invoke("text")
-                    .then((text) => {
-                        let lastValue = readShown(text);
-                        expect(lastValue === "z" || lastValue === "w").be.true;
-                        cy.get("#a").should("have.text", shown(lastValue));
-                        cy.get("#a2").should("have.text", shown(lastValue));
-                        cy.get("#x_index").should(
-                            "have.text",
-                            shown(lastValue === "z" ? 8 : 7),
-                        );
-                        cy.get("#x_on").should("have.text", "false");
-                        cy.get("#a").should("have.text", lastValue);
-                        cy.get("#a2").should("have.text", lastValue);
-                    });
+            cy.get("#b").click();
 
-                cy.get("#b").click();
-                cy.get("#a").should("have.text", "t");
-                cy.get("#a2").should("have.text", "t");
-                cy.get("#a").should("have.text", "q");
-                cy.get("#a2").should("have.text", "q");
-                cy.get("#a").should("have.text", "n");
-                cy.get("#a2").should("have.text", "n");
-                cy.get("#a").should("have.text", "k");
-                cy.get("#a2").should("have.text", "k");
-                cy.get("#a").should("have.text", "h");
-                cy.get("#a2").should("have.text", "h");
-                cy.get("#a").should("have.text", "e");
-                cy.get("#a2").should("have.text", "e");
-                cy.get("#a").should("have.text", "z");
-                cy.get("#a2").should("have.text", "z");
-                cy.get("#a").should("have.text", "w");
-                cy.get("#a2").should("have.text", "w");
-                cy.get("#a").should("have.text", "t");
-                cy.get("#a2").should("have.text", "t");
-                cy.get("#a").should("have.text", "q");
-                cy.get("#a2").should("have.text", "q");
+            cy.get("#x_on").should("have.text", "false");
 
-                cy.get("#b").click();
+            cy.get("#a").contains(/q|n/);
 
-                cy.get("#x_on").should("have.text", "false");
+            cy.get("#x_value")
+                .invoke("text")
+                .then((text) => {
+                    let lastValue = readShown(text);
+                    expect(lastValue === "q" || lastValue === "n").be.true;
+                    cy.get("#a").should("have.text", shown(lastValue));
+                    cy.get("#a2").should("have.text", shown(lastValue));
+                    cy.get("#x_index").should(
+                        "have.text",
+                        shown(lastValue === "q" ? 5 : 4),
+                    );
+                    cy.get("#x_on").should("have.text", "false");
 
-                cy.get("#a").contains(/q|n/);
+                    cy.get("#a").should("have.text", lastValue);
+                    cy.get("#a2").should("have.text", lastValue);
+                });
+        });
 
-                cy.get("#x_value")
-                    .invoke("text")
-                    .then((text) => {
-                        let lastValue = readShown(text);
-                        expect(lastValue === "q" || lastValue === "n").be.true;
-                        cy.get("#a").should("have.text", shown(lastValue));
-                        cy.get("#a2").should("have.text", shown(lastValue));
-                        cy.get("#x_index").should(
-                            "have.text",
-                            shown(lastValue === "q" ? 5 : 4),
-                        );
-                        cy.get("#x_on").should("have.text", "false");
+        it("decrease once from z to e by 3", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+            <text>a</text>
 
-                        cy.get("#a").should("have.text", lastValue);
-                        cy.get("#a2").should("have.text", lastValue);
-                    });
-            },
-        );
+            <p>value: <text name="a">z</text></p>
 
-        knownFailure(
-            "#2934",
-            "starting an animation doesn't first take its target's current value (CORE-REQUESTS row 86)",
-            "decrease once from z to e by 3",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-                <text>a</text>
+            <animateFromSequence type="letters" name="x" animationMode='decrease once' animationOn='$b' target='$a' animationInterval='100' from="e" to="z" step="3" />
+            <booleanInput name="b" />
+            
+            <p>copy: <text extend="$a" name="a2" /></p>
+    <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
+    `,
+                    },
+                    "*",
+                );
+            });
 
-                <p>value: <text name="a">z</text></p>
+            cy.get("#a").should("have.text", "z");
+            cy.get("#a2").should("have.text", "z");
+            cy.get("#x_value").should("have.text", "e");
+            cy.get("#a").should("have.text", "z");
+            cy.get("#a2").should("have.text", "z");
+            cy.get("#x_index").should("have.text", "1");
+            cy.get("#x_on").should("have.text", "false");
 
-                <animateFromSequence type="letters" name="x" animationMode='decrease once' animationOn='$b' target='$a' animationInterval='100' from="e" to="z" step="3" />
+            cy.get("#b").click();
+            cy.get("#a").should("have.text", "w");
+            cy.get("#a2").should("have.text", "w");
+            cy.get("#a").should("have.text", "t");
+            cy.get("#a2").should("have.text", "t");
+            cy.get("#a").should("have.text", "q");
+            cy.get("#a2").should("have.text", "q");
+            cy.get("#a").should("have.text", "n");
+            cy.get("#a2").should("have.text", "n");
+            cy.get("#a").should("have.text", "k");
+            cy.get("#a2").should("have.text", "k");
+            cy.get("#a").should("have.text", "h");
+            cy.get("#a2").should("have.text", "h");
+            cy.get("#a").should("have.text", "e");
+            cy.get("#a2").should("have.text", "e");
+
+            cy.get("#x_on").should("have.text", "false");
+
+            cy.get("#a").should("have.text", "e");
+            cy.get("#a2").should("have.text", "e");
+            cy.get("#x_value").should("have.text", "e");
+            cy.get("#a").should("have.text", "e");
+            cy.get("#a2").should("have.text", "e");
+            cy.get("#x_index").should("have.text", "1");
+            cy.get("#x_on").should("have.text", "false");
+        });
+
+        it("oscillate between -1000 and 1000 by 100s, skipping 0, +-200, +-300 +-400, +-700, +-800", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+
+                <p>value: <number name="a">-600</number></p>
+
+                <animateFromSequence name="x" animationMode='oscillate' animationOn='$b' target='$a' animationInterval='100' from="-1000" to="1000" step="100" exclude="0 200 -200 300 -300 400 -400 700 -700 800 -800" />
                 <booleanInput name="b" />
                 
-                <p>copy: <text extend="$a" name="a2" /></p>
+                <p>copy: <number extend="$a" name="a2" /></p>
     <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#a").should("have.text", "z");
-                cy.get("#a2").should("have.text", "z");
-                cy.get("#x_value").should("have.text", "e");
-                cy.get("#a").should("have.text", "z");
-                cy.get("#a2").should("have.text", "z");
-                cy.get("#x_index").should("have.text", "1");
-                cy.get("#x_on").should("have.text", "false");
+            cy.get("#a").should("have.text", "-600");
+            cy.get("#a2").should("have.text", "-600");
+            cy.get("#x_value").should("have.text", "-1000");
+            cy.get("#a").should("have.text", "-600");
+            cy.get("#a2").should("have.text", "-600");
+            cy.get("#x_index").should("have.text", "1");
+            cy.get("#x_on").should("have.text", "false");
 
-                cy.get("#b").click();
-                cy.get("#a").should("have.text", "w");
-                cy.get("#a2").should("have.text", "w");
-                cy.get("#a").should("have.text", "t");
-                cy.get("#a2").should("have.text", "t");
-                cy.get("#a").should("have.text", "q");
-                cy.get("#a2").should("have.text", "q");
-                cy.get("#a").should("have.text", "n");
-                cy.get("#a2").should("have.text", "n");
-                cy.get("#a").should("have.text", "k");
-                cy.get("#a2").should("have.text", "k");
-                cy.get("#a").should("have.text", "h");
-                cy.get("#a2").should("have.text", "h");
-                cy.get("#a").should("have.text", "e");
-                cy.get("#a2").should("have.text", "e");
+            cy.get("#b").click();
+            cy.get("#b").click();
 
-                cy.get("#x_on").should("have.text", "false");
+            cy.get("#x_on").should("have.text", "false");
+            cy.get("#x_value").should(($el) => {
+                const lastValue = readShown($el.text());
+                expect(lastValue === -600 || lastValue === -500).be.true;
+            });
 
-                cy.get("#a").should("have.text", "e");
-                cy.get("#a2").should("have.text", "e");
-                cy.get("#x_value").should("have.text", "e");
-                cy.get("#a").should("have.text", "e");
-                cy.get("#a2").should("have.text", "e");
-                cy.get("#x_index").should("have.text", "1");
-                cy.get("#x_on").should("have.text", "false");
-            },
-        );
+            cy.get("#a").contains(/-600|-500/);
 
-        knownFailure(
-            "#2934",
-            "the cells core refuses an animator that excludes more than 10 values (CORE-REQUESTS row 87)",
-            "oscillate between -1000 and 1000 by 100s, skipping 0, +-200, +-300 +-400, +-700, +-800",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-
-                    <p>value: <number name="a">-600</number></p>
-
-                    <animateFromSequence name="x" animationMode='oscillate' animationOn='$b' target='$a' animationInterval='100' from="-1000" to="1000" step="100" exclude="0 200 -200 300 -300 400 -400 700 -700 800 -800" />
-                    <booleanInput name="b" />
-                    
-                    <p>copy: <number extend="$a" name="a2" /></p>
-    <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
-    `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#a").should("have.text", "-600");
-                cy.get("#a2").should("have.text", "-600");
-                cy.get("#x_value").should("have.text", "−1000");
-                cy.get("#a").should("have.text", "−600");
-                cy.get("#a2").should("have.text", "−600");
-                cy.get("#x_index").should("have.text", "1");
-                cy.get("#x_on").should("have.text", "false");
-
-                cy.get("#b").click();
-                cy.get("#b").click();
-
-                cy.get("#x_on").should("have.text", "false");
-                cy.get("#x_value").should(($el) => {
-                    const lastValue = readShown($el.text());
+            cy.get("#x_value")
+                .invoke("text")
+                .then((text) => {
+                    let lastValue = readShown(text);
                     expect(lastValue === -600 || lastValue === -500).be.true;
+                    cy.get("#a").should("have.text", String(lastValue));
+                    cy.get("#a2").should("have.text", String(lastValue));
+                    cy.get("#x_index").should(
+                        "have.text",
+                        String(lastValue === -600 ? 3 : 4),
+                    );
+                    cy.get("#x_on").should("have.text", "false");
+                    cy.get("#a").should("have.text", `${lastValue}`);
+                    cy.get("#a2").should("have.text", `${lastValue}`);
                 });
 
-                cy.get("#a").contains(/-600|-500/);
+            cy.get("#b").click();
+            cy.get("#a").should("have.text", "-100");
+            cy.get("#a2").should("have.text", "-100");
+            cy.get("#a").should("have.text", "100");
+            cy.get("#a2").should("have.text", "100");
+            cy.get("#a").should("have.text", "500");
+            cy.get("#a2").should("have.text", "500");
+            cy.get("#a").should("have.text", "600");
+            cy.get("#a2").should("have.text", "600");
+            cy.get("#a").should("have.text", "900");
+            cy.get("#a2").should("have.text", "900");
+            cy.get("#a").should("have.text", "1000");
+            cy.get("#a2").should("have.text", "1000");
+            cy.get("#a").should("have.text", "900");
+            cy.get("#a2").should("have.text", "900");
+            cy.get("#a").should("have.text", "600");
+            cy.get("#a2").should("have.text", "600");
+            cy.get("#a").should("have.text", "500");
+            cy.get("#a2").should("have.text", "500");
+            cy.get("#a").should("have.text", "100");
+            cy.get("#a2").should("have.text", "100");
+            cy.get("#a").should("have.text", "-100");
+            cy.get("#a2").should("have.text", "-100");
+            cy.get("#a").should("have.text", "-500");
+            cy.get("#a2").should("have.text", "-500");
+            cy.get("#a").should("have.text", "-600");
+            cy.get("#a2").should("have.text", "-600");
+            cy.get("#a").should("have.text", "-900");
+            cy.get("#a2").should("have.text", "-900");
+            cy.get("#a").should("have.text", "-1000");
+            cy.get("#a2").should("have.text", "-1000");
+            cy.get("#a").should("have.text", "-900");
+            cy.get("#a2").should("have.text", "-900");
+            cy.get("#a").should("have.text", "-600");
+            cy.get("#a2").should("have.text", "-600");
+            cy.get("#a").should("have.text", "-500");
+            cy.get("#a2").should("have.text", "-500");
+            cy.get("#a").should("have.text", "-100");
+            cy.get("#a2").should("have.text", "-100");
 
-                cy.get("#x_value")
-                    .invoke("text")
-                    .then((text) => {
-                        let lastValue = readShown(text);
-                        expect(lastValue === -600 || lastValue === -500).be
-                            .true;
-                        cy.get("#a").should("have.text", shown(lastValue));
-                        cy.get("#a2").should("have.text", shown(lastValue));
-                        cy.get("#x_index").should(
-                            "have.text",
-                            shown(lastValue === -600 ? 3 : 4),
-                        );
-                        cy.get("#x_on").should("have.text", "false");
-                        cy.get("#a").should("have.text", `${lastValue}`);
-                        cy.get("#a2").should("have.text", `${lastValue}`);
-                    });
+            cy.get("#b").click();
 
-                cy.get("#b").click();
-                cy.get("#a").should("have.text", "-100");
-                cy.get("#a2").should("have.text", "-100");
-                cy.get("#a").should("have.text", "100");
-                cy.get("#a2").should("have.text", "100");
-                cy.get("#a").should("have.text", "500");
-                cy.get("#a2").should("have.text", "500");
-                cy.get("#a").should("have.text", "600");
-                cy.get("#a2").should("have.text", "600");
-                cy.get("#a").should("have.text", "900");
-                cy.get("#a2").should("have.text", "900");
-                cy.get("#a").should("have.text", "1000");
-                cy.get("#a2").should("have.text", "1000");
-                cy.get("#a").should("have.text", "900");
-                cy.get("#a2").should("have.text", "900");
-                cy.get("#a").should("have.text", "600");
-                cy.get("#a2").should("have.text", "600");
-                cy.get("#a").should("have.text", "500");
-                cy.get("#a2").should("have.text", "500");
-                cy.get("#a").should("have.text", "100");
-                cy.get("#a2").should("have.text", "100");
-                cy.get("#a").should("have.text", "-100");
-                cy.get("#a2").should("have.text", "-100");
-                cy.get("#a").should("have.text", "-500");
-                cy.get("#a2").should("have.text", "-500");
-                cy.get("#a").should("have.text", "-600");
-                cy.get("#a2").should("have.text", "-600");
-                cy.get("#a").should("have.text", "-900");
-                cy.get("#a2").should("have.text", "-900");
-                cy.get("#a").should("have.text", "-1000");
-                cy.get("#a2").should("have.text", "-1000");
-                cy.get("#a").should("have.text", "-900");
-                cy.get("#a2").should("have.text", "-900");
-                cy.get("#a").should("have.text", "-600");
-                cy.get("#a2").should("have.text", "-600");
-                cy.get("#a").should("have.text", "-500");
-                cy.get("#a2").should("have.text", "-500");
-                cy.get("#a").should("have.text", "-100");
-                cy.get("#a2").should("have.text", "-100");
+            cy.get("#x_on").should("have.text", "false");
 
-                cy.get("#b").click();
+            cy.get("#a").contains(/-100|100/);
 
+            cy.get("#x_value")
+                .invoke("text")
+                .then((text) => {
+                    let lastValue = readShown(text);
+                    expect(lastValue === -100 || lastValue === 100).be.true;
+                    cy.get("#a").should("have.text", String(lastValue));
+                    cy.get("#a2").should("have.text", String(lastValue));
+                    cy.get("#x_index").should(
+                        "have.text",
+                        String(lastValue === -100 ? 5 : 6),
+                    );
+                    cy.get("#x_on").should("have.text", "false");
+
+                    cy.get("#a").should("have.text", `${lastValue}`);
+                    cy.get("#a2").should("have.text", `${lastValue}`);
+                });
+        });
+
+        it("animation adjusts if value changed when paused", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+            <p name="pa">value: $a</p> 
+            <slider name="a" initialValue="89.8" from="1" to="100" step="0.1" />
+
+            <animateFromSequence name="x" animationMode='increase' animationOn='$b' target='$a' animationInterval='400' from="1" to="100" step="0.1" />
+
+            <booleanInput name="b" />
+            
+            <p name="pa2">value: $a2</p>
+            <slider extend="$a" name="a2" />
+    <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
+    `,
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#pa").should("have.text", "value: 89.8");
+            cy.get("#pa2").should("have.text", "value: 89.8");
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(1));
+                cy.get("#a").should("have.text", shown(89.8));
+                cy.get("#a2").should("have.text", shown(89.8));
+                cy.get("#x_index").should("have.text", "1");
                 cy.get("#x_on").should("have.text", "false");
+            });
 
-                cy.get("#a").contains(/-100|100/);
+            cy.get("#b").click();
+            cy.get("#b").click();
 
-                cy.get("#x_value")
-                    .invoke("text")
-                    .then((text) => {
-                        let lastValue = readShown(text);
-                        expect(lastValue === -100 || lastValue === 100).be.true;
-                        cy.get("#a").should("have.text", shown(lastValue));
-                        cy.get("#a2").should("have.text", shown(lastValue));
-                        cy.get("#x_index").should(
-                            "have.text",
-                            shown(lastValue === -100 ? 5 : 6),
-                        );
-                        cy.get("#x_on").should("have.text", "false");
+            cy.get("#x_on").should("have.text", "false");
+            cy.get("#x_value").should(($el) => {
+                const lastValue = readShown($el.text());
+                expect(Math.abs(lastValue - 89.8) < 1e-12).be.true;
+            });
 
-                        cy.get("#a").should("have.text", `${lastValue}`);
-                        cy.get("#a2").should("have.text", `${lastValue}`);
-                    });
-            },
-        );
+            cy.get("#pa").should("have.text", "value: 89.8");
+            cy.get("#pa2").should("have.text", "value: 89.8");
 
-        knownFailure(
-            "#2934",
-            "starting an animation doesn't first take its target's current value (CORE-REQUESTS row 86)",
-            "animation adjusts if value changed when paused",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(89.8));
+                cy.get("#a").should("have.text", shown(89.8));
+                cy.get("#a2").should("have.text", shown(89.8));
+                cy.get("#x_index").should("have.text", "889");
+                cy.get("#x_on").should("have.text", "false");
+            });
+
+            cy.get("#b").click();
+            cy.get("#pa").should("have.text", "value: 89.8");
+            cy.get("#pa2").should("have.text", "value: 89.8");
+            cy.get("#pa").should("have.text", "value: 89.9");
+            cy.get("#pa2").should("have.text", "value: 89.9");
+            cy.get("#pa").should("have.text", "value: 90");
+            cy.get("#pa2").should("have.text", "value: 90");
+            cy.get("#pa").should("have.text", "value: 90.1");
+            cy.get("#pa2").should("have.text", "value: 90.1");
+
+            cy.get("#b").click();
+
+            cy.get("#x_on").should("have.text", "false");
+
+            cy.get("#pa").should("have.text", "value: 90.1");
+            cy.get("#pa2").should("have.text", "value: 90.1");
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(90.1));
+                cy.get("#a").should("have.text", shown(90.1));
+                cy.get("#a2").should("have.text", shown(90.1));
+                cy.get("#x_index").should("have.text", "892");
+                cy.get("#x_on").should("have.text", "false");
+            });
+
+            cy.get("#b").click();
+            cy.get("#pa").should("have.text", "value: 90.1");
+            cy.get("#pa2").should("have.text", "value: 90.1");
+            cy.get("#pa").should("have.text", "value: 90.2");
+            cy.get("#pa2").should("have.text", "value: 90.2");
+            cy.get("#b").click();
+
+            cy.get("#x_on").should("have.text", "false");
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(90.2));
+                cy.get("#a").should("have.text", shown(90.2));
+                cy.get("#a2").should("have.text", shown(90.2));
+                cy.get("#x_index").should("have.text", "893");
+                cy.get("#x_on").should("have.text", "false");
+            });
+
+            cy.log(`change value on with first slider`);
+            drag("#a_input", 33.4);
+
+            cy.get("#pa").should("have.text", "value: 33.4");
+            cy.get("#pa2").should("have.text", "value: 33.4");
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(90.2));
+                cy.get("#a").should("have.text", shown(33.4));
+                cy.get("#a2").should("have.text", shown(33.4));
+                cy.get("#x_index").should("have.text", "893");
+                cy.get("#x_on").should("have.text", "false");
+            });
+
+            cy.get("#b").click();
+            cy.get("#pa").should("have.text", "value: 33.4");
+            cy.get("#pa2").should("have.text", "value: 33.4");
+            cy.get("#pa").should("have.text", "value: 33.5");
+            cy.get("#pa2").should("have.text", "value: 33.5");
+            cy.get("#pa").should("have.text", "value: 33.6");
+            cy.get("#pa2").should("have.text", "value: 33.6");
+            cy.get("#b").click();
+
+            cy.get("#x_on").should("have.text", "false");
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(33.6));
+                cy.get("#a").should("have.text", shown(33.6));
+                cy.get("#a2").should("have.text", shown(33.6));
+                cy.get("#x_index").should("have.text", "327");
+                cy.get("#x_on").should("have.text", "false");
+            });
+
+            cy.log(`change value on with second slider`);
+            drag("#a2_input", 64.5);
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(33.6));
+                cy.get("#a").should("have.text", shown(64.5));
+                cy.get("#a2").should("have.text", shown(64.5));
+                cy.get("#x_index").should("have.text", "327");
+                cy.get("#x_on").should("have.text", "false");
+            });
+
+            cy.get("#b").click();
+            cy.get("#pa").should("have.text", "value: 64.5");
+            cy.get("#pa2").should("have.text", "value: 64.5");
+            cy.get("#pa").should("have.text", "value: 64.6");
+            cy.get("#pa2").should("have.text", "value: 64.6");
+            cy.get("#pa").should("have.text", "value: 64.7");
+            cy.get("#pa2").should("have.text", "value: 64.7");
+            cy.get("#b").click();
+
+            cy.get("#x_on").should("have.text", "false");
+
+            cy.get("#pa").should("have.text", "value: 64.7");
+            cy.get("#pa2").should("have.text", "value: 64.7");
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(64.7));
+                cy.get("#a").should("have.text", shown(64.7));
+                cy.get("#a2").should("have.text", shown(64.7));
+                cy.get("#x_index").should("have.text", "638");
+                cy.get("#x_on").should("have.text", "false");
+            });
+        });
+
+        it("animation adjusts if value changed when running if allowAdjustmentsWhileRunning", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
                 <p name="pa">value: $a</p> 
                 <slider name="a" initialValue="89.8" from="1" to="100" step="0.1" />
 
-                <animateFromSequence name="x" animationMode='increase' animationOn='$b' target='$a' animationInterval='400' from="1" to="100" step="0.1" />
+                <animateFromSequence name="x" animationMode='increase once' animationOn='$aon' target='$a' animationInterval='400' from="1" to="100" step="0.1" allowAdjustmentsWhileRunning="$aawr" />
 
-                <booleanInput name="b" />
+                <p>Animation on: <booleanInput name="aon" /></p>
+                <p>Allow adjustments while running: <booleanInput name="aawr" /> <boolean name="aawr2" extend="$aawr" /></p>
                 
                 <p name="pa2">value: $a2</p>
                 <slider extend="$a" name="a2" />
     <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#pa").should("have.text", "value: 89.8");
-                cy.get("#pa2").should("have.text", "value: 89.8");
+            cy.get("#pa").should("have.text", "value: 89.8");
+            cy.get("#pa2").should("have.text", "value: 89.8");
 
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(1));
-                    cy.get("#a").should("have.text", shown(89.8));
-                    cy.get("#a2").should("have.text", shown(89.8));
-                    cy.get("#x_index").should("have.text", "1");
-                    cy.get("#x_on").should("have.text", "false");
-                });
+            cy.get("#aon").click();
+            cy.get("#pa").should("have.text", "value: 89.8");
+            cy.get("#pa2").should("have.text", "value: 89.8");
+            cy.get("#pa").should("have.text", "value: 89.9");
+            cy.get("#pa2").should("have.text", "value: 89.9");
+            cy.get("#pa").should("have.text", "value: 90");
+            cy.get("#pa2").should("have.text", "value: 90");
 
-                cy.get("#b").click();
-                cy.get("#b").click();
+            cy.log(`can't change value on with first slider`);
+            drag("#a_input", 33.4);
 
+            cy.get("#pa").should("have.text", "value: 90.1");
+            cy.get("#pa2").should("have.text", "value: 90.1");
+            cy.get("#pa").should("have.text", "value: 90.2");
+            cy.get("#pa2").should("have.text", "value: 90.2");
+            cy.get("#pa").should("have.text", "value: 90.3");
+            cy.get("#pa2").should("have.text", "value: 90.3");
+
+            cy.log(`can't change value on with second slider`);
+            drag("#a2_input", 4.5);
+
+            cy.get("#pa").should("have.text", "value: 90.4");
+            cy.get("#pa2").should("have.text", "value: 90.4");
+            cy.get("#pa").should("have.text", "value: 90.5");
+            cy.get("#pa2").should("have.text", "value: 90.5");
+            cy.get("#pa").should("have.text", "value: 90.6");
+            cy.get("#pa2").should("have.text", "value: 90.6");
+
+            cy.log("allow adjustments");
+            cy.get("#aawr").click();
+            cy.get("#aawr2").should("have.text", "true");
+
+            cy.log(`can now change value on with first slider`);
+            drag("#a_input", 33.4);
+
+            cy.get("#pa").should("have.text", "value: 33.4");
+            cy.get("#pa2").should("have.text", "value: 33.4");
+            cy.get("#pa").should("have.text", "value: 33.5");
+            cy.get("#pa2").should("have.text", "value: 33.5");
+            cy.get("#pa").should("have.text", "value: 33.6");
+            cy.get("#pa2").should("have.text", "value: 33.6");
+
+            cy.log(`can now change value on with second slider`);
+            drag("#a2_input", 4.5);
+
+            cy.get("#pa").should("have.text", "value: 4.5");
+            cy.get("#pa2").should("have.text", "value: 4.5");
+            cy.get("#pa").should("have.text", "value: 4.6");
+            cy.get("#pa2").should("have.text", "value: 4.6");
+            cy.get("#pa").should("have.text", "value: 4.7");
+            cy.get("#pa2").should("have.text", "value: 4.7");
+            cy.get("#aon").click();
+
+            cy.get("#x_on").should("have.text", "false");
+
+            cy.get("#pa").should("have.text", "value: 4.7");
+            cy.get("#pa2").should("have.text", "value: 4.7");
+
+            cy.window().then(() => {
+                cy.get("#x_value").should("have.text", shown(4.7));
+                cy.get("#a").should("have.text", shown(4.7));
+                cy.get("#a2").should("have.text", shown(4.7));
+                cy.get("#x_index").should("have.text", "38");
                 cy.get("#x_on").should("have.text", "false");
-                cy.get("#x_value").should(($el) => {
-                    const lastValue = readShown($el.text());
-                    expect(Math.abs(lastValue - 89.8) < 1e-12).be.true;
-                });
+            });
+        });
 
-                cy.get("#pa").should("have.text", "value: 89.8");
-                cy.get("#pa2").should("have.text", "value: 89.8");
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(89.8));
-                    cy.get("#a").should("have.text", shown(89.8));
-                    cy.get("#a2").should("have.text", shown(89.8));
-                    cy.get("#x_index").should("have.text", "889");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.get("#b").click();
-                cy.get("#pa").should("have.text", "value: 89.8");
-                cy.get("#pa2").should("have.text", "value: 89.8");
-                cy.get("#pa").should("have.text", "value: 89.9");
-                cy.get("#pa2").should("have.text", "value: 89.9");
-                cy.get("#pa").should("have.text", "value: 90");
-                cy.get("#pa2").should("have.text", "value: 90");
-                cy.get("#pa").should("have.text", "value: 90.1");
-                cy.get("#pa2").should("have.text", "value: 90.1");
-
-                cy.get("#b").click();
-
-                cy.get("#x_on").should("have.text", "false");
-
-                cy.get("#pa").should("have.text", "value: 90.1");
-                cy.get("#pa2").should("have.text", "value: 90.1");
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(90.1));
-                    cy.get("#a").should("have.text", shown(90.1));
-                    cy.get("#a2").should("have.text", shown(90.1));
-                    cy.get("#x_index").should("have.text", "892");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.get("#b").click();
-                cy.get("#pa").should("have.text", "value: 90.1");
-                cy.get("#pa2").should("have.text", "value: 90.1");
-                cy.get("#pa").should("have.text", "value: 90.2");
-                cy.get("#pa2").should("have.text", "value: 90.2");
-                cy.get("#b").click();
-
-                cy.get("#x_on").should("have.text", "false");
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(90.2));
-                    cy.get("#a").should("have.text", shown(90.2));
-                    cy.get("#a2").should("have.text", shown(90.2));
-                    cy.get("#x_index").should("have.text", "893");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.log(`change value on with first slider`);
-                drag("#a_input", 33.4);
-
-                cy.get("#pa").should("have.text", "value: 33.4");
-                cy.get("#pa2").should("have.text", "value: 33.4");
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(90.2));
-                    cy.get("#a").should("have.text", shown(33.4));
-                    cy.get("#a2").should("have.text", shown(33.4));
-                    cy.get("#x_index").should("have.text", "893");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.get("#b").click();
-                cy.get("#pa").should("have.text", "value: 33.4");
-                cy.get("#pa2").should("have.text", "value: 33.4");
-                cy.get("#pa").should("have.text", "value: 33.5");
-                cy.get("#pa2").should("have.text", "value: 33.5");
-                cy.get("#pa").should("have.text", "value: 33.6");
-                cy.get("#pa2").should("have.text", "value: 33.6");
-                cy.get("#b").click();
-
-                cy.get("#x_on").should("have.text", "false");
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(33.6));
-                    cy.get("#a").should("have.text", shown(33.6));
-                    cy.get("#a2").should("have.text", shown(33.6));
-                    cy.get("#x_index").should("have.text", "327");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.log(`change value on with second slider`);
-                drag("#a2_input", 64.5);
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(33.6));
-                    cy.get("#a").should("have.text", shown(64.5));
-                    cy.get("#a2").should("have.text", shown(64.5));
-                    cy.get("#x_index").should("have.text", "327");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-
-                cy.get("#b").click();
-                cy.get("#pa").should("have.text", "value: 64.5");
-                cy.get("#pa2").should("have.text", "value: 64.5");
-                cy.get("#pa").should("have.text", "value: 64.6");
-                cy.get("#pa2").should("have.text", "value: 64.6");
-                cy.get("#pa").should("have.text", "value: 64.7");
-                cy.get("#pa2").should("have.text", "value: 64.7");
-                cy.get("#b").click();
-
-                cy.get("#x_on").should("have.text", "false");
-
-                cy.get("#pa").should("have.text", "value: 64.7");
-                cy.get("#pa2").should("have.text", "value: 64.7");
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(64.7));
-                    cy.get("#a").should("have.text", shown(64.7));
-                    cy.get("#a2").should("have.text", shown(64.7));
-                    cy.get("#x_index").should("have.text", "638");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-            },
-        );
-
-        knownFailure(
-            "#2934",
-            "allowAdjustmentsWhileRunning can't be written with a reference (CORE-REQUESTS row 88)",
-            "animation adjusts if value changed when running if allowAdjustmentsWhileRunning",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-                    <p name="pa">value: $a</p> 
-                    <slider name="a" initialValue="89.8" from="1" to="100" step="0.1" />
-
-                    <animateFromSequence name="x" animationMode='increase once' animationOn='$aon' target='$a' animationInterval='400' from="1" to="100" step="0.1" allowAdjustmentsWhileRunning="$aawr" />
-
-                    <p>Animation on: <booleanInput name="aon" /></p>
-                    <p>Allow adjustments while running: <booleanInput name="aawr" /> <boolean name="aawr2" extend="$aawr" /></p>
-                    
-                    <p name="pa2">value: $a2</p>
-                    <slider extend="$a" name="a2" />
-    <p name="x_value">$x.value</p><p name="x_index">$x.selectedIndex</p><p name="x_on">$x.animationOn</p>
-    `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#pa").should("have.text", "value: 89.8");
-                cy.get("#pa2").should("have.text", "value: 89.8");
-
-                cy.get("#aon").click();
-                cy.get("#pa").should("have.text", "value: 89.8");
-                cy.get("#pa2").should("have.text", "value: 89.8");
-                cy.get("#pa").should("have.text", "value: 89.9");
-                cy.get("#pa2").should("have.text", "value: 89.9");
-                cy.get("#pa").should("have.text", "value: 90");
-                cy.get("#pa2").should("have.text", "value: 90");
-
-                cy.log(`can't change value on with first slider`);
-                drag("#a_input", 33.4);
-
-                cy.get("#pa").should("have.text", "value: 90.1");
-                cy.get("#pa2").should("have.text", "value: 90.1");
-                cy.get("#pa").should("have.text", "value: 90.2");
-                cy.get("#pa2").should("have.text", "value: 90.2");
-                cy.get("#pa").should("have.text", "value: 90.3");
-                cy.get("#pa2").should("have.text", "value: 90.3");
-
-                cy.log(`can't change value on with second slider`);
-                drag("#a2_input", 4.5);
-
-                cy.get("#pa").should("have.text", "value: 90.4");
-                cy.get("#pa2").should("have.text", "value: 90.4");
-                cy.get("#pa").should("have.text", "value: 90.5");
-                cy.get("#pa2").should("have.text", "value: 90.5");
-                cy.get("#pa").should("have.text", "value: 90.6");
-                cy.get("#pa2").should("have.text", "value: 90.6");
-
-                cy.log("allow adjustments");
-                cy.get("#aawr").click();
-                cy.get("#aawr2").should("have.text", "true");
-
-                cy.log(`can now change value on with first slider`);
-                drag("#a_input", 33.4);
-
-                cy.get("#pa").should("have.text", "value: 33.4");
-                cy.get("#pa2").should("have.text", "value: 33.4");
-                cy.get("#pa").should("have.text", "value: 33.5");
-                cy.get("#pa2").should("have.text", "value: 33.5");
-                cy.get("#pa").should("have.text", "value: 33.6");
-                cy.get("#pa2").should("have.text", "value: 33.6");
-
-                cy.log(`can now change value on with second slider`);
-                drag("#a2_input", 4.5);
-
-                cy.get("#pa").should("have.text", "value: 4.5");
-                cy.get("#pa2").should("have.text", "value: 4.5");
-                cy.get("#pa").should("have.text", "value: 4.6");
-                cy.get("#pa2").should("have.text", "value: 4.6");
-                cy.get("#pa").should("have.text", "value: 4.7");
-                cy.get("#pa2").should("have.text", "value: 4.7");
-                cy.get("#aon").click();
-
-                cy.get("#x_on").should("have.text", "false");
-
-                cy.get("#pa").should("have.text", "value: 4.7");
-                cy.get("#pa2").should("have.text", "value: 4.7");
-
-                cy.window().then(() => {
-                    cy.get("#x_value").should("have.text", shown(4.7));
-                    cy.get("#a").should("have.text", shown(4.7));
-                    cy.get("#a2").should("have.text", shown(4.7));
-                    cy.get("#x_index").should("have.text", "38");
-                    cy.get("#x_on").should("have.text", "false");
-                });
-            },
-        );
-
-        knownFailure(
-            "#2934",
-            "animationMode can't be written with a reference, and there's no currentAnimationDirection (CORE-REQUESTS row 88)",
-            "check that calculated default value does not change on reload",
-            () => {
-                let doenetML = `
+        it("check that calculated default value does not change on reload", () => {
+            let doenetML = `
             <p>Animation mode: <textInput name="anmode" prefill="increase" /></p>
             <animateFromSequence name="an" animationMode="$anmode" />
             <p>Animation direction: <text extend="$an.currentAnimationDirection" name="cad" /></p>
             <p name="an_mode">$an.animationMode</p>
             `;
 
-                cy.get("#testRunner_toggleControls").click();
-                cy.get("#testRunner_allowLocalState").click();
-                cy.wait(100);
-                cy.get("#testRunner_toggleControls").click();
+            cy.get("#testRunner_toggleControls").click();
+            cy.get("#testRunner_allowLocalState").click();
+            cy.wait(100);
+            cy.get("#testRunner_toggleControls").click();
 
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML,
-                        },
-                        "*",
-                    );
-                });
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML,
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#cad").should("have.text", "increase");
-                cy.get("#anmode_input").should("have.value", "increase");
+            cy.get("#cad").should("have.text", "increase");
+            cy.get("#anmode_input").should("have.value", "increase");
 
-                cy.get("#an_mode").should("have.text", "increase");
+            cy.get("#an_mode").should("have.text", "increase");
 
-                cy.get("#anmode_input").clear().type("decrease{enter}");
+            cy.get("#anmode_input").clear().type("decrease{enter}");
 
-                cy.get("#cad").should("have.text", "decrease");
-                cy.get("#anmode_input").should("have.value", "decrease");
+            cy.get("#cad").should("have.text", "decrease");
+            cy.get("#anmode_input").should("have.value", "decrease");
 
-                cy.get("#an_mode").should("have.text", "decrease");
+            cy.get("#an_mode").should("have.text", "decrease");
 
-                cy.wait(2000); // wait for 1 second debounce
+            cy.wait(2000); // wait for 1 second debounce
 
-                cy.reload();
+            cy.reload();
 
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML,
-                        },
-                        "*",
-                    );
-                });
-                cy.get("#cad").should("exist");
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML,
+                    },
+                    "*",
+                );
+            });
+            cy.get("#cad").should("exist");
 
-                cy.get("#cad").should("have.text", "decrease");
-                cy.get("#anmode_input").should("have.value", "decrease");
+            cy.get("#cad").should("have.text", "decrease");
+            cy.get("#anmode_input").should("have.value", "decrease");
 
-                cy.get("#an_mode").should("have.text", "decrease");
-            },
-        );
+            cy.get("#an_mode").should("have.text", "decrease");
+        });
 
         it("call animation actions", () => {
             cy.window().then(async (win) => {

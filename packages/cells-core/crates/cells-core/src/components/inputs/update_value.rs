@@ -35,7 +35,7 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
-        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
     }
     attributes {
         target: Value,

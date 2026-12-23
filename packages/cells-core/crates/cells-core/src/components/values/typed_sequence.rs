@@ -86,6 +86,7 @@ impl crate::components::ComponentType {
         use crate::components::ComponentType as T;
         match (self, kind) {
             (T::StructuralSequence, SeqKind::Letters) => T::StructuralLetterSequence,
+            (T::StructuralSequence, SeqKind::Math) => T::StructuralMathSequence,
             (T::RepeatForSequence, SeqKind::Letters | SeqKind::Math) => T::RepeatForTypedSequence,
             _ => self,
         }

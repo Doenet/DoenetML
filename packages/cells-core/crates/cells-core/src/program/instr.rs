@@ -247,6 +247,12 @@ pub enum SymKind {
     /// count. Its inverse writes input 0 with that entry replaced, its
     /// head kept.
     Entry,
+    /// Term `k` (input 0) of a math sequence from input 1 by input 2 (a
+    /// `<sequence type="math">` whose length follows a value): `from +
+    /// (k - 1) step`, expanded and simplified as a sequence counted when
+    /// compiled is; the missing value for a `k` that is no whole number
+    /// from 1. One-way.
+    SequenceTerm,
     /// How many entries the value input 0 holds (`numDimensions`): a
     /// list's, tuple's or vector's, 1 for a scalar, a number (no handle)
     /// or the blank expression.
@@ -377,6 +383,15 @@ pub enum SymKind {
     TextChoice {
         /// How many (written, value) pairs follow the default.
         n: u8,
+    },
+    /// Input 0 a size written as a text, input 1 the default, both string
+    /// ids: input 0 in its normal form
+    /// ([`crate::program::text_ops::normal_size`]), else the default, as
+    /// a size written with a reference is read (textInput.size). A
+    /// percentage is read only where `percent`. Makes its string.
+    SizeText {
+        /// Whether a percentage is a share of something here.
+        percent: bool,
     },
     /// The place, from 1, of the first of the `n` texts after input 0
     /// that is the text of input 0, letter case and the spaces around
@@ -1152,6 +1167,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
                 | SymKind::EmptyText
@@ -1193,6 +1209,7 @@ impl SymKind {
                 | SymKind::TextEquals { .. }
                 | SymKind::TextListEquals { .. }
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
@@ -1264,6 +1281,7 @@ impl SymKind {
                 | SymKind::ListOfMath
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
+                | SymKind::SequenceTerm
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
@@ -1460,6 +1478,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
@@ -1485,6 +1504,7 @@ impl OpSpec {
             ) => *n as usize,
             OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
+            OpSpec::Sym(SymKind::SequenceTerm) => 3,
             OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
@@ -1775,6 +1795,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
@@ -1793,6 +1814,7 @@ mod arity {
             OpSpec::Sym(SymKind::LettersLowercase),
             OpSpec::Sym(SymKind::Lorem),
             OpSpec::Sym(SymKind::EmptyText),
+            OpSpec::Sym(SymKind::SequenceTerm),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -2020,12 +2042,14 @@ mod arity {
                     SymKind::AsMatrix => 104,
                     SymKind::MatrixSizeList => 105,
                     SymKind::TextListEquals { .. } => 106,
+                    SymKind::SizeText { .. } => 107,
+                    SymKind::SequenceTerm => 108,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 135;
+    const N_TAGS: usize = 137;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -13,9 +13,13 @@
  *
  * - A case passes when every check after the load and after each step holds.
  * - A case listed under its core in `expectedFailures` (`js`, `cells`) must
- *   fail as its `fails` names (`./namedFailures.ts`): if it passes, fails
- *   in a way `fails` doesn't name, or no longer fails in a way it names,
- *   the test fails, so the lists stay true.
+ *   fail as its `fails` names (`./namedFailures.ts`). On the JavaScript
+ *   core, if it passes, fails in a way `fails` doesn't name, or no longer
+ *   fails in a way it names, the test fails, so the lists stay true. On the
+ *   cells core, whose markers main's merges move, that is reported, as an
+ *   unexpected pass or a drift, and summarized at the end of the run
+ *   (`./markerDrift.ts`); the integrator's pass clears it. An unmarked case
+ *   that fails fails on both cores, as does a `fails` of the wrong form.
  *
  * How a case is run on a core, its steps and its checks, is in
  * `./runCase.ts`, which the docs-example runner shares
@@ -35,7 +39,7 @@ import fs from "node:fs";
 import { CORES, type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
-import { namedFailuresProblem } from "./namedFailures";
+import { checkMarked } from "./markerDrift";
 import { runCase } from "./runCase";
 import { readCaseFiles, type Case } from "./specCases";
 
@@ -95,14 +99,13 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                                     const failures = await runCase(c, coreName);
                                     report(coreName, file, c, failures);
                                     if (expected) {
-                                        const problem = namedFailuresProblem(
+                                        checkMarked(
+                                            coreName,
                                             failures,
                                             expected,
+                                            `${file}: ${c.name}`,
                                             `expectedFailures.${coreName}`,
                                         );
-                                        // Thrown whole: an assertion's
-                                        // message would be cut short.
-                                        if (problem) throw Error(problem);
                                     } else {
                                         expect(failures.join("\n")).toBe("");
                                     }

@@ -126,6 +126,9 @@ impl<'a> Planning<'a> {
                 },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // A child boxed as an error (an unknown tag, NAMES-1.1): the
+                // error is at it, as at an award boxed for how it is made.
+                ty if ty.plays(Role::Refused) => boxed_awards = true,
                 // The text a text answer compares with (ADR 0067).
                 _ if text_child == Some(self.rd.owned_row(t, e, k).node) => {}
                 // The boolean a boolean answer compares with (ADR 0077).
@@ -2771,25 +2774,21 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         Ok(match els.iter().find_map(|&el| d.attr(el, "credit")) {
             // Literal math (`1/6`): its number, as the current core
-            // evaluates a credit (ADR 0077).
+            // evaluates a credit (ADR 0077). A given, as a choice's
+            // credit, so a write sets it (#3758).
             Some(c)
                 if let Some(v) = self
                     .rd
                     .attr_text(c)
                     .and_then(|text| constant_number(text.trim())) =>
             {
-                Source::constant(v)
+                Source::given(v)
             }
             Some(c) => {
-                match self
-                    .rd
+                self.rd
                     .plan_value(&mut self.ar, t, a, "credit", d.attr_children(c), None)?
-                {
-                    Source::Leaf(Leaf::Given(v)) => Source::constant(v),
-                    p => p,
-                }
             }
-            None => Source::constant(1.0),
+            None => Source::given(1.0),
         })
     }
 
