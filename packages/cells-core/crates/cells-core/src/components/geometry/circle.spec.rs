@@ -1,7 +1,7 @@
 //! `<circle>`, from every combination of `center`, `radius` and
 //! `through`: what it shows, and where a drag of its center or a change of
-//! its radius lands. No renderer requests a radius: a change of it comes
-//! through an input bound to it.
+//! its radius lands. A change of the radius comes through an input bound
+//! to it, or from the graph controls' radius field, a request on it.
 
 use crate::spec;
 use std::f64::consts::{PI, TAU};
@@ -43,6 +43,26 @@ spec! {
         expect { "c.center" = (4, 5), "c.radius" = 3 }
         request { "ri.value" = 0.5 }
         expect { "c.radius" = 0.5, "c.center" = (4, 5) }
+    }
+
+    // The graph controls' radius field: a request on the radius, as the
+    // current core's `changeRadius` writes it, a negative one as 0
+    // (CORE-REQUESTS row 30).
+    case "the graph controls' radius field: a request on the radius" {
+        doenet r#"<graph><circle name="c" center="(0,0)" radius="2"/></graph>"#;
+        request { "c.radius" = 3.5 }
+        expect { "c.radius" = 3.5, "c.center" = (0, 0), "c.diameter" = 7 }
+        request { "c.radius" = -1 }
+        expect { "c.radius" = 0, "c.center" = (0, 0) }
+    }
+
+    case "the radius field of a circle through two points" {
+        doenet r#"<graph>
+                    <point name="p1">(0,0)</point><point name="p2">(4,0)</point>
+                    <circle name="c" through="$p1 $p2"/>
+                  </graph>"#;
+        request { "c.radius" = 4 }
+        expect { "c.radius" = 4 }
     }
 
     case "center from a point, radius from an input" {
