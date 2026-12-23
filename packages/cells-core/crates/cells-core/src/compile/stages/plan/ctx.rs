@@ -2432,6 +2432,27 @@ impl<'a> PlanCtx<'_, 'a> {
         id
     }
 
+    /// Expression `id`, an operator over `operand` spelled as the operand
+    /// itself (`(text)`), read as the operand's text is read: its
+    /// `format`, `splitSymbols` and the like carried, where the operand
+    /// has them. A no-op for an operand read as text by default.
+    pub(crate) fn read_as_operand(&mut self, id: ExprId, operand: ExprId) {
+        let ar = &mut self.p.ar;
+        let Some(opts) = ar
+            .sym_text
+            .get(&operand)
+            .and_then(|t| t.opts())
+            .map(|o| o.into_owned())
+        else {
+            return;
+        };
+        if let Some(SymText::Spelled(text)) = ar.sym_text.get(&id) {
+            let text = text.clone();
+            ar.sym_text
+                .insert(id, SymText::SpelledAs(text, Box::new(opts)));
+        }
+    }
+
     // The element's wiring.
 
     /// The element's `<math>` text as it was parsed, or the
