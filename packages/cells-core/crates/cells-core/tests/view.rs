@@ -3551,6 +3551,54 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
     );
 }
 
+/// A legend sends its corner, lower-cased, and whether it is boxed; with
+/// `displayClosedSwatches` a closed shape's entry is a rectangle swatch
+/// in its style, filled as it is, paired apart from the lines, as the
+/// current core's `Legend.js` (CORE-REQUESTS row 21).
+#[test]
+fn a_legend_sends_its_position_and_box_and_a_closed_shapes_rectangle_swatch() {
+    let doc = load(
+        r#"<graph><line through="(0,0) (1,1)"/><circle styleNumber="2" filled/>
+             <legend name="lg" position="lowerLeft" boxed displayClosedSwatches>
+               <label>line</label><label>circle</label></legend></graph>
+           <graph><line through="(0,0) (1,1)"/><circle styleNumber="2" filled/>
+             <legend name="plain"><label>line</label><label>circle</label></legend></graph>
+           <p name="t">$lg.position $lg.boxed $plain.position $plain.boxed</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "lowerleft true upperright false");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(lg["position"], "lowerleft");
+    assert_eq!(lg["boxed"], true);
+    let swatches: Vec<&str> = lg["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["swatchType"].as_str().unwrap())
+        .collect();
+    assert_eq!(swatches, ["line", "rectangle"]);
+    assert_eq!(lg["legendElements"][1]["filled"], true);
+    let plain = props(element(&root, &v, &doc, "plain"));
+    assert_eq!(plain["position"], "upperright");
+    assert_eq!(plain["boxed"], false);
+    let swatches: Vec<&str> = plain["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["swatchType"].as_str().unwrap())
+        .collect();
+    assert_eq!(swatches, ["line", "line"]);
+}
+
 /// The LaTeX typed into a math input is saved with its edit: after a
 /// reload its field shows it as typed, not the value's own LaTeX, while
 /// the value is still that edit; once the value changes otherwise, the

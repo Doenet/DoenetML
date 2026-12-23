@@ -129,21 +129,38 @@ impl<'c> Builder<'c> {
                 .filter_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {
                         op: AggOp::Values { first },
-                        over: Collection::Iterations,
+                        over: Collection::Iterations | Collection::Gathered,
                     })) => Some((pi, *first)),
                     _ => None,
                 })
                 .collect();
             for (pi, first) in lists {
+                // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<SlotId> = first
                     .map(|f| self.slot(c, usize::from(f)))
                     .into_iter()
+                    .flat_map(|s| [s, s])
                     .collect();
                 for item in self.child_comps(c) {
+                    // A collect's copy reads its original's slots.
+                    let item = match self.components.referent[item.index()] {
+                        r if r != CompIdx::NONE => r,
+                        _ => item,
+                    };
                     let ty = self.components.component_type[item.index()];
-                    if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
-                        inputs.push(self.slot(item, at));
-                    }
+                    // The expression its value stands for, a math's handle,
+                    // and the value, a lowered math's or a number's number.
+                    let pair = match ty.math_list_ports() {
+                        Some((expr, value)) => (
+                            match expr {
+                                Some(x) => self.slot(item, x),
+                                None => self.missing_slot(),
+                            },
+                            self.slot(item, value),
+                        ),
+                        None => (self.missing_slot(), self.missing_slot()),
+                    };
+                    inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
                 let source = if inputs.len() > u8::MAX as usize {

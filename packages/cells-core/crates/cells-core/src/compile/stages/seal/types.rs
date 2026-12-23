@@ -1014,7 +1014,7 @@ impl<'s, 'a> Types<'s, 'a> {
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
-                None => ty.default_sel(),
+                None => ty.value_sel(),
             };
             let Some(sel) = sel else {
                 // No such prop, or a table list as a whole: the build
