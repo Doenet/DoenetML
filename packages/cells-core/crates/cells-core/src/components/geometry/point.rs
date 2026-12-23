@@ -180,9 +180,10 @@ pub(super) fn plan_as(
     let follows = match lone {
         Some(p)
             if any_dims
-                && attrs.z.is_none()
                 && ctx.ref_kind(p) == Some(ValueKind::Math)
-                && ctx.reference_type(p)? == Some(ComponentType::MathInput) =>
+                && (ctx.reference_type(p)? == Some(ComponentType::MathInput)
+                    || (ctx.reference_type(p)?.is_none()
+                        && ctx.referent_dims(p, component_type).is_none())) =>
         {
             Some(p)
         }
@@ -317,10 +318,40 @@ pub(super) fn plan_as(
             .or(from_base)
             .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
+    let overrides_given = overrides.each_ref().map(Option::is_some);
     let [ox, oy, oz] = overrides.map(|o| o.map(|o| ctx.as_number(&mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     let (z, num_dimensions) = match follows {
-        Some(p) => (Wire::from(Source::coord(p, 2)), Wire::from(Source::dims(p))),
+        Some(p) => {
+            // At least as many as the last of `x`, `y` and `z` given; and
+            // while the content is wholly blank, the blank, unless they
+            // give every coordinate (VALUES-1.2, #3444).
+            let dims = wiring.hidden(Source::dims(p));
+            let dims = wiring.hidden(Source::computed_k(OpSpec::Max, dims, last_given as f64));
+            let num_dimensions = match ctx.operand_expr(&Source::reference(p)) {
+                Some(id) => {
+                    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(
+                        id,
+                        crate::program::Post::None,
+                    )));
+                    let blank =
+                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+                    let shown = wiring.hidden(Source::computed(OpSpec::Not, vec![blank]));
+                    let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, dims]));
+                    let every = last_given.max(2);
+                    let given = (0..every).all(|j| overrides_given[j]);
+                    let fallback = if given { every as f64 } else { NO_VALUE };
+                    Source::op(OpSpec::ZeroTo, vec![Arg::Own(kept), Arg::Const(fallback)]).into()
+                }
+                None => Wire::own(dims),
+            };
+            let z = if overrides_given[2] {
+                z
+            } else {
+                Wire::from(Source::coord(p, 2))
+            };
+            (z, num_dimensions)
+        }
         None => (z, Wire::constant(n as f64)),
     };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a

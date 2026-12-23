@@ -204,8 +204,8 @@ expectedFailures:
         fails:
             - 'after step 2 (typeText): unexpected info doenet-i0053 at "<number><text extend=\"$ti.value\" isLatex/></number>"'
     cells:
-        ref: "#4336"
-        reason: "isLatex is unsupported on a <text>: an error box, and the math is ＿"
+        ref: "#4336, #4335"
+        reason: "isLatex is ignored on a <text>, so its LaTeX is a blank in a math and a number; and a number reading xy is a blank, not NaN"
         fails:
             - "after the load: shows"
             - "after step 1 (typeText): shows"

@@ -47,7 +47,10 @@ fn of_tag(tag: &str) -> u8 {
     if LIST_LIKE_TAGS.contains(&tag) {
         k |= LIST_LIKE;
     }
-    if matches!(tag, "repeat" | "repeatForSequence" | "select") {
+    if matches!(
+        tag,
+        "repeat" | "repeatForSequence" | "select" | "_addedChildren"
+    ) {
         k |= PER_SCOPE;
     }
     if BLOCK_TAGS.contains(&tag) {
@@ -146,6 +149,8 @@ const WRAPPED_TAGS: &[&str] = &[
 const TRANSPARENT_TAGS: &[&str] = &[
     "repeat",
     "repeatForSequence",
+    // The children an adder adds, looked through as a repeat (ADR 0138).
+    "_addedChildren",
     "collect",
     "group",
     // A component's label, drawn as a group's children (ADR 0075).

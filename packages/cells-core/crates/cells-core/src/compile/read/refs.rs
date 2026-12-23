@@ -3192,6 +3192,12 @@ impl<'a> SourceReader<'a> {
         (kinds.len() > 1).then(|| kinds.join(", "))
     }
 
+    /// The reference adder `e` of template `t` has to the count of the
+    /// children it adds, when its target is static (ADR 0138).
+    pub(in crate::compile) fn added_count_ref(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.added.get(&(t, e)).copied()
+    }
+
     /// The one element wrapper `e` of template `t` holds and stands for
     /// (ACTIONS-1.6, LISTS-2.4): a group, pick or case holding one element
     /// and nothing else.

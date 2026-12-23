@@ -650,7 +650,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         props: Some(|r, c| {
             props([
                 ("latex", r.text(c, "latex").into()),
-                ("renderMode", "inline".into()),
+                // As written where it takes one (an electron
+                // configuration's, #2866), else inline.
+                ("renderMode", super::math::render_mode(r, c).into()),
             ])
         }),
         no_children: true,
