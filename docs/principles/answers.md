@@ -3340,13 +3340,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select whose options hold text, or to a conditional content with no else holding a list, is no list in math (cells-bad-math)"
+        reason: "a bare reference to a select whose options hold text is no list in math (cells-bad-math)"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
-            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
-            - "after step 1 (typeMath): unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
 ```
 
 ```yaml case
