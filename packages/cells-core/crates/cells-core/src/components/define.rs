@@ -513,6 +513,7 @@ pub(super) const fn definition(
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
+            gathered_whole: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -908,6 +909,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
+    pub(super) const fn gathered_whole(mut self) -> Self {
+        self.flags.gathered_whole = true;
         self
     }
     /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).

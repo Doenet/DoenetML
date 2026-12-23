@@ -67,4 +67,24 @@ spec! {
                   <number name="n">$c[2] + 1</number>"#;
         expect { "c.count" = 2, "n.value" = 21 }
     }
+
+    // A paragraph is gathered with what it holds (CORE-REQUESTS 89, #3846):
+    // each copy shows its original's text, and they are counted.
+    case "paragraphs are gathered with what they hold" {
+        doenet r#"<section name="sec"><p name="a">A <number>1</number></p><p name="b">B <number>2</number></p></section>
+                  <collect name="ps" componentType="p" from="$sec"/>
+                  <text name="t">$ps[2].text|$ps.numItems</text>"#;
+        expect { "t.value" = "B 2|2" }
+    }
+
+    // An answer in a gathered paragraph is scored once, where it is
+    // written: its copy is it.
+    case "an answer in a gathered paragraph counts once" {
+        doenet r#"<document name="d"><section name="sec"><p><mathInput name="m"/><answer name="a" response="$m">1</answer></p></section>
+                  <answer name="b">2</answer><collect name="ps" componentType="p" from="$sec"/></document>"#;
+        expect { "d.creditAchieved" = 0 }
+        request { "m.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "d.creditAchieved" = 0.5 }
+    }
 }
