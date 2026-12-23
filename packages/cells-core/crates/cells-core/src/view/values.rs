@@ -355,7 +355,12 @@ impl Reader<'_> {
             if self.missing(c, "value") {
                 return BLANK.into();
             }
-            return if self.bool(c, "value") { "true" } else { "false" }.into();
+            return if self.bool(c, "value") {
+                "true"
+            } else {
+                "false"
+            }
+            .into();
         }
         // An answer written in math notation adds nothing to it, as in
         // the current core, which has no LaTeX for one: not its inputs'
