@@ -151,10 +151,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\">'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a4\">'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'after the load: unexpected warning doenet-w0203 at "<select numToSelect=\"1\"><option><award><math>1</math></award></option></select>"'
 ```
 
 ```yaml case

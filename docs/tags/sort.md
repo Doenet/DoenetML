@@ -99,7 +99,7 @@ expectedFailures:
         ref: "#3857"
         reason: "the entry's displayDigits from its list is dropped: 1.4142135623730951"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -250,12 +250,12 @@ expectedFailures:
         ref: "#3444"
         reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - "after the load: unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - 'after the load: unexpected error cells-unsupported at "<point>(s,t,u,v)</point>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<point>(s,t,u,v)</point>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<point>(s,t,u,v)</point>"'
 ```
 
 ```yaml case
@@ -324,11 +324,8 @@ expectedFailures:
         reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
 ```
 
 ```yaml case
@@ -439,16 +436,11 @@ expectedFailures:
         ref: "#4176"
         reason: "a sequence whose end is read from a value, among a sort's items, is an error at the sort (cells-no-default-prop)"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case
@@ -482,7 +474,7 @@ expectedFailures:
         ref: "#3075"
         reason: "no info"
         fails:
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ```yaml case

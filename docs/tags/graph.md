@@ -1572,7 +1572,7 @@ expectedFailures:
         ref: "#4069"
         reason: "a grid with a comma is not read"
         fails:
-            - 'after the load: renders k: grid'
+            - "after the load: renders k: grid"
             - 'after the load: unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
             - 'after step 1 (setBoolean): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
             - 'after step 2 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'

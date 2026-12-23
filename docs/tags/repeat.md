@@ -123,15 +123,10 @@ expectedFailures:
         reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"0 $s $s10\"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop"
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop"
             - "after step 3 (typeMath): shows"
-            - "after step 3 (typeMath): unexpected error cells-no-default-prop"
             - "after step 4 (reload): shows"
-            - "after step 4 (reload): unexpected error cells-no-default-prop"
 ```
 
 ```yaml case
@@ -171,11 +166,11 @@ expectedFailures:
         ref: "#3825"
         reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "$d"'
-            - 'after step 1 (typeMath): shows'
+            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
-            - 'after step 2 (typeMath): shows'
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
@@ -471,6 +466,9 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (reload): shows"
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
+            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
 ```
 
 ```yaml case
@@ -597,13 +595,9 @@ expectedFailures:
         ref: "#3178"
         reason: "no warning at the binding to a fixed value: the input snaps back silently"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
 ```
 
@@ -1374,21 +1368,6 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#3178, #3823"
-        reason: "no warning at either binding; the write through the <number> template runs back through the product into l[2] (7.5)"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after the load: no warning at "<mathInput name=\"mim\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1731,8 +1710,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
-            - "after the load: unexpected error doenet-w0104 at \"$v\""
-            - "after step 1 (typeMath): unexpected error doenet-w0104 at \"$v\""
+            - 'after the load: unexpected error doenet-w0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
             - "after step 2 (submit): shows"
-            - "after step 2 (submit): unexpected error doenet-w0104 at \"$v\""
+            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```

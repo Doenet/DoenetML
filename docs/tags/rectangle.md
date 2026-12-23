@@ -5823,7 +5823,7 @@ steps:
 expectedFailures:
     js:
         ref: "#4143"
-        reason: "a corner drag with rotateAround=\"point\" throws"
+        reason: 'a corner drag with rotateAround="point" throws'
         fails:
             - 'after step 3 (drag): Error: The core refused the action "movePolygon"'
     cells:

@@ -266,7 +266,6 @@ expectedFailures:
         reason: "updateWith is refused, and a feedback with no condition too"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<feedback updateWith=\"$mi\"><p>You typed something!</p></'
             - "after step 1 (editMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (reload): shows"
@@ -813,12 +812,12 @@ expectedFailures:
         fails:
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 2 (submit): shows'
+            - "after step 2 (submit): shows"
             - 'after step 2 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
             - 'after step 4 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
             - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'after step 6 (submit): shows'
+            - "after step 6 (submit): shows"
             - 'after step 6 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
 ```
 
