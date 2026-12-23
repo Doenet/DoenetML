@@ -307,16 +307,12 @@ curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
 derivative.text                    #2866
-electronConfiguration@anchor       #2866
 electronConfiguration@assumptions  #2866
 electronConfiguration@createIntervals #2866
 electronConfiguration@createVectors #2866
-electronConfiguration@draggable    #2866
 electronConfiguration@expand       #2866
-electronConfiguration@positionFromAnchor #2866
 electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
-electronConfiguration.draggable    #2866
 electronConfiguration.unordered    #2866
 ellipsis.text                      #2866
 endpoint.latex                     #2866
