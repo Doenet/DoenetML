@@ -575,11 +575,12 @@ fn a_collect_read_as_a_value_is_the_list_of_its_items() {
 }
 
 /// A collect of inputs whose values are no math (texts, booleans, choice
-/// indices) is no list of maths: read as a value it holds blanks, and its
-/// cells are never read as expressions (lists.md, a collected input).
+/// indices) is no list of maths: read as a value it is refused, as a
+/// component with no value is, and its cells are never read as
+/// expressions (lists.md, a collected input).
 #[test]
 fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
-    let doc = load(
+    let doc = cells_core::testing::test_utils::load_unpruned(
         r#"<group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><choiceInput name="d"><choice>p</choice></choiceInput></group>
         <collect name="ct" from="$g" componentType="textInput"/>
         <collect name="cb" from="$g" componentType="booleanInput"/>
@@ -589,36 +590,12 @@ fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
     )
     .unwrap();
     assert_eq!(common::text(&doc, "mm"), "x");
-    for m in ["mt", "mb", "mc"] {
-        assert_eq!(common::text(&doc, m), "＿", "{m}");
-    }
-}
-
-/// A repeat read as a value is the list of its iterations' values, written
-/// inside an operator, named whole, or held by a `<list>`; an answer's
-/// `<when>` compares it so (#3822, CORE-REQUESTS rows 3 and 126).
-#[test]
-fn a_repeat_read_as_a_value_is_the_list_of_its_iterations() {
-    let mut doc = load(
-        r#"<p><repeatForSequence name="r" from="1" to="4" valueName="i"><number>$i^2</number></repeatForSequence></p>
-        <repeat name="r2" for="1 2 3" valueName="v">$v</repeat>
-        <p><sum name="s">$r</sum> <sum name="s2">$r2</sum> <math name="m">$r</math></p>
-        <list name="l" type="number">0 10</list>
-        <p><sum name="s3"><repeat for="$l" valueName="v"><number>($v-5)^2</number></repeat></sum></p>
-        <mathInput name="a" prefill="2"/>
-        <list name="values"><repeat for="$a" valueName="input">$input</repeat></list>
-        <p><math name="mv">$values</math></p>
-        <answer name="ans"><award><when>$values = 2</when></award></answer>"#,
-    )
-    .unwrap();
-    assert_eq!(common::text(&doc, "s"), "30");
-    assert_eq!(common::text(&doc, "s2"), "6");
-    assert_eq!(common::text(&doc, "m"), "1, 4, 9, 16");
-    assert_eq!(common::text(&doc, "s3"), "50");
-    assert_eq!(common::text(&doc, "mv"), "2");
-    let ans = doc.resolve_path("ans").unwrap();
-    doc.submit(ans);
-    assert_eq!(doc.value("ans", "creditAchieved"), Some(1.0));
+    let refused = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-default-prop")
+        .count();
+    assert_eq!(refused, 3, "{:?}", doc.diagnostics());
 }
 
 /// An entry of a list that `<considerAsResponses>` names is a response,

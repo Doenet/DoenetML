@@ -3656,15 +3656,6 @@ steps:
       name: mi
       value: (5,6)
       expect: { shows: "[(5, 6)] (5, 6), (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$mi (3,4)</list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"point\">$mi (3,4)</list>"'
 ```
 
 ```yaml case
@@ -5089,15 +5080,6 @@ steps:
       name: "ci[1]"
       value: bye
       expect: { shows: "[x] [bye] [false] 2 x bye there true [bye] [false] [bye] [x] [bye] [false] 2 x bye there true" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a reference to a collect is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$ci"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "$ci"'
 ```
 
 ```yaml case

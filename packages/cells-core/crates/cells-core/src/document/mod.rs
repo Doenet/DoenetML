@@ -39,6 +39,7 @@ mod sticky;
 mod styles;
 pub(crate) mod table;
 mod variants;
+mod visibility;
 
 pub use act::ActionView;
 pub use cascade::Revealed;
@@ -89,6 +90,9 @@ pub struct Document {
     /// follow-ups may change a response, whose submission is nested in it,
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
+    /// How long each component has been on the reader's screen
+    /// (CORE-REQUESTS row 136), which no cell follows.
+    visibility: visibility::Visibility,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -381,6 +385,7 @@ impl Document {
             read_only: false,
             auto_submit: false,
             auto_submitted: None,
+            visibility: Default::default(),
         }
     }
 
