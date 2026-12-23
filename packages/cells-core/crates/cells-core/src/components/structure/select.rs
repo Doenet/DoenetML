@@ -10,6 +10,8 @@ component! {
     structure: Transparent,
     props {
         hide: by_planner { rendered },
+        // How many options it picks (LISTS-2.3).
+        numItems: by_planner,
     }
     presentation { asList }
     machinery: Choice,

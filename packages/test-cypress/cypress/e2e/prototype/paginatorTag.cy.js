@@ -34,7 +34,7 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "with sections in a paginator, the document's credit counts each section as one item (1/3 where the JS core gives 1/4; CORE-REQUESTS row 52)",
+        "a duplicate name (two <p name='p'> in section3) drops an answer from the credit, 1/3 where the JS core gives 1/4 (CORE-REQUESTS row 52)",
         "Multiple sections in paginator",
         () => {
             let doenetML = `<document name="doc">
