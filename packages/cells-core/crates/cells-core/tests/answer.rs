@@ -574,6 +574,26 @@ fn a_collect_read_as_a_value_is_the_list_of_its_items() {
     assert_eq!(doc.value("ans", "creditAchieved"), Some(1.0));
 }
 
+/// A collect of inputs whose values are no math (texts, booleans, choice
+/// indices) is no list of maths: read as a value it holds blanks, and its
+/// cells are never read as expressions (lists.md, a collected input).
+#[test]
+fn a_collect_of_inputs_that_hold_no_math_reads_no_math() {
+    let doc = load(
+        r#"<group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><choiceInput name="d"><choice>p</choice></choiceInput></group>
+        <collect name="ct" from="$g" componentType="textInput"/>
+        <collect name="cb" from="$g" componentType="booleanInput"/>
+        <collect name="cc" from="$g" componentType="choiceInput"/>
+        <collect name="cm" from="$g" componentType="mathInput"/>
+        <p><math name="mt">$ct</math><math name="mb">$cb</math><math name="mc">$cc</math><math name="mm">$cm</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "mm"), "x");
+    for m in ["mt", "mb", "mc"] {
+        assert_eq!(common::text(&doc, m), "＿", "{m}");
+    }
+}
+
 /// An entry of a list that `<considerAsResponses>` names is a response,
 /// whether its index is written or read from a number, and one past the
 /// list's end is a missing one (#3680).
@@ -825,4 +845,26 @@ fn lists_of_texts_compare_entry_by_entry() {
     }
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "1 0.5 0.5");
+}
+
+/// A credit written by an action, an award's and a choice's, is saved
+/// and restored by a reload (#3758): each is held as a named prop.
+#[test]
+fn a_written_credit_is_saved() {
+    let src = r#"<answer name="ans"><mathInput name="x"/><award name="aw"><when>true</when></award></answer>
+        <updateValue name="uv" target="$aw.credit" newValue="0.3"/>
+        <choiceInput name="ci"><label>c</label><choice name="c">a</choice></choiceInput>
+        <updateValue name="uc" target="$c.credit" newValue="0.5"/>"#;
+    let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+    for name in ["uv", "uc"] {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "updateValue", &[]);
+    }
+    assert_eq!(doc.value("aw", "credit"), Some(0.3));
+    assert_eq!(doc.value("c", "credit"), Some(0.5));
+    let state = doc.save_state();
+    let mut again = cells_core::testing::test_utils::load(src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(again.value("aw", "credit"), Some(0.3));
+    assert_eq!(again.value("c", "credit"), Some(0.5));
 }

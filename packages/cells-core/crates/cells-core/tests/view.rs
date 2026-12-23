@@ -3415,6 +3415,39 @@ fn a_click_on_an_extend_is_its_own() {
     assert_eq!(doc.value("n", "value"), Some(1.0));
 }
 
+/// A point's coordinates in its own label (`$p.coords`) are sent as math,
+/// as the current core's label typesets them, not as text.
+#[test]
+fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
+    let doc = load(
+        r#"<graph><point name="p"><constrainToGrid xOffset="0.5" yOffset="0.5"/><label>$p.coords</label></point></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    assert_eq!(
+        p["labelForGraph"],
+        Value::String("\\(\\left( 0.5, 0.5 \\right)\\)".into())
+    );
+    assert_eq!(p["labelHasLatex"], Value::Bool(true));
+}
+
+/// A `<label forObject>` in a legend labels the object's entry there, not
+/// the object: it isn't drawn beside the object too, as the current core's
+/// legend alone reads `forObject`.
+#[test]
+fn a_legend_label_for_an_object_is_not_its_own_label() {
+    let doc = load(
+        r#"<graph><point name="P">(1,2)</point><legend name="lg"><label forObject="$P">a point</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "P"));
+    assert_eq!(p.get("labelForGraph"), None, "{p:?}");
+    let legend = serde_json::to_string(&props(element(&root, &v, &doc, "lg"))).unwrap();
+    assert!(legend.contains("a point"), "{legend}");
+}
+
 /// The elements a paragraph draws its references as: each one's name and
 /// its LaTeX.
 fn drawn_as(doc: &Document, name: &str) -> Vec<(String, String)> {

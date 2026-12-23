@@ -460,6 +460,10 @@ mod tests {
         ] {
             assert_eq!(wrap_words(latex, true, false), split, "{latex}");
             assert_eq!(wrap_words(latex, false, false), unsplit, "{latex}");
+            // Wrapping what is wrapped changes nothing: an input's LaTeX,
+            // wrapped as it is read, is parsed by a parse that wraps too.
+            assert_eq!(wrap_words(split, true, false), split, "{split}");
+            assert_eq!(wrap_words(unsplit, false, false), unsplit, "{unsplit}");
         }
     }
 

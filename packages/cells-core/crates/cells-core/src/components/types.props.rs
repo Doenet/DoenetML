@@ -187,6 +187,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),
     ("numPoints", Is(C::Integer)),
+    ("numVectors", Is(C::Integer)),
     ("numDimensions", Is(C::Integer)),
     ("numRows", Is(C::Integer)),
     ("numColumns", Is(C::Integer)),
@@ -344,6 +345,13 @@ fn common(name: &str) -> Option<PropType> {
 }
 
 impl ComponentType {
+    /// Whether the prop `name` is a whole number (an integer, such as a
+    /// count, `numItems`): shown as one, by none of its owner's display
+    /// settings (#4562).
+    pub fn prop_is_integer(self, name: &str) -> bool {
+        self.prop_type(name) == Some(Is(ComponentType::Integer))
+    }
+
     /// The type of the prop `name` (any spelling a reference accepts): the
     /// type's own declaration, its list's, then [`COMMON`]'s. `None` for a
     /// name the type has no declaration of.
@@ -399,8 +407,9 @@ impl ComponentType {
     pub const fn declared_props(self) -> &'static [(&'static str, PropType)] {
         use ComponentType::*;
         match self {
-            Document
-            | P
+            Document => &[("title", Is(Text))],
+            Tabular | Col => &[("width", Is(Text))],
+            P
             | Error
             | Hint
             | Setup
@@ -419,7 +428,6 @@ impl ComponentType {
             | NumberedDisplayMath
             | SideBySide
             | Stack
-            | Tabular
             | Row
             | Legend
             | Em
@@ -466,7 +474,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | Col
             | Page
             | CascadeMessage
             | Group
@@ -637,6 +644,7 @@ impl ComponentType {
                 ("notCollapsible", Is(Boolean)),
                 // Always the missing value: a proof takes no number.
                 ("sectionNumber", Is(Text)),
+                ("title", Is(Text)),
             ],
             Cascade => &[
                 ("numCompleted", Is(Integer)),
@@ -1249,7 +1257,7 @@ impl ComponentType {
             CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList | IndexOfList => {
                 &[]
             }
-            Sequence | PointList
+            Sequence | PointList | VectorList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],

@@ -46,6 +46,8 @@ pub(crate) mod tabular_tag {
             columnsReach: by_planner { private },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            width: echo("100%"),
         }
         presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
         planner: Plan(plan),

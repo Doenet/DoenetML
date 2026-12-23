@@ -1591,8 +1591,12 @@ impl<'c> Builder<'c> {
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
+        // A count (`numItems`), a whole number, shows as one, by none of
+        // its owner's (#4562).
         if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
-            self.components.settings_from.insert(idx, *owner);
+            if !rp.of.prop_is_integer(&rp.name()) {
+                self.components.settings_from.insert(idx, *owner);
+            }
             self.note_response_copy(idx, *owner, rp.sel);
         }
         match (target, prop) {
@@ -1760,7 +1764,10 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
                 let source = if as_math && component_type == Role::MathValue.ty() {
-                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[targets[0]])
+                    self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        &[targets[0]],
+                    )
                 } else {
                     BuiltSource::Alias(targets[0])
                 };
@@ -2234,6 +2241,25 @@ impl<'c> Builder<'c> {
             });
         }
         Ok(Some(referent))
+    }
+
+    /// The referent of the `extend` component `c` is written with, where
+    /// it is no copy of it (a point's props alias the referent's, so its
+    /// `referent` is none): what an echo the element does not write reads
+    /// through (ADR 0124, 0127), as the template walk's `echo_node` does.
+    pub(in crate::build) fn written_extend_referent(&mut self, c: CompIdx) -> Option<CompIdx> {
+        let i = *self.comp_instance.get(c.index())?;
+        if i == InstanceId::NONE {
+            return None;
+        }
+        let inst = *self.instances.get(i.index())?;
+        let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+        let (p, component_type) = (row.extend?, row.component_type);
+        // A referent of another type is refused where the element is
+        // built; here it echoes nothing.
+        self.extend_referent(p, inst.scope, component_type)
+            .ok()
+            .flatten()
     }
 
     /// Sources for every prop of one instantiated element.

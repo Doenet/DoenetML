@@ -119,3 +119,24 @@ fn an_operator_with_no_inverse_is_listed() {
     );
     assert_eq!(drag(&mut doc, "p", 9.0, 0.0), 1);
 }
+
+/// A point at a line's intercepts (`docs/reference/line.mdx:445`,
+/// CORE-REQUESTS row 35) loads with no warning, and a drag of it changes
+/// nothing, as on the current core, where an intercept has no inverse.
+#[test]
+fn a_point_at_a_lines_intercept_loads_quietly_and_stays() {
+    let mut doc = load(
+        r#"<graph><line name="line1" through="(-8,-2) (4,4)"/><point name="p">($line1.xIntercept,0)</point><point name="q">(0,$line1.yIntercept)</point></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        !codes(&doc).iter().any(|c| c.starts_with("cells")),
+        "{:?}",
+        codes(&doc)
+    );
+    drag(&mut doc, "p", -6.0, 0.0);
+    drag(&mut doc, "q", 0.0, 5.0);
+    assert_eq!(doc.value("line1", "xIntercept"), Some(-4.0));
+    assert_eq!(doc.value("line1", "yIntercept"), Some(2.0));
+    assert_eq!(doc.value("p", "x"), Some(-4.0));
+}

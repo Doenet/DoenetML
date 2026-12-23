@@ -81,7 +81,9 @@ fn entry_agrees(entry: ComponentType, kind: EntryKind) -> bool {
         EntryKind::Text => is_a(entry, C::Text),
         EntryKind::Boolean => is_a(entry, C::Boolean),
         EntryKind::Math => is_a(entry, C::Math),
-        EntryKind::Point => is_a(entry, C::Point),
+        // Two coordinates: a point's, or a vector's displacement (a list
+        // of vectors, row 70).
+        EntryKind::Point => is_a(entry, C::Point) || is_a(entry, C::Vector),
         EntryKind::Any => false,
     }
 }

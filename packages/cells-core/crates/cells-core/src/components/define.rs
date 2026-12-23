@@ -516,6 +516,7 @@ pub(super) const fn definition(
             symbolic: false,
             internal: false,
             owned: false,
+            owner_reads_hide: false,
             not_extendable: false,
             located: false,
             style_scope: false,
@@ -835,6 +836,10 @@ impl ComponentDef {
     }
     pub(super) const fn style_scope(mut self) -> Self {
         self.flags.style_scope = true;
+        self
+    }
+    pub(super) const fn owner_reads_hide(mut self) -> Self {
+        self.flags.owner_reads_hide = true;
         self
     }
     pub(super) const fn style_holder(mut self) -> Self {

@@ -143,7 +143,7 @@ pub(crate) mod bezier_controls_tag {
     component! {
         /// `<bezierControls>(3,1) (-1,5)</bezierControls>`.
         tags: ["bezierControls"],
-        flags: [owned],
+        flags: [owned, owner_reads_hide],
         // Its controls drawn even when the curve is not selected: its
         // curve's `bezierControlsAlwaysVisible` (CORE-REQUESTS row 22).
         attributes { alwaysVisible: LiteralFlag }
@@ -164,7 +164,7 @@ pub(crate) mod control_vectors_tag {
     component! {
         /// `<controlVectors>`.
         tags: ["controlVectors"],
-        flags: [owned],
+        flags: [owned, owner_reads_hide],
         attributes {
             direction: Text,
             pointNumber: Literal(0.0),
