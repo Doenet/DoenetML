@@ -560,3 +560,22 @@ fn a_list_entry_comes_back() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(shown(&fresh), "1.75, 2, 3");
 }
+
+/// An orbital diagram input's row label, a string id in its grid, is
+/// saved as its text and comes back after a reload (CORE-REQUESTS row 62).
+#[test]
+fn an_orbital_diagram_row_label_comes_back() {
+    let src = r#"<orbitalDiagramInput name="od"/><p name="p">$od</p>"#;
+    let mut doc = load(src).unwrap();
+    let c = doc.resolve_path("od").unwrap();
+    doc.act(c, "addRow", &[]);
+    let id = doc.typed_text("1s");
+    doc.act(c, "updateRowText", &[id]);
+    let shown = |d: &Document| d.rendered_text(d.resolve_path("p").unwrap());
+    let before = shown(&doc);
+    assert!(before.contains(r#""orbitalText":"1s""#), "{before}");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh), before);
+}

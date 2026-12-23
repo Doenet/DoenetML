@@ -75,6 +75,11 @@ pub(crate) enum Step {
     /// `$s[1].x` after an index into a select's picks; a path of names,
     /// `$cc.h.P`, names `P` inside `h` in whichever branch is chosen.
     Iface(ChoiceId, Box<[NameId]>),
+    /// A name after `[k]` on a collect of containers (`$ps[k].n1`,
+    /// CORE-REQUESTS 89): in the gathered item, the component its original
+    /// names so. For each element of the gathered type that has one, by
+    /// its template: the element and its descendant of that name.
+    Named(Box<[(TemplateId, ElemId, ElemId)]>),
     /// A reference that names nothing (no referent, an ambiguous name, a
     /// property the referent's type does not have): it is the missing
     /// value, with an error where it is written that boxes nothing (ADR

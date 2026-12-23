@@ -535,10 +535,12 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
-    /// The list of its inputs, any number of them, each a math cell (a
-    /// missing one the blank): a list of the values of a repeat's
-    /// iterations ([`AggOp::Values`](crate::components::AggOp::Values)),
-    /// which may hold more than [`SymKind::ListOf`] reads. One-way.
+    /// The list of its inputs, any number of (expression, value) pairs:
+    /// each entry the expression, or, where it is NaN (a math lowered to
+    /// numbers), the value as a number; a missing one the blank. A list
+    /// of the values of a repeat's iterations or a collect's items
+    /// ([`AggOp::Values`](crate::components::AggOp::Values)), which may
+    /// hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
     /// A capped list read whole as one value (ADR 0041 decision 5): input
     /// 0 its live length, then its `n` entries of `width` cells each (a
@@ -702,6 +704,14 @@ pub enum SymKind {
     /// as [`SymKind::AsMatrix`] reads it: a math input's `matrixSize`
     /// (#2996). One-way.
     MatrixSizeList,
+    /// Input 0 a math read as [`SymKind::AsMatrix`] reads it: the list of
+    /// its rows, each a matrix of one row, or with `cols` of its columns,
+    /// each a matrix of one column: a matrix's `rows` and `columns`
+    /// (CORE-REQUESTS row 73). One-way.
+    MatrixLines {
+        /// Its columns, not its rows.
+        cols: bool,
+    },
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1330,6 +1340,7 @@ impl SymKind {
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1405,7 +1416,7 @@ pub struct Operands {
     pub syms: Vec<SymEntry>,
     /// The distinct vector operators, by [`VecIdx`].
     pub vecs: Vec<VecOp>,
-    vec_ids: std::collections::HashMap<VecOp, VecIdx>,
+    vec_ids: crate::fx::HashMap<VecOp, VecIdx>,
     /// How many memo entries the symbolic instructions take in all.
     pub memo_len: usize,
 }
@@ -1538,6 +1549,7 @@ impl OpSpec {
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
+                | SymKind::MatrixLines { .. }
                 | SymKind::Eigen,
             ) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
@@ -1866,6 +1878,7 @@ mod arity {
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
+            OpSpec::Sym(SymKind::MatrixLines { cols: false }),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -2073,13 +2086,14 @@ mod arity {
                     SymKind::TextListEquals { .. } => 106,
                     SymKind::SizeText { .. } => 107,
                     SymKind::SequenceTerm => 108,
+                    SymKind::MatrixLines { .. } => 138,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 138;
+    const N_TAGS: usize = 139;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
