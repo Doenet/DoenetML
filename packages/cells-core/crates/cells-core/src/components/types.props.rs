@@ -931,6 +931,7 @@ impl ComponentType {
                 ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
+                ("rawRendererValue", Is(Text)),
             ],
             MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[

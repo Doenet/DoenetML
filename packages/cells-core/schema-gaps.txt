@@ -210,7 +210,6 @@
 *.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.previousLabel                    #2866
-*.rawRendererValue                 #2866
 *.removedFunctionNames             #2866
 *.rendered                         #2866
 *.resetFunctionNames               #2866
