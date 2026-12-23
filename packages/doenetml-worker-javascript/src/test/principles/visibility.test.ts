@@ -490,7 +490,7 @@ type Loader = (dast: DastRoot, variant?: number) => Promise<any>;
  * again in other variants and with the shuffled widgets renamed, each a
  * draw of its own: an order sent as written is recoverable in every one.
  * One that no other draw tells apart from that stays recoverable. */
-export async function orderRecoverable(
+async function orderRecoverable(
     source: Source,
     load: Loader = loadUnder,
 ): Promise<boolean | undefined> {
@@ -694,44 +694,46 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
         // stand-in core that sends the choices as written is caught in
         // every variant, and a draw that happens to be the written order
         // is not taken for one.
-        it("flags an order sent as written, in every variant", async () => {
-            const asWritten: Loader = async (dast) => {
-                const elements: any[] = [];
-                const visit = (node: DastNodes) => {
-                    if (!isElement(node)) return;
-                    if (node.name === "choiceInput") {
-                        const at = elements.length;
-                        elements.push({
-                            type: "element",
-                            name: "choiceInput",
-                            children: [],
-                        });
-                        for (const c of node.children) {
-                            if (
-                                isElement(c as DastNodes) &&
-                                (c as DastElement).name === "choice"
-                            ) {
-                                elements[at].children.push({
-                                    id: elements.length,
-                                });
-                                elements.push({
-                                    type: "element",
-                                    name: "choice",
-                                    children: (c as DastElement).children
-                                        .filter((t) => t.type === "text")
-                                        .map((t: any) => t.value),
-                                });
-                            }
+        /** A stand-in core that sends the choices as written. */
+        const asWritten: Loader = async (dast) => {
+            const elements: any[] = [];
+            const visit = (node: DastNodes) => {
+                if (!isElement(node)) return;
+                if (node.name === "choiceInput") {
+                    const at = elements.length;
+                    elements.push({
+                        type: "element",
+                        name: "choiceInput",
+                        children: [],
+                    });
+                    for (const c of node.children) {
+                        if (
+                            isElement(c as DastNodes) &&
+                            (c as DastElement).name === "choice"
+                        ) {
+                            elements[at].children.push({
+                                id: elements.length,
+                            });
+                            elements.push({
+                                type: "element",
+                                name: "choice",
+                                children: (c as DastElement).children
+                                    .filter((t) => t.type === "text")
+                                    .map((t: any) => t.value),
+                            });
                         }
                     }
-                    for (const c of node.children) visit(c as DastNodes);
-                };
-                for (const c of dast.children) visit(c as DastNodes);
-                return {
-                    doc: { dispose() {} },
-                    flatDast: () => ({ children: [], elements }),
-                };
+                }
+                for (const c of node.children) visit(c as DastNodes);
             };
+            for (const c of dast.children) visit(c as DastNodes);
+            return {
+                doc: { dispose() {} },
+                flatDast: () => ({ children: [], elements }),
+            };
+        };
+
+        it("flags an order sent as written, in every variant", async () => {
             expect(
                 await orderRecoverable(
                     {
@@ -740,6 +742,23 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
                         variant: 1,
                     },
                     asWritten,
+                ),
+            ).toBe(true);
+        });
+
+        it("keeps the flag when no other variant or name can be loaded", async () => {
+            const firstOnly: Loader = async (dast, variant) => {
+                if (variant !== 1) throw Error("not loaded");
+                return asWritten(dast, variant);
+            };
+            expect(
+                await orderRecoverable(
+                    {
+                        name: "only one load",
+                        doenetML: `<choiceInput shuffleOrder><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>`,
+                        variant: 1,
+                    },
+                    firstOnly,
                 ),
             ).toBe(true);
         });
