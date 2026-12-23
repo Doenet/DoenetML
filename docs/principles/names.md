@@ -2604,14 +2604,6 @@ steps:
       expect:
           shows: "(4, 2), (4, 5), (5, 2) (4, 2), (4, 5) [4][4]"
           showsOf: [ { name: pp, shows: "(4, 2), (4, 5), (5, 2)" } ]
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported: an error, and the list shows nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
