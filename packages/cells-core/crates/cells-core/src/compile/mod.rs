@@ -919,13 +919,21 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
     }
     // What the view reads for its parent (a short description) is its
-    // children's text, an `<m>`'s or a math's (CORE-REQUESTS row 181).
+    // children's text, an `<m>`'s or a math's (CORE-REQUESTS row 181):
+    // read only where one holds an element or a reference, since the
+    // name is read on every type (a description of plain text reads none).
     let by_view = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             dast.kind(n) == crate::dast::NodeKind::Element
                 && ComponentType::from_tag(dast.str(n))
                     .is_some_and(|ty| ty.def().flags.read_by_view)
+                && dast.children(n).iter().any(|&k| {
+                    matches!(
+                        dast.kind(k),
+                        crate::dast::NodeKind::Element | crate::dast::NodeKind::Macro
+                    )
+                })
         });
     if by_view
         && let Some(&name) = all.iter().find(|&&a| a == "text")

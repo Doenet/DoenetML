@@ -148,6 +148,9 @@ struct OperatorRead {
     split: Option<bool>,
     function_symbols: Option<String>,
     scientific: Option<bool>,
+    /// Its `referencesAreFunctionSymbols` attribute, which a `<math>` in
+    /// it that writes none reads (`fallBackToParentStateVariable`).
+    function_refs: Option<crate::dast::AttrId>,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -758,10 +761,19 @@ impl<'a> Outlining<'a> {
         if let Some(read) = &given {
             self.operand_reads.insert(el, read.clone());
         }
-        if ComponentType::from_tag(&tag)
-            .is_some_and(crate::components::operators::over_math::gives_math_read)
-        {
+        let ty = ComponentType::from_tag(&tag);
+        if ty.is_some_and(crate::components::operators::over_math::gives_math_read) {
             self.operator_read = Some(self.operator_read_of(el, given.clone()));
+        } else if ty.is_some_and(crate::components::operators::over_math::gives_function_refs) {
+            // Only its `referencesAreFunctionSymbols`, read here.
+            let around = given.clone().unwrap_or_default();
+            self.operator_read = Some(OperatorRead {
+                function_refs: self
+                    .dast
+                    .attr(el, "referencesAreFunctionSymbols")
+                    .or(around.function_refs),
+                ..around
+            });
         }
         let made = self.add_elem_inner(t, el, name_scope);
         self.operator_read = given;
@@ -1449,6 +1461,10 @@ impl<'a> Outlining<'a> {
             split: flag("splitSymbols").or(around.split),
             function_symbols: text("functionSymbols").or(around.function_symbols),
             scientific: flag("parseScientificNotation").or(around.scientific),
+            // Read here: it reaches the `<math>`s in it.
+            function_refs: d
+                .attr(el, "referencesAreFunctionSymbols")
+                .or(around.function_refs),
         }
     }
 
@@ -1484,7 +1500,7 @@ impl<'a> Outlining<'a> {
                 Some(s) => !s.trim().eq_ignore_ascii_case("false"),
                 None => self.scientific_answer,
             },
-            ref_functions: self.ref_functions(el),
+            ref_functions: self.ref_functions(el, given.function_refs),
             input_latex: None,
         };
         MathRead {
@@ -1494,11 +1510,12 @@ impl<'a> Outlining<'a> {
 
     /// The references in `<math>` `el`'s own text, by their place among
     /// them, that its `referencesAreFunctionSymbols` names (#2986): each
-    /// one written as one of the references listed.
-    fn ref_functions(&self, el: NodeId) -> Vec<u32> {
+    /// one written as one of the references listed. Where it writes
+    /// none, those of the math operator it is written in, `given`.
+    fn ref_functions(&self, el: NodeId, given: Option<crate::dast::AttrId>) -> Vec<u32> {
         use crate::compile::{spell_math, spliced};
         let d = self.dast;
-        let Some(a) = d.attr(el, "referencesAreFunctionSymbols") else {
+        let Some(a) = d.attr(el, "referencesAreFunctionSymbols").or(given) else {
             return Vec::new();
         };
         let listed: Vec<String> = d
