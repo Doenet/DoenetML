@@ -96,6 +96,13 @@ const SHAPE_ARGS: &[&str] = &["expr", "value"];
 /// What holds one math whose shape a reference reads: a `<math>`, a math
 /// input and the operators over math.
 const MATH_SHAPED: &[ComponentType] = &[
+    // A configuration of electrons, a math (#2866).
+    ComponentType::ElectronConfiguration,
+    // The sets, a math each (#2866): an interval, a subset of the reals,
+    // a periodic set, as the current core's (`MathComponent`).
+    ComponentType::Interval,
+    ComponentType::SubsetOfReals,
+    ComponentType::PeriodicSet,
     ComponentType::MathInput,
     ComponentType::Math,
     ComponentType::Abs,
@@ -247,6 +254,14 @@ const MATH_SHOWN: &[&str] = &[
 /// text, LaTeX, number and the rest the current core gives as a `<math>`'s
 /// (`MathBaseOperator`), each made only where a reference reads it.
 const MATH_VALUED_OPERATORS: &[ComponentType] = &[
+    // A configuration of electrons and a matrix, a math each (#2866).
+    ComponentType::ElectronConfiguration,
+    ComponentType::Matrix,
+    // The sets, a math each (#2866): an interval, a subset of the reals,
+    // a periodic set, as the current core's (`MathComponent`).
+    ComponentType::Interval,
+    ComponentType::SubsetOfReals,
+    ComponentType::PeriodicSet,
     ComponentType::Abs,
     ComponentType::Ceil,
     ComponentType::ConvertSetToList,
@@ -273,6 +288,13 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
 /// a `<round>`, which shows 14 digits by default, which `MathText` does
 /// not know.
 const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
+    // A matrix (#2866).
+    ComponentType::Matrix,
+    // The sets, a math each (#2866): an interval, a subset of the reals,
+    // a periodic set, as the current core's (`MathComponent`).
+    ComponentType::Interval,
+    ComponentType::SubsetOfReals,
+    ComponentType::PeriodicSet,
     ComponentType::Abs,
     ComponentType::Ceil,
     ComponentType::ConvertSetToList,
@@ -683,6 +705,20 @@ pub(crate) const DERIVED: &[Derived] = &[
     // number's.
     shape_row(MATH_SHAPED, "list", SymKind::EntriesList, SHAPE_ARGS),
     shape_row(MATH_SHAPED, "numListItems", SymKind::Count, &["expr"]),
+    // A matrix's entries as a list, and how many (its own `rows`,
+    // `columns` and size are below and its planner's).
+    shape_row(
+        &[ComponentType::Matrix],
+        "list",
+        SymKind::EntriesList,
+        SHAPE_ARGS,
+    ),
+    shape_row(
+        &[ComponentType::Matrix],
+        "numListItems",
+        SymKind::Count,
+        &["expr"],
+    ),
     shape_row(MATH_SHAPED, "matrix", SymKind::AsMatrix, SHAPE_ARGS),
     shape_row(
         MATH_SHAPED,
@@ -985,14 +1021,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(GRAPHICAL_NUMBER_SHOWN, "padZeros", "false"),
     echo(GRAPHICAL_NUMBER_SHOWN, "avoidScientificNotation", "false"),
     // Whether a reader may drag it, as written (true by default), where
-    // the type honors it; a line's, a ray's, a curve's are not honored
-    // yet, and refused.
+    // the type honors it with no flag of its own.
     echo(
-        &[
-            ComponentType::Circle,
-            ComponentType::Image,
-            ComponentType::Label,
-        ],
+        &[ComponentType::Image, ComponentType::Label],
         "draggable",
         "true",
     ),

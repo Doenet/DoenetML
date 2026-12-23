@@ -312,15 +312,11 @@ expectedFailures:
         ref: "#3444, #3367"
         reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $coords.text is"
             - "after step 1 (typeMath): $ss.cellA1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
             - "after step 2 (reload): shows"
             - "after step 2 (reload): $coords.text is"
-            - 'after step 2 (reload): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 
 ```yaml case
@@ -561,17 +557,9 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].xs"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].xs[2]"'
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].x.latex"'
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].x.value"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
             - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$v.head.coords"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c.center.coords"'
 ```
 
 ```yaml case
@@ -615,25 +603,15 @@ expectedFailures:
         reason: "a property after a property is cells-path-too-deep: an error with a box; a math has no latex property either"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
             - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
             - 'after step 1 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
             - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
             - "after step 3 (drag): p shows"
-            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
             - 'after step 3 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
             - "after step 4 (drag): p shows"
-            - 'after step 4 (drag): unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
             - 'after step 4 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after step 4 (drag): unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
 ```
 
 ```yaml case
@@ -652,10 +630,7 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: renders R: coords"
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[2]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[2].coords"'
 ```
 
 ```yaml case
@@ -742,24 +717,24 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[$pn].xs[$cn]"'
             - 'after the load: unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[$pn].coords"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[2].xs[$pn]"'
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].xs[$cn]"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[2].xs[$pn]"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
             - "after step 2 (typeMath): p shows"
             - "after step 2 (typeMath): q shows"
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].xs[$cn]"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[$pn].coords"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[2].xs[$pn]"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
+            - "after the load: unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - "after the load: unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
+            - "after the load: unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.points[$pn].xs[$cn]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math name=\\\"m\\\" extend=\\\"$l.points[$pn].coords\\\"/>\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"<math extend=\\\"$l.points[2].xs[$pn]\\\"/>\""
 ```
 
 ```yaml case
@@ -810,23 +785,14 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: ti shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): renders l: points"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - "after step 2 (drag): p shows"
             - "after step 2 (drag): ti shows"
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$l.points[1].coords"'
             - "after step 3 (reload): p shows"
-            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
             - 'after step 3 (reload): unexpected error cells-path-too-deep at "$Q.x.latex"'
-            - 'after step 3 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case

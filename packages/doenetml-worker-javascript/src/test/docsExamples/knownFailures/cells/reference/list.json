@@ -1,8 +1,4 @@
 {
-    "reference/list.mdx#3807352421": {
-        "ref": "#3015",
-        "reason": "cells-uncopyable-type: cannot copy a <p>"
-    },
     "reference/list.mdx#983a097bf2": {
         "ref": "#3163",
         "reason": "cells-no-default-prop: 'l' has no default prop, so a bare reference to it cannot supply a value"

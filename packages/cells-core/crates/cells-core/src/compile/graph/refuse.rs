@@ -164,6 +164,16 @@ impl Graph for Cells<'_> {
         )
     }
 
+    fn shape_only(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op) if matches!(
+                **op,
+                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Count))
+            )
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)
@@ -252,6 +262,64 @@ pub(crate) fn refuse_warnings(
                 && comp.elem.is_some_and(|(t, _)| t.index() != 0)
             {
                 extra.push((cell, Finding::Nowhere));
+            }
+        }
+        // An action every cell of whose target is a constant, one at least
+        // a value of an element in a repeat's iteration (its index,
+        // `$r[2].i`): no request on it lands, and the analysis finds
+        // nothing, as for an unused slot (#4120, INHERITANCE-2.3,
+        // ACTIONS-1.2). A constant outside an iteration (a number written
+        // as `2+3`) is left to the click.
+        let constant = |cell: GraphNode| {
+            cells.producer(cell).is_none()
+                && !cells.is_essential(cell)
+                && matches!(*cells.def(cell), Def::Const(_))
+        };
+        let in_iteration = |cell: GraphNode, action: usize| {
+            g.comps.iter().enumerate().any(|(ci, comp)| {
+                ci != action
+                    && !comp.base.is_none()
+                    && comp.elem.is_some_and(|(t, _)| t.index() != 0)
+                    && (0..comp.n_public as usize).any(|pi| d.cell_of(comp.base.offset(pi)) == cell)
+            })
+        };
+        let mut at = n_reader_asked;
+        while at < asked.len() {
+            let ci = owner[at].0;
+            let end = (at..asked.len())
+                .find(|&k| owner[k].0 != ci)
+                .unwrap_or(asked.len());
+            let mine = &asked[at..end];
+            if mine.iter().all(|&c| constant(c) && !found.contains(&c))
+                && let Some(&cell) = mine
+                    .iter()
+                    .find(|&&c| matches!(*cells.def(c), Def::Const(Some(v)) if !v.is_nan()))
+                && in_iteration(cell, ci)
+            {
+                extra.push((cell, Finding::Nowhere));
+            }
+            at = end;
+        }
+        // The same for one a scalar operator computes from such constants
+        // alone (a `<repeatForSequence>`'s value, `$s[2]`): the analysis
+        // finds it computed with no cell to write (#4120, INHERITANCE-2.3).
+        fn from_constants(cells: &Cells<'_>, cell: GraphNode, depth: u32) -> bool {
+            match cells.producer(cell) {
+                None => cells.constant(cell).is_some_and(|v| !v.is_nan()),
+                Some(p) => {
+                    depth > 0
+                        && matches!(cells.kind(p), RefuseKind::Scalar)
+                        && cells.inputs(p).all(|c| from_constants(cells, c, depth - 1))
+                }
+            }
+        }
+        for (cell, finding) in &mut findings {
+            if matches!(finding, Finding::Unwritable { drops: false })
+                && let Some(at) = asked[n_reader_asked..].iter().position(|c| c == cell)
+                && from_constants(&cells, *cell, 8)
+                && in_iteration(*cell, owner[n_reader_asked + at].0)
+            {
+                *finding = Finding::Nowhere;
             }
         }
         if !extra.is_empty() {
@@ -361,9 +429,18 @@ pub(crate) fn refuse_warnings(
                 if ty.response().is_some()
                     && bound
                     && !on_index
-                    && cells
-                        .producer(cell)
-                        .is_some_and(|p| from_several(&g.defs[p.index()])) =>
+                    && cells.producer(cell).is_some_and(|p| {
+                        let def = &g.defs[p.index()];
+                        // The number of a math made of several: a list
+                        // input's value over a `<collect>`'s list (#3178).
+                        from_several(def)
+                            || matches!(def, Def::Op(op) if matches!(**op,
+                                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Evaluate)))
+                                && op.inputs().len() == 1
+                                && cells
+                                    .producer(d.cell_of(op.inputs()[0]))
+                                    .is_some_and(|q| from_several(&g.defs[q.index()])))
+                    }) =>
             {
                 Finding::Unwritable { drops: true }
             }
@@ -388,6 +465,15 @@ pub(crate) fn refuse_warnings(
             if ty.response().is_none() || !(on_value || on_index) || own_hold || disabled {
                 continue;
             }
+        }
+        // One warning an element: its value and its expression reach the
+        // same source the same way (INTERACTION-1.1).
+        if matches!(finding, Finding::Twice { .. })
+            && warnings
+                .iter()
+                .any(|w| w.node == node && w.code == "cells-request-reaches-its-source-twice")
+        {
+            continue;
         }
         let prop = match comp.prop_name(pi) {
             Some(name) => format!("{who}.{name}"),
@@ -465,6 +551,9 @@ fn from_several(def: &Def) -> bool {
         })) => n >= 2,
         GraphOp::Spec(OpSpec::Sym(SymKind::JoinWith { n, .. })) => n >= 2,
         GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => true,
+        // A list of the maths a `<collect>` gathers, which no write
+        // reaches as a whole (#3178).
+        GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,
         _ => false,
     }
 }

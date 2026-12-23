@@ -43,7 +43,7 @@ impl<'a> Planning<'a> {
     /// responses (`doenet-e0102`). A choice answer's submitted response is
     /// the place chosen, not its text: none, and `$a` stays a copy.
     pub(super) fn plan_answer_reads_as(&mut self, t: TemplateId, e: ElemId) {
-        let el = self.rd.own_row(t, e).node;
+        let el = self.rd.own_row(t, e).written();
         let children = self.rd.elem_children(t, e);
         let responses = self.rd.answer_responses_of(t, e).len();
         let choice = children.iter().any(|&k| {
@@ -75,7 +75,9 @@ impl<'a> Planning<'a> {
         // An extend of an answer would be the same answer again (REFERENCES-1.9);
         // planned from its own children it was a second answer graded on
         // its own, with no diagnostic. Refused until it is the same one.
-        if d.attr_peek(el, "extend").is_some() {
+        // A copy is an answer of its own (ADR 0056): planned from its
+        // referent's children, cloned, and its own.
+        if d.copy_kind(el) == Some(crate::dast::CopyKind::Extend) {
             return Err(Error::Banned(
                 "extend on an <answer>: reference its properties instead, as $a.creditAchieved"
                     .into(),
@@ -97,7 +99,7 @@ impl<'a> Planning<'a> {
         // reported at the answer (DIAGNOSTICS-1.3, #4246).
         let makes_input = self.rd.elem_children(t, e).into_iter().any(|k| {
             let row = self.rd.owned_row(t, e, k);
-            row.node == NodeId::NONE
+            row.written() == NodeId::NONE
                 && matches!(
                     row.component_type.def().needs,
                     Some(crate::components::Needs::Label)
@@ -125,7 +127,7 @@ impl<'a> Planning<'a> {
         let mut considered = Vec::new();
         // The synthetic children outlining made are planned below.
         for k in self.rd.elem_children(t, e) {
-            let node = self.rd.owned_row(t, e, k).node;
+            let node = self.rd.owned_row(t, e, k).written();
             // A `<label>` is the answer's, and the input it makes shows it
             // (ADR 0077); a `<shortDescription>` the same.
             if node == NodeId::NONE || self.rd.is_presentation_child(node) {
@@ -149,7 +151,7 @@ impl<'a> Planning<'a> {
                 // error is at it, as at an award boxed for how it is made.
                 ty if ty.plays(Role::Refused) => boxed_awards = true,
                 // The text a text answer compares with (ADR 0067).
-                _ if text_child == Some(self.rd.owned_row(t, e, k).node) => {}
+                _ if text_child == Some(self.rd.owned_row(t, e, k).written()) => {}
                 // The boolean a boolean answer compares with (ADR 0077).
                 ty if boolean_answer && ty.plays(Role::BooleanValue) => {}
                 // Content, or a group, holding inputs: its inputs the
@@ -182,7 +184,7 @@ impl<'a> Planning<'a> {
         // made and the answer plans (ADR 0088).
         if let Some(ci) = self.rd.elem_children(t, e).into_iter().find(|&k| {
             let row = self.rd.owned_row(t, e, k);
-            row.node == NodeId::NONE && row.component_type.plays(Role::ImplicitChoiceInput)
+            row.written() == NodeId::NONE && row.component_type.plays(Role::ImplicitChoiceInput)
         }) {
             refuse_considered(&considered)?;
             self.plan_implicit_choice_input(t, ci)?;
@@ -689,7 +691,7 @@ impl<'a> Planning<'a> {
                 .into_iter()
                 .filter(|&k| {
                     let row = self.rd.owned_row(t, e, k);
-                    row.node == NodeId::NONE && row.component_type.plays(Role::Response)
+                    row.written() == NodeId::NONE && row.component_type.plays(Role::Response)
                 })
                 .collect();
             if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
@@ -1253,8 +1255,9 @@ impl<'a> Planning<'a> {
         let (mut at, mut ae) = (t, a);
         while let Some((pt, pe, row)) = self.rd.enclosing_row(at, ae) {
             let ty = row.component_type;
-            if row.node != NodeId::NONE && (ty.plays(Role::Root) || ty.def().flags.style_scope) {
-                scopes.push(row.node);
+            if row.written() != NodeId::NONE && (ty.plays(Role::Root) || ty.def().flags.style_scope)
+            {
+                scopes.push(row.written());
             }
             (at, ae) = (pt, pe);
         }
@@ -1325,7 +1328,7 @@ impl<'a> Planning<'a> {
         let [input] = inputs else {
             return;
         };
-        let node = self.rd.owned_row(t, e, *input).node;
+        let node = self.rd.owned_row(t, e, *input).written();
         if node == NodeId::NONE
             || d.str(node) != "mathInput"
             || d.attr(node, "list")
@@ -1396,7 +1399,7 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let written_input = inputs
             .iter()
-            .map(|&k| self.rd.owned_row(t, e, k).node)
+            .map(|&k| self.rd.owned_row(t, e, k).written())
             .find(|&n| n != NodeId::NONE);
         let (input_kind, input_tag) = match (self.rd.answer_inputs_kind(t, e, el), written_input) {
             (Some(kind), Some(input)) => (kind, d.str(input).to_string()),
@@ -1508,7 +1511,7 @@ impl<'a> Planning<'a> {
             .iter()
             .filter(|&&k| {
                 let row = self.rd.owned_row(t, e, k);
-                row.node == NodeId::NONE && row.component_type.plays(Role::Response)
+                row.written() == NodeId::NONE && row.component_type.plays(Role::Response)
             })
             .count();
         let holds_input = || {
@@ -1586,7 +1589,9 @@ impl<'a> Planning<'a> {
         }
         for &k in considered {
             self.check_considered(t, e, k, responses)?;
-            let n = self.rd.considered_count(self.rd.owned_row(t, e, k).node);
+            let n = self
+                .rd
+                .considered_count(self.rd.owned_row(t, e, k).written());
             let mut w = ElemWiring::of(Role::ConsiderAsResponses.ty());
             let repeats: Vec<ElemId> = self.rd.elem_children(t, k);
             let num = self.count_with_iterations(t, e, n, Some(&repeats), &mut w);
@@ -1682,7 +1687,7 @@ impl<'a> Planning<'a> {
         };
         let written: Vec<NodeId> = inputs
             .iter()
-            .map(|&k| self.rd.owned_row(t, e, k).node)
+            .map(|&k| self.rd.owned_row(t, e, k).written())
             .filter(|&n| n != NodeId::NONE)
             .collect();
         let message = match written.as_slice() {
@@ -1754,7 +1759,7 @@ impl<'a> Planning<'a> {
         // A `<shuffle>` or a `<sort>` among its choices orders them too
         // (#3694).
         let d = self.rd.dast;
-        let ci_node = self.rd.owned_row(t, e, ci).node;
+        let ci_node = self.rd.owned_row(t, e, ci).written();
         let ordered = ci_node != NodeId::NONE
             && d.children(ci_node)
                 .iter()
@@ -2096,7 +2101,7 @@ impl<'a> Planning<'a> {
                             .rd
                             .elem_children(t, e)
                             .into_iter()
-                            .find(|&k| self.rd.owned_row(t, e, k).node == node)
+                            .find(|&k| self.rd.owned_row(t, e, k).written() == node)
                             .ok_or_else(|| Error::Internal("a text answer's <text>".into()))?;
                         let value = wiring.hidden(Source::alias(Arg::Elem(
                             k,
@@ -2308,7 +2313,7 @@ impl<'a> Planning<'a> {
                     .into_iter()
                     .find(|&k| {
                         let row = self.rd.owned_row(t, e, k);
-                        row.node == NodeId::NONE
+                        row.written() == NodeId::NONE
                             && row.component_type.plays(Role::ImplicitBooleanInput)
                     })
                     .ok_or_else(|| {
@@ -2343,13 +2348,13 @@ impl<'a> Planning<'a> {
         // The `<boolean>` child that is the answer's content, if any.
         let boolean_child = self.rd.elem_children(t, e).into_iter().find(|&k| {
             let row = self.rd.owned_row(t, e, k);
-            row.node != NodeId::NONE && row.component_type.plays(Role::BooleanValue)
+            row.written() != NodeId::NONE && row.component_type.plays(Role::BooleanValue)
         });
         let content = self.rd.answer_content(t, e, el);
         // The `<boolean>` child alone, or content (ADR 0113: with it among
         // the content as its value).
         let boolean_child = boolean_child
-            .filter(|&b| content.is_empty() || content == [self.rd.owned_row(t, e, b).node]);
+            .filter(|&b| content.is_empty() || content == [self.rd.owned_row(t, e, b).written()]);
         let content = if boolean_child.is_some() {
             Vec::new()
         } else {
@@ -2871,7 +2876,7 @@ impl<'a> Planning<'a> {
             .iter()
             .filter_map(|&(p, _)| self.rd.value_key(&self.ar, t, p))
             .collect();
-        let node = self.rd.owned_row(t, answer_e, k).node;
+        let node = self.rd.owned_row(t, answer_e, k).written();
         for &n in d.children(node) {
             match d.kind(n) {
                 NodeKind::Macro => {
@@ -2879,10 +2884,12 @@ impl<'a> Planning<'a> {
                     let named = self.rd.input_named(&self.ar, t, p);
                     let input =
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
+                    // A conditional's cases of one each: the shown one.
+                    let q = self.rd.through_cases_of_ones(&mut self.ar, t, p);
                     let value = named.is_none()
                         && self
                             .rd
-                            .value_key(&self.ar, t, p)
+                            .value_key(&self.ar, t, q)
                             .is_some_and(|v| values.contains(&v));
                     // An input in an iteration of a `<repeat>` in the
                     // answer, a response per iteration (ANSWERS-1.2).
@@ -2901,17 +2908,26 @@ impl<'a> Planning<'a> {
                         .considered_repeats_of(t, answer_e)
                         .iter()
                         .any(|(x, _, _)| {
-                            self.rd.owned_row(t, answer_e, *x).node == n
+                            self.rd.owned_row(t, answer_e, *x).written() == n
                                 && d.children(n)
                                     .iter()
                                     .all(|&c| d.kind(c) == NodeKind::Macro || self.rd.is_blank(c))
                         }) => {}
+                // A `<conditionalContent>` whose cases hold one element
+                // each of one type, a response of the shown one (#3680),
+                // or one boxed for cases of several types (CHOICES-1.5).
+                NodeKind::Element
+                    if self.rd.elem_children(t, k).into_iter().any(|x| {
+                        self.rd.owned_row(t, answer_e, x).node == n
+                            && (self.rd.reactive_choice_of_ones(t, x).is_some()
+                                || self.tables[t.index()].is_box(x))
+                    }) => {}
                 // A component written in it: a response of its value,
                 // which outlining made where it is one value (#3680).
                 NodeKind::Element
                     if self.rd.elem_children(t, k).into_iter().any(|x| {
                         let row = self.rd.owned_row(t, answer_e, x);
-                        row.node == n
+                        row.written() == n
                             && row.component_type.structure_kind().is_none()
                             && row.component_type.default_prop().is_some()
                     }) => {}
@@ -3136,15 +3152,28 @@ impl<'a> Planning<'a> {
             .collect();
         if let [n] = kept[..] {
             match d.kind(n) {
-                crate::dast::NodeKind::Element => {
-                    return crate::components::ComponentType::from_tag(d.str(n))
-                        .is_some_and(crate::components::values::list::is_list);
-                }
+                crate::dast::NodeKind::Element => return self.written_math_list(n),
                 crate::dast::NodeKind::Macro => {
-                    return self
-                        .rd
-                        .plan_ref(&mut self.ar, t, scope, n)
-                        .is_ok_and(|p| self.rd.names_a_list(&self.ar, t, p));
+                    let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, n) else {
+                        return false;
+                    };
+                    if self.rd.names_a_list(&self.ar, t, p) {
+                        return true;
+                    }
+                    // A collection of maths, or a group of one, named
+                    // whole (#3668).
+                    let plan = &self.ar.refs[p.index()];
+                    return plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && self
+                            .rd
+                            .static_target(&self.ar, t, p)
+                            .is_some_and(|(rt, re)| {
+                                let node = self.rd.referent_row(rt, re).node;
+                                node != NodeId::NONE
+                                    && d.str(node) != "list"
+                                    && self.written_math_list(node)
+                            });
                 }
                 _ => {}
             }
@@ -3160,6 +3189,40 @@ impl<'a> Planning<'a> {
         crate::components::one_value::comma_outside_brackets(&text)
     }
 
+    /// Whether element `n`, written as an answer's or an award's content,
+    /// is a list of maths: a typed list, a `<collect>` of maths or
+    /// numbers, or a `<group>` of one of those (ANSWERS-1.8, #3668).
+    fn written_math_list(&self, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        if d.kind(n) != crate::dast::NodeKind::Element {
+            return false;
+        }
+        match d.str(n) {
+            "collect" => d
+                .attr_peek(n, "componentType")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|ty| {
+                    matches!(
+                        ty.trim().to_ascii_lowercase().as_str(),
+                        "math" | "number" | "integer"
+                    )
+                }),
+            "group" if d.attrs(n).next().is_none() => {
+                let mut kids = d
+                    .children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| !self.rd.is_blank(c));
+                match (kids.next(), kids.next()) {
+                    (Some(one), None) => self.written_math_list(one),
+                    _ => false,
+                }
+            }
+            tag => crate::components::ComponentType::from_tag(tag)
+                .is_some_and(crate::components::values::list::is_list),
+        }
+    }
+
     fn plan_implicit_input(&mut self, t: TemplateId, e: ElemId) -> Result<ElemId> {
         let mi = self
             .rd
@@ -3167,7 +3230,7 @@ impl<'a> Planning<'a> {
             .into_iter()
             .find(|&k| {
                 let el = self.rd.owned_row(t, e, k);
-                el.node == NodeId::NONE && el.component_type.plays(Role::ImplicitInput)
+                el.written() == NodeId::NONE && el.component_type.plays(Role::ImplicitInput)
             })
             .ok_or_else(|| Error::Internal("an implicit input outlining did not make".into()))?;
         let value = Source::computed(
@@ -3307,7 +3370,7 @@ impl<'a> Planning<'a> {
             .into_iter()
             .find(|&k| {
                 let el = self.rd.owned_row(t, e, k);
-                el.node == NodeId::NONE && el.component_type.plays(Role::ImplicitTextInput)
+                el.written() == NodeId::NONE && el.component_type.plays(Role::ImplicitTextInput)
             })
             .ok_or_else(|| Error::Internal("an implicit input outlining did not make".into()))?;
         let empty = self.ar.intern_literal(self.rd.dast, "");
@@ -3315,7 +3378,7 @@ impl<'a> Planning<'a> {
         // An expanded answer's input is expanded (textInput.expanded), at
         // the default sizes.
         use crate::components::inputs::text_input::{Sizes, default_size, wiring_of};
-        let node = self.rd.own_row(t, e).node;
+        let node = self.rd.own_row(t, e).written();
         let expanded = node != NodeId::NONE && self.rd.attr_flag(node, "expanded");
         let sizes = Sizes {
             expanded,

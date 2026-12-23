@@ -1556,6 +1556,12 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// It compares nothing by the compare attributes (`symbolicEquality`,
+    /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
+    /// the current core's boolean operators do (an `<and>`, an
+    /// `<isInteger>`): they change nothing, so they are accepted, not
+    /// refused as unread.
+    pub compares_nothing: bool,
     /// An evaluation of it at an input (`$$f(2)`, `<evaluate>`) is a
     /// number, never its formula with the input put in: a
     /// `<piecewiseFunction>`, evaluated numerically as the current core's
@@ -1716,6 +1722,10 @@ pub enum Collection {
     /// the element, counted as [`Collection::Equations`] are, in one
     /// count (ADR 0044): one whose `number` is false takes no number (#3001).
     Figures,
+    /// The footnotes of the document up to and including the element,
+    /// counted as [`Collection::Equations`] are (ADR 0044): each takes a
+    /// number, its marker.
+    Footnotes,
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
@@ -1807,6 +1817,10 @@ pub enum AggOp {
         /// any.
         first: Option<u8>,
     },
+    /// The list of its iterations' values where each holds several: an
+    /// entry per iteration, the product of what it holds, as math reads
+    /// a group of several (ADR 0136).
+    Products,
 }
 
 /// A prop wired from a collection: `op` over the ports of `over`.

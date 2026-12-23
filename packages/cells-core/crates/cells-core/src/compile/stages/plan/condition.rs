@@ -821,6 +821,9 @@ impl<'a> Planning<'a> {
                 .is_some_and(|&el| self.rd.attr_on(el, name))
         };
         let syntactic = on("symbolicEquality");
+        // Read either way: it does nothing but where the comparison is
+        // symbolic, as in the current core.
+        let expand = on("expandOnCompare");
         // How far each side is simplified first: full when bare or `true`,
         // or a level short of it (ADR 0095).
         let simplify_attr = els
@@ -873,7 +876,7 @@ impl<'a> Planning<'a> {
             simplify_literal,
             post: match syntactic {
                 false => Post::None,
-                true => Post::of_level(simplify, on("expandOnCompare")),
+                true => Post::of_level(simplify, expand),
             },
         })
     }

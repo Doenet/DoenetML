@@ -506,7 +506,7 @@ impl Outlining<'_> {
         Ok(())
     }
 
-    fn rebuild_choice_extend(
+    pub(super) fn rebuild_choice_extend(
         &mut self,
         t: TemplateId,
         e: ElemId,

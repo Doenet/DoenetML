@@ -62,6 +62,10 @@ component! {
         switchable: echo("false"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it. Last, set by name
+        // after the table's start is planned by position.
+        draggable: by_planner { rendered, boolean },
     }
     list {
         names: [throughPoints, through],
@@ -98,6 +102,7 @@ component! {
         splineForm: Text,
         flipFunction: LiteralFlag,
         stable: Flag(true),
+        draggable: Flag(true),
     }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
@@ -121,8 +126,11 @@ const _: () = {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
+    let draggable = Attrs::of(ctx.record()).draggable;
+    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
     wires.finish(&mut wiring, [stable]);
+    wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)
 }
 
