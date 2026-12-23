@@ -5459,7 +5459,7 @@ so authors had no tag for a list of components.
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
 **Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
-comma), B2C-1 (the JavaScript core gives no info for a list hidden with `hide` until it is shown).
+comma), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown).
 
 **Cases.**
 
@@ -5682,7 +5682,7 @@ steps:
               - { level: warning, marks: '<textList hide="!$b"><text>c, d</text></textList>', code: doenet-w0267 }
 expectedFailures:
     js:
-        ref: "B2C-1"
+        ref: "#4659"
         reason: "no info for a list hidden with `hide` until it is shown, and none for one never shown"
         fails:
             - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
