@@ -381,6 +381,7 @@ impl<'a> SourceReader<'a> {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
                         one_each()
+                            .or_else(|| self.iface_stand_type(cid, &id))
                             .or_else(|| self.iface_join(cid, &id))
                             .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
@@ -3382,6 +3383,75 @@ impl<'a> SourceReader<'a> {
 
     /// The one element template `t` holds at its top, when it holds
     /// exactly one component and that is an element.
+    /// The type interface name `id` of choice `cid` stands for in every
+    /// branch, as sealing makes the interface and the build its stand-in
+    /// (`stands_for`, `stand_type` there): a group of one is its one, a
+    /// choice that shows one component of one type is that type. None
+    /// when the branches differ (CORE-REQUESTS row 165).
+    fn iface_stand_type(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => Some(self.stand_type_of(b, x, 0)),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        types.iter().all(|&ty| ty == types[0]).then(|| types[0])
+    }
+
+    /// The type element `x` of template `t` stands for in a branch
+    /// interface ([`Self::iface_stand_type`]).
+    fn stand_type_of(&self, t: TemplateId, mut x: ElemId, depth: u32) -> ComponentType {
+        loop {
+            let el = &self.outlined(t).elems[x.index()];
+            if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+                break;
+            }
+            let mut one = None;
+            for c in &el.children {
+                match *c {
+                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                    Child::Elem(y)
+                        if self.outlined(t).elems[y.index()].component_type.tag() == "setup"
+                            || self.outlined(t).elems[y.index()].node == NodeId::NONE => {}
+                    Child::Elem(y) if one.is_none() => one = Some(y),
+                    _ => return el.component_type,
+                }
+            }
+            match one {
+                Some(y) => x = y,
+                None => return el.component_type,
+            }
+        }
+        let el = &self.outlined(t).elems[x.index()];
+        if let Body::Choice(cid) = el.body
+            && depth < 8
+        {
+            let def = self.choice(cid);
+            if def.reactive || def.num_to_select == Some(1) {
+                let mut ty = None;
+                let mut same = true;
+                for &b in &def.branches {
+                    let Some(y) = self.one_elem(b) else {
+                        same = false;
+                        break;
+                    };
+                    let this = self.stand_type_of(b, y, depth + 1);
+                    if *ty.get_or_insert(this) != this {
+                        same = false;
+                        break;
+                    }
+                }
+                if same && let Some(ty) = ty {
+                    return ty;
+                }
+            }
+        }
+        el.component_type
+    }
+
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
