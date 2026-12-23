@@ -2457,12 +2457,6 @@ steps:
   - { do: submit, name: b, expect: {} }
   - { do: submit, name: c, expect: {} }
   - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3700"
-        reason: "a blank in a prefill is a warning (#3557)"
-        fails:
-            - 'unexpected warning cells-bad-math at "<mathInput prefill='
 ```
 
 ```yaml case
@@ -2511,12 +2505,6 @@ steps:
   - { do: submit, name: d, expect: {} }
   - { do: submit, name: e, expect: {} }
   - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0.5 0 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3700"
-        reason: "empty brackets written in an answer's content are an error; a blank in a prefill is a warning (#3557)"
-        fails:
-            - 'unexpected warning cells-bad-math at "<mathInput prefill='
 ```
 
 ### ANSWERS-1.7: an answer's `<label>`, `<shortDescription>` and `<description>` go to its one written input
@@ -4313,12 +4301,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: w, expect: { showsOf: [{ name: p, shows: "0 1 | 0 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4589"
-        reason: "an input referencesAreResponses names that the award doesn't read is a response, and the award gets no credit while it is empty"
-        fails:
-            - "after step 3 (submit): p shows"
 ```
 
 ```yaml case

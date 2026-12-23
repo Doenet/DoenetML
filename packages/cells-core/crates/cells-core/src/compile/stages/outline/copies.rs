@@ -664,6 +664,19 @@ impl Outlining<'_> {
         {
             let referent = self.rd().dast.macro_display(m);
             let held = at.and_then(|(rt_t, re)| self.rd().held_entries(&self.ar, rt_t, re));
+            // A `<math>` extending a `<mathInput list>`: a list is not one
+            // value, so it is the blank, as on the current core (LISTS-1.7,
+            // CORE-REQUESTS row 147). A copy of one is still refused.
+            if crate::components::inputs::math_input::a_math_of_a_list_is_blank(component_type, rt)
+                && !self.outlined(t).elems[e.index()].copy.unlinked()
+                && self.rd().names_a_list_value(&self.ar, t, p)
+            {
+                let r = self.ar.ref_mut(p);
+                r.steps = vec![Step::Nothing];
+                r.hops = 0;
+                self.outlined_mut(t).elems[e.index()].extend = Some(p);
+                return Ok(Some(p));
+            }
             match crate::components::types::extend_as(rt, component_type, &referent) {
                 ExtendAs::Copy => {}
                 // A math as a point or a vector reads its entries, where it

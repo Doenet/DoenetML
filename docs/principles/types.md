@@ -175,13 +175,6 @@ expect:
     shows: "[graph] ⟦e0106⟧"
     diagnostics:
         - { level: error, marks: $g.grid, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`$g.grid` reads the grid"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$g.grid"'
 ```
 
 ```yaml case

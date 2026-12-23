@@ -1486,13 +1486,6 @@ expect:
     shows: "[graph] ⟦⟧"
     diagnostics:
         - { level: error, marks: "$g.grid" }
-expectedFailures:
-    cells:
-        ref: "#4078"
-        reason: "$g.grid is the grid's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$g.grid"'
 ```
 
 ```yaml case

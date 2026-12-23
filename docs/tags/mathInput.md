@@ -1529,12 +1529,6 @@ doenetML: <mathInput name="mi" prefill=" / "/><p name="p">$mi</p>
 expect:
     showsOf:
         - { name: p, shows: '\frac{＿}{＿}' }
-expectedFailures:
-    cells:
-        ref: "#3557"
-        reason: "a blank in a prefill is a warning"
-        fails:
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\" / \"/>"'
 ```
 
 ```yaml case

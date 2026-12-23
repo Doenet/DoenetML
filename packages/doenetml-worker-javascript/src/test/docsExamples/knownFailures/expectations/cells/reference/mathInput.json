@@ -22,11 +22,6 @@
             "unexpected warning cells-bad-math at \"<mathInput name=\\\"userInput\\\" prefill=\\\"x^() sin()\\\""
         ]
     },
-    "reference/mathInput.mdx#43353da025": {
-        "ref": "#3598",
-        "reason": "a text prefill is split whatever splitSymbols says",
-        "fails": ["after the load: shows"]
-    },
     "reference/mathInput.mdx#4efac63c51": {
         "ref": "#2996",
         "reason": "a math input's attributes aren't props, and prefillLatex is unsupported",
@@ -65,13 +60,6 @@
         "ref": "#2996",
         "reason": "hideNaN is an unsupported attribute on <mathInput>; a <number/> with no content is a blank (#3509)",
         "fails": ["after the load: shows"]
-    },
-    "reference/mathInput.mdx#90902bac75": {
-        "ref": "#3557",
-        "reason": "a blank in a prefill is a warning",
-        "fails": [
-            "after the load: unexpected warning cells-bad-math at \"<mathInput name=\\\"userFraction\\\" prefill=\\\" / \\\""
-        ]
     },
     "reference/mathInput.mdx#91e8519947": {
         "ref": "#3630",

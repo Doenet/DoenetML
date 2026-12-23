@@ -1264,15 +1264,6 @@ doenetML: <mathInput name="a" prefill="/x"/><mathInput name="b" prefill="()/x"/>
 expect:
     showsOf:
         - { name: p, shows: '\frac{＿}{x}|\frac{＿}{x}|x^{＿}|＿' }
-expectedFailures:
-    cells:
-        ref: "#3557"
-        reason: "a warning cells-bad-math at each input, a missing operand"
-        fails:
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"a\" prefill=\"/x\"/>"'
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"b\" prefill=\"()/x\"/>"'
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"c\" prefill=\"x^\"/>"'
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"d\" prefill=\"()\"/>"'
 ```
 
 ### math.render-mode: `renderMode` typesets a math inline or as a display

@@ -103,6 +103,36 @@ impl<'a> SourceReader<'a> {
             || crate::components::values::list::is_list(ty)
     }
 
+    /// Whether reference `p` names a list where one value is read (a
+    /// math's text, a math attribute): [`Self::names_a_list`], or a
+    /// `<mathInput list>`, whose value is a list (LISTS-1.7,
+    /// CORE-REQUESTS row 147).
+    pub(in crate::compile) fn names_a_list_value(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        if self.names_a_list(ar, t, p) {
+            return true;
+        }
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(cur_t).elems[e.index()];
+        crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
+            && el.node != NodeId::NONE
+            && self.dast.attr_peek(el.node, "list").is_some_and(|a| {
+                !self
+                    .attr_text(a)
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+            })
+    }
+
     pub(in crate::compile) fn ref_value_kind(
         &self,
         ar: &Arenas,

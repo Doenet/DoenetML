@@ -252,7 +252,7 @@ impl SourceReader<'_> {
             } else if one_value
                 && !ar.booleans_in_math
                 && self.dast.kind(m) == NodeKind::Macro
-                && self.names_a_list(ar, t, p)
+                && self.names_a_list_value(ar, t, p)
                 && !placeholder_bracketed(toks, k)
             {
                 let display = self.dast.macro_display(m);

@@ -910,3 +910,25 @@ fn an_answer_of_a_list_input_and_a_select_multiple_input_loads() {
         );
     }
 }
+
+/// A comparison in an award's `credit` is the boolean it is, 1 or 0, as
+/// the current core reads it (values.md, "credit takes a boolean").
+#[test]
+fn a_comparison_in_credit_is_its_boolean() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><award credit="$mi > 2"><when>$mi > 0</when></award></answer>"#,
+    )
+    .unwrap();
+    let mi = doc.resolve_path("mi").unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    for (typed, credit) in [("3", 1.0), ("1", 0.0)] {
+        let h = doc.parse_math(typed).unwrap();
+        doc.request(&[cells_core::Request {
+            cell: doc.comp_cells(mi)[prop::math_input::EXPR],
+            value: h,
+        }]);
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{typed}");
+    }
+    assert_eq!(reference::check(&doc), None);
+}

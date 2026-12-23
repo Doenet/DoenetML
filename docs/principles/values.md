@@ -2125,12 +2125,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a comparison in credit doesn't parse: an error"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

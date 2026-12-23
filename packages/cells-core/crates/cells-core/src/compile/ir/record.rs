@@ -1643,7 +1643,7 @@ impl Reader<'_> {
                 // 12).
                 if let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = v
                     && let Some(m) = self.single_macro(a)
-                    && self.names_a_list(ar, t, p)
+                    && self.names_a_list_value(ar, t, p)
                 {
                     let display = d.macro_display(m);
                     v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));

@@ -3037,15 +3037,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
 ```
 
 ```yaml case
