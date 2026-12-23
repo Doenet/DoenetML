@@ -7589,7 +7589,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995, #3879"
-        reason: "an input outside its answer is never colored"
+        reason: "parked, a design call (ADR 0098): a choice input's forAnswer makes its value a response the whens read, not an input of the answer (outline/answer.rs), so no answer reads ci and neither input is colored; tying that value response back to its input changes how an answer outlines responses"
         fails:
             - "after step 3 (submit): renders ci: correctness"
             - "after step 3 (submit): renders mi: correctness"

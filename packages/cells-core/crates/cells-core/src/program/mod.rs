@@ -397,7 +397,12 @@ impl Program {
                 None => cells[out..out + n].copy_from_slice(&buf[..n]),
             }
         } else {
-            let new = ins.op.eval(cells);
+            let mut new = ins.op.eval(cells);
+            if let Op::SubCoord(a, b) = ins.op
+                && new.is_nan()
+            {
+                new = symbolic_difference(sym.engine, cells[a.index()], cells[b.index()], new);
+            }
             match changed {
                 Some(changed) => {
                     if differs(new, cells[out]) {
@@ -699,6 +704,24 @@ fn symbolic_pair(
                 out[k] = engine.coordinate_value(&e);
             }
         }
+    }
+}
+
+/// `a - b` of two coordinates where either is a symbolic number, as math
+/// (ADR 0139); `nan`, the number computed, where neither is or one is no
+/// coordinate.
+#[cold]
+#[inline(never)]
+fn symbolic_difference(engine: &mut Engine, a: f64, b: f64, nan: f64) -> f64 {
+    if symbolic_handle(a).is_none() && symbolic_handle(b).is_none() {
+        return nan;
+    }
+    match (engine.coordinate_expr(a), engine.coordinate_expr(b)) {
+        (Some(a), Some(b)) => engine.coordinate_value(&math_expressions::Expr::Add(vec![
+            a,
+            math_expressions::Expr::Neg(Box::new(b)),
+        ])),
+        _ => nan,
     }
 }
 

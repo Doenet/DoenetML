@@ -482,12 +482,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         wiring.set_planned([(Props::PORTS.assumptions, Wire::from(assumed))]);
     }
     if ctx.reads_prop("functionSymbols") {
-        let written = ctx.written_attr_text("functionSymbols").map(|s| {
-            s.split(|c: char| c.is_whitespace() || c == ',')
-                .filter(|f| !f.is_empty())
-                .collect::<Vec<_>>()
-                .join(", ")
-        });
+        let written = ctx
+            .written_attr_text("functionSymbols")
+            .map(|s| crate::components::derived::words_shown(&s));
         let id = ctx.intern(written.as_deref().unwrap_or("f, g"));
         wiring.set_planned([(
             Props::PORTS.functionSymbols,

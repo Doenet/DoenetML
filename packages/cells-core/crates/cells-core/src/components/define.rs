@@ -1614,7 +1614,8 @@ macro_rules! component {
                 $(, interactive: $lvinteractive:literal)?
                 $(, rendered: $lvrendered:literal)?
                 $(, live: $lvlive:ident)?
-                $(, sequences: [$($lvseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($lvseq:ident),+ $(,)?])?
+                $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
                 $(, rendered: $lprendered:literal)? $(,)?)?
@@ -1768,6 +1769,7 @@ macro_rules! component {
                     quiet: &[],
                     written: &[],
                     sequence_lives: &[
+                        $($($((stringify!($lvslseq), stringify!($lvsllive)),)+)?)?
                         $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
                     ],
                 }))?
