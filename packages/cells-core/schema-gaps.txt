@@ -450,7 +450,6 @@ list@splitSymbols                  #2866
 list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
-mathInput.prefill                  #2866
 matrix@assumptions                 #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866
