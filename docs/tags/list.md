@@ -93,8 +93,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
-            - "after the load: unexpected error cells-no-entry at \"$l[2]\""
-            - "after step 1 (typeMath): unexpected error cells-no-entry at \"$l[2]\""
+            - 'after the load: unexpected error cells-no-entry at "$l[2]"'
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$l[2]"'
 ```
 
 ```yaml case
@@ -157,8 +157,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-no-default-prop"
-            - "after the load: unexpected error cells-list-of-lists at \"<group>6 7</group>\""
-            - "after the load: unexpected error cells-list-of-lists at \"<group>false true</group>\""
+            - 'after the load: unexpected error cells-list-of-lists at "<group>6 7</group>"'
+            - 'after the load: unexpected error cells-list-of-lists at "<group>false true</group>"'
 ```
 
 ```yaml case

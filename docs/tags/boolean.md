@@ -308,7 +308,7 @@ expectedFailures:
         reason: "no info at an index past an end that can change, and a literal index past a fixed end is silent"
         fails:
             - 'no error at "$l[6]"'
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ### boolean.chain: a chain of comparisons holds when each adjacent pair does
@@ -567,16 +567,16 @@ expectedFailures:
         ref: "#4369"
         reason: "no info"
         fails:
-            - "after the load: no info at \"<boolean>$u = 'ab'</boolean>\""
+            - 'after the load: no info at "<boolean>$u = ''ab''</boolean>"'
             - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
-            - "after the load: no info at \"<boolean>'ab' = $u</boolean>\""
+            - 'after the load: no info at "<boolean>''ab'' = $u</boolean>"'
     cells:
         ref: "#4370"
         reason: "no info"
         fails:
-            - "after the load: no info at \"<boolean>$u = 'ab'</boolean>\""
+            - 'after the load: no info at "<boolean>$u = ''ab''</boolean>"'
             - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
-            - "after the load: no info at \"<boolean>'ab' = $u</boolean>\""
+            - 'after the load: no info at "<boolean>''ab'' = $u</boolean>"'
 ```
 
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
