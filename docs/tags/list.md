@@ -255,9 +255,13 @@ expectedFailures:
 ```yaml case
 principle: [LISTS-1.7, LISTS-2.1, DIAGNOSTICS-2.5]
 name: a math with a comma among the items is an error there, and the list shows the rest
-doenetML: <mathList><math>1,2</math><math>3</math></mathList>
+doenetML: |
+    <p name="p"><mathList><math>1,2</math><math>3</math></mathList></p>
+    <p name="q">rest</p>
 expect:
-    shows: "＿, 3 ⟦e0098⟧"
+    showsOf:
+        - { name: p, shows: "＿, 3 ⟦e0098⟧" }
+        - { name: q, shows: "rest" }
     diagnostics:
         - { level: warning, marks: "<mathList><math>1,2</math><math>3</math></mathList>" }
         - { level: error, marks: "<math>1,2</math>", quotes: ["<list>1,"], code: doenet-e0098 }
@@ -266,12 +270,12 @@ expectedFailures:
         ref: "#2857"
         reason: "the error box takes the item's place, with no ＿ and no comma: ⟦e0098⟧3"
         fails:
-            - "after the load: shows"
+            - "after the load: p shows"
     cells:
         ref: "#4280"
         reason: "the error marks the whole list, which shows only an error box"
         fails:
-            - "after the load: shows"
+            - "after the load: p shows"
             - 'after the load: no error at "<math>1,2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<mathList><math>1,2</math><math>3</math></mathList>"'
 ```
