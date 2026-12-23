@@ -432,8 +432,8 @@ expectedFailures:
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
     cells:
-        ref: "#2991"
-        reason: "numResponses is unknown; no warning at a forAnswer naming what isn't an answer (#3686)"
+        ref: "#3686"
+        reason: "no warning at a forAnswer naming what isn't an answer"
         fails:
             - 'after the load: no warning at "forAnswer=\"$m\"'
             - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'

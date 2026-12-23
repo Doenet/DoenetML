@@ -2425,11 +2425,20 @@ name: a selection's parameters that read its own picks are an error at each refe
 doenetML: |
     <variantControl uniqueVariants="false"/>
     <p>a<selectFromSequence name="s" numToSelect="2" exclude="$s[2]" to="$s[1]"/>b</p><p>c</p>
+    <p>d<selectFromSequence name="t" from="1" to="10" numToSelect="2" exclude="2$t[1]"/>e</p>
 expect:
-    shows: "a⟦⟧b c"
+    shows: "a⟦⟧b c d⟦⟧e"
     diagnostics:
         - { level: error, marks: "$s[2]", code: doenet-e0005 }
         - { level: error, marks: "$s[1]", code: doenet-e0005 }
+        - { level: error, marks: "$t[1]", code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4639"
+        reason: "an exclude written as a math with a reference is refused as an attribute value (cells-bad-attribute-value)"
+        fails:
+            - 'after the load: no error at "$t[1]"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"2$t[1]\""'
 ```
 
 ```yaml case
