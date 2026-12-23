@@ -1959,8 +1959,8 @@ ATTRIBUTES-2.2.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
 
-**Status.** Known violation: #4548 (the cells core: a drag that writes two entries of a list's entry
-keeps one).
+**Status.** Known violations: #4548 (the cells core: a drag that writes two entries of a list's entry
+keeps one), #4452 (and a change back through a math that reads a text does nothing).
 
 **Cases.**
 
@@ -2390,6 +2390,15 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$mi\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\"'
             - "after step 1 (drag): Error"
+```
+
+```yaml case
+name: an entry in an input bound to a number that reads a math input changes that math input, and what reads the number follows
+doenetML: <mathInput name="mi" prefill="5"/><number name="n">$mi</number><math simplify>$n+1</math><mathInput name="b" bindValueTo="$n"/>
+expect: { shows: "[5] 5 6 [5]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "[7] 7 8 [7]" } }
+    - { do: typeMath, name: b, value: "10", expect: { shows: "[10] 10 11 [10]" } }
 ```
 
 ### INTERACTION-2.1: derived values are never stored
@@ -3098,6 +3107,144 @@ expect: { shows: "3 4 3 4 [3] [4]" }
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { shows: "7 4 7 4 [7] [4]" } }
     - { do: typeMath, name: ni, value: "1", expect: { shows: "7 1 7 1 [7] [1]" } }
+```
+
+```yaml case
+name: an entry back through a math's formula lands on the math input it reads
+doenetML: <mathInput name="mi" prefill="5"/><math name="m">$mi+1</math><mathInput name="b" bindValueTo="$m"/>
+expect: { shows: "[5] 5+1 [5+1]" }
+steps:
+    - { do: typeMath, name: b, value: "10", expect: { shows: "[9] 9+1 [9+1]" } }
+expectedFailures:
+    cells:
+        ref: "#4353"
+        reason: "the entry changes nothing"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: a sum passes an entry to its one changeable value, past a fixed number, a fixed input or a number reading only a fixed one, and a product with none takes no entry
+principle: [INHERITANCE-1.1, INTERACTION-1.1]
+doenetML: |
+    <setup><mathInput name="a0" prefill="2"/><number name="a" fixed>$a0</number><mathInput name="r" fixed prefill="1"/><number name="h">$a</number></setup>
+    <number name="b">3</number> <number name="s">$a+$b</number> <mathInput name="mi">$s</mathInput>
+    <number name="w">2</number> <number name="t">$r+$w</number> <mathInput name="mj">$t</mathInput>
+    <number name="v">3</number> <number name="u">$h+$v</number> <mathInput name="mk">$u</mathInput>
+    <number name="p">2$a</number> <mathInput name="ml">$p</mathInput> <p>$a0 $a</p>
+expect:
+    shows: "3 5 [5] 2 3 [3] 3 5 [5] 4 [4] 2 2"
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="ml">$p</mathInput>' }]
+steps:
+    - { do: typeMath, name: mi, value: "10", expect: { shows: "8 10 [10] 2 3 [3] 3 5 [5] 4 [4] 2 2", diagnostics: *d } }
+    - { do: typeMath, name: mj, value: "10", expect: { shows: "8 10 [10] 9 10 [10] 3 5 [5] 4 [4] 2 2", diagnostics: *d } }
+    - { do: typeMath, name: mk, value: "10", expect: { shows: "8 10 [10] 9 10 [10] 8 10 [10] 4 [4] 2 2", diagnostics: *d } }
+    - { do: typeMath, name: ml, value: "10", expect: { shows: "8 10 [10] 9 10 [10] 8 10 [10] 4 [4] 2 2", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ml\">$p</mathInput>"'
+```
+
+```yaml case
+name: a sum of maths passes an entry to its one changeable value, past a fixed math, a fixed input or a math reading only a fixed one, and a product with none takes no entry
+principle: [INHERITANCE-1.1, INTERACTION-1.1]
+doenetML: |
+    <mathInput name="a0" prefill="2"/> <math name="a" fixed>$a0</math>
+    <p name="p1"><mathInput name="r" fixed prefill="1"/> <math name="w">2</math> <math name="t">$r+$w</math> <mathInput name="it" bindValueTo="$t"/></p>
+    <p name="p2"><math name="h">$a</math> <math name="v">2</math> <math name="u">$h+$v</math> <mathInput name="iu" bindValueTo="$u"/></p>
+    <p><math name="pr">y$a</math> <mathInput name="ip" bindValueTo="$pr"/></p>
+    <p name="p4"><mathInput name="b" prefill="3"/> <math name="s">$a+$b</math> <mathInput name="is" bindValueTo="$s"/></p><p name="o">$a0 $a</p>
+expect:
+    showsOf: [{ name: p1, shows: "[1] 2 1+2 [1+2]" }, { name: p2, shows: "2 2 2+2 [2+2]" }, { name: pr, shows: "y 2" }, { name: p4, shows: "[3] 2+3 [2+3]" }, { name: o, shows: "2 2" }]
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="ip" bindValueTo="$pr"/>' }]
+steps:
+    - { do: typeMath, name: it, value: "10", expect: { showsOf: [{ name: p1, shows: "[1] 9 1+9 [1+9]" }], diagnostics: *d } }
+    - { do: typeMath, name: iu, value: "10", expect: { showsOf: [{ name: p2, shows: "2 8 2+8 [2+8]" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+    - { do: typeMath, name: ip, value: "10", expect: { showsOf: [{ name: pr, shows: "y 2" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+    - { do: typeMath, name: is, value: "10", expect: { showsOf: [{ name: p4, shows: "[8] 2+8 [2+8]" }, { name: o, shows: "2 2" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+    cells:
+        ref: "#4353, #3178"
+        reason: "an entry back through a math that reads a math input, itself or through another math, changes nothing, and there is no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 1 (typeMath): p1 shows"
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 2 (typeMath): p2 shows"
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+            - "after step 4 (typeMath): p4 shows"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
+```
+
+```yaml case
+name: a drag back through a product with a sequence's entry, or with an entry of a fixed list, changes the other factor
+principle: INHERITANCE-2.3
+doenetML: |
+    <sequence name="s" from="2" to="3"/> <list name="l" type="number" fixed>2 3</list> <math name="r">1</math> <math name="q">1</math>
+    <graph><point name="P">($r$s[1]^2, 1)</point><point name="Q">($q$l[1], 1)</point></graph>
+expect: { shows: "2, 3 2, 3 1 1 [graph]" }
+steps:
+    - { do: drag, name: P, to: [8, 1], expect: { shows: "2, 3 2, 3 2 1 [graph]", renders: { P: { coords: [8, 1] } } } }
+    - { do: drag, name: Q, to: [8, 1], expect: { shows: "2, 3 2, 3 2 4 [graph]", renders: { Q: { coords: [8, 1] } } } }
+```
+
+```yaml case
+name: a midpoint drags through a location-fixed point's coordinates, a location-fixed circle's center or a location-fixed line's point as through constants
+principle: INHERITANCE-1.2
+doenetML: |
+    <graph>
+      <point name="P" fixLocation>(3,4)</point><circle name="c" center="(3,4)" fixLocation/><line name="l" through="(3,4) (0,0)" fixLocation/>
+      <point name="Q1">(5,6)</point><point name="M1">($P.coords+$Q1.coords)/2</point>
+      <point name="Q2">(5,6)</point><point name="M2">(($P.x+$Q2.x)/2, ($P.y+$Q2.y)/2)</point>
+      <point name="Q3">(5,6)</point><point name="M3">($c.center+$Q3)/2</point>
+      <point name="Q4">(5,6)</point><point name="M4">($l.points[1]+$Q4)/2</point>
+    </graph>
+expect: { renders: { M1: { coords: [4, 5] }, M2: { coords: [4, 5] }, M3: { coords: [4, 5] }, M4: { coords: [4, 5] } } }
+steps:
+    - { do: drag, name: M1, to: [5, 6], expect: { renders: { M1: { coords: [5, 6] }, Q1: { coords: [7, 8] } } } }
+    - { do: drag, name: M2, to: [5, 6], expect: { renders: { M2: { coords: [5, 6] }, Q2: { coords: [7, 8] }, P: { coords: [3, 4] } } } }
+    - { do: drag, name: M3, to: [5, 6], expect: { renders: { M3: { coords: [5, 6] }, Q3: { coords: [7, 8] }, c: { center: [3, 4] } } } }
+    - { do: drag, name: M4, to: [5, 6], expect: { renders: { M4: { coords: [5, 6] }, Q4: { coords: [7, 8] }, l: { points: [[3, 4], [0, 0]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4449"
+        reason: "a circle's center or a line's point read in a point's expression is refused, and the point is an error"
+        fails:
+            - "after the load: renders M3: it is"
+            - "after the load: renders M4: it is"
+            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M3\"'
+            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M4\"'
+            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
+            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
+            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
+            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
+            - "after step 3 (drag): Error"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

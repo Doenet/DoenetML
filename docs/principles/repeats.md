@@ -42,7 +42,7 @@ inside, which is circular.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
 the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
-function's formula), #4472 (a `<latex>` in one leaves out the math).
+function's formula).
 
 **Cases.**
 
@@ -245,6 +245,15 @@ doenetML: |
     <p><m name="m1">x_3 = $r[3]</m></p>
     <p>$m1</p>
 expect: { shows: "1, 2, 3, 4, 5 x_3 = 3 x_3 = 3" }
+```
+
+```yaml case
+name: an index that is another list's entry at the iteration's index picks from a list, and two lists' entries at the index are read in one math
+principle: NAMES-1.3
+doenetML: |
+    <setup><list name="l" type="number">10 20 30</list><list name="m">a b c</list><list name="o" type="number">3 1 2</list></setup>
+    <p name="p"><repeatForSequence from="1" to="3" indexName="i"><number>$l[$o[$i]]</number></repeatForSequence></p><p name="q"><repeatForSequence from="1" to="3" indexName="i"><math>$m[$i] + $l[$i]</math></repeatForSequence></p>
+expect: { showsOf: [{ name: p, shows: "30, 10, 20" }, { name: q, shows: "a+10, b+20, c+30" }] }
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it

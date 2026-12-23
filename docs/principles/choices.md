@@ -2799,7 +2799,8 @@ only says how bare text becomes options.
 
 **Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
 
-**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank).
+**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank), #4447 (the cells core
+refuses a `<conditionalContent>` among a `<choiceInput>`'s choices).
 
 **Cases.**
 

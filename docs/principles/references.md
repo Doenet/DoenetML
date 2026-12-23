@@ -235,7 +235,7 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4457"
         reason: "a <math> from a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
@@ -300,7 +300,7 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
     cells:
-        ref: "#3838, #4455, #4592"
+        ref: "#3075, #4455, #4592"
         reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
         fails:
             - "after the load: r shows"
@@ -2138,6 +2138,18 @@ expectedFailures:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
+```yaml case
+name: display settings written on an extend, of a number or of a property and along a chain of extends, win over the ones taken, which follow an input
+doenetML: |
+    <mathInput name="k" prefill="4"/><setup><number name="n" displayDigits="$k">1.234567</number><point name="P" displayDigits="4">(1.23456,2)</point>
+    <math extend="$P.x" name="c"/><math extend="$c" name="e" displayDecimals="1"/></setup>
+    <p name="p">$n|<number extend="$n" displayDigits="5"/>|<number extend="$n"/>|<number extend="$n" displayDecimals="1"/></p>
+    <p name="q">$c|<math extend="$P.x" displayDigits="5"/>|<math extend="$P.x" displayDecimals="1"/>|<math extend="$c" displayDigits="5"/>|$e|<math extend="$c"/>|<math extend="$e"/></p>
+expect: { showsOf: [{ name: p, shows: "1.235|1.2346|1.235|1.2" }, { name: q, shows: "1.235|1.2346|1.2|1.2346|1.2|1.235|1.2" }] }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.2346|1.2|1.2" }] } }
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -3015,7 +3027,9 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
 integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
 #4515 (and makes an angle from coords or a tuple), #4520 (and refuses a number copied from a text),
-#4522 (the JavaScript core makes a number from a list of one entry).
+#4522 (the JavaScript core makes a number from a list of one entry),
+#4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's categories shows a
+tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>` with no `<else>`).
 
 **Cases.**
 

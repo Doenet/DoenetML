@@ -1877,6 +1877,19 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a point held to a repeat's points equals the one it is on, compared with each in another repeat, as it is dragged
+principle: VALUES-1.1
+doenetML: |
+    <graph><repeatForSequence name="pts" from="1" to="4" valueName="k"><point>($k, 0)</point></repeatForSequence><point name="P">(1.1, 0.2)<constrainTo>$pts</constrainTo></point></graph>
+    <p name="p"><repeatForSequence from="1" to="4" valueName="j"><boolean>$P = <point>$pts[$j]</point></boolean></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "true, false, false, false" }]
+    renders: { P: { coords: [1, 0] } }
+steps:
+    - { do: drag, name: P, to: [3.2, 1], expect: { showsOf: [{ name: p, shows: "false, false, true, false" }], renders: { P: { coords: [3, 0] } } } }
+```
+
+```yaml case
 name: when the object moves, a constrained point is placed again from where it was written or a drag left it
 doenetML: |
     <graph>
