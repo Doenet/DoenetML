@@ -2182,17 +2182,6 @@ doenetML: |
     <p>$g[2].list|$g[2].list[2]|<sum>$g[1].list[1] $g[2].list[1]</sum></p>
     <p><list name="cl" type="number">$g[1].list $g[2].list</list>|$cl.numItems</p>
 expect: { shows: "(1, 2), (3, 4) 3, 4|4|4 1, 2, 3, 4|4" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
 ```
 
 ```yaml case
@@ -4802,14 +4791,6 @@ expect: { shows: "[[3]], x" }
 name: a list-valued property after an index is its entries
 doenetML: <list name="g"><math>(1,2)</math><math>(3,4)</math></list><list type="number">$g[1].list $g[2].list</list>
 expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index into the list reaches the <math> written in it, which has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case
