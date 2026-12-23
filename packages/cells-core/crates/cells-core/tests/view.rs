@@ -4663,3 +4663,27 @@ fn a_button_shows_the_label_an_update_writes() {
     let (v, root) = view(&doc, DisplayFlags::default());
     assert_eq!(props(element(&root, &v, &doc, "uv"))["label"], "Hello!");
 }
+
+#[test]
+fn a_sort_by_the_component_an_input_names_follows_it() {
+    let text = |i: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="i" prefill="{i}"/><p name="p"><sort sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sort>|<sortIndices sortByComponent="$i"><point>(0,5)</point><point>(-2,6)</point><point>(7,-3)</point></sortIndices>|<sort sortByComponent="2.2"><point>(0,5)</point><point>(-2,6)</point></sort></p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text("1"),
+        "(-2, 6), (0, 5), (7, -3)|2, 1, 3|(0, 5), (-2, 6)"
+    );
+    assert_eq!(
+        text("2"),
+        "(7, -3), (0, 5), (-2, 6)|3, 1, 2|(0, 5), (-2, 6)"
+    );
+}

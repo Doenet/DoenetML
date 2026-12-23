@@ -84,7 +84,7 @@ component! {
     attributes {
         r#type: Text,
         asList: LiteralFlag,
-        sortByComponent: Literal(1.0),
+        sortByComponent: Value,
         sortVectorsBy: Text,
         sortByProp: Text,
     }
@@ -137,7 +137,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let as_list = !matches!(attrs.asList, Some(Some(false)));
     let how = How {
         r#type: attrs.r#type,
-        sortByComponent: attrs.sortByComponent?,
+        sortByComponent: attrs.sortByComponent.unwrap_or(Source::given(1.0)),
         sortVectorsBy: attrs.sortVectorsBy,
         sortByProp: attrs.sortByProp,
         children: attrs.children,
@@ -277,7 +277,10 @@ fn wire_components(
 #[allow(non_snake_case)]
 pub(crate) struct How {
     pub(crate) r#type: Option<String>,
-    pub(crate) sortByComponent: f64,
+    /// The coordinate a point is ordered by, 1 or 2: written, or read
+    /// as the document runs (`sortByComponent="$i"`, CORE-REQUESTS row
+    /// 169).
+    pub(crate) sortByComponent: Source,
     pub(crate) sortVectorsBy: Option<String>,
     pub(crate) sortByProp: Option<String>,
     pub(crate) children: Vec<ListPiece>,
@@ -452,7 +455,7 @@ pub(crate) fn wire_order(
                     let xy = [0, 1].map(|j| wiring.hidden(Source::coord(p, j)));
                     let key = match by_prop {
                         Some(_) => None,
-                        None => point_key(ctx, &mut wiring, p, &xy, by_component, by_tail),
+                        None => point_key(ctx, &mut wiring, p, &xy, &by_component, by_tail),
                     };
                     keys.push(key);
                     cells.push(xy.to_vec());
@@ -539,6 +542,51 @@ pub(crate) fn wire_order(
         match mode {
             Mode::Point => wiring.set_entry_cells(chosen),
             _ => wiring.set_entries(chosen),
+        }
+        // Each entry hidden while the operand it shows is, by the `hide`
+        // of what is on its path (a `<group>` of one around it, then
+        // itself; LISTS-2.4, #2982), and with the list: planned only where
+        // an operand can hide (ADR 0127), else every row hides with the
+        // list (`ElemWiring::finish`).
+        let paths: Vec<Vec<RefId>> = ops
+            .iter()
+            .map(|o| match &o.entry {
+                ListEntry::Ref(p) => ctx.path_hides(*p).unwrap_or_default(),
+                _ => Vec::new(),
+            })
+            .collect();
+        if counts.is_empty() && paths.iter().any(|p| !p.is_empty()) {
+            let own = wiring
+                .own_hide()
+                .map(|h| wiring.hidden(Source::computed(OpSpec::Truthy, vec![h])));
+            let hidden: Vec<Port> = paths
+                .into_iter()
+                .map(|hides| {
+                    let mut port = wiring.hidden(Source::constant(0.0));
+                    for h in hides {
+                        let raw = wiring.hidden(Source::reference(h));
+                        let truthy = wiring.hidden(Source::computed(OpSpec::Truthy, vec![raw]));
+                        port = wiring.hidden(Source::computed(OpSpec::Max, vec![port, truthy]));
+                    }
+                    port
+                })
+                .collect();
+            let hides = order
+                .iter()
+                .map(|&o| {
+                    let mut args = vec![o];
+                    args.extend(&hidden);
+                    let entry = Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args);
+                    match own {
+                        Some(own) => {
+                            let entry = wiring.hidden(entry);
+                            Source::computed(OpSpec::Max, vec![own, entry]).into()
+                        }
+                        None => entry.into(),
+                    }
+                })
+                .collect();
+            wiring.set_hides(hides);
         }
         // The order, public as the list's named sequence (ADR 0053): a
         // shuffle's `componentOrder`, and a sort's.
@@ -753,24 +801,35 @@ fn point_key(
     wiring: &mut ElemWiring,
     p: RefId,
     xy: &[Port; 2],
-    component: f64,
+    component: &Source,
     tail: bool,
 ) -> Option<Port> {
-    let j = match component {
-        1.0 => 0,
-        2.0 => 1,
-        _ => return None,
-    };
     // The reference names the vector's displacement; its tail is the
     // vector's `tail`.
     let tail_of = tail
         .then(|| ctx.ref_of_elem(p))
         .flatten()
         .and_then(|v| ctx.ref_prop(v, "tail"));
-    Some(match tail_of {
+    let mut coord = |j: usize| match tail_of {
         Some(t) => wiring.hidden(Source::coord(t, j)),
         None => xy[j],
-    })
+    };
+    // An integer, as the current core's: the nearest.
+    match component.literal().map(f64::round) {
+        Some(1.0) => Some(coord(0)),
+        Some(2.0) => Some(coord(1)),
+        Some(_) => None,
+        // Read as the document runs: the coordinate it names, the
+        // missing value for any other number.
+        None => {
+            let (x, y) = (coord(0), coord(1));
+            let c = wiring.hidden(component.clone());
+            Some(wiring.hidden(Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![c, x, y],
+            )))
+        }
+    }
 }
 
 /// The cell operand `e` is compared by under `sortByProp="name"`: its

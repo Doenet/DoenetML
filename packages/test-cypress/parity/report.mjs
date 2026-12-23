@@ -230,9 +230,13 @@ export function aggregate(results) {
         return comps.get(name);
     }
     for (const r of ok) {
-        // an accepted random draw or anonymous wrapper is counted apart,
-        // not ranked
+        // a document the same with errors masked (no visible difference, or
+        // none left once errors are masked) isn't ranked: a hidden element
+        // in only one side's DOM would otherwise rank a component for a
+        // document the headline counts as the same; an accepted random draw
+        // or anonymous wrapper is counted apart, not ranked
         if (
+            maskedSame(r) ||
             randomDrawOnly(r) ||
             anonWrapperOnly(r) ||
             footnoteAriaOnly(r) ||

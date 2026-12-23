@@ -1,10 +1,10 @@
-minComponentWidth is a whole number of pixels, 0 by default: cells 23 · essential 9 · constant 8 · instrs 6 · components 10
-the prefills make the fraction: cells 16 · essential 3 · constant 8 · instrs 5 · components 5
-with no prefill the fraction is blank: cells 12 · essential 3 · constant 7 · instrs 2 · components 4
-one blank box shows in the fraction: cells 12 · essential 3 · constant 7 · instrs 2 · components 4
-typing into its boxes makes the fraction: cells 15 · essential 3 · constant 8 · instrs 4 · components 6
-the prefills start each box: cells 12 · essential 3 · constant 7 · instrs 2 · components 4
-it is an answer's input: cells 36 · essential 8 · constant 15 · instrs 12 · components 7
-bound to a value, its boxes split it: cells 41 · essential 11 · constant 12 · instrs 18 · components 13
-bound to a number, it shows it over 1: cells 15 · essential 1 · constant 14 · instrs 0 · components 5
-a math child binds it as a reference does: cells 13 · essential 2 · constant 7 · instrs 4 · components 5
+minComponentWidth is a whole number of pixels, 0 by default: cells 26 · essential 12 · constant 8 · instrs 6 · components 10
+the prefills make the fraction: cells 17 · essential 4 · constant 8 · instrs 5 · components 5
+with no prefill the fraction is blank: cells 13 · essential 4 · constant 7 · instrs 2 · components 4
+one blank box shows in the fraction: cells 13 · essential 4 · constant 7 · instrs 2 · components 4
+typing into its boxes makes the fraction: cells 16 · essential 4 · constant 8 · instrs 4 · components 6
+the prefills start each box: cells 13 · essential 4 · constant 7 · instrs 2 · components 4
+it is an answer's input: cells 37 · essential 9 · constant 15 · instrs 12 · components 7
+bound to a value, its boxes split it: cells 45 · essential 15 · constant 12 · instrs 18 · components 13
+bound to a number, it shows it over 1: cells 16 · essential 2 · constant 14 · instrs 0 · components 5
+a math child binds it as a reference does: cells 14 · essential 3 · constant 7 · instrs 4 · components 5

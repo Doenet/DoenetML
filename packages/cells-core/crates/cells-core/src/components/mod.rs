@@ -1766,6 +1766,12 @@ impl ComponentType {
         self.structure_kind().is_some() || self.numbering() == Some(Numbering::PassesBoth)
     }
 
+    /// Whether a `<collect>` gathers from inside an element of this type:
+    /// not from a `<setup>`, whose content is defined, not shown (#3873).
+    pub fn collected_through(self) -> bool {
+        self != ComponentType::Setup
+    }
+
     /// The structural cell of a type built like a repeat (one scope per
     /// iteration, [`StructureKind::Repeat`]): its `count` prop.
     pub fn count_prop(self) -> Option<usize> {
@@ -2605,7 +2611,9 @@ mod tests {
         // are, a `<sum splitSymbols="false">`'s.
         // `operator_attr_text`: how an operator over math reads its text,
         // as written or as an operator it is written in says.
-        const PLAN_CTX_METHODS: usize = 160;
+        // `path_hides`: the `hide` of each element on a sort or shuffle
+        // operand's path, which hides its entry (#2982).
+        const PLAN_CTX_METHODS: usize = 161;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

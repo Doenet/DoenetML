@@ -1,6 +1,6 @@
 hide is a flag, not given unless written: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
-hide given by a reference follows it: cells 13 · essential 2 · constant 11 · instrs 0 · components 4
+hide given by a reference follows it: cells 14 · essential 3 · constant 11 · instrs 0 · components 4
 a value in a paragraph follows its source: cells 15 · essential 1 · constant 13 · instrs 1 · components 6
 an attribute nothing reads is an error, and the tag is made without it: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 its text is its content's, as it shows, a hidden child left out: cells 35 · essential 0 · constant 35 · instrs 0 · components 15
-a text only a build knows is not made, with a warning: cells 19 · essential 2 · constant 17 · instrs 0 · components 6
+a text only a build knows is not made, with a warning: cells 20 · essential 3 · constant 17 · instrs 0 · components 6

@@ -2241,7 +2241,7 @@ impl<'c> Builder<'c> {
             };
             if self.components.component_type[e.index()] == component_type {
                 out.push(e);
-            } else {
+            } else if self.components.component_type[e.index()].collected_through() {
                 self.collect_descendants(e, component_type, out);
             }
         }
