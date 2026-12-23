@@ -3682,3 +3682,26 @@ fn a_math_inputs_typed_latex_comes_back_after_a_reload() {
     assert_eq!(p["rawRendererValue"], p["latex"]);
     assert_eq!(p["text"], "y");
 }
+
+/// A reference that is a math over a number (a segment's length, CORE-
+/// REQUESTS row 117) is rounded inside an `<m>` and a label's LaTeX as it is
+/// drawn on its own, and as a number referred to there is.
+#[test]
+fn a_math_over_a_number_in_notation_is_rounded_as_drawn() {
+    let doc = load(
+        r#"<graph><legend name="lg"><label><m>A = $sideA.length</m></label></legend><lineSegment name="sideA" endpoints="(1,2) (3,4)" /></graph>
+<p><m name="m1">A = $sideA.length</m></p><p name="p1">$sideA.length</p><p><m name="m2">$n</m></p><number name="n">2.8284271247461903</number>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "A = 2.83");
+    assert_eq!(props(element(&root, &v, &doc, "m2"))["latex"], "2.83");
+    let p1 = element(&root, &v, &doc, "p1");
+    let shown = serde_json::to_string(&root.elements).unwrap();
+    assert!(shown.contains(r#""latex":"2.83""#), "{p1:?}");
+    let lg = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(
+        lg["legendElements"][0]["label"]["value"], r"\(A = 2.83\)",
+        "{lg:?}"
+    );
+}
