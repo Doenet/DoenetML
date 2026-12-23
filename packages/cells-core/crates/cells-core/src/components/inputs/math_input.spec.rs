@@ -41,6 +41,21 @@ spec! {
         expect { "a.expr" = "c" }
     }
 
+    // One index on its matrix names a row, a 1 by n matrix, as `rows`
+    // does (#2996).
+    case "an index on its matrix is a row" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="r" extend="$mi.matrix[2]"/>"#;
+        expect { "r.expr" = "[[2]]" }
+    }
+
+    // A prefillLatex naming an element is the LaTeX that element writes
+    // (#2996).
+    case "a prefillLatex naming an element reads its LaTeX" {
+        doenet r#"<math name="u" format="latex" hide>A \cup B</math><m name="um" hide>x^2</m>
+                  <mathInput name="a" prefillLatex="$u"/><mathInput name="b" prefillLatex="$um"/>"#;
+        expect { "a.expr" = "A ∪ B", "b.expr" = "x^2" }
+    }
+
     case "matrix and matrixSize read its value as a matrix" {
         doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="m" extend="$mi.matrix"/>
                   <list name="s" type="number">$mi.matrixSize</list>"#;

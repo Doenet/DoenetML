@@ -107,6 +107,11 @@ component! {
         // where none is written; mathInput.min-width).
         minWidth: by_planner { text, rendered },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it sits in a graph, as a text's (#2996, #4153).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     attributes {
         prefill: Content,
@@ -128,7 +133,10 @@ component! {
         removeStrings: Text,
         // LaTeX it starts as, shown as written until a student enters a
         // value, and read as an entry.
-        prefillLatex: Text,
+        // Literal LaTeX, or a reference to an element whose content is
+        // literal LaTeX (`<m>`, `<math format="latex">`), read as written
+        // (#2996).
+        prefillLatex: Link,
         // `latex`: the prefill read as LaTeX (CORE-REQUESTS row 149).
         format: Text,
         // Whether a NaN value shows as an empty box (the default) or as
@@ -171,7 +179,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
-    let prefill_latex = attrs.prefillLatex.as_deref().map(|l| ctx.intern(l));
+    // Its prefillLatex, as written or as the element it names writes it,
+    // and where that is read from at load.
+    let (latex_written, latex_nodes) = match &attrs.prefillLatex {
+        Some(LinkAttr::Text(text)) => (Some(text.clone()), None),
+        Some(LinkAttr::Component(p)) => match ctx.ref_written_content(*p) {
+            Some((text, nodes)) => (Some(text), Some(nodes)),
+            None => (None, None),
+        },
+        None => (None, None),
+    };
+    let prefill_latex = latex_written.as_deref().map(|l| ctx.intern(l));
     let min_width = Texts {
         min_width: ctx.intern(&min_width),
         empty: ctx.intern(""),
@@ -298,7 +316,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // none (#2996).
     if blank
         && attrs.prefill.is_none()
-        && let Some(latex) = &attrs.prefillLatex
+        && let Some(latex) = &latex_written
     {
         let removed = crate::sym::latex_input::remove_strings(latex, &words(&attrs.removeStrings));
         let normalized = crate::sym::latex_input::normalize(&removed, attrs.unionFromU);
@@ -319,8 +337,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // LaTeX the build's parse can't hold (`a\mid b`, `12\%`):
             // read when the document loads, as a `<math format="latex">`
             // reads it (CORE-REQUESTS row 137).
-            Err(_) => read_at_load(ctx, &mut wiring, "prefillLatex", latex_opts, given)
-                .unwrap_or_else(|| Wire::given_math(given, None)),
+            Err(_) => match latex_nodes {
+                // An element's LaTeX, read from where it is written.
+                Some(nodes) => read_nodes_at_load(ctx, &mut wiring, &nodes, latex_opts, given),
+                None => read_at_load(ctx, &mut wiring, "prefillLatex", latex_opts, given),
+            }
+            .unwrap_or_else(|| Wire::given_math(given, None)),
         };
         planned(
             &mut wiring,
@@ -426,7 +448,19 @@ fn read_at_load(
     given: GivenId,
 ) -> Option<Wire> {
     let nodes = ctx.written_attr_nodes(name)?;
-    let id = ctx.math_read_with(&nodes, opts).ok()?;
+    read_nodes_at_load(ctx, wiring, &nodes, opts, given)
+}
+
+/// [`read_at_load`] of `nodes`, written anywhere: the content of an
+/// element a `prefillLatex` names (#2996).
+fn read_nodes_at_load(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    opts: crate::sym::ParseOpts,
+    given: GivenId,
+) -> Option<Wire> {
+    let id = ctx.math_read_with(nodes, opts).ok()?;
     let port = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
     Some(Wire::seeded(given, Arg::Own(port)))
 }

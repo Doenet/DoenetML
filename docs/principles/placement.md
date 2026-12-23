@@ -147,14 +147,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3709"
-        reason: "an award in a composite in an answer is cells-unsupported, and the answer is boxed"
+        reason: "an award in a select, a repeat or a case in an answer is not the answer's: the select's is a warning (w0203), and the other two answers are cells-unsupported and boxed (one in a group is the answer's)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a4\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'unexpected warning doenet-w0203 at "<select numToSelect=\"1\"><option><award>'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
+            - "(submit): shows"
+            - "after step 5 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -165,14 +165,6 @@ expect: { shows: "[answer] 0" }
 steps:
     - { do: typeText, name: a, value: hello, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3709"
-        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children
@@ -249,11 +241,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868"
-        reason: "a group with rendered is made as a conditionalContent, and its extend is refused (e0065)"
+        reason: "an extend of a <group rendered> is rebuilt as a conditional of its own: its input is not linked to its source's, so what is typed in the source doesn't show in it"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
-            - "after step 1 (typeMath): Error"
+            - 'after step 1 (typeMath): shows'
+            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -274,27 +265,6 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "[3] [5] [2] |9, 25| |9, 25| |9, 25|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[3] [5] [0] || || ||" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [5] [3] |9, 16, 25| |9, 16, 25| |9, 16, 25|" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "an extend of the extend of a group holding a repeat is cells-uncopyable-type (ADR 0128)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after the load: unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 3 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 4 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 5 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 6 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
-            - "after step 7 (typeMath): unexpected error cells-uncopyable-type at \"<group extend=\\\"$g2\\\"/>\""
 ```
 
 ```yaml case
@@ -329,27 +299,6 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "[3] [5] [2] |9, 25| |9, 25| |9, 25|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[3] [5] [0] || || ||" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [5] [3] |9, 16, 25| |9, 16, 25| |9, 16, 25|" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "an extend of a container holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after the load: unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 3 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 4 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 5 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 6 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
-            - "after step 7 (typeMath): unexpected error cells-uncopyable-type at \"<p extend=\\\"$p2\\\"/>\""
 ```
 
 ```yaml case
@@ -364,17 +313,6 @@ expect: { shows: "[false] end" }
 steps:
     - { do: setBoolean, name: r, value: true, expect: { shows: "[true] Hello Hello end" } }
     - { do: setBoolean, name: r, value: false, expect: { shows: "[false] end" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a group with rendered is made as a conditionalContent, and its extend is refused (e0065)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
@@ -386,8 +324,8 @@ component written there is a default, and its name is an attribute of the module
   replaces its source's: the default's other attributes (`displayDigits`) stay. A reference in a
   supplied value means what it means where the copy is written (NAMES-1.5).
 - **A declared attribute reads as a built-in attribute of its type:** a boolean written with no
-  value, or written empty (`b=""`), is `true`; a number written empty (`n=""`) is read as not
-  written, with a warning at the attribute, so the default is used.
+  value (`b`) is `true`; one written empty (`b=""`), or a number written empty (`n=""`), is read as
+  not written, with a warning at the attribute, so the default is used (DIAGNOSTICS-2.8).
 - **An extend can't set them.** It is the same module again, linked to its source, so a declared
   attribute written on it is an error, located on the extend, which shows the error box in place of its
   content. Like a group's extend, it can add children, a name or `hide`.
@@ -404,6 +342,7 @@ component written there is a default, and its name is an attribute of the module
 | `<module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>` | shows `(1, 2) (3.1, 4)` |
 | `<module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>` | shows `false true` |
 | `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>` | shows `1 1`; a warning at `n=""` |
+| `<module name="m"><moduleAttributes><boolean name="b">true</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b=""/>` | shows `true true`; a warning at `b=""` |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | error at the extend (`e0060`): shows `I like apple.`, then an error box |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m"><p>Me too.</p></module>` | shows `I like apple. I like apple. Me too.` |
 | `<setup><module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="$k" numToSelect="$k" sort/></p></module></setup><module copy="$m" k="4"/><module copyWithState="$m" k="4"/>` | shows `1, 2, 3, 4 1, 2`; a warning at the `copyWithState` (`w0186`), and an info at the `<selectFromSequence>` (`i0023`, its unique variants can't be counted) |
@@ -417,7 +356,7 @@ component written there is a default, and its name is an attribute of the module
 
 **Status.** Known violations: #2013 (a declared boolean written with no value or empty is `false`,
 and an empty number is `NaN`, with no diagnostic), #4214 (the cells core: an empty number is an error at
-the whole tag, not a warning at the attribute).
+the whole tag, not a warning at the attribute), #4633 (and an empty boolean is `true`, with none).
 
 **Cases.**
 
@@ -473,15 +412,27 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a declared boolean written empty is true
-doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b=""/>
-expect: { shows: false true }
+name: a declared boolean written empty is read as not written, with a warning, so its default holds
+principle: DIAGNOSTICS-2.8
+doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean><boolean name="c">true</boolean></moduleAttributes><p>$b $c</p></module><module copy="$m" b="" c=""/>
+expect:
+    shows: false true false true
+    diagnostics: [{ level: warning, marks: b="" }, { level: warning, marks: c="" }]
 expectedFailures:
     js:
         ref: "#2013"
-        reason: "a boolean written empty is false"
+        reason: "a boolean written empty is false, with no diagnostic"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "b=\"\""'
+            - 'after the load: no warning at "c=\"\""'
+    cells:
+        ref: "#4633"
+        reason: "a boolean written empty is true, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "b=\"\""'
+            - 'after the load: no warning at "c=\"\""'
 ```
 
 ```yaml case

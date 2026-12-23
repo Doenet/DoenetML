@@ -121,6 +121,10 @@ pub(in crate::compile) struct Settled {
     /// made from (`<award copy="$aw"/>`), in the same template: its
     /// children type the answer as the written-out award's would (#3705).
     pub(in crate::compile) award_sources: HashMap<(TemplateId, ElemId), ElemId>,
+    /// By (template, adder), the reference an adder (a `<callAction
+    /// actionName="addChildren">` with a static target) has to the count
+    /// of the children it adds, its target's `_addedChildren` (ADR 0138).
+    pub(in crate::compile) added: HashMap<(TemplateId, ElemId), RefId>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
@@ -188,6 +192,11 @@ pub(in crate::compile) struct Settled {
     /// By the hidden `<number>` of an expression index, the index's
     /// nodes: its content.
     pub(in crate::compile) index_expr_nodes: HashMap<(TemplateId, ElemId), Box<[NodeId]>>,
+    /// Each `<list>` whose `extend` or `copy` names a repeat, with no
+    /// content of its own: the reference is its content, as
+    /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
+    /// repeat.
+    pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:

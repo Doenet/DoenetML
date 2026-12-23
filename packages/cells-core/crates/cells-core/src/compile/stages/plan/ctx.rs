@@ -1316,6 +1316,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The element's reference to the count of the children it adds to
+    /// its target, an adder with a static target's (ADR 0138).
+    pub(crate) fn added_count_ref(&self) -> Option<RefId> {
+        self.p.rd.added_count_ref(self.t, self.e)
+    }
+
     /// Bare reference `p`, an action's target, to a wrapper of one (or a
     /// conditional content of cases of one each) as a reference to the
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
@@ -1378,6 +1384,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// to numbers.
     pub(crate) fn expr_is_numeric(&self, id: ExprId) -> bool {
         self.p.ar.arena.is_numeric(id)
+    }
+
+    /// Whether math text `id` reads no cell: written alone, with no
+    /// reference.
+    pub(crate) fn expr_reads_nothing(&self, id: ExprId) -> bool {
+        self.p.ar.arena.no_cells(id)
     }
 
     /// Whether one of `nodes` is an input written there: drawn where it
@@ -2081,6 +2093,24 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The row of the element reference `p` names by a path of names
     /// alone, reading no prop: None for any other reference.
+    /// The content of the element reference `p` names by a path of names
+    /// alone, where it is text alone, as written: its text and its text
+    /// nodes (`<m name="h">\frac{a}{b}</m>`'s LaTeX). None for content
+    /// holding a reference or an element, for none, or `p` naming no
+    /// element so.
+    pub(crate) fn ref_written_content(&self, p: RefId) -> Option<(String, Box<[NodeId]>)> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let kids = d.children(node);
+        if kids.is_empty() || !kids.iter().all(|&k| d.kind(k) == NodeKind::Text) {
+            return None;
+        }
+        Some((kids.iter().map(|&k| d.str(k)).collect(), kids.into()))
+    }
+
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
@@ -2094,6 +2124,38 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let t = self.p.rd.template_up(self.t, r.hops);
         Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// Whether the `<conditionalContent>` reference `p` names by a path of
+    /// names alone shows nothing for good, as its DoenetML writes it: its
+    /// `condition`, or that of each of its `<case>`s, is `false` written
+    /// literally, and it has no `<else>`.
+    pub(crate) fn ref_never_shown(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (d, rd) = (self.p.rd.dast, &self.p.rd);
+        let node = row.node;
+        if node == NodeId::NONE || d.str(node) != "conditionalContent" {
+            return false;
+        }
+        let literal_false = |n: NodeId| {
+            d.attr_peek(n, "condition")
+                .and_then(|a| rd.attr_text(a))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+        };
+        if literal_false(node) {
+            return true;
+        }
+        let mut cases = 0;
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Element if d.str(k) == "case" && literal_false(k) => cases += 1,
+                NodeKind::Text if d.str(k).trim().is_empty() => {}
+                _ => return false,
+            }
+        }
+        cases > 0
     }
 
     /// The texts of the `<choice>` children of the `<choiceInput>` that
@@ -2235,6 +2297,33 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// A reference to item `k` (1-based) of the collection `p` names by a
+    /// path of names alone, read whole: `$r[k]` of a repeat (a structural
+    /// sequence among them), `$c[k]` of a collect; the missing value past
+    /// its count. None for anything else.
+    pub(crate) fn item_ref(&mut self, p: RefId, k: usize) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let index = IndexPlan::constant(k as i64);
+        let step = match self.p.rd.referent_row(rt, x).body {
+            Body::Repeat { .. } => Step::Iter(index),
+            Body::Collect { .. } => Step::Item(Collection::Gathered, index),
+            _ => return None,
+        };
+        let mut plan = r.clone();
+        plan.steps.push(step);
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Reference `p` naming the element itself, without the prop it
@@ -2547,12 +2636,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.report(d);
     }
 
-    /// An info with code `code` about the element's attribute `attr`,
-    /// decided at compile and present for good (DIAGNOSTICS-2.2, #3949):
-    /// what a reader may enter there that the element can't use.
-    pub(crate) fn info_at_attribute(&mut self, attr: &str, code: &'static str, message: &str) {
+    /// An info with code `code` about the element's attribute `attr`, or
+    /// the element itself without one, decided at compile and present for
+    /// good (DIAGNOSTICS-2.2, #3949): what a reader may enter there that
+    /// the element can't use.
+    pub(crate) fn info_at_attribute(
+        &mut self,
+        attr: Option<&str>,
+        code: &'static str,
+        message: &str,
+    ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
-        d.attribute = Some(attr.to_string());
+        d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
 
@@ -2762,8 +2857,16 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            // A boxed child plays nothing: its error is its own.
+            // A boxed child plays nothing: its error is its own; nor does a
+            // choice made with `extend` or `copyWithState`, boxed as its
+            // own error (ANSWERS-2.2).
             .filter(|&x| !self.p.tables[self.t.index()].is_box(x))
+            .filter(|&x| {
+                let row = self.p.rd.owned_row(self.t, self.e, x);
+                !(row.component_type.plays(crate::components::Role::Choice)
+                    && row.node != NodeId::NONE
+                    && crate::compile::ir::record::made_by_reference(self.p.rd.dast, row.node))
+            })
             .filter(|&x| {
                 self.p
                     .rd

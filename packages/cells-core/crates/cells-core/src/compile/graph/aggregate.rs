@@ -213,8 +213,29 @@ impl<'c> Stamp<'c> {
                     let ty = self.component_type(item);
                     // The expression its value stands for, a math's handle,
                     // and the value, a lowered math's or a number's number.
-                    let pair = match ty.math_list_ports() {
-                        Some((expr, value)) => (
+                    let coords = ty
+                        .lists_as_coords()
+                        .then(|| ty.default_sel())
+                        .flatten()
+                        .and_then(|sel| self.sel_slots(item, sel));
+                    let pair = match (coords, ty.math_list_ports()) {
+                        // A point's or a vector's coordinates: the tuple of
+                        // them, one alone its number.
+                        (Some(xs), _) => {
+                            let missing = self.missing();
+                            let xs: Vec<GraphNode> =
+                                xs.into_iter().map(|x| x.unwrap_or(missing)).collect();
+                            match xs[..] {
+                                [one] => (self.constant(f64::NAN), one),
+                                _ => {
+                                    let n = crate::limits::byte(xs.len());
+                                    let tuple =
+                                        self.op(t, OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), xs);
+                                    (tuple, self.constant(f64::NAN))
+                                }
+                            }
+                        }
+                        (None, Some((expr, value))) => (
                             match expr {
                                 Some(x) => self.slot(item, x),
                                 None => self.constant(f64::NAN),
@@ -223,7 +244,7 @@ impl<'c> Stamp<'c> {
                         ),
                         // A value the element types: read as a number here;
                         // the build reads it as its cell is typed.
-                        None => match ty
+                        (None, None) => match ty
                             .value_typed_by_element()
                             .then(|| ty.default_prop().and_then(|p| ty.prop_index(p)))
                             .flatten()

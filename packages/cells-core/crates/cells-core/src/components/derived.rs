@@ -90,12 +90,27 @@ const fn shape_row(
     }
 }
 
+/// A count that is 1 on `of`, whose value is a number held as a math's
+/// one entry (#2866).
+const fn shape_count(of: &'static [ComponentType], name: &'static str) -> Derived {
+    Derived {
+        of,
+        name,
+        spec: OpSpec::Same,
+        args: &["value", "value"],
+        echo: None,
+        up: None,
+    }
+}
+
 /// A math, then its number where it is lowered to one.
 const SHAPE_ARGS: &[&str] = &["expr", "value"];
 
 /// What holds one math whose shape a reference reads: a `<math>`, a math
 /// input and the operators over math.
 const MATH_SHAPED: &[ComponentType] = &[
+    // A configuration of electrons, a math (#2866).
+    ComponentType::ElectronConfiguration,
     // The sets, a math each (#2866): an interval, a subset of the reals,
     // a periodic set, as the current core's (`MathComponent`).
     ComponentType::Interval,
@@ -108,6 +123,8 @@ const MATH_SHAPED: &[ComponentType] = &[
     ComponentType::ConvertSetToList,
     ComponentType::Count,
     ComponentType::ExtractMath,
+    // An evaluation, a math (#2866).
+    ComponentType::Evaluate,
     ComponentType::Floor,
     ComponentType::Gcd,
     ComponentType::Lcm,
@@ -124,6 +141,23 @@ const MATH_SHAPED: &[ComponentType] = &[
     ComponentType::Sum,
     ComponentType::Variance,
 ];
+
+/// What a reference reads as a vector (`vector`): what holds one math
+/// whose shape a reference reads, a math's kin that hold one too (a
+/// point's coordinates, an equation's right-hand side), and a matrix,
+/// one row or column of which is a vector (#2866).
+const VECTOR_SHAPED: &[ComponentType] = &{
+    let mut out = [ComponentType::Math; MATH_SHAPED.len() + 3];
+    let mut i = 0;
+    while i < MATH_SHAPED.len() {
+        out[i] = MATH_SHAPED[i];
+        i += 1;
+    }
+    out[i] = ComponentType::Coords;
+    out[i + 1] = ComponentType::RightHandSide;
+    out[i + 2] = ComponentType::Matrix;
+    out
+};
 
 /// What holds a boolean shown as `true` or `false`: a boolean input and
 /// the operators that test.
@@ -145,10 +179,21 @@ const BOOLEAN_VALUED: &[ComponentType] = &[
 const TEXT_VALUED: &[ComponentType] =
     &[ComponentType::ExtractMathOperator, ComponentType::Pluralize];
 
+/// What holds a text a reference reads in pieces (`characters`, `words`,
+/// `list`): a `<text>`, a text input, the text operators and a `<latex>`,
+/// as the current core's `Text` and its kin (#2988, #2866).
+pub(crate) const TEXT_PIECED: &[ComponentType] = &[
+    ComponentType::Text,
+    ComponentType::TextInput,
+    ComponentType::ExtractMathOperator,
+    ComponentType::Pluralize,
+    ComponentType::Latex,
+];
+
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
 const fn pieces_row(name: &'static str) -> Derived {
     Derived {
-        of: &[ComponentType::Text, ComponentType::TextInput],
+        of: TEXT_PIECED,
         name,
         spec: OpSpec::Sym(SymKind::Join {
             n: 1,
@@ -252,6 +297,9 @@ const MATH_SHOWN: &[&str] = &[
 /// text, LaTeX, number and the rest the current core gives as a `<math>`'s
 /// (`MathBaseOperator`), each made only where a reference reads it.
 const MATH_VALUED_OPERATORS: &[ComponentType] = &[
+    // A configuration of electrons and a matrix, a math each (#2866).
+    ComponentType::ElectronConfiguration,
+    ComponentType::Matrix,
     // The sets, a math each (#2866): an interval, a subset of the reals,
     // a periodic set, as the current core's (`MathComponent`).
     ComponentType::Interval,
@@ -262,6 +310,8 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
     ComponentType::ConvertSetToList,
     ComponentType::Count,
     ComponentType::ExtractMath,
+    // An evaluation, a math (#2866).
+    ComponentType::Evaluate,
     ComponentType::Floor,
     ComponentType::Gcd,
     ComponentType::Lcm,
@@ -283,6 +333,8 @@ const MATH_VALUED_OPERATORS: &[ComponentType] = &[
 /// a `<round>`, which shows 14 digits by default, which `MathText` does
 /// not know.
 const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
+    // A matrix (#2866).
+    ComponentType::Matrix,
     // The sets, a math each (#2866): an interval, a subset of the reals,
     // a periodic set, as the current core's (`MathComponent`).
     ComponentType::Interval,
@@ -293,6 +345,8 @@ const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
     ComponentType::ConvertSetToList,
     ComponentType::Count,
     ComponentType::ExtractMath,
+    // An evaluation, a math (#2866).
+    ComponentType::Evaluate,
     ComponentType::Floor,
     ComponentType::Gcd,
     ComponentType::Lcm,
@@ -307,6 +361,31 @@ const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
     ComponentType::StandardDeviation,
     ComponentType::Sum,
     ComponentType::Variance,
+];
+
+/// A number's value and display settings, as `SymKind::MathText` reads
+/// them, where it has no `displayBlanks`: its value is never blank.
+const NUMBER_SHOWN_NEVER_BLANK: &[&str] = &[
+    "value",
+    "value",
+    "displayDigits",
+    "displayDecimals",
+    "displaySmallAsZero",
+    "padZeros",
+    "avoidScientificNotation",
+];
+
+/// The positions among operands, a math each in the current core
+/// (`ListIndexBaseOperator`), whose value is never blank (0 with none).
+const POSITION_OPERATORS: &[ComponentType] = &[ComponentType::ArgMax, ComponentType::ArgMin];
+
+/// The operators whose value is a number that the current core holds as a
+/// math (`MathComponent`): one entry, one row and one column (#2866).
+const NUMBER_SHAPED: &[ComponentType] = &[
+    ComponentType::ArgMax,
+    ComponentType::ArgMin,
+    ComponentType::ClampNumber,
+    ComponentType::WrapNumberPeriodic,
 ];
 
 /// The operators over numbers with display settings of their own.
@@ -434,6 +513,66 @@ const LAYERED_GRAPHICAL: &[ComponentType] = &[
 ];
 /// The math, number and text values, labels and images and functions that
 /// a graph may show, whose `layer` is a number.
+/// What a graph draws at its anchor with no flag of its own for a drag:
+/// each type with an anchor and no `draggable` of its own (a test
+/// checks it), whose `draggable` the view reads as written.
+pub(crate) const ANCHORED: &[ComponentType] = &[
+    ComponentType::Number,
+    ComponentType::Math,
+    ComponentType::Evaluate,
+    ComponentType::Text,
+    // An input placed at an anchor in a graph (#4153).
+    ComponentType::MathInput,
+    ComponentType::TextInput,
+    ComponentType::BooleanInput,
+    ComponentType::InlineMath,
+    ComponentType::DisplayMath,
+    ComponentType::ClampNumber,
+    ComponentType::Abs,
+    ComponentType::Sign,
+    ComponentType::Floor,
+    ComponentType::Ceil,
+    ComponentType::Round,
+    ComponentType::SetSmallToZero,
+    ComponentType::WrapNumberPeriodic,
+    ComponentType::Sum,
+    ComponentType::Product,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::Min,
+    ComponentType::Max,
+    ComponentType::Mod,
+    ComponentType::Gcd,
+    ComponentType::Lcm,
+    ComponentType::Count,
+    ComponentType::Variance,
+    ComponentType::StandardDeviation,
+    ComponentType::Integer,
+    ComponentType::IntComma,
+    ComponentType::Pluralize,
+    ComponentType::Latex,
+    ComponentType::ArgMin,
+    ComponentType::ArgMax,
+    ComponentType::IndexOf,
+    ComponentType::SearchSorted,
+    ComponentType::Interval,
+    ComponentType::SubsetOfReals,
+    ComponentType::Matrix,
+    ComponentType::Label,
+    ComponentType::Image,
+    ComponentType::Coords,
+    ComponentType::ExtractMath,
+    ComponentType::ExtractMathOperator,
+    ComponentType::NumberedEquation,
+    ComponentType::NumberedDisplayMath,
+    ComponentType::DisplayDoenetML,
+    ComponentType::ConvertSetToList,
+    ComponentType::Substitute,
+    ComponentType::SubstituteText,
+    ComponentType::RightHandSide,
+    ComponentType::PeriodicSet,
+];
+
 const LAYERED_VALUES: &[ComponentType] = &[
     ComponentType::Abs,
     ComponentType::ArgMax,
@@ -599,6 +738,28 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    Derived {
+        of: POSITION_OPERATORS,
+        name: "text",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: false,
+            number: true,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
+    Derived {
+        of: POSITION_OPERATORS,
+        name: "latex",
+        spec: OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: true,
+        }),
+        args: NUMBER_SHOWN_NEVER_BLANK,
+        echo: None,
+        up: None,
+    },
     // A boolean input's or a boolean operator's value as the word it
     // shows, `true` or `false`, as a `<boolean>`'s `text`.
     Derived {
@@ -658,6 +819,18 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Number], "renderAsMath", "false"),
     echo_choice(&[ComponentType::Number], "positionFromAnchor", POSITIONS),
     echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
+    // How a value drawn as math is typeset, as written (inline by
+    // default), what its view reads (#2866), as a `<math>`'s.
+    echo_choice(
+        &[
+            ComponentType::Interval,
+            ComponentType::SubsetOfReals,
+            ComponentType::Matrix,
+            ComponentType::ElectronConfiguration,
+        ],
+        "renderMode",
+        &["inline", "display"],
+    ),
     // A text operator's characters, words and comma-separated items, as a
     // `<text>`'s (#2988).
     shape_row(
@@ -697,7 +870,30 @@ pub(crate) const DERIVED: &[Derived] = &[
     // input and the operators over math; one lowered to a number is that
     // number's.
     shape_row(MATH_SHAPED, "list", SymKind::EntriesList, SHAPE_ARGS),
+    // The same entries as the current core's `vector` (a tuple's, a
+    // vector's or a list's; anything else one entry), `$m.vector[2]` one of
+    // them; `$m.x` names an entry through the reference (`named_entry`).
+    shape_row(VECTOR_SHAPED, "vector", SymKind::EntriesVector, SHAPE_ARGS),
     shape_row(MATH_SHAPED, "numListItems", SymKind::Count, &["expr"]),
+    // A number held as a math's shape: one entry, 1 by 1, whatever its
+    // value (`Same` of a value and itself is 1, NaN included).
+    shape_count(NUMBER_SHAPED, "numRows"),
+    shape_count(NUMBER_SHAPED, "numColumns"),
+    shape_count(NUMBER_SHAPED, "numDimensions"),
+    // A matrix's entries as a list, and how many (its own `rows`,
+    // `columns` and size are below and its planner's).
+    shape_row(
+        &[ComponentType::Matrix],
+        "list",
+        SymKind::EntriesList,
+        SHAPE_ARGS,
+    ),
+    shape_row(
+        &[ComponentType::Matrix],
+        "numListItems",
+        SymKind::Count,
+        &["expr"],
+    ),
     shape_row(MATH_SHAPED, "matrix", SymKind::AsMatrix, SHAPE_ARGS),
     shape_row(
         MATH_SHAPED,
@@ -999,13 +1195,9 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(GRAPHICAL_NUMBER_SHOWN, "displaySmallAsZero", "1e-14"),
     echo(GRAPHICAL_NUMBER_SHOWN, "padZeros", "false"),
     echo(GRAPHICAL_NUMBER_SHOWN, "avoidScientificNotation", "false"),
-    // Whether a reader may drag it, as written (true by default), where
-    // the type honors it with no flag of its own.
-    echo(
-        &[ComponentType::Image, ComponentType::Label],
-        "draggable",
-        "true",
-    ),
+    // Whether a reader may drag it, as written (true by default): what a
+    // graph's view reads of a type drawn at its anchor (`anchored`).
+    echo(ANCHORED, "draggable", "true"),
     echo_integer(&[ComponentType::Legend], "layer", "1"),
     echo(LAYERED_VALUES, "layer", "0"),
     // Whether it is a response, as written (ADR 0133): what an award
@@ -1219,6 +1411,18 @@ pub(crate) fn indexed_in_handle(op: u8) -> bool {
     matrix_line(op).is_some() || holds(op) == 1
 }
 
+/// The operator derived prop `op` is read through when `entries` indices
+/// follow it: a matrix's (`$mi.matrix[2]`) one index names a row, a 1 by
+/// n matrix, as its `rows` does (#2996); any other prop, its own.
+pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
+    match DERIVED[op as usize].spec {
+        OpSpec::Sym(SymKind::AsMatrix) if entries == 1 => {
+            OpSpec::Sym(SymKind::MatrixLines { cols: false })
+        }
+        spec => spec,
+    }
+}
+
 /// How derived prop `op` breaks its text when it is a text's piece prop
 /// (`$t.words[2]`, #2988): an index takes that piece (`SplitPiece`).
 pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> {
@@ -1310,3 +1514,26 @@ pub(crate) const CLOSED: &[ComponentType] = {
         C::RegularPolygon,
     ]
 };
+
+#[cfg(test)]
+mod anchored_tests {
+    use super::*;
+
+    /// [`ANCHORED`] is each type a graph draws at its anchor that has no
+    /// `draggable` of its own.
+    #[test]
+    fn anchored_is_each_anchored_type_with_no_drag_flag() {
+        let want: Vec<_> = ComponentType::ALL
+            .iter()
+            .copied()
+            .filter(|t| {
+                t.anchor_props().is_some() && !t.prop_defs().iter().any(|d| d.name == "draggable")
+            })
+            .collect();
+        let mut got = ANCHORED.to_vec();
+        got.sort_by_key(|t| *t as usize);
+        let mut want = want;
+        want.sort_by_key(|t| *t as usize);
+        assert_eq!(got, want);
+    }
+}

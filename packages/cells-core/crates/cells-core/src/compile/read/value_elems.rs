@@ -240,7 +240,46 @@ impl SourceReader<'_> {
         if self.is_list_element(n) {
             return true;
         }
+        // A `<group>` of one value element stands for it (LISTS-2.4):
+        // `<award><group><collect …/></group></award>` (#3668).
+        let d = self.dast;
+        if d.kind(n) == NodeKind::Element && d.str(n) == "group" && d.attrs(n).next().is_none() {
+            let mut kids = d
+                .children(n)
+                .iter()
+                .copied()
+                .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()));
+            if let (Some(one), None) = (kids.next(), kids.next()) {
+                return self.is_group_of_a_collection(one);
+            }
+        }
         self.is_value_element_in(&ChildrenDecl::RENDERED, n)
+    }
+
+    /// Whether `n`, the one child of a `<group>` of one, is a collection
+    /// (`<collect>`, `<repeat>`) or a list, or a group of one of those
+    /// (#3668): what the group stands for as a value.
+    fn is_group_of_a_collection(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element {
+            return false;
+        }
+        if self.is_list_element(n) {
+            return true;
+        }
+        if d.str(n) == "group" && d.attrs(n).next().is_none() {
+            let mut kids = d
+                .children(n)
+                .iter()
+                .copied()
+                .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()));
+            return match (kids.next(), kids.next()) {
+                (Some(one), None) => self.is_group_of_a_collection(one),
+                _ => false,
+            };
+        }
+        ComponentType::from_tag(d.str(n))
+            .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
     }
 
     /// Whether `n` is a content element no group of `decl` takes, with a
@@ -271,12 +310,13 @@ impl SourceReader<'_> {
             return !self.evaluation_inlines(n);
         }
         // A select that picks one is its pick, read as a value
-        // (PLACEMENT-1.1): `1 + <select>…</select>`.
+        // (PLACEMENT-1.1): `1 + <select>…</select>`; one that picks a
+        // literal number of several, the list of its picks (#3668).
         if tag == "select"
-            && self
-                .dast
-                .attr_peek(n, "numToSelect")
-                .is_none_or(|a| self.attr_text(a).is_some_and(|s| s.trim() == "1"))
+            && self.dast.attr_peek(n, "numToSelect").is_none_or(|a| {
+                self.attr_text(a)
+                    .is_some_and(|s| s.trim().parse::<u32>().is_ok_and(|k| k >= 1))
+            })
         {
             return true;
         }
@@ -529,7 +569,10 @@ impl SourceReader<'_> {
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && self.is_when_value_element(el.node)
-            && self.inputs_inside(t, k).is_none()
+            // A group with no input in it is a value as what it holds is.
+            && self.inputs_inside(t, k).is_none_or(|inputs| {
+                inputs.is_empty() && ty.plays(Role::Group) && matches!(el.body, Body::Plain)
+            })
     }
 
     /// The element children of answer `e` written as values in it

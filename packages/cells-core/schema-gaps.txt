@@ -31,11 +31,7 @@
 *@allowedErrorInNumbers            #2866
 *@allowedErrorIsAbsolute           #2866
 *@angleThreshold                   #2866
-*@asFileName                       #2866
-*@barWidth                         #2866
 *@caseInsensitiveMatch             #2866
-*@componentType                    #2866
-*@condition                        #2866
 *@controlOrder                     #2866
 *@controlsPosition                 #2866
 *@derivVariable                    #2866
@@ -64,7 +60,6 @@
 *@matchByExactPositions            #2866
 *@matchCase                        #2866
 *@matchWholeWord                   #2866
-*@mimeType                         #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
 *@numbers                          #2866
@@ -74,7 +69,6 @@
 *@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
-*@renderAsMath                     #2866
 *@renderMode                       #2866
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
@@ -85,7 +79,6 @@
 *@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@updateWith                       #2866
-*@valueOnNaN                       #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@xTickScaleFactor                 #2866
@@ -100,9 +93,8 @@
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.assumptions                      #2866
-*.barWidth                         #2866
-*.binCounts                        #2866
-*.binEdges                         #2866
+*.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
+*.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.buffer                           #2866
 *.characters                       #2866
 *.colorCorrectness                 #2866
@@ -116,7 +108,6 @@
 *.curvatureChangePoints            #2866
 *.data                             #2866
 *.derivVariables                   #2866
-*.disabledDirectly                 #2866
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
@@ -143,9 +134,6 @@
 *.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
-*.licenseNames                     #2866
-*.licenseUrls                      #2866
-*.limits                           #2866
 *.list                             #2866
 *.margins                          #2866
 *.matrix                           #2866
@@ -154,7 +142,6 @@
 *.maxNumber                        #2866
 *.minimumLocations                 #2866
 *.minimumValues                    #2866
-*.nextLabel                        #2866
 *.number                           #2866
 *.numCharacters                    #2866
 *.numComponents                    #2866
@@ -170,19 +157,17 @@
 *.numXCriticalPoints               #2866
 *.numYCriticalPoints               #2866
 *.outliers                         #2866
-*.pageLabel                        #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
 *.prefillDenominator               #2866
 *.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
-*.previousLabel                    #2866
 *.removedFunctionNames             #2866
 *.rendered                         #2866
 *.resetFunctionNames               #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
-*.showLegend                       #2866
+*.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
 *.standardDeviations               #2866
 *.statisticsToDisplay              #2866
@@ -213,10 +198,7 @@ abs@assumptions                    #2866
 abs@createIntervals                #2866
 abs@createVectors                  #2866
 abs@unordered                      #2866
-abs.draggable                      #2866
 abs.unordered                      #2866
-abs.x                              #2866
-abs.y                              #2866
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
@@ -229,14 +211,8 @@ argMax@parseScientificNotation     #2866
 argMax@simplify                    #2866
 argMax@splitSymbols                #2866
 argMax@unordered                   #2866
-argMax.draggable                   #2866
-argMax.latex                       #2866
 argMax.matrixSize                  #2866
-argMax.numColumns                  #2866
-argMax.numDimensions               #2866
-argMax.numRows                     #2866
 argMax.rows                        #2866
-argMax.text                        #2866
 argMax.x                           #2866
 argMax.y                           #2866
 argMin@assumptions                 #2866
@@ -249,14 +225,8 @@ argMin@parseScientificNotation     #2866
 argMin@simplify                    #2866
 argMin@splitSymbols                #2866
 argMin@unordered                   #2866
-argMin.draggable                   #2866
-argMin.latex                       #2866
 argMin.matrixSize                  #2866
-argMin.numColumns                  #2866
-argMin.numDimensions               #2866
-argMin.numRows                     #2866
 argMin.rows                        #2866
-argMin.text                        #2866
 argMin.x                           #2866
 argMin.y                           #2866
 attractTo.relativeToGraphScales    #2866
@@ -274,10 +244,6 @@ bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
 bestFitLine.text                   #2866
 bestFitLine.variables              #2866
-booleanInput@anchor                #2866
-booleanInput@draggable             #2866
-booleanInput@positionFromAnchor    #2866
-booleanInput.draggable             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
@@ -293,12 +259,8 @@ ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
 ceil@unordered                     #2866
-ceil.draggable                     #2866
 ceil.unordered                     #2866
-ceil.x                             #2866
-ceil.y                             #2866
-chart@aspectRatio                  #2866
-chart@bins                         #2866
+chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@closed                       #2866
 chart@decorative                   #2866
 chart@displayMode                  #2866
@@ -307,19 +269,17 @@ chart@layout                       #2866
 chart@showBorder                   #2866
 chart@size                         #2866
 chart@width                        #2866
-chart@xMax                         #2866
-chart@xMin                         #2866
-chart@yMax                         #2866
-chart@yMin                         #2866
-chart.aspectRatio                  #2866
-chart.categories                   #2866
+chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
 chart.size                         #2866
-chart.title                        #2866
 chart.width                        #2866
-chart.xMax                         #2866
-chart.xMin                         #2866
-chart.yMax                         #2866
-chart.yMin                         #2866
+chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866
@@ -354,11 +314,8 @@ clampFunction.latex                #2866
 clampFunction.maxima               #2866
 clampFunction.minima               #2866
 clampFunction.numExtrema           #2866
-clampFunction.numInputs            #2866
 clampFunction.numMaxima            #2866
 clampFunction.numMinima            #2866
-clampFunction.numOutputs           #2866
-clampFunction.symbolic             #2866
 clampFunction.text                 #2866
 clampFunction.variables            #2866
 clampNumber@assumptions            #2866
@@ -371,11 +328,7 @@ clampNumber@parseScientificNotation #2866
 clampNumber@simplify               #2866
 clampNumber@splitSymbols           #2866
 clampNumber@unordered              #2866
-clampNumber.draggable              #2866
 clampNumber.matrixSize             #2866
-clampNumber.numColumns             #2866
-clampNumber.numDimensions          #2866
-clampNumber.numRows                #2866
 clampNumber.rows                   #2866
 clampNumber.unordered              #2866
 clampNumber.x                      #2866
@@ -425,16 +378,10 @@ convertSetToList@functionSymbols   #2866
 convertSetToList@parseScientificNotation #2866
 convertSetToList@simplify          #2866
 convertSetToList@splitSymbols      #2866
-convertSetToList.draggable         #2866
-convertSetToList.x                 #2866
-convertSetToList.y                 #2866
-coords.draggable                   #2866
 coords.matrixSize                  #2866
 coords.numColumns                  #2866
 coords.numRows                     #2866
 coords.rows                        #2866
-coords.x                           #2866
-coords.y                           #2866
 count@assumptions                  #2866
 count@createIntervals              #2866
 count@createVectors                #2866
@@ -443,10 +390,7 @@ count@functionSymbols              #2866
 count@parseScientificNotation      #2866
 count@splitSymbols                 #2866
 count@unordered                    #2866
-count.draggable                    #2866
 count.unordered                    #2866
-count.x                            #2866
-count.y                            #2866
 curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
@@ -462,14 +406,7 @@ electronConfiguration@positionFromAnchor #2866
 electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
 electronConfiguration.draggable    #2866
-electronConfiguration.matrixSize   #2866
-electronConfiguration.numColumns   #2866
-electronConfiguration.numDimensions #2866
-electronConfiguration.numRows      #2866
-electronConfiguration.rows         #2866
 electronConfiguration.unordered    #2866
-electronConfiguration.x            #2866
-electronConfiguration.y            #2866
 ellipsis.text                      #2866
 endpoint.latex                     #2866
 endpoint.numDimensions             #2866
@@ -489,17 +426,7 @@ evaluate@functionSymbols           #2866
 evaluate@parseScientificNotation   #2866
 evaluate@splitSymbols              #2866
 evaluate@unordered                 #2866
-evaluate.draggable                 #2866
 evaluate.formula                   #2866
-evaluate.latex                     #2866
-evaluate.matrixSize                #2866
-evaluate.numColumns                #2866
-evaluate.numDimensions             #2866
-evaluate.numRows                   #2866
-evaluate.rows                      #2866
-evaluate.text                      #2866
-evaluate.x                         #2866
-evaluate.y                         #2866
 extractMath@assumptions            #2866
 extractMath@createIntervals        #2866
 extractMath@createVectors          #2866
@@ -510,20 +437,12 @@ extractMath@parseScientificNotation #2866
 extractMath@simplify               #2866
 extractMath@splitSymbols           #2866
 extractMath@unordered              #2866
-extractMath.draggable              #2866
 extractMath.unordered              #2866
-extractMath.x                      #2866
-extractMath.y                      #2866
-extractMathOperator.draggable      #2866
-extractMathOperator.math           #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
 floor@unordered                    #2866
-floor.draggable                    #2866
 floor.unordered                    #2866
-floor.x                            #2866
-floor.y                            #2866
 fractionInput@format               #2866
 fractionInput@functionSymbols      #2866
 fractionInput@parseScientificNotation #2866
@@ -547,37 +466,23 @@ gcd@functionSymbols                #2866
 gcd@parseScientificNotation        #2866
 gcd@splitSymbols                   #2866
 gcd@unordered                      #2866
-gcd.draggable                      #2866
 gcd.unordered                      #2866
-gcd.x                              #2866
-gcd.y                              #2866
 hint.title                         #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #2866
-intComma.draggable                 #2866
 intComma.math                      #2866
 intComma.text                      #2866
-integer@convertBoolean             #2866
-integer.draggable                  #2866
 integer.latex                      #2866
 integer.math                       #2866
 integer.text                       #2866
 interval@assumptions               #2866
 interval@unordered                 #2866
-interval.draggable                 #2866
 interval.unordered                 #2866
-interval.x                         #2866
-interval.y                         #2866
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
 label.latex                        #2866
 label.text                         #2866
-latex.draggable                    #2866
-latex.latex                        #2866
-latex.math                         #2866
-latex.text                         #2866
-latex.value                        #2866
 lcm@assumptions                    #2866
 lcm@createIntervals                #2866
 lcm@createVectors                  #2866
@@ -586,10 +491,7 @@ lcm@functionSymbols                #2866
 lcm@parseScientificNotation        #2866
 lcm@splitSymbols                   #2866
 lcm@unordered                      #2866
-lcm.draggable                      #2866
 lcm.unordered                      #2866
-lcm.x                              #2866
-lcm.y                              #2866
 legend@applyStyleToLabel           #2866
 line.latex                         #2866
 line.text                          #2866
@@ -600,14 +502,6 @@ list@splitSymbols                  #2866
 list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
-m.draggable                        #2866
-math.draggable                     #2866
-math.x                             #2866
-math.y                             #2866
-mathInput@anchor                   #2866
-mathInput@draggable                #2866
-mathInput@positionFromAnchor       #2866
-mathInput.draggable                #2866
 mathInput.prefill                  #2866
 matrix@assumptions                 #2866
 matrix@createIntervals             #2866
@@ -618,10 +512,6 @@ matrix@functionSymbols             #2866
 matrix@parseScientificNotation     #2866
 matrix@splitSymbols                #2866
 matrix@unordered                   #2866
-matrix.draggable                   #2866
-matrix.latex                       #2866
-matrix.numDimensions               #2866
-matrix.text                        #2866
 matrix.unordered                   #2866
 matrix.x                           #2866
 matrix.y                           #2866
@@ -638,14 +528,8 @@ max@functionSymbols                #2866
 max@parseScientificNotation        #2866
 max@splitSymbols                   #2866
 max@unordered                      #2866
-max.draggable                      #2866
 max.unordered                      #2866
-max.x                              #2866
-max.y                              #2866
-md.draggable                       #2866
 mdash.text                         #2866
-mdn.draggable                      #2866
-me.draggable                       #2866
 me.math                            #2866
 mean@assumptions                   #2866
 mean@createIntervals               #2866
@@ -655,10 +539,7 @@ mean@functionSymbols               #2866
 mean@parseScientificNotation       #2866
 mean@splitSymbols                  #2866
 mean@unordered                     #2866
-mean.draggable                     #2866
 mean.unordered                     #2866
-mean.x                             #2866
-mean.y                             #2866
 median@assumptions                 #2866
 median@createIntervals             #2866
 median@createVectors               #2866
@@ -667,11 +548,7 @@ median@functionSymbols             #2866
 median@parseScientificNotation     #2866
 median@splitSymbols                #2866
 median@unordered                   #2866
-median.draggable                   #2866
 median.unordered                   #2866
-median.x                           #2866
-median.y                           #2866
-men.draggable                      #2866
 men.math                           #2866
 min@assumptions                    #2866
 min@createIntervals                #2866
@@ -681,10 +558,7 @@ min@functionSymbols                #2866
 min@parseScientificNotation        #2866
 min@splitSymbols                   #2866
 min@unordered                      #2866
-min.draggable                      #2866
 min.unordered                      #2866
-min.x                              #2866
-min.y                              #2866
 mod@assumptions                    #2866
 mod@createIntervals                #2866
 mod@createVectors                  #2866
@@ -693,10 +567,7 @@ mod@functionSymbols                #2866
 mod@parseScientificNotation        #2866
 mod@splitSymbols                   #2866
 mod@unordered                      #2866
-mod.draggable                      #2866
 mod.unordered                      #2866
-mod.x                              #2866
-mod.y                              #2866
 mrow@anchor                        #2866
 mrow@draggable                     #2866
 mrow@positionFromAnchor            #2866
@@ -704,7 +575,6 @@ mrow.draggable                     #2866
 mrow.math                          #2866
 nbsp.text                          #2866
 ndash.text                         #2866
-number.draggable                   #2866
 odeSystem@number                   #2866
 odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
@@ -728,9 +598,6 @@ periodicSet@parseScientificNotation #2866
 periodicSet@simplify               #2866
 periodicSet@splitSymbols           #2866
 periodicSet@unordered              #2866
-periodicSet.draggable              #2866
-periodicSet.x                      #2866
-periodicSet.y                      #2866
 piecewiseFunction@applyStyleToLabel #2866
 piecewiseFunction@expand           #2866
 piecewiseFunction@lineStyle        #2866
@@ -746,8 +613,6 @@ piecewiseFunction.numOutputs       #2866
 piecewiseFunction.symbolic         #2866
 piecewiseFunction.text             #2866
 piecewiseFunction.variables        #2866
-pluralize.draggable                #2866
-pluralize.math                     #2866
 point.latex                        #2866
 point.value                        #2866
 pretzel@colorCorrectness           #2866
@@ -761,10 +626,7 @@ product@functionSymbols            #2866
 product@parseScientificNotation    #2866
 product@splitSymbols               #2866
 product@unordered                  #2866
-product.draggable                  #2866
 product.unordered                  #2866
-product.x                          #2866
-product.y                          #2866
 rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
@@ -790,23 +652,17 @@ regularPolygon.vertices            #2866
 repeat@indexName                   #2866
 repeat@type                        #2866
 repeat@valueName                   #2866
-rightHandSide.draggable            #2866
 rightHandSide.matrixSize           #2866
 rightHandSide.numColumns           #2866
 rightHandSide.numRows              #2866
 rightHandSide.rows                 #2866
-rightHandSide.x                    #2866
-rightHandSide.y                    #2866
 round.latex                        #2866  shown with 14 digits by default, which MathText does not take
 round.text                         #2866  shown with 14 digits by default, which MathText does not take
 round@assumptions                  #2866
 round@createIntervals              #2866
 round@createVectors                #2866
 round@unordered                    #2866
-round.draggable                    #2866
 round.unordered                    #2866
-round.x                            #2866
-round.y                            #2866
 rq.text                            #2866
 rsq.text                           #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
@@ -822,19 +678,13 @@ setSmallToZero@assumptions         #2866
 setSmallToZero@createIntervals     #2866
 setSmallToZero@createVectors       #2866
 setSmallToZero@unordered           #2866
-setSmallToZero.draggable           #2866
 setSmallToZero.unordered           #2866
-setSmallToZero.x                   #2866
-setSmallToZero.y                   #2866
 shortDescription.text              #2866
 sign@assumptions                   #2866
 sign@createIntervals               #2866
 sign@createVectors                 #2866
 sign@unordered                     #2866
-sign.draggable                     #2866
 sign.unordered                     #2866
-sign.x                             #2866
-sign.y                             #2866
 slider@type                        #2866
 solveEquations.variables           #2866
 standardDeviation@assumptions      #2866
@@ -845,10 +695,7 @@ standardDeviation@functionSymbols  #2866
 standardDeviation@parseScientificNotation #2866
 standardDeviation@splitSymbols     #2866
 standardDeviation@unordered        #2866
-standardDeviation.draggable        #2866
 standardDeviation.unordered        #2866
-standardDeviation.x                #2866
-standardDeviation.y                #2866
 stickyGroup@applyStyleToLabel      #2866
 subsetOfReals@assumptions          #2866
 subsetOfReals@createIntervals      #2866
@@ -856,10 +703,7 @@ subsetOfReals@createVectors        #2866
 subsetOfReals@expand               #2866
 subsetOfReals@simplify             #2866
 subsetOfReals@unordered            #2866
-subsetOfReals.draggable            #2866
 subsetOfReals.unordered            #2866
-subsetOfReals.x                    #2866
-subsetOfReals.y                    #2866
 sum@assumptions                    #2866
 sum@createIntervals                #2866
 sum@createVectors                  #2866
@@ -868,16 +712,8 @@ sum@functionSymbols                #2866
 sum@parseScientificNotation        #2866
 sum@splitSymbols                   #2866
 sum@unordered                      #2866
-sum.draggable                      #2866
 sum.unordered                      #2866
-sum.x                              #2866
-sum.y                              #2866
 tally.numItems                     #2866
-text.draggable                     #2866
-textInput@anchor                   #2866
-textInput@draggable                #2866
-textInput@positionFromAnchor       #2866
-textInput.draggable                #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
 triggerSet@positionFromAnchor      #2866
@@ -894,10 +730,7 @@ variance@functionSymbols           #2866
 variance@parseScientificNotation   #2866
 variance@splitSymbols              #2866
 variance@unordered                 #2866
-variance.draggable                 #2866
 variance.unordered                 #2866
-variance.x                         #2866
-variance.y                         #2866
 vector.latex                       #2866
 video@aspectRatio                  #2866
 video.aspectRatio                  #2866
@@ -929,11 +762,8 @@ wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.maxima        #2866
 wrapFunctionPeriodic.minima        #2866
 wrapFunctionPeriodic.numExtrema    #2866
-wrapFunctionPeriodic.numInputs     #2866
 wrapFunctionPeriodic.numMaxima     #2866
 wrapFunctionPeriodic.numMinima     #2866
-wrapFunctionPeriodic.numOutputs    #2866
-wrapFunctionPeriodic.symbolic      #2866
 wrapFunctionPeriodic.text          #2866
 wrapFunctionPeriodic.variables     #2866
 wrapNumberPeriodic@assumptions     #2866
@@ -946,11 +776,7 @@ wrapNumberPeriodic@parseScientificNotation #2866
 wrapNumberPeriodic@simplify        #2866
 wrapNumberPeriodic@splitSymbols    #2866
 wrapNumberPeriodic@unordered       #2866
-wrapNumberPeriodic.draggable       #2866
 wrapNumberPeriodic.matrixSize      #2866
-wrapNumberPeriodic.numColumns      #2866
-wrapNumberPeriodic.numDimensions   #2866
-wrapNumberPeriodic.numRows         #2866
 wrapNumberPeriodic.rows            #2866
 wrapNumberPeriodic.unordered       #2866
 wrapNumberPeriodic.x               #2866

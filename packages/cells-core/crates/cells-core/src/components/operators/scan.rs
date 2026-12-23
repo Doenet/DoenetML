@@ -6,12 +6,13 @@
 //! operand can be a non-number, expressions (ADR 0043, per element).
 
 use super::over_math::{self, Kind};
+use super::sort::{MAX_LIVE_ITEMS, live_count, live_operands};
 use super::{PieceKind, operands};
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::byte;
-use crate::program::{Post, Scan, VecOp};
+use crate::program::{OpSpec, Post, Scan, VecOp};
 
 component! {
     /// A running reduction of its operands as a list, each tag with its own
@@ -38,7 +39,10 @@ component! {
     flags: [copyable],
     default_prop: numbers,
     props {
-        numComponents: list_len { rendered },
+        // How many entries it lists: the live length, all of them but for
+        // a collection among its operands whose count only the run knows
+        // (ADR 0129, amended).
+        numComponents: by_planner { rendered },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
@@ -56,6 +60,7 @@ component! {
         item: number,
         values: number of Math, entries: children,
         rendered: true,
+        live: numComponents,
     }
     alternate_names {
         // Its count, as a collection's is named (LISTS-2.3).
@@ -82,12 +87,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    // A collection whose count only the run knows, written last: its items
+    // are the last live entries of a capped list (ADR 0129, amended).
+    let (pieces, counts, trailing) = live_operands(ctx, pieces);
+    if !counts.is_empty() && !trailing {
+        return Err(Error::Unsupported(format!(
+            "a <{}> of a collection whose count a value gives, beside operands after it or another such collection: write one, last",
+            ty.tag()
+        )));
+    }
+    let n_pieces = pieces.len();
     let op = VecOp::Scan {
         op: scan,
         n: byte(pieces.len().min(u8::MAX as usize)),
     };
     let n = if pieces.is_empty() { 0 } else { op.n_out() };
     let mut wiring = ElemWiring::with_list(ty, n);
+    let mut live_len = Wire::constant(n as f64);
     if n > 0 {
         let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
         let exprs = match kind {
@@ -112,8 +128,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
             })
             .collect();
         wiring.set_entries(entries);
+        if !counts.is_empty() {
+            let mut live = live_count(&mut wiring, n_pieces - MAX_LIVE_ITEMS, &counts);
+            if scan == Scan::Differences {
+                // One fewer than its live operands, none for none.
+                let one = wiring.hidden(Source::constant(1.0));
+                let zero = wiring.hidden(Source::constant(0.0));
+                let less = wiring.hidden(Source::computed(OpSpec::Sub, vec![live, one]));
+                live = wiring.hidden(Source::computed(OpSpec::Max, vec![zero, less]));
+            }
+            wiring.set_live(live);
+            live_len = Wire::own(live);
+        }
     }
-    wiring.set_planned(Planned {});
+    wiring.set_planned(Planned {
+        numComponents: live_len,
+    });
     Ok(wiring)
 }
 

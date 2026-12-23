@@ -143,6 +143,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // names it.
     let names = [attr::x, attr::y, attr::z];
     let coordinate_attrs = [attrs.x, attrs.y, attrs.z];
+    let coordinate_given = coordinate_attrs.each_ref().map(Option::is_some);
     let written: Vec<&str> = ["`x`", "`y`", "`z`"]
         .into_iter()
         .zip(&coordinate_attrs)
@@ -278,6 +279,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => (None, Named::Content),
     };
+    // A tail that is one reference to a math input's value has the
+    // value's dimension as the document runs (#2989).
+    let tail_input = match &attrs.tail {
+        Some(PointAttr::Point(GivenPoint::Ref(p)))
+            if ctx.ref_kind(*p) == Some(ValueKind::Math)
+                && ctx.reference_type(*p)? == Some(ComponentType::MathInput) =>
+        {
+            Some(*p)
+        }
+        _ => None,
+    };
     // A `tail` or `head` written as an array (`tail="[1,2]"`) isn't
     // coordinates: it gives nothing, with `doenet-i0053` at it (#3327).
     let mut piece =
@@ -303,6 +315,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let tail = piece("tail", attrs.tail, attr::tail)?;
     let head = piece("head", attrs.head, attr::head)?;
     let len = |p: &Option<Vec<Wire>>| p.as_ref().map(Vec::len);
+    // One of another dimension than what it goes with leaves the vector no
+    // value: each coordinate is blank while the counts differ, with an info
+    // at load, for what a reader may enter (`doenet-w0008`).
+    let gate_by = match (tail_input, len(&displacement).or(len(&head)), len(&tail)) {
+        (Some(p), Some(n), Some(t)) if t == n => {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0008",
+                &format!(
+                    "`tail` is read from an input: while it gives this `<vector>` a number of coordinates other than {n}, the vector has no value."
+                ),
+            );
+            Some((p, n))
+        }
+        _ => None,
+    };
     // Two pieces of different dimensions: no value, with a warning
     // (`doenet-w0008`), the first named as written.
     let mismatch = match (len(&displacement), len(&tail), len(&head)) {
@@ -312,6 +340,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => None,
     };
     let mut wiring = ElemWiring::of(ComponentType::Vector);
+    // Content that is one reference to a math whose tuple is known only as
+    // the document runs, while it is wholly blank: the vector is the blank,
+    // unless `x`, `y` and `z` give every coordinate (VALUES-1.2, #3444).
+    let blank =
+        if has_displacement || has_xs || coordinate_given[..last_given.max(2)].iter().all(|&g| g) {
+            None
+        } else {
+            lone_blank(ctx, &mut wiring, attrs.children.as_deref())?
+        };
+    // Each piece's coordinate times 1 while the input's count is `n`,
+    // else blank.
+    let (tail, displacement, head) = match gate_by {
+        Some((p, n)) => {
+            let dims = wiring.hidden(Source::dims(p));
+            let same = wiring.hidden(Source::computed_k(OpSpec::Eq, dims, n as f64));
+            let gate = wiring.hidden(Source::computed_k(
+                OpSpec::ZeroTo,
+                same,
+                crate::program::MISSING,
+            ));
+            let mut gated = |ws: Option<Vec<Wire>>| {
+                ws.map(|ws| {
+                    ws.into_iter()
+                        .map(|w| {
+                            let port = wiring.hidden_wire(w);
+                            Wire::from(Source::computed(OpSpec::Mul, vec![port, gate]))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            };
+            (gated(tail), gated(displacement), gated(head))
+        }
+        None => (tail, displacement, head),
+    };
     let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let draggable_flags = |wiring: &mut ElemWiring| {
         let [draggable, head_draggable] = super::drag::flags(
@@ -327,16 +389,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (draggable, head_draggable, tail_draggable)
     };
     if let Some((first, first_count, second, second_count)) = mismatch {
-        // A copy whose source's pieces disagree: the source reports it,
-        // not the copy (DIAGNOSTICS-2.4); only a piece this element
-        // writes is its own to report.
-        let writes = |named: &Named| match named {
-            Named::Attr(a) => ctx.written_attr_nodes(a).is_some(),
-            Named::Content => !ctx.content_nodes().is_empty(),
-            Named::Coordinates => true,
-        };
-        let own = writes(&first) || writes(&Named::Attr(second));
-        if !not_coords && own {
+        // One cause, one diagnostic (DIAGNOSTICS-2.4): at the vector that
+        // writes a piece, not at a copy or an extend sharing them.
+        let writes_a_piece = has_content
+            || ["tail", "head", "displacement", "xs", "x", "y", "z"]
+                .iter()
+                .any(|a| ctx.written_attr_nodes(a).is_some());
+        if writes_a_piece && !not_coords {
             warn_mismatch(ctx, first, &written, first_count, second, second_count);
         }
         let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
@@ -363,7 +422,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .or(len(&head))
         .unwrap_or(2);
     if n != 2 {
-        return plan_dims(ctx, wiring, n, tail, head, displacement, draggable_flags);
+        return plan_dims(
+            ctx,
+            wiring,
+            n,
+            (tail, head, displacement),
+            draggable_flags,
+            blank,
+        );
     }
     let two = |p: Option<Vec<Wire>>| {
         p.map(|p| match <[Wire; 2]>::try_from(p) {
@@ -402,6 +468,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         vec![at.tailX, at.tailY, at.headX, at.headY],
     );
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
+    let num_dims = num_dimensions(&mut wiring, 2, blank);
     wiring.set_planned(Planned {
         tailX: tx,
         tailY: ty,
@@ -417,7 +484,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         tailZ: Wire::missing(),
         headZ: Wire::missing(),
         z: Wire::missing(),
-        numDimensions: Wire::constant(2.0),
+        numDimensions: num_dims,
     });
     Ok(wiring)
 }
@@ -521,14 +588,16 @@ fn warn_mismatch(
 /// Plans a vector of `n` coordinates, one or three (#2989), as `plan_pair`
 /// plans one of two: its tail and head one `Pair` instruction of `n`
 /// coordinates, hidden, which the public coordinates alias.
+/// A vector's tail, head and displacement, each as given.
+type Pieces = (Option<Vec<Wire>>, Option<Vec<Wire>>, Option<Vec<Wire>>);
+
 fn plan_dims(
     ctx: &mut PlanCtx<'_, '_>,
     mut wiring: ElemWiring,
     n: usize,
-    tail: Option<Vec<Wire>>,
-    head: Option<Vec<Wire>>,
-    displacement: Option<Vec<Wire>>,
+    (tail, head, displacement): Pieces,
     draggable_flags: impl Fn(&mut ElemWiring) -> (Wire, Wire, Wire),
+    blank: Option<Port>,
 ) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let tail_ports = [at.tailX, at.tailY, at.tailZ];
@@ -592,6 +661,7 @@ fn plan_dims(
     let [hx, hy, hz] = coords(&points[n..]);
     let [x, y, z] = coords(&offset);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
+    let num_dims = num_dimensions(&mut wiring, n, blank);
     wiring.set_planned(Planned {
         tailX: tx,
         tailY: ty,
@@ -608,9 +678,58 @@ fn plan_dims(
         tailZ: tz,
         headZ: hz,
         z,
-        numDimensions: Wire::constant(n as f64),
+        numDimensions: num_dims,
     });
     Ok(wiring)
+}
+
+/// `n`, or the blank while `blank` is 1 (the content wholly blank).
+fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<Port>) -> Wire {
+    match blank {
+        Some(b) => {
+            let shown = wiring.hidden(Source::computed(OpSpec::Not, vec![b]));
+            let kept = wiring.hidden(Source::computed_k(OpSpec::Mul, shown, n as f64));
+            Source::computed_k(OpSpec::ZeroTo, kept, crate::program::MISSING).into()
+        }
+        None => Wire::constant(n as f64),
+    }
+}
+
+/// Whether the content, one reference to a math whose tuple is known only
+/// as the document runs (a list's entry), is wholly blank: a 0/1 port.
+/// None for any other content.
+fn lone_blank(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: Option<&[crate::dast::NodeId]>,
+) -> Result<Option<Port>> {
+    let Some(nodes) = nodes else {
+        return Ok(None);
+    };
+    let p = match ctx.math_tokens(nodes).ok() {
+        Some((toks, _)) => match toks[..] {
+            [Token::Cell(p)] => p,
+            _ => return Ok(None),
+        },
+        None => return Ok(None),
+    };
+    if ctx.ref_kind(p) != Some(ValueKind::Math)
+        || ctx.reference_type(p)?.is_some()
+        || ctx.referent_dims(p, ComponentType::Vector).is_some()
+    {
+        return Ok(None);
+    }
+    let Some(id) = ctx.operand_expr(&Source::reference(p)) else {
+        return Ok(None);
+    };
+    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(
+        id,
+        crate::program::Post::None,
+    )));
+    Ok(Some(wiring.hidden(Source::computed(
+        OpSpec::Sym(crate::program::SymKind::IsBlank),
+        vec![expr],
+    ))))
 }
 
 #[cfg(all(test, feature = "testing"))]

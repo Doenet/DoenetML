@@ -4328,12 +4328,14 @@ fn a_line_ray_circle_and_curve_send_draggable() {
 
 /// A style number read from an input colors a text's words, a function's
 /// drawn as text in a group it writes, and a point, and follows what is
-/// typed (#4227): its cell is kept though no renderer reads it.
+/// typed (#4227): its cell is kept though no renderer reads it. One
+/// nothing writes colors nothing.
 #[test]
 fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
     let mut doc = load(
         r#"<mathInput name="sn" prefill="2"/><graph><point name="P" styleNumber="$sn"/><point name="P2" styleNumber="2"/><point name="P3" styleNumber="3"/></graph>
-           <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>"#,
+           <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>
+           <p><function name="g">x</function></p>"#,
     )
     .unwrap();
     let color = |doc: &Document, name: &str| {
@@ -4351,6 +4353,14 @@ fn a_style_number_read_from_an_input_colors_words_and_follows_it() {
         props(element(&root, &view, doc, name))["selectedStyle"]["markerColor"].clone()
     };
     assert_eq!(marker(&doc, "P"), marker(&doc, "P2"));
+    // A function whose style number no one writes, its default 1, is in
+    // the page's text color: no text style is sent.
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let g = props(element(&root, &v, &doc, "g"));
+    assert!(
+        g.get("selectedStyle").is_none() && g.get("textStyleWhereDrawn").is_none(),
+        "{g:?}"
+    );
     let sn = doc.cell("sn", "expr").unwrap();
     let three = doc.parse_math("3").unwrap();
     doc.request(&[Request {
@@ -4392,4 +4402,160 @@ fn reductions_of_a_sequences_values_are_numbers() {
     };
     assert_eq!(text("2"), "3|2|1.5|0.5|0.707");
     assert_eq!(text("0"), "0|＿|＿|＿|＿");
+}
+
+/// A module copy's element whose `hide` turns false is drawn, in an
+/// unpruned load too (CORE-REQUESTS row 166): its `hide` is its own,
+/// computed where the copy is, not its source's in the `<setup>`, which
+/// an unpruned load computes hidden.
+#[test]
+fn a_module_copys_element_shows_as_its_own_hide_turns_false() {
+    let src = r#"<setup><module name="door">
+          <moduleAttributes><number name="num">1</number><number name="chosen"/></moduleAttributes>
+          <boolean name="sel">$num = $chosen</boolean>
+          <p name="mark" hide="not $sel">chosen</p>
+        </module></setup>
+        <answer name="a"><mathInput name="mi"/>1</answer>
+        <div name="d"><module name="d1" copy="$door" num="1" chosen="$a"/><module name="d2" copy="$door" num="2" chosen="$a"/></div>"#;
+    for unpruned in [false, true] {
+        let mut doc = if unpruned {
+            cells_core::testing::test_utils::load_unpruned(src).unwrap()
+        } else {
+            load(src).unwrap()
+        };
+        let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
+        let _ = view.flat_dast(&doc);
+        let a = doc.resolve_path("a").unwrap();
+        let input = doc.resolve_path("mi").unwrap();
+        let h = doc.parse_math_for(input, "2").unwrap();
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        for tick in [
+            doc.submit(a),
+            doc.request(&[Request { cell, value: h }]),
+            doc.submit(a),
+        ] {
+            view.after_tick(&doc, &tick);
+        }
+        let root = view.flat_dast(&doc);
+        let mark = doc.resolve_path("d2.mark").unwrap();
+        assert!(
+            view.id_of(mark)
+                .is_some_and(|id| root.elements.contains_key(&id)),
+            "unpruned: {unpruned}"
+        );
+        assert_eq!(
+            shown(&root).iter().filter(|n| *n == "p").count(),
+            1,
+            "unpruned: {unpruned}"
+        );
+    }
+}
+
+/// A collect's copy of a component that writes no style number takes the
+/// collect's, not the one its source inherits; one whose source writes
+/// one keeps it (INHERITANCE-1.7, #2983).
+#[test]
+fn a_collects_style_number_fills_in_what_an_entrys_source_doesnt_set() {
+    let doc = load(
+        r#"<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p name="p">$c[1].styleNumber $c[2].styleNumber</p>"#,
+    )
+    .unwrap();
+    let at = |n: &str| doc.style_number(doc.resolve_path(n).unwrap()).0;
+    assert_eq!((at("c[1]"), at("c[2]")), (3.0, 2.0));
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(
+        doc.rendered_text(p).split_whitespace().collect::<Vec<_>>(),
+        ["3", "2"]
+    );
+}
+
+/// A point a list of points names by reference keeps its style: its row
+/// takes the named point's `styleNumber` (INHERITANCE-1.7, #2983).
+#[test]
+fn a_point_in_a_list_of_points_keeps_its_style_number() {
+    let doc = load(
+        r#"<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P (3,4)</list><p name="p">$l[1].styleNumber $l[2].styleNumber</p>"#,
+    )
+    .unwrap();
+    let at = |n: &str| doc.style_number(doc.resolve_path(n).unwrap()).0;
+    assert_eq!((at("l[1]"), at("l[2]")), (2.0, 1.0));
+}
+
+/// A sort, a shuffle and a sortIndices of a collection whose count a value
+/// gives list its live items, a capped list (ADR 0129, amended; #4176).
+#[test]
+fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
+    let text = |n: &str, body: &str| {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="{n}"/><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    let sort = r#"<sort>3 <sequence length="$n" from="10" step="-4"/></sort>"#;
+    assert_eq!(text("2", sort), "3, 6, 10");
+    assert_eq!(text("4", sort), "-2, 2, 3, 6, 10");
+    assert_eq!(text("0", sort), "3");
+    let mut shuffled: Vec<String> = text("3", r#"<shuffle><sequence length="$n"/></shuffle>"#)
+        .split(", ")
+        .map(String::from)
+        .collect();
+    shuffled.sort();
+    assert_eq!(shuffled, ["1", "2", "3"]);
+    assert_eq!(
+        text(
+            "2",
+            r#"<sortIndices><sequence length="$n" from="9" step="-1"/></sortIndices>"#
+        ),
+        "2, 1"
+    );
+    // Past the cap it lists none rather than some.
+    assert_eq!(text("40", r#"<sort><sequence length="$n"/></sort>"#), "");
+    // Read whole, it is one value of its live entries.
+    let s = r#"<sort name="s">9 <sequence length="$n"/></sort>"#;
+    assert_eq!(
+        text(
+            "3",
+            &format!("{s}|<sum>$s</sum>|<max>$s</max>|$s.numItems|<list>$s 7</list>")
+        ),
+        "1, 2, 3, 9|15|9|4|1, 2, 3, 9, 7"
+    );
+    // A tally, a scan and an indexOf's targets follow it too.
+    assert_eq!(
+        text(
+            "3",
+            r#"<tally name="t"><sequence length="$n"/> 2</tally>|<sum>$t</sum>"#
+        ),
+        "1, 2, 1|4"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<cumulativeSum>5 <sequence length="$n"/></cumulativeSum>"#
+        ),
+        "5, 6, 8, 11"
+    );
+    assert_eq!(
+        text(
+            "4",
+            r#"<differences><sequence length="$n" step="2"/></differences>"#
+        ),
+        "2, 2, 2"
+    );
+    assert_eq!(
+        text(
+            "3",
+            r#"<sequence name="i" from="1" to="$n"/><indexOf target="$i">2</indexOf>"#
+        ),
+        "1, 2, 30, 1, 0"
+    );
+    // An argMax of none is 0, not its first slot.
+    let arg = r#"<argMax><sequence length="$n"/></argMax>|<argMin>4 <sequence length="$n" from="9"/></argMin>"#;
+    assert_eq!(text("3", arg), "3|1");
+    assert_eq!(text("0", arg), "0|1");
 }

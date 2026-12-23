@@ -23,8 +23,8 @@
  *
  * Which renderer draws an element is its kind's (`RENDERER_OF`, the
  * JavaScript core's `rendererType`); the cells core sends the same element
- * names, and today sends no style for any text, in prose or in a graph
- * (#4227), so its texts read as the page's.
+ * names, and a style where one is written on what it draws or around it
+ * (#4227).
  *
  * Not described (the check fails saying so): what an input, a button or an
  * answer draws, and anything inside one (their renderers draw a label's and
@@ -56,7 +56,10 @@ export const TEXT_STYLE_FIELDS = new Set([
  *   `textRendererStyle`. `math` and the graphical objects drawn as math
  *   outside a graph (`point`, `line`, `vector`, `angle`) read
  *   `textStyleWhereDrawn` first: a function or a point drawn as text is in
- *   its container's text color (INHERITANCE-1.5).
+ *   its container's text color (INHERITANCE-1.5). A boolean and the
+ *   containers (a paragraph, a division, a section, an alert, an emphasis)
+ *   read the style where one is sent: their own words are in it, and, as
+ *   CSS inherits it, what they hold (INHERITANCE-1.13, #4227).
  * - `inGraph`: in a graph, the renderers that call `resolveTextColor` for
  *   a text they draw on the board, but `legend`, whose labels' text color
  *   the `<legend>` spec leaves open (`docs/tags/legend.md`, Open items).
@@ -69,6 +72,13 @@ export const TEXT_STYLE_READERS: {
         text: ["selectedStyle"],
         number: ["selectedStyle"],
         label: ["selectedStyle"],
+        boolean: ["selectedStyle"],
+        p: ["selectedStyle"],
+        section: ["selectedStyle"],
+        containerBlock: ["selectedStyle"],
+        containerInline: ["selectedStyle"],
+        alert: ["selectedStyle"],
+        em: ["selectedStyle"],
         math: ["textStyleWhereDrawn", "selectedStyle"],
         point: ["textStyleWhereDrawn", "selectedStyle"],
         line: ["textStyleWhereDrawn", "selectedStyle"],
@@ -215,6 +225,76 @@ export const DRAWN_BY: Record<string, string[]> = {
         "_shuffleList",
     ],
     label: ["xLabel", "yLabel"],
+    boolean: [
+        "_booleanOperator",
+        "_booleanOperatorOfMath",
+        "and",
+        "booleanList",
+        "hasSameFactoring",
+        "iff",
+        "implies",
+        "isBetween",
+        "isBlank",
+        "isInteger",
+        "isNumber",
+        "matchesPattern",
+        "not",
+        "or",
+        "xor",
+    ],
+    p: ["cascadeMessage"],
+    section: [
+        "activity",
+        "aside",
+        "definition",
+        "document",
+        "example",
+        "exercise",
+        "exercises",
+        "externalContent",
+        "note",
+        "objectives",
+        "paragraphs",
+        "part",
+        "problem",
+        "problems",
+        "proof",
+        "question",
+        "standinForFutureLayoutTag",
+        "subsection",
+        "subsubsection",
+        "task",
+        "theorem",
+    ],
+    containerBlock: [
+        "_matchingItem",
+        "card",
+        "cascade",
+        "column",
+        "conclusion",
+        "description",
+        "div",
+        "introduction",
+        "page",
+        "paginator",
+        "premise",
+        "response",
+        "sbsGroup",
+        "stack",
+        "statement",
+    ],
+    containerInline: [
+        "_lineListComponent",
+        "_textOrInline",
+        "bezierControls",
+        "block",
+        "caption",
+        "choice",
+        "span",
+        "stickyGroup",
+        "title",
+    ],
+    alert: ["term"],
     point: ["equilibriumPoint", "_repeatPointList", "endpoint", "pointList"],
     line: ["equilibriumLine", "bestFitLine"],
     vector: ["controlVectors", "vectorList"],

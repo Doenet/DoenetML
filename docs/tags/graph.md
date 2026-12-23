@@ -722,15 +722,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the input bound to yMin (the scale inputs have theirs)"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
 ```
 
 ```yaml case
@@ -1572,7 +1563,7 @@ expectedFailures:
         ref: "#4069"
         reason: "a grid with a comma is not read"
         fails:
-            - 'after the load: renders k: grid'
+            - "after the load: renders k: grid"
             - 'after the load: unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
             - 'after step 1 (setBoolean): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
             - 'after step 2 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
@@ -2272,28 +2263,6 @@ steps:
       name: mi
       value: y^2
       expect: { shows: "[graph: textInput, mathInput] hello y^{2}" }
-expectedFailures:
-    cells:
-        ref: "#2996, #4153"
-        reason: "anchor and positionFromAnchor are refused on both inputs, with error boxes (#2996 for a math input's anchor, #4153 for the rest); typing still works"
-        fails:
-            - "after the load: shows"
-            - "after the load: $ti.anchor is"
-            - "after the load: $mi.anchor is"
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
 ```
 
 ```yaml case
@@ -3551,41 +3520,12 @@ steps:
               ti: { positionFromAnchor: top }
 expectedFailures:
     cells:
-        ref: "#2985, #2996, #4153"
-        reason: "an input in a graph takes no anchor, positionFromAnchor or draggable"
+        ref: "#4237, #4253"
+        reason: "a drag moves a boolean input held by draggable=\"false\" (#4237), and positionFromAnchor from an input is read as unwritten (#4253)"
         fails:
-            - "after the load: renders ti: it is"
-            - "after the load: renders mi: it is"
-            - "after the load: renders bi: it is"
-            - "after step 1 (drag): renders ti: it is"
-            - "after step 2 (drag): renders mi: it is"
-            - "after step 3 (drag): renders bi: it is"
-            - "after step 4 (typeText): renders ti: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - "after the load: renders ti: positionFromAnchor is"
+            - "after step 3 (drag): renders bi: anchor is"
+            - "after step 4 (typeText): renders ti: positionFromAnchor is"
 ```
 
 ```yaml case

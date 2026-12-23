@@ -86,7 +86,7 @@ fn one(t: ComponentType) -> Value {
     };
     let def = t.def();
     let mut names: Vec<&str> = t.prop_defs().iter().map(|p| p.name).collect();
-    names.extend(def.combined_props.iter().map(|(n, _)| *n));
+    names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
@@ -167,6 +167,10 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     // A conditional's one case written on itself (`condition`), its
     // feedback form's too (outline/choice.rs, #3765).
     ("conditionalContent", &["condition"]),
+    // A case's condition, which its conditional reads (outline/choice.rs).
+    ("case", &["condition"]),
+    // What a collect gathers, read where it settles (`CollectsByAttr`).
+    ("collect", &["componentType"]),
     (
         "aside",
         &[
@@ -409,7 +413,7 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
 pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     let def = t.def();
     let mut names: Vec<&'static str> = t.prop_defs().iter().map(|p| p.name).collect();
-    names.extend(def.combined_props.iter().map(|(n, _)| *n));
+    names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
@@ -509,6 +513,16 @@ pub fn schema() -> Value {
                 props.extend(["pointsInCells", "pointsInRows", "pointsInColumns"].map(|name| {
                     json!({ "name": name, "type": "point", "isArray": true, "numDimensions": 2 })
                 }));
+            }
+            // A math's entries by the current core's names (`$m.x`,
+            // `$m.y`, `$m.z`), which a reference reads of the value it
+            // holds (ADR 0041); a matrix has none (LISTS-1.3).
+            if t.handle_sel().is_some() && !def.flags.matrix {
+                for name in ["x", "y", "z"] {
+                    if !props.iter().any(|p| p["name"] == name) {
+                        props.push(json!({ "name": name, "type": "math" }));
+                    }
+                }
             }
             props
         };

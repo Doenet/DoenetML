@@ -470,3 +470,42 @@ values leaves that coordinate", `matrix.spec` "a matrix times a point",
 and `slider.spec` "bound to a sum of two inputs, one emptied". A midpoint
 `($P+$Q)/2` of two points neither of which a flag holds is not dragged
 (interaction.md, #3374).
+
+## Amendment: an action's target that an iteration makes constant
+
+2026-12-23 (#4120, INHERITANCE-2.3, ACTIONS-1.2). The refuse analysis
+finds nothing for a cell that is a bare constant, as for an action's
+unused slot, and finds a value a scalar operator computes from constants
+alone "computed, nothing written", which the load leaves a warning
+(`doenet-w0223`) since a target computed with no inverse this core knows
+(a line's equation) may be no certain case. Inside a repeat's iteration
+both are certain: the index (`$r[2].i`) and a `<repeatForSequence>`'s
+value (`from` plus a multiple of `step`) are constants of the iteration
+that no request writes.
+
+- An action every cell of whose target is a constant, one at least a
+  value, of an element in a repeat's iteration, is `Nowhere`: an error at
+  load (`cells-action-never-acts`), boxing the action.
+- So is one whose target a scalar operator computes from such constants
+  alone (the constants of the program: a constant, or a given value no
+  student's action writes), at most eight operators deep, where the
+  analysis found it unwritten.
+- A reader bound by the author to such a value (an input bound to a
+  `<repeatForSequence>`'s value) can never land either: the binding's
+  warning (`cells-request-lands-nowhere`, #3178).
+- An action whose target cell a reader asks already (an input bound to
+  the target) takes that reader's finding, where the analysis asks each
+  cell once.
+- Outside an iteration a constant target (a `<number>` written as `2+3`)
+  keeps what it had: no diagnostic, and the click changes nothing.
+  Open question: ACTIONS-1.2 makes a target "computed by an operator that
+  can't run backward" an error at load, but says nothing of a formula of
+  constants alone, which has no changeable value to run back to; until it
+  does, the current behavior stays.
+
+Tests: `update_value.spec` "a repeat's index and a repeatForSequence's
+value can't be an action's target" and "a repeatForSequence's value an
+input is bound to can't be an action's target"; repeat.md "an
+updateValue on the index of a literal for is an error at load";
+inheritance.md "a repeatForSequence's value is fixed against an input, a
+warning at the binding, and against an updateValue, an error at load".

@@ -8,8 +8,10 @@
 
 use super::plan_list;
 use crate::compile::api::*;
+use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
+use crate::program::{OpSpec, VecOp};
 
 component! {
     /// `<chart type="bar">4 9 2</chart>`: a chart of the values `4`, `9`
@@ -29,6 +31,13 @@ component! {
         // Read by the viewer, which names the chart by it.
         r#type: by_planner { rendered },
         numSeries: by_planner,
+        // The aspect ratio and the bars' width it is drawn with: as
+        // written where the drawing can use it, else the current core's
+        // default (1.5, 0.8); made only where read (ADR 0127).
+        aspectRatio: by_planner { derived },
+        barWidth: by_planner { derived },
+        // Its last `<title>` child's text, else empty.
+        title: by_planner { text, derived },
         hide: display,
         // Attributes read back as the current core shows them (ADR 0124).
         closed: echo_choice(&["left", "right"]),
@@ -49,6 +58,8 @@ component! {
     }
     attributes {
         r#type: Text,
+        aspectRatio: Value,
+        barWidth: Value,
         // Read by the current core's drawing alone.
         categories: Written,
     }
@@ -58,6 +69,38 @@ component! {
 
 /// The types a chart may be (the current core's `DRAWABLE_TYPES`).
 const TYPES: [&str; 6] = ["bar", "line", "scatter", "pie", "box", "histogram"];
+
+/// The current core's aspect ratio and bar width where none usable is
+/// written, and the widest a chart is drawn, in pixels (`widthsBySize.full`).
+const DEFAULT_ASPECT_RATIO: f64 = 1.5;
+const DEFAULT_BAR_WIDTH: f64 = 0.8;
+const FULL_WIDTH: f64 = 850.0;
+
+/// The current core's warning for a bar width that is no fraction of a
+/// slot.
+const BAR_WIDTH_INVALID: &str = "doenet-w0143";
+
+/// A number attribute as the drawing uses it: the value written where
+/// `ok` (a 0/1 port over it) says it can be used, else `default`; the
+/// default when none is written.
+fn checked(
+    wiring: &mut ElemWiring,
+    written: Option<Source>,
+    default: f64,
+    ok: impl FnOnce(&mut ElemWiring, Port) -> Port,
+) -> Wire {
+    let Some(written) = written else {
+        return Wire::constant(default);
+    };
+    let x = wiring.hidden(written);
+    let ok = ok(wiring, x);
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, ok, 1.0));
+    let default = wiring.hidden(Source::constant(default));
+    Wire::from(Source::vector(
+        VecOp::Choose { n: 2 },
+        vec![pick, default, x],
+    ))
+}
 
 /// The warning for a chart with no type it knows.
 const NO_TYPE: &str = "cells-chart-no-type";
@@ -94,9 +137,79 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::undefined(w)
         }
     };
+    let aspect_ratio = match ctx.reads_prop("aspectRatio") {
+        // Positive, and a height at the widest it is drawn (850 pixels)
+        // that is finite, as the current core checks it.
+        true => checked(
+            &mut wiring,
+            attrs.aspectRatio,
+            DEFAULT_ASPECT_RATIO,
+            |w, x| {
+                let zero = w.hidden(Source::constant(0.0));
+                let positive = w.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+                let full = w.hidden(Source::constant(FULL_WIDTH));
+                let height = w.hidden(Source::computed(OpSpec::Div, vec![full, x]));
+                let finite = w.hidden(Source::computed(OpSpec::IsFinite, vec![height]));
+                let x_finite = w.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
+                let both = w.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
+                w.hidden(Source::computed(OpSpec::Mul, vec![both, x_finite]))
+            },
+        ),
+        false => Wire::absent(),
+    };
+    // Greater than 0 and at most 1: a fraction of its slot.
+    let in_range = |text: &str| {
+        text.trim()
+            .parse::<f64>()
+            .is_ok_and(|x| x > 0.0 && x <= 1.0)
+    };
+    if let Some(text) = ctx.written_attr_text("barWidth")
+        && text.trim().parse::<f64>().is_ok()
+        && !in_range(&text)
+    {
+        ctx.warn(
+            BAR_WIDTH_INVALID,
+            &format!(
+                "<chart barWidth=\"{}\"> is no fraction of a slot (greater than 0 and at most 1): the bars are drawn {DEFAULT_BAR_WIDTH} wide",
+                text.trim()
+            ),
+        );
+    }
+    let bar_width = match ctx.reads_prop("barWidth") {
+        true => checked(&mut wiring, attrs.barWidth, DEFAULT_BAR_WIDTH, |w, x| {
+            let zero = w.hidden(Source::constant(0.0));
+            let positive = w.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+            let one = w.hidden(Source::constant(1.0));
+            let over = w.hidden(Source::computed(OpSpec::Lt, vec![one, x]));
+            let at_most = w.hidden(Source::computed(OpSpec::Not, vec![over]));
+            w.hidden(Source::computed(OpSpec::Mul, vec![positive, at_most]))
+        }),
+        false => Wire::absent(),
+    };
+    let title = match ctx.reads_prop("title") {
+        false => Wire::absent(),
+        true => match ctx.kept_child_text(ComponentType::Title) {
+            Some(Some(text)) => {
+                let id = ctx.intern(&text);
+                Source::Leaf(Leaf::GivenText(Some(id))).into()
+            }
+            _ => match ctx.kept_child(ComponentType::Title) {
+                Some(title) => title
+                    .port(crate::components::containers::title::VALUE)
+                    .into(),
+                None => {
+                    let id = ctx.intern("");
+                    Source::Leaf(Leaf::GivenText(Some(id))).into()
+                }
+            },
+        },
+    };
     wiring.set_planned(Planned {
         r#type,
         numSeries: Wire::constant(1.0),
+        aspectRatio: aspect_ratio,
+        barWidth: bar_width,
+        title,
     });
     Ok(wiring)
 }

@@ -844,3 +844,40 @@ fn a_cycle_through_ref_copies_is_reported() {
         assert_eq!(cycles, marks, "{src}: {:?}", doc.diagnostics());
     }
 }
+
+/// A graphical object's `styleNumber` given by a reference to a 0 the
+/// DoenetML decides is a warning at the attribute; a 0 something writes,
+/// or one an input gives, is none (ADR 0126, decision 5).
+#[test]
+fn a_style_0_the_doenetml_decides_through_a_reference_is_a_warning() {
+    let at = |src: &str| {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-i0048")
+            .map(|d| (d.kind, d.attribute.clone()))
+            .collect::<Vec<_>>()
+    };
+    let graph = |n: &str| {
+        format!(
+            r#"{n}<graph fixed><shortDescription>g</shortDescription><point name="P" styleNumber="$n"/></graph>"#
+        )
+    };
+    assert_eq!(
+        at(&graph(r#"<number name="n">0</number>"#)),
+        vec![(DiagnosticKind::Warning, Some("styleNumber".to_string()))]
+    );
+    assert!(at(&graph(r#"<number name="n">2</number>"#)).is_empty());
+    assert!(
+        at(&graph(
+            r#"<mathInput name="n" prefill="0"><label>n</label></mathInput>"#
+        ))
+        .is_empty()
+    );
+    assert!(
+        at(&graph(
+            r#"<number name="n">0</number><mathInput bindValueTo="$n"><label>n</label></mathInput>"#
+        ))
+        .is_empty()
+    );
+}

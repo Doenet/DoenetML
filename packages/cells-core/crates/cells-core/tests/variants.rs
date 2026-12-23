@@ -370,3 +370,49 @@ fn a_reload_brings_back_a_free_samplers_draws_in_any_variant() {
         assert_eq!(text(&reloaded, "p"), drawn, "variant {index}");
     }
 }
+
+/// A load's own seed, apart from the variant's, is what a sampler the
+/// variant does not determine draws from: a new load in the same variant
+/// with another load seed draws again, the same one draws the same, and a
+/// reload's state brings back the draws (#3011). With
+/// `variantDeterminesSeed` the variant alone decides.
+#[test]
+fn a_load_seed_redraws_a_free_sampler_in_the_same_variant() {
+    let load = |source: &str, load_seed: u64| {
+        let json = dast_json(source);
+        Document::load(
+            json.as_bytes(),
+            LoadOptions {
+                variant: Some(1.0),
+                load_seed: Some(load_seed),
+                prune: false,
+                ..Default::default()
+            },
+        )
+        .unwrap_or_else(|e| panic!("{source}: {e}"))
+        .0
+    };
+    let free = r#"<p name="p"><samplePrimeNumbers numSamples="5" to="10000"/></p>"#;
+    let a = text(&load(free, 1), "p");
+    assert_ne!(
+        text(&load(free, 2), "p"),
+        a,
+        "another load seed draws again"
+    );
+    assert_eq!(
+        text(&load(free, 1), "p"),
+        a,
+        "the same load seed draws the same"
+    );
+    let saved = load(free, 1).save_state();
+    let mut reloaded = load(free, 9);
+    reloaded.restore_state(&saved).unwrap();
+    assert_eq!(text(&reloaded, "p"), a, "a reload brings back the draws");
+    let seeded =
+        r#"<p name="p"><samplePrimeNumbers numSamples="5" to="10000" variantDeterminesSeed/></p>"#;
+    assert_eq!(
+        text(&load(seeded, 1), "p"),
+        text(&load(seeded, 2), "p"),
+        "with variantDeterminesSeed the variant decides"
+    );
+}

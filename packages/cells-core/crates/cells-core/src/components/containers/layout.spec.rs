@@ -93,4 +93,13 @@ spec! {
                   <text name="a">$t.tableName|$u.tableName|$u.title|$w.tableName</text>"#;
         expect { "a.value" = "Table 1|Table 2|Data|Table 3" }
     }
+
+    // A `<latex>`'s LaTeX read back, that read as math, and its number
+    // (#2866).
+    case "a latex's value, math and number" {
+        doenet r#"<math name="x">y^2</math><latex name="l">\frac{1}{2} $x</latex><latex name="k">3+4</latex>
+                  <text name="t">$l.value|$l.latex|$k.number|$k.numCharacters</text><math name="m">$k.math</math>"#;
+        expect { "t.value" = "\\frac{1}{2} y^{2}|\\frac{1}{2} y^{2}|7|3", "m.value" = 7 }
+        diagnostics []
+    }
 }

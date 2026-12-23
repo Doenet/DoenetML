@@ -867,11 +867,9 @@ steps:
                 }
 expectedFailures:
     cells:
-        ref: "#2996"
-        reason: "an entry of a math input's matrix is its row as a tuple, ( 2 ), where the case shows a 1 by 1 matrix; and an index read from an input is an info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index a reader enters is a permanent info at compile, doenet-i0054, here into the value of the input it indexes too"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
             - 'after the load: unexpected info doenet-i0054 at "$mi.matrix[$i]"'
@@ -1606,11 +1604,9 @@ expect: { shows: '[A \cup B] [A \cup B] A \cup B|A \cup B' }
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex is read as literal LaTeX: a reference is doenet-e0090"
+        reason: "the box shows the value's LaTeX, not the LaTeX the named element writes: the view reads prefillLatex only as literal text"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$u\""'
-            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$um\""'
 ```
 
 ```yaml case
@@ -1676,10 +1672,9 @@ expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, 
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex written with a reference is refused (doenet-e0090), so the box shows a blank, not the <m>'s LaTeX"
+        reason: "the box shows a blank, not the <m>'s LaTeX: the view reads prefillLatex only as literal text"
         fails:
             - "after the load: mi shows"
-            - "after the load: unexpected error doenet-e0090 at \"prefillLatex=\\\"$h\\\"\""
 ```
 
 ## Bound to a value

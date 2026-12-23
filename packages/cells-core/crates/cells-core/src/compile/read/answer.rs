@@ -891,6 +891,34 @@ impl SourceReader<'_> {
         ar.push_ref(plan)
     }
 
+    /// Whether `n` is a `<group>`, with no attribute, holding awards and
+    /// nothing else but blank text: in an answer, its awards are the
+    /// answer's (#3709, #3668).
+    pub(in crate::compile) fn is_group_of_awards(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element
+            || !ComponentType::from_tag(d.str(n)).is_some_and(|ty| ty.plays(Role::Group))
+            || d.attrs(n).next().is_some()
+        {
+            return false;
+        }
+        let mut awards = 0;
+        for &c in d.children(n) {
+            match d.kind(c) {
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(c))
+                        .is_some_and(|ty| ty.plays(Role::Award)) =>
+                {
+                    awards += 1
+                }
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                NodeKind::Other => {}
+                _ => return false,
+            }
+        }
+        awards > 0
+    }
+
     /// How many references a `<considerAsResponses>` (at `el`) holds.
     pub(in crate::compile) fn considered_count(&self, el: NodeId) -> usize {
         self.dast

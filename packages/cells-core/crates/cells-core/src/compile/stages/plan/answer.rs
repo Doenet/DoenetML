@@ -1918,7 +1918,15 @@ impl<'a> Planning<'a> {
                 Some(x) => self.rd.plan_value_elem(&mut self.ar, x, n),
                 None => return Ok(None),
             },
-            NodeKind::Macro => self.rd.plan_ref(&mut self.ar, t, scope, n)?,
+            // What no plan names (a select of several, read as its picks,
+            // #3668) is no text list.
+            NodeKind::Macro => match self.rd.plan_ref(&mut self.ar, t, scope, n) {
+                Ok(p) => p,
+                Err(_) if self.rd.select_picks(&mut self.ar, t, scope, n).is_some() => {
+                    return Ok(None);
+                }
+                Err(error) => return Err(error),
+            },
             _ => return Ok(None),
         };
         let texts = self
@@ -2330,6 +2338,9 @@ impl<'a> Planning<'a> {
                     labelIsName: Source::absent(),
                     asToggleButton: Source::absent(),
                     positionFromAnchor: Source::absent(),
+                    // Placed nowhere: at the origin, as unwritten.
+                    anchorX: Source::constant(0.0),
+                    anchorY: Source::constant(0.0),
                 }
                 .into_vec();
                 bi
@@ -2881,6 +2892,11 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, k, n)?;
+                    // A reference that names nothing is an error at it,
+                    // reported where it is written; no response.
+                    if self.ar.refs[p.index()].names_nothing() {
+                        continue;
+                    }
                     let named = self.rd.input_named(&self.ar, t, p);
                     let input =
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
@@ -3152,15 +3168,95 @@ impl<'a> Planning<'a> {
             .collect();
         if let [n] = kept[..] {
             match d.kind(n) {
-                crate::dast::NodeKind::Element => {
-                    return crate::components::ComponentType::from_tag(d.str(n))
-                        .is_some_and(crate::components::values::list::is_list);
-                }
+                crate::dast::NodeKind::Element => return self.written_math_list(n),
                 crate::dast::NodeKind::Macro => {
-                    return self
-                        .rd
-                        .plan_ref(&mut self.ar, t, scope, n)
-                        .is_ok_and(|p| self.rd.names_a_list(&self.ar, t, p));
+                    // A select picking several maths, named whole (#3668).
+                    if self.rd.select_picks(&mut self.ar, t, scope, n).is_some() {
+                        return self
+                            .rd
+                            .plan_whole_select(&mut self.ar, t, scope, n)
+                            .is_some_and(|(_, cid)| {
+                                self.rd.option_types(cid).iter().all(|ty| {
+                                    ty.and_then(|ty| ty.text_kind()).is_some_and(|k| {
+                                        matches!(
+                                            k,
+                                            crate::components::TextKind::Number(_)
+                                                | crate::components::TextKind::Grouped(_)
+                                                | crate::components::TextKind::Math(..)
+                                                | crate::components::TextKind::Held(_)
+                                        )
+                                    })
+                                })
+                            });
+                    }
+                    let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, n) else {
+                        return false;
+                    };
+                    // A group of one reference is what it names (#3668).
+                    let p = self.rd.group_of_one_ref(&mut self.ar, t, p).unwrap_or(p);
+                    if self.rd.names_a_list(&self.ar, t, p) {
+                        return true;
+                    }
+                    // A select's pick, every option holding one list of
+                    // maths (#3668).
+                    if let [
+                        ..,
+                        Step::Elem(x),
+                        Step::Item(crate::components::Collection::Picks, _),
+                    ] = self.ar.refs[p.index()].steps[..]
+                        && self.ar.refs[p.index()].prop.is_none()
+                        && self.ar.refs[p.index()].hops == 0
+                        && let Body::Choice(cid) = self.rd.referent_row(t, x).body
+                    {
+                        let branches = self.rd.choice(cid).branches.clone();
+                        if !branches.is_empty()
+                            && branches.iter().all(|&b| {
+                                self.rd.one_elem(b).is_some_and(|k| {
+                                    let node = self.rd.referent_row(b, k).node;
+                                    node != NodeId::NONE && self.written_math_list(node)
+                                })
+                            })
+                        {
+                            return true;
+                        }
+                        // Options of text alone, each a math with a comma
+                        // outside brackets (`<option>1, 2</option>`).
+                        let sel = self.rd.referent_row(t, x).node;
+                        let options: Vec<NodeId> = d
+                            .children(sel)
+                            .iter()
+                            .copied()
+                            .filter(|&o| d.kind(o) == crate::dast::NodeKind::Element)
+                            .collect();
+                        return sel != NodeId::NONE
+                            && !options.is_empty()
+                            && options.iter().all(|&o| {
+                                d.str(o) == "option"
+                                    && d.children(o)
+                                        .iter()
+                                        .all(|&c| d.kind(c) == crate::dast::NodeKind::Text)
+                                    && crate::components::one_value::comma_outside_brackets(
+                                        &d.children(o)
+                                            .iter()
+                                            .map(|&c| d.str(c))
+                                            .collect::<String>(),
+                                    )
+                            });
+                    }
+                    // A collection of maths, or a group of one, named
+                    // whole (#3668).
+                    let plan = &self.ar.refs[p.index()];
+                    return plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && self
+                            .rd
+                            .static_target(&self.ar, t, p)
+                            .is_some_and(|(rt, re)| {
+                                let node = self.rd.referent_row(rt, re).node;
+                                node != NodeId::NONE
+                                    && d.str(node) != "list"
+                                    && self.written_math_list(node)
+                            });
                 }
                 _ => {}
             }
@@ -3174,6 +3270,77 @@ impl<'a> Planning<'a> {
             }
         }
         crate::components::one_value::comma_outside_brackets(&text)
+    }
+
+    /// Whether element `n`, written as an answer's or an award's content,
+    /// is a list of maths: a typed list, a `<collect>` of maths or
+    /// numbers, or a `<group>` of one of those (ANSWERS-1.8, #3668).
+    fn written_math_list(&self, n: NodeId) -> bool {
+        let d = self.rd.dast;
+        if d.kind(n) != crate::dast::NodeKind::Element {
+            return false;
+        }
+        match d.str(n) {
+            // A select of a literal number of several picks: the list of
+            // them (#3668).
+            "select" => d
+                .attr_peek(n, "numToSelect")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1)),
+            "collect" => d
+                .attr_peek(n, "componentType")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|ty| {
+                    matches!(
+                        ty.trim().to_ascii_lowercase().as_str(),
+                        "math" | "number" | "integer"
+                    )
+                }),
+            // A `<list>` with no type is one of maths (LISTS-1.8).
+            "list" => d.attr_peek(n, "type").is_none_or(|a| {
+                self.rd.attr_text(a).is_some_and(|ty| {
+                    matches!(
+                        ty.trim().to_ascii_lowercase().as_str(),
+                        "math" | "number" | "integer" | "point" | "vector" | "tuple"
+                    )
+                })
+            }),
+            // A conditional whose every case holds one list (#3668).
+            "conditionalContent" => {
+                let cases: Vec<NodeId> = d
+                    .children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| d.kind(c) == crate::dast::NodeKind::Element)
+                    .collect();
+                !cases.is_empty()
+                    && cases.iter().all(|&c| {
+                        matches!(d.str(c), "case" | "else") && {
+                            let mut kids =
+                                d.children(c).iter().copied().filter(|&k| !self.rd.is_blank(k));
+                            matches!((kids.next(), kids.next()), (Some(one), None) if self.written_math_list(one))
+                        }
+                    })
+            }
+            "group" if d.attrs(n).all(|a| d.attr_name(a) == "name") => {
+                let mut kids = d
+                    .children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| !self.rd.is_blank(c));
+                match (kids.next(), kids.next()) {
+                    // Text with a comma outside brackets, a list of what
+                    // it writes (`<group>1, 2</group>`).
+                    (Some(one), None) if d.kind(one) == crate::dast::NodeKind::Text => {
+                        crate::components::one_value::comma_outside_brackets(d.str(one))
+                    }
+                    (Some(one), None) => self.written_math_list(one),
+                    _ => false,
+                }
+            }
+            tag => crate::components::ComponentType::from_tag(tag)
+                .is_some_and(crate::components::values::list::is_list),
+        }
     }
 
     fn plan_implicit_input(&mut self, t: TemplateId, e: ElemId) -> Result<ElemId> {

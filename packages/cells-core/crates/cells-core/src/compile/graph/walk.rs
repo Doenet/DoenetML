@@ -583,7 +583,7 @@ impl<'c> Stamp<'c> {
                 }
                 return (nodes, label);
             }
-            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let spec = crate::components::derived::indexed_spec(op, entries.len());
             let node = self.op(t, spec, inputs);
             // A text's piece by its index (`$t.words[2]`, #2988), as a
             // build takes it.
@@ -881,7 +881,9 @@ impl<'c> Stamp<'c> {
                     if ty.default_prop().is_some()
                         || (self.children(c).iter().all(|&k| {
                             let kt = self.component_type(k);
-                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                            kt.math_list_ports().is_some()
+                                || kt.value_typed_by_element()
+                                || kt.lists_as_coords()
                         }) && (!matches!(c, Comp::Elem(t, e)
                             if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }))
                             || self.children(c).len() == 1)) =>

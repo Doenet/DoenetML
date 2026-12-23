@@ -272,6 +272,8 @@ function nameOf(
     sf: ts.SourceFile,
 ): string | undefined {
     if (node === undefined) return undefined;
+    // a name written with a type (`what as string`) is the name inside it
+    if (ts.isExpression(node)) node = bare(node);
     if (ts.isTemplateExpression(node)) {
         return sourceText(node, sf).slice(1, -1);
     }

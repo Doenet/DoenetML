@@ -60,11 +60,6 @@
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
         ]
     },
-    "reference/mathInput.mdx#ca2ef5fbdc": {
-        "ref": "#2996",
-        "reason": "rawRendererValue is an unknown prop on <mathInput>",
-        "fails": ["after step 1 (editMath): shows"]
-    },
     "reference/mathInput.mdx#d830b32878": {
         "ref": "#3630",
         "reason": "the box shows the value, not the LaTeX typed",
