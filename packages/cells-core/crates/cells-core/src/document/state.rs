@@ -379,7 +379,7 @@ impl Document {
             self.built.exact.insert(cell, h);
         }
         self.recompute();
-        self.carry_exact();
+        let _ = self.carry_exact();
         if !self.structure_settled() {
             self.rebuild()?;
         }
