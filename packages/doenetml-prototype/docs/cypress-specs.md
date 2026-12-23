@@ -534,9 +534,8 @@ reload/host cases, which move to family 7.
      - `docViewerFailedRestoreHold.cy.js` (`doenetml`'s component spec
        `DoenetViewer.failedRestoreHold.cy.tsx`, #2759): a host's error answer to
        `SPLICE.getState` is a notice beside the document, and the reports are held back until
-       the reader replaces the saved work or a later answer restores it. The cases for saved
-       work in a format the core can't read (#1944) are not ported: the prototype doesn't
-       tell the reader of those yet;
+       the reader replaces the saved work or a later answer restores it; saved work in a
+       format the core can't read (#1944) is told of and held for in the same way;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
        `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
