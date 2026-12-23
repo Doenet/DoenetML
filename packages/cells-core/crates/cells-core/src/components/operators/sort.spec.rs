@@ -181,6 +181,13 @@ spec! {
         expect { "s1.value" = 1, "sl1.value" = 2, "sl.numItems" = 2 }
     }
 
+    // LISTS-2.5: a derived prop (a paragraph's `text`, ADR 0127) is
+    // planned for the sort that names it, read nowhere else.
+    case "a sort of content by its text" {
+        doenet r#"<sort name="s" sortByProp="text"><p>b</p><p>a</p><p>c</p></sort>"#;
+        expect { "s.componentOrder" = [2, 1, 3] }
+    }
+
     case "a sort of components must name sortByProp" {
         doenet r#"<sort name="s"><p>a</p><p>b</p></sort>"#;
         diagnostics["cells-unsupported"]

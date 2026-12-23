@@ -175,13 +175,6 @@ expect:
     shows: "[graph] ⟦e0106⟧"
     diagnostics:
         - { level: error, marks: $g.grid, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`$g.grid` reads the grid"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$g.grid"'
 ```
 
 ```yaml case
@@ -204,6 +197,10 @@ steps:
       name: ci
       index: 4
       expect: { showsOf: [{ name: p, shows: "u + u|2 u" }] }
+    - do: choose
+      name: ci
+      index: 1
+      expect: { showsOf: [{ name: p, shows: "x + x|2 x" }] }
 expectedFailures:
     cells:
         ref: "#3723"
@@ -213,6 +210,7 @@ expectedFailures:
             - "after step 1 (choose): p shows"
             - "after step 2 (choose): p shows"
             - "after step 3 (choose): p shows"
+            - "after step 4 (choose): p shows"
 ```
 
 ```yaml case
@@ -381,12 +379,6 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: "⟦⟧" }], diagnostics: &d [{ level: error, marks: '<point extend="$ci.selectedValue"/>' }] }
 steps:
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "3" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "numWords of a text made from the chosen choice is NaN"
-        fails:
-            - "after step 1 (choose): p shows"
 ```
 
 ```yaml case
@@ -476,7 +468,8 @@ expectedFailures:
 **Rule.** An answer's responses are reached by name, and each has its own type, decided at load:
 an input's type, or the tag of the component that is the response. `$a.currentResponses.ti` of a
 `<textInput name="ti">` is a text beside a `<mathInput>`'s math. A response missing now has the
-type it has when it is there: a text `＿`, a math `＿`, a number `NaN`, a boolean `false`. A
+type it has when it is there: a text `＿`, a math `＿`, a number `＿`, a boolean `false`. A
+number computed from a blank is recorded as `＿` too, and `0/0` as `NaN` (VALUES-2.3). A
 response from a `<conditionalContent>` has the type every case gives it, as CHOICES-1.5 types a
 name; a math in one case and a text in another is an error at the `<conditionalContent>`, with
 its error box in place of it.
@@ -495,10 +488,10 @@ its error box in place of it.
 
 **Related.** TYPES-2.1, TYPES-2.3, TYPES-2.4, ANSWERS-1.2, ANSWERS-2.1, CHOICES-1.5, VALUES-1.2.
 
-**Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response
-reached through an index, and a response from a `<conditionalContent>` whose cases are all maths
-are `e0091` though written; a missing list response isn't given its entry type), #4481 (a line
-response is typed as a text).
+**Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response reached
+through an index, and a response from a `<conditionalContent>` whose cases are all maths are `e0091`
+though written; a missing list response isn't given its entry type), #4565 (the JavaScript core: a
+number computed from a blank is recorded as `NaN`), #4481 (a line response is typed as a text).
 
 **Cases.**
 
@@ -712,11 +705,16 @@ steps:
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: {} }
     - { do: submit, name: a4, expect: {} }
-    - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [] [answer] [answer] [answer] [answer] [answer] ＿ | NaN | ＿ | ＿ | ＿" } }
+    - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [] [answer] [answer] [answer] [answer] [answer] ＿ | ＿ | ＿ | ＿ | ＿" } }
 expectedFailures:
+    js:
+        ref: "#4565"
+        reason: "a number computed from a blank is recorded as NaN"
+        fails:
+            - "after step 5 (submit): shows"
     cells:
-        ref: "#3680"
-        reason: "a point is not made from a response that is an entry of a point list, a missing text response shows empty, not a blank, and a number isResponse shows the blank, not NaN (#2982)"
+        ref: "#3444, #3722, #3743"
+        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank"
         fails:
             - "after step 5 (submit): shows"
 ```
@@ -761,6 +759,33 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a number response computed from a blank is recorded as a blank, and one with no value as NaN
+principle: [VALUES-2.3]
+doenetML: |
+    <mathInput name="mi"/><answer name="a"><award><when><number isResponse>2$mi</number> = 6</when></award></answer><answer name="c"><award><when><number isResponse>0/0</number> = 1</when></award></answer>
+    <p name="p">[$a.submittedResponse] [$c.submittedResponse]</p>
+expect: { showsOf: [{ name: p, shows: "[＿] [＿]" }] }
+steps:
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "[＿] [NaN]" }] } }
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[6] [NaN]" }] } }
+expectedFailures:
+    js:
+        ref: "#4565"
+        reason: "the response is recorded as NaN"
+        fails:
+            - "after the load: p shows"
+            - "after step 2 (submit): p shows"
+    cells:
+        ref: "#4338"
+        reason: "a number an award reads isn't recorded as the response: the answer records the input instead, or a blank"
+        fails:
+            - "after step 2 (submit): p shows"
+            - "after step 4 (submit): p shows"
+```
+
+```yaml case
 name: a value read inside a math, a floor or a sum in an award is recorded as the number, math, boolean or text it is, and a missing one as a missing value of its type
 principle: ANSWERS-2.1
 doenetML: |
@@ -788,13 +813,17 @@ steps:
     - { do: submit, name: "r[2].a", expect: {} }
     - do: submit
       name: r[2].x
-      expect: { showsOf: [{ name: o, shows: "2|true" }, { name: o2, shows: "NaN" }, { name: o3, shows: "false" }, { name: tx, shows: "b|＿" }, { name: c, shows: "1 1 1 1|1 1 1|0 0 0" }] }
+      expect: { showsOf: [{ name: o, shows: "2|true" }, { name: o2, shows: "＿" }, { name: o3, shows: "false" }, { name: tx, shows: "b|＿" }, { name: c, shows: "1 1 1 1|1 1 1|0 0 0" }] }
 expectedFailures:
-    cells:
-        ref: "#4338, #3688"
-        reason: "a missing entry an award reads is recorded as a blank, not as its type's missing value, and a text response is typed as a math"
+    js:
+        ref: "#4565"
+        reason: "a missing number response is recorded as NaN, not as a blank"
         fails:
             - "after step 10 (submit): o2 shows"
+    cells:
+        ref: "#4338, #3688, #4610"
+        reason: "a missing boolean entry an award reads is recorded as a blank, not false, a text response is typed as a math, and a missing number is NaN after a reload"
+        fails:
             - "after step 10 (submit): tx shows"
             - "after step 10 (submit): o3 shows"
 ```
@@ -817,7 +846,7 @@ steps:
     - { do: submit, name: k, expect: {} }
     - { do: submit, name: g.h, expect: {} }
     - { do: submit, name: w, expect: {} }
-    - { do: submit, name: z, expect: { showsOf: [{ name: p, shows: "NaN 0|NaN 0|NaN 0" }, { name: q, shows: "3 2 1|x 3 4 0" }] } }
+    - { do: submit, name: z, expect: { showsOf: [{ name: p, shows: "＿ 0|＿ 0|＿ 0" }, { name: q, shows: "3 2 1|x 3 4 0" }] } }
     - { do: choose, name: c, index: 2, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: k, expect: {} }
@@ -825,6 +854,11 @@ steps:
     - { do: submit, name: w, expect: {} }
     - { do: submit, name: z, expect: { showsOf: [{ name: p, shows: "2 1|2 1|2 1" }, { name: q, shows: "3 2 1|x 3 4 1" }] } }
 expectedFailures:
+    js:
+        ref: "#4565"
+        reason: "a missing number response is recorded as NaN, not as a blank"
+        fails:
+            - "after step 5 (submit): p shows"
     cells:
         ref: "#4338"
         reason: "a choice input's place, a number and the answer's own input beside them aren't all recorded as responses"
@@ -867,8 +901,13 @@ steps:
     - { do: submit, name: "r[1].k", expect: {} }
     - do: submit
       name: r[2].k
-      expect: { showsOf: [{ name: p1, shows: "6|y|6|6|6|6" }, { name: p2, shows: "NaN|＿|NaN|NaN|NaN|NaN" }, { name: c, shows: "1 1 1|0 0 0 0" }, { name: n, shows: "2 2" }] }
+      expect: { showsOf: [{ name: p1, shows: "6|y|6|6|6|6" }, { name: p2, shows: "＿|＿|＿|＿|＿|＿" }, { name: c, shows: "1 1 1|0 0 0 0" }, { name: n, shows: "2 2" }] }
 expectedFailures:
+    js:
+        ref: "#4565"
+        reason: "a missing number response is recorded as NaN, not as a blank"
+        fails:
+            - "after step 16 (submit): p2 shows"
     cells:
         ref: "#3679, #4338"
         reason: "referencesAreResponses on an award is refused, and an entry an award reads isn't always recorded, so it isn't counted, shows a blank and can earn credit"
@@ -892,7 +931,6 @@ expectedFailures:
             - 'after step 14 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
             - 'after step 15 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
             - "after step 16 (submit): p1 shows"
-            - "after step 16 (submit): p2 shows"
             - "after step 16 (submit): c shows"
             - "after step 16 (submit): n shows"
             - 'after step 16 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
@@ -929,17 +967,18 @@ doenetML: |
 expect: {}
 steps:
     - { do: submit, name: t, expect: { showsOf: [{ name: p, shows: "＿ 0" }] } }
-    - { do: submit, name: n, expect: { showsOf: [{ name: q, shows: "NaN 0" }] } }
+    - { do: submit, name: n, expect: { showsOf: [{ name: q, shows: "＿ 0" }] } }
     - { do: choose, name: ct, index: 2, expect: {} }
     - { do: submit, name: c, expect: { showsOf: [{ name: s, shows: "two 1" }] } }
     - { do: setBoolean, name: b, value: false, expect: {} }
     - { do: submit, name: c, expect: { showsOf: [{ name: s, shows: "＿ 0" }] } }
 expectedFailures:
     js:
-        ref: "#4448"
-        reason: "the value of a choice no longer shown is recorded as an empty text, not a blank"
+        ref: "#4448, #4565"
+        reason: "the value of a choice no longer shown is recorded as an empty text, and a missing number as NaN, not as a blank"
         fails:
             - "after step 6 (submit): s shows"
+            - "after step 2 (submit): q shows"
     cells:
         ref: "#4447, #3688, #4338, #4555"
         reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
@@ -1173,7 +1212,9 @@ before any reference. A reference there is an error at the
 attribute: `type="$t"` and `componentType="$t"` are errors alike, and the tag is made without
 the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched exactly
 (NAMES-1.1): `type="Text"` is applied as `text` with a warning for one release, as
-`componentType="Math"` is, and then becomes an error.
+`componentType="Math"` is, and then becomes an error. `letters`, which a `<sequence>`, a
+`<repeatForSequence>`, a `<selectFromSequence>` and an `<animateFromSequence>` take beside the tag
+names, is matched the same way.
 
 **Examples.**
 | Written | Result |
@@ -1185,6 +1226,7 @@ the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched ex
 | `<text name="t">latex</text><math format="$t">pi x</math>` | shows `latex πx`, an error at `format="$t"`: the math reads its content as text, where `pi` is π (as LaTeX it would be `p i x`) |
 | `<boolean name="b">false</boolean><math splitSymbols="$b">xyz</math>` | shows `false x y z`, an error at `splitSymbols="$b"` |
 | `<select name="s" type="Text">a b</select><point extend="$s"/>` | warning at `type="Text"`; the values are texts, so error at `<point extend="$s"/>` |
+| `<p><sequence type="LETTERS" from="a" to="c"/></p>` | shows `a, b, c`, a warning at `type="LETTERS"` |
 
 **Exceptions.** Three attributes named `type` choose a kind of something, not a type, and are
 keywords that may be one reference (ATTRIBUTES-1.2), like `simplify`: `<chart type>` (`bar`, …),
@@ -1195,11 +1237,14 @@ type is named.
 
 **Related.** TYPES-2.1, NAMES-1.1, DIAGNOSTICS-2.8, ATTRIBUTES-1.2.
 
-**Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
-a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
-takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols`, `functionSymbols` and `parseScientificNotation`, and an
-`<answer>`'s or an `<award>`'s `splitSymbols` and `parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading
-settings take a reference).
+**Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take a
+reference; a type in another case is `w0145` and read as no type, or, on an `<answer>` or an
+`<updateValue>`, applied with no warning), #2756 (`selectMultiple` takes a
+reference), #3482 (a `<math>`'s `format`, `splitSymbols`, `functionSymbols` and
+`parseScientificNotation`, and an `<answer>`'s or an `<award>`'s `splitSymbols` and
+`parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading settings take a
+reference), #4566 and #4567 (a type in another case has no warning: of a `<sequence>` and the tags
+like it in the JavaScript core, and of any but a `<list>` in the cells core).
 
 **Cases.**
 
@@ -1302,6 +1347,39 @@ expectedFailures:
         reason: "the math isn't made: its error box stands in its place"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a sequence's type in another case is applied, with a warning, and so is a shuffle's or a sort's
+doenetML: |
+    <p name="p"><sequence type="LETTERS" from="a" to="c"/></p><p name="q"><repeatForSequence type="Letters" from="a" to="b" valueName="v">$v</repeatForSequence></p><p name="r"><selectFromSequence type="lEtters" from="a" to="a"/></p><p name="s"><shuffle type="Number">1 1</shuffle></p><p name="t"><sort type="Text">b a</sort></p>
+    <text name="x">a</text><animateFromSequence name="an" target="$x" type="letterS" from="a" to="c"/>
+expect:
+    showsOf: [{ name: p, shows: "a, b, c" }, { name: q, shows: "a, b" }, { name: r, shows: "a" }, { name: s, shows: "1, 1" }, { name: t, shows: "a, b" }]
+    diagnostics: [{ level: warning, marks: type="LETTERS" }, { level: warning, marks: type="Letters" }, { level: warning, marks: type="lEtters" }, { level: warning, marks: type="Number" }, { level: warning, marks: type="Text" }, { level: warning, marks: type="letterS" }]
+expectedFailures:
+    js:
+        ref: "#4566, #2647"
+        reason: "the type of a sequence is applied with no warning, and a shuffle's or a sort's is ignored"
+        fails:
+            - 'after the load: no warning at "type=\"LETTERS\""'
+            - 'after the load: no warning at "type=\"Letters\""'
+            - 'after the load: no warning at "type=\"lEtters\""'
+            - 'after the load: no warning at "type=\"Number\""'
+            - 'after the load: no warning at "type=\"Text\""'
+            - 'after the load: no warning at "type=\"letterS\""'
+            - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"Number\">1 1</shuffle>"'
+            - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"Text\">b a</sort>"'
+    cells:
+        ref: "#4567"
+        reason: "the type is applied with no warning"
+        fails:
+            - 'after the load: no warning at "type=\"LETTERS\""'
+            - 'after the load: no warning at "type=\"Letters\""'
+            - 'after the load: no warning at "type=\"lEtters\""'
+            - 'after the load: no warning at "type=\"Number\""'
+            - 'after the load: no warning at "type=\"Text\""'
+            - 'after the load: no warning at "type=\"letterS\""'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load

@@ -237,7 +237,7 @@ pub mod choice {
             writtenCredit: by_planner { private },
             text: by_planner { text, rendered },
             // Its one child's value as math, where that is a math or a
-            // number (`<choice><math>x</math></choice>`), else blank, as
+            // number (`<choice><math>x</math></choice>`), else a blank math, as
             // the current core reads it. Planned only where the document
             // names it (ADR 0127).
             math: by_planner { derived },
@@ -262,10 +262,12 @@ pub mod choice {
             feedbackText: by_planner { text },
             feedbacks: by_planner { text },
             numFeedbacks: by_planner,
-            // Whether it was submitted for less than full credit in an
-            // answer with `disableWrongChoices` (answer.disable-wrong-choices,
-            // #3760): essential state its `disableIfWrong` sets, from that
-            // submission on. Its own, not the flag every table ends with.
+            // Whether it can't be chosen: written `disabled`
+            // (choiceInput.choice-disabled, #3693), or submitted for less
+            // than full credit in an answer with `disableWrongChoices`
+            // (answer.disable-wrong-choices, #3760): essential state its
+            // `disableIfWrong` sets, from that submission on. Its own, not
+            // the flag every table ends with.
             disabled: by_planner { written_by_action, read_by_action, boolean },
             // Of a choice of a `selectMultiple` input in an answer, its
             // `selectedRank` as the answer last submitted it, which the
@@ -278,6 +280,9 @@ pub mod choice {
             // Whether its choice input starts with it chosen (#2995), read
             // by the input.
             preSelect: Bool(false),
+            // Whether it starts disabled: it can't be chosen
+            // (choiceInput.choice-disabled, #3693).
+            disabled: Bool(false),
             feedbackText: Text,
             feedbackCodes: Text,
         }
@@ -454,7 +459,11 @@ pub mod choice {
             )
         };
         let math = match ctx.reads_prop("math") {
-            true => ctx.only_child_math()?.map_or_else(Wire::absent, Wire::from),
+            // Else a blank math, not a missing number: a reference to it
+            // shows `＿`, as the current core's does.
+            true => ctx
+                .only_child_math()?
+                .map_or_else(|| Source::Leaf(Leaf::given_math(None)).into(), Wire::from),
             false => Wire::absent(),
         };
         wiring.set_planned(Planned {
@@ -465,7 +474,7 @@ pub mod choice {
             selected,
             submitted,
             selectedRank: rank,
-            disabled: Wire::param(param::DISABLED, 0.0),
+            disabled: Wire::param(param::DISABLED, if attrs.disabled { 1.0 } else { 0.0 }),
             submittedRank: if multiple {
                 Wire::param(param::SUBMITTED_RANK, 0.0)
             } else {

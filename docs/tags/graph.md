@@ -1486,13 +1486,6 @@ expect:
     shows: "[graph] ⟦⟧"
     diagnostics:
         - { level: error, marks: "$g.grid" }
-expectedFailures:
-    cells:
-        ref: "#4078"
-        reason: "$g.grid is the grid's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$g.grid"'
 ```
 
 ```yaml case
@@ -4180,8 +4173,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a text input takes no anchor, positionFromAnchor, draggable or disabled, and has none of them as a property"
+        ref: "#2985, #4153"
+        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
@@ -4502,8 +4495,8 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153, #4252"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them, nor disabled, as a property"
+        ref: "#2985, #4153"
+        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
         fails:
             - "renders ti"
             - "renders u"
