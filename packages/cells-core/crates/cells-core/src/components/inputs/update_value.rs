@@ -261,6 +261,62 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .is_some_and(|ty| ty == ComponentType::ChoiceInput),
         _ => false,
     };
+    // A choice input target chooses the choice shown whose text is
+    // newValue's, letter case and the spaces around ignored, and none for
+    // a text naming no choice (#3770, ACTIONS-1.6): a request on its
+    // `selectedIndex` for that place. A literal naming none of its
+    // written choices can never act (#4120).
+    if choice_target
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_written_text(*p, "selectMultiple").is_none()
+        && let Some(texts) = ctx
+            .ref_prop(*p, "choiceTexts")
+            .and_then(|q| ctx.reference_entries(q))
+        && let Ok(index) = ctx.with_prop(*p, "selectedIndex")
+    {
+        let p = *p;
+        if let Some(literal) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+            && let Some(choices) = ctx.ref_written_choice_texts(p)
+        {
+            let named = literal.trim().to_lowercase();
+            if !choices.iter().any(|c| c.trim().to_lowercase() == named) {
+                return Err(crate::error::Error::ActionCannotAct(format!(
+                    "this <updateValue> can never act: its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+                    literal.trim()
+                )));
+            }
+        }
+        let text = new_value(ctx, attrs.newValue, Some("text"), None, &mut wiring)?;
+        let mut args = vec![Arg::Own(wiring.hidden_wire(text))];
+        for e in texts {
+            if let ListEntry::Ref(q) = e {
+                let t = crate::components::values::text::text_of(ctx, &mut wiring, q);
+                args.push(Arg::Own(wiring.hidden(t)));
+            }
+        }
+        let n = args.len() - 1;
+        wiring.set_planned(Planned {
+            target: Source::reference(index).into(),
+            newValue: Source::op(
+                OpSpec::Sym(crate::program::SymKind::TextPlace {
+                    n: crate::limits::byte(n),
+                }),
+                args,
+            )
+            .into(),
+            triggerWhen: when,
+            hide: if pressed_otherwise {
+                Wire::constant(1.0)
+            } else {
+                Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0))
+            },
+            targetExpr: Wire::absent(),
+        });
+        return Ok(wiring);
+    }
     let target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
         // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no

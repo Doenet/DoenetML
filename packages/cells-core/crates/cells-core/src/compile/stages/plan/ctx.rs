@@ -2069,6 +2069,34 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last))
     }
 
+    /// The texts of the `<choice>` children of the `<choiceInput>` that
+    /// reference `p` names by a path of names alone, white space collapsed,
+    /// when it writes one or more and each is text alone: None otherwise.
+    pub(crate) fn ref_written_choice_texts(&self, p: RefId) -> Option<Vec<String>> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let mut texts = Vec::new();
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Element if d.str(k) == "choice" => {
+                    let text: String = d
+                        .children(k)
+                        .iter()
+                        .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                        .collect::<Option<String>>()?;
+                    texts.push(text.split_whitespace().collect::<Vec<_>>().join(" "));
+                }
+                NodeKind::Text if d.str(k).trim().is_empty() => {}
+                NodeKind::Element if d.str(k) == "label" => {}
+                _ => return None,
+            }
+        }
+        (!texts.is_empty()).then_some(texts)
+    }
+
     /// How many coordinates the point or vector reference `p` names (its
     /// whole, its `coords`, `head`, `tail` or `displacement`) writes
     /// literally as its content (`<point>(1,2)</point>`: 2), nothing else

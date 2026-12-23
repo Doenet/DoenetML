@@ -1089,10 +1089,9 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
     cells:
         ref: "#3770"
-        reason: "the click chooses nothing, with no info"
+        reason: "the click naming no choice chooses none, with no info (a runtime diagnostic)"
         fails:
             - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 3 (click): shows"
 ```
 
 ```yaml case
