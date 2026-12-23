@@ -499,7 +499,7 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "shortDescription".into(),
-        input_short_description(r.doc, c).into(),
+        input_short_description(r, c).into(),
     );
     // A `<label for>` written apart from it names it (#2927): drawn where
     // it is written, its text is the input's accessible name.
@@ -878,11 +878,12 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
 
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
-fn input_short_description(doc: &Document, c: CompIdx) -> String {
+fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
     // (#2927), else its attribute.
     if let Some(&k) = children_of_type(doc, c, "shortDescription").last() {
-        return doc.rendered_text(k);
+        return super::rest::shown_text(r, k);
     }
     if let Some(own) = doc.attr_text(c, "shortDescription") {
         return own;
@@ -897,7 +898,7 @@ fn input_short_description(doc: &Document, c: CompIdx) -> String {
         && is_tag(doc, parent, "answer")
     {
         return match kept_child(doc, parent, "shortDescription") {
-            Some(k) => doc.rendered_text(k),
+            Some(k) => super::rest::shown_text(r, k),
             None => doc
                 .attr_text(parent, "shortDescription")
                 .unwrap_or_default(),

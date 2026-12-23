@@ -281,7 +281,10 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         (if credit.is_nan() { 0.0 } else { credit }).into(),
     );
     out.insert("numAttemptsLeft".into(), left.into());
-    out.insert("colorCorrectness".into(), true.into());
+    // Colored only where correctness is shown and colored
+    // (answer.color-correctness).
+    let color = r.bool(c, "showCorrectness") && r.bool(c, "colorCorrectness");
+    out.insert("colorCorrectness".into(), color.into());
     out.insert("fixed".into(), false.into());
     out.insert("hidden".into(), false.into());
     // Its `<description>` is sent as `descriptionElementId`

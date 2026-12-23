@@ -60,6 +60,10 @@ pub(crate) struct ChoiceSeal {
     pub(crate) iface: HashMap<String, (ComponentType, Vec<ElemId>)>,
     pub(crate) used: Vec<String>,
     pub(crate) used_at: HashMap<Box<[NameId]>, IfaceIdx>,
+    /// The used names some reference reads as what they stand for, not
+    /// only as a path into a pick of a select they name (`$o[2].s[1]`,
+    /// #3894): those alone need a stand-in.
+    pub(crate) read_whole: crate::fx::HashSet<String>,
 }
 
 impl ChoiceSeal {

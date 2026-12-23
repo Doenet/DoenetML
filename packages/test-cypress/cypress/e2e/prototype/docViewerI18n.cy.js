@@ -109,6 +109,26 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             .should("not.match", ISOLATE);
     });
 
+    it("renders the core's words in the document's language with no catalogs passed", () => {
+        // A host that names a language and passes no `localeResources`:
+        // the viewer loads the catalog, as `DoenetViewer` does, and hands it
+        // to the core, so the problem's heading is Spanish.
+        render({
+            doenetML: `<problem><p>a</p></problem>`,
+            documentLocale: "es",
+        });
+        cy.get(".doenet-document").should("contain.text", "Problema 1");
+
+        // And for an authored `<document lang>`, with no `documentLocale`.
+        render({
+            doenetML: `<document lang="es"><problem><p>b</p></problem></document>`,
+            documentLocale: null,
+        });
+        cy.get(".doenet-document")
+            .should("contain.text", "b")
+            .and("contain.text", "Problema 1");
+    });
+
     it("translates the check-work widget for the document's language", () => {
         // The whole widget follows the document, so a `documentLocale` with no
         // `uiLocale` moves it. The plural form is the target language's, not a

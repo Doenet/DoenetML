@@ -251,7 +251,6 @@ expectedFailures:
         reason: "every label is drawn, with no info, and the entries have no style"
         fails:
             - 'after the load: no info at "<label>b</label>"'
-            - 'after step 1 (typeMath): renders lg: entries has 1 entry (["a"]), expected 2'
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch

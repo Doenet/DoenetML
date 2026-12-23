@@ -69,4 +69,11 @@ spec! {
         act("ans1", "submitAnswer")
         expect { "ps.creditAchieved" = 0.5 }
     }
+
+    // Its asList is its parent's, else false, as the current core's.
+    case "a page's asList is its parent's" {
+        doenet r#"<problems><page name="a"><problem/></page></problems><section><page name="b"/></section>
+                  <page name="c"/><text name="t">$a.asList $b.asList $c.asList</text>"#;
+        expect { "t.value" = "true false false" }
+    }
 }

@@ -116,6 +116,17 @@ steps:
     - { do: reload, expect: { shows: "[true] c d 2" } }
 ```
 
+```yaml case
+name: a section inside one with includeParentNumber off takes its shortened number, and ownNumber is the place among all the sections beside it
+principle: [PROPERTIES-1.4, PROPERTIES-2.2]
+doenetML: |
+    <section/><section><subsection/><subsection name="b" includeParentNumber="false" includeAutoName includeAutoNumber><title>B</title><subsubsection name="c" includeAutoName includeAutoNumber><title>C</title></subsubsection></subsection></section><example name="e"/>
+    <p name="p">$b.sectionNumber $b.ownNumber $c.sectionNumber $e.ownNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "2 2 2.1 1" }]
+    renders: { b: { heading: "Section 2: B" }, c: { heading: "Section 2.1: C" } }
+```
+
 ## Title
 
 ### section.title: a section's title is its `<title>`, else "Section" and its number
@@ -265,6 +276,79 @@ expect:
         t: { boxed: false }
 ```
 
+### section.title-contrast: a title color with too little contrast with the heading is reported
+
+**Statement.** Each title color written for a boxed or collapsible section, `notStartedColor`,
+`inProgressColor` or `completedColor`, or one for the dark theme (`notStartedColorDarkMode`, …), that
+has a contrast below 4.5 to 1 with the text of the heading gets an accessibility diagnostic of level
+1 at the opening tag of the section. A translucent color is judged as it looks over the page; a style
+variable (`var(--mainGray)`) isn't judged. The default colors are readable. A color written for the
+light theme alone is drawn in the dark theme as a color the heading can be read on; which one isn't
+stated. A color on a section that is neither boxed nor collapsible gives nothing there, since no
+title bar is drawn. A color that passes down to the sections inside is reported at each one with a
+title bar, but not again inside one that already has it.
+
+```yaml case
+name: each title color with too little contrast in a boxed problem is reported, and a readable one isn't
+doenetML: <problem boxed notStartedColor="black" inProgressColor="black" completedColor="black"><p>a</p></problem><section boxed notStartedColor="lightyellow" completedColor="lightblue" notStartedColorDarkMode="#2a2a2a"><p>b</p></section>
+expect:
+    accessibility: [{ level: 1, marks: <problem }, { level: 1, marks: <problem }, { level: 1, marks: <problem }]
+```
+
+```yaml case
+name: a dark-mode title color with too little contrast is reported
+doenetML: <problem boxed notStartedColorDarkMode="white"><p>a</p></problem>
+expect: { accessibility: [{ level: 1, marks: <problem }] }
+```
+
+```yaml case
+name: a title color is not reported where no title bar is drawn, or for the default colors
+doenetML: <section notStartedColor="black"><p>a</p></section><problem boxed><p>b</p></problem>
+expect: { accessibility: [] }
+```
+
+```yaml case
+name: a title color a boxed section takes from the section around it is reported once
+doenetML: <section notStartedColor="black"><problem boxed><p>a</p></problem></section><exercise boxed notStartedColor="black"><section boxed><p>b</p></section></exercise>
+expect: { accessibility: [{ level: 1, marks: <problem }, { level: 1, marks: <exercise }] }
+```
+
+```yaml case
+name: a translucent title color is judged as it looks over the page
+doenetML: <section boxed notStartedColor="rgba(0,0,0,0.5)"><p>a</p></section><problem boxed notStartedColor="rgba(0,0,0,0.9)"><p>b</p></problem>
+expect: { accessibility: [{ level: 1, marks: <problem }] }
+```
+
+```yaml case
+name: a title color is reported once through a section between that isn't boxed
+doenetML: <section boxed notStartedColor="black"><section><problem boxed><p>a</p></problem></section></section>
+expect: { accessibility: [{ level: 1, marks: <section }] }
+```
+
+```yaml case
+name: a collapsible section's title color with too little contrast is reported
+doenetML: <aside notStartedColor="black"><p>a</p></aside><section collapsible notStartedColor="black"><p>a</p></section>
+expect: { accessibility: [{ level: 1, marks: <aside }, { level: 1, marks: <section }] }
+```
+
+```yaml case
+name: a title color two boxed sections take from the section around them is reported at each
+doenetML: <section notStartedColor="black"><problem boxed><p>a</p></problem><exercise boxed><p>b</p></exercise></section>
+expect: { accessibility: [{ level: 1, marks: <problem }, { level: 1, marks: <exercise }] }
+```
+
+```yaml case
+name: a title color written as a style variable is not judged
+doenetML: <problem boxed notStartedColor="var(--canvasText)"><p>a</p></problem>
+expect: { accessibility: [] }
+```
+
+```yaml case
+name: a title color written for the light theme alone is not reported for the dark theme
+doenetML: <problem boxed notStartedColor="lightyellow"><p>a</p></problem>
+expect: { accessibility: [] }
+```
+
 ### section.collapsible: a collapsible section opens and closes when its heading is clicked
 
 **Statement.** A section with `collapsible` is drawn with a heading the reader clicks to close it
@@ -367,6 +451,18 @@ doenetML: <section name="s" collapsible startOpen="false"><p>a</p></section><p>[
 expect: { shows: "[false]" }
 steps:
     - { do: open, name: s, expect: { shows: "a [true]" } }
+```
+
+```yaml case
+name: a collapsible example starts open, as a section does
+doenetML: <example name="e" collapsible><title>E</title><p>a</p></example>
+expect: { shows: "E a", renders: { e: { collapsible: true, open: true } } }
+```
+
+```yaml case
+name: a section, an example and a theorem aren't collapsible unless told to be, and are open
+doenetML: <section name="s"/><example name="e"/><theorem name="t"/><p name="p">$s.collapsible $e.collapsible $t.collapsible|$s.open $e.open $t.open</p>
+expect: { showsOf: [{ name: p, shows: "false false false|true true true" }] }
 ```
 
 ### section.extend: a collapsible section made by `extend` opens and closes on its own, sharing its content

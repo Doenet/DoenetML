@@ -73,7 +73,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, draggable }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, draggable }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).
@@ -130,7 +130,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 reason: "a number is no point".into(),
             };
             ctx.error_not_boxing(&error.at_attr("center"));
-            Some(GivenPoint::Tuple([Source::absent(), Source::absent()]))
+            // The blank, which shows as one (ADR 0046).
+            let blank = || Source::constant(crate::program::MISSING);
+            Some(GivenPoint::Tuple([blank(), blank()]))
         }
         // Not a point (`center="A"`): no center.
         Some(

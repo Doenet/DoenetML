@@ -51,3 +51,19 @@ expectedFailures:
         fails:
             - 'after the load: unexpected error cells-unsupported-attribute at "level=\"5\""'
 ```
+
+## Opening
+
+### proof.open: a `<proof>` starts closed, and opens and closes when its heading is clicked
+
+**Statement.** A `<proof>` is collapsible, as a section with `collapsible` is (`section.collapsible`), but
+starts closed. `$p.open` is whether it is open.
+
+```yaml case
+name: a proof starts closed, and opens and closes
+doenetML: <proof name="a"><title>T</title><p>hi</p></proof><p name="p">$a.open</p>
+expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] }
+steps:
+    - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }, { name: p, shows: "true" }] } }
+    - { do: close, name: a, expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] } }
+```
