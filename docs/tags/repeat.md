@@ -1594,6 +1594,14 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding from outside the repeat to a generated value: the refuse analysis can't tell an iteration (`$r[2]`) from one past the end (`$r[3]`), so it warns at neither; the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
+            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
