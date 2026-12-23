@@ -23,6 +23,9 @@ export default defineConfig({
                 mathInputFunctionNames:
                     "./src/components/mathInputFunctionNames.ts",
                 mathjax: "./src/math/MathJaxContext.tsx",
+                // The PreFigure conversion of a graph (#2925), shared by the
+                // JS core, the prototype and the PreTeXt export.
+                prefigure: "./src/prefigure/index.ts",
             },
             formats: ["es"],
         },

@@ -30,15 +30,6 @@ expect:
         - { ref: $pn.isNumber, value: true }
         - { ref: $w.isNumber, value: true }
         - { ref: $en.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a product has no isNumber"
-        fails:
-            - "after the load: $t.isNumber is"
-            - "after the load: $pn.isNumber is"
-            - "after the load: $w.isNumber is"
-            - "after the load: $en.isNumber is"
 ```
 
 ```yaml case
@@ -50,13 +41,6 @@ expect:
     references:
         - { ref: $pv.isNumber, value: false }
         - { ref: $ev.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a product has no isNumber"
-        fails:
-            - "after the load: $pv.isNumber is"
-            - "after the load: $ev.isNumber is"
 ```
 
 ```yaml case
@@ -67,10 +51,4 @@ expect:
     shows: "x^{3} + 2 x^{2} y + x^{2} z + x y^{2} + x y z|x^{3} + 2 x^{2} y + x^{2} z + x y^{2} + x y z|x^{3} + 2 x^{2} y + x^{2} z + x y^{2} + x y z"
     references:
         - { ref: $pe.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a product has no isNumber"
-        fails:
-            - "after the load: $pe.isNumber is"
 ```

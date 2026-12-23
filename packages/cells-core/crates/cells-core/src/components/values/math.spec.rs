@@ -160,9 +160,11 @@ spec! {
         expect { "m.expr" = "x/z", "h.expr" = "1/2", "h.value" = 0.5, "n.value" = 2 }
     }
 
-    case "LaTeX holding a reference is refused" {
-        doenet r#"<number name="a">2</number><math name="m" format="latex">\frac{$a}{z}</math>"#;
-        diagnostics["cells-unsupported"]
+    case "LaTeX holding a reference or a math reads each as its value; a math inside takes the reading settings but the format" {
+        doenet r#"<number name="a">2</number><math name="m" format="latex">\frac{$a}{z}</math>
+                  <math name="n" format="latex">1+<math>pi x</math></math>
+                  <math name="s" splitSymbols="false">ab+<math>cd</math></math>"#;
+        expect { "m.expr" = "2/z", "n.expr" = "1 + π x", "s.expr" = "ab + cd" }
     }
 
     case "symbols split unless splitSymbols is false" {
