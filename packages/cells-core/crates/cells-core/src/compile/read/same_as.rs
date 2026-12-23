@@ -163,7 +163,7 @@ fn order<N: Copy + Eq + std::hash::Hash>(
     starts: Vec<N>,
     mut edge: impl FnMut(N) -> Edge<N>,
 ) -> (HashMap<N, Resolved<N>>, Vec<Vec<N>>) {
-    let mut out: HashMap<N, Resolved<N>> = HashMap::new();
+    let mut out: HashMap<N, Resolved<N>> = HashMap::default();
     let mut cycles = Vec::new();
     for start in starts {
         if out.contains_key(&start) {

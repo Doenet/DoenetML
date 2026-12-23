@@ -3,7 +3,7 @@
 //! as an element (a division's title), which the viewer needs whether or
 //! not it is a child. The bridge's `Reads` (`contracts.ts`), in Rust.
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::HashSet;
 use std::rc::Rc;
 
 use crate::document::{CellIdx, Child, CompIdx, Document, Revealed};
@@ -23,7 +23,7 @@ pub(crate) struct Reader<'d> {
     /// Each component's element id, by component index.
     ids: Rc<[u32]>,
     /// The host's words in the document's language, by tag.
-    words: Rc<HashMap<String, String>>,
+    words: Rc<std::collections::HashMap<String, String>>,
     /// The cells read, in the order first read.
     pub(crate) deps: Vec<CellIdx>,
     seen: HashSet<CellIdx>,
@@ -54,14 +54,14 @@ impl<'d> Reader<'d> {
     pub(crate) fn new(
         doc: &'d Document,
         ids: Rc<[u32]>,
-        words: Rc<HashMap<String, String>>,
+        words: Rc<std::collections::HashMap<String, String>>,
     ) -> Self {
         Reader {
             doc,
             ids,
             words,
             deps: Vec::new(),
-            seen: HashSet::new(),
+            seen: HashSet::default(),
             refs: Vec::new(),
             in_graph: false,
             typed: None,

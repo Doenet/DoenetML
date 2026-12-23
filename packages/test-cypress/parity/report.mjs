@@ -56,7 +56,8 @@ export function maskedSame(r) {
 /** Accepted: random draw. A document with random content (`random`) whose
  * only difference, with errors masked, is the value drawn: every differing
  * element has a counterpart of the same tag and attributes on the other
- * side, with text on both, and no style differs. The spec requires the same
+ * side, with text on both, and no style differs; or the order drawn:
+ * every differing line, attributes and text, is on the other side too. The spec requires the same
  * draw within a variant and through a reload (CHOICES-1.6), not the JS
  * core's values, so such a document isn't a failure; it is counted apart
  * and listed. What it can't check: that the draw is from its set, and that
@@ -65,6 +66,14 @@ export function randomDrawOnly(r) {
     if (r.failed || !r.random || maskedSame(r)) return false;
     const m = maskedDiffs(r);
     if (m.styles.length || !m.dom.length) return false;
+    // a shuffle: every differing line is on the other side too, in another
+    // place (a card sort's cards, with the names made from them)
+    const moved = new Map();
+    for (const d of m.dom) {
+        const k = d.comp + "\0" + d.line;
+        moved.set(k, (moved.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
+    }
+    if ([...moved.values()].every((v) => v === 0)) return true;
     const count = new Map();
     for (const d of m.dom) {
         if (!/ ".*"$/.test(d.line)) return false;
