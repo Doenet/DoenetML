@@ -899,3 +899,40 @@ fn a_size_that_cant_be_read_is_an_error_with_no_box() {
     assert_eq!(sizes, 2);
     assert!(doc.error_boxes().is_empty());
 }
+
+/// The error boxes a view of `doc` draws.
+fn drawn_boxes(doc: &cells_core::Document) -> usize {
+    let mut view = cells_core::view::View::new(
+        doc,
+        cells_core::view::DisplayFlags::default(),
+        std::collections::HashMap::new(),
+    );
+    let root = serde_json::to_value(view.flat_dast(doc)).unwrap();
+    root["elements"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter(|e| e["type"] == "error")
+        .count()
+}
+
+/// One error is one box (DIAGNOSTICS-1.2): a reference in a cycle is boxed
+/// in its group, and not again after it, nor for the award's copy of what
+/// holds it; each iteration of a repeat shows its own.
+#[test]
+fn an_error_is_one_box_where_it_is_shown() {
+    let doc = load(
+        r#"<group name="g">$h</group><group name="h">$g</group><answer><award>$g</award></answer>"#,
+    )
+    .unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-e0005")
+        .count();
+    assert_eq!(errors, 2);
+    assert_eq!(drawn_boxes(&doc), 2);
+
+    let doc = load(r#"<repeatForSequence length="2"><p>$nothing</p></repeatForSequence>"#).unwrap();
+    assert_eq!(drawn_boxes(&doc), 2);
+}

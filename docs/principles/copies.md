@@ -174,14 +174,6 @@ steps:
       expect: { shows: "[false] t: [hi] m: [7]" }
     - do: reload
       expect: { shows: "[false] t: [hi] m: [7]" }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (typeMath): Error: "cp.a" does not resolve'
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -410,11 +402,6 @@ expectedFailures:
         reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
         fails:
             - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
-    cells:
-        ref: "#3015, #4645"
-        reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
-        fails:
-            - 'after step 8 (typeMath): Error: "sec3.r[2].ans" does not resolve'
 ```
 
 ```yaml case

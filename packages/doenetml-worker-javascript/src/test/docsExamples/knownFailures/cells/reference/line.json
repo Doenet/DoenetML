@@ -1,6 +1,0 @@
-{
-    "reference/line.mdx#7b474498e0": {
-        "ref": "#2999",
-        "reason": "cells-unknown-prop: component 'line1' has no prop 'variables'"
-    }
-}

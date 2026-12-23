@@ -224,8 +224,9 @@ expectedFailures:
 
 ### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it
 
-**Statement.** A label for which the graph has no style left to take (more labels than styles, or
-a graph with no objects) isn't drawn, with a warning at the label (DIAGNOSTICS-2.1). When the
+**Statement.** A label for which the graph has no style left to take (more labels than styles, a
+graph with no objects, or a `forObject` naming an object the graph doesn't draw) isn't drawn, with a
+warning at the label (DIAGNOSTICS-2.1). When the
 objects come from a value that can change (a repeat over an input), so that the label may pair
 later, it is an info instead (DIAGNOSTICS-2.2), and the label is drawn once it pairs.
 
@@ -407,7 +408,10 @@ expect:
 ### legend.for-object: a label with `forObject` is for that object
 
 **Statement.** A `<label>` in a legend with `forObject` takes the style of the object it names,
-wherever it is written in the legend; the other labels take the styles left, in order.
+wherever it is written in the legend; the other labels take the styles left, in order. A label
+whose `forObject` names an object the legend's graph doesn't draw (one drawn only in another
+graph) has no style to take: it isn't drawn, with a warning at the label, as
+`legend.unpaired-labels` says.
 
 ```yaml case
 name: forObject chooses the object
@@ -442,6 +446,33 @@ expect:
             entries:
                 - { swatch: marker, label: Q, style: { markerColor: "#D4042D" } }
                 - { swatch: marker, label: p, style: { markerColor: "#1f5dff" } }
+```
+
+```yaml case
+principle: legend.unpaired-labels
+name: forObject naming an object drawn only in another graph isn't drawn, with a warning at the label
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <graph>
+        <point>(3,4)</point>
+        <legend name="lg"><label forObject="$P">elsewhere</label></legend>
+    </graph>
+expect:
+    renders: { lg: { entries: [] } }
+    diagnostics:
+        - { level: warning, marks: <label forObject="$P">elsewhere</label> }
+expectedFailures:
+    js:
+        ref: "#4707"
+        reason: "the label isn't drawn, with no warning"
+        fails:
+            - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
+    cells:
+        ref: "#4707, #3292"
+        reason: "the label is drawn, with no warning"
+        fails:
+            - "after the load: renders lg: entries"
+            - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
 ```
 
 ## Placement

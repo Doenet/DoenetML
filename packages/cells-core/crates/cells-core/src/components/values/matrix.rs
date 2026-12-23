@@ -201,6 +201,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Its rows, by row: of its rows, its columns turned, or its children
     // as one entry.
+    let mut ref_functions = Vec::new();
     let mut grid: Vec<Vec<ExprId>> = if !rows.is_empty() {
         rows
     } else if !columns.is_empty() {
@@ -211,6 +212,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if others.is_empty() {
         Vec::new()
     } else {
+        // Its text, with the references its `referencesAreFunctionSymbols`
+        // names function symbols (#2986), as the current core's one
+        // `<math>` of it reads them; not beside an element, which this
+        // reads apart.
+        if !others.iter().any(|p| matches!(p, ListPiece::Element(_))) {
+            ref_functions = ctx.ref_function_symbols(&[]);
+        }
         let mut ids = Vec::new();
         for piece in others {
             for entry in ctx.list_entries(vec![piece], f64::INFINITY)? {
@@ -247,6 +255,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         entries.push(fill);
     }
     let id = ctx.operator_expr(&entries, |texts| texts.join(", "));
+    if !ref_functions.is_empty() {
+        ctx.read_as(
+            id,
+            crate::sym::ParseOpts {
+                ref_functions,
+                ..Default::default()
+            },
+        );
+    }
     wiring.set_planned(Planned {
         // A matrix cell whatever its entries: of numbers too (`[[0], [0]]`).
         expr: Source::sym_expr(id, post(n_rows as u32, n_cols as u32)).into(),

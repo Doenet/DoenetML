@@ -6,6 +6,6 @@ a line and a circle: two points, one where tangent: cells 56 · essential 17 · 
 two circles: none when they share a center: cells 43 · essential 10 · constant 22 · instrs 7 · components 9
 two polygons: the edges' crossings, each once: cells 110 · essential 14 · constant 41 · instrs 28 · components 17
 a polygon and a circle: cells 70 · essential 13 · constant 29 · instrs 15 · components 11
-one item or none: nothing: cells 24 · essential 8 · constant 16 · instrs 0 · components 5
-three lines: a warning: cells 32 · essential 16 · constant 16 · instrs 0 · components 6
+one item or none: nothing: cells 25 · essential 8 · constant 17 · instrs 0 · components 5
+three lines: a warning: cells 33 · essential 16 · constant 17 · instrs 0 · components 6
 a point: a warning: cells 29 · essential 10 · constant 19 · instrs 0 · components 5

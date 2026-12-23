@@ -1003,16 +1003,40 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<((u32, ElemId), ComponentType)> {
+        self.input_named_of(ar, t, p, false)
+    }
+
+    /// The input a `forAnswer` reference names, as
+    /// [`input_named`](Self::input_named), a choice input too: its
+    /// response the text of the choice chosen (#4604), so the award
+    /// reading it colors it (#2995, #3879).
+    pub(in crate::compile) fn for_answer_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<((u32, ElemId), ComponentType)> {
+        self.input_named_of(ar, t, p, true)
+    }
+
+    fn input_named_of(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        choice: bool,
+    ) -> Option<((u32, ElemId), ComponentType)> {
         let r = &ar.refs[p.index()];
         if !r.prop.is_none_or(|p| p.is("value")) {
             return None;
         }
         let (cur_t, x) = self.static_target(ar, t, p)?;
         let input_type = self.outlined(cur_t).elems[x.index()].component_type;
-        matches!(
-            input_type.response(),
-            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_) | ResponseKind::Text(_))
-        )
+        match input_type.response() {
+            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_) | ResponseKind::Text(_)) => true,
+            Some(ResponseKind::Index(_)) => choice,
+            _ => false,
+        }
         .then_some(((r.hops, x), input_type))
     }
 }

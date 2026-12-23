@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 74,
-            "computed": 258,
+            "attribute echo": 53,
+            "computed": 237,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 347,
+        "missing_properties": 305,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 560,
+        "refused_attributes": 536,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -36,7 +36,7 @@
         "abs": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -340,7 +340,7 @@
         "ceil": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -416,7 +416,7 @@
             ],
             "attributes": 38,
             "missing": {
-                "computed": ["hideOffGraphIndicator", "parMax", "parMin"]
+                "computed": ["parMax", "parMin"]
             },
             "properties": 43,
             "refused": [
@@ -431,7 +431,6 @@
                 "showCoordsWhenDragging",
                 "nearestPointAsCurve",
                 "addControls",
-                "hideOffGraphIndicator",
                 "controlOrder"
             ]
         },
@@ -440,12 +439,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
-                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -477,7 +474,6 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
-                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -486,9 +482,7 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "clampNumber": {
@@ -661,7 +655,7 @@
         "count": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -847,7 +841,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
                     "numDimensionsForConstraints",
@@ -855,13 +848,7 @@
                 ]
             },
             "properties": 40,
-            "refused": [
-                "disabled",
-                "z",
-                "addControls",
-                "hideOffGraphIndicator",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "z", "addControls", "controlOrder"]
         },
         "equilibriumCurve": {
             "attribute_errors": [
@@ -910,7 +897,6 @@
             "attributes": 30,
             "missing": {
                 "computed": [
-                    "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
                     "numDimensionsForConstraints",
@@ -918,13 +904,7 @@
                 ]
             },
             "properties": 40,
-            "refused": [
-                "disabled",
-                "z",
-                "addControls",
-                "hideOffGraphIndicator",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "z", "addControls", "controlOrder"]
         },
         "evaluate": {
             "attributes": 32,
@@ -1011,7 +991,7 @@
         "floor": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -1030,16 +1010,10 @@
         "fractionInput": {
             "attributes": 23,
             "missing": {
-                "attribute echo": ["functionSymbols"],
-                "computed": ["immediateValue", "text"]
+                "attribute echo": ["functionSymbols"]
             },
             "properties": 31,
-            "refused": [
-                "format",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation"
-            ]
+            "refused": []
         },
         "function": {
             "attributes": 33,
@@ -1072,7 +1046,7 @@
         "gcd": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1093,7 +1067,6 @@
             "attribute_errors": ["grid: cells-bad-keyword"],
             "attributes": 41,
             "missing": {
-                "attribute echo": ["xTickScaleFactor", "yTickScaleFactor"],
                 "computed": [
                     "hasAuthorAnnotations",
                     "prefigureXML",
@@ -1104,8 +1077,6 @@
             "refused": [
                 "addControls",
                 "controlsPosition",
-                "xTickScaleFactor",
-                "yTickScaleFactor",
                 "hideOffGraphIndicators"
             ]
         },
@@ -1185,9 +1156,7 @@
         },
         "integer": {
             "attributes": 19,
-            "missing": {
-                "computed": ["text", "math", "latex"]
-            },
+            "missing": {},
             "properties": 24,
             "refused": ["disabled"]
         },
@@ -1263,7 +1232,7 @@
         "lcm": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1370,7 +1339,6 @@
             "attributes": 33,
             "missing": {
                 "attribute echo": [
-                    "functionSymbols",
                     "additionalFunctionNames",
                     "removedFunctionNames",
                     "resetFunctionNames"
@@ -1404,19 +1372,15 @@
             "attributes": 26,
             "missing": {
                 "attribute echo": ["functionSymbols"],
-                "computed": ["text", "columns", "rows"]
+                "computed": ["columns", "rows"]
             },
             "properties": 34,
-            "refused": [
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation"
-            ]
+            "refused": []
         },
         "max": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1458,7 +1422,7 @@
         "mean": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1472,7 +1436,7 @@
         "median": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1494,7 +1458,7 @@
         "min": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1508,7 +1472,7 @@
         "mod": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1719,13 +1683,8 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
-                    "numInputs",
-                    "numOutputs",
                     "simplify",
                     "expand",
-                    "symbolic",
-                    "variables",
                     "latex",
                     "text",
                     "minimumLocations",
@@ -1743,13 +1702,8 @@
                 "simplify",
                 "expand",
                 "yScale",
-                "applyStyleToLabel",
                 "throughSlopes",
-                "variable",
-                "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "pile": {
@@ -1767,18 +1721,10 @@
         "point": {
             "attributes": 29,
             "missing": {
-                "computed": [
-                    "hideOffGraphIndicator",
-                    "numDimensionsForConstraints"
-                ]
+                "computed": ["numDimensionsForConstraints"]
             },
             "properties": 38,
-            "refused": [
-                "disabled",
-                "addControls",
-                "hideOffGraphIndicator",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "polygon": {
             "attribute_errors": [
@@ -1843,7 +1789,7 @@
         "product": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1990,8 +1936,7 @@
         "round": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": ["latex", "text"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -2130,7 +2075,7 @@
         "setSmallToZero": {
             "attributes": 29,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 51,
             "refused": [
@@ -2169,7 +2114,7 @@
         "sign": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -2263,7 +2208,7 @@
         "standardDeviation": {
             "attributes": 31,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 53,
             "refused": [
@@ -2362,7 +2307,7 @@
         "sum": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -2489,7 +2434,7 @@
         "variance": {
             "attributes": 31,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 53,
             "refused": [
@@ -2543,12 +2488,10 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
-                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -2580,7 +2523,6 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
-                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -2589,9 +2531,7 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve",
-                "lineStyle",
-                "lineWidth"
+                "nearestPointAsCurve"
             ]
         },
         "wrapNumberPeriodic": {

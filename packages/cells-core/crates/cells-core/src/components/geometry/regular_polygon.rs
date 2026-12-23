@@ -57,6 +57,9 @@ component! {
         allowRotation: echo("true"),
         allowTranslation: echo("true"),
         allowReflection: echo("true"),
+        // A drag keeps its shape, scaled: always (the current core's).
+        preserveSimilarity: computed(OpSpec::Copy, [(1.0)]) { boolean },
+        allowDilation: echo("true"),
         addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
@@ -91,6 +94,19 @@ component! {
         area: Scalar,
         draggable: Flag(true),
         verticesDraggable: OptFlag,
+        // A polygon's drag settings, read as the current core reads them on
+        // a regular polygon: not at all, since a drag of a vertex always
+        // turns and scales it about its center, and a whole drag moves it.
+        rigid: Bool(false),
+        rotationHandleVertices: Text,
+        rotateAround: Text,
+        rotationCenter: Point,
+        rotationVertex: Number(1.0),
+        allowRotation: Bool(true),
+        allowTranslation: Bool(true),
+        allowDilation: Bool(true),
+        minShrink: Number(0.1),
+        allowReflection: Bool(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).

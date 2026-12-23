@@ -870,6 +870,11 @@ pub enum SymKind {
         /// A number's: input 0 is not read, the value written as a
         /// number is (a `<number>`'s, whose value no handle holds).
         number: bool,
+        /// A `<round>`'s: 14 digits where neither digits nor decimals
+        /// are given, as it shows ([`Flags::shows_rounded_digits`]).
+        ///
+        /// [`Flags::shows_rounded_digits`]: crate::components::Flags::shows_rounded_digits
+        rounded: bool,
     },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
     // independent variable (a math cell holding a symbol), its initial
@@ -2187,6 +2192,7 @@ mod arity {
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
+                rounded: false,
             }),
             OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),

@@ -217,21 +217,19 @@ impl Outlining<'_> {
         for (t, x) in made {
             let el = &self.outlined(t).elems[x.index()];
             let node = el.written();
-            // A choice input's `forAnswer` is read, and the answer reaches
-            // it as its awards' whens read it: a reference to it is a
-            // response of the answer as any value read there is (ADR 0098).
-            if node != NodeId::NONE
-                && !el.cloned
-                && matches!(el.component_type.response(), Some(ResponseKind::Index(_)))
-            {
-                let _ = d.attr(node, "forAnswer");
-                continue;
-            }
+            // A choice input's `forAnswer` makes it an input of the answer
+            // as any other's does, so the award reading it colors it (#2995,
+            // #3879); its response is the text of the choice chosen (#4604).
             if node == NodeId::NONE
                 || el.cloned
                 || !matches!(
                     el.component_type.response(),
-                    Some(ResponseKind::Math(_) | ResponseKind::Boolean(_) | ResponseKind::Text(_))
+                    Some(
+                        ResponseKind::Math(_)
+                            | ResponseKind::Boolean(_)
+                            | ResponseKind::Text(_)
+                            | ResponseKind::Index(_)
+                    )
                 )
             {
                 continue;
@@ -465,9 +463,16 @@ impl Outlining<'_> {
                 .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response())
                 .collect();
             if let Some(for_answer) = self.settled.for_answer.get(&(t, e)) {
-                kinds.extend(for_answer.iter().filter_map(|&((_, x), _)| {
-                    self.outlined(t).elems[x.index()].component_type.response()
-                }));
+                // A choice input among them, read only by a `<when>`,
+                // decides nothing (#3879).
+                kinds.extend(
+                    for_answer
+                        .iter()
+                        .filter_map(|&((_, x), _)| {
+                            self.outlined(t).elems[x.index()].component_type.response()
+                        })
+                        .filter(|k| !matches!(k, ResponseKind::Index(_))),
+                );
             }
             !kinds.is_empty() && kinds.iter().all(|k| matches!(k, ResponseKind::Text(_)))
         };

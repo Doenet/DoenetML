@@ -2647,7 +2647,9 @@ mod tests {
         // entries can hide but with it, which its text leaves out (#2982).
         // `ref_content_one_number`: a math input bound to a lowered math of one
         // number takes an exact entry (ADR 0141).
-        const PLAN_CTX_METHODS: usize = 165;
+        // `condition_attr_nodes`: an attribute written as a condition, a
+        // choice's credit `$animal=cat` read as 1 or 0 (#3759).
+        const PLAN_CTX_METHODS: usize = 166;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

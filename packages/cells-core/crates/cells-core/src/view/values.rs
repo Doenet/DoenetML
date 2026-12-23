@@ -257,7 +257,10 @@ impl Reader<'_> {
         // A numeric math input's value with no number is NaN, as its
         // copies show it (CORE-REQUESTS row 163); a math that is blank
         // otherwise (an empty cell's math) is blank.
-        if missing || (value.is_nan() && expr.is_some() && !self.numeric_input_value(c)) {
+        // A symbolic number (a coordinate that is no number, #3441) is its
+        // math, not a blank.
+        let blank_nan = value.is_nan() && crate::program::symbolic_handle(value).is_none();
+        if missing || (blank_nan && expr.is_some() && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -357,6 +360,11 @@ impl Reader<'_> {
                 return BLANK.into();
             }
             let value = self.num(c, "value");
+            if crate::program::symbolic_handle(value).is_some()
+                && doc.number_shown_math(c, value).is_none()
+            {
+                return number_latex(f64::NAN);
+            }
             return self.number_shown_latex(value, &display);
         }
         if tag == "intComma" {

@@ -780,25 +780,20 @@ impl Document {
                 let v = value(pi).unwrap_or(f64::NAN);
                 if crate::program::is_missing(v) {
                     out.push_str(BLANK);
-                } else if let Some(h) = crate::program::symbolic_handle(v) {
+                } else if let Some(h) = self.number_shown_math(c, v) {
                     // A coordinate that is no number, `$P.x` of `(a, 2)`,
                     // which the current core holds as math (#3441).
                     let display = self.display_settings(c).0;
-                    out.push_str(
-                        &self
-                            .math
-                            .engine
-                            .display_text(crate::sym::Handle::new(h), &display),
-                    );
+                    out.push_str(&self.math.engine.display_text(h, &display));
                 } else {
                     out.push_str(&self.display_settings(c).0.number_text(v));
                 }
             }
             Some(TextKind::Number(pi)) => {
                 let v = value(pi).unwrap_or(f64::NAN);
-                match crate::program::symbolic_handle(v) {
+                match self.number_shown_math(c, v) {
                     // A coordinate that is no number (#3441).
-                    Some(h) => out.push_str(&self.math.engine.text(crate::sym::Handle::new(h))),
+                    Some(h) => out.push_str(&self.math.engine.text(h)),
                     None => out.push_str(&format_number(v)),
                 }
             }

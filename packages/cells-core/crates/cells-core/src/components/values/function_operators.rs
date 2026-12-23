@@ -6,7 +6,7 @@
 
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::components::values::curve::{FunctionParts, function_curve, referenced_function};
+use crate::components::values::curve::{self, FunctionParts, function_curve, referenced_function};
 use crate::error::Result;
 use crate::program::{Post, SymKind};
 
@@ -52,6 +52,26 @@ component! {
         symbolic: by_planner,
         numInputs: by_planner,
         numOutputs: by_planner,
+        // Its extrema (ADR 0061), as the current core searches a function
+        // operator's: by its values alone, without a derivative, so a
+        // stretch held at a bound is no extremum of its own.
+        xscale: by_planner,
+        minima: by_planner { expr_when: minima },
+        maxima: by_planner { expr_when: maxima },
+        extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {
+            expr_when: extrema
+        },
+        numMinima: computed(OpSpec::Sym(SymKind::Count), [minima]),
+        numMaxima: computed(OpSpec::Sym(SymKind::Count), [maxima]),
+        numExtrema: computed(OpSpec::Sym(SymKind::Count), [extrema]),
+        globalMinimum: by_planner { expr_when: globalMinimum },
+        globalInfimum: by_planner { expr_when: globalInfimum },
+        globalMaximum: by_planner { expr_when: globalMaximum },
+        globalSupremum: by_planner { expr_when: globalSupremum },
+        // Attributes read back as the current core shows them (ADR 0124).
+        applyStyleToLabel: echo("false"),
+        // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
+        label: display { text },
         // How its numbers show (ADR 0058), as the current core's (#2866).
         displayDigits: display,
         displayDecimals: display,
@@ -59,12 +79,19 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
     }
+    // `$f.formula`: its expression, as the current core names it.
+    alternate_names {
+        formula: expr,
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, applyStyleToLabel }
     // A point constrained to it rides its graph, as one constrained to a
     // `<function>` does.
     constrain_target { function: expr }
     attributes {
         lowerValue: Scalar,
         upperValue: Scalar,
+        xscale: Scalar,
     }
     children: Math,
     planner: Plan(plan),
@@ -121,6 +148,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
+    let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
+    let f = curve::one_piece(&mut wiring, at.expr, at.variable, domain_ports);
+    let extrema = curve::plan_extrema(
+        &mut wiring,
+        at.xscale,
+        f,
+        crate::sym::extrema::Pieces::Numeric,
+    );
     wiring.set_planned(Planned {
         expr: Wire::computed(OpSpec::Sym(kind), vec![of, at.lowerValue, at.upperValue]),
         lowerValue: bound(attrs.lowerValue, attr::lowerValue, 0.0),
@@ -137,6 +172,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         symbolic,
         numInputs: num_inputs,
         numOutputs: num_outputs,
+        xscale,
+        minima: extrema.minima,
+        maxima: extrema.maxima,
+        globalMinimum: extrema.global_minimum,
+        globalInfimum: extrema.global_infimum,
+        globalMaximum: extrema.global_maximum,
+        globalSupremum: extrema.global_supremum,
     });
     Ok(wiring)
 }

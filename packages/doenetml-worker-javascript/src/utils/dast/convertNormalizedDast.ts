@@ -79,6 +79,7 @@ import {
     convertListInputsAtLoad,
 } from "./listInputsAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
+import { creditNotANumberDiagnostics } from "./creditNotANumberAtLoad";
 import { styleDefinitionStyleZeroDiagnostics } from "./styleDefinitionStyleZeroAtLoad";
 import { graphicalStyleNumberAtLoad } from "./graphicalStyleNumberAtLoad";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
@@ -2604,6 +2605,13 @@ export function expandAllUnflattenedAttributes({
                 authoredComponentType ?? componentClass.componentType,
         }),
     );
+    // An `<award>`'s `credit` written as text that is no number
+    // (`credit="abc"`) gives no credit: a warning at it (#3734).
+    if (componentClass.componentType === "award") {
+        diagnostics.push(
+            ...creditNotANumberDiagnostics({ unflattenedAttributes }),
+        );
+    }
     // Style 0, the page's text, can't be redefined (INHERITANCE-1.5).
     diagnostics.push(
         ...styleDefinitionStyleZeroDiagnostics({

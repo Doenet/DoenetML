@@ -4916,20 +4916,6 @@ steps:
           shows: "[answer] [answer] [answer] 0 1 0"
           diagnostics:
               - { level: warning, marks: credit="y" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning"
-        fails:
-            - 'no warning at "credit=\"y\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="y" is refused'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"y\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"a\"><award credit=\"y\"><when>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -6495,19 +6481,6 @@ expect:
     shows: "[answer] [answer] [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
     diagnostics:
         - { level: warning, marks: credit="abc" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
-        fails:
-            - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="abc" is refused, so its award''s credit is a blank, with no warning'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"b\">'
 ```
 
 ```yaml case
@@ -6595,17 +6568,6 @@ steps:
     - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 1" } }
     - { do: choose, name: ci, text: "no", expect: {} }
     - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a boolean credit is a type-mix warning, and a boolean expression NaN"
-        fails:
-            - 'unexpected warning doenet-w0203 at "$t"'
-            - 'unexpected warning doenet-w0203 at "$f"'
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
-            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -6640,13 +6602,6 @@ steps:
     - { do: typeText, name: b, value: meow, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[dog] [answer] [answer] 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a boolean expression as a credit is NaN on an award and 0 on a choice"
-        fails:
-            - "after step 4 (submit): shows"
-            - "after step 11 (submit): shows"
 ```
 
 ### answer.awards-credited: the answer's credit is the largest credit of its awards that hold, or the sum of `numAwardsCredited` of them
@@ -7503,22 +7458,6 @@ steps:
               mi2: { correctness: incorrect }
           diagnostics:
               - { level: warning, marks: credit="abc" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
-        fails:
-            - 'after the load: no warning at "credit=\"abc\"'
-            - 'after step 1 (typeMath): no warning at "credit=\"abc\"'
-            - 'after step 2 (typeMath): no warning at "credit=\"abc\"'
-            - 'after step 3 (submit): no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="abc" is refused, so there is no input to type in'
-        fails:
-            - 'after the load: no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"ans\"'
-            - 'after step 1 (typeMath): Error: "mi1" does not resolve'
 ```
 
 ```yaml case
@@ -7629,13 +7568,6 @@ steps:
               ans: { checkWork: { state: partial, percent: 50 } }
               ci: { correctness: correct }
               mi: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#2995, #3879"
-        reason: "an input outside its answer is never colored"
-        fails:
-            - "after step 3 (submit): renders ci: correctness"
-            - "after step 3 (submit): renders mi: correctness"
 ```
 
 ```yaml case
@@ -8084,12 +8016,11 @@ steps:
     - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
 expectedFailures:
     cells:
-        ref: "#3678, #3786"
-        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
+        ref: "#3678"
+        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (doenet-w0223)"
         fails:
             - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
-            - "after a save and reload: <document>"
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uvc\\\" target=\\\"$c.maxNumAttempts\\\" newValue=\\\"1\\\"/>\""
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -8619,13 +8550,6 @@ steps:
               mi2: { correctness: none }
               ans3: { checkWork: { state: submitted } }
               mi3: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3879"
-        reason: "an input outside its answer is never colored"
-        fails:
-            - "after step 1 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9449,12 +9373,11 @@ steps:
               mi2: { correctness: incorrect }
 expectedFailures:
     cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the section's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit, not the section's"
         fails:
             - "after step 2 (submit): renders mi1: correctness"
             - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9496,12 +9419,11 @@ steps:
               mi2: { correctness: incorrect }
 expectedFailures:
     cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the document's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit, not the document's"
         fails:
             - "after step 2 (submit): renders mi1: correctness"
             - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
