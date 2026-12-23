@@ -108,8 +108,6 @@ tagSpecific/addChildren.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
 tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
-tagSpecific/booleanoperators.test.ts
-tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
