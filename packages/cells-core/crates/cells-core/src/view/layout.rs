@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{TRANSPARENT, is};
-use super::read::{children_of_type, flag, is_tag, kept_child};
+use super::read::{children_of_type, flag, is_tag, kept_child, prop_cell};
 
 /// A size as written: a number, and whether its unit is absolute.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -602,6 +602,7 @@ fn prefilled_text(r: &mut super::read::Reader<'_>, cell: CompIdx) -> Option<(&'s
     if let Some(text) = r.doc.attr_text(cell, "prefill") {
         return Some(("text", text.into()));
     }
+    prop_cell(r.doc, cell, "prefillText")?;
     let text = r.text(cell, "prefillText");
     (!text.is_empty()).then(|| ("text", text.into()))
 }

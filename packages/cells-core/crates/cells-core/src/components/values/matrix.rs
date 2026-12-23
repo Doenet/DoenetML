@@ -269,7 +269,7 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
 
 /// A matrix that `extend="$x.prop"` makes of the value: the expression it
 /// names, a leaf of it, unsimplified.
-fn extended(id: ExprId) -> Vec<Source> {
+fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
     wiring_of(id, Post::None).finish().0
 }
 

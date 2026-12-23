@@ -698,7 +698,21 @@ impl<'c> Stamp<'c> {
             }
         }
         held.sort();
-        let own = |s: &Self, comp: (TemplateId, ElemId), target: GraphNode| match s.comp_of(target)
+        // Whose a target is: that of the end of its aliases, as the build
+        // resolves a reference straight to the port it names (#4557: a
+        // `fixed` extend's alias through a reference node to its source's
+        // state kept the alias, so the hold held the source).
+        let end = |s: &Self, mut target: GraphNode| {
+            for _ in 0..s.g.defs.len() {
+                match s.g.defs[target.index()] {
+                    Def::Alias(next) if next != target => target = next,
+                    _ => break,
+                }
+            }
+            target
+        };
+        let own = |s: &Self, comp: (TemplateId, ElemId), target: GraphNode| match s
+            .comp_of(end(s, target))
         {
             None => true,
             Some((Comp::Made(_), _)) => false,
