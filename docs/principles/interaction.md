@@ -570,7 +570,7 @@ expectedFailures:
             - "after step 2 (typeMath): $b is"
     cells:
         ref: "#3602"
-        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue: the prototype team's); the core ends it"
+        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue; the prototype team's, #4042 comment 8002726692); the core ends it"
         fails:
             - "after step 2 (typeMath): shows"
             - "after step 2 (typeMath): $b is"
