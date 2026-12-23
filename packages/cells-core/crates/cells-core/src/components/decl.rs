@@ -565,6 +565,10 @@ pub enum Role {
     /// A list of texts written as a whole (#4107): what it holds a text a
     /// write replaces, its items that text's.
     WrittenTexts,
+    /// What a `$ref` child naming a text's `characters`, `words` or `list`
+    /// shows as (#2988): its pieces, one text each, as many as the text
+    /// holds, a count that rebuilds when it changes (ADR 0032).
+    TextPieces,
     /// As [`Role::WrittenTexts`], of booleans.
     WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
@@ -661,6 +665,7 @@ impl Role {
         Role::BooleanValues,
         Role::CappedNumberValues,
         Role::WrittenTexts,
+        Role::TextPieces,
         Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
@@ -1775,6 +1780,9 @@ pub enum AggOp {
     /// `<lorem>`'s words or sentences as they show in text, which a
     /// `<choice>` of one is (CORE-REQUESTS row 79).
     Texts,
+    /// The items' texts, separated by `0`: a spreadsheet's row of places'
+    /// texts, and its rows, as its formulas read them (#2970).
+    TextsWith(crate::program::texts::Sep),
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`

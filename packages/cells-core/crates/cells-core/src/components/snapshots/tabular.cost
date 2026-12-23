@@ -9,3 +9,4 @@ numColumns counts the rows and cells a repeat makes: cells 29 · essential 0 · 
 a setting it does not take is an error at it, read as not written: cells 13 · essential 0 · constant 13 · instrs 0 · components 7
 a colNum below 1 is an error at it, the column landing one past the one before it: cells 15 · essential 0 · constant 15 · instrs 0 · components 14
 a tabular's height and width read back as written: cells 12 · essential 0 · constant 12 · instrs 0 · components 8
+a column's and a cell block's attributes read back as written: cells 62 · essential 17 · constant 41 · instrs 4 · components 31

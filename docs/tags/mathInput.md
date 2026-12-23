@@ -312,14 +312,13 @@ steps:
     - { do: editMath, name: mi, value: "x-yz", expect: { showsOf: [{ name: mi2, shows: "[x-yz]" }, { name: p, shows: "＿|x - y z|x - y z" }] } }
 expectedFailures:
     cells:
-        ref: "#3630, #3627"
-        reason: "the box doesn't hold an edit, or an entry that can't be read"
+        ref: "#3627, #3630"
+        reason: "the core API sends an edit with no LaTeX typed (the bridge's side), so the box shows the edit as read: a blank for one that can't be read; nor does it hold an entry that can't be read (#3630)"
         fails:
             - "after step 1 (editMath): mi shows"
             - "after step 1 (editMath): mi2 shows"
             - "after step 2 (typeMath): mi shows"
             - "after step 2 (typeMath): mi2 shows"
-            - "after step 3 (editMath): mi2 shows"
 ```
 
 ### mathInput.reading-settings: `splitSymbols`, `functionSymbols` and `parseScientificNotation` read the entry
@@ -752,12 +751,6 @@ steps:
       name: mi
       value: x+12
       expect: { shows: "[x + 12] x + 12|x + 12" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -788,12 +781,6 @@ steps:
       name: mi2
       value: y
       expect: { shows: "[y] [y] [y]" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -817,13 +804,6 @@ steps:
       name: mc
       value: qr
       expect: { shows: "q r [q r] [q r]" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
-            - "after step 3 (editMath): shows"
 ```
 
 ```yaml case
@@ -917,12 +897,6 @@ steps:
       name: mi
       value: y+x
       expect: { shows: "[y + x] 2" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "an edit typed and not entered is not shown in the input"
-        fails:
-            - 'after step 1 (editMath): shows'
 ```
 
 ```yaml case
@@ -939,7 +913,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3821, #3627"
-        reason: "an entry doesn't reach a math nested in the bound one, and the box doesn't hold an edit"
+        reason: "an entry doesn't reach a math nested in the bound one; the core API's edit of a bound input doesn't reach the core (the bridge's side: the core holds and draws an edit it is sent), so the box shows the value"
         fails:
             - "after step 1 (editMath): mi shows"
             - "after step 1 (editMath): mi2 shows"
@@ -1044,7 +1018,7 @@ expectedFailures:
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
     cells:
         ref: "#3178, #4329, #3627"
-        reason: "no warning at the bindValueTo; the immediate value is a blank, and the box doesn't hold an edit"
+        reason: "no warning at the bindValueTo; the immediate value is a blank; the core API's edit of an input bound to a fixed math doesn't reach the core (the bridge's side: the core holds and draws an edit it is sent), so the box shows the value"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
@@ -1108,12 +1082,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
     cells:
-        ref: "#3178, #3627"
-        reason: "no warning at the binding, and the box doesn't hold an edit"
+        ref: "#3178"
+        reason: "no warning at the binding"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - "after step 1 (editMath): mi shows"
-            - "after step 1 (editMath): mi2 shows"
             - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
@@ -1248,33 +1220,26 @@ steps:
     - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
 expectedFailures:
     cells:
-        ref: "#3460, #4434"
-        reason: "a bound math input's box shows its value while an edit is typed; the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
+        ref: "#4434"
+        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
         fails:
-            - "after step 1 (editMath): shows"
-            - "after step 6 (editMath): shows"
             - "after step 9 (typeMath): shows"
             - "after step 10 (setBoolean): shows"
             - "after step 11 (editMath): shows"
-            - "after step 16 (editMath): shows"
             - "after step 19 (typeMath): shows"
             - "after step 20 (reload): shows"
             - "after step 21 (setBoolean): shows"
             - "after step 22 (editMath): shows"
             - "after step 26 (reload): shows"
             - "after step 27 (setBoolean): shows"
-            - "after step 29 (editMath): shows"
-            - "after step 33 (editMath): shows"
-            - "after step 39 (editMath): shows"
             - "after step 42 (typeMath): shows"
             - "after step 43 (setBoolean): shows"
             - "after step 44 (editMath): shows"
-            - "after step 49 (editMath): shows"
             - "after step 52 (typeMath): shows"
             - "after step 53 (reload): shows"
             - "after step 54 (setBoolean): shows"
-            - "after step 56 (editMath): shows"
             - "after step 59 (reload): shows"
+            - "after step 58 (typeMath): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
@@ -1531,8 +1496,8 @@ steps:
     - { do: typeMath, name: a, value: "345.15389319x", expect: { showsOf: [{ name: a, shows: "[345.15x]" }, { name: p, shows: "345.15 x|345.15 x|345.15389319 x" }] } }
 expectedFailures:
     cells:
-        ref: "#3603, #3630, #3627"
-        reason: "the immediate value isn't rounded, the box doesn't hold an edit, and it isn't rounded after an entry"
+        ref: "#3627, #3603, #3630"
+        reason: "the core API sends an edit with no LaTeX typed (the bridge's side), so the box shows the edit as read, rounded"
         fails:
             - "after step 1 (editMath): a shows"
 ```
@@ -2113,11 +2078,6 @@ expectedFailures:
         fails:
             - "after step 2 (typeMath): shows"
             - "after step 3 (click): shows"
-    cells:
-        ref: "#3460"
-        reason: "the bound input doesn't show the edit"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case

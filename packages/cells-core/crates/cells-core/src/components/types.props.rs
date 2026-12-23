@@ -826,7 +826,7 @@ impl ComponentType {
                 ("numMatches", Is(Integer)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
-            Split => &[("original", Is(Text)), ("by", Is(Number))],
+            Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
@@ -970,9 +970,16 @@ impl ComponentType {
                 ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
-            MatrixInputRow | SpreadsheetGrid | SpreadsheetRow => &[],
+            MatrixInputRow | SpreadsheetGrid => &[],
+            // Its places' texts, as the grid's formulas read them (#2970).
+            SpreadsheetRow => &[("packedTexts", Is(Text))],
             // A place of a spreadsheet's grid, read as a cell (ADR 0134).
-            SpreadsheetPlace => &[("math", Is(Math)), ("number", Is(Number))],
+            SpreadsheetPlace => &[
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+                ("evaluated", Is(Text)),
+                ("evaluatedNumber", Is(Number)),
+            ],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
                 ("choiceOrder", ListOf(Integer)),

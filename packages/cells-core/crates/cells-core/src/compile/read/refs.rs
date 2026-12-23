@@ -381,6 +381,7 @@ impl<'a> SourceReader<'a> {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
                         one_each()
+                            .or_else(|| self.iface_stand_type(cid, &id))
                             .or_else(|| self.iface_join(cid, &id))
                             .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
@@ -1252,7 +1253,9 @@ impl<'a> SourceReader<'a> {
                     && let Some(sheet) =
                         crate::components::containers::spreadsheet::placement::Sheet::of(sheet_ty)
                     && sheet_ty.prop_index(name).is_none()
-                    && let Some(address) = GridAddress::of(name)
+                    && let Some((address, evaluated)) = GridAddress::of(name)
+                        .map(|a| (a, false))
+                        .or_else(|| GridAddress::evaluated(name).map(|a| (a, true)))
                 {
                     let mut indices = Vec::new();
                     for expr in d.part_indices(part) {
@@ -1263,8 +1266,11 @@ impl<'a> SourceReader<'a> {
                     // A whole row, column, range or grid, where a copy
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
-                    let whole =
-                        placed.is_none() && ar.whole_grid && unindexed && i + 1 == parts.len();
+                    let whole = placed.is_none()
+                        && !evaluated
+                        && ar.whole_grid
+                        && unindexed
+                        && i + 1 == parts.len();
                     if placed.is_none() && !whole {
                         return Err(Error::Unsupported(format!(
                             "'${display}': a spreadsheet's whole row, column or range"
@@ -1336,6 +1342,34 @@ impl<'a> SourceReader<'a> {
                     steps.push(Step::Elem(item));
                     cur_t = cols;
                     at = At::Elem(item);
+                    // An evaluated cell (#2970): the place's text once its
+                    // formula is computed, its `text`, or that as a number.
+                    if evaluated {
+                        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+                        let field = match names.get(i + 1).map(|&n| d.strings.get(n).trim()) {
+                            None => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("text") => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("number") => "evaluatedNumber",
+                            Some(_) => {
+                                return Err(Error::Unsupported(format!(
+                                    "'${display}': an evaluated cell's property other than its text or number"
+                                )));
+                            }
+                        };
+                        if parts.len() > i + 2
+                            || parts
+                                .get(i + 1)
+                                .is_some_and(|&p| d.part_indices(p).next().is_some())
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': more after an evaluated cell's text or number"
+                            )));
+                        }
+                        prop = Some(RefProp::named(place_ty, field).ok_or_else(|| {
+                            Error::Internal("a spreadsheet's place has its evaluated text".into())
+                        })?);
+                        break;
+                    }
                     continue;
                 }
                 let choice_here = match at {
@@ -1847,6 +1881,7 @@ impl<'a> SourceReader<'a> {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
                                     crate::components::derived::indexed_in_handle(op)
+                                        || crate::components::derived::pieces_split(op).is_some()
                                 }
                                 _ => false,
                             };
@@ -2604,6 +2639,7 @@ impl<'a> SourceReader<'a> {
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);
         }
+        let raw = expr;
         let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
@@ -2657,7 +2693,31 @@ impl<'a> SourceReader<'a> {
         if names_nothing(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(0));
         }
+        // An index written as a letter (`$l[x]`) names nothing: an error at
+        // the reference, which is a blank (DIAGNOSTICS-2.7).
+        let text: String = chars().collect();
+        if !text.trim().is_empty()
+            && text.trim().chars().all(|c| c.is_alphabetic())
+            && let Some(m) = self.macro_indexed_by(raw)
+        {
+            ar.error_at(m, &Error::BadIndex(d.macro_written(m)));
+            return Ok(IndexPlan::constant(0));
+        }
         Err(Error::BadIndex(display.to_string()))
+    }
+
+    /// The reference whose index is the nodes `expr`, as the DAST holds
+    /// them. Only to place an error: it searches the document.
+    fn macro_indexed_by(&self, expr: &[NodeId]) -> Option<NodeId> {
+        let d = self.dast;
+        NodeId::below(d.len()).find(|&m| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_parts(m).any(|part| {
+                    d.part_indices(part).any(|ix| {
+                        std::ptr::eq(ix.as_ptr(), expr.as_ptr()) && ix.len() == expr.len()
+                    })
+                })
+        })
     }
 
     /// An index expression: a sum of literal integers and iteration
@@ -3349,6 +3409,75 @@ impl<'a> SourceReader<'a> {
 
     /// The one element template `t` holds at its top, when it holds
     /// exactly one component and that is an element.
+    /// The type interface name `id` of choice `cid` stands for in every
+    /// branch, as sealing makes the interface and the build its stand-in
+    /// (`stands_for`, `stand_type` there): a group of one is its one, a
+    /// choice that shows one component of one type is that type. None
+    /// when the branches differ (CORE-REQUESTS row 165).
+    fn iface_stand_type(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => Some(self.stand_type_of(b, x, 0)),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        types.iter().all(|&ty| ty == types[0]).then(|| types[0])
+    }
+
+    /// The type element `x` of template `t` stands for in a branch
+    /// interface ([`Self::iface_stand_type`]).
+    fn stand_type_of(&self, t: TemplateId, mut x: ElemId, depth: u32) -> ComponentType {
+        loop {
+            let el = &self.outlined(t).elems[x.index()];
+            if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+                break;
+            }
+            let mut one = None;
+            for c in &el.children {
+                match *c {
+                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                    Child::Elem(y)
+                        if self.outlined(t).elems[y.index()].component_type.tag() == "setup"
+                            || self.outlined(t).elems[y.index()].node == NodeId::NONE => {}
+                    Child::Elem(y) if one.is_none() => one = Some(y),
+                    _ => return el.component_type,
+                }
+            }
+            match one {
+                Some(y) => x = y,
+                None => return el.component_type,
+            }
+        }
+        let el = &self.outlined(t).elems[x.index()];
+        if let Body::Choice(cid) = el.body
+            && depth < 8
+        {
+            let def = self.choice(cid);
+            if def.reactive || def.num_to_select == Some(1) {
+                let mut ty = None;
+                let mut same = true;
+                for &b in &def.branches {
+                    let Some(y) = self.one_elem(b) else {
+                        same = false;
+                        break;
+                    };
+                    let this = self.stand_type_of(b, y, depth + 1);
+                    if *ty.get_or_insert(this) != this {
+                        same = false;
+                        break;
+                    }
+                }
+                if same && let Some(ty) = ty {
+                    return ty;
+                }
+            }
+        }
+        el.component_type
+    }
+
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
@@ -3459,6 +3588,20 @@ impl SourceReader<'_> {
             .answer_responses
             .get(&(t, e))
             .map_or(&[], Vec::as_slice);
+        // An extend, the same answer again (REFERENCES-1.9), records none
+        // of the values its referent records: its responses are the
+        // referent's (ADR 0098).
+        let row = &self.outlined(t).elems[e.index()];
+        if made.is_empty()
+            && self.settled.answers_outlined
+            && row.cloned
+            && row.copy == crate::dast::CopyKind::Extend
+            && !self.settled.value_responses.contains_key(&(t, e))
+            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
+            && r != e
+        {
+            return self.response_at(ar, t, r, (plural, submitted), field, display);
+        }
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
             // A list response, the whole list (ANSWERS-1.2, ADR 0077,
@@ -3973,6 +4116,16 @@ impl SourceReader<'_> {
 }
 
 impl GridAddress {
+    /// The address `name` spells after `evaluated` (`evaluatedCellB1`,
+    /// `evaluatedRows`), a place once its formula is computed (#2970); a
+    /// whole row, column or range is no evaluated cell yet.
+    fn evaluated(name: &str) -> Option<GridAddress> {
+        let rest = name
+            .get(9..)
+            .filter(|_| name[..9].eq_ignore_ascii_case("evaluated"))?;
+        GridAddress::of(rest)
+    }
+
     /// The address `name` spells, in any case; none for any other name.
     fn of(name: &str) -> Option<GridAddress> {
         let lower = name.to_ascii_lowercase();

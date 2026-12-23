@@ -523,7 +523,14 @@ impl Record {
         node: NodeId,
         kind: ChildrenKind,
     ) -> Option<Record> {
-        if !matches!(self.children.content, Content::Absent) {
+        // Content of no nodes is none written: `<text extend="$t.v"></text>`,
+        // or the structure a `$t.words` child stands as (#2988).
+        let written = match &self.children.content {
+            Content::Absent => false,
+            Content::Value(v) => !(v.nodes.is_empty() && matches!(v.value, ChildValue::Blank)),
+            _ => true,
+        };
+        if written {
             return Some(self);
         }
         self.children.content = match kind {

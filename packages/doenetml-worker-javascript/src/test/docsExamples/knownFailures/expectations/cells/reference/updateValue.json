@@ -17,8 +17,8 @@
         ]
     },
     "reference/updateValue.mdx#8c76c370c4": {
-        "ref": "#2983, #2982",
-        "reason": "no styleNumber prop on a circle, and disabled is unsupported on an updateValue",
+        "ref": "#2983",
+        "reason": "a circle's styleNumber can't take the updateValue's change (doenet-w0223), so the disabled condition never holds",
         "fails": [
             "after step 1 (click): $circ.styleNumber is",
             "after step 1 (click): $uv.disabled is",

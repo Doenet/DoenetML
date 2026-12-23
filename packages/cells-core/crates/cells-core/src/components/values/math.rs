@@ -358,16 +358,40 @@ fn with_entry_cells(
     ctx: &mut PlanCtx<'_, '_>,
     ty: ComponentType,
     entries: Vec<ExprId>,
+    post: Post,
 ) -> Result<ElemWiring> {
     let n = entries.len();
     let Ok(n8) = u8::try_from(n) else {
         return Err(Error::Unsupported(format!("a tuple of {n} entries")));
     };
     // A literal or a reference as itself; any other entry lowered where
-    // numeric, else a math cell.
+    // numeric, else a math cell. Simplified or expanded, a symbolic entry
+    // is simplified as the math says, as any expression is (math.simplify,
+    // `x + x` is `2 x`); a numeric one is still lowered, which folds its
+    // numbers and which a request writes, but under `normalizeOrder`, which
+    // keeps numbers as written, a constant is kept as written (`1 + 1`).
+    let keeps_numbers = matches!(
+        post,
+        Post::Level {
+            level: crate::program::SimplifyLevel::NormalizeOrder,
+            expand: false
+        }
+    );
     let cells: Vec<Wire> = entries
         .into_iter()
         .map(|id| match ctx.plan_expr(id) {
+            reference @ Source::Flow(Flow::Alias(_)) => reference.into(),
+            Source::Leaf(_)
+                if keeps_numbers
+                    && !ctx
+                        .source_text(&Source::math(id))
+                        .is_some_and(|t| t.trim().parse::<f64>().is_ok()) =>
+            {
+                Source::Flow(Flow::MathHandle(id, post)).into()
+            }
+            Source::Flow(Flow::Math(id)) if post != Post::None && !ctx.expr_is_numeric(id) => {
+                Source::Flow(Flow::MathHandle(id, post)).into()
+            }
             Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
             planned => planned.into(),
         })
@@ -408,21 +432,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             allowed: "inline or display".into(),
         });
     }
+    // A keyword simplify does not take is an error at it, and the math is
+    // made as if simplify were not written (DIAGNOSTICS-2.8).
+    let simplify = match level_post(attrs.simplify.as_deref(), attrs.expand) {
+        Ok(_) => attrs.simplify.as_deref(),
+        Err(error) => {
+            ctx.error_not_boxing(&error);
+            None
+        }
+    };
+    let post = level_post(simplify, attrs.expand)?;
     Ok(match ctx.parsed_math()? {
-        ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
+        ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries, post)?,
         ParsedMath::Expr(id) => {
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
-            // A keyword simplify does not take is an error at it, and the
-            // math is made as if simplify were not written (DIAGNOSTICS-2.8).
-            let simplify = match level_post(attrs.simplify.as_deref(), attrs.expand) {
-                Ok(_) => attrs.simplify.as_deref(),
-                Err(error) => {
-                    ctx.error_not_boxing(&error);
-                    None
-                }
-            };
-            let post = level_post(simplify, attrs.expand)?;
             let shapes = (attrs.createVectors || coords, attrs.createIntervals);
             let full = matches!(
                 attrs
