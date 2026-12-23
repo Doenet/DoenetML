@@ -58,7 +58,6 @@ premise.text                       #3349
 *@derivVariable                    #2866
 *@derivVariables                   #2866
 *@disableAfterCorrect              #2866
-*@displayClosedSwatches            #2866
 *@displayDigitsForCreditAchieved   #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
@@ -92,7 +91,6 @@ premise.text                       #3349
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
-*@position                         #2866
 *@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
@@ -1002,7 +1000,6 @@ lcm.unordered                      #2866
 lcm.x                              #2866
 lcm.y                              #2866
 legend@applyStyleToLabel           #2866
-legend@boxed                       #2866
 line@draggable                     #2866
 line.avoidScientificNotation       #2866
 line.displayDecimals               #2866
