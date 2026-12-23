@@ -158,6 +158,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("showBorder", Is(C::Boolean)),
     ("showControls", Is(C::Boolean)),
     ("showCoordsWhenDragging", Is(C::Boolean)),
+    ("hideOffGraphIndicator", Is(C::Boolean)),
     ("showFormatter", Is(C::Boolean)),
     ("showPreview", Is(C::Boolean)),
     ("showResults", Is(C::Boolean)),
