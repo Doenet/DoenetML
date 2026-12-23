@@ -618,6 +618,8 @@ pub(crate) mod evaluate {
             // (the current core's `<evaluate>` is a math).
             simplify: Text,
             expand: On,
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         planner: Plan(plan),
     }
@@ -971,6 +973,10 @@ pub(crate) mod clamp_number {
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
+        }
+        attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         children: Value,
         planner: Props,

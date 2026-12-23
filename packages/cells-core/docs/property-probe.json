@@ -14,7 +14,7 @@
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1014,
+        "refused_attributes": 991,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -46,7 +46,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -479,7 +478,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -691,7 +689,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -832,7 +829,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
@@ -873,7 +869,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1228,7 +1223,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1280,7 +1274,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1340,7 +1333,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1425,7 +1417,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1778,7 +1769,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2015,7 +2005,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2072,7 +2061,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2094,7 +2082,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2125,7 +2112,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2147,7 +2133,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2599,7 +2584,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2787,7 +2771,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2955,7 +2938,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3013,7 +2995,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3124,7 +3105,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3264,7 +3244,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3437,7 +3416,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3586,7 +3564,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
