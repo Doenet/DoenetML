@@ -339,6 +339,11 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "slider",
                 Contract {
                     props: Some(inputs::slider_props),
+                    // Its numbers or texts are its items, which it draws
+                    // as its ticks, not as children (slider.items).
+                    exclude_child: Some(|doc, k| {
+                        is_tag(doc, k, "number") || is_tag(doc, k, "text")
+                    }),
                     ..Contract::default()
                 },
             ),
