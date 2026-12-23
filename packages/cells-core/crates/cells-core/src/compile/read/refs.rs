@@ -1198,11 +1198,88 @@ impl<'a> SourceReader<'a> {
 
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         match self.walk_ref_upto(ar, t, scope, m, None) {
-            Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => {
-                self.walk_value_text(ar, t, scope, m).ok_or(e)
-            }
+            Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
+                .walk_value_text(ar, t, scope, m)
+                .or_else(|| self.walk_entry_hide(ar, t, scope, m))
+                .ok_or(e),
             other => other,
         }
+    }
+
+    /// A path too deep that ends on `hide` or `hidden` after an entry of a
+    /// list of values (`$s[1].hide`, `$ml[1].hidden`, #4378) the list
+    /// made from its own text: such an entry has no `hide` attribute, so
+    /// its `hide` is false, and it is hidden where the list is, so its
+    /// `hidden` is the list's (LISTS-1.4). None for anything else: an
+    /// entry that is a component is reached as that component, and one
+    /// from a component or a reference among a list's children stays
+    /// refused, not read as false.
+    fn walk_entry_hide(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        let last_part = d.macro_parts(m).last()?;
+        let name = d.strings.get(*names.last()?).trim();
+        if names.len() < 2
+            || d.part_indices(last_part).next().is_some()
+            || !matches!(name, "hide" | "hidden")
+        {
+            return None;
+        }
+        let r = self
+            .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
+            .ok()?;
+        let plan = &ar.refs[r.index()];
+        // An entry of a list of values: an entry that is a component has
+        // its own path, no list prop.
+        if plan.entries.is_empty()
+            || plan.then.is_some()
+            || !matches!(
+                plan.prop,
+                Some(RefProp {
+                    sel: PropSel::At(PropAt::List),
+                    ..
+                })
+            )
+        {
+            return None;
+        }
+        let Some(&Step::Elem(e)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        // Its entries made from its own text alone (`<sequence>`,
+        // `<mathList>1 2</mathList>`, `<sort>2 1</sort>`): an entry from
+        // a component or a reference keeps that one's hide, which this
+        // doesn't read.
+        let el = &self.outlined(rt).elems[e.index()];
+        if el.extend.is_some()
+            || el.cloned
+            || !el.children.iter().all(|c| matches!(c, Child::Text(_)))
+        {
+            return None;
+        }
+        let list = self.elem(rt, e).component_type;
+        let hidden = RefProp::named(list, "hidden")?;
+        let plan = &mut ar.refs[r.index()];
+        plan.node = m;
+        if name == "hidden" {
+            plan.entries.clear();
+            plan.prop = Some(hidden);
+        } else {
+            plan.then = Some(ValueText {
+                latex: false,
+                boolean: false,
+                number: false,
+                hide: true,
+            });
+        }
+        Some(r)
     }
 
     /// A path too deep that ends on names of a math's or a number's
@@ -1273,6 +1350,7 @@ impl<'a> SourceReader<'a> {
                 latex,
                 boolean,
                 number: false,
+                hide: false,
             };
             let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
@@ -1288,6 +1366,7 @@ impl<'a> SourceReader<'a> {
                             latex: false,
                             boolean: false,
                             number: true,
+                            hide: false,
                         })
                     }
                     // A boolean has no LaTeX (#4378).
@@ -1497,7 +1576,21 @@ impl<'a> SourceReader<'a> {
             {
                 break;
             }
-            if i > 0 {
+            // `$l[k].value[j]`: an entry's value is the entry, so the
+            // indices after it index inside the entry, as `$l[k][j]`
+            // (LISTS-2.3, #4378).
+            let entry_value = i > 0
+                && d.strings.get(names[i]).trim() == "value"
+                && d.part_indices(part).next().is_some()
+                && !entries.is_empty()
+                && matches!(
+                    prop,
+                    Some(RefProp {
+                        sel: PropSel::At(PropAt::List),
+                        ..
+                    })
+                );
+            if i > 0 && !entry_value {
                 let name = d.strings.get(names[i]);
                 // `$s[k].x` of a sort of points: the point's coordinate
                 // (LISTS-2.3, #4313).
@@ -2766,7 +2859,13 @@ impl<'a> SourceReader<'a> {
                         && names
                             .get(i + 1)
                             .is_some_and(|&n| point_coord(self.dast.strings.get(n)).is_some());
-                    if prop.is_some() || (i + 1 != parts.len() && !coord_next) {
+                    // `$l[k].value[j]`: inside the entry, read by the
+                    // indices after it (#4378).
+                    let value_next = !points
+                        && i + 2 == parts.len()
+                        && self.dast.strings.get(names[i + 1]).trim() == "value"
+                        && self.dast.part_indices(parts[i + 1]).next().is_some();
+                    if prop.is_some() || (i + 1 != parts.len() && !coord_next && !value_next) {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
@@ -2890,6 +2989,21 @@ impl<'a> SourceReader<'a> {
                         // cell.
                         if ip.is_dynamic() {
                             return Err(Error::DynamicIndex(display.to_string()));
+                        }
+                        // A select of one pick is what it shows, so a name
+                        // after an index into it reads into the pick
+                        // (CHOICES-1.5): every option must hold one
+                        // component, all of one type (row 177).
+                        let def = self.choice(cid);
+                        if def.num_to_select == Some(1)
+                            && def.follows.is_none()
+                            && i + 1 < parts.len()
+                            && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                                && self.branches_type(&def.branches).is_some())
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' reads into the pick of a select of one, so every option must hold one component, all of one type: name the content and use $s.name"
+                            )));
                         }
                         steps.push(Step::Item(Collection::Picks, ip));
                         at = At::SelectPick(cid);

@@ -313,3 +313,16 @@ fn a_value_typed_into_a_maths_vector_goes_to_the_math() {
         assert_eq!(text(&doc, "p"), shows, "{src}");
     }
 }
+
+/// A reference to a list property of a sample with no categories is an
+/// empty list, and the document loads (#3913): it stopped the core.
+#[test]
+fn an_empty_list_property_loads_as_nothing() {
+    for prop in ["means", "variances"] {
+        let src = format!(
+            r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric"/>b</p><p name="p">$s.{prop}</p>"#
+        );
+        let doc = load(&src).unwrap();
+        assert_eq!(text(&doc, "p"), "", "{prop}");
+    }
+}

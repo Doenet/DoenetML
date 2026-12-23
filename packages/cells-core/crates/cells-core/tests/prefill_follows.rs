@@ -86,3 +86,17 @@ fn an_equal_entry_ends_the_following() {
     enter(&mut doc, "a", "5");
     assert_eq!(text(&doc, "p"), "1 false", "followed no more");
 }
+
+/// A text input's `prefill`, written as text, is a value an `updateValue`
+/// may change, and a reload keeps the change (#3611).
+#[test]
+fn a_text_inputs_prefill_written_through_survives_a_reload() {
+    let src = r#"<textInput name="ti" prefill="abc"/><updateValue name="u" target="$ti.prefill" newValue="zz"/><p name="p">$ti.prefill</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(text(&doc, "p"), "abc");
+    let u = doc.resolve_path("u").unwrap();
+    let _ = doc.trigger(u);
+    assert_eq!(text(&doc, "p"), "zz");
+    let fresh = reloaded(&doc, src);
+    assert_eq!(text(&fresh, "p"), "zz");
+}
