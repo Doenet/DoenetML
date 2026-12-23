@@ -181,6 +181,27 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0015 at "<tally><number>2</number> 1 2</tally>"'
 ```
 
+```yaml case
+principle: TYPES-2.6
+name: the categories found are in the order a sort gives, counted by value, and read back as the items' type, through a reload
+doenetML: |
+    <setup><tally name="t1">10 9 x 9</tally><tally name="t2">2x 2*x 2x</tally><tally name="t3" type="text">apple fig apple</tally><tally name="t4">(1,2) (1,2) (3,4)</tally><tally name="u1">1 10 2 1</tally><tally name="u2"><math>1/2</math><math>x</math></tally><tally name="u3"><number>1</number><math>x</math></tally><tally name="u4"><number>2</number><number>1</number></tally><tally name="u5" type="text">b a</tally></setup>
+    <p>$t1.categories: $t1 | $t2.categories: $t2 | $t3.categories: $t3 | $t4.categories: $t4</p>
+    <p>$u1.categories | <sort>$u1.categories</sort> | $u2.categories | $u3.categories | $u4.categories | $u5.categories</p>
+expect: { shows: "9, 10, x: 2, 1, 1 | 2 x: 3 | apple, fig: 2, 1 | (1, 2), (3, 4): 2, 1 1, 2, 10 | 1, 2, 10 | \\frac{1}{2}, x | 1, x | 1, 2 | a, b" }
+steps:
+    - { do: reload, expect: { shows: "9, 10, x: 2, 1, 1 | 2 x: 3 | apple, fig: 2, 1 | (1, 2), (3, 4): 2, 1 1, 2, 10 | 1, 2, 10 | \\frac{1}{2}, x | 1, x | 1, 2 | a, b" } }
+expectedFailures:
+    cells:
+        ref: "#4180, #4538"
+        reason: "the categories are in another order, and a sort of a tally's categories is an arity error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<sort>$u1.categories</sort>": prop ''args'' of '
+            - "after step 1 (reload): shows"
+            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<sort>$u1.categories</sort>": prop ''args'' of '
+```
+
 ### tally.categories: `categories` names the categories, in its order
 
 **Statement.** With `categories`, the tally gives, for each category in the order written, how many
@@ -314,6 +335,55 @@ expect:
     shows: "2, 2, 1"
     diagnostics:
         - { level: warning, marks: <tally categories="1 1 2">1 2 1</tally> }
+```
+
+```yaml case
+principle: TYPES-2.6
+name: a category written as text is read as the math it is, a math referenced as a category isn't read again from its text, and two categories that are one math are one category named twice, through a reload
+doenetML: |
+    <setup><math name="c" splitSymbols="false">xy</math></setup>
+    <p><tally categories="x+1 2x">x+1 2x 2x</tally> | <tally categories="apple fig">apple fig apple</tally> | <tally categories="(1,2)">(1,2) (3,4) (1,2)</tally> | <tally categories="x+1"><math>x+1</math></tally> | <tally type="text" categories="x+1"><math>x+1</math></tally> | <tally categories="x+1"><text>x+1</text></tally> | <tally categories="(1,2] [1,2)">(1,2] [1,2) (1,2]</tally> | <tally categories="1.00000000000000001x">1.00000000000000001x</tally></p>
+    <p><tally categories="$c"><math splitSymbols="false">xy</math><math>xy</math></tally> | <tally categories="$c">xy</tally> | <tally categories="xy $c"><math splitSymbols="false">xy</math><math>xy</math></tally></p>
+    <p><tally categories="2x 2*x">2x 2*x</tally> | <tally type="math" categories="2x 2*x">2x 2*x</tally> | <tally type="text" categories="2x 2*x">2x 2*x</tally></p>
+expect:
+    shows: "1, 2 | 2, 1 | 2 | 1 | 0 | 1 | 2, 1 | 1 1 | 0 | 1, 1 2, 2 | 2, 2 | 1, 1"
+    diagnostics:
+        - { level: info, marks: '<tally categories="(1,2)">(1,2) (3,4) (1,2)</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally type="text" categories="x+1"><math>x+1</math></tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="$c"><math splitSymbols="false">xy</math><math>xy</math></tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="$c">xy</tally>', code: doenet-i0050 }
+        - { level: warning, marks: '<tally categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
+        - { level: warning, marks: '<tally type="math" categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
+steps:
+    - do: reload
+      expect:
+          shows: "1, 2 | 2, 1 | 2 | 1 | 0 | 1 | 2, 1 | 1 1 | 0 | 1, 1 2, 2 | 2, 2 | 1, 1"
+          diagnostics:
+              - { level: info, marks: '<tally categories="(1,2)">(1,2) (3,4) (1,2)</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally type="text" categories="x+1"><math>x+1</math></tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="$c"><math splitSymbols="false">xy</math><math>xy</math></tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="$c">xy</tally>', code: doenet-i0050 }
+              - { level: warning, marks: '<tally categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
+              - { level: warning, marks: '<tally type="math" categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
+expectedFailures:
+    cells:
+        ref: "#4180, #4535"
+        reason: "categories aren't read as maths (a math referenced, 2x and 2*x), and a tally gives no info or warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<tally categories=\"(1,2)\">(1,2) (3,4) (1,2)'
+            - 'after the load: no info at "<tally type=\"text\" categories=\"x+1\"><'
+            - 'after the load: no info at "<tally categories=\"$c\"><math splitSymbols=\'
+            - 'after the load: no info at "<tally categories=\"$c\">xy</tally>"'
+            - 'after the load: no warning at "<tally categories=\"2x 2*x\">2x 2*x</tally>"'
+            - 'after the load: no warning at "<tally type=\"math\" categories=\"2x 2*x\">'
+            - "after step 1 (reload): shows"
+            - 'after step 1 (reload): no info at "<tally categories=\"(1,2)\">(1,2) (3,4) (1,2)'
+            - 'after step 1 (reload): no info at "<tally type=\"text\" categories=\"x+1\"><'
+            - 'after step 1 (reload): no info at "<tally categories=\"$c\"><math splitSymbols=\'
+            - 'after step 1 (reload): no info at "<tally categories=\"$c\">xy</tally>"'
+            - 'after step 1 (reload): no warning at "<tally categories=\"2x 2*x\">2x 2*x</tally>"'
+            - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"2x 2*x\">'
 ```
 
 ## As the document runs

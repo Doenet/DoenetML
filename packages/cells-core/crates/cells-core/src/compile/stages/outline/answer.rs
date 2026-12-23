@@ -621,6 +621,21 @@ impl Outlining<'_> {
             let Some((_, w_el)) = form.when else {
                 continue;
             };
+            // The bare references its `referencesAreResponses` names, by
+            // the names they write.
+            let named_by_award: Vec<(NodeId, Vec<StrId>)> = form
+                .attr_els()
+                .into_iter()
+                .find_map(|el| d.attr(el, "referencesAreResponses"))
+                .map(|a| {
+                    d.attr_children(a)
+                        .iter()
+                        .copied()
+                        .filter(|&m| d.kind(m) == NodeKind::Macro && !d.macro_has_index(m))
+                        .map(|m| (m, d.macro_path(m).to_vec()))
+                        .collect()
+                })
+                .unwrap_or_default();
             let mut stack = vec![w_el];
             while let Some(n) = stack.pop() {
                 // What an element naming an iteration value holds reads
@@ -636,6 +651,29 @@ impl Outlining<'_> {
                     }
                 }
                 if n == w_el {
+                    continue;
+                }
+                // A `<list>` holding alone a reference the award's
+                // `referencesAreResponses` names (`<list>$r</list>`, a
+                // repeat's points): the list is that response, one value
+                // of its entries (#3668).
+                if d.str(n) == "list"
+                    && d.attr(n, "isResponse").is_none()
+                    && let [m] = d
+                        .children(n)
+                        .iter()
+                        .copied()
+                        .filter(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()))
+                        .collect::<Vec<_>>()[..]
+                    && d.kind(m) == NodeKind::Macro
+                    && !d.macro_has_index(m)
+                    && let Some(&(ra, _)) = named_by_award
+                        .iter()
+                        .find(|(_, path)| path[..] == *d.macro_path(m))
+                    && let Some(x) = self.rd().value_elem(t, n)
+                {
+                    self.settled.responses_as_lists.insert(ra);
+                    list_responses.push((x, n));
                     continue;
                 }
                 let Some(a) = d.attr(n, "isResponse") else {

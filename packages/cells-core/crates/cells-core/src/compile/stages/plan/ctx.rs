@@ -196,6 +196,25 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = self.p.rd.dast;
         let scope = self.p.rd.child_scope(t, e);
         let children = self.elem().children.clone();
+        // A label of one text element is that text, which a change
+        // written to the label sets (`$ti.label` of
+        // `<label><text>Hello</text></label>`, INHERITANCE-1.9, #2984).
+        if mode == Joined::Shown
+            && let [Child::Elem(k)] = children[..]
+        {
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled("(a child)".into()),
+            ));
+            if self.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text)
+                && self.p.rd.own_row(t, k).node != NodeId::NONE
+                && d.attr_peek(self.p.rd.own_row(t, k).node, "hide").is_none()
+            {
+                return Ok(Some(Source::reference(p)));
+            }
+        }
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
             let source = match ch {
@@ -270,7 +289,28 @@ impl<'a> PlanCtx<'_, 'a> {
                         None,
                         RefDisplay::Spelled("(a child)".into()),
                     ));
-                    self.joined_ref(wiring, p)
+                    let source = self.joined_ref(wiring, p);
+                    // One that writes its `hide` adds nothing while it is
+                    // hidden, as it shows (LISTS-1.5, #2982).
+                    let node = self.p.rd.own_row(t, k).node;
+                    match (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
+                        .then(|| self.child_prop(k, "hide"))
+                        .flatten()
+                    {
+                        Some(h) => {
+                            let shown = wiring.hidden(source);
+                            let hide = wiring.hidden(Source::reference(h));
+                            let hidden =
+                                wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+                            let one = wiring.hidden(Source::constant(1.0));
+                            let pick =
+                                wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
+                            let id = self.p.ar.intern_literal(d, "");
+                            let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+                            Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, empty])
+                        }
+                        None => source,
+                    }
                 }
             };
             parts.push(wiring.hidden(source));
@@ -1915,6 +1955,7 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Port> {
         let kinds = self.p.ref_kinds(self.t, toks);
         self.p.plan_condition_tokens(
+            self.t,
             wiring,
             toks,
             MathSrc(&[]),
@@ -2051,8 +2092,8 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.tables[self.t.index()].plans[self.e.index()].reads_as = Some(ty);
     }
 
-    pub(crate) fn element_rows(&mut self, pieces: &[ListPiece], n: usize) {
-        self.p.element_rows(self.t, self.e, pieces, n);
+    pub(crate) fn element_rows(&mut self, pieces: &[ListPiece], n: usize, wide: bool) {
+        self.p.element_rows(self.t, self.e, pieces, n, wide);
     }
 
     /// A list of components' rows: its children as they stand, the
@@ -2358,6 +2399,36 @@ impl<'a> PlanCtx<'_, 'a> {
     /// ([`PlanCtx::ref_elem_type`]), reading that element's prop `name`
     /// instead, its spelling in any case (`sortByProp`): None when it
     /// names no element so, or its type has no such prop.
+    /// References to the `hide` of each element on the path of operand
+    /// `p`, an element written among this element's children (a `<group>`
+    /// of one, then what it holds): what hides that operand here (#2982).
+    /// None for one a `$ref` names, which is shown wherever its source is
+    /// hidden, and for any path but one of elements.
+    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.hops != 0
+            || !r.entries.is_empty()
+            || (r.node != NodeId::NONE
+                && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro)
+            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let steps = r.steps.clone();
+        let mut out = Vec::with_capacity(steps.len());
+        for n in 1..=steps.len() {
+            let mut plan = self.p.ar.refs[p.index()].clone();
+            plan.steps = steps[..n].to_vec();
+            plan.prop = None;
+            plan.entries = Vec::new();
+            let q = self.p.ar.push_ref(plan);
+            if let Some(h) = self.ref_prop(q, "hide") {
+                out.push(h);
+            }
+        }
+        Some(out)
+    }
+
     pub(crate) fn ref_prop(&mut self, p: RefId, name: &str) -> Option<RefId> {
         let ty = self.ref_elem_type(p)?;
         let sel = ty.resolve_prop(name).or_else(|| {
@@ -2395,6 +2466,23 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// The capped list `p` names whole by a path of names alone (a
+    /// selection of a computed count, a list operator over a collection
+    /// whose count is a cell; ADR 0129, amended): a reference to its live
+    /// length and one to each of its first `cap` entries (`$p[k]`), the
+    /// missing value past its end. None for anything else.
+    pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let ty = self.ref_elem_type(p)?;
+        let live = ty.live_len()?;
+        let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
+        let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
     }
 
     /// A reference to item `k` (1-based) of the collection `p` names by a

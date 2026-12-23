@@ -2319,6 +2319,42 @@ pub(crate) fn vector_entries(e: &Expr) -> Vec<Expr> {
     }
 }
 
+/// `e` with its entries as a vector ([`vector_entries`]) `items`, its
+/// shape kept: a one-row or one-column matrix, a vector (or one
+/// transposed) or a list of as many, else `e` itself for one item. None
+/// for another count of entries.
+pub(crate) fn with_vector_entries(e: &Expr, items: Vec<Expr>) -> Option<Expr> {
+    use me::expr::SeqKind;
+    let n = items.len();
+    let same = |xs: &[Expr]| xs.len() == n;
+    Some(match grid_of(e) {
+        Grid::Matrix(m) if (m.rows() == 1 || m.cols() == 1) && m.entries().len() == n => {
+            Expr::Matrix(me::Mat::new(m.rows(), m.cols(), items)?)
+        }
+        Grid::Column(xs) if same(xs) => {
+            let Expr::Seq(kind, _) = e else { return None };
+            Expr::Seq(*kind, items)
+        }
+        Grid::Row(xs) if same(xs) => match e {
+            Expr::Pow(base, t) => match &**base {
+                Expr::Seq(kind, _) => Expr::Pow(Box::new(Expr::Seq(*kind, items)), t.clone()),
+                _ => return None,
+            },
+            Expr::Prime(base) => match &**base {
+                Expr::Seq(kind, _) => Expr::Prime(Box::new(Expr::Seq(*kind, items))),
+                _ => return None,
+            },
+            _ => return None,
+        },
+        Grid::One(_) => match e {
+            Expr::Seq(SeqKind::List, xs) if same(xs) => Expr::Seq(SeqKind::List, items),
+            Expr::Seq(SeqKind::List, _) => return None,
+            _ => <[Expr; 1]>::try_from(items).ok().map(|[x]| x)?,
+        },
+        _ => return None,
+    })
+}
+
 /// A value as a matrix input reads it ([`Engine::matrix_size`]).
 enum Grid<'e> {
     Matrix(&'e me::Mat),

@@ -54,6 +54,10 @@ impl<'a> Planning<'a> {
             let zero = wiring.hidden(Source::constant(0.0));
             wiring.set_public_sources(conditional_content::Props {
                 choice,
+                // A follower is never pressed: what holds now is no matter.
+                liveChoice: Source::constant(0.0),
+                updatesWith: Source::constant(0.0),
+                triggerWhen: Source::constant(0.0),
                 hide,
                 notChosen: Source::computed(OpSpec::Not, vec![at.choice]),
                 hideWritten: Source::computed(OpSpec::NanTo, vec![at.hide, zero]),
@@ -161,8 +165,20 @@ impl<'a> Planning<'a> {
         ));
         let at = conditional_content::Props::PORTS;
         let zero = wiring.hidden(Source::constant(0.0));
+        // With `updateWith`, the case shown is state, which
+        // its press sets from the case that holds then: hidden until the
+        // first, and kept through a reload.
+        let updates_with = d.attr(node, "updateWith").is_some();
+        let choice = if updates_with {
+            Source::Leaf(Leaf::Given(0.0))
+        } else {
+            Source::own(first)
+        };
         wiring.set_public_sources(conditional_content::Props {
-            choice: Source::own(first),
+            choice,
+            liveChoice: Source::own(first),
+            updatesWith: Source::constant(f64::from(u8::from(updates_with))),
+            triggerWhen: Source::constant(0.0),
             hide,
             // Whether it shows nothing (#2982).
             notChosen: Source::computed(OpSpec::Not, vec![at.choice]),
