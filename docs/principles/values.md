@@ -1040,7 +1040,8 @@ two-valued boolean keeps every "not answered yet" condition simple.
 
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
-**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated).
+**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #4476 (the
+cells core refuses a boolean comparing two lists).
 
 **Cases.**
 
@@ -1298,8 +1299,9 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 **Related.** VALUES-1.2, VALUES-2.5, VALUES-2.6, LISTS-1.2.
 
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
-blank input or entry, for a number list's blank entry and `<sum>`, and for
-`<number extend="$P.z"/>`).
+blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
+extend="$P.z"/>`), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
+coordinate computed from one drops the rest).
 
 **Cases.**
 
@@ -1870,7 +1872,7 @@ equals itself; what shows as `＿` equals nothing.
 
 **Related.** VALUES-1.3, VALUES-2.5.
 
-**Status.** Holds.
+**Status.** Known violation: #4486 (the cells core: a text of a blank math isn't a blank).
 
 **Cases.**
 
@@ -1982,7 +1984,8 @@ blank part (`x + ＿`) is not blank, since the reader gave something.
 
 **Related.** VALUES-1.3, VALUES-2.3, VALUES-2.4.
 
-**Status.** Holds.
+**Status.** Known violations: #4491 (the cells core ignores `valueOnBlank` on a tag made with
+`extend`), #4492 (and takes no change through one), #4493 (the JavaScript core uses it for a `NaN`).
 
 **Cases.**
 
@@ -2741,7 +2744,8 @@ programming notation, not math.
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
-when it isn't zero, with no warning). The cells core reads a number or a math bound to a `<booleanInput>`
+when it isn't zero, with no warning), #4485 (the cells core reads a number in a boolean attribute as
+true or false, with no warning). The cells core reads a number or a math bound to a `<booleanInput>`
 as a boolean, with no warning (#3614).
 
 **Cases.**

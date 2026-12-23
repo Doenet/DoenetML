@@ -73,7 +73,8 @@ DIAGNOSTICS-2.7, CHOICES-1.5.
 
 **Status.** Known violations: #3235 (the JavaScript core's flat document names a missing tag by its
 type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`
-or a repeat's iteration lack their info).
+or a repeat's iteration lack their info), #4473 (the JavaScript core: a `<text>` holding a
+coordinate of a missing point shows 0).
 
 **Cases.**
 
@@ -3041,7 +3042,8 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged).
+judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
+integer).
 
 **Cases.**
 

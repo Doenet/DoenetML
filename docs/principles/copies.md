@@ -949,7 +949,8 @@ where it lands: a copy is the source's DoenetML with its names still meaning wha
 
 **Related.** COPIES-1.4, COPIES-1.7, REFERENCES-1.8, NAMES-1.5.
 
-**Status.** Holds.
+**Status.** Known violation: #4474 (the JavaScript core: a copy of a number made while it is a blank
+doesn't follow what it reads).
 
 **Cases.**
 
@@ -1133,7 +1134,8 @@ a reference in it keeps its referent (COPIES-1.6).
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #3982 (the cells core doesn't draw a label in a paragraph).
+value), #3982 (the cells core doesn't draw a label in a paragraph), #4477 (the cells core: a number
+copied from a blank is `NaN`).
 
 **Cases.**
 
@@ -1357,8 +1359,9 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
-**Status.** Known violations: #2804 (a name inside the content the copy replaced,
-`$P2.h`, is a blank with no message).
+**Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
+blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
+`y`, `xs` or `coords`).
 
 **Cases.**
 
