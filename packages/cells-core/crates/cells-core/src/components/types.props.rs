@@ -73,6 +73,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("asToggleButton", Is(C::Boolean)),
     ("authorName", Is(C::Text)),
     ("authorUrl", Is(C::Text)),
+    ("bezierControlsAlwaysVisible", Is(C::Boolean)),
     ("caseInsensitiveMatch", Is(C::Boolean)),
     ("chooseReflexAngle", Is(C::Text)),
     ("colNum", Is(C::Text)),
@@ -344,6 +345,13 @@ fn common(name: &str) -> Option<PropType> {
 }
 
 impl ComponentType {
+    /// Whether the prop `name` is a whole number (an integer, such as a
+    /// count, `numItems`): shown as one, by none of its owner's display
+    /// settings (#4562).
+    pub fn prop_is_integer(self, name: &str) -> bool {
+        self.prop_type(name) == Some(Is(ComponentType::Integer))
+    }
+
     /// The type of the prop `name` (any spelling a reference accepts): the
     /// type's own declaration, its list's, then [`COMMON`]'s. `None` for a
     /// name the type has no declaration of.
@@ -400,7 +408,8 @@ impl ComponentType {
         use ComponentType::*;
         match self {
             Document => &[("title", Is(Text))],
-            Tabular => &[("width", Is(Text))],
+            Tabular => &[("width", Is(Text)), ("height", Is(Text))],
+            Col => &[("width", Is(Text))],
             P
             | Error
             | Hint
@@ -466,7 +475,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | Col
             | Page
             | CascadeMessage
             | Group
@@ -678,6 +686,7 @@ impl ComponentType {
                 ("minNumRows", Is(Integer)),
                 ("minNumColumns", Is(Integer)),
                 ("width", Is(Text)),
+                ("height", Is(Text)),
                 ("rowHeaders", Is(Boolean)),
                 ("columnHeaders", Is(Boolean)),
                 ("fixedRowsTop", Is(Integer)),

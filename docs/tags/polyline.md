@@ -99,6 +99,70 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-math at "<polyline name=\"d\"'
 ```
 
+```yaml case
+name: a polyline whose only vertex is a symbol is made, with one vertex
+doenetML: <graph><polyline name="c" vertices="A"/></graph><p>$c.numVertices</p>
+expect:
+    shows: "[graph: polyline] 1"
+expectedFailures:
+    cells:
+        ref: "#4070"
+        reason: "the symbol is read as a vertex that isn't a point, with a warning at the whole tag"
+        fails:
+            - 'after the load: unexpected warning cells-point-not-numerical at "<polyline name=\"c\"'
+```
+
+```yaml case
+principle: [VALUES-1.2, REFERENCES-1.4]
+name: a vertex with a coordinate from an empty input is blank there, and takes the number typed, in the polyline's extends too
+doenetML: |
+    <mathInput name="mi"/>
+    <graph name="g1"><polyline name="pg" vertices="(1,2) (-1,5) ($mi,7) (3,-5) (-4,-3)"/></graph>
+    <graph name="g2"><polyline name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+    <p name="p1">$g1.pg.vertices[3]</p>
+    <p name="p2">$g2.pg.vertices[3]</p>
+    <p name="p3">$g3.pg.vertices[3]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "(＿,7)" }
+        - { name: p2, shows: "(＿,7)" }
+        - { name: p3, shows: "(＿,7)" }
+    references:
+        - { ref: $g3.pg.numVertices, value: 5 }
+    renders:
+        g1.pg: { vertices: [[1, 2], [-1, 5], [null, 7], [3, -5], [-4, -3]] }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-2"
+      expect:
+          showsOf:
+              - { name: p1, shows: "(-2,7)" }
+              - { name: p2, shows: "(-2,7)" }
+              - { name: p3, shows: "(-2,7)" }
+          renders:
+              g1.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
+              g2.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
+              g3.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
+expectedFailures:
+    cells:
+        ref: "#3447"
+        reason: "vertices gives one coordinate, not points"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - "after step 1 (typeMath): p1 shows"
+            - "after step 1 (typeMath): p2 shows"
+            - "after step 1 (typeMath): p3 shows"
+    js:
+        ref: "#4408"
+        reason: "a vertex with a blank coordinate is sent with both coordinates null"
+        fails:
+            - "after the load: renders"
+```
+
 ## Properties
 
 ### polyline.properties: its vertices, their number, its length and its center
@@ -123,6 +187,28 @@ expect:
         - { ref: $c.length, value: 7 }
         - { ref: "$c.vertices[2]", value: "(4,0)" }
         - { ref: "$c.vertices[3][2]", value: 3 }
+steps:
+    - do: drag
+      name: c
+      part: 3
+      to: [7, 4]
+      expect:
+          references:
+              - { ref: $c.length, value: 9 }
+    - do: drag
+      name: c
+      part: 2
+      to: [0, 4]
+      expect:
+          references:
+              - { ref: $c.length, value: 11 }
+expectedFailures:
+    cells:
+        ref: "#3447"
+        reason: "vertices gives one coordinate, not points"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $c.vertices[2] is"
 ```
 
 ```yaml case
@@ -349,6 +435,394 @@ steps:
           renders:
               A: { coords: [3, 0] }
               c: { vertices: [[3, 0], [9, 8], [0, 8]] }
+```
+
+```yaml case
+principle: [INTERACTION-1.2, REFERENCES-1.4]
+name: a polyline through points, its extend in another graph and the extend in an extend of that graph, each dragged
+doenetML: |
+    <graph name="g1">
+      <point name="A">(3,5)</point>
+      <point name="B">(-4,-1)</point>
+      <point name="C">(5,2)</point>
+      <point name="D">(-3,4)</point>
+      <polyline name="pg" vertices="$A $B $C $D"/>
+    </graph>
+    <graph name="g2"><polyline name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g1.pg: { vertices: [[3, 5], [-4, -1], [5, 2], [-3, 4]] }
+        g2.pg: { vertices: [[3, 5], [-4, -1], [5, 2], [-3, 4]] }
+        g3.pg: { vertices: [[3, 5], [-4, -1], [5, 2], [-3, 4]] }
+    references:
+        - { ref: $g3.pg.numVertices, value: 4 }
+steps:
+    - do: drag
+      name: g1.pg
+      part: 2
+      to: [4, 7]
+      expect:
+          renders:
+              g1.pg: { vertices: [[3, 5], [4, 7], [5, 2], [-3, 4]] }
+              g2.pg: { vertices: [[3, 5], [4, 7], [5, 2], [-3, 4]] }
+              g3.pg: { vertices: [[3, 5], [4, 7], [5, 2], [-3, 4]] }
+    - do: drag
+      name: g2.pg
+      to: [[6, 7], [7, 9], [8, 4], [0, 6]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 7], [7, 9], [8, 4], [0, 6]] }
+              g2.pg: { vertices: [[6, 7], [7, 9], [8, 4], [0, 6]] }
+              g3.pg: { vertices: [[6, 7], [7, 9], [8, 4], [0, 6]] }
+    - do: drag
+      name: g3.pg
+      part: 3
+      to: [-9, -8]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 7], [7, 9], [-9, -8], [0, 6]] }
+              g2.pg: { vertices: [[6, 7], [7, 9], [-9, -8], [0, 6]] }
+              g3.pg: { vertices: [[6, 7], [7, 9], [-9, -8], [0, 6]] }
+```
+
+```yaml case
+principle: [INTERACTION-1.3, REFERENCES-1.4]
+name: a polyline with a vertex reading a math, its extend in another graph and the extend in an extend of that graph, each dragged
+doenetML: |
+    <math name="m">-1</math>
+    <graph name="g1">
+      <polyline name="pg" vertices="(3,5) (-4,$m) (5,2) (-3,4)"/>
+    </graph>
+    <graph name="g2"><polyline name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g1.pg: { vertices: [[3, 5], [-4, -1], [5, 2], [-3, 4]] }
+        g2.pg: { vertices: [[3, 5], [-4, -1], [5, 2], [-3, 4]] }
+        g3.pg: { vertices: [[3, 5], [-4, -1], [5, 2], [-3, 4]] }
+    references:
+        - { ref: $g3.pg.numVertices, value: 4 }
+steps:
+    - do: drag
+      name: g1.pg
+      part: 2
+      to: [4, 7]
+      expect:
+          renders:
+              g1.pg: { vertices: [[3, 5], [4, 7], [5, 2], [-3, 4]] }
+              g2.pg: { vertices: [[3, 5], [4, 7], [5, 2], [-3, 4]] }
+              g3.pg: { vertices: [[3, 5], [4, 7], [5, 2], [-3, 4]] }
+    - do: drag
+      name: g2.pg
+      to: [[6, 7], [7, 9], [8, 4], [0, 6]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 7], [7, 9], [8, 4], [0, 6]] }
+              g2.pg: { vertices: [[6, 7], [7, 9], [8, 4], [0, 6]] }
+              g3.pg: { vertices: [[6, 7], [7, 9], [8, 4], [0, 6]] }
+    - do: drag
+      name: g3.pg
+      part: 3
+      to: [-9, -8]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 7], [7, 9], [-9, -8], [0, 6]] }
+              g2.pg: { vertices: [[6, 7], [7, 9], [-9, -8], [0, 6]] }
+              g3.pg: { vertices: [[6, 7], [7, 9], [-9, -8], [0, 6]] }
+```
+
+```yaml case
+principle: [INTERACTION-1.2, INTERACTION-1.4, REFERENCES-1.4]
+name: one vertex from a point constrained to a grid, dragged through the polyline's extend in another graph and in an extend of that graph
+doenetML: |
+    <graph name="g1">
+      <point name="A">(3,5)</point>
+      <point name="B">(-4,-1)</point>
+      <point name="C">(5,2)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="D">(-3,4)</point>
+      <polyline name="pg" vertices="$A $B $C $D"/>
+    </graph>
+    <graph name="g2"><polyline name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g1.pg: { vertices: [[3, 5], [-4, -1], [6, 4], [-3, 4]] }
+        g2.pg: { vertices: [[3, 5], [-4, -1], [6, 4], [-3, 4]] }
+        g3.pg: { vertices: [[3, 5], [-4, -1], [6, 4], [-3, 4]] }
+    references:
+        - { ref: $g3.pg.numVertices, value: 4 }
+steps:
+    - do: drag
+      name: g1.pg
+      part: 2
+      to: [4, 7]
+      expect:
+          renders:
+              g1.pg: { vertices: [[3, 5], [4, 7], [6, 4], [-3, 4]] }
+              g2.pg: { vertices: [[3, 5], [4, 7], [6, 4], [-3, 4]] }
+              g3.pg: { vertices: [[3, 5], [4, 7], [6, 4], [-3, 4]] }
+    - do: drag
+      name: g2.pg
+      to: [[7, 8], [8, 10], [10, 7], [1, 7]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 9], [7, 11], [9, 8], [0, 8]] }
+              g2.pg: { vertices: [[6, 9], [7, 11], [9, 8], [0, 8]] }
+              g3.pg: { vertices: [[6, 9], [7, 11], [9, 8], [0, 8]] }
+    - do: drag
+      name: g3.pg
+      to: [[7, 2], [8, 4], [10, 1], [1, 1]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 1], [7, 3], [9, 0], [0, 0]] }
+              g2.pg: { vertices: [[6, 1], [7, 3], [9, 0], [0, 0]] }
+              g3.pg: { vertices: [[6, 1], [7, 3], [9, 0], [0, 0]] }
+```
+
+```yaml case
+principle: [INTERACTION-1.2, INTERACTION-1.4, REFERENCES-1.4]
+name: two vertices from points constrained to a grid, dragged through the polyline's extend in another graph and in an extend of that graph
+doenetML: |
+    <graph name="g1">
+      <point name="A">(3,5)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="B">(-4,-1)</point>
+      <point name="C">(5,2)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="D">(-3,4)</point>
+      <polyline name="pg" vertices="$A $B $C $D"/>
+    </graph>
+    <graph name="g2"><polyline name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g1.pg: { vertices: [[3, 4], [-4, -1], [6, 4], [-3, 4]] }
+        g2.pg: { vertices: [[3, 4], [-4, -1], [6, 4], [-3, 4]] }
+        g3.pg: { vertices: [[3, 4], [-4, -1], [6, 4], [-3, 4]] }
+    references:
+        - { ref: $g3.pg.numVertices, value: 4 }
+steps:
+    - do: drag
+      name: g1.pg
+      part: 2
+      to: [4, 7]
+      expect:
+          renders:
+              g1.pg: { vertices: [[3, 4], [4, 7], [6, 4], [-3, 4]] }
+              g2.pg: { vertices: [[3, 4], [4, 7], [6, 4], [-3, 4]] }
+              g3.pg: { vertices: [[3, 4], [4, 7], [6, 4], [-3, 4]] }
+    - do: drag
+      name: g2.pg
+      to: [[7, 7], [8, 10], [10, 7], [1, 7]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 8], [7, 11], [9, 8], [0, 8]] }
+              g2.pg: { vertices: [[6, 8], [7, 11], [9, 8], [0, 8]] }
+              g3.pg: { vertices: [[6, 8], [7, 11], [9, 8], [0, 8]] }
+    - do: drag
+      name: g3.pg
+      to: [[7, 1], [8, 4], [10, 1], [1, 1]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 0], [7, 3], [9, 0], [0, 0]] }
+              g2.pg: { vertices: [[6, 0], [7, 3], [9, 0], [0, 0]] }
+              g3.pg: { vertices: [[6, 0], [7, 3], [9, 0], [0, 0]] }
+```
+
+```yaml case
+principle: [INTERACTION-1.2, INTERACTION-1.4, REFERENCES-1.4]
+name: three vertices from points constrained to a grid, dragged through the polyline's extend in another graph and in an extend of that graph
+doenetML: |
+    <graph name="g1">
+      <point name="A">(3,5)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="B">(-4,-1)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="C">(5,2)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="D">(-3,4)</point>
+      <polyline name="pg" vertices="$A $B $C $D"/>
+    </graph>
+    <graph name="g2"><polyline name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g1.pg: { vertices: [[3, 4], [-3, 0], [6, 4], [-3, 4]] }
+        g2.pg: { vertices: [[3, 4], [-3, 0], [6, 4], [-3, 4]] }
+        g3.pg: { vertices: [[3, 4], [-3, 0], [6, 4], [-3, 4]] }
+    references:
+        - { ref: $g3.pg.numVertices, value: 4 }
+steps:
+    - do: drag
+      name: g1.pg
+      part: 2
+      to: [4, 7]
+      expect:
+          renders:
+              g1.pg: { vertices: [[3, 4], [3, 8], [6, 4], [-3, 4]] }
+              g2.pg: { vertices: [[3, 4], [3, 8], [6, 4], [-3, 4]] }
+              g3.pg: { vertices: [[3, 4], [3, 8], [6, 4], [-3, 4]] }
+    - do: drag
+      name: g2.pg
+      to: [[7, 7], [7, 11], [10, 7], [1, 7]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 8], [6, 12], [9, 8], [0, 8]] }
+              g2.pg: { vertices: [[6, 8], [6, 12], [9, 8], [0, 8]] }
+              g3.pg: { vertices: [[6, 8], [6, 12], [9, 8], [0, 8]] }
+    - do: drag
+      name: g3.pg
+      to: [[7, 1], [7, 5], [10, 1], [1, 1]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[6, 0], [6, 4], [9, 0], [0, 0]] }
+              g2.pg: { vertices: [[6, 0], [6, 4], [9, 0], [0, 0]] }
+              g3.pg: { vertices: [[6, 0], [6, 4], [9, 0], [0, 0]] }
+```
+
+
+```yaml case
+principle: [LISTS-2.2, REFERENCES-1.4]
+name: a polyline whose vertices are the points of a repeat that starts empty, with its extend in another graph and in an extend of that graph
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <graph name="g1">
+      <setup><sequence name="s" from="0" length="$n"/></setup>
+      <repeat name="rp" for="$s" valueName="x"><point>($x, 2$x)</point></repeat>
+      <polyline name="pg" vertices="$rp"/>
+    </graph>
+    <graph name="g2"><polyline name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g1.pg: { vertices: [] }
+        g2.pg: { vertices: [] }
+        g3.pg: { vertices: [] }
+    references:
+        - { ref: $g3.pg.numVertices, value: 0 }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          renders:
+              g1.pg: { vertices: [[0, 0]] }
+              g2.pg: { vertices: [[0, 0]] }
+              g3.pg: { vertices: [[0, 0]] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 1 }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders:
+              g1.pg: { vertices: [[0, 0], [1, 2]] }
+              g2.pg: { vertices: [[0, 0], [1, 2]] }
+              g3.pg: { vertices: [[0, 0], [1, 2]] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 2 }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          renders:
+              g1.pg: { vertices: [[0, 0], [1, 2], [2, 4]] }
+              g2.pg: { vertices: [[0, 0], [1, 2], [2, 4]] }
+              g3.pg: { vertices: [[0, 0], [1, 2], [2, 4]] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 3 }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders:
+              g1.pg: { vertices: [[0, 0], [1, 2]] }
+              g2.pg: { vertices: [[0, 0], [1, 2]] }
+              g3.pg: { vertices: [[0, 0], [1, 2]] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 2 }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          renders:
+              g1.pg: { vertices: [] }
+              g2.pg: { vertices: [] }
+              g3.pg: { vertices: [] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 0 }
+    - do: typeMath
+      name: n
+      value: "5"
+      expect:
+          renders:
+              g1.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8]] }
+              g2.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8]] }
+              g3.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8]] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 5 }
+    - do: load
+      expect:
+          renders:
+              g1.pg: { vertices: [] }
+              g2.pg: { vertices: [] }
+              g3.pg: { vertices: [] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 0 }
+    - do: typeMath
+      name: n
+      value: "10"
+      expect:
+          renders:
+              g1.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8], [5, 10], [6, 12], [7, 14], [8, 16], [9, 18]] }
+              g2.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8], [5, 10], [6, 12], [7, 14], [8, 16], [9, 18]] }
+              g3.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8], [5, 10], [6, 12], [7, 14], [8, 16], [9, 18]] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 10 }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          renders:
+              g1.pg: { vertices: [[0, 0]] }
+              g2.pg: { vertices: [[0, 0]] }
+              g3.pg: { vertices: [[0, 0]] }
+          references:
+              - { ref: $g3.pg.numVertices, value: 1 }
+```
+
+```yaml case
+principle: INTERACTION-1.3
+name: vertices written as vector operations, each dragged
+doenetML: |
+    <math name="m" fixed>(-3,2)</math>
+    <graph>
+      <point name="P">(2,1)</point>
+      <polyline name="c" vertices="2(2,-3)+(3,4) 3$P $P+2$m"/>
+    </graph>
+expect:
+    renders:
+        c: { vertices: [[7, -2], [6, 3], [-4, 5]] }
+steps:
+    - do: drag
+      name: c
+      part: 1
+      to: [3, 5]
+      expect:
+          renders:
+              c: { vertices: [[3, 5], [6, 3], [-4, 5]] }
+    - do: drag
+      name: c
+      part: 2
+      to: [-9, -6]
+      expect:
+          renders:
+              P: { coords: [-3, -2] }
+              c: { vertices: [[3, 5], [-9, -6], [-9, 2]] }
+    - do: drag
+      name: c
+      part: 3
+      to: [-3, 1]
+      expect:
+          renders:
+              P: { coords: [3, -3] }
+              c: { vertices: [[3, 5], [9, -9], [-3, 1]] }
 ```
 
 ### polyline.rigid: `rigid` and `preserveSimilarity` keep its shape, as a polygon's

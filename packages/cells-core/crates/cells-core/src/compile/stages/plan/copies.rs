@@ -127,7 +127,21 @@ impl<'a> Planning<'a> {
             Some(ExtendValue::Expr(wire)) => {
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
-                wire(id)
+                // Its own `simplify` and `expand`, as written.
+                let node = self.rd.own_row(t, e).node;
+                let written = |name: &str| {
+                    (node != NodeId::NONE)
+                        .then(|| self.rd.dast.attr_peek(node, name))
+                        .flatten()
+                        .map(|a| self.rd.attr_text(a).unwrap_or_default())
+                };
+                let expand =
+                    written("expand").is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+                let post = crate::components::values::math::level_post(
+                    written("simplify").as_deref(),
+                    expand,
+                )?;
+                wire(id, post)
             }
             // Its points are the list's, synthesized when built; its own
             // props are none.

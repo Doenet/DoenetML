@@ -1139,7 +1139,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     let expr = cells[pair[0].index()];
                     let value = pair.get(1).map_or(f64::NAN, |c| cells[c.index()]);
                     match handle(expr) {
-                        Some(h) => h,
+                        // One the engine holds; a cell that holds no
+                        // expression is the blank, never read as one.
+                        Some(h) if h.index() < engine.len() => h,
+                        Some(_) => engine.blank(),
                         None if !value.is_nan() => engine.num(value),
                         None => engine.blank(),
                     }

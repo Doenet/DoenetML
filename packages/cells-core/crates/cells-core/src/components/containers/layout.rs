@@ -212,6 +212,11 @@ mod col {
         tags: ["column"],
         flags: [container],
         renders: Never,
+        props {
+            // Its `width` as the current core writes a size ("35%",
+            // "40px"), blank when not written (`spreadsheet.rows-and-columns`).
+            width: by_planner { text, derived },
+        }
         presentation { colNum, width, halign, topBorder, endBorder }
         planner: Plan(plan),
     }
@@ -220,7 +225,7 @@ mod col {
     /// number or letters) is an error at it, and the column lands one past
     /// the one before it (`tabular.column-placement`, DIAGNOSTICS-2.8).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
-        use crate::components::containers::table_layout::{ColNum, col_num};
+        use crate::components::containers::table_layout::{self, ColNum, col_num};
         let written = ctx.written_attr_text("colNum");
         if col_num(written.as_deref()) == ColNum::Bad {
             let text = written.unwrap_or_default();
@@ -232,7 +237,16 @@ mod col {
                 ),
             });
         }
-        Ok(ElemWiring::of(ctx.component_type()))
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        // Not read: not made (ADR 0127).
+        let width = if !ctx.reads_prop("width") {
+            Wire::absent()
+        } else {
+            table_layout::written_size(ctx, "width")?
+                .unwrap_or_else(|| Wire::from(Source::Leaf(Leaf::GivenText(None))))
+        };
+        wiring.set_planned(Planned { width });
+        Ok(wiring)
     }
 }
 
@@ -295,6 +309,10 @@ pub(crate) mod axis_label {
             value: by_planner { text },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+        }
+        // Its text, as the current core's (`$yl.text`).
+        alternate_names {
+            text: value,
         }
         planner: Plan(plan),
     }

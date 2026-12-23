@@ -48,6 +48,18 @@ test("the same lines in another order are an accepted draw, another name isn't",
     assert.equal(randomDrawOnly(doc([t("old", "x"), t("new", "y")])), true);
 });
 
+test("a lorem's paragraph is a p in DoenetViewer and a text in cells", () => {
+    assert.equal(
+        randomDrawOnly(
+            doc([
+                line("old", 'div.para[role=paragraph] "Lorem ipsum"', "p"),
+                line("new", 'div.para[role=paragraph] "Dolor sit"', "text"),
+            ]),
+        ),
+        true,
+    );
+});
+
 test("not a draw: no random content, an element on one side only, or a style", () => {
     const pair = [line("old", 'span "8"'), line("new", 'span "3"')];
     assert.equal(randomDrawOnly(doc(pair, { random: false })), false);

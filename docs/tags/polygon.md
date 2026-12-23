@@ -74,6 +74,93 @@ expect:
 ```
 
 ```yaml case
+principle: [INTERACTION-1.2, REFERENCES-1.4]
+name: a polygon written from another's vertices, and its copy in an extend of its graph, drag the other whole
+doenetML: |
+    <graph name="g1"><polygon name="pg" vertices="(-9,6) (-3,7) (4,0) (8,5)"/></graph>
+    <graph name="g2"><polygon name="pg" vertices="$g1.pg.vertices"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g2.pg: { vertices: [[-9, 6], [-3, 7], [4, 0], [8, 5]] }
+        g3.pg: { vertices: [[-9, 6], [-3, 7], [4, 0], [8, 5]] }
+steps:
+    - do: drag
+      name: g1.pg
+      to: [[-5, 8], [1, 9], [8, 2], [12, 7]]
+      expect:
+          renders:
+              g2.pg: { vertices: [[-5, 8], [1, 9], [8, 2], [12, 7]] }
+              g3.pg: { vertices: [[-5, 8], [1, 9], [8, 2], [12, 7]] }
+    - do: drag
+      name: g2.pg
+      to: [[-12, 11], [-6, 12], [1, 5], [5, 10]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[-12, 11], [-6, 12], [1, 5], [5, 10]] }
+              g3.pg: { vertices: [[-12, 11], [-6, 12], [1, 5], [5, 10]] }
+    - do: drag
+      name: g3.pg
+      to: [[-13, 7], [-7, 8], [0, 1], [4, 6]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[-13, 7], [-7, 8], [0, 1], [4, 6]] }
+              g2.pg: { vertices: [[-13, 7], [-7, 8], [0, 1], [4, 6]] }
+```
+
+```yaml case
+principle: [LISTS-2.2, REFERENCES-1.4]
+name: vertices from the points of a repeat that starts with none follow it, in an extend in another graph and in an extend of that graph
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <graph name="g1">
+      <repeatForSequence name="r" from="0" length="$n" valueName="x"><point>($x, 2$x)</point></repeatForSequence>
+      <polygon name="pg" vertices="$r"/>
+    </graph>
+    <graph name="g2"><polygon name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+    <p>$g1.pg.numVertices $g2.pg.numVertices $g3.pg.numVertices</p>
+expect:
+    shows: "[0] [graph: polygon] [graph: polygon] [graph: polygon] 0 0 0"
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] [graph: point, polygon] [graph: polygon] [graph: polygon] 1 1 1"
+          renders:
+              g3.pg: { vertices: [[0, 0]] }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          shows: "[3] [graph: point, point, point, polygon] [graph: polygon] [graph: polygon] 3 3 3"
+          renders:
+              g2.pg: { vertices: [[0, 0], [1, 2], [2, 4]] }
+              g3.pg: { vertices: [[0, 0], [1, 2], [2, 4]] }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] [graph: point, point, polygon] [graph: polygon] [graph: polygon] 2 2 2"
+          renders:
+              g3.pg: { vertices: [[0, 0], [1, 2]] }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] [graph: polygon] [graph: polygon] [graph: polygon] 0 0 0"
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          shows: "[4] [graph: point, point, point, point, polygon] [graph: polygon] [graph: polygon] 4 4 4"
+          renders:
+              g2.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6]] }
+              g3.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6]] }
+```
+
+```yaml case
 # Pinning: no principle decides what a vertex written as a tuple with no coordinates is. Both cores
 # keep it as a vertex that isn't drawn, counted in its place.
 name: a blank vertex keeps its place
@@ -99,7 +186,8 @@ at `vertices`; the polygon is still made, with that vertex blank: counted in `nu
 its place, and not drawn (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5). One written as a symbol or another
 math that isn't a point (`vertices="(1,2) A (5,6)"`) keeps its math as the vertex, isn't drawn,
 and has no diagnostic, as a vector's part that isn't numbers (vector.not-numbers). A vertex with a
-coordinate that isn't a number (`(a,4)`) is checked by its value, not by what is drawn.
+coordinate that is blank or isn't a number (`(a,4)`) isn't drawn, and is given to the renderer with
+`null` for that coordinate and the other kept (`[null, 4]`); its value is checked with a reference.
 
 ```yaml case
 name: a vertex written as a number is an error at vertices, and the vertex is blank
@@ -124,11 +212,12 @@ expectedFailures:
 
 ```yaml case
 name: a vertex written as a symbol keeps its math, with no diagnostic
-doenetML: <graph><polygon name="pg" vertices="(1,2) A (5,6)"/></graph>
+doenetML: <graph><polygon name="pg" vertices="(1,2) A (5,6)"/><polygon name="q" vertices="A"/></graph>
 expect:
-    shows: "[graph: polygon]"
+    shows: "[graph: polygon, polygon]"
     references:
         - { ref: $pg.numVertices, value: 3 }
+        - { ref: $q.numVertices, value: 1 }
         - { ref: "$pg.vertices[2]", value: A }
         - { ref: "$pg.vertices[3][1]", value: 5 }
 expectedFailures:
@@ -143,6 +232,76 @@ expectedFailures:
         fails:
             - "after the load: $pg.vertices[2] is"
             - 'after the load: unexpected warning cells-point-not-numerical at "<polygon name=\"pg\"'
+            - 'after the load: unexpected warning cells-point-not-numerical at "<polygon name=\"q\"'
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a vertex with a coordinate from an empty input has a blank there, and takes the number once one is typed
+doenetML: |
+    <mathInput name="mi"/>
+    <graph name="g1"><polygon name="pg" vertices="(1,2) ($mi,7) (3,-5)"/></graph>
+    <graph name="g2"><polygon name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+    <p name="p1">$g1.pg.vertices[2][1] $g1.pg.vertices[2][2]</p>
+    <p name="p2">$g2.pg.vertices[2][1] $g2.pg.vertices[2][2]</p>
+    <p name="p3">$g3.pg.vertices[2][1] $g3.pg.vertices[2][2]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "＿ 7" }
+        - { name: p2, shows: "＿ 7" }
+        - { name: p3, shows: "＿ 7" }
+    renders:
+        g1.pg: { vertices: [[1, 2], [null, 7], [3, -5]] }
+        g2.pg: { vertices: [[1, 2], [null, 7], [3, -5]] }
+        g3.pg: { vertices: [[1, 2], [null, 7], [3, -5]] }
+    references:
+        - { ref: $g1.pg.numVertices, value: 3 }
+        - { ref: $g2.pg.numVertices, value: 3 }
+        - { ref: $g3.pg.numVertices, value: 3 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-2"
+      expect:
+          showsOf:
+              - { name: p1, shows: "-2 7" }
+              - { name: p2, shows: "-2 7" }
+              - { name: p3, shows: "-2 7" }
+          renders:
+              g1.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
+              g2.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
+              g3.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
+expectedFailures:
+    js:
+        ref: "#4408"
+        reason: "the vertex with a blank coordinate is given with both coordinates null"
+        fails:
+            - "after the load: renders g1.pg: vertices"
+            - "after the load: renders g2.pg: vertices"
+            - "after the load: renders g3.pg: vertices"
+```
+
+```yaml case
+name: a vertex with a coordinate that isn't a number keeps its math, and is drawn with that coordinate null
+doenetML: <graph><polygon name="pg" vertices="(1,2) (a,4) (5,6)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [null, 4], [5, 6]] }
+    references:
+        - { ref: $pg.numVertices, value: 3 }
+        - { ref: "$pg.vertices[2]", value: "(a,4)" }
+expectedFailures:
+    js:
+        ref: "#4408"
+        reason: "the vertex with a coordinate that isn't a number is given with both coordinates null"
+        fails:
+            - "after the load: renders pg: vertices"
+    cells:
+        ref: "#3441"
+        reason: "the coordinate that isn't a number is NaN"
+        fails:
+            - "after the load: $pg.vertices[2] is"
 ```
 
 ### polygon.dimensions: vertices of different dimensions are padded with 0, with a warning
@@ -319,6 +478,43 @@ doenetML: |
 expect:
     renders:
         P: { coords: [4, 0] }
+```
+
+```yaml case
+name: an index from an input reaches a vertex, and a second one its coordinate
+doenetML: |
+    <graph><polygon name="pg" vertices="(2,-3) (3,4) (-3,4)"/></graph>
+    <mathInput name="n"/>
+    <p name="a">$pg.vertices[$n]</p>
+    <p name="b">$pg.vertices[2][$n]</p>
+expect: { shows: "[graph: polygon] [] ＿ ＿" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[graph: polygon] [1] (2,-3) 3" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[graph: polygon] [2] (3,4) 4" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: polygon] [3] (-3,4) ＿" } }
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[graph: polygon] [4] ＿ ＿" } }
+expectedFailures:
+    js:
+        ref: "#2852"
+        reason: "an info that the property isn't found, at each reference at every moment, the index in range or not"
+        fails:
+            - 'after the load: unexpected info doenet-i0018 at "$pg.vertices[$n]"'
+            - 'after the load: unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
+    cells:
+        ref: "#3447"
+        reason: "an index into vertices gives that vertex's first coordinate, not the vertex"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -526,6 +722,220 @@ steps:
           renders:
               A: { coords: [3, 0] }
               pg: { vertices: [[3, 0], [9, 8], [1, 2]] }
+```
+
+```yaml case
+principle: REFERENCES-1.4
+name: a polygon from points, one on a grid, and a math, its extend in another graph and the extend in an extend of that graph drag together
+doenetML: |
+    <math name="m">-1</math>
+    <graph name="g1">
+      <point name="A">(3,5)</point>
+      <point name="B">(5,2)<constrainToGrid dx="3" dy="4"/></point>
+      <polygon name="pg" vertices="$A $B (-3,$m)"/>
+    </graph>
+    <graph name="g2"><polygon name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    shows: "-1 [graph: point, point, polygon] [graph: polygon] [graph: polygon]"
+    renders:
+        g1.pg: { vertices: [[3, 5], [6, 4], [-3, -1]] }
+        g2.pg: { vertices: [[3, 5], [6, 4], [-3, -1]] }
+        g3.pg: { vertices: [[3, 5], [6, 4], [-3, -1]] }
+steps:
+    - do: drag
+      name: g1.pg
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              g1.A: { coords: [4, 7] }
+              g1.pg: { vertices: [[4, 7], [6, 4], [-3, -1]] }
+              g2.pg: { vertices: [[4, 7], [6, 4], [-3, -1]] }
+              g3.pg: { vertices: [[4, 7], [6, 4], [-3, -1]] }
+    - do: drag
+      name: g2.pg
+      to: [[8, 10], [10, 7], [1, 2]]
+      expect:
+          shows: "3 [graph: point, point, polygon] [graph: polygon] [graph: polygon]"
+          renders:
+              g1.A: { coords: [7, 11] }
+              g1.B: { coords: [9, 8] }
+              g1.pg: { vertices: [[7, 11], [9, 8], [0, 3]] }
+              g2.pg: { vertices: [[7, 11], [9, 8], [0, 3]] }
+              g3.pg: { vertices: [[7, 11], [9, 8], [0, 3]] }
+    - do: drag
+      name: g3.pg
+      part: 3
+      to: [-2, -5]
+      expect:
+          shows: "-5 [graph: point, point, polygon] [graph: polygon] [graph: polygon]"
+          renders:
+              g1.pg: { vertices: [[7, 11], [9, 8], [-2, -5]] }
+              g2.pg: { vertices: [[7, 11], [9, 8], [-2, -5]] }
+              g3.pg: { vertices: [[7, 11], [9, 8], [-2, -5]] }
+    - do: drag
+      name: g3.pg
+      part: 2
+      to: [1, 1]
+      expect:
+          renders:
+              g1.B: { coords: [0, 0] }
+              g1.pg: { vertices: [[7, 11], [0, 0], [-2, -5]] }
+              g2.pg: { vertices: [[7, 11], [0, 0], [-2, -5]] }
+              g3.pg: { vertices: [[7, 11], [0, 0], [-2, -5]] }
+    - do: drag
+      name: g3.pg
+      to: [[8, 4], [1, -7], [-1, -12]]
+      expect:
+          shows: "-13 [graph: point, point, polygon] [graph: polygon] [graph: polygon]"
+          renders:
+              g1.B: { coords: [0, -8] }
+              g1.pg: { vertices: [[7, 3], [0, -8], [-2, -13]] }
+              g2.pg: { vertices: [[7, 3], [0, -8], [-2, -13]] }
+              g3.pg: { vertices: [[7, 3], [0, -8], [-2, -13]] }
+```
+
+```yaml case
+name: a polygon whose vertices are a repeat's points written from its value isn't dragged, whole or through them, nor through its extends
+doenetML: |
+    <graph name="g1">
+      <setup><sequence from="1" to="3" name="s"/></setup>
+      <repeat hide for="$s" name="mps" valueName="x"><point name="P">($x, 2$x)</point></repeat>
+      <polygon vertices="$mps" name="pg"/>
+      <point name="free">(0,0)</point>
+    </graph>
+    <graph name="g2"><polygon extend="$g1.pg" name="pg"/></graph>
+    <graph extend="$g2" name="g3"/>
+expect:
+    renders:
+        g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+        g2.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+        g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+steps:
+    - do: drag
+      name: g1.mps[1].P
+      to: [9, -8]
+      expect:
+          renders:
+              g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+    - do: drag
+      name: g1.pg
+      to: [[4, 4], [5, 6], [6, 8]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g2.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+    - do: drag
+      name: g1.pg
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+    - do: drag
+      name: g2.pg
+      to: [[-4, 8], [-3, 10], [-2, 12]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g2.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+    - do: drag
+      name: g3.pg
+      to: [[8, -2], [9, 0], [10, 2]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g2.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+              g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+    - do: drag
+      name: g1.free
+      to: [1, 1]
+      expect:
+          renders:
+              g1.free: { coords: [1, 1] }
+              g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+expectedFailures:
+    cells:
+        ref: "#4388"
+        reason: "a drag of the polygon throws in the core API adapter"
+        fails:
+            - "after step 2 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
+```
+
+```yaml case
+name: a polygon whose vertices are a repeat's points written with a math in each coordinate is dragged through them, whole, and through its extends
+doenetML: |
+    <graph name="g1">
+      <setup><sequence from="1" to="3" name="s"/></setup>
+      <repeat hide for="$s" name="mps" valueName="x"><point name="P">($x + <math>0</math>, 2$x + <math>0</math>)</point></repeat>
+      <polygon vertices="$mps" name="pg"/>
+    </graph>
+    <graph name="g2"><polygon extend="$g1.pg" name="pg"/></graph>
+    <graph extend="$g2" name="g3"/>
+expect:
+    renders:
+        g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+        g2.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+        g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+steps:
+    - do: drag
+      name: g1.mps[1].P
+      to: [9, -8]
+      expect:
+          renders:
+              g1.pg: { vertices: [[9, -8], [2, 4], [3, 6]] }
+              g2.pg: { vertices: [[9, -8], [2, 4], [3, 6]] }
+              g3.pg: { vertices: [[9, -8], [2, 4], [3, 6]] }
+    - do: drag
+      name: g1.mps[3].P
+      to: [-8, 4]
+      expect:
+          renders:
+              g1.pg: { vertices: [[9, -8], [2, 4], [-8, 4]] }
+              g3.pg: { vertices: [[9, -8], [2, 4], [-8, 4]] }
+    - do: drag
+      name: g1.pg
+      to: [[12, -6], [5, 6], [-5, 6]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[12, -6], [5, 6], [-5, 6]] }
+              g2.pg: { vertices: [[12, -6], [5, 6], [-5, 6]] }
+              g3.pg: { vertices: [[12, -6], [5, 6], [-5, 6]] }
+    - do: drag
+      name: g1.pg
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              g1.pg: { vertices: [[12, -6], [5, 5], [-5, 6]] }
+              g3.pg: { vertices: [[12, -6], [5, 5], [-5, 6]] }
+    - do: drag
+      name: g2.pg
+      to: [[7, 0], [0, 11], [-10, 12]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[7, 0], [0, 11], [-10, 12]] }
+              g2.pg: { vertices: [[7, 0], [0, 11], [-10, 12]] }
+              g3.pg: { vertices: [[7, 0], [0, 11], [-10, 12]] }
+    - do: drag
+      name: g3.pg
+      to: [[14, -4], [7, 7], [-3, 8]]
+      expect:
+          renders:
+              g1.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
+              g2.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
+              g3.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
+expectedFailures:
+    cells:
+        ref: "#4388"
+        reason: "a drag of the polygon throws in the core API adapter"
+        fails:
+            - "after step 3 (drag): TypeError: Cannot read properties of undefined (reading 'length')"
 ```
 
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape
@@ -794,25 +1204,36 @@ the `<callAction>` (DIAGNOSTICS-2.2), and once it is true the click flips the po
 ```yaml case
 name: a polygon flipped, and a rigid one
 doenetML: |
-    <graph>
-      <polygon name="pg" vertices="(0,0) (6,0) (6,2) (0,6)"/>
-      <polygon name="r" rigid vertices="(0,0) (6,0) (6,2) (0,6)"/>
+    <graph name="g1">
+      <point name="A">(0,0)</point>
+      <polygon name="pg" vertices="$A (6,0) (6,2) (0,6)"/>
+      <polygon name="r" rigid vertices="$A (6,0) (6,2) (0,6)"/>
     </graph>
-    <callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>
-    <callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>
+    <graph name="g2"><polygon name="pg" extend="$g1.pg"/></graph>
+    <callAction name="flipP" target="$g1.pg" actionName="reflectPolygon"><label>flip pg</label></callAction>
+    <callAction name="flipR" target="$g1.r" actionName="reflectPolygon"><label>flip r</label></callAction>
 expect:
-    shows: "[graph: polygon, polygon] flip pg flip r"
+    shows: "[graph: point, polygon, polygon] [graph: polygon] flip pg flip r"
 steps:
     - do: click
       name: flipP
       expect:
           renders:
-              pg: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+              g1.A: { coords: [6, 0] }
+              g1.pg: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+              g2.pg: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+    - do: click
+      name: flipP
+      expect:
+          renders:
+              g1.A: { coords: [0, 0] }
+              g2.pg: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
     - do: click
       name: flipR
       expect:
           renders:
-              r: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+              g1.A: { coords: [6, 0] }
+              g1.r: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
 expectedFailures:
     cells:
         ref: "#4065"
@@ -820,12 +1241,17 @@ expectedFailures:
         fails:
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - "after step 1 (click): renders pg: vertices"
+            - "after step 1 (click): renders g1.A: coords"
+            - "after step 1 (click): renders g1.pg: vertices"
+            - "after step 1 (click): renders g2.pg: vertices"
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - "after step 2 (click): renders r: vertices"
             - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
             - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
+            - "after step 3 (click): renders g1.A: coords"
+            - "after step 3 (click): renders g1.r: vertices"
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
 ```
 
 ```yaml case

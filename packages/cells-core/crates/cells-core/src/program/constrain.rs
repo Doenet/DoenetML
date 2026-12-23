@@ -25,6 +25,8 @@
 //! | `UNION`        | n, then n times: len, then a program of len values    | the result nearest the point among those that applied          |
 //! | `ANGLES`       | cx, cy, threshold, n, then n angles                   | onto the nearest angle about the center, its distance kept,    |
 //! |                |                                                       | when that moves it less than `threshold`                       |
+//! | `CASES`        | shown, n, then n + 1 times: len, then a program of    | the program of the case shown (1-based), the first while none  |
+//! |                | len values                                            | is (a `<conditionalContent>` of them, ADR 0135)                |
 //!
 //! A target is a code and its points: `LINE`, `SEGMENT` and `RAY` (two
 //! points, a ray from the first through the second), `POINT` (one),
@@ -64,6 +66,11 @@ pub mod code {
     /// `<constrainToAngles>` and `<attractToAngles>`: a center, a
     /// threshold (infinite for a constraint), how many angles, then each.
     pub const ANGLES: f64 = 9.0;
+    /// A `<conditionalContent>` of constraints, or of a constraint's
+    /// objects: the case shown (1-based, 0 for none), how many cases `n`,
+    /// then `n + 1` programs, each its length first: the one applied while
+    /// no case is shown, then each case's.
+    pub const CASES: f64 = 10.0;
 
     /// A line through two points.
     pub const LINE: f64 = 16.0;
@@ -377,6 +384,24 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
                     None => false,
                 }
             }
+        }
+        code::CASES => {
+            // A `<conditionalContent>`: the program of the case it shows,
+            // the first program while it shows none.
+            let shown = r.next()?;
+            let n = r.next()?.max(0.0) as usize;
+            let mut chosen = None;
+            for k in 0..=n {
+                let len = r.next()?;
+                let program = r.take(len.max(0.0) as usize)?;
+                if shown == k as f64 || (k == 0 && !(shown >= 1.0 && shown <= n as f64)) {
+                    chosen = Some(program);
+                }
+            }
+            let program = chosen?;
+            let (x, y, used) = apply(p[0], p[1], program);
+            p = [x, y];
+            used
         }
         _ => return None,
     };
@@ -719,6 +744,21 @@ mod tests {
         assert_eq!(apply(0.5, 0.0, &circle), (0.5, 0.0, true));
         let (x, y, _) = apply(2.0, 0.0, &circle);
         assert!((x - 1.0).abs() < 1e-12 && y.abs() < 1e-12);
+    }
+
+    #[test]
+    fn cases_apply_the_program_of_the_case_shown() {
+        // None shown: nothing; case 1: the grid of 2; case 2: y = 0.
+        let program = |shown: f64| {
+            vec![
+                CASES, shown, 2.0, 0.0, 5.0, GRID, 2.0, 2.0, 0.0, 0.0, 9.0, NEAREST, 1.0, 1.0, 1.0,
+                LINE, 0.0, 0.0, 1.0, 0.0,
+            ]
+        };
+        assert_eq!(apply(1.9, 1.1, &program(0.0)), (1.9, 1.1, false));
+        assert_eq!(apply(1.9, 1.1, &program(1.0)), (2.0, 2.0, true));
+        assert_eq!(apply(1.9, 1.1, &program(2.0)), (1.9, 0.0, true));
+        assert_eq!(apply(1.9, 1.1, &program(f64::NAN)), (1.9, 1.1, false));
     }
 
     #[test]

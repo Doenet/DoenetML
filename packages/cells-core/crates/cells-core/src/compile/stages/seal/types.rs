@@ -869,7 +869,10 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<(), Failure> {
         let got = cells.types.len();
         let ok = match of {
-            ArityOf::Coords => got >= 2,
+            // One cell may stand for a math, whose entries are the
+            // coordinates where it runs (#3444): the graph and the build
+            // tell, and refuse one that doesn't.
+            ArityOf::Coords => got >= 1,
             _ => got == expected,
         };
         if ok || !cells.lands || !cells.known {
@@ -1468,12 +1471,15 @@ impl<'s, 'a> Types<'s, 'a> {
         members: &[(TemplateId, ElemId)],
         what: &str,
     ) -> std::result::Result<(), Failure> {
+        // Each member's own count, by its own type (one read by prop name
+        // may be of another: a letters `<selectFromSequence>` as a text).
         let n_public = |&(mt, me): &(TemplateId, ElemId)| {
+            let own = self.seal.view(mt).row(me).component_type;
             self.seal
                 .view(mt)
                 .plan(me)
-                .n_public(component_type)
-                .unwrap_or(component_type.prop_defs().len())
+                .n_public(own)
+                .unwrap_or(own.prop_defs().len())
         };
         let ty_of = |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).row(me).component_type;
         // Members of other types (a choice's cases joined, ADR 0076 §5)
