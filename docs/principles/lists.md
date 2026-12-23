@@ -4314,13 +4314,15 @@ expectedFailures:
         reason: "a number from it is NaN, and a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
             - "after the load: shows"
-            - "after the load: no warning"
+            - 'after the load: no warning at "$one"'
+            - 'after the load: no warning at "$oneB"'
     cells:
         ref: "#4458"
         reason: "a number, a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
             - "after the load: shows"
-            - "after the load: no warning"
+            - 'after the load: no warning at "$one"'
+            - 'after the load: no warning at "$oneB"'
 ```
 
 ```yaml case

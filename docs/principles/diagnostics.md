@@ -2350,6 +2350,24 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: NAMES-1.7
+name: a list whose references are one entry each has an end the DoenetML fixes, so an index past it from inside the list is an error
+doenetML: <list name="n" type="number">1 $n[1] $n[9]</list>
+expect:
+    diagnostics:
+        - { level: error, marks: "$n[9]" }
+    references:
+        - { ref: $n.numItems, value: 3 }
+        - { ref: "$n[2]", value: 1 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is a silent `＿`"
+        fails:
+            - 'after the load: no error at "$n[9]"'
+```
+
+```yaml case
 name: an index into a group of several is an error
 doenetML: <group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>
 expect:

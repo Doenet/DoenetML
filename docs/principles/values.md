@@ -262,7 +262,7 @@ expect:
     shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6|B 9|C |D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H |I 2, 3, 1|J 10, 30 K |L |M |N"
 expectedFailures:
     cells:
-        ref: "#3849, #3849"
+        ref: "#3849"
         reason: "a collect of maths finds nothing in a cumulativeSum, a sort or a shuffle, nor from the cumulativeSum or the sort"
         fails:
             - "after the load: shows"
@@ -1390,8 +1390,9 @@ doenetML: |
     <p name="p1"><list name="a" type="number">0 $r[3].x 9</list> $a.numItems</p>
     <p name="p2"><list name="b" type="math">0 $r[3].x <math>y</math></list> <list name="c" type="text">a $r[3].x b</list></p>
     <p name="pi"><mathInput name="mi" bindValueTo="$a[2]"/><mathInput name="m1" bindValueTo="$a[1]"/></p>
+    <p name="pe">$b[1] $b[3] $c[1] $c[3]</p>
 expect:
-    showsOf: [ { name: pi, shows: "[][0]" } ]
+    showsOf: [ { name: pi, shows: "[][0]" }, { name: pe, shows: "0 y a b" } ]
     diagnostics:
         - { level: error, marks: "$r[3].x" }
         - { level: error, marks: "$r[3].x" }
