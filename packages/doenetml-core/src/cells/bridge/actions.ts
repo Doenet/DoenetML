@@ -379,7 +379,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // What a reader typed into a spreadsheet's grid: Handsontable's
     // changes, `[row, column, before, after]` each, from 0, as the current
     // core's `onChange` takes them; a cleared cell is the empty text. The
-    // core writes each place's text (ADR 0133).
+    // core writes each place's text (ADR 0134).
     spreadsheet: {
         onChange: (t, c, { changes }) => {
             if (!Array.isArray(changes)) return { kind: "none" };
@@ -922,8 +922,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // premise and a response by their places shown; the core's `setMatch`
     // by their places written, which the matching's `premiseOrder` and
     // `responseOrder` give for each place shown, so no renderer learns the
-    // order written. A card sort's piles and `setMatchWith` have no core
-    // action yet: nothing.
+    // order written.
     matching: {
         setMatch: (t, c, { premiseSlot, responseSlot, matched }) => {
             const premise = writtenPlace(
@@ -942,6 +941,67 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 component: c,
                 action: "setMatch",
                 args: [premise, response, matched === false ? 0 : 1],
+            };
+        },
+        clearMatches: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "clearMatches",
+        }),
+        submitAnswer: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAnswer",
+        }),
+    },
+    // A card sort's cards put in piles (CORE-REQUESTS row 101): a card
+    // named by its place shown, as a matching's premise, read back
+    // through `premiseOrder`; a pile by its number, or "new" (0 to the
+    // core's `setMatch`).
+    cardSort: {
+        setMatch: (t, c, { premiseSlot, pile, matched }) => {
+            const card = writtenPlace(
+                matchingOrders(t, c).premises,
+                premiseSlot,
+            );
+            if (card === undefined) {
+                return { kind: "none" };
+            }
+            if (matched === false) {
+                return {
+                    kind: "act",
+                    component: c,
+                    action: "setMatch",
+                    args: [card, 0, 0],
+                };
+            }
+            const to = pile === "new" ? 0 : Number(pile);
+            if (
+                !Number.isInteger(to) ||
+                to < 0 ||
+                (to === 0 && pile !== "new")
+            ) {
+                return { kind: "none" };
+            }
+            return {
+                kind: "act",
+                component: c,
+                action: "setMatch",
+                args: [card, to, 1],
+            };
+        },
+        setMatchWith: (t, c, { premiseSlot, ontoPremiseSlot }) => {
+            const order = matchingOrders(t, c).premises;
+            const card = writtenPlace(order, premiseSlot);
+            const onto = writtenPlace(order, ontoPremiseSlot);
+            if (card === undefined || onto === undefined) {
+                return { kind: "none" };
+            }
+            return {
+                kind: "act",
+                component: c,
+                action: "setMatchWith",
+                args: [card, onto],
             };
         },
         clearMatches: (_t, c) => ({
@@ -1197,10 +1257,15 @@ function coreActs(names: string[]): Record<string, Resolver> {
     );
 }
 
-/** A value's drag in a graph, as the current core's `moveText`, `moveMath`
- * and `moveNumber`: its anchor, a point (`anchorX`, `anchorY`), for every
- * type that has one. */
-const ANCHOR_MOVES = new Set(["moveText", "moveMath", "moveNumber"]);
+/** A value's drag in a graph, as the current core's `moveText`, `moveMath`,
+ * `moveNumber` and `moveImage`: its anchor, a point (`anchorX`,
+ * `anchorY`), for every type that has one. */
+const ANCHOR_MOVES = new Set([
+    "moveText",
+    "moveMath",
+    "moveNumber",
+    "moveImage",
+]);
 
 function moveAnchor(
     t: CellsTable,

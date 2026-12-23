@@ -82,6 +82,16 @@ impl crate::components::ComponentType {
         }
     }
 
+    /// The type of a `<repeatForSequence>` of numbers whose `exclude`
+    /// follows a value (#3003): its count is a structural cell.
+    pub(crate) fn excluding_by_value(self) -> crate::components::ComponentType {
+        use crate::components::ComponentType as T;
+        match self {
+            T::RepeatForSequence => T::RepeatForStructuralSequence,
+            other => other,
+        }
+    }
+
     pub(crate) fn typed(self, kind: SeqKind) -> crate::components::ComponentType {
         use crate::components::ComponentType as T;
         match (self, kind) {

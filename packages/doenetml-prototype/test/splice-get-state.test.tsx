@@ -37,14 +37,19 @@ function fakeWorker() {
         setCoreType: vi.fn(),
         setPendingStateReporter: vi.fn(),
         flushState: vi.fn(async () => true),
+        stateRestore: vi.fn(async (): Promise<string> => "none"),
     };
 }
 
 /** Render `DoenetML` with `props`, and give the `SPLICE.getState`
  * requests it posts. */
-async function mount(props: Record<string, unknown>) {
+async function mount(
+    props: Record<string, unknown>,
+    setUp?: (worker: ReturnType<typeof fakeWorker>) => void,
+) {
     const store = createDoenetStore();
     const worker = fakeWorker();
+    setUp?.(worker);
     store.instance.worker = worker as any;
     // jsdom delivers no message posted to the origin "/", so the posts are
     // read where they are made.
@@ -366,5 +371,63 @@ describe("a failed restore", () => {
         );
         reporters(worker).report({ score: 0, state: {} });
         expect(reports(posted)).toHaveLength(1);
+    });
+
+    describe("of saved work in a format the core can't read (#1944)", () => {
+        const OLDER = { data_format_version: "0.7.0", coreState: "{}" };
+
+        it("tells of it, and holds the reports until the reader replaces it", async () => {
+            const { worker, posted, container } = await mount(
+                { flags: { allowLoadState: true }, initialState: OLDER },
+                (w) => w.stateRestore.mockResolvedValue("otherCore"),
+            );
+            await vi.waitFor(() =>
+                expect(container.textContent).toContain(
+                    "saved by an earlier version of Doenet",
+                ),
+            );
+            expect(container.textContent).toContain(HELD);
+            const { report } = reporters(worker);
+            report({ score: 0, state: { coreState: "fresh work" } });
+            expect(reports(posted)).toHaveLength(0);
+
+            await act(async () => replaceButton(container)!.click());
+            expect(reports(posted).map((m) => m.state.coreState)).toEqual([
+                "fresh work",
+            ]);
+            expect(container.textContent).not.toContain("earlier version");
+        });
+
+        it("tells of it with no hold when the viewer saves no state", async () => {
+            const { container } = await mount(
+                {
+                    flags: { allowLoadState: true, allowSaveState: false },
+                    initialState: OLDER,
+                },
+                (w) => w.stateRestore.mockResolvedValue("otherRelease"),
+            );
+            await vi.waitFor(() =>
+                expect(container.textContent).toContain(
+                    "saved by an earlier version of Doenet",
+                ),
+            );
+            expect(container.textContent).not.toContain(HELD);
+        });
+
+        it("doesn't for a state that is restored, nor for none", async () => {
+            for (const restore of ["restored", "none", "unrestorable"]) {
+                const { worker, posted, container } = await mount(
+                    { flags: { allowLoadState: true }, initialState: saved },
+                    (w) => w.stateRestore.mockResolvedValue(restore),
+                );
+                expect(
+                    container.querySelector("[role='status']")!.textContent,
+                    restore,
+                ).toBe("");
+                reporters(worker).report({ score: 0, state: {} });
+                expect(reports(posted), restore).toHaveLength(1);
+                for (const c of cleanups.splice(0)) await c();
+            }
+        });
     });
 });

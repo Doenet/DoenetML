@@ -15,6 +15,13 @@ export interface CoreState {
      * shows its core's message, rather than a blank page.
      */
     loadError: string | null;
+    /**
+     * Set when the worker refused the saved state it was given because
+     * another core or release of the core wrote it (`stateRestore`), so the
+     * document started fresh (#1944): the page says so beside it, and
+     * `held` is whether the reports are held back meanwhile (#2759).
+     */
+    savedStateRefused: { held: boolean } | null;
 }
 
 // Define the initial state using that type
@@ -22,6 +29,7 @@ const initialState: CoreState = {
     flags: undefined,
     inErrorState: false,
     loadError: null,
+    savedStateRefused: null,
 };
 
 const coreSlice = createSlice({
@@ -36,6 +44,12 @@ const coreSlice = createSlice({
         },
         _setLoadError: (state, action: PayloadAction<string | null>) => {
             state.loadError = action.payload;
+        },
+        _setSavedStateRefused: (
+            state,
+            action: PayloadAction<{ held: boolean } | null>,
+        ) => {
+            state.savedStateRefused = action.payload;
         },
     },
 });

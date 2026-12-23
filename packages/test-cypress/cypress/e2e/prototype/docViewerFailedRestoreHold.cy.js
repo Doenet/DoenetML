@@ -6,8 +6,9 @@
  * not on `SPLICE.flushState`, not on a page hide) until the reader replaces
  * the saved work or a later answer restores it.
  *
- * Not ported: the cases for saved work in a format the core can't read
- * (#1944), which the prototype doesn't tell the reader of yet.
+ * Saved work in a format the core can't read (#1944), here the JavaScript
+ * core's, is held for in the same way, handed in as `initialState` or
+ * answered to `SPLICE.getState`.
  */
 import { loadPrototype } from "./prototype";
 
@@ -157,6 +158,70 @@ describe(
             typeText("later work");
             flushState("released-flush");
             aReportCarries("later work");
+        });
+
+        const OLDER_FORMAT = {
+            data_format_version: "0.7.0",
+            coreState: "{}",
+            coreInfo: "{}",
+        };
+
+        it("holds saves for state in an older format handed in as `initialState`", () => {
+            allowLoadAndSave();
+            host([]);
+            cy.window().then((win) =>
+                win.postMessage(
+                    {
+                        doenetML: DOC,
+                        initialState: OLDER_FORMAT,
+                        usePrototype: true,
+                    },
+                    "*",
+                ),
+            );
+            cy.get("[role='status']").should(
+                "contain.text",
+                "saved by an earlier version of Doenet",
+            );
+
+            typeText("fresh work");
+            flushState("held-flush");
+            noReportCarries("fresh work");
+
+            cy.contains("button", REPLACE_BUTTON).click();
+            aReportCarries("fresh work");
+            cy.contains("saved by an earlier version of Doenet").should(
+                "not.exist",
+            );
+        });
+
+        it("holds saves for state in an older format answered to `SPLICE.getState`", () => {
+            allowLoadAndSave();
+            cy.window().then((win) => {
+                win.addEventListener("message", (e) => {
+                    if (e.data?.subject === "SPLICE.getState") {
+                        win.postMessage(
+                            {
+                                subject: "SPLICE.getState.response",
+                                message_id: e.data.message_id,
+                                state: { cid: e.data.cid, ...OLDER_FORMAT },
+                            },
+                            "*",
+                        );
+                    }
+                });
+            });
+            host([]);
+            loadPrototype(DOC);
+            cy.get("[role='status']").should(
+                "contain.text",
+                "saved by an earlier version of Doenet",
+            );
+            cy.contains("button", REPLACE_BUTTON).should("exist");
+
+            typeText("fresh work");
+            flushState("held-flush");
+            noReportCarries("fresh work");
         });
 
         it("lets a later usable answer end the hold", () => {

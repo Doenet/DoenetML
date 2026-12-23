@@ -560,7 +560,7 @@ const DRAWN: Record<CoreName, Record<string, unknown>> = {
         fixedCells: ["B1"],
         headerCells: [],
     },
-    // The same grid (ADR 0133 of the cells core).
+    // The same grid (ADR 0134 of the cells core).
     cells: {
         kind: "spreadsheet",
         numRows: 3,
