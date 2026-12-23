@@ -32,3 +32,33 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$p1.text"'
 ```
+
+```yaml case
+name: a paragraph's text includes the text of a math in it
+doenetML: "<p name=\"p\">math in paragraph: <math simplify>x+x</math></p>"
+expect:
+    shows: "math in paragraph: 2 x"
+    references:
+        - { ref: $p.text, value: "math in paragraph: 2 x" }
+expectedFailures:
+    cells:
+        ref: "#3837"
+        reason: "a <p> has no text property"
+        fails:
+            - "after the load: $p.text"
+```
+
+```yaml case
+name: a space written between two tags is kept in a paragraph's text
+doenetML: <p name="p"><text>Hello</text> <math>x</math></p>
+expect:
+    shows: Hello x
+    references:
+        - { ref: $p.text, value: Hello x }
+expectedFailures:
+    cells:
+        ref: "#3837"
+        reason: "a <p> has no text property"
+        fails:
+            - "after the load: $p.text"
+```
