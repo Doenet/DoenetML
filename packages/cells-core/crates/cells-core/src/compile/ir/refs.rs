@@ -75,6 +75,15 @@ pub(crate) enum Step {
     /// `$s[1].x` after an index into a select's picks; a path of names,
     /// `$cc.h.P`, names `P` inside `h` in whichever branch is chosen.
     Iface(ChoiceId, Box<[NameId]>),
+    /// A name after `[k]` on a collect of containers (`$ps[k].n1`,
+    /// CORE-REQUESTS 89): in the gathered item, the component its original
+    /// names so. For each element of the gathered type that has one, by
+    /// its template: the element and its descendant of that name.
+    Named(Box<[(TemplateId, ElemId, ElemId)]>),
+    /// After a pick of a select of several options, in a copy of that
+    /// pick (#3894): the pick when it is the option of this template, else
+    /// nothing; its clones read through it, each in its own option.
+    InOption(TemplateId),
     /// A reference that names nothing (no referent, an ambiguous name, a
     /// property the referent's type does not have): it is the missing
     /// value, with an error where it is written that boxes nothing (ADR
@@ -113,8 +122,10 @@ pub(crate) enum IndexTerm {
     /// The position of the iteration `hops` template levels up from the
     /// referencing element.
     Iter(u32),
-    /// The value of the cell the plan names (`$r[$n]`): a dynamic index.
-    Cell(RefId),
+    /// The value of the cell the plan names (`$r[$n]`): a dynamic index;
+    /// with `true`, subtracted (`$s[$i-$j]`, row 8 of the viewer's core
+    /// requests).
+    Cell(RefId, bool),
 }
 
 /// An index into a list (`$r[k]`): the sum of its terms.
@@ -149,7 +160,7 @@ impl IndexPlan {
     /// Whether the index reads a cell, so which item it names is known
     /// only when the document runs.
     pub(crate) fn is_dynamic(&self) -> bool {
-        self.terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+        self.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
     }
 }
 

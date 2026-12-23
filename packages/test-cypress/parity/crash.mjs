@@ -27,7 +27,8 @@
  * as `initialState`, and flags any difference in what is drawn or in a
  * control's value, and a state that does not load. A page that changes
  * by itself (an animation) is listed apart (`unstable`). `--recheck FILE`
- * scans only the documents an earlier result flagged. `--unentered` also
+ * scans only the documents an earlier result flagged. `--shard k/n` scans
+ * every n-th document, from the k-th, so a long scan can run in parts. `--unentered` also
  * types into each field last, with no Enter or blur. `--local` keeps the
  * state in IndexedDB (`allowLocalState`) instead of through the host.
  */
@@ -48,6 +49,7 @@ function parseArgs(argv) {
         unentered: false,
         local: false,
         recheck: null,
+        shard: null,
         harsh: false,
         sources: ["docs", "spec", "cypress"],
         sample: 0,
@@ -77,7 +79,13 @@ function parseArgs(argv) {
         else if (a === "--seed") o.seed = Number(v());
         else if (a === "--only") o.only = v();
         else if (a === "--recheck") o.recheck = v();
-        else if (a === "--jobs") o.jobs = Number(v());
+        else if (a === "--shard") {
+            const [k, n] = v().split("/").map(Number);
+            if (!(n >= 1 && k >= 1 && k <= n)) {
+                throw new Error("--shard takes k/n, with 1 <= k <= n");
+            }
+            o.shard = { k, n };
+        } else if (a === "--jobs") o.jobs = Number(v());
         else if (a === "--url") o.url = v();
         else if (a === "--dist") o.dist = path.resolve(v());
         else if (a === "--out") o.out = path.resolve(v());
@@ -587,12 +595,18 @@ async function main() {
     docs = sampleCorpus(docs, opts.sample, opts.seed);
     if (opts.fixtures) docs.push(...FIXTURES);
     if (opts.recheck) {
-        const earlier = new Set(
-            JSON.parse(fs.readFileSync(opts.recheck, "utf8")).flagged.map(
-                (f) => f.origin,
-            ),
-        );
-        docs = docs.filter((d) => earlier.has(d.origin));
+        // By the document's key (a hash of its text), which outlasts an
+        // edit that moves its line, or else by its place.
+        const earlier = JSON.parse(
+            fs.readFileSync(opts.recheck, "utf8"),
+        ).flagged;
+        const keys = new Set(earlier.map((f) => f.key).filter(Boolean));
+        const origins = new Set(earlier.map((f) => f.origin));
+        docs = docs.filter((d) => keys.has(d.key) || origins.has(d.origin));
+    }
+    if (opts.shard) {
+        const { k, n } = opts.shard;
+        docs = docs.filter((_, i) => i % n === k - 1);
     }
     if (opts.only) {
         docs = docs.filter(

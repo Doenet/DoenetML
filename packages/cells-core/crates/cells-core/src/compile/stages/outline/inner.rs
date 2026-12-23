@@ -15,6 +15,25 @@ impl Outlining<'_> {
     /// not write, in the order the walk made the elements. A clone has none
     /// of its own: its props alias its original's.
     pub(super) fn add_inner_inputs(&mut self) {
+        self.add_inner_inputs_of(|_| true);
+    }
+
+    /// Add the grid of each spreadsheet not written as an extend, before
+    /// extends are planned: an extend may name a place of it
+    /// (`<cell extend="$s.cells[$i][2]"/>`, ADR 0134), and a grid reads
+    /// nothing an extend settles. The rest wait for `add_inner_inputs`,
+    /// which adds none twice.
+    pub(super) fn add_sheet_grids(&mut self) {
+        self.add_inner_inputs_of(|el| {
+            el.extend.is_none()
+                && crate::components::containers::spreadsheet::placement::Sheet::of(
+                    el.component_type,
+                )
+                .is_some()
+        });
+    }
+
+    fn add_inner_inputs_of(&mut self, which: impl Fn(&Elem) -> bool) {
         let owners: Vec<(TemplateId, ElemId)> = self
             .work
             .to_plan
@@ -22,9 +41,16 @@ impl Outlining<'_> {
             .copied()
             .filter(|&(t, e)| {
                 let el = &self.outlined(t).elems[e.index()];
-                !el.component_type.inner().is_empty()
+                which(el)
+                    && !el.component_type.inner().is_empty()
                     && !el.cloned
                     && el.node != NodeId::NONE
+                    // A linked extend that writes no element of its own is
+                    // its referent again (a spreadsheet's extend shares its
+                    // grid, ADR 0134): it makes none.
+                    && !(el.extend.is_some()
+                        && el.copy == crate::dast::CopyKind::Extend
+                        && !self.writes_elements(el.node))
                     && !self.tables[t.index()].is_box(e)
             })
             .collect();
@@ -47,7 +73,20 @@ impl Outlining<'_> {
                 self.outlined_mut(t).elems[e.index()]
                     .children
                     .insert(k, Child::Elem(x));
+                // A repeat-like inner element (a spreadsheet's grid, ADR
+                // 0134) gets its item's body, as a matrix input's row does.
+                self.add_item_body(t, x);
             }
         }
+    }
+
+    /// Whether DAST element `n` has an element child, looking through the
+    /// `_dynamicChildren` wrapper normalizing puts around some children.
+    fn writes_elements(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.children(n).iter().any(|&c| {
+            d.kind(c) == crate::dast::NodeKind::Element
+                && (d.str(c) != "_dynamicChildren" || self.writes_elements(c))
+        })
     }
 }

@@ -155,13 +155,6 @@ expect:
                   labelHasLatex: true
                   style: { markerColor: "#1f5dff" }
                 - { swatch: line, label: vector, labelHasLatex: false, style: { lineColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "a label's math is sent as text"
-        fails:
-            - "after the load: renders lg: entry 2: label is"
-            - "after the load: renders lg: entry 2: labelHasLatex"
 ```
 
 ```yaml case
@@ -186,13 +179,6 @@ expect:
                 - swatch: rectangle
                   label: circle
                   style: { lineColor: "#1f5dff", lineColorDarkMode: "#ffcc00", fillColor: "#c0d0ff", fillColorDarkMode: "#553300" }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
-        fails:
-            - "after the load: renders lg: entries has"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
 ```
 
 ### legend.hidden-objects: a hidden object keeps its label, and its entry isn't drawn
@@ -313,7 +299,6 @@ expectedFailures:
         reason: "every label is drawn, with no info, and the entries have no style"
         fails:
             - 'after the load: no info at "<label>b</label>"'
-            - 'after step 1 (typeMath): renders lg: entries has 1 entry (["a"]), expected 2'
 ```
 
 ```yaml case
@@ -369,14 +354,6 @@ steps:
               lg:
                   entries:
                       - { swatch: line, label: hi }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "the entries of objects that come after the load are left out"
-        fails:
-            - "after step 1 (typeMath): renders lg: entries has"
-            - "after step 2 (typeMath): renders lg: entries has"
-            - "after step 3 (typeMath): renders lg: entries has"
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
@@ -408,14 +385,6 @@ expect:
             entries:
                 - { swatch: line, label: line }
                 - { swatch: rectangle, label: circle, style: { filled: true } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "displayClosedSwatches is refused, with an error box, and every swatch is a line"
-        fails:
-            - "after the load: renders lg2: entry 2: swatch"
-            - "after the load: renders lg2: entry 2: its swatch is a line, whose style has no filled"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg2\" displayClosedSwatches'
 ```
 
 ```yaml case
@@ -434,13 +403,6 @@ expect:
                 - { swatch: line, label: parabola, style: { lineColor: "#a6510c" } }
                 - { swatch: rectangle, label: circle, style: { lineColor: "#a6510c" } }
                 - { swatch: line, label: vector, style: { lineColor: "#D4042D" } }
-expectedFailures:
-    cells:
-        ref: "#4068"
-        reason: "displayClosedSwatches is refused, with an error, and the closed shape's entry is left out"
-        fails:
-            - "after the load: renders lg: entries has"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" displayClosedSwatches'
 ```
 
 ### legend.for-object: a label with `forObject` is for that object
@@ -465,14 +427,6 @@ expect:
             entries:
                 - { swatch: marker, label: pt }
                 - { swatch: line, label: ln, style: { lineColor: "#1f5dff" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
-        fails:
-            - "after the load: renders lg: entry 1: swatch"
-            - 'after the load: renders lg: entry 2: swatch is "marker", expected "line"'
-            - "after the load: renders lg: entry 2: its swatch is a marker, whose style has no lineColor"
 ```
 
 ```yaml case
@@ -492,13 +446,6 @@ expect:
             entries:
                 - { swatch: marker, label: Q, style: { markerColor: "#D4042D" } }
                 - { swatch: marker, label: p, style: { markerColor: "#1f5dff" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
-        fails:
-            - 'after the load: renders lg: entry 1: style.markerColor is "#1f5dff", expected "#D4042D"'
-            - 'after the load: renders lg: entry 2: style.markerColor is "#D4042D", expected "#1f5dff"'
 ```
 
 ```yaml case
@@ -549,12 +496,6 @@ expect:
         lg: { kind: legend, position: upperright, boxed: false }
     references:
         - { ref: $lg.position, value: upperright }
-expectedFailures:
-    cells:
-        ref: "#3989"
-        reason: "a legend has no property position"
-        fails:
-            - "after the load: $lg.position is"
 ```
 
 ```yaml case
@@ -569,15 +510,6 @@ expect:
         lg: { position: lowerleft, boxed: true }
     references:
         - { ref: $lg.position, value: lowerleft }
-expectedFailures:
-    cells:
-        ref: "#3989"
-        reason: "position and boxed are refused, with error boxes"
-        fails:
-            - "after the load: renders lg: position"
-            - "after the load: renders lg: boxed"
-            - "after the load: $lg.position is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"lowerLeft\" boxed>'
 ```
 
 ```yaml case
@@ -602,12 +534,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3989"
-        reason: "position is refused, with an error box"
+        reason: "the view reads a written corner only as literal text: one from a reference is drawn upper right"
         fails:
             - "after the load: renders lg: position"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
             - "after step 1 (typeText): renders lg: position"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
 ```
 
 ```yaml case
@@ -649,10 +579,8 @@ expectedFailures:
         fails:
             - "after the load: $lg.position is"
             - 'after the load: no info at "position=\"$ti\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
             - "after step 1 (typeText): renders lg: position"
             - "after step 1 (typeText): $lg.position is"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
 ```
 
 ```yaml case
@@ -683,9 +611,8 @@ expectedFailures:
         ref: "#3989"
         reason: "position is refused, with an error box at the whole legend"
         fails:
-            - "after the load: $lg.position is"
-            - 'after the load: no error at "position=\"middle\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
+            - "after the load: shows"
+            - "after the load: no error at \"position=\\\"middle\\\"\""
 ```
 
 ## What a legend holds
@@ -711,12 +638,6 @@ expect:
                 - { label: a }
     diagnostics:
         - { level: warning, marks: '<legend name="lg">text<point>(1,2)</point><label>a</label></legend>' }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend name=\"lg\">text'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
@@ -733,12 +654,6 @@ expect:
     shows: "a"
     diagnostics:
         - { level: warning, marks: "<legend><label>b</label></legend>" }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend><label>b</label></legend>"'
 ```
 
 ## Open items

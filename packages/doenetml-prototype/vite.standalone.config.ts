@@ -16,7 +16,8 @@ import {
 const require = createRequire(import.meta.url);
 
 // Build the prototype for a host page (standalone/index.tsx) into
-// dist-standalone/: one script with React in it, its stylesheet scoped to
+// dist-standalone/: an ES module with React in it, and the editor in a
+// chunk beside it, loaded when an editor is drawn; its stylesheet scoped to
 // its containers, and the cells core's worker and WebAssembly beside it in
 // doenetml-worker/, where the script starts the worker from.
 export default defineConfig({
@@ -61,7 +62,11 @@ export default defineConfig({
         lib: {
             entry: "./standalone/index.tsx",
             name: "DoenetPrototypeStandalone",
-            formats: ["iife"],
+            // An ES module, which the iframe wrapper loads it as (a
+            // `<script type="module">`), as `@doenet/standalone`'s: an IIFE
+            // can't split off the editor's chunk (`standalone/editor.tsx`),
+            // which a page that only shows documents never loads.
+            formats: ["es"],
             fileName: () => "doenet-standalone.js",
             cssFileName: "style",
         },

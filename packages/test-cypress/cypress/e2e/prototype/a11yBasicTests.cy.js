@@ -12,7 +12,7 @@
  * alone passes axe: the runner draws the prototype's editor for showEditor
  * (#2919).
  */
-import { knownFailure } from "./prototype";
+import { knownFailure, openInlineChoiceMenu } from "./prototype";
 describe(
     "Prototype accessibility basicTests Tests",
     { tags: ["@group5"] },
@@ -22,9 +22,6 @@ describe(
             cy.visit("");
             cy.injectAxe();
         });
-
-        const getOpenInlineChoiceMenu = () =>
-            cy.get('[id^="react-select-"][id$="-listbox"]:visible').last();
 
         it("Sections", () => {
             cy.window().then(async (win) => {
@@ -834,13 +831,13 @@ describe(
             });
 
             cy.get(`#ci1`).click();
-            getOpenInlineChoiceMenu().within(() => {
+            openInlineChoiceMenu().within(() => {
                 cy.contains("apple").click({ force: true });
             });
             cy.get(`#ci1`).click();
 
             // Hover over the banana option
-            getOpenInlineChoiceMenu()
+            openInlineChoiceMenu()
                 .contains("banana")
                 .parent()
                 .parent()
@@ -1222,16 +1219,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3349",
-            "the prototype has no cardSort",
-            "cardSort, with piles and Check this card marks showing",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("cardSort, with piles and Check this card marks showing", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <cardSort name="s" shuffleOrder="false" matchPartial showItemFeedback showNumPiles>
         <label>Sort the cards by kind</label>
         <pile><card>apple</card><card>banana</card></pile>
@@ -1239,41 +1232,40 @@ describe(
         <card>granite</card>
     </cardSort>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#s").should("be.visible");
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
+            cy.get("#s").should("be.visible");
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
 
-                // apple, banana and granite in one pile, carrot in another, potato
-                // left in the pool: after Check Work granite is marked and the pool
-                // notice shows.
-                for (const [slot, choice] of [
-                    [1, "New pile"],
-                    [2, "Pile 1: apple"],
-                    [5, "Pile 1: apple and 1 more"],
-                    [3, "New pile"],
-                ]) {
-                    cy.get(
-                        `#s [data-test="matching-premises"] [data-premise-slot="${slot}"] [data-test="matching-select"]`,
-                    ).select(choice);
-                    cy.get(
-                        `#s [data-test="matching-premises"] [data-premise-slot="${slot}"] [data-test="matching-apply"]`,
-                    ).click();
-                }
-                cy.get("#s_button").click();
-                cy.get('#s [data-test="matching-feedback"]').should("exist");
-                cy.get('#s [data-test="cardsort-not-placed"]').should("exist");
+            // apple, banana and granite in one pile, carrot in another, potato
+            // left in the pool: after Check Work granite is marked and the pool
+            // notice shows.
+            for (const [slot, choice] of [
+                [1, "New pile"],
+                [2, "Pile 1: apple"],
+                [5, "Pile 1: apple and 1 more"],
+                [3, "New pile"],
+            ]) {
+                cy.get(
+                    `#s [data-test="matching-premises"] [data-premise-slot="${slot}"] [data-test="matching-select"]`,
+                ).select(choice);
+                cy.get(
+                    `#s [data-test="matching-premises"] [data-premise-slot="${slot}"] [data-test="matching-apply"]`,
+                ).click();
+            }
+            cy.get("#s_button").click();
+            cy.get('#s [data-test="matching-feedback"]').should("exist");
+            cy.get('#s [data-test="cardsort-not-placed"]').should("exist");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("feedback, solution, hint", () => {
             cy.window().then(async (win) => {
@@ -1497,16 +1489,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2923",
-            "the prototype has no code editor",
-            "code editor",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("code editor", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     
     <codeEditor name="ce">
         <title>Example Test Content</title>
@@ -1522,18 +1510,17 @@ describe(
         <invalidTag />
     </codeEditor>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#ce").should("be.visible");
+            cy.get("#ce").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("DoenetEditor", () => {
             cy.get("#testRunner_toggleControls").click();
@@ -1638,35 +1625,28 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2928",
-            "the prototype math input has no preview",
-            "MathInput preview open with valid math passes accessibility checks",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("MathInput preview open with valid math passes accessibility checks", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p><mathInput name="mi" showPreview /></p>
                     `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#mi textarea").focus().type("x+1", { force: true });
-                cy.wait(600);
-                cy.get("#mi [data-test='MathInput Preview']").should(
-                    "be.visible",
+                    },
+                    "*",
                 );
-                cy.get("#mi-preview .MathJax").should("exist");
+            });
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#mi textarea").focus().type("x+1", { force: true });
+            cy.wait(600);
+            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+            cy.get("#mi-preview .MathJax").should("exist");
+
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("Virtual keyboard passes accessibility tests", () => {
             // Makes sure keyboard passes basic tests, like color contrast

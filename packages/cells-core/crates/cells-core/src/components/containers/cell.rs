@@ -6,7 +6,7 @@ use super::tabular::given_text;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::Post;
+use crate::program::{Post, SymKind};
 
 component! {
     /// `<cell>` of a row: its children, rendered. `text` is its content's
@@ -22,6 +22,12 @@ component! {
     flags: [container],
     props {
         text: by_planner { text },
+        // The text a `prefill` of references shows, which the view sends
+        // for a cell that holds nothing; else none.
+        prefillText: by_planner { text, rendered, private },
+        // What a reader typed into a spreadsheet's cell whose `prefill`
+        // follows references, none until then; else none.
+        typedOver: by_planner { text, private },
         math: by_planner,
         number: by_planner,
         inHeader: by_planner { boolean },
@@ -46,13 +52,69 @@ component! {
 
 /// Its props from its content, or from `prefill` when it holds none.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    crate::components::containers::spreadsheet::check_places(ctx, &["rowNum", "colNum"]);
     let mut wiring = ElemWiring::of(ctx.component_type());
     let content = ctx.content_nodes();
-    let (text, nodes) = if !content.is_empty() {
+    // Text a reader may type over (spreadsheet.reader-edits): a literal
+    // written inside, or nothing (its `prefill`). Its math is read from
+    // its text, as the current core's is, so it follows what is typed.
+    // Only a spreadsheet's are typed into; white space alone is nothing
+    // written (its prefill).
+    let typed = ctx.within(|ty| {
+        crate::components::containers::spreadsheet::placement::Sheet::of(ty).is_some()
+    });
+    let literal = ctx
+        .sole_literal_text()
+        .filter(|_| typed && !content.is_empty());
+    let typed_over = typed && (content.is_empty() || literal.is_some());
+    // A cell that extends a place of a spreadsheet (`<cell
+    // extend="$s.cells[2][1]"/>`) holds that place's text, not typed over.
+    let place = ctx.place_text();
+    let typed_over = typed_over && place.is_none();
+    let mut read_text = false;
+    let (text, nodes) = if let Some(p) = place {
+        (Wire::from(Source::reference(p)), Vec::new())
+    } else if let Some(id) = literal {
+        (Wire::given_text(GivenId::Children(0), id), content)
+    } else if content.is_empty() && ctx.extends() && ctx.written_attr_nodes("prefill").is_none() {
+        // An extend that writes attributes (`rowNum`) but no content: the
+        // text its source was written with, which a copy shares by its
+        // given leaf, so typing into either changes both
+        // (spreadsheet.reader-edits).
+        // Its clones of the source's element children, joined, where the
+        // source holds elements (`<math>`).
+        match ctx.children_joined(&mut wiring)? {
+            Some(text) if ctx.child_count().is_some_and(|n| n > 0) => {
+                (Wire::from(text), Vec::new())
+            }
+            _ => {
+                let id = ctx.intern("");
+                (Wire::given_text(GivenId::Children(0), id), Vec::new())
+            }
+        }
+    } else if !content.is_empty() {
         let text = ctx
             .children_joined(&mut wiring)?
             .unwrap_or(Source::Leaf(Leaf::GivenText(None)));
-        (text, content)
+        (Wire::from(text), content)
+    } else if let Some(text) = prefill_text(ctx, &mut wiring)? {
+        // A `prefill` that holds references (`prefill="$t1"`): the text
+        // they show, a text attribute as the current core's; its math is
+        // read from that text.
+        read_text = true;
+        if typed {
+            // A spreadsheet's cell follows it until a reader types into
+            // it: what is typed, none at first, else the prefill's text
+            // (spreadsheet.prefill-reference). Typing writes what is
+            // typed, never what the prefill references.
+            let prefill = wiring.hidden(text);
+            (
+                Wire::computed(OpSpec::NanTo, vec![Props::PORTS.typedOver, prefill]),
+                Vec::new(),
+            )
+        } else {
+            (Wire::from(text), Vec::new())
+        }
     } else {
         // Nothing written inside: its `prefill`, as written, if any.
         let prefill = ctx.written_attr_text("prefill").unwrap_or_default();
@@ -61,7 +123,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => ctx.written_attr_nodes("prefill").unwrap_or_default(),
         };
         let id = ctx.intern(prefill.trim());
-        (Source::Leaf(Leaf::GivenText(Some(id))), nodes)
+        (Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))), nodes)
     };
     // A cell holding an input beside other content draws it
     // (REFERENCES-1.11): its content is no math, and the input is no value
@@ -72,24 +134,55 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.content_math(&nodes)
     };
     let (math, number) = match math {
+        _ if typed_over || place.is_some() || read_text => {
+            let at = Props::PORTS;
+            (
+                Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![at.text]),
+                Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.math]),
+            )
+        }
         Some(expr) => (
             Wire::from(Source::sym_expr(expr, Post::None)),
             Wire::from(Source::math(expr)),
         ),
         None => (Wire::absent(), Wire::absent()),
     };
-    let in_header = if ctx.parent_flag("header") { 1.0 } else { 0.0 };
+    // Its row's header flag: live where the row's `header` is a reference
+    // (CORE-REQUESTS row 135), else the literal.
+    let is_row = |ty| ty == crate::components::ComponentType::Row;
+    let live = match ctx.enclosing_attr(is_row, "header") {
+        Some(None) => ctx.ancestor_prop(is_row, "headerFlag").flatten(),
+        _ => None,
+    };
+    let in_header = match live {
+        Some(live) => Wire::from(live),
+        None => Wire::constant(if ctx.parent_flag("header") { 1.0 } else { 0.0 }),
+    };
     let col_span = ctx.written_attr_text("colSpan");
     let span = table_layout::col_span_value(col_span.as_deref());
     let covers = table_layout::col_span(col_span.as_deref());
     let h_align = layout_setting(ctx, "hAlign", false)?;
     let bottom_border = layout_setting(ctx, "bottomBorder", false)?;
     let end_border = layout_setting(ctx, "endBorder", true)?;
+    // None but where a `prefill` of references gives it: no author's
+    // value per cell (the writable census).
+    let prefill_text = if read_text {
+        Wire::from(Source::own(Props::PORTS.text))
+    } else {
+        Wire::absent()
+    };
+    let typed_over_prefill = if read_text && typed {
+        Wire::from(Source::Leaf(Leaf::GivenText(None)))
+    } else {
+        Wire::absent()
+    };
     wiring.set_planned(Planned {
-        text: Wire::from(text),
+        text,
+        prefillText: prefill_text,
+        typedOver: typed_over_prefill,
         math,
         number,
-        inHeader: Wire::from(Source::constant(in_header)),
+        inHeader: in_header,
         hAlign: h_align,
         bottomBorder: bottom_border,
         endBorder: end_border,
@@ -145,3 +238,23 @@ fn layout_setting(ctx: &mut PlanCtx<'_, '_>, name: &str, last: bool) -> Result<W
 #[cfg(all(test, feature = "testing"))]
 #[path = "cell.spec.rs"]
 mod spec;
+
+/// The text a `prefill` holding references shows (`prefill="$t1"`), its
+/// pieces joined as a `<text>`'s are; None when it holds none, so it is
+/// the text it writes.
+fn prefill_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+    // Text alone is the text it writes.
+    if ctx.written_attr_text("prefill").is_some() {
+        return Ok(None);
+    }
+    let Some(nodes) = ctx.written_attr_nodes("prefill") else {
+        return Ok(None);
+    };
+    let children = crate::compile::ir::record::ValueChildren {
+        nodes: nodes.into(),
+        value: crate::compile::ir::record::ChildValue::Math,
+        element: None,
+        references: 1,
+    };
+    ctx.content_joined(&children, wiring, crate::components::values::text::text_of)
+}

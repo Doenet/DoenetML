@@ -759,8 +759,52 @@ export async function normalizedDastToSerializedComponents(
                     if (getComponentType(node) === "variantControl") {
                         variantControlWritten = true;
                     }
+                    // An error the parser's sugar placed at one of this
+                    // element's own attributes (a `<select>`'s `type` that
+                    // names no type, `doenet-e0099`, TYPES-2.5) is about the
+                    // attribute, not content: reported where it is written,
+                    // and the element is made as if the attribute weren't
+                    // (DIAGNOSTICS-2.8), not boxed for a child in error.
+                    const contentChildren = node.children.filter(
+                        (child: UntaggedContent) => {
+                            if (typeof child === "string") {
+                                return true;
+                            }
+                            const kid = normalized_root.nodes[child];
+                            if (
+                                kid.type !== "error" ||
+                                kid.errorType !== "error" ||
+                                kid.position?.start.offset === undefined
+                            ) {
+                                return true;
+                            }
+                            const at = kid.position.start.offset;
+                            const end = kid.position.end.offset;
+                            const attribute = node.attributes.find(
+                                (attr: {
+                                    position?: {
+                                        start: { offset?: number };
+                                        end: { offset?: number };
+                                    };
+                                }) =>
+                                    attr.position?.start.offset === at &&
+                                    attr.position?.end.offset === end,
+                            );
+                            if (!attribute) {
+                                return true;
+                            }
+                            diagnostics.push({
+                                type: "error",
+                                message: kid.message,
+                                ...diagnosticCodeFrom(kid),
+                                position: kid.position,
+                                sourceDoc: kid.sourceDoc,
+                            });
+                            return false;
+                        },
+                    );
                     const children = unflattenDastNodes(
-                        node.children,
+                        contentChildren,
                         diagnostics,
                     );
                     const inPlaceOfTag = children.find(

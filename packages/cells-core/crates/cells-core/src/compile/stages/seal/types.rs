@@ -190,6 +190,50 @@ impl Seal<'_> {
                     }
                 }
             }
+            // A port that only aliases, through a loop of references with
+            // no value anywhere on it (`<text name="t">$t</text>`), holds
+            // no value of a type: the cycle is refused after sealing
+            // (`doenet-e0005`). The ports whose every read is such a port,
+            // as a greatest fixpoint over the aliases.
+            let mut seedless: Vec<Vec<bool>> = owner
+                .iter()
+                .enumerate()
+                .map(|(t, by_slot)| {
+                    by_slot
+                        .iter()
+                        .map(|&(e, pi)| {
+                            e != ElemId::NONE
+                                && matches!(
+                                    self.view(TemplateId::new(t as u32)).plan(e).props[pi],
+                                    Source::Flow(Flow::Alias(Arg::Ref(..)))
+                                )
+                        })
+                        .collect()
+                })
+                .collect();
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for t in self.template_ids() {
+                    for slot in 0..seedless[t.index()].len() {
+                        if !seedless[t.index()][slot] {
+                            continue;
+                        }
+                        let r = &reads[t.index()][slot];
+                        if r.is_empty()
+                            || r.iter().any(|&(rt, rs)| !seedless[rt.index()][rs.index()])
+                        {
+                            seedless[t.index()][slot] = false;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            for (m, s) in missing.iter_mut().zip(&seedless) {
+                for (m, &s) in m.iter_mut().zip(s) {
+                    *m |= s;
+                }
+            }
             missing
         };
         // An extend of a choice itself, not of its one component (no
@@ -223,6 +267,27 @@ impl Seal<'_> {
                 Some(Body::Choice(_))
             )
         };
+        // A reference to an element boxed after it was planned (a cell
+        // with a reference in a layout attribute, ADR 0089) reads the
+        // missing value, as any reference to a box does.
+        #[cfg(debug_assertions)]
+        let names_box = |t: TemplateId, p: RefId| -> bool {
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return false;
+            };
+            if !plan.entries.is_empty() || plan.steps.iter().any(|s| !matches!(s, Step::Elem(_))) {
+                return false;
+            }
+            let mut rt = t;
+            for _ in 0..plan.hops {
+                match self.templates[rt.index()].parent {
+                    Some((up, _)) => rt = up,
+                    None => return false,
+                }
+            }
+            x.index() < self.templates[rt.index()].elems.len() && self.view(rt).is_box(x)
+        };
         #[cfg(debug_assertions)]
         for t in self.template_ids() {
             let tpl = self.view(t);
@@ -241,7 +306,7 @@ impl Seal<'_> {
                     let missing = match &tpl.plan(e).props[pi] {
                         Source::Leaf(Leaf::Const(_)) => true,
                         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
-                            self.ar.refs[p.index()].names_nothing()
+                            self.ar.refs[p.index()].names_nothing() || names_box(t, *p)
                         }
                         _ => false,
                     };
@@ -270,11 +335,11 @@ impl Seal<'_> {
     /// of an element under another that failed, which is not there once
     /// that one is a box. A box reports nothing of what is under it.
     fn outermost(&self, failed: Vec<((TemplateId, ElemId), Failure)>) -> Vec<Failure> {
-        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::new();
+        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::default();
         for &((t, e), _) in &failed {
             under.extend(subtree(self.templates, t, e).into_iter().skip(1));
         }
-        let mut nodes = HashSet::new();
+        let mut nodes = HashSet::default();
         failed
             .into_iter()
             .filter(|(at, f)| !under.contains(at) && f.node.is_none_or(|n| nodes.insert(n)))
@@ -414,9 +479,19 @@ impl<'s, 'a> Types<'s, 'a> {
                 // list of iterations' values.
                 Flow::Aggregate(crate::components::Aggregate {
                     op:
-                        crate::components::AggOp::Grid { .. } | crate::components::AggOp::Values { .. },
+                        crate::components::AggOp::Grid { .. }
+                        | crate::components::AggOp::Values { .. }
+                        | crate::components::AggOp::Products,
                     ..
                 }) => PortType::Math,
+                // A spreadsheet's place's text (ADR 0134).
+                Flow::Aggregate(crate::components::Aggregate {
+                    op:
+                        crate::components::AggOp::PlaceText
+                        | crate::components::AggOp::Texts
+                        | crate::components::AggOp::TextsWith(_),
+                    ..
+                }) => PortType::Text,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
                 // The expression when it is math, else the number.
                 Flow::HeldOf(expr, _) => {
@@ -476,8 +551,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
                     let chooses = matches!(**spec, OpSpec::Vec(VecOp::Choose { .. }));
-                    // A value shown as it is holds what it reads.
-                    let shown = matches!(**spec, OpSpec::Shown);
+                    // A value shown as it is holds what it reads; a value
+                    // else a fallback, what both hold (a spreadsheet's cell
+                    // typed over from a prefill of references).
+                    let shown = matches!(**spec, OpSpec::Shown | OpSpec::NanTo);
                     let mut branches = PortType::Num;
                     for (i, a) in args.iter().enumerate() {
                         let ty = self.arg_type(t, e, pi, *a, check)?;
@@ -560,13 +637,20 @@ impl<'s, 'a> Types<'s, 'a> {
                 if check {
                     self.arity(t, e, &cells, 2, ArityOf::Coords)?;
                 }
+                // One cell (a math, or a text the build parses as one,
+                // CORE-REQUESTS row 152): its entry `j + 1` evaluated, a
+                // number.
+                if cells.types.len() == 1 {
+                    return Ok(PortType::Num);
+                }
                 cells.types.get(j as usize).copied().unwrap_or_default()
             }
-            // A list's points are numbers.
-            Arg::Ref(_, Sel::Item(..)) => PortType::Num,
+            // A list's points are numbers; so is a count of coordinates.
+            Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
             // Port `k` of the element the path names: its type there.
             Arg::Ref(p, Sel::Port(k)) => {
                 let Target { at, .. } = self.walk(t, p);
+                let points = matches!(at, Walk::Points);
                 let cands = match at {
                     Walk::Elems(cands) => cands,
                     Walk::Scope(templates) => self.single_components(&templates),
@@ -584,13 +668,26 @@ impl<'s, 'a> Types<'s, 'a> {
                 // repeat iterates over (`<repeat for="$c">`): a stand-in
                 // reading its own port `k` of its referent holds what its
                 // type declares there, a text as a text.
+                // A math as a math (`$v.value` of a collected input in a
+                // repeat over the collect): read as a number, it would be
+                // its handle (lists.md).
                 if cands.is_empty()
                     && !iface
                     && let Some(r) = reader
                     && let Some(def) = r.prop_defs().get(k as usize)
-                    && r.prop_type(def.name).and_then(|p| p.held_as_text()) == Some(true)
                 {
-                    return Ok(PortType::Text);
+                    let declared = r.prop_type(def.name);
+                    if declared.and_then(|p| p.held_as_text()) == Some(true) {
+                        return Ok(PortType::Text);
+                    }
+                    // Not a list's point, whose coordinates are numbers.
+                    if !points
+                        && matches!(declared, Some(crate::components::PropType::Is(_)))
+                        && declared.and_then(crate::components::PropType::value_kind)
+                            == Some(crate::compile::api::ValueKind::Math)
+                    {
+                        return Ok(PortType::Math);
+                    }
                 }
                 // An element with no port `k` (an error box, which has no
                 // props) adds nothing; the build reports what it names.
@@ -676,6 +773,31 @@ impl<'s, 'a> Types<'s, 'a> {
             .then_some(shape)
     }
 
+    /// Whether reference `p` names a collection's values as one math (a
+    /// bare reference to a repeat or a collect read as a value).
+    fn names_collection_values(&mut self, t: TemplateId, p: RefId) -> bool {
+        let Ok(cells) = self.ref_cells(t, ElemId::NONE, p, false) else {
+            return false;
+        };
+        cells.at.iter().all(|&(ct, ce, pi)| {
+            let ty = self.row(ct, ce).component_type;
+            ty.default_prop().is_none()
+                && ty.prop_defs().get(pi).is_some_and(|def| {
+                    matches!(
+                        def.from,
+                        crate::components::PropFrom::Aggregate(crate::components::Aggregate {
+                            op: crate::components::AggOp::Values { first: None },
+                            over: crate::components::Collection::Gathered
+                                | crate::components::Collection::Iterations,
+                        }) | crate::components::PropFrom::Aggregate(crate::components::Aggregate {
+                            op: crate::components::AggOp::Products,
+                            over: crate::components::Collection::Iterations,
+                        })
+                    )
+                })
+        }) && !cells.at.is_empty()
+    }
+
     /// Whether the one cell reference `p` names inside math stands for an
     /// expression, so the leaf is a math leaf bound to that expression: a
     /// symbolic math's, math input's or
@@ -757,7 +879,16 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 // One text is the expression or the number it writes.
                 None => {
-                    self.one_cell(t, e, p, ArityOf::MathLeaf)?;
+                    let ty = self.one_cell(t, e, p, ArityOf::MathLeaf)?;
+                    // A repeat's or a collect's values alone in
+                    // parentheses: the tuple of them (LISTS-2.9).
+                    if ty == PortType::Math
+                        && self.seal.ar.list_brackets.get(&p)
+                            == Some(&Bracketed::Alone(crate::sym::Shape::Tuple))
+                        && self.names_collection_values(t, p)
+                    {
+                        self.leaf_shapes.insert(p, LeafShape::ListTuple);
+                    }
                     false
                 }
             };
@@ -799,7 +930,29 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<(), Failure> {
         let got = cells.types.len();
         let ok = match of {
-            ArityOf::Coords => got >= 2,
+            // One cell may stand for a math, whose entries are the
+            // coordinates where it runs (#3444): the graph and the build
+            // tell, and refuse one that doesn't. A repeat read as a value
+            // (the list of its iterations' values, #3822) holds no point's
+            // coordinates; a collect of points (a polygon's vertices) and
+            // a prop of a repeat-like type (an iterate) are read.
+            ArityOf::Coords => {
+                got >= 2
+                    || (got == 1
+                        && cells.at.iter().all(|&(t, e, port)| {
+                            let ty = self.row(t, e).component_type;
+                            // Read whole: it has no default prop, or the
+                            // port is its default prop.
+                            let whole = ty.default_prop().is_none_or(|name| {
+                                ty.prop_defs().get(port).is_some_and(|d| d.name == name)
+                            });
+                            !(whole
+                                && matches!(
+                                    ty.structure_kind(),
+                                    Some(crate::components::StructureKind::Repeat { .. })
+                                ))
+                        }))
+            }
             _ => got == expected,
         };
         if ok || !cells.lands || !cells.known {
@@ -941,10 +1094,23 @@ impl<'s, 'a> Types<'s, 'a> {
             }
         };
         for (k, (ct, ce)) in cands.into_iter().enumerate() {
+            // A group of one collection read as a value is that collection
+            // (`<list><repeat>…</repeat></list>`, #3822).
+            let ce = match &self.row(ct, ce).children[..] {
+                [crate::compile::ir::Child::Elem(one)]
+                    if plan.prop.is_none()
+                        && self.row(ct, ce).component_type.value_sel().is_none()
+                        && self.row(ct, *one).component_type.default_prop().is_none()
+                        && self.row(ct, *one).component_type.value_sel().is_some() =>
+                {
+                    *one
+                }
+                _ => ce,
+            };
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
-                None => ty.default_sel(),
+                None => ty.value_sel(),
             };
             let Some(sel) = sel else {
                 // No such prop, or a table list as a whole: the build
@@ -1010,17 +1176,17 @@ impl<'s, 'a> Types<'s, 'a> {
                     };
                     cells.types[0] = cells.types[0].join(ty);
                 }
+                // A flag read up the tree is a number (ADR 0133).
+                PropSel::Derived { op, .. } if crate::components::derived::up_flag(op) => {
+                    cells.types[0] = cells.types[0].join(PortType::Num);
+                }
                 PropSel::Derived { op, .. } => {
-                    let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
-                    else {
-                        unreachable!("a derived prop is a symbolic operator")
-                    };
-                    let ty = if kind.makes_text() {
-                        PortType::Text
-                    } else if kind.makes_math() {
-                        PortType::Math
-                    } else {
-                        PortType::Num
+                    // A scalar operator makes a number (a number's shape's
+                    // counts, #2866).
+                    let ty = match crate::components::derived::DERIVED[op as usize].spec {
+                        OpSpec::Sym(kind) if kind.makes_text() => PortType::Text,
+                        OpSpec::Sym(kind) if kind.makes_math() => PortType::Math,
+                        _ => PortType::Num,
                     };
                     cells.types[0] = cells.types[0].join(ty);
                 }
@@ -1113,6 +1279,11 @@ impl<'s, 'a> Types<'s, 'a> {
                         lands: false,
                     };
                 }
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => match cur {
+                    Walk::Scope(ts) if ts.contains(b) => Walk::Scope(vec![*b]),
+                    _ => Walk::Missing,
+                },
                 Step::Elem(e) => {
                     let cands: Vec<(TemplateId, ElemId)> = match cur {
                         Walk::Scope(ts) => ts.into_iter().map(|t| (t, *e)).collect(),
@@ -1122,6 +1293,22 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A box, and what is under one, reads as undefined.
                     let cands: Vec<_> = cands
                         .into_iter()
+                        .filter(|&(ct, ce)| {
+                            let tpl = self.seal.view(ct);
+                            !tpl.is_box(ce) && !tpl.row(ce).component_type.plays(Role::Refused)
+                        })
+                        .collect();
+                    if cands.is_empty() {
+                        Walk::Missing
+                    } else {
+                        Walk::Elems(cands)
+                    }
+                }
+                // A name in a gathered item: each element of that name.
+                Step::Named(map) => {
+                    let cands: Vec<_> = map
+                        .iter()
+                        .map(|&(ct, _, ce)| (ct, ce))
                         .filter(|&(ct, ce)| {
                             let tpl = self.seal.view(ct);
                             !tpl.is_box(ce) && !tpl.row(ce).component_type.plays(Role::Refused)
@@ -1240,7 +1427,7 @@ impl<'s, 'a> Types<'s, 'a> {
             return (out, varies);
         };
         let Target { at, .. } = self.walk(t, from);
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let roots: Vec<(TemplateId, Option<ElemId>, bool)> = match at {
             Walk::Elems(es) => es.into_iter().map(|(t, e)| (t, Some(e), false)).collect(),
             Walk::Scope(ts) => ts.into_iter().map(|t| (t, None, true)).collect(),
@@ -1378,12 +1565,15 @@ impl<'s, 'a> Types<'s, 'a> {
         members: &[(TemplateId, ElemId)],
         what: &str,
     ) -> std::result::Result<(), Failure> {
+        // Each member's own count, by its own type (one read by prop name
+        // may be of another: a letters `<selectFromSequence>` as a text).
         let n_public = |&(mt, me): &(TemplateId, ElemId)| {
+            let own = self.seal.view(mt).row(me).component_type;
             self.seal
                 .view(mt)
                 .plan(me)
-                .n_public(component_type)
-                .unwrap_or(component_type.prop_defs().len())
+                .n_public(own)
+                .unwrap_or(own.prop_defs().len())
         };
         let ty_of = |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).row(me).component_type;
         // Members of other types (a choice's cases joined, ADR 0076 §5)

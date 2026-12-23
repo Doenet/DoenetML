@@ -5,7 +5,7 @@
 //! which copies are made, and a made copy's snapshot where it differs from
 //! its source.
 
-use std::collections::HashSet;
+use crate::fx::HashSet;
 use std::sync::Arc;
 
 use super::{Built, CellIdx, CompIdx, Document};

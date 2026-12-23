@@ -241,3 +241,81 @@ fn an_interval_list_holds_intervals() {
         r#"["interval",["tuple",3,4],["tuple",true,true]]"#
     );
 }
+
+/// `unordered` written as a value (`unordered="$b"`) follows it: the math's
+/// `unordered` prop, an extend's own, and a comparison with the math alone
+/// on a side, or a math that holds one reference to it, which is planned
+/// both ways and chooses by the value where it runs (ADR 0041, decision 7,
+/// amended).
+#[test]
+fn unordered_written_as_a_value_follows_it() {
+    let mut doc = loads(
+        r#"<booleanInput name="b1" prefill="true"/><booleanInput name="b2"/>
+           <math name="m1" unordered="$b1">(2,3)</math><math name="m2" extend="$m1" unordered="$b2"/>
+           <booleanInput name="b"/><math name="d" unordered="$b">(2,3)</math><math name="e">$d</math>
+           <boolean name="eq">$d = (3,2)</boolean><boolean name="ne">$d != (3,2)</boolean>
+           <boolean name="through">$e = (3,2)</boolean>"#,
+    );
+    let flags = |doc: &Document| (doc.value("m1", "unordered"), doc.value("m2", "unordered"));
+    assert_eq!(flags(&doc), (Some(1.0), Some(0.0)));
+    assert!(!truth(&doc, "eq") && truth(&doc, "ne") && !truth(&doc, "through"));
+    set(&mut doc, "b", "value", 1.0);
+    assert!(truth(&doc, "eq") && !truth(&doc, "ne") && truth(&doc, "through"));
+    set(&mut doc, "b1", "value", 0.0);
+    set(&mut doc, "b2", "value", 1.0);
+    assert_eq!(flags(&doc), (Some(0.0), Some(1.0)));
+    set(&mut doc, "b", "value", 0.0);
+    assert!(!truth(&doc, "eq") && truth(&doc, "ne"));
+}
+
+/// A point whose content is one math known only as it runs (a math
+/// input's) takes its coordinates from the math's entries, and a drag
+/// writes both into it (#3444).
+#[test]
+fn a_point_over_a_math_input_drags_into_it() {
+    let mut doc = loads(
+        r#"<mathInput name="mi" prefill="(1,2)"><label>m</label></mathInput>
+           <graph><point name="Q">$mi</point></graph><p name="p">$mi</p>"#,
+    );
+    assert_eq!(
+        (doc.value("Q", "x"), doc.value("Q", "y")),
+        (Some(1.0), Some(2.0))
+    );
+    let cells = [doc.cell("Q", "x").unwrap(), doc.cell("Q", "y").unwrap()];
+    let out = doc.request_points(&[cells_core::PointRequest {
+        cells,
+        values: [3.0, 4.0],
+    }]);
+    assert!(out.dropped.is_empty(), "{:?}", out.dropped);
+    assert_eq!(
+        (doc.value("Q", "x"), doc.value("Q", "y")),
+        (Some(3.0), Some(4.0))
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "(3, 4)");
+}
+
+/// A point over a list entry an input chooses (`$ml[$i]`) is dragged by
+/// both coordinates into that entry: the math is resolved once for both
+/// (#3444).
+#[test]
+fn a_point_over_a_chosen_list_entry_drags_into_it() {
+    let mut doc = load(
+        r#"<list name="ml" type="math">(1,2) (4,5)</list><mathInput name="i" prefill="2"><label>i</label></mathInput>
+           <graph><point name="R">$ml[$i]</point></graph><p name="q">$ml</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (doc.value("R", "x"), doc.value("R", "y")),
+        (Some(4.0), Some(5.0))
+    );
+    let cells = [doc.cell("R", "x").unwrap(), doc.cell("R", "y").unwrap()];
+    let out = doc.request_points(&[cells_core::PointRequest {
+        cells,
+        values: [3.0, 4.0],
+    }]);
+    assert!(out.dropped.is_empty(), "{:?}", out.dropped);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("q").unwrap()),
+        "(1, 2), (3, 4)"
+    );
+}

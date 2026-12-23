@@ -33,6 +33,9 @@ component! {
         allowReflection: by_planner { boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -44,6 +47,12 @@ component! {
         addControls: echo_choice(&["center", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // How a drag may move it, as `rigid` decides them over what is
+        // written (`plan_vertices`).
+        preserveSimilarity: by_planner { boolean },
+        allowDilation: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -60,9 +69,11 @@ component! {
     alternate_names {
         centerX1: cx,
         centerX2: cy,
+        // A side for each vertex, as the current core counts them.
+        numSides: numVertices,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     sticky: Shape::Closed,
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: true, vertices: 3 }
@@ -105,8 +116,18 @@ const _: () = assert!(
 );
 
 /// Plans a triangle: a polygon whose three vertices have defaults.
+/// Vertices past the third are ignored, a warning at `vertices`
+/// (triangle.overspecified, #4071).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     use param::*;
+    if Attrs::of(ctx.record()).vertices.len() > 3 {
+        ctx.warn_at_attribute(
+            "vertices",
+            "cells-ignored-attribute",
+            "only the first three vertices are used: a triangle has three",
+            &[("attribute", "vertices".to_string())],
+        );
+    }
     let mut wiring = plan_vertices(
         ctx,
         ComponentType::Triangle,

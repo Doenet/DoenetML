@@ -47,6 +47,9 @@ pub(super) struct Giver<'a> {
     pub(super) attr: AttrId,
     /// How many templates up it is from the element that asked.
     pub(super) hops: u32,
+    /// The `<case>` the attribute is written on, when it is not the
+    /// row's: a branch's, read where its choice is.
+    pub(super) case: Option<NodeId>,
 }
 
 impl<'a> Rows<'a> {
@@ -158,12 +161,28 @@ impl<'a> Rows<'a> {
                     row,
                     attr,
                     hops,
+                    case: None,
                 });
             }
             if !inherited {
                 return None;
             }
             let (at, ae, around) = self.enclosing_row(t, e)?;
+            // Leaving a branch for its choice: the `<case>` it is written
+            // in gives it first, read where the choice is.
+            if at != t
+                && let Some(case) = self.whole.outlined(t).written_in
+                && let Some(attr) = d.attr(case, name)
+            {
+                return Some(Giver {
+                    t: at,
+                    e: ae,
+                    row: around,
+                    attr,
+                    hops: hops + 1,
+                    case: Some(case),
+                });
+            }
             hops += u32::from(at != t);
             (t, e, row) = (at, ae, around);
         }
@@ -227,6 +246,24 @@ impl<'a> Rows<'a> {
     /// The `$ref` children of template `t`, by [`RefChildId`].
     pub(super) fn ref_children(&self, t: TemplateId) -> &'a [RefChild] {
         &self.whole.outlined(t).ref_children
+    }
+
+    /// The children of template `t` itself: a choice's branch's, an
+    /// iteration's.
+    pub(super) fn template_children(&self, t: TemplateId) -> &'a [Child] {
+        &self.whole.outlined(t).children
+    }
+
+    /// `nodes`, content written in template `t` (a case's), read as a
+    /// value's children from `scope`, as a record reads them.
+    pub(super) fn value_children(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: Vec<NodeId>,
+    ) -> Result<ValueChildren> {
+        self.whole.parse_value_children(ar, t, scope, nodes)
     }
 
     /// The repeat or choice template `t` belongs to, with its template.

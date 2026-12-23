@@ -105,11 +105,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<cascadeMessage>early</cascadeMessage>"'
-    cells:
-        ref: "#4172"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<cascadeMessage>early</cascadeMessage>"'
 ```
 
 ```yaml case
@@ -231,13 +226,7 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn, with no warning"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
-    cells:
-        ref: "#4172"
-        reason: "the message is drawn, with no warning"
-        fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
 ```
 
@@ -253,13 +242,7 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn"
         fails:
-            - 'after the load: shows'
-    cells:
-        ref: "#4172"
-        reason: "the message is drawn, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<p>a <cascadeMessage>inp</cascadeMessage></p>"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -275,11 +258,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>"'
-    cells:
-        ref: "#4172"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>"'
 ```
 
 ```yaml case
@@ -292,11 +270,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4171"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<div name=\"d\"><cascadeMessage>deep</cascadeMessage></div>"'
-    cells:
-        ref: "#4172"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<div name=\"d\"><cascadeMessage>deep</cascadeMessage></div>"'
@@ -329,15 +302,9 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn, and the warning is at the paragraph"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "$m"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>a $m</p>"'
-    cells:
-        ref: "#4172"
-        reason: "the message is drawn, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$m"'
 ```
 
 ```yaml case
@@ -350,12 +317,6 @@ expect: { shows: "first [answer] own" }
 name: a group puts a message in a step in its place
 doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><group><cascadeMessage>own</cascadeMessage></group><p>second</p></section></cascade>
 expect: { shows: "first [answer] own" }
-expectedFailures:
-    cells:
-        ref: "#4172"
-        reason: "neither message shows"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -376,13 +337,7 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn"
         fails:
-            - 'after the load: shows'
-    cells:
-        ref: "#4172"
-        reason: "the message is drawn, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<p>a <group><cascadeMessage>g</cascadeMessage></group></p>"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -392,10 +347,4 @@ expect:
     shows: "first [answer] outer"
     diagnostics:
         - { level: warning, marks: <p name="p2"><cascadeMessage>own</cascadeMessage>second</p> }
-expectedFailures:
-    cells:
-        ref: "#4172"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p name=\"p2\"><cascadeMessage>own</cascadeMessage>second</p>"'
 ```

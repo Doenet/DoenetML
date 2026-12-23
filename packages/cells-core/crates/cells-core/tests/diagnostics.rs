@@ -81,16 +81,17 @@ fn a_box_does_not_cascade() {
 }
 
 /// An extend of a box is planned from nothing, so it is boxed in turn,
-/// its error naming the referent as the cause.
+/// reporting nothing of its own: the referent's error is reported once
+/// (DIAGNOSTICS-2.4).
 #[test]
-fn an_extend_of_a_box_is_boxed_with_its_cause() {
+fn an_extend_of_a_box_is_boxed_and_reports_nothing_more() {
     let doc =
         load(r#"<text name="s">a</text><graph><point name="P" extend="$s"/><point name="Q" extend="$P" x="2"/></graph>"#)
             .unwrap();
     let errs = errors(doc.diagnostics());
-    assert_eq!(errs.len(), 2, "{errs:?}");
-    assert_eq!(errs[1].code, "cells-boxed-referent");
-    assert!(errs[1].message.contains("$P"), "{}", errs[1].message);
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    let q = doc.resolve_path("Q").unwrap();
+    assert_eq!(doc.component_type(q), ComponentType::Error);
 }
 
 #[test]
@@ -156,7 +157,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
 /// its content (once a panic in the check's and the build's aggregates).
 #[test]
 fn a_document_with_an_attribute_nothing_reads_loads() {
-    let src = r#"<document lang="es"><table name="t"/><answer>x</answer></document>"#;
+    let src = r#"<document bogus="es"><table name="t"/><answer>x</answer></document>"#;
     let doc = load(src).unwrap();
     assert_eq!(
         errors(doc.diagnostics()).len(),
@@ -167,7 +168,7 @@ fn a_document_with_an_attribute_nothing_reads_loads() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported-attribute" && d.message.contains("'lang'")),
+            .any(|d| d.code == "cells-unsupported-attribute" && d.message.contains("'bogus'")),
         "{:?}",
         doc.diagnostics()
     );
@@ -244,7 +245,11 @@ fn accessibility_findings_are_structural() {
     assert_eq!(a11y[0].code, "doenet-a0001");
     assert_eq!(a11y[0].level, Some(1));
     assert_eq!(
-        a11y[0].args.get("component").map(String::as_str),
+        a11y[0]
+            .args
+            .get("component")
+            .map(ToString::to_string)
+            .as_deref(),
         Some("graph")
     );
     assert!(a11y[0].message.contains("`<graph>`"));
@@ -413,7 +418,7 @@ fn independent_errors_plan_once() {
 /// reference to them reads as undefined.
 #[test]
 fn what_is_under_a_box_is_not_built() {
-    let src = r#"<graph name="g" xMin="1+"><point name="A" x="2+"/></graph>
+    let src = r#"<text name="sz">small</text><graph name="g" size="$sz $sz"><point name="A" x="2+"/></graph>
         <repeatForSequence name="r" length="3+"><number name="x">4+</number></repeatForSequence>
         <number name="n">$A.x</number><number name="m">$r[1].x</number><number name="k">5</number>"#;
     let doc = load(src).unwrap();
@@ -421,7 +426,7 @@ fn what_is_under_a_box_is_not_built() {
     assert_eq!(errs.len(), 2, "{errs:?}");
     assert!(
         errs.iter()
-            .all(|e| e.message.contains("1+") || e.message.contains("3+")),
+            .all(|e| e.message.contains("size") || e.message.contains("3+")),
         "{errs:?}"
     );
     assert!(doc.value("n", "value").unwrap().is_nan());
@@ -458,8 +463,8 @@ fn a_maths_type_is_settled_from_its_text() {
     );
 }
 
-/// An extend of an element that fails while planning is boxed when linking
-/// with the referent as its cause, whichever is written first.
+/// An extend of an element that fails while planning is boxed when linking,
+/// reporting nothing of its own, whichever is written first.
 #[test]
 fn an_extend_of_an_element_boxed_while_planning_is_boxed_in_any_order() {
     let p = r#"<point name="P" x="1" y="1" draggable="$f $f"/>"#;
@@ -472,15 +477,7 @@ fn an_extend_of_an_element_boxed_while_planning_is_boxed_in_any_order() {
         let doc = load(&src).unwrap();
         let mut codes: Vec<_> = errors(doc.diagnostics()).iter().map(|d| d.code).collect();
         codes.sort();
-        assert_eq!(
-            codes,
-            [
-                "cells-banned",
-                "cells-boxed-referent",
-                "cells-boxed-referent",
-            ],
-            "{src}"
-        );
+        assert_eq!(codes, ["cells-banned"], "{src}");
         assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()), "{src}");
     }
 }
@@ -493,9 +490,9 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
     for (src, plans_wanted, cause) in [
         // Fails while planning.
         (
-            r#"<graph name="C" extend="$X"/><graph name="A" xMin="1+"><graph name="X"><point name="p" x="1"/></graph></graph><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
+            r#"<graph name="C" extend="$X"/><graph name="A" size="$sz $sz"><graph name="X"><point name="p" x="1"/></graph></graph><text name="sz">small</text><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
-            "1+",
+            "size",
         ),
         // Fails while outlining, as a container copy of a select (an
         // extend that names nothing no longer fails, ADR 0073; a repeat, a
@@ -516,8 +513,9 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
             .filter(|s| s.name == "plan")
             .count();
         let messages: Vec<_> = errors(&list).iter().map(|d| d.message.clone()).collect();
-        assert!(messages[0].contains("'$X'"), "{messages:?}");
-        assert!(messages[1].contains(cause), "{messages:?}");
+        // The extend of the box reports nothing of its own (DIAGNOSTICS-2.4).
+        assert!(!messages.iter().any(|m| m.contains("'$X'")), "{messages:?}");
+        assert!(messages[0].contains(cause), "{messages:?}");
         assert!(messages.last().unwrap().contains("$f )"), "{messages:?}");
         assert_eq!(plans, plans_wanted, "{src}");
         let doc = load(src).unwrap();
@@ -575,11 +573,7 @@ fn an_unread_attribute_boxes_nothing_and_plans_once() {
     codes.sort();
     assert_eq!(
         codes,
-        [
-            "cells-banned",
-            "cells-boxed-referent",
-            "cells-unsupported-attribute"
-        ],
+        ["cells-banned", "cells-unsupported-attribute"],
         "{list:?}"
     );
     let doc = load(src).unwrap();
@@ -596,7 +590,7 @@ fn an_unread_attribute_boxes_nothing_and_plans_once() {
 /// what is under it, plan the same whichever is planned first.
 #[test]
 fn what_reads_a_box_made_while_planning_does_not_depend_on_order() {
-    let g = r#"<graph name="g" xMin="1+"><point name="A" x="1"/></graph>"#;
+    let g = r#"<text name="sz">small</text><graph name="g" size="$sz $sz"><point name="A" x="1"/></graph>"#;
     let n = r#"<number name="n">$g.A.x</number>"#;
     let q = r#"<point name="Q" extend="$g.A"/>"#;
     let k = r#"<number name="k">5</number>"#;
@@ -607,11 +601,7 @@ fn what_reads_a_box_made_while_planning_does_not_depend_on_order() {
         assert_eq!(doc.value("k", "value"), Some(5.0), "{src}");
         let mut codes: Vec<_> = errors(doc.diagnostics()).iter().map(|d| d.code).collect();
         codes.sort();
-        assert_eq!(
-            codes,
-            ["cells-bad-attribute-value", "cells-boxed-referent"],
-            "{src}"
-        );
+        assert_eq!(codes, ["cells-unsupported"], "{src}");
         assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()), "{src}");
         let count = errors(doc.diagnostics()).len();
         assert_eq!(*seen.get_or_insert(count), count);
@@ -639,10 +629,10 @@ fn error_codes_and_plans(src: &str) -> (Vec<&'static str>, usize) {
 /// and a reference from outside to what is in it is a reference to a box.
 #[test]
 fn what_sits_in_a_boxed_graph_is_boxed_with_it() {
-    let src = r#"<graph name="g" xMin="1+"><parabola name="p"/></graph>
+    let src = r#"<text name="sz">small</text><graph name="g" size="$sz $sz"><parabola name="p"/></graph>
             <number name="n" extend="$p.vertex.x"/><number name="k">5</number>"#;
     let (codes, plans) = error_codes_and_plans(src);
-    assert_eq!(codes, ["cells-bad-attribute-value", "cells-boxed-referent"]);
+    assert_eq!(codes, ["cells-unsupported"]);
     assert_eq!(plans, 1);
     let doc = load(src).unwrap();
     assert_eq!(doc.value("k", "value"), Some(5.0));
@@ -704,7 +694,7 @@ fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
-            assert_eq!(codes, ["cells-boxed-referent", "doenet-e0090"], "{src}");
+            assert_eq!(codes, ["doenet-e0090"], "{src}");
             assert_eq!(plans, 1, "{src}");
             let doc = load(&src).unwrap();
             assert_eq!(doc.value("l", "slope"), None, "{src}");
@@ -804,4 +794,90 @@ fn an_error_about_an_attribute_names_it() {
             .collect();
         assert_eq!(found, [(code, Some(attribute))], "{src}");
     }
+}
+
+/// A list a coded message names is sent as a list, which the caller joins
+/// and counts in its own language, never joined in English here
+/// (CORE-REQUESTS row 94).
+#[test]
+fn a_list_in_a_coded_message_is_sent_as_a_list() {
+    let doc = load(r#"<graph><point x="1" y="2">(3,4)</point></graph>"#).unwrap();
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-w0202")
+        .expect("content not used");
+    assert_eq!(
+        d.args.get("attributes"),
+        Some(&cells_core::DiagnosticArg::List(vec![
+            "`x`".to_string(),
+            "`y`".to_string()
+        ]))
+    );
+    assert!(!d.args.contains_key("attributesCount"));
+    let json = serde_json::to_value(d).unwrap();
+    assert_eq!(
+        json["args"]["attributes"],
+        serde_json::json!(["`x`", "`y`"])
+    );
+}
+
+/// A cycle through copies written as `$ref` children is `doenet-e0005`,
+/// never a silent box (DIAGNOSTICS-2.5, NAMES-1.7, #3668).
+#[test]
+fn a_cycle_through_ref_copies_is_reported() {
+    // Marked at each reference on the loop (NAMES-1.7).
+    for (src, marks) in [
+        (
+            r#"<group name="g">$h</group><group name="h">$g</group><p>c</p>"#,
+            2,
+        ),
+        (r#"<p name="g">$h</p><p name="h">$g</p>"#, 2),
+        (r#"<group name="g">$g</group>"#, 1),
+    ] {
+        let doc = load(src).unwrap();
+        let cycles = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-e0005")
+            .count();
+        assert_eq!(cycles, marks, "{src}: {:?}", doc.diagnostics());
+    }
+}
+
+/// A graphical object's `styleNumber` given by a reference to a 0 the
+/// DoenetML decides is a warning at the attribute; a 0 something writes,
+/// or one an input gives, is none (ADR 0126, decision 5).
+#[test]
+fn a_style_0_the_doenetml_decides_through_a_reference_is_a_warning() {
+    let at = |src: &str| {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-i0048")
+            .map(|d| (d.kind, d.attribute.clone()))
+            .collect::<Vec<_>>()
+    };
+    let graph = |n: &str| {
+        format!(
+            r#"{n}<graph fixed><shortDescription>g</shortDescription><point name="P" styleNumber="$n"/></graph>"#
+        )
+    };
+    assert_eq!(
+        at(&graph(r#"<number name="n">0</number>"#)),
+        vec![(DiagnosticKind::Warning, Some("styleNumber".to_string()))]
+    );
+    assert!(at(&graph(r#"<number name="n">2</number>"#)).is_empty());
+    assert!(
+        at(&graph(
+            r#"<mathInput name="n" prefill="0"><label>n</label></mathInput>"#
+        ))
+        .is_empty()
+    );
+    assert!(
+        at(&graph(
+            r#"<number name="n">0</number><mathInput bindValueTo="$n"><label>n</label></mathInput>"#
+        ))
+        .is_empty()
+    );
 }

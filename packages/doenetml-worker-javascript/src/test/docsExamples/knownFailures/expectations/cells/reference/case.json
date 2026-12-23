@@ -1,13 +1,4 @@
 {
-    "reference/case.mdx#70798624da": {
-        "ref": "#3842",
-        "reason": "an answer holding only an input is refused, so nothing can be typed",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported at \"<answer name=\\\"intAns\\\"",
-            "after step 1 (typeMath): Error:"
-        ]
-    },
     "reference/case.mdx#893482e8e4": {
         "ref": "#3835",
         "reason": "a case's name is an unknown reference, so its conditionSatisfied is an error",

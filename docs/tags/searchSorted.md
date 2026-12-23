@@ -118,36 +118,18 @@ each of its values, in their order; a `target` of one value gives one number (LI
 name: one place for each target
 doenetML: <list name="t">0 4 9</list><p><searchSorted target="$t">1 3 5</searchSorted></p>
 expect: { shows: "0, 4, 9 1, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "one target only: the first's place"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a target written as several values gives one place for each, among a sort referenced or with allowUnsorted
 doenetML: <setup><list type="number" name="v">30 10 20 10</list><sort name="s">$v</sort></setup><p><searchSorted target="5 10 25 99">$s</searchSorted></p><p><searchSorted allowUnsorted target="5 10 25 99">$v</searchSorted></p>
 expect: { shows: "1, 1, 4, 5 1, 1, 4, 5" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "one place for the whole target, 5, as if one value"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: an empty target is an empty list of targets, and gives nothing, with no diagnostic
 doenetML: <p>a<searchSorted target="">1 2</searchSorted>b</p>
 expect: { shows: "ab" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "an empty target gives one place, 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ### searchSorted.unsorted: items not in ascending order give 0, unless `allowUnsorted`

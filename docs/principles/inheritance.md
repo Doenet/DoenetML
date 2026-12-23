@@ -530,16 +530,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[1].P" does not resolve'
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-    cells:
-        ref: "#3818, #3178"
-        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1); no warning at the binding"
-        fails:
-            - "after the load: renders r[1].P: coords"
-            - "after step 1 (drag): renders r[1].P: coords"
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-            - 'after step 1 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
-            - 'after step 3 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
 ```
 
 ```yaml case
@@ -813,29 +803,24 @@ expectedFailures:
         reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
         fails:
             - "after the load: hl shows"
-            - 'after the load: no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 3 (typeMath): hl shows"
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 4 (typeMath): hk shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
@@ -864,7 +849,6 @@ expectedFailures:
         fails:
             - "after the load: hm shows"
             - "after the load: hm2 shows"
-            - "after the load: renders t: movable"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 1 (typeMath): ht shows"
@@ -908,8 +892,8 @@ anything change it?".
 
 **Related.** INHERITANCE-1.1, INHERITANCE-1.5, INHERITANCE-2.2, INTERACTION-1.4.
 
-**Status.** Known violations: #3214 (a container doesn't pass `draggable` down: on a `<graph>` it is
-an attribute the tag doesn't have).
+**Status.** Known violations: #3214 (the JavaScript core: a container doesn't pass `draggable`
+down: on a `<graph>` it is an attribute the tag doesn't have).
 
 **Cases.**
 
@@ -959,16 +943,6 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
             - "after step 2 (drag): shows"
             - 'after step 2 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
-    cells:
-        ref: "#3214"
-        reason: "draggable on a <graph> is an unsupported attribute: an error box, and P drags"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
-            - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
-            - "after step 2 (drag): shows"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
 ```
 
 ```yaml case
@@ -1027,17 +1001,6 @@ steps:
       expect:
           renders:
               free: { points: [[1, 0], [2, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute on a line: an error at the whole tag, and the line moves"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: movable"
-            - "after step 1 (drag): renders l: points"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -1532,14 +1495,6 @@ expectedFailures:
         fails:
             - "after step 1 (drag): renders c: center"
             - "after step 2 (drag): renders d: center"
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute on a circle: an error at the whole tag, and the circle moves"
-        fails:
-            - "after the load: renders c: movable"
-            - "after the load: renders d: movable"
-            - "after step 1 (drag): renders c: center"
-            - "after step 2 (drag): renders d: center"
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
@@ -1686,23 +1641,6 @@ steps:
           shows: "Two Three 1 [a] Sol"
           renders:
               sol: { open: true }
-expectedFailures:
-    cells:
-        ref: "#4367"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "\n'
-            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h1: open"
-            - "after step 1 (open): renders h2: open"
-            - "after step 1 (open): renders h3: open"
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "\n'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case
@@ -1716,13 +1654,6 @@ steps:
     - { do: open, name: b, expect: { shows: "T U ho V ha []" } }
     - { do: close, name: c, expect: { shows: "T U ho V []" } }
     - { do: typeText, name: ti, value: x, expect: { shows: "T U ho V []" } }
-expectedFailures:
-    cells:
-        ref: "#4084"
-        reason: "no step opens an aside or a proof, or closes a section"
-        fails:
-            - "after step 1 (open): shows"
-            - 'after step 2 (close): Error: can''t close "a": it is closed already, and a click would open it'
 ```
 
 ```yaml case
@@ -1822,12 +1753,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "disabled"'
-    cells:
-        ref: "#3212"
-        reason: "an error, but at the whole tag, as cells marks an unsupported attribute (ADR 0021, #3075)"
-        fails:
-            - 'after the load: no error at "disabled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\" disabled>(1,2)</point'
 ```
 
 ```yaml case
@@ -1947,11 +1872,9 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
-with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
-objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
-core, `$P.coords` of a hidden point is hidden with it), #3947 (on the JavaScript core, a hidden
-container's `text` leaves out what is hidden only through it).
+**Status.** Known violations: #3944 (on the cells core, `$P.coords` of a hidden point is hidden
+with it), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
+through it).
 
 **Cases.**
 
@@ -1977,12 +1900,6 @@ doenetML: |
     <interval hide="false">[3,4]</interval><function hide="false">x^3</function>
     <p>$i.value $f.formula $$f(3)</p>
 expect: { shows: "[3, 4] x^{3} (1, 2) x^{2} 9" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a shown function's formula is drawn as a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2037,13 +1954,6 @@ expect: { shows: "d f g h i x" }
 name: what is in a hidden list is hidden, and still computed
 doenetML: <ol hide><li><p name="p">a</p></li></ol><p>b $p.hidden</p>
 expect: { shows: "b true" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a <p> has no hidden property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.hidden"'
 ```
 
 ```yaml case
@@ -2340,13 +2250,6 @@ steps:
 name: a style written on a reference's source beats the container the reference sits in
 doenetML: <text name="t" styleNumber="2">a</text><group styleNumber="3"><text name="u" extend="$t"/></group><p>$u.styleNumber</p>
 expect: { shows: a a 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
 ```
 
 ```yaml case
@@ -2359,12 +2262,6 @@ expectedFailures:
         reason: "the extend takes its source's default style 0, not the 3 of the group it sits in"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
 ```
 
 ```yaml case
@@ -2377,15 +2274,6 @@ expect: { shows: b }
 name: the nearest styleNumber wins
 doenetML: <group styleNumber="3"><text name="t">a</text><group styleNumber="4"><text name="u">b</text></group><text name="v" styleNumber="2">c</text></group><p>$t.styleNumber $u.styleNumber $v.styleNumber</p>
 expect: { shows: a b c 3 4 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.styleNumber"'
 ```
 
 ```yaml case
@@ -2403,28 +2291,12 @@ expect:
 name: with no styleNumber, text is style 0 and a graphical object style 1
 doenetML: <text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>
 expect: { shows: "a [graph] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
 ```
 
 ```yaml case
 name: styleNumber="0" returns text in a styled container to the page's text
 doenetML: <group styleNumber="2"><text name="t" styleNumber="0">a</text></group><p>$t.styleNumber $t.textColor</p>
 expect: { shows: "a 0 black" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
 ```
 
 ```yaml case
@@ -2434,60 +2306,24 @@ expect:
     shows: "a black"
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
-expectedFailures:
-    cells:
-        ref: "#4198, #2983"
-        reason: "no error at styleNumber=\"0\" (#4198), and textColor isn't a property: $t.textColor is an error (#2983)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "styleNumber=\"0\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
 ```
 
 ```yaml case
 name: unstyled text is the page's text, in prose and in a graph
 doenetML: <text name="t">a</text><graph><text name="u">b</text></graph><p>$t.styleNumber $t.textColor $u.styleNumber $u.textColor</p>
 expect: { shows: "a [graph] 0 black 0 black" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.textColor"'
 ```
 
 ```yaml case
 name: a label on an unstyled point takes the point's style and that style's text color
 doenetML: <graph><point name="P"><label name="l">A</label></point></graph><p>$l.styleNumber $l.textColor</p>
 expect: { shows: "[graph] 1 blue" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $l.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.textColor"'
 ```
 
 ```yaml case
 name: a label's own styleNumber wins over its object's
 doenetML: <graph><point name="P" styleNumber="2"><label name="l" styleNumber="4">A</label></point><point><label name="m" styleNumber="2">B</label></point></graph><p>$l.styleNumber $l.textColor $m.styleNumber $m.textColor</p>
 expect: { shows: "[graph] 4 purple 2 red" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $l.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.textColor"'
 ```
 
 ```yaml case
@@ -2512,14 +2348,6 @@ expect:
     shows: "(1, 2) 3"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
 ```
 
 ```yaml case
@@ -2590,20 +2418,11 @@ steps:
               - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
 expectedFailures:
     cells:
-        ref: "#2983"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error; no info at styleNumber=\"$n\""
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"$n\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$Q.styleNumber"'
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ```yaml case
@@ -2703,26 +2522,16 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2983"
-        reason: "styleNumber isn't a property: $C.styleNumber is an error; no info at styleNumber=\"$mi\""
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"$mi\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$C.styleNumber"'
 ```
 
 ```yaml case
 name: a graphical object drawn as text reports its own style's text color
 doenetML: <p><point name="P"/></p><p>$P.styleNumber $P.textColor</p>
 expect: { shows: "(0, 0) 1 blue" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber and textColor aren't properties"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.textColor"'
 ```
 
 ```yaml case
@@ -2817,12 +2626,6 @@ expect:
         P: { style: { markerColor: "#1f5dff", markerColorDarkMode: "#648FFF" } }
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: 'a point is sent with no style; also no error at styleNumber="0" (#3163)'
-        fails:
-            - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
 ```yaml case
@@ -2853,14 +2656,10 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3292"
-        reason: 'a point is sent with no label and no style; also no info at styleNumber="$n" (#2983)'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders P: style.markerColorDarkMode"
-            - "after step 1 (typeMath): renders P: style.labelColor"
-            - "after step 1 (typeMath): renders P: style.labelColorDarkMode"
 ```
 
 ```yaml case
@@ -2919,8 +2718,8 @@ expectedFailures:
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
     cells:
-        ref: "#3292"
-        reason: 'a point is sent with no style; also no info at styleNumber="$mi" (#2983)'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
@@ -2929,28 +2728,12 @@ expectedFailures:
 name: a label takes its object's style
 doenetML: <graph><point name="P" styleNumber="2"><label name="l">A</label></point><point><label name="m">B</label></point></graph><p>$l.styleNumber $m.styleNumber</p>
 expect: { shows: "[graph] 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $l.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.styleNumber"'
 ```
 
 ```yaml case
 name: a list's styleNumber fills in what an entry's source doesn't set
 doenetML: <group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>
 expect: { shows: "x y x, y 3 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $c[1].styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c[2].styleNumber"'
 ```
 
 ```yaml case
@@ -2963,15 +2746,6 @@ expect: { shows: "2" }
 name: a repeat of extends sets an attribute on many components
 doenetML: <graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>
 expect: { shows: "[graph] (1,2) [graph] 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported, and styleNumber isn't a property: errors"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$P\" styleNumber=\"2\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[1].Q.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$A.styleNumber"'
 ```
 
 ```yaml case
@@ -2998,19 +2772,6 @@ steps:
               - { ref: $P.textStyleDescription, value: red with a blue background }
           diagnostics:
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
-        fails:
-            - "after the load: $P.textColor is"
-            - "after the load: $P.backgroundColor is"
-            - "after the load: $P.textStyleDescription is"
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - "after step 1 (typeMath): $P.textColor is"
-            - "after step 1 (typeMath): $P.backgroundColor is"
-            - "after step 1 (typeMath): $P.textStyleDescription is"
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3059,32 +2820,6 @@ steps:
           diagnostics:
               - { level: info, marks: 'styleNumber="2"' }
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
-        fails:
-            - 'after the load: $a.textColor is'
-            - 'after the load: $a.backgroundColor is'
-            - 'after the load: $a.textStyleDescription is'
-            - 'after the load: $b.textColor is'
-            - 'after the load: $b.backgroundColor is'
-            - 'after the load: $b.textStyleDescription is'
-            - 'after the load: $c.textColor is'
-            - 'after the load: $c.backgroundColor is'
-            - 'after the load: $c.textStyleDescription is'
-            - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): $c.textColor is'
-            - 'after step 1 (typeMath): $c.textStyleDescription is'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
-            - 'after step 1 (typeMath): $c.backgroundColor is'
-            - 'after step 2 (typeMath): $c.textColor is'
-            - 'after step 2 (typeMath): $c.textStyleDescription is'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
-            - 'after step 2 (typeMath): $c.backgroundColor is'
 ```
 
 ```yaml case
@@ -3118,20 +2853,6 @@ steps:
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
               - { ref: $b.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $b.textColor is"
-            - "after step 1 (typeMath): $b.textStyleDescription is"
-            - "after step 2 (typeMath): $b.textColor is"
-            - "after step 2 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
 ```yaml case
@@ -3221,76 +2942,6 @@ steps:
               - { ref: $d.textColor, value: red }
               - { ref: $d.backgroundColor, value: blue }
               - { ref: $d.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $b.textColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after the load: $c.textStyleDescription is"
-            - "after the load: $e0.textColor is"
-            - "after the load: $e0.backgroundColor is"
-            - "after the load: $e0.textStyleDescription is"
-            - "after the load: $d0.textColor is"
-            - "after the load: $d0.backgroundColor is"
-            - "after the load: $d0.textStyleDescription is"
-            - "after the load: $e2.textColor is"
-            - "after the load: $e2.backgroundColor is"
-            - "after the load: $e2.textStyleDescription is"
-            - "after the load: $d2.textColor is"
-            - "after the load: $d2.backgroundColor is"
-            - "after the load: $d2.textStyleDescription is"
-            - "after the load: $e.textColor is"
-            - "after the load: $e.backgroundColor is"
-            - "after the load: $e.textStyleDescription is"
-            - "after the load: $d.textColor is"
-            - "after the load: $d.backgroundColor is"
-            - "after the load: $d.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $c.textColor is"
-            - "after step 1 (typeMath): $e0.textColor is"
-            - "after step 1 (typeMath): $e0.backgroundColor is"
-            - "after step 1 (typeMath): $e0.textStyleDescription is"
-            - "after step 1 (typeMath): $d0.textColor is"
-            - "after step 1 (typeMath): $d0.backgroundColor is"
-            - "after step 1 (typeMath): $d0.textStyleDescription is"
-            - "after step 1 (typeMath): $e2.textColor is"
-            - "after step 1 (typeMath): $e2.backgroundColor is"
-            - "after step 1 (typeMath): $e2.textStyleDescription is"
-            - "after step 1 (typeMath): $d2.textColor is"
-            - "after step 1 (typeMath): $d2.backgroundColor is"
-            - "after step 1 (typeMath): $d2.textStyleDescription is"
-            - "after step 1 (typeMath): $e.textColor is"
-            - "after step 1 (typeMath): $e.backgroundColor is"
-            - "after step 1 (typeMath): $e.textStyleDescription is"
-            - "after step 1 (typeMath): $d.textColor is"
-            - "after step 1 (typeMath): $d.backgroundColor is"
-            - "after step 1 (typeMath): $d.textStyleDescription is"
-            - "after step 2 (typeMath): $c.textColor is"
-            - "after step 2 (typeMath): $c.backgroundColor is"
-            - "after step 2 (typeMath): $c.textStyleDescription is"
-            - "after step 2 (typeMath): $e0.textColor is"
-            - "after step 2 (typeMath): $e0.backgroundColor is"
-            - "after step 2 (typeMath): $e0.textStyleDescription is"
-            - "after step 2 (typeMath): $d0.textColor is"
-            - "after step 2 (typeMath): $d0.backgroundColor is"
-            - "after step 2 (typeMath): $d0.textStyleDescription is"
-            - "after step 2 (typeMath): $e2.textColor is"
-            - "after step 2 (typeMath): $e2.backgroundColor is"
-            - "after step 2 (typeMath): $e2.textStyleDescription is"
-            - "after step 2 (typeMath): $d2.textColor is"
-            - "after step 2 (typeMath): $d2.backgroundColor is"
-            - "after step 2 (typeMath): $d2.textStyleDescription is"
-            - "after step 2 (typeMath): $e.textColor is"
-            - "after step 2 (typeMath): $e.backgroundColor is"
-            - "after step 2 (typeMath): $e.textStyleDescription is"
-            - "after step 2 (typeMath): $d.textColor is"
-            - "after step 2 (typeMath): $d.backgroundColor is"
-            - "after step 2 (typeMath): $d.textStyleDescription is"
 ```
 
 ```yaml case
@@ -3340,20 +2991,6 @@ steps:
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
               - { ref: $b.textStyleDescription, value: red with a blue background }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value"
-        fails:
-            - "$a.textColor is"
-            - "$a.backgroundColor is"
-            - "$a.textStyleDescription is"
-            - "$f.textColor is"
-            - "$f.backgroundColor is"
-            - "$f.textStyleDescription is"
-            - "$b.textColor is"
-            - "$b.backgroundColor is"
-            - "$b.textStyleDescription is"
 ```
 
 ```yaml case
@@ -3627,15 +3264,6 @@ steps:
       expect:
           renders:
               P: { style: { markerColor: "#a6510c", markerStyle: triangle } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a styleNumber from a reference is read as not written: style 1 at the load and after the change"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerStyle"
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders P: style.markerStyle"
 ```
 
 ```yaml case
@@ -3647,13 +3275,6 @@ expect:
         r[1].P: { style: { markerColor: "#1f5dff" } }
         r[2].P: { style: { markerColor: "#D4042D" } }
         r[3].P: { style: { markerColor: "#a6510c" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a styleNumber from a reference is read as not written: every point is style 1"
-        fails:
-            - "after the load: renders r[2].P: style.markerColor"
-            - "after the load: renders r[3].P: style.markerColor"
 ```
 
 ```yaml case
@@ -3676,13 +3297,6 @@ steps:
       expect:
           renders:
               E: { style: { markerColor: "#a6510c" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a group's styleNumber from a reference is read as not written: E is style 1"
-        fails:
-            - "after the load: renders E: style.markerColor"
-            - "after step 1 (typeMath): renders E: style.markerColor"
 ```
 
 ```yaml case
@@ -3724,17 +3338,6 @@ expect:
         - { level: error, marks: markerOpacity="0.2" }
         - { level: error, marks: lineColor="green" }
         - { level: error, marks: lineOpacity="0.1" }
-expectedFailures:
-    cells:
-        ref: "#3080"
-        reason: "the errors mark the whole tag (cells-unsupported-attribute)"
-        fails:
-            - 'after the load: no error at "markerColor=\"green\""'
-            - 'after the load: no error at "markerOpacity=\"0.2\""'
-            - 'after the load: no error at "lineColor=\"green\""'
-            - 'after the load: no error at "lineOpacity=\"0.1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\" lineColor=\"'
 ```
 
 ```yaml case
@@ -3921,12 +3524,6 @@ expectedFailures:
         fails:
             - "after the load: renders b: textColor"
             - "after the load: renders b: textColorDarkMode"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a text, a math, a number or a boolean: drawn in the page's color"
-        fails:
-            - "after the load: renders b: textColor"
-            - "after the load: renders b: textColorDarkMode"
 ```
 
 ```yaml case
@@ -3950,14 +3547,6 @@ expectedFailures:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
             - "after the load: renders e: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <p> or for what is in it"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders e: textColor"
-            - "after the load: renders f: textColor"
 ```
 
 ```yaml case
@@ -3981,12 +3570,11 @@ expectedFailures:
             - "after the load: renders s.li: textColor"
     cells:
         ref: "#4227"
-        reason: "no text color is sent for a container"
+        reason: "the section is sent its style, but it is drawn as a division, whose renderer reads none: its heading, words and list items are in the page's color"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
             - "after the load: renders s.ti: textColor"
-            - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
 ```
 
@@ -4009,16 +3597,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <div>, an <alert>, an <em> and a <span> are sent no style"
-        fails:
-            - "after the load: renders d: textColor"
-            - "after the load: renders a: textColor"
-            - "after the load: renders e: textColor"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders e2: textColor"
-            - "after the load: renders a2: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a container or for a text in one"
         fails:
             - "after the load: renders d: textColor"
             - "after the load: renders a: textColor"
@@ -4057,18 +3635,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <p>, a <span> and a <div> are sent no style: no color and no background"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders p: backgroundColor"
-            - "after the load: renders p: backgroundColorDarkMode"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders sp: backgroundColor"
-            - "after the load: renders d: textColor"
-            - "after the load: renders d: backgroundColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color or background is sent"
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
@@ -4187,18 +3753,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$s.backgroundColor"'
             - 'after the load: unexpected error doenet-e0106 at "$s.textStyleDescription"'
             - 'after the load: unexpected error doenet-e0106 at "$a.textColor"'
-    cells:
-        ref: "#4201"
-        reason: "a container has no style property: each is cells-unknown-prop"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$p.backgroundColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$p.textStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.backgroundColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.textStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.textColor"'
 ```
 
 
@@ -4257,16 +3811,6 @@ expect:
         - { ref: $C.styleDescription, value: gray }
         - { ref: $D.styleDescription, value: teal }
         - { ref: $E.styleDescription, value: blue }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $A.styleDescription is"
-            - "after the load: $B.styleDescription is"
-            - "after the load: $C.styleDescription is"
-            - "after the load: $D.styleDescription is"
-            - "after the load: $E.styleDescription is"
 ```
 
 ```yaml case
@@ -4284,19 +3828,6 @@ expect:
         - { ref: $t.textColor, value: black }
         - { ref: $t.textStyleDescription, value: black }
         - { ref: $u.textColor, value: red }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $P.styleDescription is"
-            - "after the load: $P.styleDescriptionWithNoun is"
-            - "after the load: $Q.styleDescription is"
-            - "after the load: $Q.styleDescriptionWithNoun is"
-            - "after the load: $l.styleDescriptionWithNoun is"
-            - "after the load: $t.textColor is"
-            - "after the load: $t.textStyleDescription is"
-            - "after the load: $u.textColor is"
 ```
 
 ```yaml case
@@ -4320,18 +3851,6 @@ expect:
         - { ref: $c.borderStyleDescription, value: thick dashed red }
         - { ref: $c.fillStyleDescription, value: blue dots }
         - { ref: $r.styleDescriptionWithNoun, value: thick dashed red 5-sided regular polygon }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $l.styleDescription is"
-            - "after the load: $l.styleDescriptionWithNoun is"
-            - "after the load: $p.styleDescriptionWithNoun is"
-            - "after the load: $c.styleDescriptionWithNoun is"
-            - "after the load: $c.borderStyleDescription is"
-            - "after the load: $c.fillStyleDescription is"
-            - "after the load: $r.styleDescriptionWithNoun is"
 ```
 
 ```yaml case
@@ -4366,15 +3885,6 @@ expect:
         - { ref: $t.textColor, value: black }
         - { ref: $t.backgroundColor, value: yellow }
         - { ref: $u.backgroundColor, value: none }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $t.textStyleDescription is"
-            - "after the load: $t.textColor is"
-            - "after the load: $t.backgroundColor is"
-            - "after the load: $u.backgroundColor is"
 ```
 
 ```yaml case
@@ -4388,15 +3898,6 @@ expect:
         - { ref: $t.textColor, value: navy }
         - { ref: $t.textStyleDescription, value: navy }
         - { ref: $u.textColor, value: orange }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $A.styleDescription is"
-            - "after the load: $t.textColor is"
-            - "after the load: $t.textStyleDescription is"
-            - "after the load: $u.textColor is"
 ```
 
 ```yaml case
@@ -4417,12 +3918,11 @@ expectedFailures:
             - "after the load: $t.textColor is"
     cells:
         ref: "#2983"
-        reason: "no style description properties; lang is not read on a document (#3537)"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet (cells_core::words; the bridge's to render, ADR 0126 decision 2)"
         fails:
             - "after the load: $P.styleDescription is"
             - "after the load: $P.styleDescriptionWithNoun is"
             - "after the load: $t.textColor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
 ```
 
 ```yaml case
@@ -4446,20 +3946,6 @@ expect:
         - { ref: $m.styleDescription, value: thick dashed blue }
         - { ref: $n.styleDescription, value: hairline blue }
         - { ref: $o.styleDescription, value: thin blue }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no style description property: the reference reads null"
-        fails:
-            - "after the load: $P.styleDescriptionWithNoun is"
-            - "after the load: $Q.styleDescriptionWithNoun is"
-            - "after the load: $R.styleDescriptionWithNoun is"
-            - "after the load: $S.styleDescriptionWithNoun is"
-            - "after the load: $T.styleDescriptionWithNoun is"
-            - "after the load: $l.styleDescriptionWithNoun is"
-            - "after the load: $m.styleDescription is"
-            - "after the load: $n.styleDescription is"
-            - "after the load: $o.styleDescription is"
 ```
 
 
@@ -4510,12 +3996,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "3, 2 [graph] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: 'fixed="false" on the sequence is ignored: the drag leaves the entry, (1, 4)'
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -4641,15 +4121,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "3, 2 [graph] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163, #3462"
-        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4); and the entry it wrote is lost on reload"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -4685,19 +4156,6 @@ expectedFailures:
     js:
         ref: "#4120, #3178"
         reason: "no error at load: the updateValue is a button whose click silently changes nothing; and no warning at the binding"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-    cells:
-        ref: "#4120, #3178"
-        reason: "no error at load: the updateValue is a button; and no warning at the binding"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
@@ -4791,12 +4249,6 @@ expect:
         s.R: { style: { markerColor: purple } }
     showsOf:
         - { name: p, shows: The purple point. }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4810,12 +4262,6 @@ expect:
         P: { style: { markerColor: purple } }
     showsOf:
         - { name: p, shows: The purple point. }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4836,12 +4282,6 @@ expect:
         P: { style: { markerColor: "#000000" } }
     showsOf:
         - { name: p, shows: The black point. }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4859,12 +4299,6 @@ expect:
         l: { style: { lineColor: "#000000" } }
         s.Q: { style: { markerColor: purple } }
         s.m: { style: { lineColor: "#000000" } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4877,12 +4311,6 @@ expect:
     renders:
         P: { style: { markerColor: purple } }
         l: { style: { lineColor: "#0072b2" } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4893,12 +4321,6 @@ expect:
     renders:
         l: { style: { lineColor: "#1f5dff" } }
         P: { style: { markerColor: purple } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4913,12 +4335,6 @@ expect:
     renders:
         P: { style: { labelColor: black, labelColorDarkMode: white } }
         Q: { style: { labelColor: purple } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4930,12 +4346,6 @@ expect:
         t: { textColor: black, textColorDarkMode: white }
         one: { textColor: "#0072b2" }
         two: { textColor: purple }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4955,12 +4365,6 @@ expect:
         Q: { style: { markerStyle: triangle, markerColor: purple } }
         l: { style: { lineWidth: 5, lineColor: orange } }
         m: { style: { lineWidth: 1, lineColor: orange } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -4976,12 +4380,6 @@ expect:
     renders:
         P: { style: { labelColor: black, labelColorDarkMode: white } }
         Q: { style: { labelColor: purple } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "does not load: Error: the cells core takes no reader's style overrides"
 ```
 
 ```yaml case
@@ -5019,12 +4417,6 @@ steps:
               P: { style: { markerColor: green } }
               l: { style: { lineColor: "#1f5dff" } }
               m: { style: { lineColor: "#636363" } }
-expectedFailures:
-    cells:
-        ref: "#2929"
-        reason: "the cells core takes no reader's style overrides"
-        fails:
-            - "after step 1 (setStyleOverrides): Error: the cells core takes no reader's style overrides"
 ```
 
 ---
@@ -5312,13 +4704,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
 ```
 
 ```yaml case
@@ -5365,14 +4750,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
             - 'after step 3 (setBoolean): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
-            - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding to a graph's bound that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-            - 'after step 1 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
             - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
 ```
 
@@ -5517,14 +4894,6 @@ expect: { shows: "2" }
 name: an extend takes its style from where it sits, not the source's container
 doenetML: <graph styleNumber="5"><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph><p>$P.styleNumber $Q.styleNumber</p>
 expect: { shows: "[graph] [graph] 5 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ```yaml case
@@ -5936,10 +5305,9 @@ expectedFailures:
             - "after the load: w2 shows"
             - "after the load: w6 shows"
     cells:
-        ref: "#2982, #4017"
-        reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
+        ref: "#4017"
+        reason: "an index after the name of a conditionalContent's case is refused"
         fails:
-            - "after the load: w2 shows"
             - "after the load: e2 shows"
             - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
 ```
@@ -6037,12 +5405,6 @@ expectedFailures:
         reason: "the copy takes its source's default style 0, not the 3 of the group it sits in"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
 ```
 
 ```yaml case
@@ -6089,7 +5451,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
+        reason: 'fixLocation="false" on an extend of a location-fixed point unfixes it, and it reports false'
         fails:
             - "after the load: renders XF: movable"
             - "after the load: $XF.fixLocation is"
@@ -6241,14 +5603,14 @@ steps:
         - { ref: $UK, value: "(9,9)" }
         - { ref: $K, value: "(9,9)" }
 expectedFailures:
-  cells:
-    ref: "#3844"
-    reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
-    fails:
-      - "after the load: renders UV: headMovable"
-      - "after step 4 (drag): $UF is"
-      - "after step 5 (drag): $UHF is"
-      - "after step 6 (drag): $UK is"
+    cells:
+        ref: "#3844"
+        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
+        fails:
+            - "after the load: renders UV: headMovable"
+            - "after step 4 (drag): $UF is"
+            - "after step 5 (drag): $UHF is"
+            - "after step 6 (drag): $UK is"
 ```
 
 ```yaml case
@@ -6295,19 +5657,19 @@ steps:
         - { ref: $o2C1.fixed, value: true }
         - { ref: $o2E1.fixed, value: true }
 expectedFailures:
-  cells:
-    ref: "#3844"
-    reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
-    fails:
-      - "after the load: $jC2.fixLocation is"
-      - "after the load: $oC2.fixLocation is"
-      - "after the load: $o2C2.fixLocation is"
-      - "after step 1 (setBoolean): $jC1.fixed is"
-      - "after step 1 (setBoolean): $jE1.fixed is"
-      - "after step 1 (setBoolean): $oC1.fixed is"
-      - "after step 1 (setBoolean): $oE1.fixed is"
-      - "after step 1 (setBoolean): $o2C1.fixed is"
-      - "after step 1 (setBoolean): $o2E1.fixed is"
+    cells:
+        ref: "#3844"
+        reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
+        fails:
+            - "after the load: $jC2.fixLocation is"
+            - "after the load: $oC2.fixLocation is"
+            - "after the load: $o2C2.fixLocation is"
+            - "after step 1 (setBoolean): $jC1.fixed is"
+            - "after step 1 (setBoolean): $jE1.fixed is"
+            - "after step 1 (setBoolean): $oC1.fixed is"
+            - "after step 1 (setBoolean): $oE1.fixed is"
+            - "after step 1 (setBoolean): $o2C1.fixed is"
+            - "after step 1 (setBoolean): $o2E1.fixed is"
 ```
 
 ---
@@ -6437,10 +5799,10 @@ expectedFailures:
         ref: "#3435"
         reason: "a vector shows its displacement without its display settings"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p1d shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p3d shows'
+            - "after the load: p1 shows"
+            - "after the load: p1d shows"
+            - "after the load: p3 shows"
+            - "after the load: p3d shows"
 ```
 
 ```yaml case
@@ -6493,12 +5855,6 @@ doenetML: |
     </setup>
     <p><number>$a</number> <number>$b</number> <number>$c</number> <number>$d</number> <number>$e</number> <number>$f</number> <number>$g</number> <number>$h</number></p>
 expect: { shows: "12.3 12.0 12.346 12.34567891 12.346 12.3 12.0 12.34567891" }
-expectedFailures:
-    cells:
-        ref: "#3920"
-        reason: "the number takes the default display settings: 12.35 12 12.35 12.35 12.35 12.35 12 12.35"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6820,9 +6176,9 @@ expectedFailures:
         ref: "#2984"
         reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
         fails:
-            - 'after step 1 (click): shows'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
-            - 'after step 2 (reload): shows'
+            - "after step 1 (click): shows"
+            - "after step 2 (reload): shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
 ```
 
 ```yaml case
@@ -6975,13 +6331,6 @@ doenetML: <mathInput name="n" prefill="1"/><textInput name="ti"><label>T $n <m>\
 expect: { showsOf: [{ name: p, shows: "T 1 \\frac{1}{2}" }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "T 2 \\frac{1}{2}" }] } }
-expectedFailures:
-    cells:
-        ref: "#4664"
-        reason: "the label's math read through $ti.label is shown as LaTeX text with its delimiters"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

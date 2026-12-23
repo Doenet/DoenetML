@@ -1,19 +1,11 @@
 {
     "reference/answer.mdx#0e5abc8a4b": {
         "ref": "#3679",
-        "reason": "referencesAreResponses naming a property is refused, and a function has no styleNumber (#2983)",
+        "reason": "a legend's anchor is an unsupported attribute: an error, and its box in the graph",
         "fails": [
-            "unexpected error cells-unsupported-attribute at \"<triggerSet anchor=",
-            "unexpected error cells-unknown-prop at \"$fPrime.styleNumber",
-            "unexpected error cells-unknown-prop at \"$f.styleNumber",
-            "unexpected error cells-unsupported at \"<answer name=\\\"ans1\\\">",
-            "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-6,-6)\\\"\"",
+            "after step 1 (submit): shows"
         ]
-    },
-    "reference/answer.mdx#1bcfb88825": {
-        "ref": "#3640",
-        "reason": "caseInsensitiveMatch on a math answer doesn't match maths without regard to case",
-        "fails": ["after step 8 (submit): $c.creditAchieved is"]
     },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",

@@ -30,6 +30,9 @@ component! {
         verticesDraggable: by_planner { rendered, boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -42,6 +45,8 @@ component! {
         addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     combined_props {
         center: [cx, cy],
@@ -60,13 +65,15 @@ component! {
     alternate_names {
         centerX1: cx,
         centerX2: cy,
+        // A side for each vertex, as the current core counts them.
+        numSides: numVertices,
     }
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     constrain_target { polygon: true, vertices: 4 }
     attributes {
-        vertices: Points,
+        vertices: PlanarPoints,
         center: Point,
         width: Scalar,
         height: Scalar,
@@ -92,6 +99,44 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let vertices = attrs.vertices;
+    // What the DoenetML shows is ignored, a warning at it (DIAGNOSTICS-2.8,
+    // #4071): beside two corners, the center and the size; beside a
+    // corner and the center, the size; corners past the second.
+    let ignored: &[(&str, bool)] = match (vertices.len(), attrs.center.is_some()) {
+        (2.., _) => &[
+            ("center", attrs.center.is_some()),
+            ("width", attrs.width.is_some()),
+            ("height", attrs.height.is_some()),
+        ],
+        (1, true) => &[
+            ("width", attrs.width.is_some()),
+            ("height", attrs.height.is_some()),
+        ],
+        _ => &[],
+    };
+    // Only what the element writes itself: one an extend takes from its
+    // referent is no attribute written here.
+    let written: Vec<&str> = ignored
+        .iter()
+        .filter(|&&(name, on)| on && ctx.written_attr_nodes(name).is_some())
+        .map(|&(name, _)| name)
+        .collect();
+    for name in written {
+        ctx.warn_at_attribute(
+            name,
+            "cells-ignored-attribute",
+            &format!("{name} is ignored: the corners and center written place the rectangle"),
+            &[("attribute", name.to_string())],
+        );
+    }
+    if vertices.len() > 2 {
+        ctx.warn_at_attribute(
+            "vertices",
+            "cells-ignored-attribute",
+            "only the first two vertices are used: they are the rectangle's opposite corners",
+            &[("attribute", "vertices".to_string())],
+        );
+    }
     let center = attrs.center.map(PointAttr::point).transpose()?;
     let mut wiring = ElemWiring::with_list(ComponentType::Rectangle, 4);
     let size = |wiring: &mut ElemWiring| -> [Port; 2] {
@@ -117,12 +162,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             (Some(v), Some(c)) => {
                 let [px, py] = wiring.hidden_point_of(v, attr::vertices, 0);
                 let [cx, cy] = wiring.hidden_point_of(c, attr::center, 0);
-                ([px, py, cx, cy], PairBy::Mirror)
+                ([px, py, cx, cy], PairBy::CornerMirror)
             }
             (Some(v), None) => {
                 let [px, py] = wiring.hidden_point_of(v, attr::vertices, 0);
                 let [w, h] = size(&mut wiring);
-                ([px, py, w, h], PairBy::Offset)
+                ([px, py, w, h], PairBy::Corner)
             }
             (None, Some(c)) => {
                 let [cx, cy] = wiring.hidden_point_of(c, attr::center, 0);
@@ -138,10 +183,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 )
                 .map(|w| wiring.hidden_wire(w));
                 let [w, h] = size(&mut wiring);
-                ([px, py, w, h], PairBy::Offset)
+                ([px, py, w, h], PairBy::Corner)
             }
         };
-        if by == PairBy::Mirror {
+        if by == PairBy::CornerMirror {
             let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, p.to_vec());
             [ports[0], ports[1], ports[2], ports[3]]
         } else {
@@ -158,7 +203,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let [width] = ElemWiring::vector([at.width], VecOp::Extent, vec![px, qx]);
     let [height] = ElemWiring::vector([at.height], VecOp::Extent, vec![py, qy]);
     let [draggable, vertices_draggable] = super::drag::flags(
-        attrs.draggable.clone(),
+        ctx.draggable(attrs.draggable.clone())?,
         attr::draggable,
         attrs.verticesDraggable.clone(),
         attr::verticesDraggable,

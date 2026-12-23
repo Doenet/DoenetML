@@ -147,6 +147,14 @@ export interface DoenetDocument {
     setFlags(flags: Flags): CallResult;
     /** Change the document's language. */
     setLocale(locale: LocaleData): CallResult;
+    /**
+     * Give the reader's style overrides (`ReaderStyleOverrides`: a
+     * palette, and values by style number), the last layer of every
+     * section's styles, as a host's viewer does (INHERITANCE-1.13); `null`
+     * clears them. They outlive a load, and are never saved. Given before
+     * a load, the load draws with them.
+     */
+    setStyleOverrides?(overrides: unknown | null): CallResult;
     /** Load again at another variant, from 1. */
     setVariant(variantIndex: number): CallResult;
     /** Replace the document's state with a saved one. */

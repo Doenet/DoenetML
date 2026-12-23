@@ -30,11 +30,14 @@ import {
  * - a node whose componentType is determined by the select's `type` tag, defaulting to `"math"`.
  *   (Currently supported types are `"math"`, `"number"`, `"text"`, and `"boolean"`.)
  *
- * A `type` that isn't one of those is reported (`doenet-w0145`, as the list
- * operators report it, TYPES-2.6) when there is text to read, and the
+ * A `type` written in another case (`Text`) is applied, with a warning
+ * (`doenet-w0197`, TYPES-2.5). A `type` that isn't one of those is an error at it (`doenet-e0099`, as a
+ * `<list>` reports one, DIAGNOSTICS-2.8) when there is text to read, and the
  * text is read as math. A `<select>` of `<option>`s, to which this sugar does
  * not apply, ignores its `type`, so is not reported.
  */
+const TYPES = ["math", "text", "number", "boolean"];
+
 export function selectSugar(node: DastElement) {
     if (node.name !== "select") {
         // This should be unreachable
@@ -45,14 +48,23 @@ export function selectSugar(node: DastElement) {
     // if the attribute is not present or is not "math", "text", "number", or "boolean".
     let insertType = "math";
     let invalidType: string | undefined;
+    let caseOf: string | undefined;
     const typeAttribute = node.attributes.type;
     if (typeAttribute) {
         const children = typeAttribute.children;
         if (children.length === 1 && children[0].type === "text") {
             insertType = children[0].value;
-            if (!["math", "text", "number", "boolean"].includes(insertType)) {
-                invalidType = insertType;
-                insertType = "math";
+            const lower = insertType.toLowerCase();
+            if (!TYPES.includes(insertType)) {
+                if (TYPES.includes(lower)) {
+                    // A type written in another case is applied, with a
+                    // warning (TYPES-2.5, NAMES-1.1).
+                    caseOf = insertType;
+                    insertType = lower;
+                } else {
+                    invalidType = insertType;
+                    insertType = "math";
+                }
             }
         }
     }
@@ -76,10 +88,33 @@ export function selectSugar(node: DastElement) {
         if (invalidType !== undefined && newChildren.length > 0) {
             warnings.push(
                 codedDastError({
-                    code: "doenet-w0145",
+                    code: "doenet-e0099",
+                    error_type: "error",
+                    message: `\`type="${invalidType}"\` names no type: a \`<select>\`'s \`type\` is one of math, text, number, boolean. It is ignored, and the values are read as maths.`,
+                    args: {
+                        component: "select",
+                        type: invalidType,
+                        allowed: "math, text, number, boolean",
+                        suggestion: "none",
+                    },
+                    position: typeAttribute?.position ?? node.position,
+                    source_doc: typeAttribute?.source_doc ?? node.source_doc,
+                }),
+            );
+        }
+        if (caseOf !== undefined && newChildren.length > 0) {
+            warnings.push(
+                codedDastError({
+                    code: "doenet-w0197",
                     error_type: "warning",
-                    message: `Invalid type ${invalidType} for select component. Must be one of math, text, number, or boolean. Ignoring it and reading the values as though no type had been given.`,
-                    args: { type: invalidType, component: "select" },
+                    message: `Names are case-sensitive: write \`type="${insertType}"\`, not \`type="${caseOf}"\`, on a \`<select>\`. It is applied for now, but will be an error in a later release.`,
+                    args: {
+                        kind: "value",
+                        attribute: "type",
+                        value: caseOf,
+                        suggestion: insertType,
+                        componentType: "select",
+                    },
                     position: typeAttribute?.position ?? node.position,
                     source_doc: typeAttribute?.source_doc ?? node.source_doc,
                 }),

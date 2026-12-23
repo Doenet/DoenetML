@@ -4,6 +4,7 @@
 //! decision 4); an entry that is the list's element child as it stands is
 //! that child.
 
+use super::walk::At;
 use super::*;
 
 /// Stamping, rows: the entries of a list as components.
@@ -23,13 +24,40 @@ impl<'c> Stamp<'c> {
                 continue;
             }
             self.context = self.c.plans.templates[t.index()].row(e).node;
-            let elems: Vec<(u32, Comp)> = self.c.plans.templates[t.index()]
-                .plan(e)
-                .entry_elems
+            let entries = &self.c.plans.templates[t.index()].plan(e).entry_elems;
+            let elems: Vec<(u32, Comp)> = entries
                 .iter()
-                .map(|&(k, x)| (k, Comp::Elem(t, x)))
+                .filter_map(|&(k, x)| match x {
+                    EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
+                    EntryOf::StyleOf(_) => None,
+                })
+                .collect();
+            let styles: Vec<(u32, RefId)> = entries
+                .iter()
+                .filter_map(|&(k, x)| match x {
+                    EntryOf::StyleOf(p) => Some((k, p)),
+                    EntryOf::Elem(_) => None,
+                })
                 .collect();
             let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
+            // A row a reference gives takes the style of what it names
+            // (`EntryOf::StyleOf`), as the build gives it.
+            for (k, p) in styles {
+                let Some(&row) = kids.get(k as usize) else {
+                    continue;
+                };
+                let (At::Comp(of), None, _) = self.resolve(p, t) else {
+                    continue;
+                };
+                let ty = self.component_type(row);
+                if self.component_type(of) != ty {
+                    continue;
+                }
+                if let Some(pi) = ty.style_prop() {
+                    let (s, from) = (self.slot(row, pi), self.slot(of, pi));
+                    self.set(s, Def::Alias(from));
+                }
+            }
             self.elem_children.insert((t, e), kids);
         }
     }
@@ -42,6 +70,10 @@ impl<'c> Stamp<'c> {
         let Some(row) = shape.entry_row() else {
             return Vec::new();
         };
+        // A number entry of a list of maths is a math row, as the build
+        // makes it (CORE-REQUESTS row 117).
+        let as_math = self.component_type(c).row_as_math(row);
+        let row = if as_math { Role::MathValue.ty() } else { row };
         let n = self.n_public(c);
         let ports = row.entry_ports();
         let mut kids = Vec::with_capacity(shape.list_len(n));
@@ -55,7 +87,17 @@ impl<'c> Stamp<'c> {
                 let entry = self.slot(c, shape.list_slot(n, k, j).expect("an entry's port"));
 
                 let s = self.slot(Comp::Made(m), pi);
-                self.set(s, Def::Alias(entry));
+                if as_math {
+                    self.set(
+                        s,
+                        Def::op(
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath { writes: false })),
+                            vec![entry],
+                        ),
+                    );
+                } else {
+                    self.set(s, Def::Alias(entry));
+                }
             }
             for pi in 0..row.prop_defs().len() {
                 if ports.contains(&pi) {

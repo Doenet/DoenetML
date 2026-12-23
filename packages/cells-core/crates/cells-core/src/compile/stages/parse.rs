@@ -80,7 +80,7 @@ impl Parsing<'_> {
         let mut parsed = Parsed::default();
         // The maths whose text holds a blank (#3509), for the `<number>`
         // they are the content of.
-        let mut blank: HashMap<(TemplateId, ElemId), String> = HashMap::new();
+        let mut blank: HashMap<(TemplateId, ElemId), String> = HashMap::default();
         for ((t, e), mt) in &math_texts {
             if let Ok(mt) = mt
                 && self

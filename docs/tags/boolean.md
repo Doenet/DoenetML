@@ -308,7 +308,7 @@ expectedFailures:
         reason: "no info at an index past an end that can change, and a literal index past a fixed end is silent"
         fails:
             - 'no error at "$l[6]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ### boolean.chain: a chain of comparisons holds when each adjacent pair does
@@ -336,23 +336,6 @@ expectedFailures:
         reason: "a chain that mixes the directions of its signs, or an inequality with =, is false, and 1 != 2 != 2 is true"
         fails:
             - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3699"
-        reason: "no chain of comparisons parses"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-bad-math at "<boolean>3 > 2 > 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>3 > 1 > 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 = 1 = 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 = 1 = 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 != 2 != 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 != 2 != 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 != 1 = 1</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>0 &lt; $m &lt;= 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 &lt; 3 > 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>1 &lt;= $m = 2</boolean>"'
-            - 'unexpected error cells-bad-math at "<boolean>0 &lt; <math/> &lt; 3</boolean>"'
             - "after step 1 (typeMath): p shows"
 ```
 
@@ -486,12 +469,6 @@ expectedFailures:
         reason: "a text is split at its commas: true|true|true|true|false|false"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -499,13 +476,6 @@ name: plain text beside a list of texts is one text, never split
 doenetML: |
     <p><boolean><list type="text">hello</list> = hello</boolean>|<boolean>hello = <list type="text">hello</list></boolean>|<boolean><list type="text">hello there</list> = hello there</boolean>|<boolean>hello there = <list type="text">hello there</list></boolean>|<boolean><list type="text">hello there</list> = hello, there</boolean>|<boolean><text>hello there</text> = hello there</boolean></p>
 expect: { shows: "true|true|false|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -528,13 +498,6 @@ name: with subset and superset a text is one entry
 doenetML: |
     <p><boolean><text>hello</text> subset <list type="text">there hello bye</list></boolean>|<boolean><text>hello there</text> subset <list type="text">there hello bye</list></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello there</text></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello</text></boolean></p>
 expect: { shows: "true|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -604,16 +567,16 @@ expectedFailures:
         ref: "#4369"
         reason: "no info"
         fails:
-            - "after the load: no info at \"<boolean>$u = 'ab'</boolean>\""
+            - 'after the load: no info at "<boolean>$u = ''ab''</boolean>"'
             - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
-            - "after the load: no info at \"<boolean>'ab' = $u</boolean>\""
+            - 'after the load: no info at "<boolean>''ab'' = $u</boolean>"'
     cells:
         ref: "#4370"
         reason: "no info"
         fails:
-            - "after the load: no info at \"<boolean>$u = 'ab'</boolean>\""
+            - 'after the load: no info at "<boolean>$u = ''ab''</boolean>"'
             - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
-            - "after the load: no info at \"<boolean>'ab' = $u</boolean>\""
+            - 'after the load: no info at "<boolean>''ab'' = $u</boolean>"'
 ```
 
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
@@ -962,13 +925,6 @@ doenetML: |
     <p><boolean><list>1 2</list> = <list>1, 2</list></boolean>|<boolean><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list unordered>1 2</list> = <list>2 1</list></boolean>|<boolean unorderedCompare><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list></list> = <list>1</list></boolean>|<boolean><list>1 2</list> = <sequence from="1" to="2"/></boolean></p>
     <p><boolean><list type="text">a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="text" unordered>a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="boolean">true false</list> = <list type="boolean">true false</list></boolean></p>
 expect: { shows: "true|false|true|true|false|true false|true|true" }
-expectedFailures:
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: each boolean is an error"
-        fails:
-            - "after the load: shows"
-            - "unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -992,14 +948,12 @@ expectedFailures:
             - 'after the load: no info at "$m[$five]"'
             - 'after the load: no info at "$t[$five]"'
     cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info; the comparisons are right"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$n[$five]"'
             - 'after the load: no info at "$m[$five]"'
             - 'after the load: no info at "$t[$five]"'
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -1015,12 +969,6 @@ expectedFailures:
         reason: "two empty lists aren't equal, and membership in a list of texts matches part of an entry"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -1159,10 +1107,9 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document, so the text is English"
+        reason: "the text is English: the words for true and false are not among the words the core takes"
         fails:
             - "after the load: p shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ## Changes
@@ -1369,9 +1316,8 @@ expectedFailures:
             - "after step 2 (typeText): $b is"
     cells:
         ref: "#3552"
-        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552), and lang is not read on a document (#3537)"
+        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552)"
         fails:
             - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
             - "after step 1 (typeText): Error: the cells bridge has no renderer action"
-            - "unexpected error cells-unsupported-attribute"
 ```

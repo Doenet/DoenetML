@@ -35,9 +35,11 @@ An element that fails is error-boxed (ADR 0013) where it fails and **keeps its
 name**. A reference to an error-boxed element resolves, and reads an undefined
 value of what the reader expects, with no diagnostic of its own: the error box's
 error is its explanation (`Source::undefined` takes the error box's `Warned`).
-An extend of an error-boxed element is error-boxed in turn, its diagnostic naming the
-referent's error box as its cause, in the same stage or when the plans are
-linked (ADR 0029).
+An extend of an error-boxed element is error-boxed in turn, in the same stage or
+when the plans are linked (ADR 0029). *Amended (#3668):* it reports nothing of its
+own (`cells-boxed-referent` is no longer a diagnostic): the referent's error is
+reported once, where the author wrote its cause, and the copy only shows its
+box again (DIAGNOSTICS-2.4).
 
 We chose this because the compile today does not know what it knows until
 the end, and learns the rest by trial and restart:

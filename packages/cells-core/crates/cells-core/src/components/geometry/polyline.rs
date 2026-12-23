@@ -31,6 +31,9 @@ component! {
         allowReflection: by_planner { boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -39,6 +42,12 @@ component! {
         rigid: echo("false"),
         allowRotation: echo("true"),
         allowTranslation: echo("true"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // How a drag may move it, as `rigid` decides them over what is
+        // written (`plan_vertices`).
+        preserveSimilarity: by_planner { boolean },
+        allowDilation: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -59,7 +68,7 @@ component! {
         centerX2: cy,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     sticky: Shape::Open,
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: false }

@@ -436,11 +436,10 @@ doenetML: <setup><list name="l"><math displayDigits="2">1.23456</math><math disp
 expect: { shows: "1.2, 1.2346, 1.23, 1.235, 1.235, 1.235" }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
+        ref: "#3810"
+        reason: "each value shows the default digits, 1.23: the list entry's settings and the template's displayDigits are lost"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
 ```
 
 ```yaml case
@@ -874,27 +873,12 @@ expect:
     shows: ＿ end
     diagnostics:
         - { level: info, marks: <math extend="$g"/>, code: doenet-i0055 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <math> extend of a <group> is an error (e0065)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<math extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
 ```
 
 ```yaml case
 name: a conditionalContent with no case shown shows nothing by reference
 doenetML: <boolean name="b">false</boolean><conditionalContent name="cc"><case condition="$b">hi</case></conditionalContent><p>[$cc]</p>
 expect: { shows: "false []" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a whole <conditionalContent> is an error: not allowed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
 ```yaml case
@@ -906,15 +890,6 @@ steps:
       name: mi
       value: (1,2)
       expect: { shows: "[(1,2)] (1,2)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point's dimension is set at the load: content from a math input is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
@@ -1020,9 +995,6 @@ expectedFailures:
         ref: "#4447"
         reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"cu\"'
             - "after step 1 (choose): Error"
 ```
 
@@ -1227,13 +1199,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[] a A [answer] 1" } }
     - { do: typeMath, name: mi, value: "1", expect: { shows: "[1] b c B [answer] 1" } }
     - { do: submit, name: ans, expect: { shows: "[1] b c B [answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a comparison in credit isn't counted as 1 or 0, and the answer gets no credit"
-        fails:
-            - "after step 1 (submit): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1567,6 +1532,7 @@ expectedFailures:
             - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
+            - "after the load: renders P5: label"
 ```
 
 ```yaml case
@@ -1583,18 +1549,6 @@ expectedFailures:
         reason: "the area of a polygon with a blank vertex is NaN"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#3444"
-        reason: "a point whose number of coordinates is known only as the document runs is an error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\">$l[1]</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"w\">$l[1]</vector>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"Q\">$l[1]</point>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"w\">$l[1]</vector>"'
 ```
 
 ```yaml case
@@ -1652,13 +1606,9 @@ expectedFailures:
         ref: "#3445"
         reason: "a list of vectors is unsupported"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"q\">(1,2) $cc.V</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<vector name=\"v\" extend=\"$q[2]\"/>"'
-            - "after step 1 (setBoolean): p shows"
             - "after step 1 (setBoolean): s shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list type=\"vector\" name=\"q\">(1,2) $cc.V</list>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<vector name=\"v\" extend=\"$q[2]\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
 ```
 
 ```yaml case
@@ -1715,13 +1665,6 @@ doenetML: |
     <p name="q"><median>$mi</median>|<clampNumber>$mi</clampNumber>|<wrapNumberPeriodic>$mi</wrapNumberPeriodic></p><p name="q2"><median>1 2 x</median>|<clampNumber>x</clampNumber></p>
     <p name="r"><sum forceSymbolic>1 <number>$mi</number> 3</sum>|<sum>$mi x</sum></p>
 expect: { showsOf: [{ name: p, shows: "1+＿|1+＿" }, { name: pn, shows: "＿|＿|＿|3" }, { name: q, shows: "＿|＿|＿" }, { name: q2, shows: "NaN|NaN" }, { name: r, shows: "1+＿+3|＿+x" }] }
-expectedFailures:
-    cells:
-        ref: "#4475, #3645"
-        reason: "a symbolic function at a blank is a blank, and NaN is typeset"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q2 shows"
 ```
 
 ```yaml case
@@ -1808,7 +1751,6 @@ expectedFailures:
         ref: "#4455, #4475"
         reason: "a boolean that holds a missing one is a blank, and a function that holds a blank is a blank"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
 ```
 
@@ -1871,15 +1813,6 @@ expectedFailures:
         reason: "the point whose number of coordinates is known only as the document runs is an error, and the warning about a head that is not used marks the whole vector"
         fails:
             - "after the load: p shows"
-            - 'after the load: no warning at "head=\"$M\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after the load: unexpected warning doenet-w0007 at "<vector name=\"D\"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): renders c: center"
-            - "after step 1 (typeMath): renders d: center"
-            - 'after step 1 (typeMath): no warning at "head=\"$M\""'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0007 at "<vector name=\"D\"'
 ```
 
 ```yaml case
@@ -1895,15 +1828,6 @@ expectedFailures:
         reason: "a point beside a blank it uses has only the coordinates written"
         fails:
             - "after the load: r[2].q shows"
-    cells:
-        ref: "#3444"
-        reason: "a point whose number of coordinates is known only as the document runs is an error"
-        fails:
-            - "after the load: r[1].p shows"
-            - "after the load: r[1].q shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$l[$v]</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"w\">$l[$v]</vector>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\"'
 ```
 
 ```yaml case
@@ -1923,8 +1847,6 @@ expectedFailures:
         fails:
             - "after the load: r[2].p shows"
             - "after step 1 (setBoolean): r[2].p shows"
-            - "after a save and reload: <p>"
-            - 'after a save and reload: it saves'
 ```
 
 ```yaml case
@@ -1948,6 +1870,7 @@ expectedFailures:
         reason: "an aspectRatio cleared is NaN, not a blank"
         fails:
             - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -2213,8 +2136,6 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 3)''s child 1)''s child 1 is {"element":"number","props":{"clickTarget":false,"text":"0"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"4"},"children":[]}'
-            - "after a save and reload: it saves"
 ```
 ```yaml case
 name: in a repeat, an operator over numbers one of which a list doesn't have is a blank, one over maths holds the blank, and a count counts it
@@ -2513,9 +2434,7 @@ expectedFailures:
         ref: "#4491"
         reason: "valueOnBlank isn't used by a math or an integer of a response"
         fails:
-            - "after the load: m shows"
             - "after the load: g shows"
-            - "after step 2 (typeMath): m shows"
             - "after step 2 (typeMath): g shows"
 ```
 
@@ -2620,18 +2539,12 @@ expectedFailures:
         ref: "#4491, #4494"
         reason: "valueOnBlank isn't used by a tag made with extend, or by a math of a response, and an integer from a math input is refused"
         fails:
-            - "after the load: t shows"
             - "after the load: m shows"
             - "after the load: n shows"
-            - "after the load: r shows"
-            - "after the load: b shows"
             - "after the load: k shows"
             - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 1 (reload): t shows"
             - "after step 1 (reload): m shows"
             - "after step 1 (reload): n shows"
-            - "after step 1 (reload): r shows"
-            - "after step 1 (reload): b shows"
             - "after step 1 (reload): k shows"
             - 'after step 1 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
             - 'after step 2 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
@@ -2642,11 +2555,9 @@ expectedFailures:
             - "after step 6 (reload): n shows"
             - 'after step 6 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
             - 'after step 7 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 8 (typeMath): t shows"
             - "after step 8 (typeMath): m shows"
             - "after step 8 (typeMath): n shows"
             - 'after step 8 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 9 (reload): t shows"
             - "after step 9 (reload): m shows"
             - "after step 9 (reload): n shows"
             - 'after step 9 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
@@ -2724,14 +2635,10 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#3444"
-        reason: "a point's content of unknown size beside x is an error (arity mismatch)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects none at the load"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point x=\"3\">$l[$i]</point>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point x=\"3\">$l[$i]</point>"'
+            - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ```yaml case
@@ -2797,14 +2704,12 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"B\"'
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"C\"'
     cells:
-        ref: "#3444, #4608"
-        reason: "a point whose number of coordinates is known only as the document runs is an error, and content a value decides is a warning, not an info"
+        ref: "#4608"
+        reason: "content a value decides is a warning, not an info"
         fails:
             - 'after the load: no info at "<point name=\"A\" x=\"3\" y=\"4\">$l[1]</point>"'
             - 'after the load: no info at "<point name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</point>"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"B\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"C\"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"D\"'
 ```
 
@@ -2825,15 +2730,11 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<vector name=\"C\"'
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"H\"'
     cells:
-        ref: "#3444, #4608"
-        reason: "a vector whose number of components is known only as the document runs is an error, so the head beside one isn't reported as ignored, and content a value decides is a warning, not an info"
+        ref: "#4608"
+        reason: "content a value decides is a warning, not an info"
         fails:
             - 'after the load: no info at "<vector name=\"A\" x=\"3\" y=\"4\">$l[1]</vector>"'
             - 'after the load: no info at "<vector name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</vector>"'
-            - 'after the load: no warning at "head=\"(1,2)\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"B\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"C\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"H\"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"A\"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"D\"'
 ```
@@ -2874,14 +2775,6 @@ expect:
         - { level: warning, marks: '<vector name="l" x="3" y="4">(5,6)</vector>' }
         - { level: warning, marks: '<vector name="n" x="1" y="2">⟨5,6⟩</vector>' }
         - { level: warning, marks: '<vector name="o" displacement="(1,2)" xs="3 4">(5,6)</vector>' }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point whose content is a math of one coordinate, beside an x, is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<point name=\"g\" x=\"1\"><math>5</math></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"g\"'
 ```
 
 ```yaml case
@@ -2890,13 +2783,6 @@ doenetML: |
     <graph><point name="a" x="3" y="4">(5,6,7)</point><point name="b" x="3" z="5">(5,6,7)</point><point name="c" coords="(5,6)" x="3"/><point name="d" x="3" y="4"><point>(5,6,7)</point></point><point name="e" x="1">(1,2)+(3,4)</point><point name="f" x="1"><math>(5,6)</math></point><point name="g" x="1">⟨5,6⟩</point><point name="h" y="1">5</point><point name="i" xs="3 4" x="5"/><vector name="j" y="1">5</vector></graph>
     <p name="p">$a|$b|$c|$d|$e|$f|$g|$h|$i|$j</p>
 expect: { showsOf: [{ name: p, shows: "(3,4,7)|(3,6,5)|(3,6)|(3,4,7)|(1,6)|(1,6)|(1,6)|(5,1)|(5,4)|(5,1)" }] }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "the third coordinate of a point's content is left out, with a warning, when x and y are written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"d\"'
 ```
 
 ```yaml case
@@ -3458,12 +3344,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a comparison in credit doesn't parse: an error"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -3703,8 +3583,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "$bl[1]"'
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): no warning at "$bl[1]"'
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -4585,6 +4463,433 @@ expectedFailures:
         reason: "the value keeps every space and line break written"
         fails:
             - "after the load: $t is"
+```
+
+## Math operators
+
+### VALUES-2.11: a math operator is a number or an expression, as `forceSymbolic`, `simplify` and `forceNumeric` say
+
+**Rule.** A `<sum>`, `<product>`, `<mean>`, `<variance>`, `<standardDeviation>`, `<min>`, `<max>`
+or `<mod>` of numbers is a number. An item with no numerical value makes it an expression of its
+items, as written: `x x+y` sums to `x + x + y`, and a variance or standard deviation is its formula
+over the items. So does an exact item (`6/2`), except in a `<min>` or `<max>`, which compare exact
+values (min.value, max.value): the sum of `6/2 17 1` is `6/2 + 17 + 1`, its mean `(6/2 + 17 + 1)/3`.
+Three attributes change that, and `isNumber` follows the result (math.number):
+
+- `forceSymbolic` keeps the result an expression of the items, unsimplified, even when they are
+  numbers: `3 + 17 + 1`, `min(3, 17, 1)`, `mod(17, 3)`.
+- `simplify` simplifies the result as a `<math>`'s `simplify` does: the items `x x+y x+y+z` sum to
+  `3 x + 2 y + z`; exact items give the value as that leaves it (`forceSymbolic simplify` too),
+  `21` for a sum but `152/3` for a population variance and `2 sqrt(19)` for a standard deviation;
+  and what a math can't simplify stays (`min(x, x + y, x + y + z)`).
+- `forceNumeric` gives a number: exact items are evaluated, and an item with no numerical value
+  makes it `NaN`.
+
+A `<count>` is a number whatever these say: it counts its items (count.items).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p><sum forceSymbolic>3 17 1</sum> <min forceSymbolic>3 17 1</min> <sum forceSymbolic simplify>3 17 1</sum></p>` | shows `3 + 17 + 1 \operatorname{min}( 3, 17, 1 ) 21` |
+| `<p><sum simplify>x x+y x+y+z</sum> <mean simplify><math>6/2</math> 17 1</mean></p>` | shows `3 x + 2 y + z 7` |
+| `<p><sum forceNumeric>x 1</sum> <mean forceNumeric><math>6/2</math> 17 1</mean></p>` | shows `NaN 7` |
+| `<p><mean><math>6/2</math> 17 1</mean> <count forceSymbolic>3 17 1</count></p>` | shows `\frac{\frac{6}{2} + 17 + 1}{3} 3` |
+
+**Exceptions.** A `<min>` or `<max>` of exact values: min.value, max.value. A blank among the
+items: VALUES-2.3. A `<median>`, `<gcd>` and `<lcm>` take these attributes too, and aren't stated
+here.
+
+**Why.** The operators are one family to an author: each attribute means the same on each of
+them as on a `<math>`.
+
+**Related.** VALUES-2.3, LISTS-2.5.
+
+**Status.** Holds. Known violations: #4236 (a `<min>` or `<max>` of exact values is left
+unevaluated).
+
+**Cases.**
+
+```yaml case
+name: the examples
+doenetML: |
+    <p name="a"><sum forceSymbolic>3 17 1</sum> <min forceSymbolic>3 17 1</min> <sum forceSymbolic simplify>3 17 1</sum></p>
+    <p name="b"><sum simplify>x x+y x+y+z</sum> <mean simplify><math>6/2</math> 17 1</mean></p>
+    <p name="c"><sum forceNumeric>x 1</sum> <mean forceNumeric><math>6/2</math> 17 1</mean></p>
+    <p name="d"><mean><math>6/2</math> 17 1</mean> <count forceSymbolic>3 17 1</count></p>
+expect:
+    showsOf:
+        - { name: a, shows: "3 + 17 + 1 \\operatorname{min}( 3, 17, 1 ) 21" }
+        - { name: b, shows: "3 x + 2 y + z 7" }
+        - { name: c, shows: "NaN 7" }
+        - { name: d, shows: "\\frac{\\frac{6}{2} + 17 + 1}{3} 3" }
+expectedFailures:
+    cells:
+        ref: "#3645"
+        reason: "NaN is shown \\mathrm{NaN}"
+        fails:
+            - "after the load: c shows"
+```
+
+```yaml case
+name: forceSymbolic keeps the result an expression of the items, and a count a number
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
+    <p name="psum"><sum name="fsum" forceSymbolic>3 17 1</sum>|<sum forceSymbolic><math>3</math><number>17</number><number>5-4</number></sum>|<sum forceSymbolic>$a$b$c</sum>|<sum forceSymbolic>$m$b$c</sum>|<sum name="gsum" forceSymbolic simplify>3 17 1</sum>|<sum forceSymbolic simplify>$m$b$c</sum>|<sum name="nsum">$m$b$c</sum>|<sum forceSymbolic><list type="number">3 17 5-4</list></sum>|<sum forceSymbolic simplify><math>3</math><list type="number">17 5-4</list></sum></p>
+    <p name="pproduct"><product name="fproduct" forceSymbolic>3 17 1</product>|<product forceSymbolic><math>3</math><number>17</number><number>5-4</number></product>|<product forceSymbolic>$a$b$c</product>|<product forceSymbolic>$m$b$c</product>|<product name="gproduct" forceSymbolic simplify>3 17 1</product>|<product forceSymbolic simplify>$m$b$c</product>|<product name="nproduct">$m$b$c</product>|<product forceSymbolic><list type="number">3 17 5-4</list></product>|<product forceSymbolic simplify><math>3</math><list type="number">17 5-4</list></product></p>
+    <p name="pmean"><mean name="fmean" forceSymbolic>3 17 1</mean>|<mean forceSymbolic><math>3</math><number>17</number><number>5-4</number></mean>|<mean forceSymbolic>$a$b$c</mean>|<mean forceSymbolic>$m$b$c</mean>|<mean name="gmean" forceSymbolic simplify>3 17 1</mean>|<mean forceSymbolic simplify>$m$b$c</mean>|<mean name="nmean">$m$b$c</mean></p>
+    <p name="pvariance"><variance name="fvariance" forceSymbolic>3 17 1</variance>|<variance forceSymbolic><math>3</math><number>17</number><number>5-4</number></variance>|<variance forceSymbolic>$a$b$c</variance>|<variance forceSymbolic>$m$b$c</variance>|<variance name="gvariance" forceSymbolic simplify>3 17 1</variance>|<variance forceSymbolic simplify>$m$b$c</variance>|<variance name="nvariance">$m$b$c</variance></p>
+    <p name="pvariancep"><variance population name="fvariancep" forceSymbolic>3 17 1</variance>|<variance population forceSymbolic><math>3</math><number>17</number><number>5-4</number></variance>|<variance population forceSymbolic>$a$b$c</variance>|<variance population forceSymbolic>$m$b$c</variance>|<variance population name="gvariancep" forceSymbolic simplify>3 17 1</variance>|<variance population forceSymbolic simplify>$m$b$c</variance>|<variance population name="nvariancep">$m$b$c</variance>|<variance population name="hvariancep" forceSymbolic simplify>4 16 1</variance></p>
+    <p name="psd"><standardDeviation name="fsd" forceSymbolic>3 17 1</standardDeviation>|<standardDeviation forceSymbolic><math>3</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation forceSymbolic>$a$b$c</standardDeviation>|<standardDeviation forceSymbolic>$m$b$c</standardDeviation>|<standardDeviation name="gsd" forceSymbolic simplify>3 17 1</standardDeviation>|<standardDeviation forceSymbolic simplify>$m$b$c</standardDeviation>|<standardDeviation name="nsd">$m$b$c</standardDeviation></p>
+    <p name="psdp"><standardDeviation population name="fsdp" forceSymbolic>3 17 1</standardDeviation>|<standardDeviation population forceSymbolic><math>3</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population forceSymbolic>$a$b$c</standardDeviation>|<standardDeviation population forceSymbolic>$m$b$c</standardDeviation>|<standardDeviation population name="gsdp" forceSymbolic simplify>3 17 1</standardDeviation>|<standardDeviation population forceSymbolic simplify>$m$b$c</standardDeviation>|<standardDeviation population name="nsdp">$m$b$c</standardDeviation></p>
+    <p name="pmin"><min name="fmin" forceSymbolic>3 17 1</min>|<min forceSymbolic><math>3</math><number>17</number><number>5-4</number></min>|<min forceSymbolic>$a$b$c</min>|<min forceSymbolic>$m$b$c</min>|<min name="gmin" forceSymbolic simplify>3 17 1</min>|<min forceSymbolic simplify>$m$b$c</min>|<min name="nmin">$m$b$c</min></p>
+    <p name="pmax"><max name="fmax" forceSymbolic>3 17 1</max>|<max forceSymbolic><math>3</math><number>17</number><number>5-4</number></max>|<max forceSymbolic>$a$b$c</max>|<max forceSymbolic>$m$b$c</max>|<max name="gmax" forceSymbolic simplify>3 17 1</max>|<max forceSymbolic simplify>$m$b$c</max>|<max name="nmax">$m$b$c</max></p>
+    <p name="pmod"><mod name="fmod" forceSymbolic>17 3</mod>|<mod forceSymbolic><number>17</number><math>3</math></mod>|<mod forceSymbolic>$s$t</mod>|<mod forceSymbolic>$s$u</mod>|<mod name="gmod" forceSymbolic simplify>17 3</mod>|<mod forceSymbolic simplify>$s$u</mod>|<mod name="nmod">$s$u</mod></p>
+    <p name="pcount"><count name="fcount" forceSymbolic>3 17 1</count>|<count name="gcount" forceSymbolic simplify>x x+y x+y+z</count></p>
+expect:
+    showsOf:
+        - { name: psum, shows: "3 + 17 + 1|3 + 17 + 1|3 + 17 + 1|3 + 17 + 1|21|21|21|3 + 17 + 1|21" }
+        - { name: pproduct, shows: "3 17 1|3 17 1|3 17 1|3 17 1|51|51|51|3 17 1|51" }
+        - { name: pmean, shows: "\\frac{3 + 17 + 1}{3}|\\frac{3 + 17 + 1}{3}|\\frac{3 + 17 + 1}{3}|\\frac{3 + 17 + 1}{3}|7|7|7" }
+        - { name: pvariance, shows: "\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}|\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}|\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}|\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}|76|76|76" }
+        - { name: pvariancep, shows: "\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}|\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}|\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}|\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}|\\frac{152}{3}|\\frac{152}{3}|50.67|42" }
+        - { name: psd, shows: "\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}}|\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}}|\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}}|\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{2}}|2 \\sqrt{19}|2 \\sqrt{19}|8.72" }
+        - { name: psdp, shows: "\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}}|\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}}|\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}}|\\sqrt{\\frac{3^{2} + 17^{2} + 1^{2} - \\frac{(3 + 17 + 1)^{2}}{3}}{3}}|2 \\sqrt{\\frac{38}{3}}|2 \\sqrt{\\frac{38}{3}}|7.12" }
+        - { name: pmin, shows: "\\operatorname{min}( 3, 17, 1 )|\\operatorname{min}( 3, 17, 1 )|\\operatorname{min}( 3, 17, 1 )|\\operatorname{min}( 3, 17, 1 )|1|1|1" }
+        - { name: pmax, shows: "\\operatorname{max}( 3, 17, 1 )|\\operatorname{max}( 3, 17, 1 )|\\operatorname{max}( 3, 17, 1 )|\\operatorname{max}( 3, 17, 1 )|17|17|17" }
+        - { name: pmod, shows: "\\operatorname{mod}( 17, 3 )|\\operatorname{mod}( 17, 3 )|\\operatorname{mod}( 17, 3 )|\\operatorname{mod}( 17, 3 )|2|2|2" }
+        - { name: pcount, shows: "3|3" }
+    references:
+        - { ref: $fsum.isNumber, value: false }
+        - { ref: $gsum.isNumber, value: true }
+        - { ref: $nsum.isNumber, value: true }
+        - { ref: $fproduct.isNumber, value: false }
+        - { ref: $gproduct.isNumber, value: true }
+        - { ref: $nproduct.isNumber, value: true }
+        - { ref: $fmean.isNumber, value: false }
+        - { ref: $gmean.isNumber, value: true }
+        - { ref: $nmean.isNumber, value: true }
+        - { ref: $fvariance.isNumber, value: false }
+        - { ref: $gvariance.isNumber, value: true }
+        - { ref: $nvariance.isNumber, value: true }
+        - { ref: $fvariancep.isNumber, value: false }
+        - { ref: $gvariancep.isNumber, value: false }
+        - { ref: $nvariancep.isNumber, value: true }
+        - { ref: $fsd.isNumber, value: false }
+        - { ref: $gsd.isNumber, value: false }
+        - { ref: $nsd.isNumber, value: true }
+        - { ref: $fsdp.isNumber, value: false }
+        - { ref: $gsdp.isNumber, value: false }
+        - { ref: $nsdp.isNumber, value: true }
+        - { ref: $fmin.isNumber, value: false }
+        - { ref: $gmin.isNumber, value: true }
+        - { ref: $nmin.isNumber, value: true }
+        - { ref: $fmax.isNumber, value: false }
+        - { ref: $gmax.isNumber, value: true }
+        - { ref: $nmax.isNumber, value: true }
+        - { ref: $fmod.isNumber, value: false }
+        - { ref: $gmod.isNumber, value: true }
+        - { ref: $nmod.isNumber, value: true }
+        - { ref: $hvariancep.isNumber, value: true }
+        - { ref: $fcount.isNumber, value: true }
+        - { ref: $gcount.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "an operator has no isNumber"
+        fails:
+            - "after the load: $fsum.isNumber is"
+            - "after the load: $gsum.isNumber is"
+            - "after the load: $nsum.isNumber is"
+            - "after the load: $fproduct.isNumber is"
+            - "after the load: $gproduct.isNumber is"
+            - "after the load: $nproduct.isNumber is"
+            - "after the load: $fmean.isNumber is"
+            - "after the load: $gmean.isNumber is"
+            - "after the load: $nmean.isNumber is"
+            - "after the load: $fvariance.isNumber is"
+            - "after the load: $gvariance.isNumber is"
+            - "after the load: $nvariance.isNumber is"
+            - "after the load: $fvariancep.isNumber is"
+            - "after the load: $gvariancep.isNumber is"
+            - "after the load: $nvariancep.isNumber is"
+            - "after the load: $fsd.isNumber is"
+            - "after the load: $gsd.isNumber is"
+            - "after the load: $nsd.isNumber is"
+            - "after the load: $fsdp.isNumber is"
+            - "after the load: $gsdp.isNumber is"
+            - "after the load: $nsdp.isNumber is"
+            - "after the load: $fmin.isNumber is"
+            - "after the load: $gmin.isNumber is"
+            - "after the load: $nmin.isNumber is"
+            - "after the load: $fmax.isNumber is"
+            - "after the load: $gmax.isNumber is"
+            - "after the load: $nmax.isNumber is"
+            - "after the load: $fmod.isNumber is"
+            - "after the load: $gmod.isNumber is"
+            - "after the load: $nmod.isNumber is"
+            - "after the load: $hvariancep.isNumber is"
+            - "after the load: $fcount.isNumber is"
+            - "after the load: $gcount.isNumber is"
+```
+
+```yaml case
+name: simplify simplifies the result as a math's simplify does, and a count stays a number
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
+    <p name="psum"><sum name="ssum" simplify>x x+y x+y+z</sum>|<sum simplify><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum name="tsum" simplify><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum simplify>6/2 17 5-4</sum>|<sum simplify>$q$b$c</sum>|<sum simplify><list type="math">x x+y x+y+z</list></sum>|<sum simplify><math>6/2</math><list type="number">17 5-4</list></sum></p>
+    <p name="pproduct"><product name="sproduct" simplify>x x+y x+y+z</product>|<product simplify><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product name="tproduct" simplify><math>6/2</math><number>17</number><number>5-4</number></product>|<product simplify>6/2 17 5-4</product>|<product simplify>$q$b$c</product>|<product simplify><list type="math">x x+y x+y+z</list></product>|<product simplify><math>6/2</math><list type="number">17 5-4</list></product></p>
+    <p name="pmean"><mean name="smean" simplify>x x+y x+y+z</mean>|<mean simplify><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean name="tmean" simplify><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean simplify>6/2 17 5-4</mean>|<mean simplify>$q$b$c</mean></p>
+    <p name="pvariance"><variance name="svariance" simplify>x x+y x+y+z</variance>|<variance simplify><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance name="tvariance" simplify><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance simplify>6/2 17 5-4</variance>|<variance simplify>$q$b$c</variance></p>
+    <p name="pvariancep"><variance population name="svariancep" simplify>x x+y x+y+z</variance>|<variance population simplify><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population name="tvariancep" simplify><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population simplify>6/2 17 5-4</variance>|<variance population simplify>$q$b$c</variance>|<variance population name="rvariancep" simplify><math>8/2</math><number>16</number><number>5-4</number></variance></p>
+    <p name="psd"><standardDeviation name="ssd" simplify>x x+y x+y+z</standardDeviation>|<standardDeviation simplify><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation name="tsd" simplify><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation simplify>6/2 17 5-4</standardDeviation>|<standardDeviation simplify>$q$b$c</standardDeviation></p>
+    <p name="psdp"><standardDeviation population name="ssdp" simplify>x x+y x+y+z</standardDeviation>|<standardDeviation population simplify><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population name="tsdp" simplify><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population simplify>6/2 17 5-4</standardDeviation>|<standardDeviation population simplify>$q$b$c</standardDeviation></p>
+    <p name="pmin"><min name="smin" simplify>x x+y x+y+z</min>|<min simplify><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min name="tmin" simplify><math>6/2</math><number>17</number><number>5-4</number></min>|<min simplify>6/2 17 5-4</min>|<min simplify>$q$b$c</min></p>
+    <p name="pmax"><max name="smax" simplify>x x+y x+y+z</max>|<max simplify><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max name="tmax" simplify><math>6/2</math><number>17</number><number>5-4</number></max>|<max simplify>6/2 17 5-4</max>|<max simplify>$q$b$c</max></p>
+    <p name="pmod"><mod name="tmod" simplify><number>17</number><math>6/2</math></mod>|<mod simplify>17 6/2</mod>|<mod simplify>$s$w</mod>|<mod name="smod" simplify>x 3</mod></p>
+    <p name="pcount"><count name="scount" simplify>x x+y x+y+z</count></p>
+    <p name="pmath"><math simplify>x + (x+y) + (x+y+z)</math></p>
+expect:
+    showsOf:
+        - { name: psum, shows: "3 x + 2 y + z|3 x + 2 y + z|21|21|21|3 x + 2 y + z|21" }
+        - { name: pproduct, shows: "x (x + y) (x + y + z)|x (x + y) (x + y + z)|51|51|51|x (x + y) (x + y + z)|51" }
+        - { name: pmean, shows: "\\frac{3 x + 2 y + z}{3}|\\frac{3 x + 2 y + z}{3}|7|7|7" }
+        - { name: pvariance, shows: "\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{2}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{2}|76|76|76" }
+        - { name: pvariancep, shows: "\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{3}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{3}|\\frac{152}{3}|\\frac{152}{3}|\\frac{152}{3}|42" }
+        - { name: psd, shows: "\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{2}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{2}}|2 \\sqrt{19}|2 \\sqrt{19}|2 \\sqrt{19}" }
+        - { name: psdp, shows: "\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{3}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(3 x + 2 y + z)^{2}}{3}}{3}}|2 \\sqrt{\\frac{38}{3}}|2 \\sqrt{\\frac{38}{3}}|2 \\sqrt{\\frac{38}{3}}" }
+        - { name: pmin, shows: "\\operatorname{min}( x, x + y, x + y + z )|\\operatorname{min}( x, x + y, x + y + z )|1|1|1" }
+        - { name: pmax, shows: "\\operatorname{max}( x, x + y, x + y + z )|\\operatorname{max}( x, x + y, x + y + z )|17|17|17" }
+        - { name: pmod, shows: "2|2|2|\\operatorname{mod}( x, 3 )" }
+        - { name: pcount, shows: "3" }
+        - { name: pmath, shows: "3 x + 2 y + z" }
+    references:
+        - { ref: $ssum.isNumber, value: false }
+        - { ref: $tsum.isNumber, value: true }
+        - { ref: $sproduct.isNumber, value: false }
+        - { ref: $tproduct.isNumber, value: true }
+        - { ref: $smean.isNumber, value: false }
+        - { ref: $tmean.isNumber, value: true }
+        - { ref: $svariance.isNumber, value: false }
+        - { ref: $tvariance.isNumber, value: true }
+        - { ref: $svariancep.isNumber, value: false }
+        - { ref: $tvariancep.isNumber, value: false }
+        - { ref: $ssd.isNumber, value: false }
+        - { ref: $tsd.isNumber, value: false }
+        - { ref: $ssdp.isNumber, value: false }
+        - { ref: $tsdp.isNumber, value: false }
+        - { ref: $smin.isNumber, value: false }
+        - { ref: $tmin.isNumber, value: true }
+        - { ref: $smax.isNumber, value: false }
+        - { ref: $tmax.isNumber, value: true }
+        - { ref: $tmod.isNumber, value: true }
+        - { ref: $smod.isNumber, value: false }
+        - { ref: $rvariancep.isNumber, value: true }
+        - { ref: $scount.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "an operator has no isNumber"
+        fails:
+            - "after the load: $ssum.isNumber is"
+            - "after the load: $tsum.isNumber is"
+            - "after the load: $sproduct.isNumber is"
+            - "after the load: $tproduct.isNumber is"
+            - "after the load: $smean.isNumber is"
+            - "after the load: $tmean.isNumber is"
+            - "after the load: $svariance.isNumber is"
+            - "after the load: $tvariance.isNumber is"
+            - "after the load: $svariancep.isNumber is"
+            - "after the load: $tvariancep.isNumber is"
+            - "after the load: $ssd.isNumber is"
+            - "after the load: $tsd.isNumber is"
+            - "after the load: $ssdp.isNumber is"
+            - "after the load: $tsdp.isNumber is"
+            - "after the load: $smin.isNumber is"
+            - "after the load: $tmin.isNumber is"
+            - "after the load: $smax.isNumber is"
+            - "after the load: $tmax.isNumber is"
+            - "after the load: $tmod.isNumber is"
+            - "after the load: $smod.isNumber is"
+            - "after the load: $rvariancep.isNumber is"
+            - "after the load: $scount.isNumber is"
+```
+
+```yaml case
+name: forceNumeric gives a number, NaN when an item has no numerical value, and a count stays a count
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
+    <p name="psum"><sum name="usum" forceNumeric>x x+y x+y+z</sum>|<sum forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum name="wsum" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum forceNumeric>6/2 17 5-4</sum>|<sum forceNumeric>$q$b$c</sum>|<sum forceNumeric><list type="math">x x+y x+y+z</list></sum>|<sum forceNumeric><math>6/2</math><list type="number">17 5-4</list></sum></p>
+    <p name="pproduct"><product name="uproduct" forceNumeric>x x+y x+y+z</product>|<product forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product name="wproduct" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></product>|<product forceNumeric>6/2 17 5-4</product>|<product forceNumeric>$q$b$c</product>|<product forceNumeric><list type="math">x x+y x+y+z</list></product>|<product forceNumeric><math>6/2</math><list type="number">17 5-4</list></product></p>
+    <p name="pmean"><mean name="umean" forceNumeric>x x+y x+y+z</mean>|<mean forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean name="wmean" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean forceNumeric>6/2 17 5-4</mean>|<mean forceNumeric>$q$b$c</mean></p>
+    <p name="pvariance"><variance name="uvariance" forceNumeric>x x+y x+y+z</variance>|<variance forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance name="wvariance" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance forceNumeric>6/2 17 5-4</variance>|<variance forceNumeric>$q$b$c</variance></p>
+    <p name="pvariancep"><variance population name="uvariancep" forceNumeric>x x+y x+y+z</variance>|<variance population forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population name="wvariancep" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population forceNumeric>6/2 17 5-4</variance>|<variance population forceNumeric>$q$b$c</variance></p>
+    <p name="psd"><standardDeviation name="usd" forceNumeric>x x+y x+y+z</standardDeviation>|<standardDeviation forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation name="wsd" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation forceNumeric>6/2 17 5-4</standardDeviation>|<standardDeviation forceNumeric>$q$b$c</standardDeviation></p>
+    <p name="psdp"><standardDeviation population name="usdp" forceNumeric>x x+y x+y+z</standardDeviation>|<standardDeviation population forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population name="wsdp" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population forceNumeric>6/2 17 5-4</standardDeviation>|<standardDeviation population forceNumeric>$q$b$c</standardDeviation></p>
+    <p name="pmin"><min name="umin" forceNumeric>x x+y x+y+z</min>|<min forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min name="wmin" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></min>|<min forceNumeric>6/2 17 5-4</min>|<min forceNumeric>$q$b$c</min></p>
+    <p name="pmax"><max name="umax" forceNumeric>x x+y x+y+z</max>|<max forceNumeric><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max name="wmax" forceNumeric><math>6/2</math><number>17</number><number>5-4</number></max>|<max forceNumeric>6/2 17 5-4</max>|<max forceNumeric>$q$b$c</max></p>
+    <p name="pmod"><mod name="umod" forceNumeric>x 3</mod>|<mod name="wmod" forceNumeric><number>17</number><math>6/2</math></mod>|<mod forceNumeric>17 6/2</mod>|<mod forceNumeric>$s$w</mod></p>
+    <p name="pcount"><count name="ucount" forceNumeric>x x+y x+y+z</count></p>
+expect:
+    showsOf:
+        - { name: psum, shows: "NaN|NaN|21|21|21|NaN|21" }
+        - { name: pproduct, shows: "NaN|NaN|51|51|51|NaN|51" }
+        - { name: pmean, shows: "NaN|NaN|7|7|7" }
+        - { name: pvariance, shows: "NaN|NaN|76|76|76" }
+        - { name: pvariancep, shows: "NaN|NaN|50.67|50.67|50.67" }
+        - { name: psd, shows: "NaN|NaN|8.72|8.72|8.72" }
+        - { name: psdp, shows: "NaN|NaN|7.12|7.12|7.12" }
+        - { name: pmin, shows: "NaN|NaN|1|1|1" }
+        - { name: pmax, shows: "NaN|NaN|17|17|17" }
+        - { name: pmod, shows: "NaN|2|2|2" }
+        - { name: pcount, shows: "3" }
+    references:
+        - { ref: $usum.isNumber, value: false }
+        - { ref: $wsum.isNumber, value: true }
+        - { ref: $uproduct.isNumber, value: false }
+        - { ref: $wproduct.isNumber, value: true }
+        - { ref: $umean.isNumber, value: false }
+        - { ref: $wmean.isNumber, value: true }
+        - { ref: $uvariance.isNumber, value: false }
+        - { ref: $wvariance.isNumber, value: true }
+        - { ref: $uvariancep.isNumber, value: false }
+        - { ref: $wvariancep.isNumber, value: true }
+        - { ref: $usd.isNumber, value: false }
+        - { ref: $wsd.isNumber, value: true }
+        - { ref: $usdp.isNumber, value: false }
+        - { ref: $wsdp.isNumber, value: true }
+        - { ref: $umin.isNumber, value: false }
+        - { ref: $wmin.isNumber, value: true }
+        - { ref: $umax.isNumber, value: false }
+        - { ref: $wmax.isNumber, value: true }
+        - { ref: $umod.isNumber, value: false }
+        - { ref: $wmod.isNumber, value: true }
+        - { ref: $ucount.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#3645, #2987"
+        reason: "NaN is shown \\mathrm{NaN}, and an operator has no isNumber"
+        fails:
+            - "after the load: psum shows"
+            - "after the load: pproduct shows"
+            - "after the load: pmean shows"
+            - "after the load: pvariance shows"
+            - "after the load: pvariancep shows"
+            - "after the load: psd shows"
+            - "after the load: psdp shows"
+            - "after the load: pmin shows"
+            - "after the load: pmax shows"
+            - "after the load: pmod shows"
+            - "after the load: $usum.isNumber is"
+            - "after the load: $wsum.isNumber is"
+            - "after the load: $uproduct.isNumber is"
+            - "after the load: $wproduct.isNumber is"
+            - "after the load: $umean.isNumber is"
+            - "after the load: $wmean.isNumber is"
+            - "after the load: $uvariance.isNumber is"
+            - "after the load: $wvariance.isNumber is"
+            - "after the load: $uvariancep.isNumber is"
+            - "after the load: $wvariancep.isNumber is"
+            - "after the load: $usd.isNumber is"
+            - "after the load: $wsd.isNumber is"
+            - "after the load: $usdp.isNumber is"
+            - "after the load: $wsdp.isNumber is"
+            - "after the load: $umin.isNumber is"
+            - "after the load: $wmin.isNumber is"
+            - "after the load: $umax.isNumber is"
+            - "after the load: $wmax.isNumber is"
+            - "after the load: $umod.isNumber is"
+            - "after the load: $wmod.isNumber is"
+            - "after the load: $ucount.isNumber is"
+```
+
+```yaml case
+name: an exact item or one with no numerical value gives an expression
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="m">3</math><math name="q">6/2</math><number name="s">17</number><number name="t">3</number><math name="u">3</math><math name="w">6/2</math></setup>
+    <p name="psum"><sum name="esum"><math>6/2</math><number>17</number><number>5-4</number></sum>|<sum>6/2 17 5-4</sum>|<sum>$q$b$c</sum>|<sum name="vsum"><math>x</math><math>x+y</math><math>x+y+z</math></sum>|<sum>x x+y x+y+z</sum>|<sum name="xsum" extend="$vsum"/>|<sum><math>6/2</math><list type="number">17 5-4</list></sum>|<sum><list type="math">x x+y x+y+z</list></sum></p>
+    <p name="pproduct"><product name="eproduct"><math>6/2</math><number>17</number><number>5-4</number></product>|<product>6/2 17 5-4</product>|<product>$q$b$c</product>|<product name="vproduct"><math>x</math><math>x+y</math><math>x+y+z</math></product>|<product>x x+y x+y+z</product>|<product name="xproduct" extend="$vproduct"/>|<product><math>6/2</math><list type="number">17 5-4</list></product>|<product><list type="math">x x+y x+y+z</list></product></p>
+    <p name="pmean"><mean name="emean"><math>6/2</math><number>17</number><number>5-4</number></mean>|<mean>6/2 17 5-4</mean>|<mean>$q$b$c</mean>|<mean name="vmean"><math>x</math><math>x+y</math><math>x+y+z</math></mean>|<mean>x x+y x+y+z</mean>|<mean name="xmean" extend="$vmean"/></p>
+    <p name="pvariance"><variance name="evariance"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance>6/2 17 5-4</variance>|<variance>$q$b$c</variance>|<variance name="vvariance"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance>x x+y x+y+z</variance>|<variance name="xvariance" extend="$vvariance"/></p>
+    <p name="pvariancep"><variance population name="evariancep"><math>6/2</math><number>17</number><number>5-4</number></variance>|<variance population>6/2 17 5-4</variance>|<variance population>$q$b$c</variance>|<variance population name="vvariancep"><math>x</math><math>x+y</math><math>x+y+z</math></variance>|<variance population>x x+y x+y+z</variance>|<variance name="xvariancep" extend="$vvariancep"/></p>
+    <p name="psd"><standardDeviation name="esd"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation>6/2 17 5-4</standardDeviation>|<standardDeviation>$q$b$c</standardDeviation>|<standardDeviation name="vsd"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation>x x+y x+y+z</standardDeviation>|<standardDeviation name="xsd" extend="$vsd"/></p>
+    <p name="psdp"><standardDeviation population name="esdp"><math>6/2</math><number>17</number><number>5-4</number></standardDeviation>|<standardDeviation population>6/2 17 5-4</standardDeviation>|<standardDeviation population>$q$b$c</standardDeviation>|<standardDeviation population name="vsdp"><math>x</math><math>x+y</math><math>x+y+z</math></standardDeviation>|<standardDeviation population>x x+y x+y+z</standardDeviation>|<standardDeviation name="xsdp" extend="$vsdp"/></p>
+    <p name="pmin"><min name="vmin"><math>x</math><math>x+y</math><math>x+y+z</math></min>|<min>x x+y x+y+z</min>|<min name="xmin" extend="$vmin"/></p>
+    <p name="pmax"><max name="vmax"><math>x</math><math>x+y</math><math>x+y+z</math></max>|<max>x x+y x+y+z</max>|<max name="xmax" extend="$vmax"/></p>
+    <p name="pmod"><mod name="emod"><number>17</number><math>6/2</math></mod>|<mod>17 6/2</mod>|<mod>$s$w</mod>|<mod name="vmod">x 3</mod>|<mod name="xmod" extend="$vmod"/></p>
+expect:
+    showsOf:
+        - { name: psum, shows: "\\frac{6}{2} + 17 + 1|\\frac{6}{2} + 17 + 5 - 4|\\frac{6}{2} + 17 + 1|x + x + y + x + y + z|x + x + y + x + y + z|x + x + y + x + y + z|\\frac{6}{2} + 17 + 1|x + x + y + x + y + z" }
+        - { name: pproduct, shows: "\\frac{6}{2} 17 1|\\frac{6}{2} 17 (5 - 4)|\\frac{6}{2} 17 1|x (x + y) (x + y + z)|x (x + y) (x + y + z)|x (x + y) (x + y + z)|\\frac{6}{2} 17 1|x (x + y) (x + y + z)" }
+        - { name: pmean, shows: "\\frac{\\frac{6}{2} + 17 + 1}{3}|\\frac{\\frac{6}{2} + 17 + 5 - 4}{3}|\\frac{\\frac{6}{2} + 17 + 1}{3}|\\frac{x + x + y + x + y + z}{3}|\\frac{x + x + y + x + y + z}{3}|\\frac{x + x + y + x + y + z}{3}" }
+        - { name: pvariance, shows: "\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{2}|\\frac{\\frac{6}{2}^{2} + 17^{2} + (5 - 4)^{2} - \\frac{(\\frac{6}{2} + 17 + 5 - 4)^{2}}{3}}{2}|\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{2}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{2}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{2}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{2}" }
+        - { name: pvariancep, shows: "\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{3}|\\frac{\\frac{6}{2}^{2} + 17^{2} + (5 - 4)^{2} - \\frac{(\\frac{6}{2} + 17 + 5 - 4)^{2}}{3}}{3}|\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{3}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{3}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{3}|\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{3}" }
+        - { name: psd, shows: "\\sqrt{\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{2}}|\\sqrt{\\frac{\\frac{6}{2}^{2} + 17^{2} + (5 - 4)^{2} - \\frac{(\\frac{6}{2} + 17 + 5 - 4)^{2}}{3}}{2}}|\\sqrt{\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{2}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{2}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{2}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{2}}" }
+        - { name: psdp, shows: "\\sqrt{\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{3}}|\\sqrt{\\frac{\\frac{6}{2}^{2} + 17^{2} + (5 - 4)^{2} - \\frac{(\\frac{6}{2} + 17 + 5 - 4)^{2}}{3}}{3}}|\\sqrt{\\frac{\\frac{6}{2}^{2} + 17^{2} + 1^{2} - \\frac{(\\frac{6}{2} + 17 + 1)^{2}}{3}}{3}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{3}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{3}}|\\sqrt{\\frac{x^{2} + (x + y)^{2} + (x + y + z)^{2} - \\frac{(x + x + y + x + y + z)^{2}}{3}}{3}}" }
+        - { name: pmin, shows: "\\operatorname{min}( x, x + y, x + y + z )|\\operatorname{min}( x, x + y, x + y + z )|\\operatorname{min}( x, x + y, x + y + z )" }
+        - { name: pmax, shows: "\\operatorname{max}( x, x + y, x + y + z )|\\operatorname{max}( x, x + y, x + y + z )|\\operatorname{max}( x, x + y, x + y + z )" }
+        - { name: pmod, shows: "\\operatorname{mod}( 17, \\frac{6}{2} )|\\operatorname{mod}( 17, \\frac{6}{2} )|\\operatorname{mod}( 17, \\frac{6}{2} )|\\operatorname{mod}( x, 3 )|\\operatorname{mod}( x, 3 )" }
+    references:
+        - { ref: $esum.isNumber, value: false }
+        - { ref: $vsum.isNumber, value: false }
+        - { ref: $xsum.isNumber, value: false }
+        - { ref: $eproduct.isNumber, value: false }
+        - { ref: $vproduct.isNumber, value: false }
+        - { ref: $xproduct.isNumber, value: false }
+        - { ref: $emean.isNumber, value: false }
+        - { ref: $vmean.isNumber, value: false }
+        - { ref: $xmean.isNumber, value: false }
+        - { ref: $evariance.isNumber, value: false }
+        - { ref: $vvariance.isNumber, value: false }
+        - { ref: $xvariance.isNumber, value: false }
+        - { ref: $evariancep.isNumber, value: false }
+        - { ref: $vvariancep.isNumber, value: false }
+        - { ref: $xvariancep.isNumber, value: false }
+        - { ref: $esd.isNumber, value: false }
+        - { ref: $vsd.isNumber, value: false }
+        - { ref: $xsd.isNumber, value: false }
+        - { ref: $esdp.isNumber, value: false }
+        - { ref: $vsdp.isNumber, value: false }
+        - { ref: $xsdp.isNumber, value: false }
+        - { ref: $vmin.isNumber, value: false }
+        - { ref: $xmin.isNumber, value: false }
+        - { ref: $vmax.isNumber, value: false }
+        - { ref: $xmax.isNumber, value: false }
+        - { ref: $emod.isNumber, value: false }
+        - { ref: $vmod.isNumber, value: false }
+        - { ref: $xmod.isNumber, value: false }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "an operator has no isNumber"
+        fails:
+            - "after the load: $esum.isNumber is"
+            - "after the load: $vsum.isNumber is"
+            - "after the load: $xsum.isNumber is"
+            - "after the load: $eproduct.isNumber is"
+            - "after the load: $vproduct.isNumber is"
+            - "after the load: $xproduct.isNumber is"
+            - "after the load: $emean.isNumber is"
+            - "after the load: $vmean.isNumber is"
+            - "after the load: $xmean.isNumber is"
+            - "after the load: $evariance.isNumber is"
+            - "after the load: $vvariance.isNumber is"
+            - "after the load: $xvariance.isNumber is"
+            - "after the load: $evariancep.isNumber is"
+            - "after the load: $vvariancep.isNumber is"
+            - "after the load: $xvariancep.isNumber is"
+            - "after the load: $esd.isNumber is"
+            - "after the load: $vsd.isNumber is"
+            - "after the load: $xsd.isNumber is"
+            - "after the load: $esdp.isNumber is"
+            - "after the load: $vsdp.isNumber is"
+            - "after the load: $xsdp.isNumber is"
+            - "after the load: $vmin.isNumber is"
+            - "after the load: $xmin.isNumber is"
+            - "after the load: $vmax.isNumber is"
+            - "after the load: $xmax.isNumber is"
+            - "after the load: $emod.isNumber is"
+            - "after the load: $vmod.isNumber is"
+            - "after the load: $xmod.isNumber is"
 ```
 
 ---

@@ -141,18 +141,6 @@ steps:
       name: ts
       expect:
           shows: "[graph: point, point, point, point] «≠c» (1, 2), (3, 4), (3, 4), (3, 4) Go"
-expectedFailures:
-    cells:
-        ref: "#3011, #3013"
-        reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
 ```
 
 ```yaml case
@@ -179,19 +167,6 @@ steps:
       name: in
       expect:
           shows: "2 22 [graph: point, point] [graph: point, point, point] (1, 2), (3, 4) (1, 2), (5, 6), (5, 6) Go In"
-expectedFailures:
-    cells:
-        ref: "#3013"
-        reason: "addChildren is refused, with a warning at each callAction (cells-action-unsupported): a click adds nothing"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
 ```
 
 ```yaml case
@@ -218,15 +193,6 @@ steps:
       name: ts
       expect:
           shows: "[graph: point, point] Enter x: [answer] 1 true Go"
-expectedFailures:
-    cells:
-        ref: "#3013"
-        reason: "addChildren is refused, with a warning at the callAction (cells-action-unsupported): the click adds nothing, though the answer is submitted"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - 'after step 1 (typeMath): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
 ```
 
 ### triggerSet.disabled: a disabled set runs nothing; a disabled action in it is skipped

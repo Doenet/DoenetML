@@ -58,9 +58,13 @@ component! {
         ..anchor
     }
     attributes {
+        // How its value is typeset, as a `<math>`'s.
+        renderMode: Choice(&["inline", "display"]),
         forceSymbolic: On,
         forceNumeric: On,
-        simplify: On,
+        // Done to its value after the operator, as a `<math>`'s: a
+        // simplify one of its levels (ADR 0095).
+        simplify: Text,
         expand: On,
     }
     children: List,
@@ -127,12 +131,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
-    let post = over_math::simplify_post(attrs.simplify, attrs.expand);
+    let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+    let post = over_math::simplify_post(simplify, attrs.expand);
     // One reference to a math value: its entries are the operands,
     // reduced inside the value (ADR 0063).
-    let one_value = over_math::one_value(ctx, &pieces, false);
+    let mut one_value = over_math::one_value(ctx, &pieces, false);
+    // One reference to a capped list whose count is read from elsewhere
+    // (ADR 0129), not spliced into entries: reduced inside its value of
+    // its live entries, as a math value's are.
+    let capped = match pieces[..] {
+        [ListEntry::Ref(p)] => ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(|ty| ty.live_len().is_some())
+            .then_some(p),
+        _ => None,
+    };
+    one_value = one_value.or(capped);
     // A count or a median of one math value, read from the value itself.
-    if let Some(p) = over_math::one_value(ctx, &pieces, true)
+    // A median reads it whatever kind it is (a repeat's or a sequence's
+    // values, #4176): a number is its own median.
+    let known = !matches!(fold, Fold::Reduce(Reduction::Median, _));
+    if let Some(p) = over_math::one_value(ctx, &pieces, known)
         && kind != Kind::Numeric
     {
         let value = match fold {
@@ -168,7 +189,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Some(_) => !matches!(spelled, Spelled::Never),
         None => spelled.of(&vec![String::new(); pieces.len()]).is_some(),
     };
-    let expr = if pieces.is_empty() || kind == Kind::Numeric || !over_math {
+    let has_expr = !(pieces.is_empty() || kind == Kind::Numeric || !over_math);
+    let expr = if !has_expr {
         Wire::absent()
     } else {
         let args = over_math::operand_exprs(ctx, &pieces)?;
@@ -196,6 +218,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 Wire::missing()
             }
         }
+        // A count of none is 0 (LISTS-2.11, count.items).
+        Fold::Count if pieces.is_empty() => Wire::constant(0.0),
         _ if pieces.is_empty() => Wire::absent(),
         // A repeat or a collect counts its items (LISTS-1.3), which follow
         // its count.
@@ -220,6 +244,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 reduce(ctx, &mut wiring, Reduction::Sum, None, counts)?.into()
             }
         }
+        // Its value is the reduction inside the live value alone.
+        Fold::Reduce(..) if capped.is_some() && has_expr => Wire::absent(),
         Fold::Reduce(op, _) => {
             let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
             let max = match op {

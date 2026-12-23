@@ -16,6 +16,15 @@ spec! {
         expect { "n.value" = 3 }
     }
 
+    // #4106: a bare extend of a list passes the write to the list it
+    // extends, a new count included; the two stay one list.
+    case "an extend of a list passes the write to the list" {
+        doenet r#"<list name="ml" type="math">1 2</list><list name="ext" extend="$ml"/><updateValue name="uv" target="$ext" newValue="3 4 5"/>"#;
+        expect { "ml.numItems" = 2, "ext.numItems" = 2 }
+        act("uv", "updateValue")
+        expect { "ml.numItems" = 3, "ext.numItems" = 3 }
+    }
+
     case "with no type, a text target takes its new value as text (ACTIONS-1.3)" {
         doenet r#"<text name="t">a</text><updateValue name="uv" target="$t" newValue="hi there"><label>u</label></updateValue>
                   <textInput name="ti" prefill="a"><label>i</label></textInput><updateValue name="uw" target="$ti" newValue="x+1"><label>w</label></updateValue>"#;
@@ -226,14 +235,116 @@ spec! {
         expect { "n.value" = 2 }
     }
 
-    // True or false for a number target is no number it can take: a
-    // warning at load, and the click changes nothing.
-    case "true for a number target is refused, with a warning" {
+    // True or false for a number target is no number it can take: the
+    // action can never act, an error at load that boxes it (#4120).
+    case "true for a number target is an error at load" {
         doenet r#"<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/><updateValue name="uv2" target="$n" newValue="3"/>"#;
-        diagnostics["doenet-w0203"]
-        act("uv", "updateValue")
-        expect { "n.value" = 1 }
+        diagnostics["cells-action-never-acts"]
         act("uv2", "updateValue")
         expect { "n.value" = 3 }
+    }
+
+    // An updateValue with no target can never act (#4120).
+    case "an updateValue with no target is an error at load" {
+        doenet r#"<number name="n">1</number><updateValue name="uv" newValue="5"/>"#;
+        diagnostics["cells-action-never-acts"]
+    }
+
+    // A number for a math list's entry is that number as its expression
+    // (#3163).
+    case "a number for a math list's entry is written as its expression" {
+        doenet r#"<list name="l">1 2 3</list><updateValue name="uv" target="$l[2]" newValue="7"/>"#;
+        act("uv", "updateValue")
+        expect { "l.math2" = "7" }
+    }
+
+    // A written type that disagrees with the target's is an error at it,
+    // and ignored (doenet-e0096); a number and a math agree, and the
+    // target's type is used.
+    case "a written type that disagrees with the target is an error, and ignored" {
+        doenet r#"<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>
+                  <number name="k">1</number><updateValue name="uk" target="$k" newValue="1+1" type="math"/>"#;
+        diagnostics["doenet-e0096"]
+        act("uv", "updateValue")
+        expect { "n.value" = 2 }
+        act("uk", "updateValue")
+        expect { "k.value" = 2 }
+    }
+
+    // A list that is one list again passes a write of any count to it
+    // (#3163).
+    case "a list that is one list again passes the write to it" {
+        doenet r#"<list name="l">1 2</list><list name="l3">$l</list><updateValue name="uv" target="$l3" newValue="7 8 9"/>"#;
+        act("uv", "updateValue")
+        expect { "l.expr" = "7, 8, 9", "l3.expr" = "7, 8, 9" }
+    }
+
+    // A sort's values take no change as a whole: an updateValue of the
+    // sort can never act, an error at load (ACTIONS-1.4, #4120).
+    case "a sort takes no write as a whole, an error at load" {
+        doenet r#"<sort name="so">3 1 2</sort><updateValue name="uv" target="$so" newValue="5 6 7"/>"#;
+        diagnostics["cells-action-never-acts"]
+    }
+
+    // A sum of two changeable values doesn't run backward (ADR 0026,
+    // amended): an action on it can never act, an error at load.
+    case "a sum of two changeable values can't be an action's target" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/>"#;
+        diagnostics["cells-action-never-acts"]
+        expect { "m.value" = 3 }
+    }
+
+    // A newValue that would change a point's or a vector's dimension,
+    // both written, can never act: an error at load (INTERACTION-1.6,
+    // #4120); one of the same dimension acts.
+    case "a newValue of another dimension than the target's written one is an error at load" {
+        doenet r#"<point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/><updateValue name="ok" target="$P" newValue="(4,5)"/>
+                  <vector name="w" tail="(1,1)">(1,2)</vector><updateValue name="head" target="$w.head" newValue="(4,5,6)"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        act("ok", "updateValue")
+        expect { "P.x" = 4, "P.y" = 5 }
+    }
+
+    // A choice input target chooses the choice whose text is newValue's,
+    // letter case ignored (#3770); a literal naming none of its written
+    // choices can never act: an error at load (#4120).
+    case "a choice input target chooses by text, and a literal naming no choice is an error at load" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+                  <updateValue name="no" target="$ci" newValue="c"/><updateValue name="uv" target="$ci" newValue="B"/>"#;
+        diagnostics["cells-action-never-acts"]
+        act("uv", "updateValue")
+        expect { "ci.selectedIndex" = 2 }
+    }
+
+    // A repeat's index and a repeatForSequence's value are constants of
+    // the iteration: an action on one can never act, an error at load
+    // (#4120, INHERITANCE-2.3); an iteration's value a list entry gives
+    // takes the write, and a number written as `2+3` outside one is left
+    // to the click.
+    case "a repeat's index and a repeatForSequence's value can't be an action's target" {
+        doenet r#"<repeat for="a b" indexName="i" name="r"><p>$i</p></repeat><updateValue name="ui" target="$r[2].i" newValue="7"/>
+                  <p><repeatForSequence name="s" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence></p><updateValue name="us" target="$s[2]" newValue="9"/>
+                  <list name="l" type="number">1 2 3</list><p><repeat name="q" for="$l" valueName="w"><number>$w + 10</number></repeat></p><updateValue name="ul" target="$q[2]" newValue="20"/>
+                  <number name="n">2+3</number><updateValue name="un" target="$n" newValue="7"/><number name="t">$l[2]</number>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        act("ul", "updateValue")
+        expect { "t.value" = 10 }
+    }
+
+    // A target the DoenetML never shows, a conditionalContent whose
+    // conditions are all written false, can never act: an error at load
+    // (#4120, ACTIONS-1.6); one a value decides is no error.
+    case "a target never shown as written is an error at load" {
+        doenet r#"<conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/>
+                  <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
+        diagnostics["cells-action-never-acts"]
+    }
+
+    // An input bound to a repeatForSequence's value can never land, a
+    // warning at the binding, and an action on that value, whose cell the
+    // input asks already, can never act: an error at load (#4120, #3178).
+    case "a repeatForSequence's value an input is bound to can't be an action's target" {
+        doenet r#"<repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"><label>v</label></mathInput></repeatForSequence><updateValue name="uv" target="$r[2].v" newValue="100"/>"#;
+        diagnostics["cells-request-lands-nowhere", "cells-action-never-acts"]
     }
 }

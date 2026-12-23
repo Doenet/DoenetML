@@ -56,10 +56,14 @@ component! {
         /// to an entry lands on the operand it shows.
         "shuffle" => Order::Drawn,
     }
-    flags: [copyable],
+    // `numValues`, an older count name, names nothing (LISTS-2.3).
+    flags: [copyable, no_num_values, takes_no_whole_write],
     default_prop: values,
     props {
-        numComponents: list_len { rendered },
+        // How many entries it lists: the live length, all of them but for
+        // a collection among its operands whose count only the run knows
+        // (ADR 0129, amended).
+        numComponents: by_planner { rendered },
         asList: by_planner { rendered },
         // Of components (LISTS-2.5): how many, and 1 where its children
         // are its operands themselves, drawn in `componentOrder`.
@@ -71,6 +75,7 @@ component! {
         item: math,
         values: value of Any, entries: children,
         rendered: true,
+        live: numComponents,
         sequences: [componentOrder],
     }
     // Whether a renderer shows the entries separated by commas, and
@@ -140,18 +145,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let drawn = order == Order::Drawn;
     // Its operands components, objects or content, with no value (LISTS-2.5):
     // they themselves, drawn in its order.
-    if let Some(refs) = component_operands(ctx, &how.children)? {
+    if let Some(refs) = component_operands(ctx, &how.children, drawn)? {
         let n = refs.len();
         let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
         wiring.set_planned(Planned {
+            numComponents: Wire::constant(n as f64),
             asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
             numItems: Wire::constant(n as f64),
             inOrderOfComponents: Wire::constant(1.0),
         });
         return Ok(wiring);
     }
-    let mut wiring = wire_order(ctx, how, if drawn { Out::Shuffled } else { Out::Sorted })?;
+    let (mut wiring, live) = wire_order(ctx, how, if drawn { Out::Shuffled } else { Out::Sorted })?;
     wiring.set_planned(Planned {
+        numComponents: live,
         asList: Wire::constant(if as_list { 1.0 } else { 0.0 }),
         numItems: Source::own(Props::PORTS.numComponents).into(),
         inOrderOfComponents: Wire::constant(0.0),
@@ -161,10 +168,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
 
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
 /// components, objects or content, each an element written in it (LISTS-2.5): a
-/// reference to each; none where any child is text or a value.
+/// reference to each; none where any child is text or a value. A
+/// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole.
 fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
     children: &[ListPiece],
+    drawn: bool,
 ) -> Result<Option<Vec<RefId>>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
@@ -190,6 +199,16 @@ fn component_operands(
                 && ty.resolve_prop("displacement").is_none()
                 && ty.list_entry().is_none()
         });
+        // A conditional (a `<feedback>`) is content too, drawn whole with
+        // what it shows (#3767).
+        let component = component
+            || (drawn
+                && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
+        // A group of several is one component, kept whole (LISTS-2.5).
+        if drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p) {
+            refs.push(*p);
+            continue;
+        }
         if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
             return Ok(None);
         }
@@ -276,9 +295,76 @@ pub(crate) enum Out {
     Indices,
 }
 
+/// The most items a collection whose count only the run knows (a repeat,
+/// a structural sequence, a collect) gives an operator that lists its
+/// operands: as many entries of a capped list (ADR 0129, amended).
+pub(crate) const MAX_LIVE_ITEMS: usize = 32;
+
+/// `entries` with each reference to a collection read whole whose count
+/// is a cell (a repeat, a structural sequence, a collect), each item one
+/// value, replaced, in
+/// place, by [`MAX_LIVE_ITEMS`] references to its items, the missing value
+/// past its count; the references to those counts; and whether there is
+/// one such collection, after every other entry, so that its live items
+/// are the live entries' last.
+pub(crate) fn live_operands(
+    ctx: &mut PlanCtx<'_, '_>,
+    entries: Vec<ListEntry>,
+) -> (Vec<ListEntry>, Vec<RefId>, bool) {
+    let mut out = Vec::with_capacity(entries.len());
+    let mut counts = Vec::new();
+    let mut last = false;
+    for entry in entries {
+        if let ListEntry::Ref(p) = entry
+            && let Some(q) = ctx.items_count(p)
+            && let Some(items) = (1..=MAX_LIVE_ITEMS)
+                .map(|k| ctx.item_ref(p, k))
+                .collect::<Option<Vec<_>>>()
+            // Each item one value: an iteration of several components is
+            // none (LISTS-2.5).
+            && ctx.entry_kind(&ListEntry::Ref(items[0])).is_some()
+        {
+            counts.push(q);
+            out.extend(items.into_iter().map(ListEntry::Ref));
+            last = true;
+        } else {
+            out.push(entry);
+            last = false;
+        }
+    }
+    let trailing = counts.len() == 1 && last;
+    (out, counts, trailing)
+}
+
+/// How many entries are live: the `n` operands other than collections',
+/// and each collection's count, `counts`; NaN when one is past
+/// [`MAX_LIVE_ITEMS`], so the list shows none rather than some.
+pub(crate) fn live_count(wiring: &mut ElemWiring, n: usize, counts: &[RefId]) -> Port {
+    let cap = wiring.hidden(Source::constant(MAX_LIVE_ITEMS as f64));
+    let nan = wiring.hidden(Source::constant(NO_VALUE));
+    let one = wiring.hidden(Source::constant(1.0));
+    let mut total = wiring.hidden(Source::constant(n as f64));
+    for &q in counts {
+        let q = wiring.hidden(Source::reference(q));
+        let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, q]));
+        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
+        let q = wiring.hidden(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, q, nan],
+        ));
+        total = wiring.hidden(Source::computed(OpSpec::Add, vec![total, q]));
+    }
+    total
+}
+
 /// The wiring of a type ordering its operands as `how` says, its list
-/// what `out` names; the type's own props are left for its planner.
-pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Result<ElemWiring> {
+/// what `out` names, and its live length; the type's own props are left
+/// for its planner.
+pub(crate) fn wire_order(
+    ctx: &mut PlanCtx<'_, '_>,
+    how: How,
+    out: Out,
+) -> Result<(ElemWiring, Wire)> {
     let ty = ctx.component_type();
     let by_component = how.sortByComponent;
     let by_tail = how
@@ -291,6 +377,7 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
+    let (entries, counts, trailing) = live_operands(ctx, entries);
     let n = entries.len();
     let written = how.r#type.is_some();
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries, true);
@@ -299,6 +386,21 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         one_type(ty, &mut ops, written)?;
     }
     let mode = mode_of(ty, &ops)?;
+    // A collection whose count only the run knows: its items are live
+    // entries of a capped list. Numbers alone, whose order puts the
+    // missing value after every number; a `<sortIndices>`'s positions only
+    // where one collection comes last, so a position is its operand's.
+    if !counts.is_empty() && (mode != Mode::Number || (out == Out::Indices && !trailing)) {
+        return Err(Error::Unsupported(format!(
+            "a <{}> of a collection whose count a value gives, beside {}",
+            ty.tag(),
+            if mode != Mode::Number {
+                "items that are no numbers: only numbers are ordered so"
+            } else {
+                "operands after it or another such collection: write one, last"
+            }
+        )));
+    }
     let mut wiring = match (out, mode) {
         (Out::Indices, _) => ElemWiring::with_list(ty, n),
         (_, Mode::Point) => ElemWiring::with_entries(ty, n, EntryKind::Point),
@@ -309,6 +411,7 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
         (_, Mode::Number) => ElemWiring::with_entries(ty, n, EntryKind::Number),
         _ => ElemWiring::with_list(ty, n),
     };
+    let mut live_len = Wire::constant(n as f64);
     if n > 0 {
         if n > crate::limits::MAX_VEC_IN - 1 {
             return Err(Error::Unsupported(format!(
@@ -354,27 +457,61 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
                 .collect(),
         };
         let drawn = out == Out::Shuffled;
-        let order = order_ports(&mut wiring, drawn, &keys);
+        let mut order = order_ports(&mut wiring, drawn, &keys);
+        // A shuffle of live entries: those drawn holding a value first, in
+        // the order drawn (a sort's order puts the missing value last).
+        if drawn && !counts.is_empty() {
+            let zero = wiring.hidden(Source::constant(0.0));
+            let keys: Vec<Port> = order
+                .iter()
+                .enumerate()
+                .map(|(i, &o)| {
+                    let mut args = vec![o];
+                    args.extend(cells.iter().map(|c| c[0]));
+                    let v = wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                        args,
+                    ));
+                    let z = wiring.hidden(Source::computed(OpSpec::Mul, vec![zero, v]));
+                    let k = wiring.hidden(Source::constant((i + 1) as f64));
+                    wiring.hidden(Source::computed(OpSpec::Add, vec![k, z]))
+                })
+                .collect();
+            let packed = order_ports(&mut wiring, false, &keys);
+            order = packed
+                .iter()
+                .map(|&o| {
+                    let mut args = vec![o];
+                    args.extend(order.iter().copied());
+                    wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                        args,
+                    ))
+                })
+                .collect();
+        }
+        if !counts.is_empty() {
+            let live = live_count(&mut wiring, n - counts.len() * MAX_LIVE_ITEMS, &counts);
+            wiring.set_live(live);
+            live_len = Wire::own(live);
+        }
         if out == Out::Indices {
             // The positions themselves, which no request changes.
             wiring.set_entries(order.iter().map(|&o| Wire::own(o)).collect());
-            return Ok(wiring);
+            return Ok((wiring, live_len));
         }
-        // A sort's entry is chosen by an order the operand it shows
-        // decides, so a write through it would move it: each branch is
-        // shown, and a request on an entry dropped. A shuffle's order is
-        // drawn, and a write lands on the operand.
+        // Each entry is the operand its position's order picks, and a
+        // write through it lands on that operand (LISTS-1.2, ADR 0053
+        // decision 8, amended): a shuffle's order is drawn, so the entry
+        // keeps it; a sort sorts again, so the value written may move to
+        // another entry, as on the current core.
         let width = cells[0].len();
         let mut chosen = Vec::with_capacity(n * width);
         for &o in &order {
             for j in 0..width {
                 let mut args = vec![o];
                 for c in &cells {
-                    args.push(if drawn {
-                        c[j]
-                    } else {
-                        wiring.hidden(Source::computed(OpSpec::Shown, vec![c[j]]))
-                    });
+                    args.push(c[j]);
                 }
                 chosen
                     .push(Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into());
@@ -391,7 +528,7 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
             order.iter().map(|&o| Wire::own(o)).collect(),
         );
     }
-    Ok(wiring)
+    Ok((wiring, live_len))
 }
 
 /// The type a `<sort>` or `<shuffle>` compares by, for LISTS-2.5: a number
@@ -682,6 +819,16 @@ pub(crate) fn operand_ports(
                 }
             }
             ListEntry::Ref(_) => match (mode, kind) {
+                // A number among maths: the number as math, which a write
+                // through the entry writes back as the number it evaluates
+                // to (LISTS-1.2, #3859).
+                (Mode::Math, ValueKind::Number) => {
+                    let p = operands(ctx, wiring, vec![e], super::PieceKind::Number, false)?[0];
+                    wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: true }),
+                        vec![p],
+                    ))
+                }
                 (Mode::Math, _) => {
                     let id = ctx.entry_math(&e).expect("a reference is math");
                     wiring.hidden(Source::sym_expr(id, Post::None))

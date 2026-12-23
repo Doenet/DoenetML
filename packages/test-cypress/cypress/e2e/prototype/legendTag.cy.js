@@ -252,16 +252,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "marker and rectangle swatches honor the layer attribute",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("marker and rectangle swatches honor the layer attribute", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <point name="P" styleNumber="10">(1,1)</point>
         <circle name="C" styleNumber="11" center="(3,3)" radius="1" filled />
@@ -280,61 +276,56 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             lineColor="#0000ff" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            // A marker swatch is a JSXGraph point and a closed-shape swatch a
-            // polygon, each placed on its own layer offset, so the line-swatch
-            // spec above says nothing about either. Both take the color of the
-            // object they stand for, and the legend asks for layer 3 — above the
-            // rectangle's layer 2 — so each swatch must be painted over the
-            // rectangle even though the object it stands for is painted under it.
-            //
-            // The point's marker is the one drawn at the style's marker opacity;
-            // the legend's swatch draws the same color at the line opacity, and
-            // the point's hit area at no opacity at all.
-            cy.get(".jxgbox svg [fill='#00ff00']").should("have.length", 1);
-            cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']").should(
-                "have.length",
-                1,
+                },
+                "*",
             );
-            cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='0.7']").should(
-                "have.length",
-                1,
+        });
+
+        // A marker swatch is a JSXGraph point and a closed-shape swatch a
+        // polygon, each placed on its own layer offset, so the line-swatch
+        // spec above says nothing about either. Both take the color of the
+        // object they stand for, and the legend asks for layer 3 — above the
+        // rectangle's layer 2 — so each swatch must be painted over the
+        // rectangle even though the object it stands for is painted under it.
+        //
+        // The point's marker is the one drawn at the style's marker opacity;
+        // the legend's swatch draws the same color at the line opacity, and
+        // the point's hit area at no opacity at all.
+        cy.get(".jxgbox svg [fill='#00ff00']").should("have.length", 1);
+        cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+        cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='0.7']").should(
+            "have.length",
+            1,
+        );
+        cy.get(".jxgbox svg [fill='#00ffff']").should("have.length", 2);
+
+        cy.get(".jxgbox svg [fill='#00ff00']").then(($rectangle) => {
+            cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='0.7']").then(
+                ($point) => {
+                    assertPaintedAbove($rectangle, $point);
+                },
             );
-            cy.get(".jxgbox svg [fill='#00ffff']").should("have.length", 2);
-
-            cy.get(".jxgbox svg [fill='#00ff00']").then(($rectangle) => {
-                cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='0.7']").then(
-                    ($point) => {
-                        assertPaintedAbove($rectangle, $point);
-                    },
-                );
-                cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']").then(
-                    ($markerSwatch) => {
-                        assertPaintedAbove($markerSwatch, $rectangle);
-                    },
-                );
-                cy.get(".jxgbox svg [fill='#00ffff']").then(($closed) => {
-                    assertPaintedAbove($rectangle, $closed.eq(0));
-                    assertPaintedAbove($closed.eq(1), $rectangle);
-                });
+            cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']").then(
+                ($markerSwatch) => {
+                    assertPaintedAbove($markerSwatch, $rectangle);
+                },
+            );
+            cy.get(".jxgbox svg [fill='#00ffff']").then(($closed) => {
+                assertPaintedAbove($rectangle, $closed.eq(0));
+                assertPaintedAbove($closed.eq(1), $rectangle);
             });
-        },
-    );
+        });
+    });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a boxed legend fits a label that MathJax typesets",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a boxed legend fits a label that MathJax typesets", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f">x^2</function>
         <legend boxed>
@@ -342,27 +333,26 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         </legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            // The box has to enclose the label at the width MathJax leaves it,
-            // not at the width of the latex source it was created with.
-            //
-            // Note what this does not pin down: JSXGraph typesets a latex label
-            // with the synchronous `MathJax.typeset`, inside the `board.create`
-            // call that makes the label — so by the time the renderer measures it,
-            // the box is already sized correctly without the post-typesetting pass.
-            // That pass is the safety net for a board drawn before MathJax has
-            // finished loading, when JSXGraph's typeset call throws and is
-            // swallowed — a load race there is no way to provoke from here.
-            cy.get(".jxgbox .MathJax").should("exist");
-            assertBoxContainsLabel(() =>
-                cy.get(".jxgbox .JXGtext").filter(":has(.MathJax)"),
+                },
+                "*",
             );
-        },
-    );
+        });
+
+        // The box has to enclose the label at the width MathJax leaves it,
+        // not at the width of the latex source it was created with.
+        //
+        // Note what this does not pin down: JSXGraph typesets a latex label
+        // with the synchronous `MathJax.typeset`, inside the `board.create`
+        // call that makes the label — so by the time the renderer measures it,
+        // the box is already sized correctly without the post-typesetting pass.
+        // That pass is the safety net for a board drawn before MathJax has
+        // finished loading, when JSXGraph's typeset call throws and is
+        // swallowed — a load race there is no way to provoke from here.
+        cy.get(".jxgbox .MathJax").should("exist");
+        assertBoxContainsLabel(() =>
+            cy.get(".jxgbox .JXGtext").filter(":has(.MathJax)"),
+        );
+    });
 
     knownFailure(
         "#2921",
@@ -491,16 +481,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a changed legend keeps its swatches and labels",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a changed legend keeps its swatches and labels", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="mi" prefill="2" />
     <graph>
         <function name="f" styleNumber="10">x^$mi</function>
@@ -511,48 +497,45 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <styleDefinition styleNumber="10" lineColor="#ff0000" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get(".jxgbox").should("contain.text", "power 2");
-
-            // The legend's swatch, above the curve of the same color, and the box.
-            const idsBefore = {};
-            cy.get(".jxgbox svg [stroke='#ff0000']")
-                .eq(1)
-                .then(($swatch) => {
-                    idsBefore.swatch = $swatch.attr("id");
-                    expect(idsBefore.swatch).to.be.a("string").and.not.be.empty;
-                });
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").then(
-                ($box) => {
-                    idsBefore.box = $box.attr("id");
                 },
+                "*",
             );
+        });
 
-            cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
-                force: true,
+        cy.get(".jxgbox").should("contain.text", "power 2");
+
+        // The legend's swatch, above the curve of the same color, and the box.
+        const idsBefore = {};
+        cy.get(".jxgbox svg [stroke='#ff0000']")
+            .eq(1)
+            .then(($swatch) => {
+                idsBefore.swatch = $swatch.attr("id");
+                expect(idsBefore.swatch).to.be.a("string").and.not.be.empty;
             });
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").then(($box) => {
+            idsBefore.box = $box.attr("id");
+        });
 
-            cy.get(".jxgbox").should("contain.text", "power 3");
-            cy.contains(".jxgbox .JXGtext", "power 3").should("be.visible");
+        cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
 
-            // The legend is redrawn in place, so its JSXGraph objects — and hence
-            // the SVG nodes they render to — are the same ones as before.
-            cy.get(".jxgbox svg [stroke='#ff0000']")
-                .eq(1)
-                .should(($swatch) => {
-                    expect($swatch.attr("id")).to.eq(idsBefore.swatch);
-                });
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                ($box) => {
-                    expect($box.attr("id")).to.eq(idsBefore.box);
-                },
-            );
-        },
-    );
+        cy.get(".jxgbox").should("contain.text", "power 3");
+        cy.contains(".jxgbox .JXGtext", "power 3").should("be.visible");
+
+        // The legend is redrawn in place, so its JSXGraph objects — and hence
+        // the SVG nodes they render to — are the same ones as before.
+        cy.get(".jxgbox svg [stroke='#ff0000']")
+            .eq(1)
+            .should(($swatch) => {
+                expect($swatch.attr("id")).to.eq(idsBefore.swatch);
+            });
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            ($box) => {
+                expect($box.attr("id")).to.eq(idsBefore.box);
+            },
+        );
+    });
 
     it("a latex label keeps its text object when it changes", () => {
         cy.window().then(async (win) => {
@@ -593,80 +576,69 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         );
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a legend lays out from a label's full width",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a legend lays out from a label's full width", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph xMin="-100" xMax="0" yMin="-10" yMax="10">
         <function name="f">x^2</function>
         <legend boxed><label forObject="$f">a fairly long legend label</label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            // Every legend object is created at the graph's origin, which this
-            // graph puts hard against the board's right edge — where an absolutely
-            // positioned label would have no room to stand at its full width. The
-            // label is kept on one line, so it is measured, and the box around it
-            // drawn, from the width it will actually be drawn at.
-            cy.contains(
-                ".jxgbox .JXGtext",
-                "a fairly long legend label",
-            ).should("be.visible");
-            assertLabelInsideBox("a fairly long legend label");
-        },
-    );
+        // Every legend object is created at the graph's origin, which this
+        // graph puts hard against the board's right edge — where an absolutely
+        // positioned label would have no room to stand at its full width. The
+        // label is kept on one line, so it is measured, and the box around it
+        // drawn, from the width it will actually be drawn at.
+        cy.contains(".jxgbox .JXGtext", "a fairly long legend label").should(
+            "be.visible",
+        );
+        assertLabelInsideBox("a fairly long legend label");
+    });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a legend follows a label that grows where it stands",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a legend follows a label that grows where it stands", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <textInput name="ti" prefill="short" />
     <graph>
         <function name="f">x^2</function>
         <legend boxed><label forObject="$f">$ti</label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            let labelId;
-            cy.contains(".jxgbox .JXGtext", "short").then(($label) => {
-                labelId = $label.attr("id");
-                expect(labelId).to.be.a("string").and.not.be.empty;
-            });
+        let labelId;
+        cy.contains(".jxgbox .JXGtext", "short").then(($label) => {
+            labelId = $label.attr("id");
+            expect(labelId).to.be.a("string").and.not.be.empty;
+        });
 
-            const grown = "a considerably longer legend label";
-            cy.get("#ti_input").clear().type(`${grown}{enter}`);
+        const grown = "a considerably longer legend label";
+        cy.get("#ti_input").clear().type(`${grown}{enter}`);
 
-            // The label is the object that was already there, so it is measured
-            // where it was last drawn: hard against the graph's right edge, where
-            // this right-aligned legend had put it while it was short. Kept on one
-            // line it still measures its full width, so the legend moves left to
-            // make room for it instead of being stuck at the width it had.
-            cy.contains(".jxgbox .JXGtext", grown).should(($label) => {
-                expect($label.attr("id")).to.eq(labelId);
-            });
-            assertLabelInsideBox(grown);
-        },
-    );
+        // The label is the object that was already there, so it is measured
+        // where it was last drawn: hard against the graph's right edge, where
+        // this right-aligned legend had put it while it was short. Kept on one
+        // line it still measures its full width, so the legend moves left to
+        // make room for it instead of being stuck at the width it had.
+        cy.contains(".jxgbox .JXGtext", grown).should(($label) => {
+            expect($label.attr("id")).to.eq(labelId);
+        });
+        assertLabelInsideBox(grown);
+    });
 
     knownFailure(
         "#2921",
@@ -923,16 +895,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a legend follows entries being added and removed",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a legend follows entries being added and removed", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="n" prefill="2" />
     <graph>
         <repeatForSequence length="$n" indexName="i">
@@ -945,46 +913,45 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         </legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(".jxgbox .JXGtext", "curve 2").should("be.visible");
-            cy.get(".jxgbox").should("not.contain.text", "curve 3");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
+                },
+                "*",
             );
+        });
 
-            // A third entry: the legend gains a swatch and a label, and its box
-            // grows to hold them.
-            cy.get("#n textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
+        cy.contains(".jxgbox .JXGtext", "curve 2").should("be.visible");
+        cy.get(".jxgbox").should("not.contain.text", "curve 3");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
 
-            cy.contains(".jxgbox .JXGtext", "curve 3").should("be.visible");
-            cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
+        // A third entry: the legend gains a swatch and a label, and its box
+        // grows to hold them.
+        cy.get("#n textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
 
-            // Down to one entry: the swatches and labels of the other two are
-            // taken off the board rather than left behind.
-            cy.get("#n textarea").type("{end}{backspace}1{enter}", {
-                force: true,
-            });
+        cy.contains(".jxgbox .JXGtext", "curve 3").should("be.visible");
+        cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
 
-            cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
-            cy.get(".jxgbox").should("not.contain.text", "curve 2");
-            cy.get(".jxgbox").should("not.contain.text", "curve 3");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-        },
-    );
+        // Down to one entry: the swatches and labels of the other two are
+        // taken off the board rather than left behind.
+        cy.get("#n textarea").type("{end}{backspace}1{enter}", {
+            force: true,
+        });
+
+        cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
+        cy.get(".jxgbox").should("not.contain.text", "curve 2");
+        cy.get(".jxgbox").should("not.contain.text", "curve 3");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+    });
 
     knownFailure(
         "#2921",
@@ -1059,16 +1026,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         );
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a hidden legend draws nothing",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a hidden legend draws nothing", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <booleanInput name="hideLegend" />
     <graph>
         <function name="f" styleNumber="10">x^2</function>
@@ -1081,79 +1044,69 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <styleDefinition styleNumber="10" lineColor="#ff0000" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            // Shown: the function's curve plus the legend's swatch, and the box.
-            cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
+                },
+                "*",
             );
+        });
 
-            // Hidden: only the curve is left, and no box is painted over it.
-            cy.get("#hideLegend").click();
-            cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 1);
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "not.exist",
-            );
+        // Shown: the function's curve plus the legend's swatch, and the box.
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
 
-            // Unhidden: the legend comes back whole.
-            cy.get("#hideLegend").click();
-            cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-        },
-    );
+        // Hidden: only the curve is left, and no box is painted over it.
+        cy.get("#hideLegend").click();
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 1);
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "not.exist",
+        );
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a right-aligned legend stays against the right edge when the x range changes",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+        // Unhidden: the legend comes back whole.
+        cy.get("#hideLegend").click();
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+    });
+
+    it("a right-aligned legend stays against the right edge when the x range changes", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="xMax" prefill="10" />
     <graph xMin="0" xMax="$xMax" yMin="-10" yMax="10">
         <function name="f">x</function>
         <legend boxed position="upperRight"><label forObject="$f">a fairly long legend label</label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(
-                ".jxgbox .JXGtext",
-                "a fairly long legend label",
-            ).should("be.visible");
-            assertBoxAgainstRightEdge("a fairly long legend label");
-
-            cy.get("#xMax textarea").type(
-                "{end}{backspace}{backspace}360{enter}",
-                {
-                    force: true,
                 },
+                "*",
             );
-            cy.get(".jxgbox").should("contain.text", "300");
-            assertBoxAgainstRightEdge("a fairly long legend label");
+        });
 
-            cy.get("#xMax textarea").type(
-                "{end}{backspace}{backspace}{backspace}10{enter}",
-                { force: true },
-            );
-            cy.get(".jxgbox").should("not.contain.text", "300");
-            assertBoxAgainstRightEdge("a fairly long legend label");
-        },
-    );
+        cy.contains(".jxgbox .JXGtext", "a fairly long legend label").should(
+            "be.visible",
+        );
+        assertBoxAgainstRightEdge("a fairly long legend label");
+
+        cy.get("#xMax textarea").type("{end}{backspace}{backspace}360{enter}", {
+            force: true,
+        });
+        cy.get(".jxgbox").should("contain.text", "300");
+        assertBoxAgainstRightEdge("a fairly long legend label");
+
+        cy.get("#xMax textarea").type(
+            "{end}{backspace}{backspace}{backspace}10{enter}",
+            { force: true },
+        );
+        cy.get(".jxgbox").should("not.contain.text", "300");
+        assertBoxAgainstRightEdge("a fairly long legend label");
+    });
 
     knownFailure(
         "#2921",
@@ -1210,16 +1163,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             assertBoxAgainstRightEdge("a fairly long legend label");
         },
     );
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a left-aligned boxed legend stays sized to its label when the x range changes or the graph is resized",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a left-aligned boxed legend stays sized to its label when the x range changes or the graph is resized", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="xMax" prefill="10" />
     <mathInput name="w" prefill="450" />
     <graph width="$w" xMin="0" xMax="$xMax" yMin="-10" yMax="10">
@@ -1227,41 +1176,36 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <legend boxed position="upperLeft"><label forObject="$f">a fairly long legend label</label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(
-                ".jxgbox .JXGtext",
-                "a fairly long legend label",
-            ).should("be.visible");
-            assertBoxFitsLabel("a fairly long legend label");
-
-            cy.get("#xMax textarea").type(
-                "{end}{backspace}{backspace}360{enter}",
-                {
-                    force: true,
                 },
+                "*",
             );
-            cy.get(".jxgbox").should("contain.text", "300");
-            assertBoxFitsLabel("a fairly long legend label");
+        });
 
-            let startWidth;
-            cy.get(".jxgbox").then(($board) => {
-                startWidth = $board[0].getBoundingClientRect().width;
-            });
-            cy.get("#w textarea").type(
-                "{end}{backspace}{backspace}{backspace}250{enter}",
-                { force: true },
-            );
-            cy.get(".jxgbox").should(($board) => {
-                expect(
-                    $board[0].getBoundingClientRect().width,
-                    "board width after narrowing",
-                ).to.be.lessThan(0.8 * startWidth);
-            });
-            assertBoxFitsLabel("a fairly long legend label");
-        },
-    );
+        cy.contains(".jxgbox .JXGtext", "a fairly long legend label").should(
+            "be.visible",
+        );
+        assertBoxFitsLabel("a fairly long legend label");
+
+        cy.get("#xMax textarea").type("{end}{backspace}{backspace}360{enter}", {
+            force: true,
+        });
+        cy.get(".jxgbox").should("contain.text", "300");
+        assertBoxFitsLabel("a fairly long legend label");
+
+        let startWidth;
+        cy.get(".jxgbox").then(($board) => {
+            startWidth = $board[0].getBoundingClientRect().width;
+        });
+        cy.get("#w textarea").type(
+            "{end}{backspace}{backspace}{backspace}250{enter}",
+            { force: true },
+        );
+        cy.get(".jxgbox").should(($board) => {
+            expect(
+                $board[0].getBoundingClientRect().width,
+                "board width after narrowing",
+            ).to.be.lessThan(0.8 * startWidth);
+        });
+        assertBoxFitsLabel("a fairly long legend label");
+    });
 });

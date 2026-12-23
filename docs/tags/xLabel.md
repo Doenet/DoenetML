@@ -29,12 +29,6 @@ expect:
         g: { xLabel: time, xLabelHasLatex: false, yLabel: "" }
     references:
         - { ref: $g.xLabel, value: time }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $g.xLabel is an unknown property"
-        fails:
-            - "after the load: $g.xLabel is"
 ```
 
 ```yaml case
@@ -62,12 +56,6 @@ steps:
               g: { xLabel: Time seconds }
           references:
               - { ref: $g.xLabel, value: Time seconds }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $g.xLabel is an unknown property"
-        fails:
-            - "after step 1 (typeText): $g.xLabel is"
 ```
 
 ```yaml case
@@ -109,12 +97,6 @@ expect:
         g: { xLabel: b }
     references:
         - { ref: $g.xLabel, value: b }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $g.xLabel is an unknown property"
-        fails:
-            - "after the load: $g.xLabel is"
 ```
 
 ```yaml case
@@ -129,12 +111,6 @@ expect:
         h: { xLabel: other }
     references:
         - { ref: $h.xLabel, value: other }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $h.xLabel is an unknown property"
-        fails:
-            - "after the load: $h.xLabel is"
 ```
 
 ```yaml case
@@ -153,12 +129,6 @@ expectedFailures:
         reason: "no error box follows the graph"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "the error is marked at the whole graph"
-        fails:
-            - 'after the load: no error at "xLabel=\"x\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph name=\"g\" xLabel=\"x\"/>"'
 ```
 
 ### xLabel.hidden: a hidden `<xLabel>` isn't drawn, and the graph's `xLabel` still reads it
@@ -192,12 +162,6 @@ expectedFailures:
         reason: "the hidden label is drawn"
         fails:
             - "after the load: renders g: xLabel"
-    cells:
-        ref: "#3000"
-        reason: "a graph has no xLabel property"
-        fails:
-            - "after the load: $g.xLabel is"
-            - "after step 1 (setBoolean): $g.xLabel is"
 ```
 
 ## Outside a graph
@@ -227,13 +191,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<xLabel name=\"xl\">time</xLabel>"'
-    cells:
-        ref: "#4061, #3000"
-        reason: "no warning, and the reference shows nothing"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
-            - 'after the load: no warning at "<xLabel name=\"xl\">time</xLabel>"'
 ```
 
 ```yaml case
@@ -246,10 +203,4 @@ expect:
         - { name: p, shows: "time" }
     renders:
         g: { xLabel: time }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and the reference shows nothing"
-        fails:
-            - "after the load: p shows"
 ```

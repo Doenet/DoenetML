@@ -3,7 +3,7 @@
 // (https://github.com/XimeraProject/server/blob/master/public/javascripts/youtube.js).
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { DescriptionAsDetails, DescriptionPopover } from "./_description";
+import { childDescription } from "./_description";
 import { useT } from "../../i18n";
 import { useYouTubeApi } from "./_use-youtube-api";
 import {
@@ -11,10 +11,11 @@ import {
     type VideoSample,
     type VideoWatchRecord,
 } from "./_video-watch-tracker";
-import { blockLayout, inlineLayout } from "./_media-layout";
+import { MediaFrame } from "./_media-layout";
 import "./video.css";
 import { useCoreAction } from "./_core-action";
 import { useElementId } from "../utils";
+import { sizeToCss } from "./_size";
 
 type VideoData = {
     props: {
@@ -39,11 +40,6 @@ type VideoData = {
         time?: number;
     };
 };
-
-function widthCss(width: VideoData["props"]["width"] | undefined) {
-    if (!width || !Number.isFinite(width.size)) return undefined;
-    return width.isAbsolute ? `${width.size}px` : `${width.size}%`;
-}
 
 /** The file type a `<source>` names from its URL's extension. */
 function videoType(source: string) {
@@ -342,7 +338,7 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
 
     if (props.hidden) return null;
 
-    const mediaWidth = widthCss(props.width);
+    const mediaWidth = sizeToCss(props.width);
     const videoStyle: React.CSSProperties = {
         maxWidth: "100%",
         width: mediaWidth,
@@ -356,17 +352,11 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
         (child) => typeof child !== "string",
     );
     const inline = props.displayMode === "inline";
-    let descriptionId: string | undefined = undefined;
-    let description: React.ReactNode = null;
-    if (descriptionChild) {
-        descriptionId = `${id}-description-content`;
-        const content = <div id={descriptionId}>{descriptionChild}</div>;
-        description = inline ? (
-            <DescriptionPopover>{content}</DescriptionPopover>
-        ) : (
-            <DescriptionAsDetails>{content}</DescriptionAsDetails>
-        );
-    }
+    const { descriptionId, description } = childDescription(
+        descriptionChild,
+        id,
+        inline,
+    );
 
     let videoTag: React.ReactNode;
     if (props.youtube) {
@@ -405,38 +395,15 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
         videoTag = <span id={id}></span>;
     }
 
-    if (inline) {
-        return (
-            <div
-                tabIndex={0}
-                className="video"
-                id={`${id}-container`}
-                style={inlineLayout.outerStyle}
-            >
-                <div style={inlineLayout.innerStyle}>
-                    {videoTag}
-                    {description}
-                </div>
-            </div>
-        );
-    }
-    const { outerStyle, innerStyle, mediaContainerStyle, mediaColumnStyle } =
-        blockLayout(props.horizontalAlign, mediaWidth);
     return (
-        <div
-            tabIndex={0}
-            className="video"
-            id={`${id}-container`}
-            style={outerStyle}
-        >
-            <div style={innerStyle}>
-                <div style={mediaContainerStyle}>{videoTag}</div>
-                {description && (
-                    <div style={mediaContainerStyle}>
-                        <div style={mediaColumnStyle}>{description}</div>
-                    </div>
-                )}
-            </div>
-        </div>
+        <MediaFrame
+            id={id}
+            inline={inline}
+            horizontalAlign={props.horizontalAlign}
+            mediaWidth={mediaWidth}
+            media={videoTag}
+            description={description}
+            container={{ tabIndex: 0, className: "video" }}
+        />
     );
 };

@@ -19,6 +19,23 @@ fn item_ref_prop(i: usize) -> RefProp {
     RefProp::of(Role::Item.ty(), PropSel::At(PropAt::Position(i)))
 }
 
+/// A repeat's `values`: the list of its iterations' values (ADR 0041
+/// decision 5, #3822), as its table declares it.
+/// A repeat's list of its iterations' products (ADR 0136).
+pub(super) fn repeat_products() -> Source {
+    Source::aggregate(crate::components::Aggregate {
+        op: AggOp::Products,
+        over: crate::components::Collection::Iterations,
+    })
+}
+
+pub(super) fn repeat_values() -> Source {
+    Source::aggregate(crate::components::Aggregate {
+        op: AggOp::Values { first: None },
+        over: crate::components::Collection::Iterations,
+    })
+}
+
 /// Planning, `<functionIterates>` and `<repeat for>` over its iterates. Reads
 /// the record and what outlining settled, never another element's plan (ADR
 /// 0029).
@@ -52,6 +69,46 @@ impl<'a> Planning<'a> {
         let Body::Repeat { template: sub } = self.rd.own_row(t, e).body else {
             unreachable!("a functionIterates has a body template")
         };
+        // No `numIterates`: an error at the tag, and no iterates (its
+        // default 0). One below 0, written, an error at it, and none
+        // either; the clamp makes it 0 (#4299).
+        match d.attr(el, "numIterates") {
+            None => self.ar.error_at(
+                el,
+                &Error::IteratesCannot(
+                    "<functionIterates> needs `numIterates`, how many iterates it makes: it has none"
+                        .into(),
+                ),
+            ),
+            Some(a) => {
+                if let Some(text) = self.rd.attr_text(a)
+                    && text.trim().parse::<f64>().is_ok_and(|v| v < 0.0)
+                {
+                    self.ar.error_at(
+                        el,
+                        &Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        },
+                    );
+                }
+            }
+        }
+        // No `function`: an error at the tag, and no iterates (#4299).
+        if d.attr(el, "function").is_none() {
+            self.ar.error_at(
+                el,
+                &Error::IteratesCannot(
+                    "<functionIterates> needs `function`, the function it iterates: it has no iterates"
+                        .into(),
+                ),
+            );
+            // Its initial value is read all the same, so it is no
+            // attribute nothing reads.
+            let _ = self.plan_initial_value(t, scope, el, 1);
+            self.plan_blank_iterates(t, e, sub, true);
+            return Ok(());
+        }
         let fm = self.attr_macro(el, "functionIterates", "function")?;
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, fm)?;
         self.rd.referent_type(
@@ -82,12 +139,39 @@ impl<'a> Planning<'a> {
             Some(entries) if entries.len() > 1 => entries.len(),
             _ => 1,
         };
-        if n != vars.len() || n > MAX_TUPLE {
+        if n > MAX_TUPLE || vars.len() > MAX_TUPLE {
             return Err(Error::Unsupported(format!(
-                "iterating a function of {} variables with {} values (they must match, at most {MAX_TUPLE})",
+                "iterating a function of {} variables with {} values (at most {MAX_TUPLE})",
                 vars.len(),
                 n
             )));
+        }
+        // As many outputs as inputs, and an initial value written with as
+        // many entries: else an error at `function`, and each iterate a
+        // blank (#4299).
+        let written_initial = self.written_initial_entries(t, scope, el)?;
+        if n != vars.len() || written_initial.is_some_and(|m| m != n) {
+            let why = if n != vars.len() {
+                format!(
+                    "the function has {} inputs and {} outputs, so it can't be iterated: each iterate is a blank",
+                    vars.len(),
+                    n
+                )
+            } else {
+                format!(
+                    "the function has {n} inputs, and the initial value {} entries: each iterate is a blank",
+                    written_initial.unwrap_or(0)
+                )
+            };
+            self.ar.error_at(
+                el,
+                &Error::AtAttr {
+                    attr: "function".into(),
+                    error: Box::new(Error::IteratesCannot(why)),
+                },
+            );
+            self.plan_blank_iterates(t, e, sub, false);
+            return Ok(());
         }
         // The initial value's entries, in its table.
         let firsts = self.plan_initial_value(t, scope, el, n)?;
@@ -103,7 +187,10 @@ impl<'a> Planning<'a> {
             ports.initialEntry8,
         ];
         let initial = if n == 1 {
-            Source::computed(OpSpec::Sym(SymKind::NumberAsMath), vec![entry_ports[0]])
+            Source::computed(
+                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                vec![entry_ports[0]],
+            )
         } else {
             Source::computed(
                 OpSpec::Sym(SymKind::Tuple {
@@ -200,6 +287,70 @@ impl<'a> Planning<'a> {
         }
         self.tables[sub.index()].plans[0].props = prop::tuple::props_of(entries);
         Ok(())
+    }
+
+    /// `<functionIterates>` `e` of template `t` with blank iterates, its
+    /// body `sub`: none at all with `none` (its count 0), else as many as
+    /// its count, each a blank (#4299).
+    fn plan_blank_iterates(&mut self, t: TemplateId, e: ElemId, sub: TemplateId, none: bool) {
+        let ports = function_iterates::Props::PORTS;
+        let blank = Source::constant(crate::program::MISSING);
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        for port in [
+            ports.initialEntry1,
+            ports.initialEntry2,
+            ports.initialEntry3,
+            ports.initialEntry4,
+            ports.initialEntry5,
+            ports.initialEntry6,
+            ports.initialEntry7,
+            ports.initialEntry8,
+        ] {
+            props[port.index()] = blank.clone();
+        }
+        props[ports.numDimensions.index()] = Source::constant(1.0);
+        props[ports.initialValue.index()] = Source::computed(
+            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            vec![ports.initialEntry1],
+        );
+        if none {
+            props[ports.count.index()] = Source::constant(0.0);
+        }
+        props[ports.iterates.index()] = Source::aggregate(Aggregate {
+            op: AggOp::Values { first: None },
+            over: Collection::Iterations,
+        });
+        props[ports.allIteratesWithInitial.index()] = Source::aggregate(Aggregate {
+            op: AggOp::Values {
+                first: Some(crate::limits::byte(ports.initialValue.index())),
+            },
+            over: Collection::Iterations,
+        });
+        self.tables[sub.index()].plans[0].props = prop::tuple::props_of(vec![blank]);
+    }
+
+    /// How many entries a `<functionIterates>`' `initialValue` is written
+    /// with, when it is math text (`1`, `(1, 2)`); None for a reference,
+    /// whose size the run may decide.
+    fn written_initial_entries(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        el: NodeId,
+    ) -> Result<Option<usize>> {
+        let d = self.rd.dast;
+        let Some(a) = d.attr(el, "initialValue") else {
+            return Ok(None);
+        };
+        if self.rd.single_macro(a).is_some() {
+            return Ok(None);
+        }
+        let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
+        let (toks, _) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
+        Ok(Some(match expr::tuple_entries(&toks) {
+            Some(entries) if entries.len() > 1 => entries.len(),
+            _ => 1,
+        }))
     }
 
     /// The entries of `f`'s text `toks`, each variable replaced by the
@@ -381,6 +532,21 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // Over a list of components, its items, objects of one type
+        // (LISTS-2.5, REPEATS-2.1): as over several references to them.
+        if self.has_item(t, e)
+            && body[0]
+                .component_type
+                .typing()
+                .is_some_and(|k| k.kind == crate::components::types::TypeKind::Object)
+            && let Some(refs) = self.item_refs(t, fp)
+        {
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+            for &q in &refs {
+                crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
+            }
+            return self.plan_object_refs(t, e, sub, body[0].component_type, refs);
+        }
         // One number, text or boolean: one item, as a literal list's
         // reference is (REPEATS-2.1).
         if self.ar.refs[fp.index()].prop.is_none()
@@ -445,6 +611,8 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count: Source::reference(count),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
+            products: repeat_products(),
             hide: self.repeat_hide(t, e),
         }
         .into_vec();
@@ -549,7 +717,9 @@ impl<'a> Planning<'a> {
     fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
         let index = (1..body.len()).find(|&i| {
             let x = &body[i];
-            x.node == NodeId::NONE && x.component_type.plays(Role::Index)
+            x.node == NodeId::NONE
+                && x.source == NodeId::NONE
+                && x.component_type.plays(Role::Index)
         })?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
@@ -608,7 +778,7 @@ impl<'a> Planning<'a> {
                 plan.prop = Some(RefProp::of(ty, sel));
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
-                        terms: vec![IndexTerm::Cell(index)],
+                        terms: vec![IndexTerm::Cell(index, false)],
                     },
                     width: EntryIndex::IN_HANDLE,
                 });
@@ -631,6 +801,8 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
                 count,
                 numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                values: repeat_values(),
+                products: repeat_products(),
                 hide,
             }
             .into_vec();
@@ -687,6 +859,8 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
                     count,
                     numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                    values: repeat_values(),
+                    products: repeat_products(),
                     hide,
                 }
                 .into_vec();
@@ -798,7 +972,9 @@ impl<'a> Planning<'a> {
                 // index outlining made beside the item.
                 let index = (1..body.len()).find(|&i| {
                     let x = &body[i];
-                    x.node == NodeId::NONE && x.component_type.plays(Role::Index)
+                    x.node == NodeId::NONE
+                        && x.source == NodeId::NONE
+                        && x.component_type.plays(Role::Index)
                 })?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
@@ -814,7 +990,7 @@ impl<'a> Planning<'a> {
                 });
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
-                        terms: vec![IndexTerm::Cell(index)],
+                        terms: vec![IndexTerm::Cell(index, false)],
                     },
                     width: 1,
                 });
@@ -839,6 +1015,8 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count,
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
+            products: repeat_products(),
             hide,
         }
         .into_vec();
@@ -865,18 +1043,35 @@ impl<'a> Planning<'a> {
         d.attr(el, "for");
         let scope = self.rd.own_row(t, e).name_scope;
         let macros = super::repeat_literal::refs_for(d, el).expect("several references");
-        let n = macros.len();
-        let mut refs = Vec::with_capacity(n);
+        let mut refs = Vec::with_capacity(macros.len());
         for m in macros {
             let q = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
             refs.push(q);
         }
+        self.plan_object_refs(t, e, sub, it, refs)
+    }
+
+    /// Repeat `e` of template `t` (body `sub`) over the components `refs`
+    /// name, each of type `it`: as many iterations as references, its
+    /// item of that type, each prop chosen among theirs by the
+    /// iteration's position.
+    fn plan_object_refs(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        it: ComponentType,
+        refs: Vec<RefId>,
+    ) -> Result<()> {
+        let n = refs.len();
         let own_type = self.rd.own_row(t, e).component_type;
         let mut wiring = ElemWiring::of(own_type);
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::constant(n as f64),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
+            products: repeat_products(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
@@ -885,7 +1080,7 @@ impl<'a> Planning<'a> {
         let mut hidden = vec![Source::Leaf(Leaf::Scope(ScopeConst::IterIndex))];
         let mut props = Vec::with_capacity(n_table);
         for (i, def) in defs.iter().enumerate() {
-            if matches!(def.from, PropFrom::Hold) {
+            if matches!(def.from, PropFrom::Hold | PropFrom::Style) {
                 props.push(Source::absent());
                 continue;
             }
@@ -944,6 +1139,8 @@ impl<'a> Planning<'a> {
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::own(count),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
+            products: repeat_products(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
@@ -981,6 +1178,8 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count,
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            values: repeat_values(),
+            products: repeat_products(),
             hide,
         }
         .into_vec();

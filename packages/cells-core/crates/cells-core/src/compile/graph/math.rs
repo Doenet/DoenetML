@@ -279,6 +279,7 @@ impl<'c> Stamp<'c> {
             math,
             shaped,
             blank: false,
+            lone: matches!(self.c.plans.arena.get(id), Expr::Cell(_)),
         });
         Def::op(GraphOp::Template(template), leaves)
     }
@@ -305,6 +306,18 @@ impl<'c> Stamp<'c> {
                 }
                 // A capped list read whole: one value of its live entries
                 // (ADR 0041 decision 2), as a build binds it.
+                // A list in one math cell alone in parentheses: the tuple
+                // of its entries, as a build binds it (LISTS-2.9).
+                Some(&LeafShape::ListTuple) => {
+                    shaped.push(None);
+                    let (target, label) = self.one_ref(p, t);
+                    let target = self.math_target(target).unwrap_or(target);
+                    let node = self.op(t, OpSpec::Sym(SymKind::ListAsTuple), vec![target]);
+                    self.label(node, target, &label);
+                    math.push(true);
+                    leaves.push(self.leaf(node, t, &label));
+                    continue;
+                }
                 Some(&LeafShape::Live { width, tuple }) => {
                     shaped.push(None);
                     let (node, label) = self.live_list(p, t, width, tuple);
@@ -448,6 +461,7 @@ impl<'c> Stamp<'c> {
             math,
             shaped,
             blank: value.is_some(),
+            lone: false,
         });
         Def::op(GraphOp::Template(template), leaves)
     }

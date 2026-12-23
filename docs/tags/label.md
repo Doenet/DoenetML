@@ -274,26 +274,18 @@ expectedFailures:
         ref: "#4375, #4614, #3178"
         reason: "value is NaN (#4375), a label has no text or latex (#4614), and no warning (#3178)"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after the load: no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after the load: no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 1 (typeText): p shows"
-            - 'after step 1 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after step 1 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 1 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.text"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 2 (typeText): p shows"
-            - 'after step 2 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.text"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 3 (typeText): p shows"
-            - 'after step 3 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.text"'
@@ -347,16 +339,16 @@ expectedFailures:
             - "after step 1 (typeText): p shows"
             - "after step 2 (typeText): p shows"
             - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
             - "after step 4 (click): p shows"
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw\"'
             - "after step 5 (typeText): p shows"
-            - 'after step 5 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 5 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uw\"'
             - "after step 6 (typeText): p shows"
-            - 'after step 6 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 6 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uw\"'
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
+            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
+            - "after step 5 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
+            - "after step 5 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
+            - "after step 6 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
+            - "after step 6 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
 ```
 
 ```yaml case

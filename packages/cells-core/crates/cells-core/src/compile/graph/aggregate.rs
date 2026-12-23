@@ -64,6 +64,92 @@ impl<'c> Stamp<'c> {
         self.num_columns_all();
         self.grids();
         self.value_lists();
+        self.spreadsheets();
+    }
+
+    /// Every spreadsheet's placed cells, as a build places them (ADR
+    /// 0134): how far they reach, a counted value, placed over the one
+    /// iteration the graph stamps; and its grid's place's text, the one
+    /// place standing for every place, any of the cells under the
+    /// spreadsheet or the place's own `typed`, whichever a build places
+    /// there: a choose over all of them, each read and each written.
+    fn spreadsheets(&mut self) {
+        use crate::components::containers::spreadsheet::placement::{self, Part, Sheet};
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            let Some(sheet) = Sheet::of(self.component_type(c)) else {
+                continue;
+            };
+            let placed = placement::place(&*self, c);
+            if !placed.looked_through {
+                for k in &placed.displaced {
+                    if let Comp::Elem(kt, ke) = *k {
+                        let node = self.c.plans.templates[kt.index()].row(ke).node;
+                        if node != NodeId::NONE {
+                            self.g.displaced_cells.push(node);
+                        }
+                    }
+                }
+            }
+            for (at, v) in [(sheet.rows_at, placed.rows), (sheet.cols_at, placed.cols)] {
+                let s = self.slot(c, at);
+                self.g.counted.push(s);
+                self.set(s, Def::Const(Some(v as f64)));
+            }
+            // Every cell under it, whatever its place.
+            let mut cells = Vec::new();
+            let mut stack = self.children(c);
+            while let Some(k) = stack.pop() {
+                let ty = self.component_type(k);
+                if ty == sheet.grid {
+                    continue;
+                }
+                if placement::part_of(ty) == Part::Cell {
+                    cells.push(self.slot(k, sheet.cell_text));
+                } else {
+                    stack.extend(self.children(k));
+                }
+            }
+            let grid = self
+                .children(c)
+                .into_iter()
+                .find(|&k| self.component_type(k) == sheet.grid);
+            let Some(Comp::Elem(gt, ge)) = grid else {
+                continue;
+            };
+            let Some(p) = self.grid_box(gt, ge) else {
+                continue;
+            };
+            let pt = self.template_of(p);
+            // Which one a build places: a value of the place's scope.
+            let which = self.value(pt, Def::Const(Some(0.0)));
+            self.g.scope_leaves.insert(which, ScopeLeaf::Varies);
+            let mut inputs = vec![self.slot(p, sheet.place_typed)];
+            inputs.extend(cells);
+            // A choose reads at most so many: chooses of chooses past it.
+            while inputs.len() > 200 {
+                let chunks: Vec<Vec<GraphNode>> = inputs.chunks(200).map(<[_]>::to_vec).collect();
+                inputs = chunks
+                    .into_iter()
+                    .map(|chunk| {
+                        let n = crate::limits::byte(chunk.len());
+                        let args = std::iter::once(which).chain(chunk).collect();
+                        self.op(pt, OpSpec::Vec(crate::program::VecOp::Choose { n }), args)
+                    })
+                    .collect();
+            }
+            let n = crate::limits::byte(inputs.len());
+            let args = std::iter::once(which).chain(inputs).collect();
+            let s = self.slot(p, sheet.place_text);
+            self.set(
+                s,
+                Def::op(
+                    GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { n })),
+                    args,
+                ),
+            );
+        }
     }
 
     /// Every list of its iterations' values ([`AggOp::Values`]), as a
@@ -73,37 +159,110 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
-            let lists: Vec<(usize, Option<u8>)> = self.c.plans.templates[t.index()]
-                .plan(e)
-                .props
-                .iter()
-                .enumerate()
-                .filter_map(|(pi, p)| match p {
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Values { first },
-                        over: Collection::Iterations,
-                    })) => Some((pi, *first)),
-                    _ => None,
-                })
-                .collect();
-            for (pi, first) in lists {
+            // Each a list of values, or of products where each iteration
+            // holds several (ADR 0136).
+            let lists: Vec<(usize, Option<u8>, Collection, bool)> = self.c.plans.templates
+                [t.index()]
+            .plan(e)
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Values { first },
+                    over: over @ (Collection::Iterations | Collection::Gathered),
+                })) => Some((pi, *first, *over, false)),
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Products,
+                    over: over @ Collection::Iterations,
+                })) => Some((pi, None, *over, true)),
+                _ => None,
+            })
+            .collect();
+            for (pi, first, over, products) in lists {
+                // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<GraphNode> = first
                     .map(|f| self.slot(c, usize::from(f)))
                     .into_iter()
+                    .flat_map(|s| [s, s])
                     .collect();
-                if let Body::Repeat { template } = self.c.plans.templates[t.index()].row(e).body {
-                    let item = Comp::Elem(template, ElemId::from_index(0));
+                let items: Vec<Comp> = match over {
+                    // A collect's copies, each a stand-in for every
+                    // iteration it gathers from.
+                    Collection::Gathered => self
+                        .collected
+                        .get(&(t, e))
+                        .map(|(copies, _)| copies.clone())
+                        .unwrap_or_default(),
+                    _ => match self.c.plans.templates[t.index()].row(e).body {
+                        // A function iterates': its item. A repeat's: the
+                        // components of the one iteration the graph stamps.
+                        Body::Repeat { template }
+                            if self.component_type(c).def().machinery
+                                == Some(crate::components::Machinery::FunctionIterates) =>
+                        {
+                            vec![Comp::Elem(template, ElemId::from_index(0))]
+                        }
+                        Body::Repeat { template } => self.root_children(template),
+                        _ => Vec::new(),
+                    },
+                };
+                // The one stamped iteration's components: an entry's worth.
+                let per = crate::limits::byte(items.len());
+                for item in items {
                     let ty = self.component_type(item);
-                    if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
-                        inputs.push(self.slot(item, at));
-                    }
+                    // The expression its value stands for, a math's handle,
+                    // and the value, a lowered math's or a number's number.
+                    let coords = ty
+                        .lists_as_coords()
+                        .then(|| ty.default_sel())
+                        .flatten()
+                        .and_then(|sel| self.sel_slots(item, sel));
+                    let pair = match (coords, ty.math_list_ports()) {
+                        // A point's or a vector's coordinates: the tuple of
+                        // them, one alone its number.
+                        (Some(xs), _) => {
+                            let missing = self.missing();
+                            let xs: Vec<GraphNode> =
+                                xs.into_iter().map(|x| x.unwrap_or(missing)).collect();
+                            match xs[..] {
+                                [one] => (self.constant(f64::NAN), one),
+                                _ => {
+                                    let n = crate::limits::byte(xs.len());
+                                    let tuple =
+                                        self.op(t, OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), xs);
+                                    (tuple, self.constant(f64::NAN))
+                                }
+                            }
+                        }
+                        (None, Some((expr, value))) => (
+                            match expr {
+                                Some(x) => self.slot(item, x),
+                                None => self.constant(f64::NAN),
+                            },
+                            self.slot(item, value),
+                        ),
+                        // A value the element types: read as a number here;
+                        // the build reads it as its cell is typed.
+                        (None, None) => match ty
+                            .value_typed_by_element()
+                            .then(|| ty.default_prop().and_then(|p| ty.prop_index(p)))
+                            .flatten()
+                        {
+                            Some(value) => (self.constant(f64::NAN), self.slot(item, value)),
+                            None => (self.constant(f64::NAN), self.constant(f64::NAN)),
+                        },
+                    };
+                    inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
                 self.g.counted.push(s);
-                self.set(
-                    s,
-                    Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)), inputs),
-                );
+                let kind = if products {
+                    SymKind::ListOfProducts { per }
+                } else {
+                    SymKind::ListOfMath
+                };
+                self.set(s, Def::op(GraphOp::Spec(OpSpec::Sym(kind)), inputs));
             }
         }
     }
@@ -193,6 +352,41 @@ impl<'c> Stamp<'c> {
             Body::Choice(cid) => !self.c.plans.choices[cid.index()].reactive,
             _ => false,
         }
+    }
+}
+
+/// The template graph's tree for placing a spreadsheet's cells (ADR
+/// 0130), one iteration standing for every iteration.
+impl crate::components::containers::spreadsheet::placement::PlaceTree for Stamp<'_> {
+    type C = Comp;
+
+    fn part(&self, c: Comp) -> crate::components::containers::spreadsheet::placement::Part {
+        crate::components::containers::spreadsheet::placement::part_of(self.component_type(c))
+    }
+
+    fn children(&self, c: Comp) -> Vec<Comp> {
+        Stamp::children(self, c)
+    }
+
+    /// As written on it, else on what it extends, as the build's.
+    fn attr(&self, c: Comp, name: &str) -> Option<String> {
+        let mut c = c;
+        for _ in 0..64 {
+            let Comp::Elem(t, e) = c else { return None };
+            let node = self.c.plans.templates[t.index()].row(e).node;
+            if node != NodeId::NONE
+                && let Some(text) =
+                    crate::components::containers::spreadsheet::placement::written_attr(
+                        self.c.dast,
+                        node,
+                        name,
+                    )
+            {
+                return Some(text);
+            }
+            c = *self.extends.get(&(t, e))?;
+        }
+        None
     }
 }
 

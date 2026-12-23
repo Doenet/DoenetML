@@ -10,6 +10,11 @@ import type {
 import type { LocaleData } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
+import { shareCompiledWasm } from "../../../cells-wasm";
+import {
+    createCoreWorkerHandle,
+    type CoreWorkerHandle,
+} from "../../core-worker-pool";
 import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
 import { isStaleLoad, sendDiagnostics } from "../../instance";
@@ -17,7 +22,9 @@ import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
-    reportScoreAndState,
+    holdStateSaves,
+    receiveStateReport,
+    releaseStateSaveHold,
     requestSolutionView,
     sendEvent,
 } from "../../../host";
@@ -106,28 +113,13 @@ export function leaveErrorState(
 }
 
 /**
- * Create the cells core's worker (`cells-worker.js`), wrapped in Comlink for
- * a nice async API, and a function that ends its thread. The prototype
- * viewer runs only the cells core.
+ * Start the document's cells core (`cells-worker.js`), wrapped in Comlink
+ * for a nice async API, and a function that ends it: on a worker of its
+ * own, or one shared with other documents (`../../core-worker-pool`). The
+ * prototype viewer runs only the cells core.
  */
-export function createWrappedCoreWorker(): {
-    worker: CoreWorker;
-    terminate: () => void;
-} {
-    const url = doenetGlobalConfig.doenetCellsWorkerUrl;
-    if (!url) {
-        throw Error(
-            "The prototype viewer needs the cells core's worker (cells-worker.js), which this build does not provide",
-        );
-    }
-    const worker = new Worker(url, {
-        type: "classic",
-    });
-
-    return {
-        worker: Comlink.wrap<DoenetCoreWorker>(worker),
-        terminate: () => worker.terminate(),
-    };
+export function createWrappedCoreWorker(): CoreWorkerHandle {
+    return createCoreWorkerHandle();
 }
 
 export const coreThunks = {
@@ -142,9 +134,18 @@ export const coreThunks = {
                 // There's already a worker loaded
                 return;
             }
-            const { worker, terminate } = createWrappedCoreWorker();
+            const { worker, terminate, dedicated } = createWrappedCoreWorker();
             instance.worker = worker;
             instance.terminate = terminate;
+            // A worker of the document's own takes the wasm the page compiled
+            // once for all its documents (about 9 MB a worker saved), before
+            // its core starts; on any failure it fetches its own.
+            if (dedicated) {
+                await shareCompiledWasm(
+                    worker,
+                    doenetGlobalConfig.doenetCellsWasmUrl,
+                );
+            }
         },
     ),
     /**
@@ -186,13 +187,59 @@ export const coreThunks = {
                 // host keeps the state opaquely, and `SPLICE.getState`'s
                 // answer is restored only for the same source
                 // (`../../../splice-get-state`).
-                const report = cidStamper(
-                    (stamped: ScoreAndStateReport) =>
-                        reportScoreAndState(instance.host, stamped),
-                    instance.loadSource ?? "",
+                // Hashed before the worker starts, so every report goes out
+                // at once with it. A hash that fails leaves the state
+                // without one, which `SPLICE.getState` then won't restore.
+                const cid = await cidFromText(instance.loadSource ?? "").catch(
+                    () => undefined,
                 );
+                if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({ flags, ...attempt });
-                await worker.setStateReporter(Comlink.proxy(report));
+                // A saved state another core or release wrote is refused, and
+                // the document starts fresh (#1944): known once the worker
+                // has it, before the load's first report, which would replace
+                // the saved work for good, so the reports are held from here
+                // (#2759). Each load finds it again; one that restores, or has
+                // no state, ends a hold raised for it.
+                // The cells worker's (`CellsCoreWorker.stateRestore`), not
+                // in the shared worker interface.
+                const restore = await (
+                    worker as unknown as {
+                        stateRestore?: () => Promise<string>;
+                    }
+                ).stateRestore?.();
+                if (isStaleLoad(instance, generation)) return;
+                if (restore === "otherCore" || restore === "otherRelease") {
+                    const held = flags.allowSaveState !== false;
+                    if (held) holdStateSaves(instance, "refused");
+                    dispatch(
+                        _coreReducerActions._setSavedStateRefused({ held }),
+                    );
+                } else {
+                    releaseStateSaveHold(instance, "refused");
+                    dispatch(_coreReducerActions._setSavedStateRefused(null));
+                }
+                // A report supersedes the mirror of what the throttle held
+                // back before it; a new mirror replaces the last. Both are
+                // kept back while the saves are held (`receiveStateReport`).
+                instance.pendingStateReport = undefined;
+                await worker.setStateReporter(
+                    Comlink.proxy((report: ScoreAndStateReport) =>
+                        receiveStateReport(instance, withCid(report, cid)),
+                    ),
+                );
+                // The cells worker has it (the prototype runs no other).
+                await (
+                    worker as Partial<
+                        Comlink.Remote<Required<DoenetCoreWorker>>
+                    >
+                ).setPendingStateReporter?.(
+                    Comlink.proxy((report: ScoreAndStateReport) =>
+                        receiveStateReport(instance, withCid(report, cid), {
+                            pending: true,
+                        }),
+                    ),
+                );
                 await worker.setEventSender(
                     Comlink.proxy((event: unknown) =>
                         sendEvent(instance.host, event),
@@ -355,6 +402,61 @@ export const coreThunks = {
             }
             await refreshDiagnostics(instance, worker);
         },
+
+    /**
+     * Submit every answer of the document, as the host's
+     * `SPLICE.submitAllAnswers` asks (`listenForSubmitAllAnswers`), and
+     * resolve with whether it succeeded, as `DocViewer`'s `callAction` on
+     * its document: `false` when there is no document loaded, or the action
+     * failed. The updates go in the store as a renderer's action's do.
+     */
+    submitAllAnswers:
+        () =>
+        async (
+            dispatch: AppDispatch,
+            getState: () => RootState,
+            instance: DoenetInstance,
+        ): Promise<boolean> => {
+            const worker = instance.worker;
+            const root = getState().dast.flatDastRoot;
+            const documentId = root.children
+                .map((child) =>
+                    typeof child === "object" && "id" in child
+                        ? child.id
+                        : undefined,
+                )
+                .find((id) => {
+                    const element =
+                        id === undefined ? undefined : root.elements[id];
+                    return (
+                        element !== undefined &&
+                        "name" in element &&
+                        element.name === "document"
+                    );
+                });
+            if (worker == null || documentId === undefined) return false;
+            try {
+                const updates = await worker.dispatchAction({
+                    component: "document",
+                    componentIdx: documentId,
+                    actionName: "submitAllAnswers",
+                    args: {},
+                });
+                if (Object.keys(updates.payload).length > 0) {
+                    dispatch(
+                        _dastReducerActions.processElementUpdates(
+                            updates.payload,
+                        ),
+                    );
+                }
+            } catch (e) {
+                enterErrorState(dispatch, instance);
+                console.warn("Error while submitting all answers", e);
+                return false;
+            }
+            await refreshDiagnostics(instance, worker);
+            return true;
+        },
 };
 
 /**
@@ -423,45 +525,11 @@ async function refreshDiagnostics(
 /** `report` with `cid` inside its state. */
 function withCid(
     report: ScoreAndStateReport,
-    cid: string,
+    cid: string | undefined,
 ): ScoreAndStateReport {
     const state = report.state as unknown;
-    if (state == null || typeof state !== "object") return report;
+    if (cid === undefined || state == null || typeof state !== "object") {
+        return report;
+    }
     return { ...report, state: { ...state, cid } } as ScoreAndStateReport;
-}
-
-/**
- * A reporter that hands `send` each report with the `cid` of `source`
- * inside its state: at once once the `cid` is known (it is by the first
- * report, in practice, being started before the worker initializes), and
- * until then in order, as each lands. A report with no state object to
- * stamp goes at once.
- */
-function cidStamper(
-    send: (report: ScoreAndStateReport) => void,
-    source: string,
-): (report: ScoreAndStateReport) => void {
-    let cid: string | undefined;
-    const known = cidFromText(source).then((c) => {
-        cid = c;
-    });
-    // The last report waiting on the `cid`, or `null` once none is.
-    let pending: Promise<unknown> | null = known;
-    known.then(() => {
-        if (pending === known) pending = null;
-    });
-    return (report) => {
-        const state = report.state as unknown;
-        if (pending === null || state == null || typeof state !== "object") {
-            send(withCid(report, cid!));
-            return;
-        }
-        const queued: Promise<unknown> = pending.then(() =>
-            send(withCid(report, cid!)),
-        );
-        pending = queued;
-        queued.then(() => {
-            if (pending === queued) pending = null;
-        });
-    };
 }

@@ -163,3 +163,89 @@ fn a_style_that_states_no_text_color_writes_the_page_s_text() {
     assert_eq!(v["textColor"], "#2963FF");
     assert_eq!(v["textColorDarkMode"], "#92B4FF");
 }
+
+/// The styles of `names` in `src` under the reader's overrides `json`.
+fn reader_styles(src: &str, json: &str, names: &[&str]) -> Vec<serde_json::Value> {
+    let mut doc = load(src).unwrap();
+    doc.set_style_overrides(Some(json)).unwrap();
+    names
+        .iter()
+        .map(|n| serde_json::from_str(&doc.selected_style(find(&doc, n)).0).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_reader_s_values_win_over_the_author_s_in_every_scope() {
+    let src = r#"<setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
+<graph><point name="P">(1,2)</point><point name="Q" styleNumber="2">(3,4)</point></graph>
+<section name="s"><setup><styleDefinition styleNumber="1" markerColor="orange"/></setup>
+  <graph><point name="R">(1,2)</point></graph></section>"#;
+    let s = reader_styles(
+        src,
+        r#"{"styles":{"1":{"markerColor":"Purple","markerColorWord":"green"}}}"#,
+        &["P", "Q", "s.R"],
+    );
+    assert_eq!(s[0]["markerColor"], "purple");
+    assert_eq!(s[0]["markerColorWord"], "purple");
+    assert_eq!(s[1]["markerColor"], "#D4042D");
+    assert_eq!(s[2]["markerColor"], "purple");
+}
+
+#[test]
+fn a_reader_s_palette_sets_the_author_s_aside_and_cycles() {
+    let src = r#"<setup><stylePalette palette="okabeIto"/><styleDefinition styleNumber="1" lineColor="orange"/></setup>
+<graph><line name="l" through="(0,0) (1,1)"/><line name="m" styleNumber="6" through="(0,1) (1,2)"/>
+<point name="P" markerStyle="diamond">(1,2)</point><point name="Z">(1,2)<label name="A" styleNumber="0">A</label></point></graph>"#;
+    let s = reader_styles(
+        src,
+        r#"{"palette":"Grayscale","styles":{"0":{"textColor":"red"},"1":{"markerStyle":"triangle"}}}"#,
+        &["l", "m", "P", "Z"],
+    );
+    assert_eq!(s[0]["lineColor"], "#000000");
+    assert_eq!(s[1]["lineColor"], "#323232");
+    // What an object writes wins over the reader's value.
+    assert_eq!(s[2]["markerStyle"], "diamond");
+    assert_eq!(s[3]["markerStyle"], "triangle");
+    // Clearing them draws the author's again.
+    let mut doc = load(src).unwrap();
+    doc.set_style_overrides(Some(r#"{"palette":"grayscale"}"#))
+        .unwrap();
+    doc.set_style_overrides(None).unwrap();
+    let l: serde_json::Value =
+        serde_json::from_str(&doc.selected_style(find(&doc, "l")).0).unwrap();
+    assert_eq!(l["lineColor"], "orange");
+}
+
+// A style's words read through a reference (ADR 0126, decision 2) follow
+// a reader's styles, given after the load, and a styleNumber that changes.
+#[test]
+fn a_style_s_words_follow_the_reader_s_styles() {
+    let src = r#"<graph><point name="P" markerStyle="square">(1,2)</point></graph>
+<p name="d">$P.styleDescriptionWithNoun</p><text name="t" styleNumber="2">x</text><p name="c">$t.textColor</p>"#;
+    let mut doc = load(src).unwrap();
+    let shown = |doc: &crate::Document, n: &str| doc.rendered_text(find(doc, n));
+    assert_eq!(shown(&doc, "d"), "blue square");
+    assert_eq!(shown(&doc, "c"), "red");
+    doc.set_style_overrides(Some(
+        r#"{"styles":{"1":{"markerColor":"purple"},"2":{"textColor":"green"}}}"#,
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc, "d"), "purple square");
+    assert_eq!(shown(&doc, "c"), "green");
+    doc.set_style_overrides(None).unwrap();
+    assert_eq!(shown(&doc, "d"), "blue square");
+}
+
+// A type the current core makes as another's (a `<bestFitLine>` is a
+// `<line>`, an `<endpoint>` a `<point>`) describes its style with that
+// one's noun.
+#[test]
+fn a_type_made_as_another_describes_its_style_with_its_noun() {
+    let src = r#"<function name="f">x^2</function><graph><bestFitLine name="b" data="(1,2) (2,3)"/><endpoint name="e">(1,2)</endpoint><equilibriumPoint name="q">(1,1)</equilibriumPoint><equilibriumLine name="l">y=2</equilibriumLine><equilibriumCurve name="c" through="(1,2) (3,4)"/><cobwebPolyline name="w" function="$f" initialPoint="(0.5,0)" nIterationsRequired="2"/></graph>
+<p name="p">$b.styleDescriptionWithNoun|$e.styleDescriptionWithNoun|$q.styleDescriptionWithNoun|$l.styleDescriptionWithNoun|$c.styleDescriptionWithNoun|$w.styleDescriptionWithNoun|$b.styleDescription</p>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(
+        doc.rendered_text(find(&doc, "p")),
+        "thick blue line|blue point|blue point|thick blue line|thick blue curve|thick blue polyline|thick blue"
+    );
+}

@@ -1,9 +1,9 @@
-an award's codes read the definitions around it, and its answer the first awarded: cells 82 · essential 10 · constant 28 · instrs 42 · components 16
-a section's definition is over its document's, and a code none defines shows nothing: cells 60 · essential 11 · constant 26 · instrs 21 · components 15
-feedbackText is shown after the codes' feedback: cells 47 · essential 10 · constant 20 · instrs 16 · components 7
+an award's codes read the definitions around it, and its answer the first awarded: cells 83 · essential 11 · constant 28 · instrs 42 · components 16
+a section's definition is over its document's, and a code none defines shows nothing: cells 61 · essential 12 · constant 26 · instrs 21 · components 15
+feedbackText is shown after the codes' feedback: cells 48 · essential 11 · constant 20 · instrs 16 · components 7
 refused: a definition given by a reference: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-feedback given by a reference warns, shows none, and the answer is graded: cells 48 · essential 10 · constant 21 · instrs 16 · components 8
-an answer of many awards, few of them with feedback: cells 242 · essential 10 · constant 98 · instrs 133 · components 85
-the most awards with feedback an answer joins: cells 237 · essential 10 · constant 96 · instrs 130 · components 83
-an answer of more awards with feedback shows none: cells 242 · essential 10 · constant 98 · instrs 133 · components 85
-a submitted choice's feedbacks are its input's and its answer's, and awards' join: cells 92 · essential 20 · constant 34 · instrs 36 · components 15
+feedback given by a reference warns, shows none, and the answer is graded: cells 49 · essential 11 · constant 21 · instrs 16 · components 8
+an answer of many awards, few of them with feedback: cells 243 · essential 11 · constant 98 · instrs 133 · components 85
+the most awards with feedback an answer joins: cells 238 · essential 11 · constant 96 · instrs 130 · components 83
+an answer of more awards with feedback shows none: cells 243 · essential 11 · constant 98 · instrs 133 · components 85
+a submitted choice's feedbacks are its input's and its answer's, and awards' join: cells 93 · essential 21 · constant 34 · instrs 36 · components 15

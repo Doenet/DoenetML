@@ -272,3 +272,23 @@ fn a_keystroke_in_an_input_outside_the_answer_makes_it_not_just_submitted() {
     assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
     assert_eq!(v(&doc, "a", "credit"), 1.0);
 }
+
+/// An edit typed into a blank input, whose expression is NaN, is its
+/// `immediateValue` too: a copy of it follows the keystroke before Enter
+/// (CORE-REQUESTS row 39).
+#[test]
+fn an_edit_typed_into_a_blank_input_is_copied_as_typed() {
+    let mut doc = load(
+        r#"<p><mathInput name="n"/></p>
+           <p name="iv"><math extend="$n.immediateValue"/></p>
+           <p name="iv2">$n.immediateValue</p><p name="was">$n</p>"#,
+    )
+    .unwrap();
+    type_math(&mut doc, "n", "1");
+    assert_eq!(shown(&doc, "iv"), "1");
+    assert_eq!(shown(&doc, "iv2"), "1");
+    assert_eq!(shown(&doc, "was"), "＿");
+    enter(&mut doc, "n");
+    assert_eq!(shown(&doc, "was"), "1");
+    assert_eq!(shown(&doc, "iv"), "1");
+}

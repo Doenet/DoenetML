@@ -98,6 +98,9 @@ component! {
         colorCorrectnessWritten: by_planner { private, boolean },
         // What its check-work button says (answer.submit-label).
         submitLabel: by_planner { text },
+        // Whether its heading bar shows its credit rather than its
+        // progress: its own, else the nearest section's around it.
+        completedColorRequiresCredit: by_planner { boolean, derived },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
@@ -108,6 +111,9 @@ component! {
         noAutoTitle: echo("false"),
         includeAutoNameIfNoTitle: echo("true"),
         includeAutoNumberIfNoTitle: echo("true"),
+        // Whether it is drawn in a box: as written, else its cascade's
+        // `boxAll`, else on for `<objectives>` alone (the planner's).
+        boxed: echo("false"),
     }
     // How its heading reads: the renderer's, from its number and title;
     // the colors its heading bar shows its progress in (the steps of a
@@ -129,10 +135,14 @@ component! {
     attributes {
         weight: Value,
         r#type: Text,
+        // The digits its credit shows where a reference reads it.
+        displayDigitsForCreditAchieved: Text,
         aggregateScores: LiteralFlag,
         includeParentNumber: LiteralFlag,
         asList: LiteralFlag,
         renameTo: Text,
+        // Its heading's depth, as written (section.depth); the view reads it.
+        level: Text,
         // Which words its title shows (ADR 0058); the renderer reads them
         // for its heading too.
         includeAutoName: LiteralFlag,
@@ -146,6 +156,10 @@ component! {
         maxNumAttempts: Value,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
+        // Whether it is a distractor of the `<pretzel>` it is in, which
+        // reads it there; accepted on any division, as the current core
+        // accepts it on a problem, an exercise, a question or an activity.
+        isDistractor: Bool(false),
     }
     actions { submitAllAnswers: submit_all }
     planner: Plan(plan),
@@ -155,6 +169,30 @@ component! {
 /// the submission counts (ADR 0097).
 fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     check_work::submit_all(view, Props::AT.numAttemptsLeft, Props::AT.numSubmissions)
+}
+
+/// What its check-work button says (`submitLabel`) where a reference reads
+/// it, else not made (ADR 0127): a container's whose button the renderer
+/// labels from the attribute itself.
+pub(crate) fn submit_label_if_read(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+    if ctx.reads_prop("submitLabel") {
+        ctx.submit_label().into()
+    } else {
+        Wire::absent()
+    }
+}
+
+/// Whether its heading bar shows its credit rather than its progress
+/// (`completedColorRequiresCredit`): as written, else as the nearest
+/// section around it writes it, else false. Made only where a reference
+/// reads it (ADR 0127).
+pub(crate) fn completed_color_requires_credit(ctx: &PlanCtx<'_, '_>) -> Wire {
+    if !ctx.reads_prop("completedColorRequiresCredit") {
+        return Wire::absent();
+    }
+    Wire::constant(f64::from(
+        ctx.inherited_flag("completedColorRequiresCredit"),
+    ))
 }
 
 /// The word a section's title shows for its `label` ("Problem").
@@ -346,7 +384,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
         )));
     }
-    let section_number = section_number(ctx, &mut wiring, include != 0.0 && !section_tag.list_item);
+    let section_number = section_number(
+        ctx,
+        &mut wiring,
+        at.number,
+        include != 0.0 && !section_tag.list_item,
+    );
     // An author's `renameTo` passes through in every language; else the
     // host's word for the document's language, else the English.
     let word = match &attrs.renameTo {
@@ -356,6 +399,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .unwrap_or_else(|| section_tag.title.to_string()),
     };
     let title = title(ctx, &mut wiring, &attrs, &word);
+    if let Some(boxed) = unwritten_boxed(ctx, &tag, tag == "objectives")? {
+        wiring.replace(at.boxed, Source::constant(boxed));
+    }
     wiring.set_planned(Planned {
         // A section that does not aggregate carries no weight: its answers
         // count on their own (ANSWERS-1.5).
@@ -377,6 +423,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
         submitLabel: ctx.submit_label().into(),
+        completedColorRequiresCredit: completed_color_requires_credit(ctx),
         sectionWideCheckWork: check.section_wide,
         numSubmissions: check.num_submissions,
         maxNumAttempts: check.max_num_attempts,
@@ -388,8 +435,44 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// What `boxed` is where a division (a section, an aside, a proof) does not
+/// write it, in a document that reads it: the `boxAll` of the cascade it is
+/// a step of, when written, else `on` (an `<objectives>`'s), as the current
+/// core's `SectioningComponent` has it. None where it writes `boxed` (an echo, ADR
+/// 0124), where it takes it from the referent it extends or copies, or
+/// where nothing reads it (ADR 0127). A `boxAll` written as anything
+/// but a literal is refused.
+pub(crate) fn unwritten_boxed(ctx: &PlanCtx<'_, '_>, tag: &str, on: bool) -> Result<Option<f64>> {
+    if !ctx.reads_prop("boxed") || ctx.written_attr_nodes("boxed").is_some() || ctx.extends() {
+        return Ok(None);
+    }
+    let default = f64::from(on);
+    match ctx.enclosing_attr(|ty| ty == ComponentType::Cascade, "boxAll") {
+        None => Ok(Some(default)),
+        Some(Some(text)) => {
+            let on = matches!(text.trim().to_ascii_lowercase().as_str(), "" | "true");
+            Ok(Some(f64::from(on)))
+        }
+        Some(None) => Err(Error::Unsupported(format!(
+            "the 'boxAll' of the <cascade> a <{tag}> is a step of, read as its 'boxed', must be a literal"
+        ))),
+    }
+}
+
+/// An `asList` on a division whose sections inside this core numbers
+/// among themselves, never as a list's items (an `<aside>`, a `<proof>`):
+/// off is accepted, on or a reference refused rather than ignored.
+pub(crate) fn refuse_as_list(as_list: Option<Option<bool>>, tag: &str) -> Result<()> {
+    match as_list {
+        None | Some(Some(false)) => Ok(()),
+        Some(_) => Err(Error::Unsupported(format!(
+            "'asList' on a <{tag}>: the sections inside it are not made the items of a list"
+        ))),
+    }
+}
+
 /// A text-valued join of `n` inputs with `sep` between them (ADR 0058).
-fn join_with(n: usize, sep: Sep) -> OpSpec {
+pub(super) fn join_with(n: usize, sep: Sep) -> OpSpec {
     OpSpec::Sym(SymKind::JoinWith {
         n: crate::limits::byte(n),
         kinds: 0,
@@ -402,24 +485,45 @@ fn join_with(n: usize, sep: Sep) -> OpSpec {
 /// it includes it and is no item of its parent's list (`include`, from its
 /// own literals, and its parent's `asList`, ADR 0054). Each part is a cell
 /// a tick may change, so the text is made as a join is (ADR 0058).
-fn section_number(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, include: bool) -> Source {
-    let at = Props::PORTS;
-    let own = Source::computed(join_with(1, Sep::Dot), vec![at.number]);
+pub(super) fn section_number(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    number: Port,
+    include: bool,
+) -> Source {
+    let own = Source::computed(join_with(1, Sep::Dot), vec![number]);
     if !include {
         return own;
     }
     let parent = match ctx.ancestor_prop(|ty| ty.def().numbered.is_some(), "sectionNumber") {
         None => return own,
         Some(Some(parent)) => wiring.hidden(parent),
-        // A numbered ancestor that keeps no full number of its own (an
-        // `<aside>`): the number is not one this core composes.
+        // A numbered ancestor that keeps no full number of its own: the
+        // number is not one this core composes.
         Some(None) => return Source::absent(),
     };
-    let with_parent = Source::computed(join_with(2, Sep::Dot), vec![parent, at.number]);
+    let with_parent = Source::computed(join_with(2, Sep::Dot), vec![parent, number]);
     // Its parent (the nearest ancestor the list items do not pass through)
-    // may make it a list item, which shows no parent's number.
-    match ctx.ancestor_prop(|ty| !ty.passes_list_items(), "asList") {
-        Some(Some(as_list)) => {
+    // may make it a list item, which shows no parent's number. A parent
+    // whose `asList` only reads back as written (an `<aside>`'s echo,
+    // ADR 0124) makes no list.
+    let parent_ty = std::cell::Cell::new(None);
+    let as_list = ctx.ancestor_prop(
+        |ty| {
+            let hit = !ty.passes_list_items();
+            if hit {
+                parent_ty.set(Some(ty));
+            }
+            hit
+        },
+        "asList",
+    );
+    let echo = parent_ty.get().is_some_and(|ty: ComponentType| {
+        ty.prop_index("asList")
+            .is_some_and(|i| ty.prop_defs()[i].derived)
+    });
+    match as_list {
+        Some(Some(as_list)) if !echo => {
             let as_list = wiring.hidden(as_list);
             let pick = wiring.hidden(Source::computed_k(OpSpec::Add, as_list, 1.0));
             let with_parent = wiring.hidden(with_parent);
@@ -492,7 +596,7 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word
 
 /// A title from a host's `template` (`crate::words`): its text as given,
 /// `word` for the name and the section's number for the number, joined.
-fn from_template(
+pub(super) fn from_template(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     template: &str,

@@ -118,13 +118,6 @@ doenetML: <setup><description name="d"><p>A long description</p></description></
 expect:
     renders:
         ci: { description: A long description }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "the reference among the choices is refused: an error in the input's place"
-        fails:
-            - "after the load: renders ci: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\">'
 ```
 
 ```yaml case
@@ -156,15 +149,6 @@ expectedFailures:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
             - "after the load: renders ti: it is drawn as a textInput, which has no description"
             - 'after the load: unexpected warning doenet-w0107 at "$d"'
-    cells:
-        ref: "#4134"
-        reason: "the reference is refused as the input's value: an error in each input's place"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders mi:"
-            - "after the load: renders ti:"
-            - "after the load: unexpected error cells-no-default-prop"
-            - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
 ```yaml case

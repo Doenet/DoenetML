@@ -60,34 +60,10 @@ containers! {
 
     /// `<solution>`: a block the reader reveals; `open` is its own state
     /// (0 or 1). The sections inside it are numbered among themselves.
-    solution: ["solution"] {
+    solution: ["solution"] with [navigation] {
         props {
             open: attr(0.0) { interactive, rendered },
         }
-    };
-
-    /// `<introduction>`: the opening block of a division, a `<div>`
-    /// to the numbering: a section inside it is numbered among the
-    /// sections around it (ADR 0054).
-    introduction: ["introduction"] with [passes_divisions];
-
-    /// `<conclusion>`: the closing block of a division, numbered
-    /// through as an `<introduction>` is.
-    conclusion: ["conclusion"] with [passes_divisions];
-
-    /// `<statement>`: the statement of a problem or a theorem,
-    /// numbered through as an `<introduction>` is.
-    statement: ["statement"] with [passes_divisions];
-
-    /// `<page>`: the content of one printed page, on screen a block
-    /// around its children. Both sequences pass through it (ADR 0058): a
-    /// section inside it is numbered as if written beside it, and the
-    /// problems each on a page in a `<problems>` are its items.
-    page: ["page"] with [passes_both];
-
-    /// `<caption>`: the caption of the figure it sits in.
-    caption: ["caption"] {
-        list_item: Naming,
     };
 
     /// `_postponeRenderContainer`: what the parser wraps a solution's
@@ -98,13 +74,87 @@ containers! {
     postpone_render_container: ["_postponeRenderContainer"] {
         structure: Transparent,
     };
+}
 
-    /// `<footnote>`: a marker in the text, its number among the
-    /// document's footnotes (ADR 0044), whose content is shown on
-    /// demand.
-    footnote: ["footnote"] {
+/// `<caption>`: the caption of the figure it sits in.
+pub(crate) mod caption {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<caption>`: the caption of the figure it sits in; `text` its
+        /// content's text.
+        tags: ["caption"],
+        flags: [container],
+        list_item: Naming,
+        props {
+            text: by_planner { text, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
+    }
+}
+
+/// `<footnote>`: a marker in the text.
+pub(crate) mod footnote {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<footnote>`: a marker in the text, its number among the
+        /// document's footnotes (ADR 0044), whose content is shown on
+        /// demand; `text` its content's text.
+        tags: ["footnote"],
+        flags: [container],
         counted: Footnotes,
-    };
+        props {
+            text: by_planner { text, derived },
+            // Its place among the document's footnotes, and that as the
+            // marker it shows, as text (`$f.footnoteTag`).
+            footnoteNumber: aggregate(Count, Footnotes) { private },
+            footnoteTag: by_planner { text },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127),
+    /// and its marker.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let tag = Source::computed(
+            OpSpec::Sym(crate::program::SymKind::JoinWith {
+                n: 1,
+                kinds: 0,
+                sep: crate::program::texts::Sep::Dot,
+            }),
+            vec![Props::PORTS.footnoteNumber],
+        );
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned {
+            text,
+            footnoteTag: tag.into(),
+        });
+        Ok(wiring)
+    }
 }
 
 // markup-text group
@@ -112,7 +162,7 @@ containers! {
     /// `<givenAnswer>`: a `<solution>` the reader reveals under the name
     /// "Answer" (the current core's `GivenAnswer` extends `Solution`);
     /// `open` is its own state (0 or 1).
-    given_answer: ["givenAnswer"] {
+    given_answer: ["givenAnswer"] with [navigation] {
         props {
             open: attr(0.0) { interactive, rendered },
         }
@@ -150,6 +200,9 @@ pub(crate) mod figure {
             figureShown: by_planner { private },
             figureEnumeration: by_planner { text },
             figureName: by_planner { text },
+            // Its `<caption>`'s text; missing with none (ADR 0127: made
+            // only where read).
+            caption: by_planner { text, derived },
         }
         presentation { suppressFigureNameInCaption }
         attributes {
@@ -170,7 +223,22 @@ pub(crate) mod figure {
         let shown = shown_number(&mut wiring, &numbered, at.figureNumber, at.numbered);
         let name = counted_name(ctx, &mut wiring, "Figure", at.figureShown);
         let enumeration = enumeration(&mut wiring, &numbered, at.figureNumber, at.numbered);
+        let caption = if !ctx.reads_prop("caption") {
+            Wire::absent()
+        } else {
+            match ctx.kept_child_text(ComponentType::Caption) {
+                Some(Some(text)) => {
+                    let id = ctx.intern(&text);
+                    Source::Leaf(Leaf::GivenText(Some(id))).into()
+                }
+                _ => match ctx.kept_child(ComponentType::Caption) {
+                    Some(child) => child.port(super::caption::Props::PORTS.text).into(),
+                    None => Source::Leaf(Leaf::GivenText(None)).into(),
+                },
+            }
+        };
         wiring.set_planned(Planned {
+            caption,
             numbered: numbered.into(),
             figureShown: shown.into(),
             figureEnumeration: enumeration.into(),
@@ -194,6 +262,7 @@ pub(crate) mod proof {
         /// list items, as every sectioning component does (ADR 0054).
         tags: ["proof"],
         flags: [container, unnumbered_division, style_scope, collapsible],
+        scored: Aggregates(weight, aggregateScores),
         props {
             // Collapsible and closed unless it says otherwise (ADR 0084).
             collapsible: by_planner { rendered },
@@ -206,31 +275,213 @@ pub(crate) mod proof {
             ownNumber: by_planner,
             sectionNumber: by_planner { text },
             // Attributes read back as the current core shows them (ADR 0124).
-            sectionWideCheckWork: echo("false"),
             displayDigitsForCreditAchieved: echo("3"),
             includeAutoName: echo("false"),
             noAutoTitle: echo("false"),
             includeAutoNameIfNoTitle: echo("true"),
             asList: echo("false"),
+            // As written, else its cascade's `boxAll` (the planner's).
+            boxed: echo("false"),
+            // Its last `<title>` child's text, else "Proof" unless its
+            // flags leave its name out, as the current core's.
+            title: by_planner { text, derived },
+            // Its scoring and check work, as a `<div>`'s (`check_work.rs`):
+            // it aggregates scores only when told to (ADR 0097).
+            creditAchieved: aggregate(Credit, ScoredItems) { score },
+            percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+            weight: aggregate(CarriedWeight, ScoredItems),
+            weightWritten: by_planner { private },
+            aggregateScores: by_planner { boolean },
+            sectionWideCheckWork: by_planner { boolean },
+            numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+            maxNumAttempts: by_planner,
+            numAttemptsLeft: by_planner { read_by_action, rendered },
+            suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+            createSubmitAllButton: by_planner { rendered, boolean },
+            justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+            creditAchievedForCheckWork: by_planner { rendered },
+            showCorrectness: by_planner { boolean },
+            colorCorrectness: by_planner { boolean },
+            colorCorrectnessWritten: by_planner { private, boolean },
+            // What its check-work button says (answer.submit-label).
+            submitLabel: by_planner { text, derived },
+            // Whether its heading bar shows its credit rather than its
+            // progress: its own, else the nearest section's around it.
+            completedColorRequiresCredit: by_planner { boolean, derived },
         }
-        presentation { boxed, postponeRendering }
+        presentation {
+            boxed,
+            postponeRendering,
+            // Whether its heading bar shows its credit rather than its
+            // progress.
+            completedColorRequiresCredit,
+            colorAnswersSeparately,
+            submitLabel,
+            submitLabelNoCorrectness,
+        }
         attributes {
+            // Its heading's depth, as written (proof.depth); the view reads it.
+            level: Text,
+            // The digits its credit shows where a reference reads it.
+            displayDigitsForCreditAchieved: Text,
             collapsible: Flag(true),
             startOpen: Flag(false),
+            // Which words its untitled heading shows (ADR 0058), and the
+            // name it goes by: the view composes the heading from them.
+            includeAutoName: LiteralFlag,
+            includeAutoNameIfNoTitle: LiteralFlag,
+            noAutoTitle: LiteralFlag,
+            renameTo: Text,
+            // Off unless written: the sections inside it are no list's
+            // items (a literal on is refused, the planner's).
+            asList: LiteralFlag,
+            weight: Value,
+            aggregateScores: LiteralFlag,
+            sectionWideCheckWork: OptFlag,
+            maxNumAttempts: Value,
+            showCorrectness: OptFlag,
+            colorCorrectness: OptFlag,
         }
+        actions { submitAllAnswers: submit_all }
         planner: Plan(plan),
+    }
+
+    fn submit_all(
+        view: &crate::document::ActionView<'_>,
+        _args: &[f64],
+    ) -> Vec<crate::tick::Request> {
+        crate::components::containers::check_work::submit_all(
+            view,
+            Props::AT.numAttemptsLeft,
+            Props::AT.numSubmissions,
+        )
+    }
+
+    /// Its title, where the document reads it (ADR 0127).
+    fn title(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Source {
+        if !ctx.reads_prop("title") {
+            return Source::absent();
+        }
+        let text =
+            |ctx: &mut PlanCtx<'_, '_>, s: &str| Source::Leaf(Leaf::GivenText(Some(ctx.intern(s))));
+        match ctx.kept_child_text(ComponentType::Title) {
+            Some(Some(child)) => return text(ctx, &child),
+            Some(None) => {
+                return match ctx.kept_child(ComponentType::Title) {
+                    Some(t) => t.port(crate::components::containers::title::VALUE),
+                    None => Source::absent(),
+                };
+            }
+            None => {}
+        }
+        let flags = [
+            attrs.includeAutoName,
+            attrs.includeAutoNameIfNoTitle,
+            attrs.noAutoTitle,
+        ];
+        if flags.contains(&Some(None)) {
+            return Source::absent();
+        }
+        let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
+        let with_name = flag(attrs.includeAutoName, false)
+            || (flag(attrs.includeAutoNameIfNoTitle, true) && !flag(attrs.noAutoTitle, false));
+        if !with_name {
+            return text(ctx, "");
+        }
+        let word = match attrs.renameTo.as_deref().map(str::trim) {
+            Some(name) => name.to_string(),
+            None => ctx
+                .host_word("section-name.proof")
+                .unwrap_or_else(|| "Proof".to_string()),
+        };
+        text(ctx, &word)
     }
 
     /// Its `collapsible` and its open state, from `startOpen`.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
+        crate::components::containers::section::refuse_as_list(attrs.asList, "proof")?;
         let mut wiring = ElemWiring::of(ComponentType::Proof);
+        let at = Props::PORTS;
+        let (w, correctness, aggregate, weight_written) = crate::components::containers::check_work::sectioning_scoring!(
+            ctx,
+            &mut wiring,
+            attrs,
+            at
+        );
+        let title = title(ctx, &attrs);
+        if let Some(boxed) =
+            crate::components::containers::section::unwritten_boxed(ctx, "proof", false)?
+        {
+            wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
+        }
         wiring.set_planned(Planned {
             collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
             ownNumber: Source::constant(crate::program::MISSING).into(),
             sectionNumber: Source::constant(crate::program::MISSING).into(),
+            title: title.into(),
+            weightWritten: weight_written,
+            aggregateScores: Wire::constant(f64::from(aggregate)),
+            showCorrectness: correctness.show.into(),
+            colorCorrectness: correctness.color.into(),
+            colorCorrectnessWritten: correctness.color_written.into(),
+            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
+            completedColorRequiresCredit:
+                crate::components::containers::section::completed_color_requires_credit(ctx),
+            sectionWideCheckWork: w.section_wide,
+            numSubmissions: w.num_submissions,
+            maxNumAttempts: w.max_num_attempts,
+            numAttemptsLeft: w.num_attempts_left,
+            suppressAnswerSubmitButtons: w.suppress,
+            createSubmitAllButton: w.create_button,
+            creditAchievedForCheckWork: w.credit_for_check_work,
         });
         Ok(wiring)
+    }
+}
+
+/// `<page>`: its definition and its planner.
+pub(crate) mod page {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+    use crate::error::Result;
+
+    component! {
+        /// `<page>`: the content of one printed page, on screen a block
+        /// around its children. Both sequences pass through it (ADR 0058):
+        /// a section inside it is numbered as if written beside it, and the
+        /// problems each on a page in a `<problems>` are its items.
+        tags: ["page"],
+        flags: [container, passes_both],
+        props {
+            // Its parent's `asList`, which it passes through, else false,
+            // as the current core's.
+            asList: by_planner { boolean, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its `asList`, where the document reads it (ADR 0127): its parent's.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        wiring.set_planned(Planned {
+            asList: parent_as_list(ctx),
+        });
+        Ok(wiring)
+    }
+
+    /// The `asList` of an element that passes its parent's through (a
+    /// `<page>`, a `<cascade>`): its parent's, else false; where the
+    /// document reads it (ADR 0127).
+    pub(crate) fn parent_as_list(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+        if !ctx.reads_prop("asList") {
+            return Wire::absent();
+        }
+        match ctx.ancestor_prop(|_| true, "asList") {
+            Some(Some(parent)) => Wire::from(parent),
+            _ => Wire::constant(0.0),
+        }
     }
 }

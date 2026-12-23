@@ -27,6 +27,19 @@ spec! {
         expect { "ci.selectedIndex" = 1, "ci.preliminaryIndex" = 1 }
     }
 
+    // A sort among the choices orders them by their text when compiled,
+    // and a shuffle draws its run's order at load, the rest in place
+    // (#3694).
+    case "a sort and a shuffle among the choices order them" {
+        doenet r#"<choiceInput name="s"><label>s</label><sort sortByProp="text"><choice>mouse</choice><choice>dog</choice><choice>cat</choice></sort></choiceInput>
+                  <choiceInput name="h"><label>h</label><choice>first</choice><shuffle><choice>a</choice><choice>b</choice></shuffle><choice>last</choice></choiceInput>"#;
+        expect { "s.choiceOrder" = [3, 2, 1] }
+        request { "s.selectedIndex" = 1 }
+        expect { "s.selectedValue" = "cat" }
+        request { "h.selectedIndex" = 4 }
+        expect { "h.selectedValue" = "last" }
+    }
+
     case "a request naming no choice chooses none" {
         doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
         request { "ci.selectedIndex" = 2 }
@@ -202,5 +215,15 @@ spec! {
                   <text name="t">$ci.choiceTexts</text>
                   <list type="text" name="l">$ci.choiceTexts</list>"#;
         expect { "b.value" = 1, "t.value" = "a, b", "l.numItems" = 2 }
+    }
+
+    // `choiceMaths` is each choice's math in the order shown, a blank for
+    // a choice with none: a math an entry, the whole a list of maths.
+    case "choiceMaths entries are maths, a blank for a choice with none" {
+        doenet r#"<choiceInput name="ci"><choice><math>x^2</math></choice><choice><math>2x</math></choice><choice>c</choice></choiceInput>
+                  <boolean name="b">$ci.choiceMaths[1] = x^2 and $ci.choiceMaths[2] = 2x</boolean>
+                  <boolean name="blank">isBlank($ci.choiceMaths[3])</boolean>
+                  <list type="math" name="l">$ci.choiceMaths</list>"#;
+        expect { "b.value" = 1, "blank.value" = 1, "l.numItems" = 3 }
     }
 }

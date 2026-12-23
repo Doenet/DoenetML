@@ -19,11 +19,23 @@ impl SourceReader<'_> {
     /// content a planner does: a `<label>`, `<shortDescription>` or
     /// `<description>` element (the last added by the markup-text group).
     pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
-        self.dast.kind(n) == NodeKind::Element
+        (self.dast.kind(n) == NodeKind::Element
             && matches!(
                 self.dast.str(n),
                 "label" | "shortDescription" | "description"
             )
+            && !self.settled.content_labels.contains(&n))
+            || self.names_description(n)
+    }
+
+    /// Whether `n` is a reference to a `<description>` (`$d`), told from
+    /// the source alone ([`Settled::description_refs`]): it describes
+    /// where it is written as `<description extend="$d"/>` would (#4134,
+    /// description.setup).
+    ///
+    /// [`Settled::description_refs`]: crate::compile::ir::Settled
+    pub(in crate::compile) fn names_description(&self, n: NodeId) -> bool {
+        self.settled.description_refs.contains(&n)
     }
 
     /// Whether a child node is an input its element owns (ADR 0045): an
@@ -88,6 +100,33 @@ impl SourceReader<'_> {
             }
         }
         Some(s)
+    }
+
+    /// Whether `v`, the value planned for attribute `a` that takes one
+    /// value, is one reference alone to a group of several: no one value,
+    /// so a type mismatch, warned at the reference (VALUES-1.4, #3015).
+    pub(in crate::compile) fn several_in_one(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        a: AttrId,
+        v: &Source,
+    ) -> bool {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = *v else {
+            return false;
+        };
+        let Some(m) = self.single_macro(a) else {
+            return false;
+        };
+        if self.group_of_several(ar, t, p).is_none() {
+            return false;
+        }
+        let display = self.dast.macro_display(m);
+        ar.type_mix(
+            m,
+            &format!("{display} is a <group> of several components, not one value"),
+        );
+        true
     }
 
     pub(in crate::compile) fn single_macro(&self, a: AttrId) -> Option<NodeId> {

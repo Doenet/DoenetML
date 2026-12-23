@@ -38,13 +38,16 @@ spec! {
         expect { "rp.count" = 4, "rp[1].v.value" = 0.625, "rp[4].v.value" = 0.5966247408650815 }
     }
 
-    case "numIterates is floored and at least zero" {
+    // Rounded; one below 0 an error at it, none an error at the tag, each
+    // with no iterates (#4299).
+    case "numIterates is rounded and at least zero" {
         doenet r#"<function name="f" variables="u">u + 1</function>
                   <functionIterates name="a" function="$f" initialValue="0" numIterates="2.7"/>
                   <functionIterates name="b" function="$f" initialValue="0" numIterates="-1"/>
                   <functionIterates name="c" function="$f" initialValue="0"/>"#;
+        diagnostics ["cells-bad-number", "cells-iterates-cannot"]
         expect {
-            "a.numItems" = 2, "a.numItemsWithInitial" = 3,
+            "a.numItems" = 3, "a.numItemsWithInitial" = 4,
             "b.numItems" = 0, "b.numItemsWithInitial" = 1,
             "c.numItems" = 0, "c.numItemsWithInitial" = 1,
         }
@@ -107,5 +110,17 @@ spec! {
         }
         request { "k.value" = 1 }
         expect { "kth.value" = 2 }
+    }
+
+    case "a typed list of its iterates has one entry per iterate" {
+        doenet r#"<function name="f">2x</function>
+                  <functionIterates name="fi" function="$f" initialValue="1" numIterates="3"/>
+                  <list type="number" name="L">$fi.iterates</list>
+                  <list type="number" name="A">$fi.allIteratesWithInitial</list>
+                  <list type="math" name="B">$fi</list>"#;
+        expect {
+            "L.numItems" = 3, "L.text" = "2, 4, 8", "A.numItems" = 4,
+            "A.text" = "1, 2, 4, 8", "B.text" = "2, 4, 8",
+        }
     }
 }

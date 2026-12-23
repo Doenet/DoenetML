@@ -267,8 +267,9 @@ fn a_reference_that_names_nothing_is_a_diagnostic() {
         .filter(|d| d.kind == DiagnosticKind::Error)
         .map(|d| d.message.clone())
         .collect();
-    assert_eq!(marked.len(), 3, "{:?}", a.diagnostics());
-    for name in ["nothing", "alsoNothing", "gone"] {
+    // `$p` inside `p` is a cycle, reported (NAMES-1.7, #3668).
+    assert_eq!(marked.len(), 4, "{:?}", a.diagnostics());
+    for name in ["nothing", "alsoNothing", "gone", "Circular dependency"] {
         assert!(marked.iter().any(|m| m.contains(name)), "{marked:?}");
     }
 }

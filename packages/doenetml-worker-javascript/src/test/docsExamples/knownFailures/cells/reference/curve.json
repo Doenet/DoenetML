@@ -19,25 +19,13 @@
         "ref": "#2982",
         "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <controlVectors> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/curve.mdx#5c7d98b31b": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'draggable'"
-    },
     "reference/curve.mdx#6a0c0fa618": {
         "ref": "#2999",
-        "reason": "cells-unsupported-attribute: attribute 'alwaysVisible' is not supported on <bezierControls> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/curve.mdx#72029cfb0b": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'numDimensions'"
+        "reason": "cells-unsupported-attribute: attribute 'extrapolateBackward' is not supported on <curve> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/curve.mdx#78401246ba": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: '$curve1.controlPoints': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControlPoints, nextControlPoints)"
-    },
-    "reference/curve.mdx#90d75cc2a8": {
-        "ref": "#2999",
-        "reason": "cells-unsupported-attribute: attribute 'draggable' is not supported on <curve> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/curve.mdx#b459bbc9c7": {
         "ref": "#3163",

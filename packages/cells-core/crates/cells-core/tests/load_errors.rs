@@ -377,8 +377,8 @@ fn a_parameter_a_student_can_change_is_refused_naming_the_input() {
         r#"<number name="k">5</number>
 <graph><point name="p" x="$k" y="0"/></graph>
 <selectFromSequence name="s" from="1" to="$k"/>"#,
-        "cells-choice-not-constant",
-        "'k.value' can be changed by a student through 'p'",
+        "doenet-e0070",
+        "reads `$k`, which reaches a `<point>` that a reader can change",
     );
     let src = r#"<number name="k">5</number>
 <number name="j">$k * 2</number>
@@ -390,8 +390,8 @@ fn a_parameter_a_student_can_change_is_refused_naming_the_input() {
     // An input's value directly.
     refused(
         r#"<numberInput name="n" value="4"/><selectFromSequence to="$n"/>"#,
-        "cells-choice-not-constant",
-        "through 'n'",
+        "doenet-e0070",
+        "reaches a `<numberInput>`",
     );
 }
 
@@ -404,8 +404,8 @@ fn holds_gates_counts_and_indexes_decide_whether_a_parameter_is_constant() {
         r#"<booleanInput name="b"/><number name="k">5</number>
 <number name="m" fixed="$b">$k</number>
 <selectFromSequence to="$m"/>"#,
-        "cells-choice-not-constant",
-        "can be changed by a student",
+        "doenet-e0070",
+        "reaches a `<booleanInput>`",
     );
     accepted(
         r#"<number name="k">5</number>
@@ -419,8 +419,8 @@ fn holds_gates_counts_and_indexes_decide_whether_a_parameter_is_constant() {
   <else><number name="x">6</number></else>
 </conditionalContent>
 <selectFromSequence to="$cc.x"/>"#,
-        "cells-choice-not-constant",
-        "can be changed by a student",
+        "doenet-e0070",
+        "reaches a `<booleanInput>`",
     );
     refused(
         r#"<repeatForSequence name="r" length="3"><number name="x">1</number></repeatForSequence>
@@ -445,8 +445,8 @@ fn holds_gates_counts_and_indexes_decide_whether_a_parameter_is_constant() {
     refused(
         r#"<repeatForSequence name="r" length="3"><number name="n">4</number></repeatForSequence>
 <selectFromSequence to="$r[5].n"/>"#,
-        "cells-choice-domain",
-        "cannot be bounded",
+        "doenet-e0074",
+        "can't analyse",
     );
 }
 
@@ -503,8 +503,8 @@ fn a_math_constant_bounds_a_sequence() {
     }
     refused(
         r#"<math name="m">x</math><selectFromSequence to="$m"/>"#,
-        "cells-choice-domain",
-        "cannot be bounded",
+        "doenet-e0074",
+        "can't analyse",
     );
 }
 
@@ -556,58 +556,70 @@ fn a_selects_num_to_select_is_a_document_constant() {
     );
 }
 
-/// An element written where a reference reads an index or an argument
-/// (`$pts[<number>2</number>]`, `$$f(<math>3</math>)`) is refused, as one
-/// inside a list's entry index is, never read as no index or no argument
-/// and shown as the missing value with nothing said.
+/// An element written where a reference reads an index
+/// (`$pts[<number>2</number>]`) is refused, as one inside a list's entry
+/// index is, never read as no index and shown as the missing value with
+/// nothing said. One written as a function reference's argument
+/// (`$$f(<math>3</math>)`) is made, and read as the argument (NAMES-1.2).
 #[test]
-fn an_element_in_an_index_or_an_argument_is_refused() {
-    for (source, message) in [
+fn an_element_in_an_index_is_refused_and_one_in_an_argument_is_read() {
+    let doc = load(
+        r#"<list type="point" name="pts">(1,2) (3,4)</list>
+           <p name="p">$pts[<number>2</number>].x</p>"#,
+    )
+    .unwrap();
+    let found = errors(&doc);
+    assert!(
+        found.iter().any(|e| e.contains("names nothing")),
+        "{found:?}"
+    );
+    for (source, shows) in [
         (
-            r#"<list type="point" name="pts">(1,2) (3,4)</list>
-               <p name="p">$pts[<number>2</number>].x</p>"#,
-            "bad index",
+            r#"<function name="f" variables="x">x^2</function>
+               <p name="p">$$f(3)</p>"#,
+            "9",
         ),
         (
             r#"<function name="f" variables="x">x^2</function>
                <p name="p">$$f(<math>3</math>)</p>"#,
-            "a <math> inside an attribute's value",
+            "9",
         ),
     ] {
         let doc = load(source).unwrap();
-        let errors = errors(&doc);
-        assert!(
-            errors.iter().any(|e| e.contains(message)),
-            "{source}: {errors:?}"
-        );
+        assert!(errors(&doc).is_empty(), "{source}");
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), shows);
     }
-    let doc = load(
-        r#"<function name="f" variables="x">x^2</function>
-           <p name="p">$$f(3)</p>"#,
-    )
-    .unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "9");
 }
 
-// A document has one `<document>`, the parser's root around everything.
-// Another, written inside an element, once panicked the template graph's
-// define (found by the fuzzer, `fuzz/regressions/load_json`): it is boxed
-// at its own element, and the rest of the document loads.
+// A document has one root, the outer `<document>`. Another, written inside
+// an element, once panicked the template graph's define (found by the
+// fuzzer, `fuzz/regressions/load_json`): it is a container looked through
+// (CORE-REQUESTS 54), and in a language other than the one around it it is
+// refused at its own element; the rest of the document loads.
 #[test]
-fn a_document_inside_an_element_is_refused_where_it_is() {
-    let doc = load(r#"<p><document/></p><number name="n">2</number>"#).unwrap();
-    let banned: Vec<_> = doc
+fn a_document_inside_an_element_is_a_container_or_refused_where_it_is() {
+    let doc = load(
+        r#"<p><document><number name="m">1</number></document></p><number name="n">2</number>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(v(&doc, "m", "value"), 1.0);
+    let doc = load(
+        r#"<document lang="en"><p><document lang="es"/></p><number name="n">2</number></document>"#,
+    )
+    .unwrap();
+    let refused: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code == "cells-banned")
+        .filter(|d| d.code == "cells-unsupported")
         .collect();
-    assert_eq!(banned.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(refused.len(), 1, "{:?}", doc.diagnostics());
     assert!(
-        banned[0]
+        refused[0]
             .message
-            .contains("<document> inside another element")
+            .contains("a nested document's lang must match")
     );
-    assert!(banned[0].node.is_some());
+    assert!(refused[0].node.is_some());
     assert_eq!(v(&doc, "n", "value"), 2.0);
 }
 

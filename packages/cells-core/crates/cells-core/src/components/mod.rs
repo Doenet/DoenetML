@@ -32,11 +32,31 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub use shape::ListShape;
+pub use shape::{ListShape, Live};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
 };
+
+/// The attributes a comparison by `=` is made under, as the current core's
+/// `<boolean>` declares them: read where something compares
+/// (`compare_attrs`), and accepted where nothing does, changing nothing
+/// there as in the current core ([`Flags::compares_nothing`], a
+/// `<boolean>` of no comparison).
+pub const COMPARE_ATTRS: &[&str] = &[
+    "symbolicEquality",
+    "expandOnCompare",
+    "simplifyOnCompare",
+    "unorderedCompare",
+    "matchByExactPositions",
+    "allowedErrorInNumbers",
+    "includeErrorInNumberExponents",
+    "allowedErrorIsAbsolute",
+    "numSignErrorsMatched",
+    "numPeriodicSetMatchesRequired",
+    "caseInsensitiveMatch",
+    "matchBlanks",
+];
 
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
@@ -93,6 +113,8 @@ pub(crate) const BOOLEAN_INPUT_LABEL_POSITIONS: &[&str] =
 /// on any type with an anchor ([`PropFrom::Anchor`]): where the value sits
 /// against its anchor, and whether a drag moves it.
 pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggable"];
+/// The props of where a type drawn at its anchor is, its `anchor`.
+const ANCHOR_PARTS: &[&str] = &["anchorX", "anchorY"];
 /// A point the core makes (a point list's, a reference child's of two
 /// cells): its props that no element gives, each a constant: shown, not
 /// constrained, draggable and not held (ADR 0080, ADR 0070, ADR 0087). Not
@@ -170,6 +192,7 @@ component_types! {
     NumberInput => inputs::number_input::DEFINITION,
     Slider => inputs::slider::DEFINITION,
     ItemSlider => inputs::item_slider::DEFINITION,
+    TextSlider => inputs::item_slider::text::DEFINITION,
     RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
@@ -183,10 +206,16 @@ component_types! {
     LineSegment => geometry::segment::DEFINITION,
     Polygon => geometry::polygon::DEFINITION,
     PointList => geometry::point_list::DEFINITION,
+    VectorList => geometry::vector_list::DEFINITION,
     NumberList => values::number_list::DEFINITION,
     TextList => values::text_list::DEFINITION,
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
+    CappedNumberList => values::capped_number_list::DEFINITION,
+    IndexOfList => operators::index_of::list::DEFINITION,
+    CappedTextList => values::capped_text_list::DEFINITION,
+    CappedBooleanList => values::capped_boolean_list::DEFINITION,
+    CappedMathList => values::capped_math_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
     P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,
@@ -217,6 +246,9 @@ component_types! {
     Stack => containers::stack::DEFINITION,
     Tabular => containers::tabular::TABULAR,
     Spreadsheet => containers::spreadsheet::DEFINITION,
+    SpreadsheetGrid => containers::spreadsheet::grid::DEFINITION,
+    SpreadsheetRow => containers::spreadsheet::grid_row::DEFINITION,
+    SpreadsheetPlace => containers::spreadsheet::place::DEFINITION,
     Row => containers::row::DEFINITION,
     Cell => containers::cell::DEFINITION,
     Legend => containers::legend::DEFINITION,
@@ -262,9 +294,9 @@ component_types! {
     Ol => containers::check_work::block::TAGS["ol"],
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
-    Introduction => containers::blocks::introduction::DEFINITION,
-    Conclusion => containers::blocks::conclusion::DEFINITION,
-    Statement => containers::blocks::statement::DEFINITION,
+    Introduction => containers::check_work::block::TAGS["introduction"],
+    Conclusion => containers::check_work::block::TAGS["conclusion"],
+    Statement => containers::check_work::block::TAGS["statement"],
     Figure => containers::blocks::figure::DEFINITION,
     Caption => containers::blocks::caption::DEFINITION,
     Footnote => containers::blocks::footnote::DEFINITION,
@@ -329,6 +361,7 @@ component_types! {
     SampleRandomNumbers => structure::sample_random_numbers::DEFINITION,
     SelectPrimeNumbers => structure::select_prime_numbers::DEFINITION,
     SamplePrimeNumbers => structure::sample_prime_numbers::DEFINITION,
+    AddedChildren => structure::added_children::DEFINITION,
     ClampFunction => values::function_operators::TAGS["clampFunction"],
     WrapFunctionPeriodic => values::function_operators::TAGS["wrapFunctionPeriodic"],
     BestFitLine => geometry::best_fit_line::DEFINITION,
@@ -365,12 +398,15 @@ component_types! {
     /// `<cascade>`: steps revealed as the ones before them are complete
     /// (ADR 0062).
     Cascade => containers::cascade::DEFINITION,
-    /// `<cascadeMessage>`: what a cascade shows for a gap between its steps.
-    CascadeMessage => containers::cascade::MESSAGE,
+    /// `<cascadeMessage>`: what a cascade shows for a gap between its
+    /// steps, a `<p>`.
+    CascadeMessage => containers::check_work::p::TAGS["cascadeMessage"],
     /// A `<mathList>` over a math value (ADR 0063).
     OverValueMathList => values::over_value::math_list::DEFINITION,
     /// A `<numberList>` over a math value (ADR 0063).
     OverValueNumberList => values::over_value::number_list::DEFINITION,
+    OverValueTextList => values::over_text::text_list::DEFINITION,
+    OverValueBooleanList => values::over_text::boolean_list::DEFINITION,
     /// A `<pointList>` over a math value (ADR 0063).
     OverValuePointList => values::over_value::point_list::DEFINITION,
     /// `<summaryStatistics>`: statistics of the finite values of its
@@ -387,6 +423,7 @@ component_types! {
     /// A `<sequence type="letters">` whose count follows a value: its
     /// items texts (ADR 0074).
     StructuralLetterSequence => values::structural_sequence::LETTERS,
+    StructuralMathSequence => values::structural_sequence::MATHS,
     /// `<label>`: a component's label, with its text as a value (ADR
     /// 0024, ADR 0075).
     Label => containers::label::DEFINITION,
@@ -445,6 +482,9 @@ component_types! {
     /// A `<repeatForSequence>` of letters or math, its values counted
     /// when compiled (ADR 0074).
     RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
+    /// A `<repeatForSequence>` of numbers whose `exclude` follows a value,
+    /// its count a structural cell (#3003).
+    RepeatForStructuralSequence => values::structural_sequence::REPEAT_FOR,
     /// `<men>`: a displayed equation, numbered (ADR 0044, amended).
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
@@ -483,6 +523,12 @@ component_types! {
     MatchResponse => inputs::matching::response::DEFINITION,
     /// `<match>`: premises and their response, in a `<matching>`.
     Match => inputs::matching::group::DEFINITION,
+    /// `<cardSort>`: cards a student sorts into piles.
+    CardSort => inputs::card_sort::DEFINITION,
+    /// `<card>` in a `<cardSort>`.
+    Card => inputs::card_sort::card::DEFINITION,
+    /// `<pile>`: cards that belong together, in a `<cardSort>`.
+    Pile => inputs::card_sort::pile::DEFINITION,
     /// `<pretzel>`: problems a student numbers back into order.
     Pretzel => inputs::pretzel::DEFINITION,
     /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
@@ -514,6 +560,7 @@ component_types! {
     /// `<substitute type="text">`: a text with a match replaced.
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
+    TextPieces => operators::split::pieces::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.
@@ -642,7 +689,7 @@ impl ComponentType {
 
     /// The type a tag in the source makes, if any; internal types have none.
     pub fn from_tag(tag: &str) -> Option<Self> {
-        static BY_TAG: std::sync::OnceLock<std::collections::HashMap<&'static str, ComponentType>> =
+        static BY_TAG: std::sync::OnceLock<crate::fx::HashMap<&'static str, ComponentType>> =
             std::sync::OnceLock::new();
         let by_tag = BY_TAG.get_or_init(|| {
             ComponentType::ALL
@@ -813,12 +860,31 @@ impl ComponentType {
         if let Some((_, parts)) = def.combined_props.iter().find(|(v, _)| *v == name) {
             return Some(*parts);
         }
+        // Where a type drawn at its anchor is, a point, as the current
+        // core's `anchor` (#2866).
+        if name == "anchor" && self.anchor_props().is_some() {
+            return Some(ANCHOR_PARTS);
+        }
         let list = def.list.as_ref()?;
         let ListPoints::Table(points) = list.points else {
             return None;
         };
         let k: usize = name.strip_prefix(list.item)?.parse().ok()?;
         (1..=points.len()).contains(&k).then(|| &points[k - 1][..])
+    }
+
+    /// The names of the type's combined props ([`Self::combined_prop`]):
+    /// its own, then `anchor` where it is drawn at one.
+    pub fn combined_names(self) -> impl Iterator<Item = &'static str> {
+        let own = self.def().combined_props.iter().map(|(n, _)| *n);
+        let anchor = (self.combined_prop("anchor") == Some(ANCHOR_PARTS)
+            && !self
+                .def()
+                .combined_props
+                .iter()
+                .any(|(n, _)| *n == "anchor"))
+        .then_some("anchor");
+        own.chain(anchor)
     }
 
     /// The type's list prop, if it has one.
@@ -878,6 +944,8 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // A flag read up the tree (ADR 0133).
+            PropSel::Derived { op, .. } if derived::up_flag(op) => Some(Role::BooleanValue),
             // A flag echoed where a reference reads it (ADR 0124, 0127).
             PropSel::Derived { op, .. }
                 if derived::echo_of(op).is_some_and(|e| {
@@ -893,14 +961,37 @@ impl ComponentType {
         }
     }
 
-    /// Where an answer keeps the digits its credit shows, when `sel` is
-    /// its credit (`displayDigitsForCreditAchieved`, #3760).
+    /// Whether the type declares the prop at `sel` a math (ADR 0076 §7):
+    /// one the current core makes a math of where a reference names it,
+    /// whatever cell holds it (a circle's radius, a list operator's
+    /// entry; CORE-REQUESTS row 117). Asked only where a reference shows
+    /// one value, so a list prop there is one of its entries.
+    pub fn declares_math(self, sel: PropSel) -> bool {
+        if matches!(sel, PropSel::Derived { .. }) {
+            return false;
+        }
+        match self.prop_type(&self.sel_name(sel)) {
+            Some(PropType::Is(ComponentType::Math)) => true,
+            // One entry of a list of maths, where a reference names the
+            // list with an index (`$total[4]`).
+            Some(PropType::ListOf(ComponentType::Math)) => {
+                matches!(sel, PropSel::At(PropAt::List) | PropSel::TableList)
+            }
+            _ => false,
+        }
+    }
+
+    /// Where an answer, a scored item or a container of them keeps the
+    /// digits its credit shows, when `sel` is its credit
+    /// (`displayDigitsForCreditAchieved`, #3760): `credit`,
+    /// `creditAchieved` or `percentCreditAchieved`.
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
-        let credit = self.prop_index("credit")?;
-        (self.def().machinery == Some(Machinery::Answer)
-            && sel == PropSel::At(PropAt::Position(credit)))
-        .then(|| self.prop_index("displayDigitsForCreditAchieved"))
-        .flatten()
+        let digits = self.prop_index("displayDigitsForCreditAchieved")?;
+        ["credit", "creditAchieved", "percentCreditAchieved"]
+            .iter()
+            .filter_map(|n| self.prop_index(n))
+            .any(|i| sel == PropSel::At(PropAt::Position(i)))
+            .then_some(digits)
     }
 
     /// Whether the prop at `sel` is one its element types
@@ -960,6 +1051,11 @@ impl ComponentType {
         else {
             return None;
         };
+        // A list of vectors' entries are vectors, each a displacement
+        // (row 70).
+        if self == ComponentType::VectorList {
+            return Some(ComponentType::Vector);
+        }
         (!self.given_coords()?.is_empty()).then(|| shape::entry_row_type(entry))
     }
 
@@ -1156,6 +1252,12 @@ impl ComponentType {
                 {
                     return (*name).into();
                 }
+                if self.combined_prop("anchor") == Some(ANCHOR_PARTS)
+                    && named(ANCHOR_PARTS)
+                    && self.resolve_prop("anchor") == Some(sel)
+                {
+                    return "anchor".into();
+                }
                 match self
                     .table_points()
                     .and_then(|ps| ps.iter().position(|p| named(p)))
@@ -1285,6 +1387,13 @@ impl ComponentType {
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
     }
 
+    /// Whether prop `pi` is an output of a component of this type drawn in
+    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    pub fn is_value_prop(self, pi: usize) -> bool {
+        self.def().flags.value_in_text
+            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+    }
+
     /// Whether prop `pi` of an element with `n_props` public props is one
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so, or a graphical type's hold flag (`fixed`,
@@ -1296,6 +1405,20 @@ impl ComponentType {
             || (self.draws_disabled()
                 && self.hold_prop(DISABLED) == Some(pi)
                 && !self.is_quiet(n_props, pi))
+            || self.sheet_hold(pi)
+    }
+
+    /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
+    /// its renderer draws (a grid a reader can't type into) and its
+    /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held
+    /// by nothing else; or a cell's `disabled`, which its spreadsheet's
+    /// `onChange` reads to keep typing out of the place it fills.
+    fn sheet_hold(self, pi: usize) -> bool {
+        (self == ComponentType::Spreadsheet
+            && (self.hold_prop(0) == Some(pi) || self.hold_prop(DISABLED) == Some(pi)))
+            // A cell's `disabled`, which keeps a reader from typing into
+            // the place it fills.
+            || (self == ComponentType::Cell && self.hold_prop(DISABLED) == Some(pi))
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in
@@ -1336,6 +1459,7 @@ impl ComponentType {
             // What a reader works reads its `disabled` when it acts (ADR
             // 0122).
             || (self.reader_works() && self.disabled_is_flag() && self.hold_prop(DISABLED) == Some(pi))
+            || self.sheet_hold(pi)
     }
 
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
@@ -1441,7 +1565,15 @@ impl ComponentType {
     /// a text's `value`, ADR 0077), else the prop of the same name.
     pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> Option<&'static str> {
         match (as_type.default_prop(), self.default_prop()) {
-            (Some(d), Some(r)) if d == name => Some(r),
+            // Its default, where that is one value; a list default (a
+            // `<selectFromSequence>`'s `values`) leaves the prop of the
+            // same name, its one pick (CORE-REQUESTS row 71).
+            (Some(d), Some(r))
+                if d == name
+                    && (self.prop_index(r).is_some() || self.prop_index(name).is_none()) =>
+            {
+                Some(r)
+            }
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
@@ -1453,6 +1585,14 @@ impl ComponentType {
     /// `<collect componentType>` name the type.
     pub fn copyable(self) -> bool {
         self.def().flags.copyable
+    }
+
+    /// Whether it gathers components it copies (a `<collect>`): a bare
+    /// reference to one shows copies of what it gathers (CORE-REQUESTS
+    /// row 97).
+    pub fn gathers(self) -> bool {
+        self.aggregate_prop(AggOp::Count, Collection::Gathered)
+            .is_some()
     }
 
     /// Containers whose children are rendered; `extend` copies them deeply.
@@ -1509,9 +1649,12 @@ impl ComponentType {
     /// Whether the type is an input another type owns ([`InnerInput`],
     /// ADR 0045): a fraction input's box, a pretzel's.
     pub fn is_inner_input(self) -> bool {
-        ComponentType::ALL
-            .iter()
-            .any(|owner| owner.inner().iter().any(|i| i.ty == self))
+        // A repeat another type owns (a spreadsheet's grid, ADR 0134)
+        // holds its places; it is no input.
+        !matches!(self.structure_kind(), Some(StructureKind::Repeat { .. }))
+            && ComponentType::ALL
+                .iter()
+                .any(|owner| owner.inner().iter().any(|i| i.ty == self))
     }
 
     /// Whether the type is a button: a reader presses it, and it acts.
@@ -1532,6 +1675,19 @@ impl ComponentType {
     /// `fixLocation` does not hold (ADR 0087).
     pub fn holds_a_boolean(self, name: &str) -> bool {
         self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
+    }
+
+    /// The table position of the style number every type has, before the
+    /// flags that hold it (ADR 0126); none on a type with no props (the
+    /// refused box).
+    pub fn style_prop(self) -> Option<usize> {
+        self.hold_prop(0).map(|pi| pi - 1)
+    }
+
+    /// Whether the style number every type has is the type's
+    /// `styleNumber`: it declares none of its own (a `<series>` does).
+    pub fn style_is_trailing(self) -> bool {
+        self.style_prop().is_some() && self.prop_index("styleNumber") == self.style_prop()
     }
 
     /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0),
@@ -1569,11 +1725,11 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
+            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
-            SelectRandomNumbers => VariantDecl::Uncounted,
+            SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
-            SelectPrimeNumbers => VariantDecl::Uncounted,
+            SelectPrimeNumbers => VariantDecl::Uncounted(UncountedStops::Parameters),
             SamplePrimeNumbers => VariantDecl::Sampler,
             SampleMultivariateRandomNumber => VariantDecl::Sampler,
             VariantControl => VariantDecl::Control,
@@ -1605,6 +1761,76 @@ impl ComponentType {
     pub fn count_prop(self) -> Option<usize> {
         match self.structure_kind() {
             Some(StructureKind::Repeat { count }) => Some(count),
+            _ => None,
+        }
+    }
+
+    /// The port a bare reference reads where a value is read: its default
+    /// prop's, or, for a collection with none, the list of its items'
+    /// values (ADR 0041 decision 5, CORE-REQUESTS 126).
+    pub fn value_sel(self) -> Option<PropSel> {
+        match self.default_prop() {
+            Some(_) => self.default_sel(),
+            // A collection's list of its items' values, as its table
+            // declares it.
+            None => (0..self.prop_defs().len())
+                .find(|&pi| {
+                    matches!(
+                        self.prop_defs()[pi].from,
+                        PropFrom::Aggregate(Aggregate {
+                            op: AggOp::Values { first: None },
+                            over: Collection::Gathered | Collection::Iterations,
+                        })
+                    )
+                })
+                .and_then(|pi| self.resolve_prop(self.prop_defs()[pi].name)),
+        }
+    }
+
+    /// Whether the value a reference reads of this type is one the element
+    /// types, a math or a number as it is written (a `mathValue`).
+    pub fn value_typed_by_element(self) -> bool {
+        self.plays(Role::MathValue)
+            || self.default_prop().is_some_and(|name| {
+                self.prop_type(name)
+                    .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind())
+                    .is_none()
+            })
+    }
+
+    /// Whether a math list reads an item of this type as the tuple of its
+    /// coordinates (`SymKind::ListOfMath`): a point's or a vector's, of
+    /// as many as it has (a repeat of points read as a value).
+    pub fn lists_as_coords(self) -> bool {
+        matches!(self.text_kind(), Some(TextKind::Coords(..)))
+            && matches!(self.default_sel(), Some(PropSel::Parts { .. }))
+    }
+
+    /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
+    /// its expression's port (None for a number, held as one) and its
+    /// value's. None for a text, boolean or point.
+    pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
+        use crate::compile::api::ValueKind as K;
+        if self.value_typed_by_element() {
+            return None;
+        }
+        let name = self.default_prop()?;
+        let value = self.prop_index(name)?;
+        // By what its value is to an author: a text input's is a text, a
+        // choice input's an index, neither a math.
+        let kind = self
+            .prop_type(name)
+            .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind());
+        match kind {
+            Some(K::Number) => Some((None, value)),
+            // A math: its expression where it has one, else its value.
+            Some(K::Math) => Some((
+                Some(self.expr_of(value).map_or(value, |x| usize::from(x.at))),
+                value,
+            )),
+            // A value the element types (a function iterates' item): a
+            // math handle.
+            None if self.plays(Role::Item) => Some((Some(value), value)),
             _ => None,
         }
     }
@@ -1642,7 +1868,10 @@ impl ComponentType {
         self.response().is_some()
             || matches!(
                 self,
-                ComponentType::NumberInput | ComponentType::Slider | ComponentType::ItemSlider
+                ComponentType::NumberInput
+                    | ComponentType::Slider
+                    | ComponentType::ItemSlider
+                    | ComponentType::TextSlider
             )
     }
 
@@ -1688,6 +1917,31 @@ impl ComponentType {
             ComponentType::Col => Some(TablePart::Column),
             _ => None,
         }
+    }
+
+    /// Whether a bare reference to a component of the type, holding one
+    /// component, stands for that component (ACTIONS-1.6, LISTS-2.4): a
+    /// group of one, a pick of one, a conditional content of one case and
+    /// that case.
+    pub fn stands_for_its_one(self) -> bool {
+        matches!(
+            self,
+            ComponentType::Group
+                | ComponentType::Select
+                | ComponentType::ConditionalContent
+                | ComponentType::Case
+        )
+    }
+
+    /// Whether a component of the type may add children to another, as
+    /// a `<callAction actionName="addChildren">` does (ADR 0138).
+    pub fn adds_children(self) -> bool {
+        matches!(self, ComponentType::CallAction)
+    }
+
+    /// The type of the children an adder adds to its target (ADR 0138).
+    pub fn added_children() -> ComponentType {
+        ComponentType::AddedChildren
     }
 
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
@@ -1766,6 +2020,8 @@ impl ComponentType {
     /// extends, made when built ([`ExtendValue::List`]): a `<pointList>`.
     pub fn holds_list_points(self) -> bool {
         matches!(self.def().extend_value, Some(ExtendValue::List))
+            // A list of vectors' entries, by their displacements (row 70).
+            || self == ComponentType::VectorList
     }
 
     /// What the type is to scoring, if anything ([`Scored`]).
@@ -1819,6 +2075,24 @@ impl ComponentType {
     }
 }
 
+/// Of a copy of a choice input that aliases its referent's ports (a bare
+/// extend, `ListLen::AsReferent`), the `inline` it writes itself, which
+/// is its own and not its referent's (#3692): its position and value, when
+/// its planned source (`prop`) is a constant.
+pub(crate) fn own_copy_inline(
+    ty: ComponentType,
+    prop: impl Fn(usize) -> Option<crate::compile::api::Source>,
+) -> Option<(usize, f64)> {
+    if !ty.def().flags.drawn_extend_is_bare {
+        return None;
+    }
+    let pi = ty.prop_index("inline")?;
+    match prop(pi)? {
+        crate::compile::api::Source::Leaf(crate::compile::api::Leaf::Const(v)) => Some((pi, v)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ComponentType;
@@ -1829,9 +2103,8 @@ mod tests {
     #[test]
     fn a_resolved_prop_spells_back_to_itself() {
         for &ty in ComponentType::ALL {
-            let def = ty.def();
             let mut names: Vec<String> = ty.prop_defs().iter().map(|d| d.name.into()).collect();
-            names.extend(def.combined_props.iter().map(|(n, _)| n.to_string()));
+            names.extend(ty.combined_names().map(str::to_string));
             if let Some(list) = ty.list() {
                 names.extend(list.names.iter().map(|n| n.to_string()));
                 names.extend((1..=3).map(|k| format!("{}{k}", list.item)));
@@ -2184,7 +2457,89 @@ mod tests {
         // `extend_attr_text` the `inline` its referent writes.
         // `notation_latex` is math notation's LaTeX, an `<m>`'s and an
         // `<md>`'s `latex` (#4266).
-        const PLAN_CTX_METHODS: usize = 112;
+        // `answer_list_entry`: a choice input that selects several reads
+        // each place its answer submitted, its response's texts (#3762).
+        // `own_elem` names the element a spreadsheet plans, whose grid's
+        // counts alias its own (ADR 0134). `within` says a `<cell>` sits in
+        // a spreadsheet, whose cells a reader types into (ADR 0134).
+        // `last_child_written` finds a graph's `<xLabel>` and `<yLabel>`
+        // children, one type told apart by its tag (#3000). `place_text`
+        // is what a `<cell>` that extends a spreadsheet's place holds: that
+        // place's text (ADR 0134).
+        // `referent_without_commas`: a text of a list written
+        // `displayWithCommas="false"` joins its items with nothing between
+        // them (LISTS-1.1, #4311).
+        // `enclosing_attr` reads the `boxAll` a section's cascade writes,
+        // and `extends` says a section takes its `boxed` from its referent
+        // (#107, `SectioningComponent`'s `boxed`).
+        // `literal_not_a_number` refuses a literal number attribute at the
+        // attribute (DIAGNOSTICS-2.8), and `literal_text` tells an attribute
+        // written wrong, an error, from one written blank or as a reference.
+        // `info_at_attribute` and `input_read_by`: a bound read from an
+        // input keeps its default, with an info at compile (#3072).
+        // `draggable` is an object's own `draggable`, else the nearest
+        // container's (INHERITANCE-1.5, #3214).
+        // `repeat_objects` reads a repeat of objects written in a
+        // constraint, one per iteration (#3380).
+        // `choice_runs`: the choices a choice input's `<shuffle>` or
+        // `<sort>` orders, which the outline makes its own (#3694).
+        // `math_read_with` reads a math input's prefill as a `<math>`'s
+        // own text, with the input's reading options (#2996).
+        // `child_literal_text`: a card's text as written, for a card
+        // sort's warning that one text is in two piles (`doenet-w0248`).
+        // `shows_correctness` is gone: a matching and a card sort take
+        // their own `showCorrectness` through `correctness`.
+        // `case_shown` and `case_objects`: the case a `<conditionalContent>`
+        // of constraints, or of a constraint's objects, shows (ADR 0135).
+        // `reads_as`: what a bare reference to the element reads as, where
+        // its type says nothing (a letters `<selectFromSequence>` that picks
+        // one, a text: CORE-REQUESTS row 71).
+        // `info_at_attribute` and `input_read_by`: a bound read from an
+        // input keeps its default, with an info at compile (#3072).
+        // `only_child_math`: a `<choice>`'s `math`, its one child's value
+        // read as math where it is a math or a number.
+        // `as_number`: one reference read as a number, a text as the math
+        // it writes, a math list's entry as its number: a point's
+        // coordinate's (moved from the point's planner) and a selection's
+        // exclude's and combination entry's (#3892).
+        // `through_one`: a bare reference to a wrapper of one as one to the
+        // component it stands for, an action's target (#4096).
+        // `added_count_ref`: an adder's reference to the count of the
+        // children it adds (ADR 0138).
+        // `warn_listing_at_attribute`: a warning at an attribute whose
+        // catalog message takes a list (CORE-REQUESTS row 153).
+        // `written_as_value` and `notation_math`: an `<m>` written in a
+        // math or a list of maths is read as its math (#3163).
+        // `names_group_of_several`: a shuffle keeps a group of several
+        // whole, one operand (#3163).
+        // `group_of_several`: a group of several written with text and
+        // elements alone is its content in a text or a boolean (#3015).
+        // `read_as_operand`: a one-input operator over math read as its
+        // operand's text is, by the `format`, `splitSymbols` and the like
+        // the operator writes, as a `<math>`'s are (#2986).
+        // `expr_is_numeric`: whether a tuple's entry is lowered, so a
+        // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
+        // `ref_prop_name`: a text's pieces take their split from the prop
+        // their reference reads, `$t.words` (#2988).
+        // `compares_nothing`: a `<boolean>` of no comparison takes the
+        // compare attributes, which change nothing there.
+        // `ref_written_dims`: how many coordinates a point or a vector
+        // writes, for an updateValue that would change it (#4120).
+        // `referent_dims`: a point whose content is one point of three
+        // coordinates has its three (#2989).
+        // `inherited_flag`: a flag attribute as the nearest element
+        // around writes it (a section's `completedColorRequiresCredit`).
+        // `ref_written_choice_texts`: the choices a literal newValue of an
+        // updateValue must name (#4120).
+        // `ref_never_shown`: a conditionalContent whose conditions are all
+        // written false, which an updateValue can never act on (#4120).
+        // `expr_reads_nothing`: a simplified math of text alone holds what
+        // is written to it, shown simplified (#4325).
+        // `ref_written_content`: a math input's prefillLatex naming an
+        // element is that element's literal LaTeX (#2996).
+        // `item_ref`: item `k` of a repeat or a collect whose count is a
+        // cell, an entry of a capped list over it (ADR 0129, amended).
+        const PLAN_CTX_METHODS: usize = 152;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -185,7 +185,12 @@ impl<'a> SourceReader<'a> {
         for step in &plan.steps {
             match step {
                 Step::Elem(e) => last = Some(*e),
-                Step::Iter(_) | Step::Item(..) | Step::Iface(..) | Step::Nothing => return None,
+                Step::Iter(_)
+                | Step::Item(..)
+                | Step::Iface(..)
+                | Step::Named(_)
+                | Step::InOption(_)
+                | Step::Nothing => return None,
             }
         }
         last.map(|e| (self.template_up(t, plan.hops), e))
@@ -315,6 +320,15 @@ impl<'a> SourceReader<'a> {
                 Step::Item(Collection::Items, _) => {
                     ty = cur.and_then(|c| self.item_type(t, c));
                 }
+                // A name in a gathered item: of its one type (planning
+                // refuses names of several).
+                Step::Named(map) => {
+                    let Some(&(nt, _, ne)) = map.first() else {
+                        return Ok((None, last));
+                    };
+                    cur = None;
+                    ty = Some(self.outlined(nt).elems[ne.index()].component_type);
+                }
                 Step::Item(Collection::Picks, _) => {
                     let Some(c) = cur else {
                         return Ok((None, last));
@@ -331,6 +345,12 @@ impl<'a> SourceReader<'a> {
                     ty = first.filter(|_| types.all(|x| x == first));
                 }
                 Step::Item(_, _) => return Ok((None, last)),
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => {
+                    t = b;
+                    cur = None;
+                    ty = self.single_child_type(t);
+                }
                 Step::Iface(cid, id) => {
                     let Some((bt, be)) = self.iface_path_target(cid, &id) else {
                         return Ok((None, last));
@@ -361,6 +381,7 @@ impl<'a> SourceReader<'a> {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
                         one_each()
+                            .or_else(|| self.iface_stand_type(cid, &id))
                             .or_else(|| self.iface_join(cid, &id))
                             .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
@@ -456,6 +477,13 @@ impl<'a> SourceReader<'a> {
         // A reference inside content another document gave sees that
         // document's names, and none of the document around it: it reaches
         // no further out than the edge holding it (NAMES-1.6).
+        // Whether the reference is written in the source, in elements
+        // written there all the way up: written beside a copy's clones,
+        // in the copy's own children, it doesn't see them (NAMES-1.4);
+        // in content a copy made or rebuilt, it does.
+        let written =
+            |el: &Elem| el.node != NodeId::NONE && el.source == NodeId::NONE && !el.cloned;
+        let mut in_written = from != ROOT_SCOPE && written(&self.outlined(t).elems[from.index()]);
         loop {
             let tpl = self.outlined(t);
             let mut a = from;
@@ -472,11 +500,17 @@ impl<'a> SourceReader<'a> {
                 // Inside a component, a descendant of its name comes before
                 // it (NAMES-1.2).
                 match names.at_id(t, a, id) {
+                    NameHit::One(e)
+                        if in_written
+                            && a != from
+                            && tpl.elems[e.index()].cloned
+                            && tpl.elems[e.index()].node == NodeId::NONE => {}
                     NameHit::One(e) => return Ok(Some((hops, e))),
                     NameHit::Ambiguous => return Err(()),
                     NameHit::None => {}
                 }
                 if a != ROOT_SCOPE {
+                    in_written &= written(&tpl.elems[a.index()]);
                     let own = tpl.elems[a.index()].name;
                     if own != StrId::NONE && names.id_of(self.dast, own) == Some(id) {
                         return Ok(Some((hops, a)));
@@ -509,6 +543,45 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A unique descendant of `e` with `name`, for a dotted path.
+    /// `name` inside each element of `ty`, a type a collect gathers whole,
+    /// as [`Step::Named`] holds it, pushed on `steps`; and one of them, the
+    /// component the path goes on from. Every one of the type it names.
+    fn gathered_named(
+        &self,
+        ty: ComponentType,
+        name: StrId,
+        display: &dyn std::fmt::Display,
+        steps: &mut Vec<Step>,
+    ) -> Result<(TemplateId, ElemId)> {
+        let mut map = Vec::new();
+        for ti in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(ti);
+            for ei in 0..self.outlined(t).elems.len() {
+                let e = ElemId::from_index(ei);
+                if self.outlined(t).elems[ei].component_type != ty {
+                    continue;
+                }
+                if let Some(child) = self.child_named(t, e, name)? {
+                    map.push((t, e, child));
+                }
+            }
+        }
+        let Some(&(t0, _, c0)) = map.first() else {
+            return Err(Error::UnknownName(display.to_string()));
+        };
+        let ty0 = self.outlined(t0).elems[c0.index()].component_type;
+        if map
+            .iter()
+            .any(|&(t, _, c)| self.outlined(t).elems[c.index()].component_type != ty0)
+        {
+            return Err(Error::Unsupported(format!(
+                "'${display}': the gathered items name components of different types so"
+            )));
+        }
+        steps.push(Step::Named(map.into_boxed_slice()));
+        Ok((t0, c0))
+    }
+
     pub(in crate::compile) fn child_named(
         &self,
         t: TemplateId,
@@ -532,6 +605,54 @@ impl<'a> SourceReader<'a> {
                 self.dast.strings.get(name).trim().to_string(),
             )),
             NameHit::None => Ok(None),
+        }
+    }
+
+    /// The component `name` names in what element `e` of template `t`
+    /// extends, where `e` is a copy of a value that holds no components of
+    /// its own (not a container copy, whose children are clones) and the
+    /// original is in the same template.
+    fn extended_child_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+    ) -> Result<Option<ElemId>> {
+        let el = self.elem(t, e);
+        if el.cloned || !el.children.is_empty() {
+            return Ok(None);
+        }
+        let original = match el.extend {
+            Some(p) => self
+                .static_target(ar, t, p)
+                .filter(|&(ot, _)| ot == t)
+                .map(|(_, oe)| oe),
+            // Not wired yet (outlining plans references before it wires
+            // extends): the name the attribute is written with.
+            None => {
+                let d = self.dast;
+                let Some(m) = (el.node != NodeId::NONE)
+                    .then(|| d.attr_peek(el.node, "extend"))
+                    .flatten()
+                    .and_then(|a| self.single_macro(a))
+                    .filter(|&m| d.macro_path(m).len() == 1 && !d.macro_has_index(m))
+                else {
+                    return Ok(None);
+                };
+                let doc = if d.has_source_docs() {
+                    d.source_doc(m)
+                } else {
+                    0
+                };
+                self.lookup_in_doc(t, el.name_scope, d.macro_path(m)[0], doc)?
+                    .filter(|&(hops, _)| hops == 0)
+                    .map(|(_, oe)| oe)
+            }
+        };
+        match original {
+            Some(oe) if oe != e => self.child_named(t, oe, name),
+            _ => Ok(None),
         }
     }
 
@@ -565,7 +686,16 @@ impl<'a> SourceReader<'a> {
             // written (DIAGNOSTICS-2.7), and missing: the element it is in still
             // builds, the blank in its place (DIAGNOSTICS-2.5, VALUES-1.2; ADR 0046).
             Err(e) if is_names_nothing(&e) => {
-                ar.error_at(m, &e);
+                // An index on what is indexed through a prop is a warning,
+                // as the current core gives (`doenet-w0182`).
+                if let Error::IndexThroughProp(..) = e {
+                    let d = crate::Diagnostic::warning(e.code(), Some(m), e.to_string());
+                    if !ar.warnings.contains(&d) {
+                        ar.warnings.push(d);
+                    }
+                } else {
+                    ar.error_at(m, &e);
+                }
                 Ok(ar.push_ref(RefPlan {
                     hops: 0,
                     steps: vec![Step::Nothing],
@@ -594,10 +724,50 @@ impl<'a> SourceReader<'a> {
                 if !self.through_record(t, scope, m) {
                     self.info_index_from_input(ar, t, r, m);
                 }
+                self.check_grid_address(ar, t, r, m);
+                self.check_coord_index(ar, t, r, m);
                 Ok(r)
             }
             other => other,
         }
+    }
+
+    /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
+    /// selects of it: a coordinate (`x`, `y`, `z`, `x1`.., or `1`, `2`),
+    /// or the whole point (`xs`, `coords`), or the coordinate an index
+    /// after those names (`.xs[1]`); none of the point's other props.
+    fn point_part(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        name: StrId,
+        part: crate::dast::PathPart,
+        display: &dyn std::fmt::Display,
+    ) -> Result<Option<IndexPlan>> {
+        let d = self.dast;
+        let name = d.strings.get(name).trim();
+        let mut indices = d.part_indices(part);
+        let k = match name {
+            "x" | "x1" | "1" => 1,
+            "y" | "x2" | "2" => 2,
+            "z" | "x3" | "3" => 3,
+            "xs" | "coords" => {
+                let first = indices.next();
+                if indices.next().is_some() {
+                    return Err(Error::PathTooDeep(display.to_string()));
+                }
+                return match first {
+                    Some(expr) => Ok(Some(self.plan_entry_index(ar, t, scope, expr, display)?)),
+                    None => Ok(None),
+                };
+            }
+            _ => return Err(Error::PathTooDeep(display.to_string())),
+        };
+        if indices.next().is_some() {
+            return Err(Error::PathTooDeep(display.to_string()));
+        }
+        Ok(Some(IndexPlan::constant(k)))
     }
 
     /// A permanent info at reference `m`, planned as `r` from template
@@ -624,7 +794,7 @@ impl<'a> SourceReader<'a> {
         let from_input = indices
             .flat_map(|ip| ip.terms.iter())
             .filter_map(|term| match term {
-                IndexTerm::Cell(c) => Some(*c),
+                IndexTerm::Cell(c, _) => Some(*c),
                 _ => None,
             })
             .find(|&c| {
@@ -735,7 +905,22 @@ impl<'a> SourceReader<'a> {
                 Err(e) => Err(e),
             };
         }
+        // A reference whose walk reaches itself again names itself through
+        // a list's item (#4579): a cycle, not an endless walk.
+        if ar.walking.contains(&key) {
+            return Err(Error::Cycle(format!(
+                "${}",
+                self.dast
+                    .macro_path(m)
+                    .iter()
+                    .map(|&p| self.dast.strings.get(p))
+                    .collect::<Vec<_>>()
+                    .join(".")
+            )));
+        }
+        ar.walking.push(key);
         let r = self.walk_ref(ar, t, scope, m);
+        ar.walking.pop();
         if ar.walks.is_some() {
             let walked = match &r {
                 Ok(p) => {
@@ -810,7 +995,43 @@ impl<'a> SourceReader<'a> {
                 .lookup_in_doc(t, scope, names[0], doc)?
                 .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?,
         };
+        // Written in the content of a copy written in the source, beside
+        // the clones the copy holds, a reference doesn't see them: it
+        // looks from outside the copy (NAMES-1.4).
+        let (hops, e0) = {
+            let els = &self.outlined(t).elems;
+            let written = |x: ElemId| {
+                let el = &els[x.index()];
+                el.node != NodeId::NONE && el.source == NodeId::NONE && !el.cloned
+            };
+            if hops == 0
+                && own_child.is_none()
+                && !self.settled.attr_owner.contains_key(&m)
+                && scope != ROOT_SCOPE
+                && written(scope)
+                && els[e0.index()].cloned
+                && els[e0.index()].node == NodeId::NONE
+                && self.names().id_of(d, names[0]).is_some_and(
+                    |id| matches!(self.names().at_id(t, scope, id), NameHit::One(x) if x == e0),
+                )
+            {
+                self.lookup_in_doc(t, els[scope.index()].name_scope, names[0], doc)?
+                    .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?
+            } else {
+                (hops, e0)
+            }
+        };
         let mut cur_t = self.template_up(t, hops);
+        // A child written in a copy of a repeat doesn't see the iteration
+        // names the copy takes from its source (NAMES-1.4).
+        if self
+            .settled
+            .copy_written
+            .get(&cur_t)
+            .is_some_and(|(macros, src)| macros.contains(&m) && src.contains(&e0))
+        {
+            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
+        }
         drop(g);
         let path = crate::trace::tally("path");
         let mut steps = vec![Step::Elem(e0)];
@@ -880,7 +1101,10 @@ impl<'a> SourceReader<'a> {
             )));
         }
         let mut prop = None;
-        let mut entries = Vec::new();
+        let mut entries: Vec<EntryIndex> = Vec::new();
+        // Whether the prop is an entry a math holds (`$m[2]`), which a
+        // further index reads inside.
+        let mut held_entry = false;
         // Past an interface name only props follow, and names inside it,
         // which lengthen its path (`$cc.h.P`).
         let mut after_iface = false;
@@ -899,6 +1123,8 @@ impl<'a> SourceReader<'a> {
             at = At::Elem(x);
             after_iface = true;
         }
+        // Whether the last interface step is through a select of one option.
+        let mut iface_single = false;
         for (i, &part) in parts.iter().enumerate() {
             // An index after an interface name: read by the index loop.
             let mut index_after_iface = false;
@@ -918,6 +1144,59 @@ impl<'a> SourceReader<'a> {
             }
             if i > 0 {
                 let name = d.strings.get(names[i]);
+                // `$s[k].x` of a sort of points: the point's coordinate
+                // (LISTS-2.3, #4313).
+                if let Some(RefProp {
+                    sel: PropSel::At(PropAt::List),
+                    ..
+                }) = prop
+                    && entries.last().is_some_and(|x| x.width == 2)
+                    && let Some(j) = point_coord(name)
+                    && i + 1 == parts.len()
+                {
+                    entries.push(EntryIndex {
+                        index: IndexPlan::constant(j),
+                        width: 1,
+                    });
+                    break;
+                }
+                // `$r[1].fixed`, `$s[1].numItems`: after an index, a name
+                // that names nothing there is a property of the item, when
+                // the item is one component (LISTS-2.3).
+                match at {
+                    At::Iteration
+                        if self.child_named(cur_t, ROOT_SCOPE, names[i])?.is_none()
+                            && let Some(x) = self.one_elem(cur_t)
+                            && names_prop(
+                                self.outlined(cur_t).elems[x.index()].component_type,
+                                name,
+                            ) =>
+                    {
+                        steps.push(Step::Elem(x));
+                        at = At::Elem(x);
+                    }
+                    At::SelectPick(cid)
+                        if self.iface_step(cid, name, display).is_err()
+                            && let def = self.choice(cid)
+                            && !def.branches.is_empty()
+                            && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                            && self
+                                .branches_type(&def.branches)
+                                // Read through the choice's interface, which
+                                // carries only a type it can copy.
+                                .is_some_and(|ty| {
+                                    names_prop(ty, name) && ty.copyable() && !ty.symbolic()
+                                }) =>
+                    {
+                        let b = def.branches[0];
+                        let x = self.one_elem(b).expect("each option holds one");
+                        steps.push(Step::Iface(cid, Box::new([])));
+                        cur_t = b;
+                        at = At::Elem(x);
+                        after_iface = true;
+                    }
+                    _ => {}
+                }
                 // What follows an element's name is read from its type,
                 // body or children, as outlining made them.
                 if let At::Elem(e) = at
@@ -935,6 +1214,28 @@ impl<'a> SourceReader<'a> {
                         .machinery
                         == Some(Machinery::Answer)
                 {
+                    // `$a.submittedResponse[2]`: an entry of the one
+                    // response, a list held as one math (#3668), read
+                    // inside its handle as a math's entry is.
+                    if !record.0 && i + 1 == parts.len() && d.part_indices(part).next().is_some() {
+                        let (x, sel) = self.response_at(ar, cur_t, e, record, &[], display)?;
+                        if x != e {
+                            steps.push(Step::Elem(x));
+                        }
+                        prop = Some(RefProp::of(
+                            self.outlined(cur_t).elems[x.index()].component_type,
+                            sel,
+                        ));
+                        for expr in d.part_indices(part) {
+                            let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                            entries.push(EntryIndex {
+                                index,
+                                width: EntryIndex::IN_HANDLE,
+                            });
+                        }
+                        at = At::Elem(x);
+                        break;
+                    }
                     if d.part_indices(part).next().is_some() {
                         return Err(Error::Banned(format!(
                             "'${display}' indexes an answer's responses, a record reached by name: name the input, as $a.{name}.mi"
@@ -954,7 +1255,7 @@ impl<'a> SourceReader<'a> {
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
-                    let (x, sel) = self.response_at(ar, cur_t, e, record.1, field, display)?;
+                    let (x, sel) = self.response_at(ar, cur_t, e, record, field, display)?;
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
@@ -965,6 +1266,148 @@ impl<'a> SourceReader<'a> {
                     ));
                     break;
                 }
+                // A spreadsheet's cells by address (ADR 0134): `$s.cellB3`,
+                // `$s.cells[3][2]`, `$s.rows[3][2]`, `$s.columns[2][3]`,
+                // `$s.row3[2]`, `$s.columnB[3]`: the place of its grid at that
+                // row and column, read as a cell.
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let sheet_ty = self.outlined(cur_t).elems[e.index()].component_type
+                    && let Some(sheet) =
+                        crate::components::containers::spreadsheet::placement::Sheet::of(sheet_ty)
+                    && sheet_ty.prop_index(name).is_none()
+                    && let Some((address, read_as)) = GridAddress::of(name)
+                        .map(|a| (a, None))
+                        .or_else(|| GridAddress::read_as(name).map(|(a, r)| (a, Some(r))))
+                {
+                    let mut indices = Vec::new();
+                    for expr in d.part_indices(part) {
+                        indices.push(self.plan_index(ar, t, scope, expr, display)?);
+                    }
+                    let unindexed = indices.is_empty();
+                    let placed = address.place(indices);
+                    // A whole row, column, range or grid, where a copy
+                    // reads it as cells: the reference ends at the grid,
+                    // and the copy reads the address from it.
+                    let whole = placed.is_none()
+                        && read_as.is_none()
+                        && ar.whole_grid
+                        && unindexed
+                        && i + 1 == parts.len();
+                    if placed.is_none() && !whole {
+                        return Err(Error::Unsupported(format!(
+                            "'${display}': a spreadsheet's whole row, column or range"
+                        )));
+                    }
+                    // Its grid, or its referent's for a linked extend, which
+                    // is the spreadsheet again (REFERENCES-1.9).
+                    let grid_of = |x: ElemId| {
+                        self.outlined(cur_t).elems[x.index()]
+                            .children
+                            .iter()
+                            .find_map(|c| match c {
+                                Child::Elem(k)
+                                    if self.outlined(cur_t).elems[k.index()].component_type
+                                        == sheet.grid =>
+                                {
+                                    Some(*k)
+                                }
+                                _ => None,
+                            })
+                    };
+                    let mut grid = grid_of(e);
+                    let mut sheet_e = e;
+                    for _ in 0..16 {
+                        if grid.is_some() {
+                            break;
+                        }
+                        let el = &self.outlined(cur_t).elems[sheet_e.index()];
+                        let Some(p) = el
+                            .extend
+                            .filter(|_| el.copy == crate::dast::CopyKind::Extend)
+                        else {
+                            break;
+                        };
+                        match self.static_target(ar, t, p) {
+                            Some((rt, re)) if rt == cur_t => {
+                                sheet_e = re;
+                                grid = grid_of(re);
+                            }
+                            _ => break,
+                        }
+                    }
+                    let grid = grid.ok_or_else(|| {
+                        Error::NoGridYet(format!(
+                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written"
+                        ))
+                    })?;
+                    if whole {
+                        steps.push(Step::Elem(grid));
+                        at = At::Elem(grid);
+                        break;
+                    }
+                    let (row, col) = placed.expect("a place");
+                    let Body::Repeat { template: rows } =
+                        self.outlined(cur_t).elems[grid.index()].body
+                    else {
+                        return Err(Error::Internal("a spreadsheet's grid is a repeat".into()));
+                    };
+                    let item = ElemId::from_index(0);
+                    let Body::Repeat { template: cols } =
+                        self.outlined(rows).elems[item.index()].body
+                    else {
+                        return Err(Error::Internal("a spreadsheet's row is a repeat".into()));
+                    };
+                    steps.push(Step::Elem(grid));
+                    steps.push(Step::Iter(row));
+                    steps.push(Step::Elem(item));
+                    steps.push(Step::Iter(col));
+                    steps.push(Step::Elem(item));
+                    cur_t = cols;
+                    at = At::Elem(item);
+                    // An evaluated cell (#2970): the place's text once its
+                    // formula is computed, its `text`, or that as a number.
+                    // A point in a cell: the place's text read as a point.
+                    if read_as == Some(ReadAs::Point) {
+                        if parts.len() > i + 1 {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': a name after a point in a cell"
+                            )));
+                        }
+                        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+                        prop = Some(RefProp::named(place_ty, "point").ok_or_else(|| {
+                            Error::Internal("a spreadsheet's place has its point".into())
+                        })?);
+                        break;
+                    }
+                    if read_as == Some(ReadAs::Evaluated) {
+                        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+                        let field = match names.get(i + 1).map(|&n| d.strings.get(n).trim()) {
+                            None => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("text") => "evaluated",
+                            Some(f) if f.eq_ignore_ascii_case("number") => "evaluatedNumber",
+                            Some(_) => {
+                                return Err(Error::Unsupported(format!(
+                                    "'${display}': an evaluated cell's property other than its text or number"
+                                )));
+                            }
+                        };
+                        if parts.len() > i + 2
+                            || parts
+                                .get(i + 1)
+                                .is_some_and(|&p| d.part_indices(p).next().is_some())
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': more after an evaluated cell's text or number"
+                            )));
+                        }
+                        prop = Some(RefProp::named(place_ty, field).ok_or_else(|| {
+                            Error::Internal("a spreadsheet's place has its evaluated text".into())
+                        })?);
+                        break;
+                    }
+                    continue;
+                }
                 let choice_here = match at {
                     At::Elem(e) if !after_iface => {
                         match self.outlined(cur_t).elems[e.index()].body {
@@ -972,7 +1415,8 @@ impl<'a> SourceReader<'a> {
                                 if self.outlined(cur_t).elems[e.index()]
                                     .component_type
                                     .prop_index(name)
-                                    .is_none() =>
+                                    .is_none()
+                                    && !crate::components::derived::of_every_type(name) =>
                             {
                                 Some(cid)
                             }
@@ -994,6 +1438,11 @@ impl<'a> SourceReader<'a> {
                         ));
                     }
                     let (step, tpl, x) = self.iface_step(cid, name, display)?;
+                    // A select of one option: each pick is that option, so
+                    // a select in it is the same in every pick, and an
+                    // index after its name picks from it (#3894).
+                    iface_single =
+                        !self.choice(cid).reactive && self.choice(cid).branches.len() == 1;
                     steps.push(step);
                     cur_t = tpl;
                     at = At::Elem(x);
@@ -1005,10 +1454,11 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if let At::Elem(x) = at
-                        && matches!(
-                            self.outlined(cur_t).elems[x.index()].body,
-                            Body::Choice(_) | Body::Repeat { .. }
-                        )
+                        && match self.outlined(cur_t).elems[x.index()].body {
+                            Body::Repeat { .. } => true,
+                            Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
+                            _ => false,
+                        }
                     {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -1039,10 +1489,11 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if let At::Elem(x) = at
-                        && matches!(
-                            self.outlined(cur_t).elems[x.index()].body,
-                            Body::Choice(_) | Body::Repeat { .. }
-                        )
+                        && match self.outlined(cur_t).elems[x.index()].body {
+                            Body::Repeat { .. } => true,
+                            Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
+                            _ => false,
+                        }
                     {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -1079,10 +1530,66 @@ impl<'a> SourceReader<'a> {
                                 at = At::Iteration;
                             }
                         }
+                        // `$ps[k].n1`: a name inside a gathered container,
+                        // in whichever item the index names (CORE-REQUESTS
+                        // 89).
+                        At::Elem(e)
+                            if !after_iface
+                                && matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::Gathered, _))
+                                )
+                                && let Body::Collect { component_type: ck } =
+                                    self.outlined(cur_t).elems[e.index()].body
+                                && ck.def().flags.gathered_whole
+                                && ar.prop_sel(self.dast, ck, names[i]).is_none() =>
+                        {
+                            let (tt, child) =
+                                self.gathered_named(ck, names[i], &display, &mut steps)?;
+                            if d.part_indices(part).next().is_some() {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            // Only a prop of it may follow: another name would
+                            // be read in one item's template.
+                            let ty = self.outlined(tt).elems[child.index()].component_type;
+                            if let Some(&next) = names.get(i + 1)
+                                && (i + 2 != parts.len()
+                                    || ar.prop_sel(self.dast, ty, next).is_none())
+                            {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            cur_t = tt;
+                            at = At::Elem(child);
+                        }
                         // A descendant of the component: `$g.p`.
                         At::Elem(e)
                             if let Some(child) = (!after_iface)
                                 .then(|| self.child_named(cur_t, e, names[i]))
+                                .transpose()?
+                                .flatten() =>
+                        {
+                            steps.push(Step::Elem(child));
+                            at = At::Elem(child);
+                            // A name the branches of a choice inside it
+                            // declare, found at the choice: read through
+                            // its interface, as `$x` is (`$e.r` in a copy
+                            // of a pick, #3894).
+                            if let Some((tpl, x)) =
+                                self.bare_iface(cur_t, child, names[i], part, &display, &mut steps)?
+                            {
+                                cur_t = tpl;
+                                at = At::Elem(x);
+                                after_iface = true;
+                            }
+                        }
+                        // `$e.h` of a value copy (`<list name="e" extend="$l"/>`),
+                        // which makes no components of its own: the
+                        // component of that name in what it extends, in
+                        // the same template, whose value the copy shows
+                        // (#3163).
+                        At::Elem(e)
+                            if let Some(child) = (!after_iface)
+                                .then(|| self.extended_child_named(ar, cur_t, e, names[i]))
                                 .transpose()?
                                 .flatten() =>
                         {
@@ -1102,6 +1609,17 @@ impl<'a> SourceReader<'a> {
                             at = At::Elem(child);
                         }
                         At::Elem(e) => {
+                            // `$g.value` of a group of one: a prop the wrapper
+                            // lacks is its one component's; a setting of its
+                            // own (`hide`) stays its own (LISTS-2.4).
+                            let mut e = e;
+                            while !after_iface
+                                && let Some(child) = self.one_stood_for(ar, cur_t, e, names[i])
+                            {
+                                steps.push(Step::Elem(child));
+                                e = child;
+                                at = At::Elem(child);
+                            }
                             let component_type =
                                 self.outlined(cur_t).elems[e.index()].component_type;
                             let component_type = match self.outlined(cur_t).elems[e.index()].body {
@@ -1163,18 +1681,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1249,18 +1757,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1347,6 +1845,47 @@ impl<'a> SourceReader<'a> {
                                 (_, Some(k)) => (j < 2).then_some(PropSel::At(PropAt::Coord(k, j))),
                                 _ => None,
                             };
+                            // `$v.head.xs`, `$v.head.x`, `$c.center.coords`: a
+                            // name after a point-valued prop selects of that
+                            // point (#3163), as after a list's point.
+                            if point_parts
+                                && d.part_indices(part).next().is_none()
+                                && i + 2 == parts.len()
+                            {
+                                let whole_list = d.strings.get(names[i + 1]).trim() == "xs";
+                                let pick = self.point_part(
+                                    ar,
+                                    t,
+                                    scope,
+                                    names[i + 1],
+                                    parts[i + 1],
+                                    &display,
+                                )?;
+                                let n = match sel {
+                                    Some(s @ PropSel::Parts { .. }) => s.parts().len(),
+                                    _ => 2,
+                                };
+                                prop = match pick {
+                                    None => sel
+                                        .map(|s| match s {
+                                            PropSel::Parts { idx, len, .. } => PropSel::Parts {
+                                                idx,
+                                                len,
+                                                list: whole_list,
+                                            },
+                                            s => s,
+                                        })
+                                        .map(prop_of),
+                                    Some(index) => match index.entry_in(n) {
+                                        Some(k) => part_sel(k - 1).map(prop_of),
+                                        None => {
+                                            entries.push(EntryIndex { index, width: 1 });
+                                            sel.map(prop_of)
+                                        }
+                                    },
+                                };
+                                break;
+                            }
                             // `$l.point1[2]`: a coordinate of a point-valued prop.
                             if let (true, Some(expr)) = (point_parts, d.part_indices(part).next()) {
                                 if d.part_indices(part).nth(1).is_some() || i + 1 != parts.len() {
@@ -1372,12 +1911,45 @@ impl<'a> SourceReader<'a> {
                             // the value a one-cell prop holds, entry then entry
                             // (ADR 0041, decision 2: a sequence with no cap stays
                             // inside the handle; a number is a sequence of one).
-                            if let Some(one @ PropSel::At(PropAt::Position(_))) = sel
+                            // A matrix's `rows[2]`, `columns[2][1]`, derived
+                            // (CORE-REQUESTS row 73), the same.
+                            let in_handle = |s: PropSel| match s {
+                                PropSel::At(PropAt::Position(_)) => true,
+                                PropSel::Derived { op, .. } => {
+                                    crate::components::derived::indexed_in_handle(op)
+                                        || crate::components::derived::pieces_split(op).is_some()
+                                }
+                                _ => false,
+                            };
+                            if let Some(one) = sel.filter(|&s| in_handle(s))
                                 && d.part_indices(part).next().is_some()
                             {
-                                if i + 1 != parts.len() {
-                                    return Err(Error::PathTooDeep(display.to_string()));
-                                }
+                                // `$eig.eigenvectors[1].x`: a coordinate of
+                                // an entry by its name, where the type names
+                                // them (the current core's `indexAliases`).
+                                let coord = match parts.get(i + 1) {
+                                    None => None,
+                                    Some(&next)
+                                        if i + 2 == parts.len()
+                                            && d.part_indices(part).count() == 1
+                                            && d.part_indices(next).next().is_none()
+                                            && component_type.entries_name_coords(name) =>
+                                    {
+                                        match d.strings.get(names[i + 1]).trim() {
+                                            "x" => Some(1),
+                                            "y" => Some(2),
+                                            "z" => Some(3),
+                                            _ => {
+                                                return Err(Error::PathTooDeep(
+                                                    display.to_string(),
+                                                ));
+                                            }
+                                        }
+                                    }
+                                    Some(_) => {
+                                        return Err(Error::PathTooDeep(display.to_string()));
+                                    }
+                                };
                                 // A number or a boolean is a sequence of one: a
                                 // literal index past it names nothing, an error
                                 // at load (NAMES-1.3, DIAGNOSTICS-2.7).
@@ -1406,6 +1978,12 @@ impl<'a> SourceReader<'a> {
                                     }
                                     entries.push(EntryIndex {
                                         index,
+                                        width: EntryIndex::IN_HANDLE,
+                                    });
+                                }
+                                if let Some(k) = coord {
+                                    entries.push(EntryIndex {
+                                        index: IndexPlan::constant(k),
                                         width: EntryIndex::IN_HANDLE,
                                     });
                                 }
@@ -1489,6 +2067,13 @@ impl<'a> SourceReader<'a> {
                                 component_type.canonical_prop(name) != "numItems"
                                     || !self.selects_one(cur_t, e)
                             });
+                            // An attribute the core reads is no property
+                            // (LISTS-2.3).
+                            let sel = sel.filter(|_| {
+                                component_type
+                                    .prop_index(component_type.canonical_prop(name))
+                                    .is_none_or(|i| !component_type.prop_defs()[i].unnamed)
+                            });
                             // A list's text and its older count name are no
                             // props of it (LISTS-2.3).
                             let sel = sel.filter(|_| {
@@ -1496,9 +2081,14 @@ impl<'a> SourceReader<'a> {
                                     && crate::components::values::list::names_nothing(name))
                             });
                             let Some(sel) = sel else {
-                                return Err(Error::UnknownProp {
-                                    name: self.elem_label(cur_t, e),
-                                    prop: component_type.canonical_prop(name).into(),
+                                let (name, prop) = (
+                                    self.elem_label(cur_t, e),
+                                    component_type.canonical_prop(name).into(),
+                                );
+                                return Err(if component_type.lists_items() {
+                                    Error::CollectionHasNoProp { name, prop }
+                                } else {
+                                    Error::UnknownProp { name, prop }
                                 });
                             };
                             prop = Some(prop_of(sel));
@@ -1550,6 +2140,35 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     after_iface = true;
                 }
+                // `$cc[2]`, `$s[2]`: a conditional, or a select that picks
+                // one, whose every branch shows one component of types that
+                // join, stands for what it shows, and the index reads into
+                // it through the choice's interface (#3163).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && let def = self.choice(cid)
+                    && (def.reactive || def.num_to_select == Some(1))
+                    // A conditional with no `<else>` shows nothing at times.
+                    && (!def.reactive || def.conditions.iter().any(Option::is_none))
+                    && !def.branches.is_empty()
+                    && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                    // Points, whose coordinates the index reads; a pick of a
+                    // number or a math is still `$s[1]`, the pick.
+                    && self
+                        .branches_type(&def.branches)
+                        .is_some_and(|ty| ty.plays(Role::ListPoint))
+                {
+                    let b = def.branches[0];
+                    let x = self.one_elem(b).expect("each branch holds one");
+                    if !def.reactive {
+                        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+                    }
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    cur_t = b;
+                    at = At::Elem(x);
+                    after_iface = true;
+                }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(
@@ -1570,6 +2189,21 @@ impl<'a> SourceReader<'a> {
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
                     prop = Some(self.held_entry(index, n, (cur_t, e), display, &mut entries)?);
+                    held_entry = true;
+                    continue;
+                }
+                // `$m[2][1]`: an entry inside the value an entry a math
+                // holds (a tuple of tuples), a projection inside its handle
+                // (#3163, ADR 0041, decision 2).
+                if held_entry {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    entries.push(EntryIndex {
+                        index,
+                        width: EntryIndex::IN_HANDLE,
+                    });
                     continue;
                 }
                 // `$m[2]`, `$m[1][2]`: an entry of the value a math or a
@@ -1646,20 +2280,25 @@ impl<'a> SourceReader<'a> {
                     steps.push(Step::Item(
                         Collection::Items,
                         IndexPlan {
-                            terms: vec![IndexTerm::Cell(q)],
+                            terms: vec![IndexTerm::Cell(q, false)],
                         },
                     ));
                     continue;
                 }
                 // `$l[k].hide`: a property of an entry the author wrote as
                 // a component, at a literal place among the list's
-                // children, is that component's (LISTS-1.5).
+                // children, is that component's (LISTS-1.5); and `$l[k]`
+                // alone, of one that writes its `hide`, a reference to it,
+                // hidden while it is (#2982).
                 if prop.is_none()
-                    && i + 1 < parts.len()
                     && let Some(kids) = self.authored_entries(cur_t, e)
                     && let Some(k) = self
                         .plan_index(ar, t, scope, expr, display)?
                         .entry_in(kids.len())
+                    && (i + 1 < parts.len() || {
+                        let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
+                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
+                    })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
                     at = At::Elem(kids[k - 1]);
@@ -1670,11 +2309,22 @@ impl<'a> SourceReader<'a> {
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
                     && ek.list_width() == 1
                 {
-                    if prop.is_some() || i + 1 != parts.len() {
+                    // A sort or a shuffle of points holds points, two
+                    // cells an entry: `$s[k]` is the `k`-th point, and
+                    // `$s[k].x` its coordinate (LISTS-2.3, #4313).
+                    let points = prop.is_none() && self.orders_points(ar, cur_t, e);
+                    // `$s[k].x`: its coordinate, read by the name after it.
+                    let coord_next = points
+                        && i + 2 == parts.len()
+                        && names
+                            .get(i + 1)
+                            .is_some_and(|&n| point_coord(self.dast.strings.get(n)).is_some());
+                    if prop.is_some() || (i + 1 != parts.len() && !coord_next) {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                    entries.push(EntryIndex { index, width: 1 });
+                    let width = if points { 2 } else { 1 };
+                    entries.push(EntryIndex { index, width });
                     prop = Some(RefProp::of(ek, dsel));
                     continue;
                 }
@@ -1785,7 +2435,9 @@ impl<'a> SourceReader<'a> {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::Gathered, ip));
                     }
-                    Body::Choice(cid) if !self.choice(cid).reactive && !after_iface => {
+                    Body::Choice(cid)
+                        if !self.choice(cid).reactive && (!after_iface || iface_single) =>
+                    {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         // Which option a pick is comes from the seed, not a
                         // cell.
@@ -1801,6 +2453,43 @@ impl<'a> SourceReader<'a> {
                     {
                         let ip = self.plan_index(ar, t, scope, expr, display)?;
                         steps.push(Step::Item(Collection::ListPoints, ip));
+                    }
+                    // A spreadsheet's cells are indexed through `cells`, a
+                    // solver's solutions through `solutions`, as the
+                    // current core's `indexThroughProperty` says.
+                    _ if let Some(through) =
+                        index_through(self.outlined(cur_t).elems[e.index()].component_type) =>
+                    {
+                        let written = display.to_string();
+                        let base = written.split('[').next().unwrap_or(&written).to_string();
+                        return Err(Error::IndexThroughProp(
+                            written,
+                            self.outlined(cur_t).elems[e.index()]
+                                .component_type
+                                .tag()
+                                .to_string(),
+                            through.into(),
+                            base,
+                        ));
+                    }
+                    // A solveEquations' solutions are indexed through
+                    // `solutions` (LISTS-1.3).
+                    _ if let Some(prop) =
+                        crate::components::operators::solve_equations::entries_through(
+                            self.outlined(cur_t).elems[e.index()].component_type,
+                        ) =>
+                    {
+                        let written = display.to_string();
+                        let base = written.split('[').next().unwrap_or(&written).to_string();
+                        return Err(Error::IndexThroughProp(
+                            written,
+                            self.outlined(cur_t).elems[e.index()]
+                                .component_type
+                                .tag()
+                                .to_string(),
+                            prop.into(),
+                            base,
+                        ));
                     }
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
@@ -1853,7 +2542,9 @@ impl<'a> SourceReader<'a> {
         drop(path);
         // The interface name a path ends at is read through a stand-in of
         // its type: one none can be made for is refused here.
-        self.iface_stand_in(&steps)?;
+        if prop.is_none() {
+            self.iface_stand_in(&steps)?;
+        }
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,
@@ -1953,6 +2644,48 @@ impl<'a> SourceReader<'a> {
         Ok(Some((s, indices)))
     }
 
+    /// An index that is an expression (CORE-REQUESTS row 134): the value
+    /// of the hidden `<number>` outlining made of it in template `t`.
+    fn index_expr(&self, ar: &mut Arenas, t: TemplateId, expr: &[NodeId]) -> Option<IndexPlan> {
+        let x = *self.settled.index_exprs.get(&(t, *expr.first()?))?;
+        let ty = self.outlined(t).elems[x.index()].component_type;
+        let p = ar.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(x)],
+            prop: Some(RefProp::of(
+                ty,
+                PropSel::At(PropAt::Position(ty.scalar_prop()?)),
+            )),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(index)".into()),
+            node: NodeId::NONE,
+        });
+        Some(IndexPlan {
+            terms: vec![IndexTerm::Cell(p, false)],
+        })
+    }
+
+    /// The nodes of an index, each `$$k` (an evaluation with no input) the
+    /// `$k` it evaluates, as the current core reads it there
+    /// (`$hex[$$hex2number]`).
+    fn index_nodes(&self, expr: &[NodeId]) -> Vec<NodeId> {
+        let d = self.dast;
+        expr.iter()
+            .map(|&n| {
+                if d.kind(n) == NodeKind::Element
+                    && d.str(n) == "evaluate"
+                    && d.attr_peek(n, "input").is_none()
+                    && let Some(f) = d.attr(n, "function")
+                    && let Some(m) = self.single_macro(f)
+                {
+                    m
+                } else {
+                    n
+                }
+            })
+            .collect()
+    }
+
     /// The index of an entry of a port's sequence (`$P[k]`,
     /// `$l.points[k]`, ADR 0041): a literal, or one reference to a cell
     /// (`$P[$k]`), an iteration's index name among them. A literal that is
@@ -1965,37 +2698,44 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
+        if let Some(plan) = self.index_expr(ar, t, expr) {
+            return Ok(plan);
+        }
+        let raw = expr;
+        let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
-        // the document runs (`$P[$k]`, `$s[$i+$j]`, `$s[$i+1]`, row 8 of
-        // the viewer's core requests). A reference subtracted is
-        // unsupported.
+        // the document runs (`$P[$k]`, `$s[$i+$j]`, `$s[$i-1+1]`,
+        // `$s[$i-$j]`, row 8 of the viewer's core requests).
         if expr.iter().any(|&n| d.kind(n) == NodeKind::Macro) {
             let mut terms = Vec::new();
+            let mut neg = false;
             for &n in expr {
                 match d.kind(n) {
-                    NodeKind::Macro => terms.push(IndexTerm::Cell(self.plan_ref(ar, t, scope, n)?)),
+                    NodeKind::Macro => {
+                        terms.push(IndexTerm::Cell(self.plan_ref(ar, t, scope, n)?, neg));
+                        neg = false;
+                    }
                     NodeKind::Text => {
-                        let text: String = d
-                            .str(n)
-                            .chars()
-                            .filter(|c| !c.is_whitespace())
-                            .skip_while(|&c| c == '+')
-                            .collect();
+                        let text: String =
+                            d.str(n).chars().filter(|c| !c.is_whitespace()).collect();
                         if text.is_empty() {
                             continue;
                         }
-                        let text = text.strip_suffix('+').unwrap_or(&text);
-                        if text.ends_with('-') {
+                        let Some((k, before)) = index_sum(&text) else {
                             return Err(Error::DynamicIndex(display.to_string()));
+                        };
+                        if text.chars().any(|c| c.is_ascii_digit()) {
+                            terms.push(IndexTerm::Const(k));
                         }
-                        match parse_index(text.chars()) {
-                            Some(k) => terms.push(IndexTerm::Const(k)),
-                            None => return Err(Error::DynamicIndex(display.to_string())),
-                        }
+                        neg = before == Some('-');
                     }
                     _ => return Err(Error::DynamicIndex(display.to_string())),
                 }
+            }
+            // A sign with nothing after it.
+            if neg {
+                return Err(Error::DynamicIndex(display.to_string()));
             }
             return Ok(IndexPlan { terms });
         }
@@ -2015,7 +2755,31 @@ impl<'a> SourceReader<'a> {
         if names_nothing(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(0));
         }
+        // An index written as a letter (`$l[x]`) names nothing: an error at
+        // the reference, which is a blank (DIAGNOSTICS-2.7).
+        let text: String = chars().collect();
+        if !text.trim().is_empty()
+            && text.trim().chars().all(|c| c.is_alphabetic())
+            && let Some(m) = self.macro_indexed_by(raw)
+        {
+            ar.error_at(m, &Error::BadIndex(d.macro_written(m)));
+            return Ok(IndexPlan::constant(0));
+        }
         Err(Error::BadIndex(display.to_string()))
+    }
+
+    /// The reference whose index is the nodes `expr`, as the DAST holds
+    /// them. Only to place an error: it searches the document.
+    fn macro_indexed_by(&self, expr: &[NodeId]) -> Option<NodeId> {
+        let d = self.dast;
+        NodeId::below(d.len()).find(|&m| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_parts(m).any(|part| {
+                    d.part_indices(part).any(|ix| {
+                        std::ptr::eq(ix.as_ptr(), expr.as_ptr()) && ix.len() == expr.len()
+                    })
+                })
+        })
     }
 
     /// An index expression: a sum of literal integers and iteration
@@ -2031,10 +2795,15 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display + Copy,
     ) -> Result<IndexPlan> {
+        if let Some(plan) = self.index_expr(ar, t, expr) {
+            return Ok(plan);
+        }
         let d = self.dast;
         let mut terms = Vec::new();
         let mut nothing = false;
-        for &n in expr {
+        let mut neg = false;
+        let expr = self.index_nodes(expr);
+        for &n in &expr {
             match d.kind(n) {
                 NodeKind::Text => {
                     let s = d.str(n);
@@ -2048,13 +2817,17 @@ impl<'a> SourceReader<'a> {
                         .filter(|c| !c.is_whitespace())
                         .skip_while(|&c| c == '+');
                     let text: String = chars.collect();
-                    // A `+` alone joins the terms around it; a cell
-                    // subtracted is unsupported.
                     if text.is_empty() {
                         continue;
                     }
-                    if text.ends_with('-') {
-                        return Err(Error::DynamicIndex(display.to_string()));
+                    // Integers added and subtracted (`-1+1`), a sign
+                    // before what follows: `-` subtracts a cell after it.
+                    if let Some((k, before)) = index_sum(&text) {
+                        if text.chars().any(|c| c.is_ascii_digit()) {
+                            terms.push(IndexTerm::Const(k));
+                        }
+                        neg = before == Some('-');
+                        continue;
                     }
                     match parse_index(text.chars()).or_else(|| rounded_index(&text)) {
                         Some(k) => terms.push(IndexTerm::Const(k)),
@@ -2079,16 +2852,22 @@ impl<'a> SourceReader<'a> {
                         let el = &self.outlined(tt).elems[e.index()];
                         let is_index = el.component_type.plays(Role::Index)
                             && el.node == NodeId::NONE
+                            && el.source == NodeId::NONE
                             && !el.cloned;
                         if is_index {
                             terms.push(IndexTerm::Iter(hops));
                         }
                         is_index
                     };
+                    // An iteration's position subtracted is unsupported.
+                    if index_name && neg {
+                        return Err(Error::DynamicIndex(display.to_string()));
+                    }
                     if !index_name {
                         let p = self.plan_ref(ar, t, scope, n)?;
-                        terms.push(IndexTerm::Cell(p));
+                        terms.push(IndexTerm::Cell(p, neg));
                     }
+                    neg = false;
                 }
                 // An element in the brackets (`$l[<number>2</number>]`) is
                 // refused, as an entry index refuses it, rather than read
@@ -2097,9 +2876,13 @@ impl<'a> SourceReader<'a> {
                 _ => {}
             }
         }
+        // A sign with nothing after it.
+        if neg {
+            return Err(Error::DynamicIndex(display.to_string()));
+        }
         // A cell beside an iteration's position is unsupported: which
         // position a build reads is the template graph's to check.
-        if terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+        if terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
             && terms.iter().any(|t| matches!(t, IndexTerm::Iter(_)))
         {
             return Err(Error::DynamicIndex(display.to_string()));
@@ -2109,6 +2892,11 @@ impl<'a> SourceReader<'a> {
         }
         Ok(IndexPlan { terms })
     }
+}
+
+/// Whether `name`, in any spelling the type takes, is a prop of `ty`.
+pub(super) fn names_prop(ty: ComponentType, name: &str) -> bool {
+    ty.resolve_prop(ty.canonical_prop(name)).is_some()
 }
 
 /// Where a reference path stands while `plan_ref` walks it.
@@ -2142,6 +2930,24 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
     reads.push((t, e, p));
 }
 
+/// Whether index `nodes` are an expression the build reads as a number
+/// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a
+/// function call or an operator other than `+` and `-`; a bare letter
+/// (`$l[x]`) names nothing (DIAGNOSTICS-2.7). Outlining makes a
+/// hidden `<number>` of each, which the index reads as a cell.
+pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
+    let text: String = nodes
+        .iter()
+        .filter(|&&n| d.kind(n) == NodeKind::Text)
+        .flat_map(|&n| d.str(n).chars())
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    !names_nothing(&text)
+        && text
+            .chars()
+            .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
+}
+
 /// Whether index text that is no integer is still a number (`NaN`), so the
 /// index names nothing rather than being refused.
 pub(super) fn names_nothing(text: &str) -> bool {
@@ -2159,6 +2965,39 @@ pub(super) fn rounded_index(text: &str) -> Option<i64> {
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
 /// leading whitespace, trailing whitespace allowed: one optional sign, then
 /// ASCII digits, within `i64`.
+/// Integers added and subtracted (`-1+1`, `2-`), with no whitespace: their
+/// sum, and the sign that ends it, which joins what follows (`$i-` then
+/// `$j`). None for anything else: a number with a point, a word.
+fn index_sum(text: &str) -> Option<(i64, Option<char>)> {
+    let mut sum = 0i64;
+    let mut sign = 1i64;
+    let mut digits: Option<i64> = None;
+    let mut pending = None;
+    for c in text.chars() {
+        match c {
+            '+' | '-' => {
+                if let Some(v) = digits.take() {
+                    sum = sum.checked_add(sign.checked_mul(v)?)?;
+                    sign = 1;
+                }
+                if c == '-' {
+                    sign = -sign;
+                }
+                pending = Some(if sign < 0 { '-' } else { '+' });
+            }
+            _ => {
+                let d = i64::from(c.to_digit(10)?);
+                digits = Some(digits.unwrap_or(0).checked_mul(10)?.checked_add(d)?);
+                pending = None;
+            }
+        }
+    }
+    if let Some(v) = digits {
+        sum = sum.checked_add(sign.checked_mul(v)?)?;
+    }
+    Some((sum, pending))
+}
+
 pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
     let mut first = chars.next()?;
     let negative = first == '-';
@@ -2282,6 +3121,89 @@ impl<'a> SourceReader<'a> {
         self.read_referent(ar, boxes, t, p)
     }
 
+    /// The one element wrapper `e` of template `t` stands for, when `name`
+    /// is no prop of the wrapper (ACTIONS-1.6, LISTS-2.4).
+    fn one_stood_for(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ar.prop_sel(self.dast, ty, name).is_some() {
+            return None;
+        }
+        self.one_held(t, e)
+    }
+
+    /// The choice element `e` of template `t` is, when it is a reactive one
+    /// (a `<conditionalContent>`) of two or more cases each holding one
+    /// element, all of one type: what its interface's empty path names in
+    /// whichever case is chosen (ADR 0076 §5).
+    pub(in crate::compile) fn reactive_choice_of_ones(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ChoiceId> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if !def.reactive || def.branches.len() < 2 {
+            return None;
+        }
+        let mut types = def.branches.iter().map(|&b| {
+            self.one_elem(b)
+                .map(|x| self.outlined(b).elems[x.index()].component_type)
+        });
+        let first = types.next()??;
+        types.all(|ty| ty == Some(first)).then_some(cid)
+    }
+
+    /// The types, named for an author, of the elements the cases of a
+    /// reactive choice element `e` of template `t` (a `<conditionalContent>`)
+    /// hold, when each holds one element and they are of two or more
+    /// types (CHOICES-1.5); None for any other.
+    pub(in crate::compile) fn case_types(&self, t: TemplateId, e: ElemId) -> Option<String> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if !def.reactive {
+            return None;
+        }
+        let mut kinds: Vec<&str> = Vec::new();
+        for &b in &def.branches {
+            let x = self.one_elem(b)?;
+            let tag = self.outlined(b).elems[x.index()].component_type.tag();
+            if !kinds.contains(&tag) {
+                kinds.push(tag);
+            }
+        }
+        (kinds.len() > 1).then(|| kinds.join(", "))
+    }
+
+    /// The reference adder `e` of template `t` has to the count of the
+    /// children it adds, when its target is static (ADR 0138).
+    pub(in crate::compile) fn added_count_ref(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.added.get(&(t, e)).copied()
+    }
+
+    /// The one element wrapper `e` of template `t` holds and stands for
+    /// (ACTIONS-1.6, LISTS-2.4): a group, pick or case holding one element
+    /// and nothing else.
+    pub(in crate::compile) fn one_held(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let elem = &self.outlined(t).elems[e.index()];
+        if !elem.component_type.stands_for_its_one() {
+            return None;
+        }
+        match elem.children[..] {
+            [Child::Elem(k)] => Some(k),
+            _ => None,
+        }
+    }
+
     /// The type of what `p` names, or, when it is a box this stage may see,
     /// the error that boxes what reads it.
     pub(in crate::compile) fn read_referent(
@@ -2338,7 +3260,7 @@ impl<'a> SourceReader<'a> {
     /// a math that holds its entries, whose content is literal text read
     /// as one value with no comma, no bracket that opens a value with
     /// entries and no reference, so no value it takes has coordinates.
-    fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
         let el = self.elem(t, e);
         if el.node == NodeId::NONE
             || el.cloned
@@ -2372,6 +3294,36 @@ impl<'a> SourceReader<'a> {
                         | Token::Opaque(_)
                 )
             })
+    }
+
+    /// Whether element `e` of template `t` orders its operands (a `<sort>`,
+    /// a `<shuffle>`) and every one it is given is a point: a reference
+    /// naming one, or a point written in it. Its entries are then points,
+    /// two cells each (LISTS-2.3, #4313).
+    fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        if el.node == NodeId::NONE || el.component_type.resolve_prop("componentOrder").is_none() {
+            return false;
+        }
+        let d = self.dast;
+        let node = el.node;
+        let mut any = false;
+        for &n in d.children(node) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Macro => {
+                    let Ok(p) = self.plan_ref(ar, t, e, n) else {
+                        return false;
+                    };
+                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) {
+                        return false;
+                    }
+                    any = true;
+                }
+                _ => return false,
+            }
+        }
+        any
     }
 
     /// An entry of the entries element `e` of template `t` holds, by
@@ -2543,11 +3495,111 @@ impl<'a> SourceReader<'a> {
         if path.is_empty() {
             return self.one_elem(b).map_or(NameHit::None, NameHit::One);
         }
-        self.names().at_path(b, path)
+        match self.names().at_path(b, path) {
+            NameHit::One(x) => NameHit::One(x),
+            other => self
+                .through_unnamed_choice(b, path)
+                .map_or(other, NameHit::One),
+        }
+    }
+
+    /// The unnamed choice branch `b` holds as its one element, when the one
+    /// element of each of its branches is named `path` (#3840): the outer
+    /// interface name is the one component it shows (CHOICES-1.5), as the
+    /// inner choice is a member that stands for its cases' components.
+    fn through_unnamed_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
+        let [_] = path else {
+            return None;
+        };
+        let y = self.one_elem(b)?;
+        let el = &self.outlined(b).elems[y.index()];
+        let Body::Choice(icid) = el.body else {
+            return None;
+        };
+        if el.name != StrId::NONE {
+            return None;
+        }
+        let def = self.choice(icid);
+        let every = !def.branches.is_empty()
+            && def.branches.iter().all(|&ib| {
+                self.one_elem(ib).is_some_and(
+                    |z| matches!(self.names().at_path(ib, path), NameHit::One(w) if w == z),
+                )
+            });
+        every.then_some(y)
     }
 
     /// The one element template `t` holds at its top, when it holds
     /// exactly one component and that is an element.
+    /// The type interface name `id` of choice `cid` stands for in every
+    /// branch, as sealing makes the interface and the build its stand-in
+    /// (`stands_for`, `stand_type` there): a group of one is its one, a
+    /// choice that shows one component of one type is that type. None
+    /// when the branches differ (CORE-REQUESTS row 165).
+    fn iface_stand_type(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => Some(self.stand_type_of(b, x, 0)),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        types.iter().all(|&ty| ty == types[0]).then(|| types[0])
+    }
+
+    /// The type element `x` of template `t` stands for in a branch
+    /// interface ([`Self::iface_stand_type`]).
+    fn stand_type_of(&self, t: TemplateId, mut x: ElemId, depth: u32) -> ComponentType {
+        loop {
+            let el = &self.outlined(t).elems[x.index()];
+            if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+                break;
+            }
+            let mut one = None;
+            for c in &el.children {
+                match *c {
+                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                    Child::Elem(y)
+                        if self.outlined(t).elems[y.index()].component_type.tag() == "setup"
+                            || self.outlined(t).elems[y.index()].node == NodeId::NONE => {}
+                    Child::Elem(y) if one.is_none() => one = Some(y),
+                    _ => return el.component_type,
+                }
+            }
+            match one {
+                Some(y) => x = y,
+                None => return el.component_type,
+            }
+        }
+        let el = &self.outlined(t).elems[x.index()];
+        if let Body::Choice(cid) = el.body
+            && depth < 8
+        {
+            let def = self.choice(cid);
+            if def.reactive || def.num_to_select == Some(1) {
+                let mut ty = None;
+                let mut same = true;
+                for &b in &def.branches {
+                    let Some(y) = self.one_elem(b) else {
+                        same = false;
+                        break;
+                    };
+                    let this = self.stand_type_of(b, y, depth + 1);
+                    if *ty.get_or_insert(this) != this {
+                        same = false;
+                        break;
+                    }
+                }
+                if same && let Some(ty) = ty {
+                    return ty;
+                }
+            }
+        }
+        el.component_type
+    }
+
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
@@ -2573,7 +3625,9 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::AmbiguousName(_)
             | Error::NotInInterface { .. }
             | Error::UnknownProp { .. }
+            | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
+            | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }
             | Error::NameTypeChangesWithBranch { .. }
@@ -2647,7 +3701,7 @@ impl SourceReader<'_> {
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-        submitted: bool,
+        (plural, submitted): (bool, bool),
         field: &[StrId],
         display: Written<'_>,
     ) -> Result<(ElemId, PropSel)> {
@@ -2656,6 +3710,20 @@ impl SourceReader<'_> {
             .answer_responses
             .get(&(t, e))
             .map_or(&[], Vec::as_slice);
+        // An extend, the same answer again (REFERENCES-1.9), records none
+        // of the values its referent records: its responses are the
+        // referent's (ADR 0098).
+        let row = &self.outlined(t).elems[e.index()];
+        if made.is_empty()
+            && self.settled.answers_outlined
+            && row.cloned
+            && row.copy == crate::dast::CopyKind::Extend
+            && !self.settled.value_responses.contains_key(&(t, e))
+            && let Some(r) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p))
+            && r != e
+        {
+            return self.response_at(ar, t, r, (plural, submitted), field, display);
+        }
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
             // A list response, the whole list (ANSWERS-1.2, ADR 0077,
@@ -2688,6 +3756,21 @@ impl SourceReader<'_> {
                     .own_choice_text(t, e, submitted)
                     .map_or_else(|| prop_of(e), Ok),
                 ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
+                // The record of several, bare (`$a.submittedResponses`):
+                // their values joined, as the current core shows its list
+                // (row 100); the one response of several is an error.
+                _ if plural => {
+                    let ty = self.outlined(t).elems[e.index()].component_type;
+                    let name = if submitted {
+                        "submittedResponses"
+                    } else {
+                        "currentResponses"
+                    };
+                    // Private: read by position.
+                    ty.prop_index(name)
+                        .map(|pi| (e, PropSel::At(PropAt::Position(pi))))
+                        .ok_or_else(|| Error::SeveralResponses(display.to_string()))
+                }
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
         };
@@ -2698,9 +3781,36 @@ impl SourceReader<'_> {
                 .collect();
             Error::NoResponse(format!("{display}.{}", path.join(".")))
         };
+        // A value it records whose reference is written as the field
+        // (`$m2` for `.m2`), with no index: one the path from the answer
+        // can't reach, or whose target only the run knows, an input in a
+        // case (#3680).
+        let by_path = || {
+            let d = self.dast;
+            self.settled
+                .value_responses
+                .get(&(t, e))
+                .into_iter()
+                .flatten()
+                .find(|&&(p, _)| {
+                    let node = ar.refs[p.index()].node;
+                    let path = d.macro_path(node);
+                    node != NodeId::NONE
+                        && path.len() == field.len()
+                        && path
+                            .iter()
+                            .zip(field)
+                            .all(|(&a, &b)| d.strings.get(a).trim() == d.strings.get(b).trim())
+                        && d.macro_parts(node)
+                            .all(|part| d.part_indices(part).next().is_none())
+                })
+                .map(|&(_, r)| r)
+        };
         // The path from the answer, as a reference resolves it: its first
         // name from the answer, each after it a name inside the last.
-        let (hops, mut x) = self.lookup(t, e, first)?.ok_or_else(none)?;
+        let Some((hops, mut x)) = self.lookup(t, e, first)? else {
+            return by_path().map_or_else(|| Err(none()), prop_of);
+        };
         let xt = self.template_up(t, hops);
         for &name in rest {
             x = self.child_named(xt, x, name)?.ok_or_else(none)?;
@@ -2708,6 +3818,11 @@ impl SourceReader<'_> {
         let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
             return prop_of(r);
+        }
+        // Its responses not yet made: an extend naming one is planned
+        // again once they are (TYPES-2.2), not as the answer's own.
+        if made.is_empty() && !self.settled.answers_outlined {
+            return Err(Error::NoResponse(display.to_string()));
         }
         // A value it records (ADR 0098): the response made for it.
         if let Some(&(_, r)) = self
@@ -2742,7 +3857,7 @@ impl SourceReader<'_> {
                 .own_choice_text(t, e, submitted)
                 .map_or_else(|| prop_of(e), Ok);
         }
-        Err(none())
+        by_path().map_or_else(|| Err(none()), prop_of)
     }
 
     /// The text answer `e` of template `t` records of a choice input of
@@ -2756,20 +3871,33 @@ impl SourceReader<'_> {
         e: ElemId,
         submitted: bool,
     ) -> Option<(ElemId, PropSel)> {
-        if self.records_list(t, e) {
+        // Its one input, a choice input: a choice answer.
+        let inputs: Vec<ElemId> = self
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .response()
+                    .is_some()
+            })
+            .collect();
+        let &[ci] = inputs.as_slice() else {
+            return None;
+        };
+        if !matches!(
+            self.outlined(t).elems[ci.index()].component_type.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        ) {
             return None;
         }
-        let ci = self.elem_children(t, e).into_iter().find(|&k| {
-            matches!(
-                self.outlined(t).elems[k.index()].component_type.response(),
-                Some(crate::components::ResponseKind::Index(_))
-            )
-        })?;
         let ty = self.outlined(t).elems[ci.index()].component_type;
-        let name = if submitted {
-            "submittedValue"
-        } else {
-            "responseValue"
+        // One that selects several: its chosen texts joined (#3762).
+        let name = match (self.records_list(t, e), submitted) {
+            (false, true) => "submittedValue",
+            (false, false) => "responseValue",
+            (true, true) => "submittedValues",
+            (true, false) => "responseValues",
         };
         // Private: read by position.
         let pi = ty.prop_index(name)?;
@@ -2830,4 +3958,532 @@ mod tests {
             assert_eq!(parse_index(chars), old, "literal {case:?}");
         }
     }
+}
+
+/// A name a spreadsheet's cells go by (ADR 0134), with the row and column
+/// it names, 1-based, when the name gives them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GridAddress {
+    /// `cellB3`.
+    Cell(i64, i64),
+    /// `cells` and `rows`, indexed row then column.
+    Rows,
+    /// `columns`, indexed column then row.
+    Columns,
+    /// `row3`, `rowC`, indexed by column.
+    Row(i64),
+    /// `column2`, `columnB`, indexed by row.
+    Column(i64),
+    /// `rangeB2C3`: the places between two corners, either order; whole
+    /// only.
+    Range((i64, i64), (i64, i64)),
+}
+
+/// How a spreadsheet's place is read through a prefixed address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReadAs {
+    /// Its formula computed (`evaluatedCellB1`).
+    Evaluated,
+    /// Its text as a point (`pointsInCellA1`).
+    Point,
+}
+
+/// The places a whole row, column, range or grid of a spreadsheet names
+/// (`SourceReader::grid_lines`): the part they make, and their places row
+/// by row, each a row and column from 1.
+pub(in crate::compile) struct GridLines {
+    pub(in crate::compile) part: crate::components::containers::spreadsheet::placement::Part,
+    pub(in crate::compile) lines: Vec<Vec<(i64, i64)>>,
+}
+
+/// A spreadsheet's element tree as outlining made it, for placing its
+/// cells at compile: `unknown` once something a build decides is met (a
+/// `$ref` child, a copy).
+struct OutlinePlaces<'r, 'a> {
+    rd: &'r SourceReader<'a>,
+    t: TemplateId,
+    unknown: std::cell::Cell<bool>,
+}
+
+impl crate::components::containers::spreadsheet::placement::PlaceTree for OutlinePlaces<'_, '_> {
+    type C = ElemId;
+
+    fn part(&self, c: ElemId) -> crate::components::containers::spreadsheet::placement::Part {
+        use crate::components::containers::spreadsheet::placement::{Part, part_of};
+        let el = &self.rd.outlined(self.t).elems[c.index()];
+        let part = part_of(el.component_type);
+        // What places: a copy, a repeat or a choice is a build's.
+        if part != Part::Other && (el.extend.is_some() || !matches!(el.body, Body::Plain)) {
+            self.unknown.set(true);
+        }
+        part
+    }
+
+    fn children(&self, c: ElemId) -> Vec<ElemId> {
+        let el = &self.rd.outlined(self.t).elems[c.index()];
+        el.children
+            .iter()
+            .filter_map(|k| match k {
+                Child::Elem(k) => Some(*k),
+                Child::Macro(_) => {
+                    self.unknown.set(true);
+                    None
+                }
+                Child::Text(_) => None,
+            })
+            .collect()
+    }
+
+    fn attr(&self, c: ElemId, name: &str) -> Option<String> {
+        let node = self.rd.outlined(self.t).elems[c.index()].node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        crate::components::containers::spreadsheet::placement::written_attr(
+            self.rd.dast,
+            node,
+            name,
+        )
+    }
+}
+
+impl SourceReader<'_> {
+    /// At reference `m`, planned as `p` from template `t`: when it names a
+    /// place of a spreadsheet's grid at a literal row and column
+    /// (`$s.cellC1`), whether that is past the grid's edge
+    /// ([`Self::past_grid_edge`]).
+    /// The count of coordinates element `e` of template `t` writes, a
+    /// point's or a vector's fixed at the load (#2989): the entries of the
+    /// literal tuple that is its content, with no attribute giving
+    /// coordinates; `None` when the source doesn't fix it.
+    pub(in crate::compile) fn written_dims(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let row = self.elem(t, e);
+        let (d, node) = (self.dast, row.node);
+        if !matches!(
+            row.component_type.text_kind(),
+            Some(crate::components::TextKind::Coords(..))
+        ) || node == NodeId::NONE
+            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let children = d.children(node);
+        if children.is_empty() || children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return None;
+        }
+        let mt = self.math_text(children).ok()?;
+        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
+            return None;
+        }
+        expr::tuple_entries(mt.tokens()).map(|e| e.len())
+    }
+
+    /// A literal index past the coordinates a point's DoenetML fixes
+    /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
+    /// an error where it is written (DIAGNOSTICS-2.7, #2989).
+    fn check_coord_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
+        let plan = &ar.refs[p.index()];
+        // A literal index into `xs` is planned as that coordinate's place.
+        let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(pi)),
+        }) = plan.prop
+        else {
+            return;
+        };
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return;
+        }
+        let Some(xs) = RefProp::named(of, "xs").filter(|x| matches!(x.sel, PropSel::Parts { .. }))
+        else {
+            return;
+        };
+        // The first coordinate is always there.
+        let Some(j) = xs.sel.parts().iter().position(|&q| q as usize == pi) else {
+            return;
+        };
+        if j == 0 {
+            return;
+        }
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return;
+        };
+        if self.elem(rt, re).component_type != of {
+            return;
+        }
+        // Written as an index (`$P.xs[3]`), not by name (`$P.z`).
+        if let Some(n) = self.written_dims(rt, re)
+            && j >= n
+        {
+            let written = self.dast.macro_written(m);
+            if written.contains('[') {
+                ar.error_at(m, &Error::BadIndex(written));
+            }
+        }
+    }
+
+    fn check_grid_address(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
+        use crate::components::containers::spreadsheet::placement::Sheet;
+        let plan = &ar.refs[p.index()];
+        let rt = self.template_up(t, plan.hops);
+        // The spreadsheet, then its grid, a row, an item and a column;
+        // only elements before them, so the sheet is in template `rt`.
+        let lead = plan
+            .steps
+            .iter()
+            .take_while(|s| matches!(s, Step::Elem(_)))
+            .count();
+        let found = plan.steps[lead.saturating_sub(2)..]
+            .windows(4)
+            .take(1)
+            .find_map(|w| match w {
+                [
+                    Step::Elem(sheet),
+                    Step::Elem(grid),
+                    Step::Iter(r),
+                    Step::Elem(_),
+                ] => {
+                    let els = &self.outlined(rt).elems;
+                    let ty = els.get(sheet.index())?.component_type;
+                    (Sheet::of(ty)?.grid == els.get(grid.index())?.component_type)
+                        .then(|| (*sheet, r.constant_value()))
+                }
+                _ => None,
+            });
+        let Some((sheet, Some(r))) = found else {
+            return;
+        };
+        let col = plan.steps.iter().rev().find_map(|s| match s {
+            Step::Iter(c) => Some(c.constant_value()),
+            _ => None,
+        });
+        if let Some(Some(c)) = col {
+            self.past_grid_edge(ar, rt, sheet, m, r, c);
+        }
+    }
+
+    /// The places a reference that ends at a spreadsheet's grid names (a
+    /// whole row, column, range or grid, planned where a copy reads it as
+    /// cells, `Arenas::whole_grid`): the part they make and their places,
+    /// row by row, each a row and column from 1. None for a reference to
+    /// anything else. A row, column or grid needs the grid's size, which
+    /// only a spreadsheet whose DoenetML fixes it gives (a literal least
+    /// size, cells every build places alike); for another it is refused.
+    pub(in crate::compile) fn grid_lines(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Result<GridLines>> {
+        use crate::components::containers::spreadsheet::placement::{Part, is_grid};
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let Some(&Step::Elem(grid)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let els = &self.outlined(rt).elems;
+        if !els
+            .get(grid.index())
+            .is_some_and(|g| is_grid(g.component_type))
+        {
+            return None;
+        }
+        let &name = self.dast.macro_path(plan.node).last()?;
+        let address = GridAddress::of(self.dast.strings.get(name).trim())?;
+        let display = self.dast.macro_display(plan.node);
+        let span = |a: i64, b: i64| a.min(b)..=a.max(b);
+        let size = || -> Result<(i64, i64)> {
+            let sheet = els
+                .iter()
+                .position(|el| {
+                    el.children
+                        .iter()
+                        .any(|c| matches!(*c, Child::Elem(k) if k == grid))
+                })
+                .map(ElemId::from_index);
+            sheet.and_then(|s| self.fixed_size(rt, s)).ok_or_else(|| {
+                Error::Unsupported(format!(
+                    "'${display}': a whole row, column or grid of a spreadsheet whose size a build decides"
+                ))
+            })
+        };
+        let lines = (|| -> Result<GridLines> {
+            Ok(match address {
+                GridAddress::Range((r1, c1), (r2, c2)) => GridLines {
+                    part: Part::Block,
+                    lines: span(r1, r2)
+                        .map(|r| span(c1, c2).map(|c| (r, c)).collect())
+                        .collect(),
+                },
+                GridAddress::Row(r) => GridLines {
+                    part: Part::Row,
+                    lines: vec![(1..=size()?.1).map(|c| (r, c)).collect()],
+                },
+                GridAddress::Column(c) => GridLines {
+                    part: Part::Column,
+                    lines: (1..=size()?.0).map(|r| vec![(r, c)]).collect(),
+                },
+                GridAddress::Rows | GridAddress::Columns => {
+                    let (rows, cols) = size()?;
+                    GridLines {
+                        part: Part::Block,
+                        lines: (1..=rows)
+                            .map(|r| (1..=cols).map(|c| (r, c)).collect())
+                            .collect(),
+                    }
+                }
+                GridAddress::Cell(..) => {
+                    return Err(Error::Internal("a place is not a whole grid".into()));
+                }
+            })
+        })();
+        Some(lines)
+    }
+
+    /// The rows and columns of spreadsheet `e` of template `t` when its
+    /// DoenetML fixes them: its literal least size, or more to hold cells
+    /// every build places alike. None where a value or a build decides.
+    fn fixed_size(&self, t: TemplateId, e: ElemId) -> Option<(i64, i64)> {
+        use crate::components::containers::spreadsheet::placement;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.extend.is_some() || el.node == NodeId::NONE {
+            return None;
+        }
+        let tree = OutlinePlaces {
+            rd: self,
+            t,
+            unknown: std::cell::Cell::new(false),
+        };
+        let placed = placement::place(&tree, e);
+        if tree.unknown.get() || placed.looked_through {
+            return None;
+        }
+        let least = |name: &str| -> Option<i64> {
+            let Some(text) = placement::written_attr(self.dast, el.node, name) else {
+                return Some(4);
+            };
+            if self
+                .dast
+                .attr_peek(el.node, name)
+                .is_some_and(|a| self.attr_text(a).is_none())
+            {
+                return None;
+            }
+            Some(match text.trim().parse::<f64>() {
+                Ok(n) if n.is_finite() && (n + 0.5).floor() >= 0.0 => (n + 0.5).floor() as i64,
+                _ => 4,
+            })
+        };
+        Some((
+            least("minNumRows")?.max(placed.rows),
+            least("minNumColumns")?.max(placed.cols),
+        ))
+    }
+
+    /// At reference `m`, to the place at row `r` and column `c` (from 1)
+    /// of spreadsheet `e` of template `t`: an error when it is past an
+    /// edge the DoenetML fixes, a literal least size and cells every build
+    /// places alike; an info when it is past the cells' reach and a value
+    /// decides the least size, for while it is past (DIAGNOSTICS-2.7,
+    /// DIAGNOSTICS-2.2). Nothing where a build decides where cells land.
+    fn past_grid_edge(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, m: NodeId, r: i64, c: i64) {
+        use crate::components::containers::spreadsheet::placement;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.extend.is_some() || el.node == NodeId::NONE || r < 1 || c < 1 {
+            return;
+        }
+        let tree = OutlinePlaces {
+            rd: self,
+            t,
+            unknown: std::cell::Cell::new(false),
+        };
+        let placed = placement::place(&tree, e);
+        if tree.unknown.get() || placed.looked_through {
+            return;
+        }
+        // A least size: its literal number, rounded a half up, the default
+        // when below 0 or not a number; None when a value decides it.
+        let least = |name: &str| -> Option<i64> {
+            let Some(text) = placement::written_attr(self.dast, el.node, name) else {
+                return Some(4);
+            };
+            let has_ref = self
+                .dast
+                .attr_peek(el.node, name)
+                .is_some_and(|a| self.attr_text(a).is_none());
+            if has_ref {
+                return None;
+            }
+            Some(match text.trim().parse::<f64>() {
+                Ok(n) if n.is_finite() && (n + 0.5).floor() >= 0.0 => (n + 0.5).floor() as i64,
+                _ => 4,
+            })
+        };
+        let (min_rows, min_cols) = (least("minNumRows"), least("minNumColumns"));
+        let past = |min: Option<i64>, reach: i64, k: i64| match min {
+            Some(min) => (k > min.max(reach)).then_some(true),
+            None => (k > reach).then_some(false),
+        };
+        let (pr, pc) = (
+            past(min_rows, placed.rows, r),
+            past(min_cols, placed.cols, c),
+        );
+        let written = self.dast.macro_written(m);
+        if pr == Some(true) || pc == Some(true) {
+            ar.error_at(m, &Error::BadIndex(written));
+        } else if pr.is_some() || pc.is_some() {
+            let message = format!(
+                "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"
+            );
+            ar.warn(m, "doenet-i0054", &message);
+        }
+    }
+}
+
+impl GridAddress {
+    /// The address `name` spells after `evaluated` (`evaluatedCellB1`,
+    /// `evaluatedRows`), a place once its formula is computed (#2970); a
+    /// whole row, column or range is no evaluated cell yet.
+    /// And after `pointsIn` (`pointsInCellA1`), a place read as a point.
+    fn read_as(name: &str) -> Option<(GridAddress, ReadAs)> {
+        for (prefix, read_as) in [
+            ("evaluated", ReadAs::Evaluated),
+            ("pointsIn", ReadAs::Point),
+        ] {
+            let n = prefix.len();
+            if let Some(rest) = name
+                .get(n..)
+                .filter(|_| name[..n].eq_ignore_ascii_case(prefix))
+            {
+                return GridAddress::of(rest).map(|a| (a, read_as));
+            }
+        }
+        None
+    }
+
+    /// The address `name` spells, in any case; none for any other name.
+    fn of(name: &str) -> Option<GridAddress> {
+        let lower = name.to_ascii_lowercase();
+        match lower.as_str() {
+            "cells" | "rows" => return Some(GridAddress::Rows),
+            "columns" => return Some(GridAddress::Columns),
+            _ => {}
+        }
+        if let Some(rest) = lower.strip_prefix("column") {
+            return line_index(rest).map(GridAddress::Column);
+        }
+        if let Some(rest) = lower.strip_prefix("range") {
+            let (a, rest) = cell_address(rest)?;
+            let (b, rest) = cell_address(rest)?;
+            return rest.is_empty().then_some(GridAddress::Range(a, b));
+        }
+        if let Some(rest) = lower.strip_prefix("row") {
+            return line_index(rest).map(GridAddress::Row);
+        }
+        let rest = lower.strip_prefix("cell")?;
+        let split = rest.find(|ch: char| ch.is_ascii_digit())?;
+        let (letters, digits) = rest.split_at(split);
+        if letters.is_empty() || !letters.chars().all(|ch| ch.is_ascii_alphabetic()) {
+            return None;
+        }
+        let row = digits.parse::<i64>().ok().filter(|&r| r >= 1)?;
+        Some(GridAddress::Cell(row, letters_index(letters)?))
+    }
+
+    /// The row and column, from the indices written after it; none for
+    /// a whole row, column or grid.
+    fn place(self, indices: Vec<IndexPlan>) -> Option<(IndexPlan, IndexPlan)> {
+        let mut ix = indices.into_iter();
+        let (row, col) = match self {
+            GridAddress::Cell(r, c) => (IndexPlan::constant(r), IndexPlan::constant(c)),
+            GridAddress::Rows => {
+                let r = ix.next()?;
+                (r, ix.next()?)
+            }
+            GridAddress::Columns => {
+                let c = ix.next()?;
+                (ix.next()?, c)
+            }
+            GridAddress::Row(r) => (IndexPlan::constant(r), ix.next()?),
+            GridAddress::Column(c) => (ix.next()?, IndexPlan::constant(c)),
+            GridAddress::Range(..) => return None,
+        };
+        // An index past the two is no place.
+        ix.next().is_none().then_some((row, col))
+    }
+}
+
+/// Whether macro `m` ends at a name for a spreadsheet's whole row,
+/// column, range or grid (`$s.rangeB2C3`, `$s.row2`, `$s.cells`), with no
+/// index: what a copy may read as cells.
+pub(in crate::compile) fn names_whole_grid(d: &Dast, m: NodeId) -> bool {
+    !d.macro_has_index(m)
+        && d.macro_path(m).len() > 1
+        && d.macro_path(m)
+            .last()
+            .and_then(|&n| GridAddress::of(d.strings.get(n).trim()))
+            .is_some_and(|a| !matches!(a, GridAddress::Cell(..)))
+}
+
+/// A place's letters and digits at the start of `rest` (`B2` of
+/// `B2C3`): its row and column, and what follows.
+fn cell_address(rest: &str) -> Option<((i64, i64), &str)> {
+    let digits_at = rest.find(|ch: char| ch.is_ascii_digit())?;
+    let (letters, more) = rest.split_at(digits_at);
+    let end = more
+        .find(|ch: char| !ch.is_ascii_digit())
+        .unwrap_or(more.len());
+    let (digits, after) = more.split_at(end);
+    let row = digits.parse::<i64>().ok().filter(|&r| r >= 1)?;
+    Some(((row, letters_index(letters)?), after))
+}
+
+/// A row or column's number after `row` or `column`: digits, or column
+/// letters; none for anything else.
+fn line_index(rest: &str) -> Option<i64> {
+    if rest.is_empty() {
+        return None;
+    }
+    if rest.chars().all(|ch| ch.is_ascii_digit()) {
+        return rest.parse::<i64>().ok().filter(|&k| k >= 1);
+    }
+    letters_index(rest)
+}
+
+/// Column letters as a number from 1 (`a` 1, `aa` 27).
+fn letters_index(letters: &str) -> Option<i64> {
+    if letters.is_empty()
+        || letters.len() > 4
+        || !letters.chars().all(|ch| ch.is_ascii_alphabetic())
+    {
+        return None;
+    }
+    Some(letters.bytes().fold(0i64, |n, b| {
+        n * 26 + i64::from(b.to_ascii_lowercase() - b'a' + 1)
+    }))
+}
+
+/// The coordinate a name after an index into points names: `x` the
+/// first, `y` the second (`x1`, `x2` alike).
+fn point_coord(name: &str) -> Option<i64> {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "x" | "x1" => Some(1),
+        "y" | "x2" => Some(2),
+        _ => None,
+    }
+}
+
+/// The property a component of type `ty` is indexed through, where an
+/// index written on it names nothing (`doenet-w0182`): a spreadsheet's
+/// `cells`, a solver's `solutions`.
+fn index_through(ty: ComponentType) -> Option<&'static str> {
+    if crate::components::containers::spreadsheet::placement::Sheet::of(ty).is_some() {
+        return Some("cells");
+    }
+    (ty.prop_index("solutions").is_some()).then_some("solutions")
 }

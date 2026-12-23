@@ -3,7 +3,7 @@ the result is an ordinary list: cells 33 · essential 0 · constant 33 · instrs
 a category written as an expression names its number: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
 texts compare as text: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 booleans compare as true and false: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
-math compares by value when it is a number, else by its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
+math compares by value when it is a number, else by its text: cells 23 · essential 0 · constant 23 · instrs 0 · components 10
 a value that is no number equals no category: cells 17 · essential 0 · constant 17 · instrs 0 · components 12
 categories given as components: cells 13 · essential 0 · constant 13 · instrs 0 · components 11
 recounts when a value changes: cells 14 · essential 1 · constant 11 · instrs 1 · components 6

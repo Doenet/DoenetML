@@ -11,15 +11,7 @@
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"
     },
-    "guides/charting-a-simulation.mdx#c10eea1402": {
-        "ref": "#3163",
-        "reason": "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60"
-    },
     "guides/charting-a-simulation.mdx#d4948ab372": {
-        "ref": "#2960",
-        "reason": "doenet-e0002: unsupported tag <chart>"
-    },
-    "guides/charting-a-simulation.mdx#f50cdbfcda": {
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"
     }

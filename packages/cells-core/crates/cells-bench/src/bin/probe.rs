@@ -131,8 +131,20 @@ fn context(tag: &str) -> Context {
             body: "<p>yes</p>",
             after: "</conditionalContent>",
         },
+        // A selection that picks one is no collection and has no
+        // `numItems` (CHOICES-1.8): probed picking two.
+        "selectRandomNumbers" | "selectFromSequence" | "selectPrimeNumbers" => Context {
+            attrs: r#"numToSelect="2""#,
+            ..BARE
+        },
         "functionIterates" => Context {
             attrs: r#"function="$probeFunction" initialValue="1" numIterates="2""#,
+            ..BARE
+        },
+        // An action that can never act is an error at load (#4120): one
+        // with a target.
+        "updateValue" => Context {
+            attrs: r#"target="$probeNumber" newValue="2""#,
             ..BARE
         },
         "regionBetweenCurves" => Context {
@@ -176,6 +188,7 @@ fn value_for(attr: &Value) -> String {
         "_componentSizeList" => "50% 50%",
         "_variableName" | "_variableNameList" | "latex" => "x",
         "function" => "$probeFunction",
+        "_lineListComponent" => "$probeLine",
         "orbitalDiagram" => "(u)",
         // A reference the probe cannot type: the helper math.
         _ => "$probeMath",
@@ -207,6 +220,8 @@ fn alongside(tag: &str, attr: &str) -> (&'static str, Option<&'static str>) {
         ("slider" | "mathInput" | "fractionInput", "bindValueTo") => ("", Some("$probeNumber")),
         ("matrixInput", "bindValueTo") => ("", Some("$probeMatrix")),
         (_, "equation") => ("", Some("y = x")),
+        // Two primes up to it, as the probe picks two.
+        ("selectPrimeNumbers", "to") => ("", Some("10")),
         _ => ("", None),
     }
 }
@@ -214,6 +229,10 @@ fn alongside(tag: &str, attr: &str) -> (&'static str, Option<&'static str>) {
 /// The attributes every tag has, which the probe does not try: naming and
 /// copying are the document's machinery, not a tag's.
 const UNIVERSAL: &[&str] = &["name", "extend", "copy", "copyWithState"];
+
+/// Properties a maintainer has deferred, with the issue that records it:
+/// not probed, and counted apart, so they are not read as missing work.
+const DEFERRED: &[(&str, &str)] = &[("doenetML", "#4057")];
 
 /// A missing property's kind.
 fn kind_of(prop: &Value) -> &'static str {
@@ -272,6 +291,8 @@ struct TagReport {
     /// attributes alone are probed.
     unnamed: bool,
     properties: usize,
+    /// Its properties a maintainer deferred ([`DEFERRED`]), not probed.
+    deferred: usize,
     /// Missing properties by kind.
     missing: BTreeMap<&'static str, Vec<String>>,
     /// Properties whose reference failed otherwise: `name: code`.
@@ -354,8 +375,10 @@ fn main() {
         let named = !report.unnamed;
         let empty = Vec::new();
         let props = e["properties"].as_array().unwrap_or(&empty);
-        report.properties = props.len();
-        for p in props.iter().filter(|_| named) {
+        let is_deferred = |p: &Value| DEFERRED.iter().any(|(d, _)| Some(*d) == p["name"].as_str());
+        report.deferred = props.iter().filter(|p| is_deferred(p)).count();
+        report.properties = props.len() - report.deferred;
+        for p in props.iter().filter(|p| named && !is_deferred(p)) {
             let name = p["name"].as_str().unwrap_or("");
             let found = errors(&document(tag, &cx, true, "", &format!("<p>$x.{name}</p>")));
             if found.iter().any(|(c, _)| c == "cells-unknown-prop") {
@@ -437,6 +460,8 @@ fn write_reports(root: &str, tags: &BTreeMap<String, TagReport>, not_in_cells: &
         "properties": props,
         "unreachable_properties": unreachable,
         "unnamed_tags": unnamed,
+        "deferred_properties": sum(&|t| t.deferred),
+        "deferred": DEFERRED.iter().map(|(n, i)| format!("{n} ({i})")).collect::<Vec<_>>(),
         "missing_properties": missing,
         "missing_by_kind": by_kind,
         "property_errors": sum(&|t| t.property_errors.len()),
@@ -476,6 +501,16 @@ fn write_reports(root: &str, tags: &BTreeMap<String, TagReport>, not_in_cells: &
     for (k, v) in &by_kind {
         let _ = writeln!(md, "| … {k} | {v} | | |");
     }
+    let deferred: Vec<String> = DEFERRED
+        .iter()
+        .map(|(n, i)| format!("`{n}` ({i})"))
+        .collect();
+    let _ = writeln!(
+        md,
+        "| properties deferred, not probed: {} | {} | | |",
+        deferred.join(", "),
+        sum(&|t| t.deferred)
+    );
     let _ = writeln!(
         md,
         "| attributes refused | {refused} | {attrs} | {:.0}% |",
