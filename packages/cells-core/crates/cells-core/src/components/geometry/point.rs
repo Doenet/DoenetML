@@ -281,7 +281,10 @@ pub(super) fn plan_as(
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let draggable = Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0));
+    let draggable = Wire::scalar(
+        ctx.draggable(attrs.draggable)?,
+        GivenId::Attr(attr::draggable, 0),
+    );
     // Constraints sit directly under the point or in <constraints>, the
     // element's own or, when it has none, its referent's. They are made for
     // two coordinates: a point of one keeps its coordinate, and a point of

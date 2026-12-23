@@ -240,7 +240,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let [mx, my] = ElemWiring::vector([at.mx, at.my], VecOp::Centroid { n: 2 }, ends.clone());
     let [slope, length] = ElemWiring::vector([at.slope, at.length], VecOp::SegmentMeasures, ends);
     let [draggable, endpoints_draggable] = super::drag::flags(
-        attrs.draggable,
+        ctx.draggable(attrs.draggable)?,
         attr::draggable,
         attrs.endpointsDraggable,
         attr::endpointsDraggable,
