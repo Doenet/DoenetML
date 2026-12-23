@@ -2774,18 +2774,25 @@ steps:
 expectedFailures:
     cells:
         ref: "#3428"
-        reason: "displayWithAngleBrackets is refused, so the vector shows in parentheses"
+        reason: "a flag written as an expression (!$bi) is refused (only a literal or one reference), and a vector extended from a vector's displacement doesn't keep its angle brackets"
         fails:
-            - "p2 shows"
-            - "p3 shows"
-            - "p1a shows"
-            - "p2a shows"
-            - "p2d shows"
-            - "p3d shows"
-            - "p3a shows"
-            - "p1ad shows"
-            - "p3ad shows"
-            - "unexpected error cells-unsupported-attribute at"
+            - 'after the load: p3a shows'
+            - 'after the load: p2d shows'
+            - 'after the load: p1ad shows'
+            - 'after the load: p3ad shows'
+            - 'after the load: unexpected error cells-banned at "<vector name=\"'
+            - 'after step 1 (setBoolean): p3a shows'
+            - 'after step 1 (setBoolean): p3d shows'
+            - 'after step 1 (setBoolean): p3ad shows'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<vector name=\"'
+            - 'after step 2 (drag): unexpected error cells-banned at "<vector name=\"'
+            - 'after step 3 (drag): unexpected error cells-banned at "<vector name=\"'
+            - 'after step 4 (drag): p3a shows'
+            - 'after step 4 (drag): p2d shows'
+            - 'after step 4 (drag): p3d shows'
+            - 'after step 4 (drag): p1ad shows'
+            - 'after step 4 (drag): p3ad shows'
+            - 'after step 4 (drag): unexpected error cells-banned at "<vector name=\"'
 ```
 
 ```yaml case
