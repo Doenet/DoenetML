@@ -3273,14 +3273,6 @@ steps:
       name: a
       expect:
           shows: "[answer] [answer], [answer] 0 1 1"
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <select> in an answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\" unorderedCompare><'
-            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -3809,10 +3801,8 @@ expectedFailures:
         reason: "a <collect>, <select> or bare reference to a composite in an award is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$r</award>'
             - 'after the load: unexpected error cells-unsupported at "<award><sequence type=\"letters\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
             - "after the load: unexpected error cells-no-default-prop at \"<award><collect from=\\\"$g\\\" componentType=\\\"text\\\"/></award>\""
