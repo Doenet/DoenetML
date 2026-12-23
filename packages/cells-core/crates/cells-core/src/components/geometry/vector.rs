@@ -666,7 +666,7 @@ fn plan_dims(
             let mut points = s.unwrap_or(start_default);
             points.extend(e);
             let offset = (0..n)
-                .map(|j| Wire::computed(OpSpec::Sub, vec![head_ports[j], tail_ports[j]]))
+                .map(|j| Wire::computed(OpSpec::SubCoord, vec![head_ports[j], tail_ports[j]]))
                 .collect();
             (points, offset)
         }

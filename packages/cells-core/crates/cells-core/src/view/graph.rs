@@ -691,9 +691,15 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // Or a list of vectors' entry that is no coordinates (row 70).
         let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
             || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
+        // A coordinate that is no number shows its math (#3441).
         let entries: Vec<String> = cells
             .into_iter()
-            .map(|cell| math_number(r.cell(cell)))
+            .map(|cell| match r.cell(cell) {
+                v if crate::program::symbolic_handle(v).is_some() => {
+                    r.number_shown_latex(v, &crate::sym::Display::default())
+                }
+                v => math_number(v),
+            })
             .collect();
         let latex = match &entries[..] {
             _ if missing => BLANK.to_string(),

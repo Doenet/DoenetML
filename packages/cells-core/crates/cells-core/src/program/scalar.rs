@@ -282,6 +282,14 @@ scalar_ops! {
         exact |d| b.is_finite().then_some((A, d + b)),
         range: a.corners(b, |x, y| x - y),
     }
+    /// `a - b` of two coordinates: as [`Op::Sub`], and where either is a
+    /// symbolic number, the math the current core computes, `a - 1` for
+    /// `a` and `1` (ADR 0139), made where the program steps it.
+    SubCoord(a, b) {
+        eval: a - b,
+        exact |d| b.is_finite().then_some((A, d + b)),
+        range: a.corners(b, |x, y| x - y),
+    }
     /// `a + b` where both inputs lead to state: a sum of two changeable
     /// values doesn't run backward (INTERACTION-1.1, #4120), so a request
     /// through it, a drag's or an action's, is dropped. Planned so when

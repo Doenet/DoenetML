@@ -161,6 +161,10 @@ impl Planning<'_> {
                         pick_choice(echo.choices.unwrap_or(&[]), &text).unwrap_or(echo.default);
                     self.choice_text(picked)
                 }
+                // A list of words, as the current core shows it.
+                Some(text) if echo.words => {
+                    self.choice_text(&crate::components::derived::words_shown(&text))
+                }
                 Some(text) => self.echo_literal(kind, &text),
                 None => self.echo_reference(t, e, a, row.name, kind)?,
             };
