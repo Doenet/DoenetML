@@ -11,8 +11,8 @@
 //! the reader's color. Style 0, the page's text, no table holds, so a
 //! reader's values for it change nothing.
 
-use std::collections::BTreeMap;
 use crate::fx::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::Value as Json;

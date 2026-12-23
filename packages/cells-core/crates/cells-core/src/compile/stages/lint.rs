@@ -49,10 +49,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
 /// assistive technology reads verbatim: an accessibility finding of level
 /// 2 at the short description (`doenet-a0005`, DIAGNOSTICS-1.3,
 /// CORE-REQUESTS row 82), naming the first math tag in it.
-fn math_in_short_descriptions(
-    d: &Dast,
-    shown: &crate::fx::HashSet<NodeId>,
-) -> Vec<Diagnostic> {
+fn math_in_short_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     const MATH: &[&str] = &["math", "m", "me", "md", "men", "mdn", "interval"];
     NodeId::below(d.len())
         .filter(|&n| {

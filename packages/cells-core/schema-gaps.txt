@@ -1046,7 +1046,6 @@ matrix.draggable                   #2866
 matrix.latex                       #2866
 matrix.numDimensions               #2866
 matrix.padZeros                    #2866
-matrix.rows                        #2866
 matrix.text                        #2866
 matrix.unordered                   #2866
 matrix.x                           #2866

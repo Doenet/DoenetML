@@ -33,7 +33,11 @@ impl std::hash::Hasher for Fx {
         self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
     }
     fn finish(&self) -> u64 {
-        self.0
+        // The multiply leaves the entropy in the high bits, and a hash
+        // table picks its bucket by the low ones: rotated, as rustc-hash
+        // does, keys that differ only high (two ids of one key) don't pile
+        // into one bucket.
+        self.0.rotate_left(26)
     }
 }
 
