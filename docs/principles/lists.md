@@ -3744,8 +3744,8 @@ core, and the JavaScript core in an `<indexOf>`, `<searchSorted>`, `<argMin>` or
 of two types with no `type` written are no error), #4617 and #4618 (two lists of different
 types reading each other's entries: the JavaScript core reports only the first, the cells core
 neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
-mix), B3E-1 (both cores read an entry's property from the tag written, not the list's type: a
-rectangle's `width` beside a `<polygon>`), B3E-2 (the cells core refuses a `<sort>` of a
+mix), #4719 (both cores read an entry's property from the tag written, not the list's type: a
+rectangle's `width` beside a `<polygon>`), #4717 (the cells core refuses a `<sort>` of a
 referenced list of objects).
 
 **Cases.**
@@ -4914,7 +4914,7 @@ doenetML: |
 expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
 expectedFailures:
     cells:
-        ref: "#3825, B3E-2"
+        ref: "#3825, #4717"
         reason: "a repeat over a list of rectangles and a sort of one are refused"
         fails:
             - "after the load: shows"
@@ -4938,7 +4938,7 @@ expect:
         - { level: error, marks: sortByProp="width" }
 expectedFailures:
     js:
-        ref: "B3E-1, #2674, #4503"
+        ref: "#4719, #2674, #4503"
         reason: "an entry's property is read from its own tag: the rectangle's width is read, the polygon's is a blank with a warning, and the sort is a warning"
         fails:
             - "after the load: shows"
@@ -4948,7 +4948,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "B3E-1, #3825, B3E-2"
+        ref: "#4719, #3825, #4717"
         reason: "$l[1].width reads the rectangle's width; a repeat over a list of polygons and a sort of one are refused"
         fails:
             - "after the load: shows"
@@ -7202,9 +7202,9 @@ the list, out of a list of texts, as out of a `<text>`), #3163 (the cells core: 
 input or a text, an entry's `styleNumber`, a group in a list of values, a property after an index, a `<label>` written
 among texts, a `<line>` or an `<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans,
 an extend that shows only its own entries), #4509 (the JavaScript core reads a list of texts among a
-list of booleans, or of booleans among one of maths, as one blank), B3E-1 (both cores read an
+list of booleans, or of booleans among one of maths, as one blank), #4719 (both cores read an
 entry's property from the tag written, not the list's type: a rectangle's `width` in a list of
-polygons), B3E-2 (the cells core refuses a `<sort>` of a referenced list of objects).
+polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of objects).
 
 **Cases.**
 
@@ -7995,7 +7995,7 @@ expect:
         - { level: error, marks: sortByProp="width" }
 expectedFailures:
     js:
-        ref: "B3E-1"
+        ref: "#4719"
         reason: "an entry's property is read from the rectangle, not the list's type: the widths are read, and the sort sorts by them with a warning"
         fails:
             - "after the load: shows"
@@ -8004,7 +8004,7 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "B3E-1, #3825, B3E-2"
+        ref: "#4719, #3825, #4717"
         reason: "$l[1].width reads the rectangle's width; a repeat over a list of rectangles and a sort of one are refused"
         fails:
             - "after the load: shows"
@@ -8024,7 +8024,7 @@ doenetML: |
 expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
 expectedFailures:
     cells:
-        ref: "#3825, B3E-2"
+        ref: "#3825, #4717"
         reason: "a repeat over a list of rectangles and a sort of one are refused"
         fails:
             - "after the load: shows"
@@ -8205,7 +8205,7 @@ property, and `<m>`, `<me>`, `<md>`.
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-1.2, VALUES-2.7.
 
 **Status.** Known violations: #4315 (the cells core reads a list beside an operator in brackets as its
-items), #4705 (the cells core reads a written `{}` as a set holding a blank), B3E-3 (the
+items), #4705 (the cells core reads a written `{}` as a set holding a blank), #4718 (the
 JavaScript core: an empty list among an interval's endpoints gives no info, and brackets holding
 only an empty list are read away inside other brackets).
 
@@ -8297,7 +8297,7 @@ expect:
         - { level: info, marks: $l, code: doenet-i0064 }
 expectedFailures:
     js:
-        ref: "B3E-3"
+        ref: "#4718"
         reason: "an empty list among an interval's endpoints gives no info"
         fails:
             - 'after the load: no info at "$l"'
@@ -8326,7 +8326,7 @@ expect:
         - { level: info, marks: $l, code: doenet-i0064 }
 expectedFailures:
     js:
-        ref: "B3E-3"
+        ref: "#4718"
         reason: "brackets holding only an empty list are read away inside other brackets: (($l), 7) is 7 and {($l)} the empty set, with no info"
         fails:
             - "after the load: shows"
@@ -8397,7 +8397,7 @@ steps:
               - { level: warning, marks: "<math>[$l, 7)</math>", code: doenet-w0225 }
 expectedFailures:
     js:
-        ref: "B3E-3"
+        ref: "#4718"
         reason: "an empty list among an interval's endpoints gives no info"
         fails:
             - 'after step 2 (typeMath): no info at "$l"'
