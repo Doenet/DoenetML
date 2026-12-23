@@ -3523,6 +3523,24 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a product or a mean can't use a group of several either, an error at the tag
+doenetML: <p><product><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></product> <mean><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></mean></p>
+expect:
+    shows: "⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <product><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></product> }
+        - { level: error, marks: <mean><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></mean> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the groups' maths are used: 24 and 2.5, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<product><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></product>"'
+            - 'after the load: no error at "<mean><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></mean>"'
+```
+
+```yaml case
 name: integer, number and math are one type
 doenetML: <sort><number>3</number><math>2.5</math><integer>1</integer></sort>
 expect: { shows: "1, 2.5, 3" }
@@ -5543,6 +5561,29 @@ doenetML: |
     <setup><convertSetToList name="lm">{1, 2, 3}</convertSetToList><list name="alone" type="math">$lm</list><list name="aloneN" type="number">$lm</list></setup><p>$alone | $alone[1] | $alone.numItems | $aloneN.numItems</p>
 expect: { shows: "1, 2, 3 | 1, 2, 3 | 1 | 1" }
 ```
+
+```yaml case
+name: a list with no entries in an operator on one value is a blank in its place, with a warning
+doenetML: <list name="e"/><p><abs>8 $e 0</abs></p>
+expect:
+    shows: "|8 ＿ 0|"
+    diagnostics:
+        - { level: warning, marks: $e, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#4668"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "$e"'
+    cells:
+        ref: "#4315"
+        reason: "a reference to a list in the content is refused, cells-bad-math: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$e"'
+            - 'after the load: unexpected error cells-bad-math at "<abs>8 $e 0</abs>"'
+```
+
 ```yaml case
 name: a reference to a math written with a comma is one blank entry, and a math with commas inside brackets is one entry
 doenetML: |
