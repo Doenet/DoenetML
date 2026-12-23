@@ -281,6 +281,14 @@ impl View {
             }
             Child::Component(k) => k,
         };
+        // An error component whose box goes elsewhere is drawn there.
+        if r.doc.component_type(k).tag() == "_error"
+            && self
+                .boxed_elsewhere
+                .contains(&r.doc.components.dast_node[k.index()])
+        {
+            return;
+        }
         if let Some(slot) = self.shown_in.get_mut(k.index()) {
             *slot = Some(owner);
         }

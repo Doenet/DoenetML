@@ -959,17 +959,6 @@ steps:
       expect:
           renders:
               free: { points: [[1, 0], [2, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute on a line: an error at the whole tag, and the line moves"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: movable"
-            - "after step 1 (drag): renders l: points"
-            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -1462,14 +1451,6 @@ expectedFailures:
         ref: "#4162"
         reason: "a circle is drawn as not movable, but a drag of its center still moves it"
         fails:
-            - "after step 1 (drag): renders c: center"
-            - "after step 2 (drag): renders d: center"
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute on a circle: an error at the whole tag, and the circle moves"
-        fails:
-            - "after the load: renders c: movable"
-            - "after the load: renders d: movable"
             - "after step 1 (drag): renders c: center"
             - "after step 2 (drag): renders d: center"
 ```
@@ -3821,20 +3802,20 @@ expectedFailures:
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
-            - "after the load: unexpected info doenet-i0054 at \"$s[1]\""
-            - "after the load: unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
-            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[4]\""
+            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[4]"'
 ```
 
 ```yaml case
@@ -3881,19 +3862,6 @@ expectedFailures:
     js:
         ref: "#4120, #3178"
         reason: "no error at load: the updateValue is a button whose click silently changes nothing; and no warning at the binding"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-    cells:
-        ref: "#4120, #3178"
-        reason: "no error at load: the updateValue is a button; and no warning at the binding"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
@@ -4990,7 +4958,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
+        reason: 'fixLocation="false" on an extend of a location-fixed point unfixes it, and it reports false'
         fails:
             - "after the load: renders XF: movable"
             - "after the load: $XF.fixLocation is"
@@ -5142,14 +5110,14 @@ steps:
         - { ref: $UK, value: "(9,9)" }
         - { ref: $K, value: "(9,9)" }
 expectedFailures:
-  cells:
-    ref: "#3844"
-    reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
-    fails:
-      - "after the load: renders UV: headMovable"
-      - "after step 4 (drag): $UF is"
-      - "after step 5 (drag): $UHF is"
-      - "after step 6 (drag): $UK is"
+    cells:
+        ref: "#3844"
+        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
+        fails:
+            - "after the load: renders UV: headMovable"
+            - "after step 4 (drag): $UF is"
+            - "after step 5 (drag): $UHF is"
+            - "after step 6 (drag): $UK is"
 ```
 
 ```yaml case
@@ -5196,19 +5164,19 @@ steps:
         - { ref: $o2C1.fixed, value: true }
         - { ref: $o2E1.fixed, value: true }
 expectedFailures:
-  cells:
-    ref: "#3844"
-    reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
-    fails:
-      - "after the load: $jC2.fixLocation is"
-      - "after the load: $oC2.fixLocation is"
-      - "after the load: $o2C2.fixLocation is"
-      - "after step 1 (setBoolean): $jC1.fixed is"
-      - "after step 1 (setBoolean): $jE1.fixed is"
-      - "after step 1 (setBoolean): $oC1.fixed is"
-      - "after step 1 (setBoolean): $oE1.fixed is"
-      - "after step 1 (setBoolean): $o2C1.fixed is"
-      - "after step 1 (setBoolean): $o2E1.fixed is"
+    cells:
+        ref: "#3844"
+        reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
+        fails:
+            - "after the load: $jC2.fixLocation is"
+            - "after the load: $oC2.fixLocation is"
+            - "after the load: $o2C2.fixLocation is"
+            - "after step 1 (setBoolean): $jC1.fixed is"
+            - "after step 1 (setBoolean): $jE1.fixed is"
+            - "after step 1 (setBoolean): $oC1.fixed is"
+            - "after step 1 (setBoolean): $oE1.fixed is"
+            - "after step 1 (setBoolean): $o2C1.fixed is"
+            - "after step 1 (setBoolean): $o2E1.fixed is"
 ```
 
 ---
@@ -5309,10 +5277,10 @@ expectedFailures:
         ref: "#3435"
         reason: "a vector shows its displacement without its display settings"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p1d shows'
-            - 'after the load: p3 shows'
-            - 'after the load: p3d shows'
+            - "after the load: p1 shows"
+            - "after the load: p1d shows"
+            - "after the load: p3 shows"
+            - "after the load: p3d shows"
 ```
 
 ```yaml case

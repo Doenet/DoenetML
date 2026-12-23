@@ -2074,6 +2074,24 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The row of the element reference `p` names by a path of names
     /// alone, reading no prop: None for any other reference.
+    /// The content of the element reference `p` names by a path of names
+    /// alone, where it is text alone, as written: its text and its text
+    /// nodes (`<m name="h">\frac{a}{b}</m>`'s LaTeX). None for content
+    /// holding a reference or an element, for none, or `p` naming no
+    /// element so.
+    pub(crate) fn ref_written_content(&self, p: RefId) -> Option<(String, Box<[NodeId]>)> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let kids = d.children(node);
+        if kids.is_empty() || !kids.iter().all(|&k| d.kind(k) == NodeKind::Text) {
+            return None;
+        }
+        Some((kids.iter().map(|&k| d.str(k)).collect(), kids.into()))
+    }
+
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
@@ -2805,8 +2823,16 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            // A boxed child plays nothing: its error is its own.
+            // A boxed child plays nothing: its error is its own; nor does a
+            // choice made with `extend` or `copyWithState`, boxed as its
+            // own error (ANSWERS-2.2).
             .filter(|&x| !self.p.tables[self.t.index()].is_box(x))
+            .filter(|&x| {
+                let row = self.p.rd.owned_row(self.t, self.e, x);
+                !(row.component_type.plays(crate::components::Role::Choice)
+                    && row.node != NodeId::NONE
+                    && crate::compile::ir::record::made_by_reference(self.p.rd.dast, row.node))
+            })
             .filter(|&x| {
                 self.p
                     .rd

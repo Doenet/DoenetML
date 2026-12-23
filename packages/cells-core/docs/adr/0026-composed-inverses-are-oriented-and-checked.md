@@ -490,9 +490,22 @@ that no request writes.
   alone (the constants of the program: a constant, or a given value no
   student's action writes), at most eight operators deep, where the
   analysis found it unwritten.
+- A reader bound by the author to such a value (an input bound to a
+  `<repeatForSequence>`'s value) can never land either: the binding's
+  warning (`cells-request-lands-nowhere`, #3178).
+- An action whose target cell a reader asks already (an input bound to
+  the target) takes that reader's finding, where the analysis asks each
+  cell once.
 - Outside an iteration a constant target (a `<number>` written as `2+3`)
   keeps what it had: no diagnostic, and the click changes nothing.
+  Open question: ACTIONS-1.2 makes a target "computed by an operator that
+  can't run backward" an error at load, but says nothing of a formula of
+  constants alone, which has no changeable value to run back to; until it
+  does, the current behavior stays.
 
 Tests: `update_value.spec` "a repeat's index and a repeatForSequence's
-value can't be an action's target"; repeat.md "an updateValue on the
-index of a literal for is an error at load".
+value can't be an action's target" and "a repeatForSequence's value an
+input is bound to can't be an action's target"; repeat.md "an
+updateValue on the index of a literal for is an error at load";
+inheritance.md "a repeatForSequence's value is fixed against an input, a
+warning at the binding, and against an updateValue, an error at load".

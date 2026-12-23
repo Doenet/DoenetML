@@ -881,7 +881,9 @@ impl<'c> Stamp<'c> {
                     if ty.default_prop().is_some()
                         || (self.children(c).iter().all(|&k| {
                             let kt = self.component_type(k);
-                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                            kt.math_list_ports().is_some()
+                                || kt.value_typed_by_element()
+                                || kt.lists_as_coords()
                         }) && (!matches!(c, Comp::Elem(t, e)
                             if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }))
                             || self.children(c).len() == 1)) =>

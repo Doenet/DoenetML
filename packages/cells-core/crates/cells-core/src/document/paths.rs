@@ -387,13 +387,27 @@ impl Built {
                     // iterations or entries to index.
                     ct if ct.plays(Role::Refused) => return None,
                     _ => {
-                        cur = self
-                            .children(c)
-                            .filter_map(|ch| match ch {
-                                Child::Component(cc) if (look.keep)(cc) => Some(cc),
-                                _ => None,
-                            })
-                            .nth(k.checked_sub(1)?);
+                        // A collect among them, or a bare copy of one, is
+                        // what it gathers (`<group>$col</group>`, lists.md).
+                        let mut items = Vec::new();
+                        for ch in self.children(c) {
+                            let Child::Component(cc) = ch else { continue };
+                            if !(look.keep)(cc) {
+                                continue;
+                            }
+                            if !self.component_type(c).gathers()
+                                && self.component_type(cc).gathers()
+                            {
+                                items.extend(
+                                    self.component_children(cc)
+                                        .into_iter()
+                                        .filter(|&g| (look.keep)(g)),
+                                );
+                            } else {
+                                items.push(cc);
+                            }
+                        }
+                        cur = items.into_iter().nth(k.checked_sub(1)?);
                     }
                 }
             }

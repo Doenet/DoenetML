@@ -4469,6 +4469,18 @@ fn a_collects_style_number_fills_in_what_an_entrys_source_doesnt_set() {
     );
 }
 
+/// A point a list of points names by reference keeps its style: its row
+/// takes the named point's `styleNumber` (INHERITANCE-1.7, #2983).
+#[test]
+fn a_point_in_a_list_of_points_keeps_its_style_number() {
+    let doc = load(
+        r#"<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P (3,4)</list><p name="p">$l[1].styleNumber $l[2].styleNumber</p>"#,
+    )
+    .unwrap();
+    let at = |n: &str| doc.style_number(doc.resolve_path(n).unwrap()).0;
+    assert_eq!((at("l[1]"), at("l[2]")), (2.0, 1.0));
+}
+
 /// A sort, a shuffle and a sortIndices of a collection whose count a value
 /// gives list its live items, a capped list (ADR 0129, amended; #4176).
 #[test]

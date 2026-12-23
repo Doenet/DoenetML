@@ -1595,11 +1595,9 @@ expect: { shows: '[A \cup B] [A \cup B] A \cup B|A \cup B' }
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex is read as literal LaTeX: a reference is doenet-e0090"
+        reason: "the box shows the value's LaTeX, not the LaTeX the named element writes: the view reads prefillLatex only as literal text"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$u\""'
-            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$um\""'
 ```
 
 ```yaml case
@@ -1665,10 +1663,9 @@ expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, 
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex written with a reference is refused (doenet-e0090), so the box shows a blank, not the <m>'s LaTeX"
+        reason: "the box shows a blank, not the <m>'s LaTeX: the view reads prefillLatex only as literal text"
         fails:
             - "after the load: mi shows"
-            - "after the load: unexpected error doenet-e0090 at \"prefillLatex=\\\"$h\\\"\""
 ```
 
 ## Bound to a value

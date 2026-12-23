@@ -226,7 +226,7 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn, with no warning"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
 ```
 
@@ -242,7 +242,7 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -302,7 +302,7 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn, and the warning is at the paragraph"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "$m"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>a $m</p>"'
 ```
@@ -337,7 +337,7 @@ expectedFailures:
         ref: "#4171"
         reason: "the message is drawn"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
