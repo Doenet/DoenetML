@@ -321,12 +321,6 @@ name: a value component written as the whole content shows its display settings;
 doenetML: |
     <p><math><math displayDigits="5">8.5203845251</math></math>|<math><number displayDigits="5">8.5203845251</number></math>|<math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>|<number><number displayDigits="5">8.5203845251</number></number>|<number><math displayDigits="5">8.5203845251</math></number>|<text><number displayDigits="5">8.5203845251</number></text></p>
 expect: { shows: "8.5204|8.5204|8.5|8.5204|8.5204|8.5204" }
-expectedFailures:
-    cells:
-        ref: "#3478"
-        reason: "the default digits, 8.52, and a text shows every digit, 8.520384525"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -358,12 +352,6 @@ doenetML: |
     <math name="u2" unordered><math>(2,3)</math></math>
     <p><boolean>$u1 = (3,2)</boolean>|<boolean>$o1 = (3,2)</boolean>|<boolean>$o2 = (3,2)</boolean>|<boolean>$u2 = (3,2)</boolean></p>
 expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3478"
-        reason: "the outer math isn't unordered: false"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -382,12 +370,6 @@ name: a number whose whole content is one math or number takes its rounding, sma
 doenetML: |
     <p><number><math displaySmallAsZero="false">0.000000000000000015382487</math></number>|<number><number displayDigits="3" padZeros>8</number></number>|<number><math displayDigits="3" padZeros>8</math>2</number>|<number padZeros="false"><math displayDigits="3" padZeros>8</math></number>|<number displayDecimals="8"><math displayDigits="2">8.5203845251</math></number>|<number displaySmallAsZero="false"><math displaySmallAsZero>0.000000000000000015382487</math></number></p>
 expect: { shows: "1.54 * 10^(-17)|8.00|16|8|8.52038453|1.54 * 10^(-17)" }
-expectedFailures:
-    cells:
-        ref: "#3478"
-        reason: "the number doesn't take the math's small-as-zero or the number's padding: 0 and 8"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -448,12 +430,6 @@ doenetML: |
     <p><math name="a"><math displayDigits="5">8.5203845251</math></math>|<math extend="$a.value"/>|<math><number displayDigits="5" padZeros>8</number></math>|<math><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math><math displayDecimals="4">8.5203845251</math></math></p>
     <p><math><math displayDigits="5">8.5203845251</math>x+1</math>|<math padZeros="false"><math displayDigits="5" padZeros>8</math></math>|<math displayDecimals="4"><math displayDigits="8">8.5203845251+582342.423835237238</math></math></p>
 expect: { shows: "8.5204|8.5204|8.0000|1.54 10^{-17}|8.5204 8.52 x + 1|8|8.5204 + 582342.4238" }
-expectedFailures:
-    cells:
-        ref: "#3478"
-        reason: "a math doesn't take the display settings of the one math or number written in it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -461,12 +437,6 @@ name: a math or number beside others in a math gives it no rounding, padding or 
 doenetML: |
     <p><math><math displayDigits="5" padZeros>8</math>x+1</math>|<math><number displayDigits="5" padZeros>8</number>x+1</math>|<math><math displaySmallAsZero="false">0.000000000000000015382487</math>x+1</math>|<math><number displaySmallAsZero="false">0.000000000000000015382487</number>x+1</math>|<math><number displayDigits="5">8.5203845251</number>x+1</math>|<math displaySmallAsZero="true"><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math displayDigits="8"><math displayDecimals="4">8.5203845251+582342.423835237238</math></math>|<math><math avoidScientificNotation>0.000000000007</math></math></p>
 expect: { shows: "8 x + 1|8 x + 1|0 x + 1|0 x + 1|8.52 x + 1|0|8.5203845 + 582342.42|0.000000000007" }
-expectedFailures:
-    cells:
-        ref: "#3478"
-        reason: "a math doesn't take the display settings of the one math written in it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
