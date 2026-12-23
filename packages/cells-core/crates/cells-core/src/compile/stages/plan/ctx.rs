@@ -1569,6 +1569,21 @@ impl<'a> PlanCtx<'_, 'a> {
         self.sym_math(nodes, &mt)
     }
 
+    /// Math text `nodes` read with `opts`, as a `<math>`'s own text is
+    /// read with them (a math input's prefill, #2996): what the build's
+    /// parse can't hold is the engine's to read when the document loads.
+    pub(crate) fn math_read_with(
+        &mut self,
+        nodes: &[NodeId],
+        opts: crate::sym::ParseOpts,
+    ) -> Result<ExprId> {
+        let read = crate::compile::ir::MathRead {
+            opts: (!opts.is_default()).then_some(opts),
+        };
+        let mt = self.p.rd.own_math_text(nodes, read)?;
+        self.sym_math(nodes, &mt)
+    }
+
     /// Math text `mt` of `nodes` as an expression that may be symbolic,
     /// its text kept for the symbolic engine.
     pub(crate) fn sym_math(&mut self, nodes: &[NodeId], mt: &MathText) -> Result<ExprId> {

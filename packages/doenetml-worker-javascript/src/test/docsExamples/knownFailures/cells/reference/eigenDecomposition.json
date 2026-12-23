@@ -1,8 +1,4 @@
 {
-    "reference/eigenDecomposition.mdx#32ef212777": {
-        "ref": "#3163",
-        "reason": "cells-arity-mismatch: prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-    },
     "reference/eigenDecomposition.mdx#d227504c39": {
         "ref": "#3163",
         "reason": "cells-path-too-deep: reference path '$eig.eigenvectors.x' is too deep; only $name and $name.prop are supported"

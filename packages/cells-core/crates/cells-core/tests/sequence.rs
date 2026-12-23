@@ -252,3 +252,32 @@ fn a_text_chosen_by_a_cell_is_text() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "b");
 }
+
+/// A sequence of a few hundred values loads (#4348: one of 254 stopped
+/// the core), and one past the limit is refused at load, its count
+/// counted from constant math too (`to="1000+0.3"`), never cut short
+/// where it runs.
+#[test]
+fn a_long_sequence_loads_and_one_past_the_limit_is_refused() {
+    let doc = load(
+        r#"<sequence name="f" from="1" to="300" hide/><p name="p"><number>$f[300]</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "300");
+    let doc = load(r#"<sequence name="g" from="1" to="10+0.5" step="0.5" hide/><p name="p"><number>$g[20]</number></p>"#)
+        .unwrap();
+    assert_eq!(text(&doc, "p"), "10.5");
+    for src in [
+        r#"<sequence from="1" to="100000"/>"#,
+        r#"<sequence name="f" to="1000+0.3" step="0.1" hide/><p><number>$f[9994]</number></p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.message.contains("<sequence> of more than 1000 numbers")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}

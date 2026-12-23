@@ -173,9 +173,7 @@ expectedFailures:
         reason: "the words stay true and false in a document whose lang is es; a boolean input also has no text property (#3611)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
 ```
 
 ```yaml case

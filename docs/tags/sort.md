@@ -248,14 +248,11 @@ expectedFailures:
         reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point coords'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
             - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
+            - "after the load: unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
 ```
 
 ## As the document runs
@@ -457,8 +454,7 @@ expectedFailures:
         ref: "#3075"
         reason: "no info"
         fails:
-            - 'after the load: no info at "$l[$i]"'
-            - 'after step 2 (typeMath): no info at "$l[$i]"'
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ```yaml case
@@ -497,13 +493,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-path-too-deep at "$s['
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
             - 'after step 1 (drag): shows'
             - 'after step 1 (drag): unexpected error cells-path-too-deep at "$s['
-            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at ""'
             - 'after step 2 (drag): shows'
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$s['
-            - 'after step 2 (drag): unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ```yaml case

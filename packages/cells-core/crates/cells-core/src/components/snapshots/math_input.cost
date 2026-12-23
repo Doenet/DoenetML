@@ -1,5 +1,6 @@
 list is its entries as a list: cells 41 · essential 12 · constant 14 · instrs 15 · components 8
 numRows and numColumns read its value as a matrix: cells 23 · essential 6 · constant 11 · instrs 6 · components 4
+a prefill is read with the input's options: cells 42 · essential 18 · constant 12 · instrs 12 · components 4
 matrix and matrixSize read its value as a matrix: cells 32 · essential 6 · constant 14 · instrs 12 · components 6
 text and latex are the value, rounded by the input's settings: cells 35 · essential 12 · constant 12 · instrs 11 · components 6
 unbound: what is typed, its value the number it is: cells 24 · essential 6 · constant 12 · instrs 6 · components 4

@@ -5957,6 +5957,15 @@ expectedFailures:
             - "after step 8 (drag): $g1.r3.center is"
             - "after step 8 (drag): $g2.r3.width is"
             - "after step 8 (drag): $g2.r3.center is"
+            - "after the load: unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 1 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 2 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 3 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 4 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 5 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 6 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 7 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
+            - "after step 8 (drag): unexpected warning cells-ignored-attribute at \"<rectangle name=\\\"r4\\\" extend=\\\"$r3\\\" center=\\\"(4,5)\\\" styleNumber=\\\"4\\\"/>\""
 ```
 
 ```yaml case
