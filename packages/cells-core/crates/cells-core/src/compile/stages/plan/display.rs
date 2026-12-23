@@ -225,7 +225,7 @@ impl Planning<'_> {
                 // takes its child's settings, as the current core's.
                 if !coupled
                     && !component_type.def().flags.shows_rounded_digits
-                    && let Some(source) = self.sole_child_setting(t, scope, node, def.name)?
+                    && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
@@ -412,6 +412,7 @@ impl Planning<'_> {
     fn sole_child_setting(
         &mut self,
         t: TemplateId,
+        e: ElemId,
         scope: ElemId,
         node: NodeId,
         name: &'static str,
@@ -435,7 +436,17 @@ impl Planning<'_> {
             NodeKind::Element if d.attr(m, "function").is_some() => {
                 self.function_setting(t, scope, m, name)
             }
-            NodeKind::Element => Ok(None),
+            // A value written as the whole content (`<math><math
+            // displayDigits="5">…</math></math>`): its setting, as a
+            // reference's (#3478).
+            NodeKind::Element => Ok(self.rd.elem_children(t, e).into_iter().find_map(|k| {
+                let row = self.rd.own_row(t, k);
+                (row.node == m)
+                    .then(|| row.component_type.prop_index(name))
+                    .flatten()
+                    .filter(|&pi| row.component_type.prop_defs()[pi].from == PropFrom::Display)
+                    .map(|pi| Source::alias(Arg::Elem(k, Port::saturating(pi))))
+            })),
             _ => self.ref_setting(t, scope, m, name),
         }
     }
