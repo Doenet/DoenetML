@@ -4233,6 +4233,7 @@ fn label_and_drag_settings_are_sent_on_more_graphical_types() {
             .get("showCoordsWhenDragging")
             .is_none()
     );
+}
 
 /// A math's `list` among a list's pieces contributes its entries, one
 /// item each, when the math holds them (#3163).
