@@ -3113,14 +3113,9 @@ expectedFailures:
         ref: "#4353, #3178"
         reason: "an entry back through a math that reads a math input, itself or through another math, changes nothing, and there is no warning at the binding that can never write"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - "after step 2 (typeMath): p2 shows"
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - "after step 4 (typeMath): p4 shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
 ```
 
 ```yaml case

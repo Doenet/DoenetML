@@ -47,4 +47,12 @@ spec! {
                   <text name="a">$f.figureName|$g.figureName</text>"#;
         expect { "a.value" = "Figure 1|Figure 2" }
     }
+
+    // Its caption's text, read back; blank with none.
+    case "a figure's caption is its caption's text" {
+        doenet r#"<figure name="a"><caption>Two <em>cats</em></caption></figure><figure name="b"/>
+                  <text name="x">[$a.caption|$b.caption]</text>"#;
+        expect { "x.value" = "[Two cats|]" }
+        diagnostics []
+    }
 }

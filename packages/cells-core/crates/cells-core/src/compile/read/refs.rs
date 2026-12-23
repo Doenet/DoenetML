@@ -725,6 +725,7 @@ impl<'a> SourceReader<'a> {
                     self.info_index_from_input(ar, t, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
+                self.check_coord_index(ar, t, r, m);
                 Ok(r)
             }
             other => other,
@@ -1253,9 +1254,9 @@ impl<'a> SourceReader<'a> {
                     && let Some(sheet) =
                         crate::components::containers::spreadsheet::placement::Sheet::of(sheet_ty)
                     && sheet_ty.prop_index(name).is_none()
-                    && let Some((address, evaluated)) = GridAddress::of(name)
-                        .map(|a| (a, false))
-                        .or_else(|| GridAddress::evaluated(name).map(|a| (a, true)))
+                    && let Some((address, read_as)) = GridAddress::of(name)
+                        .map(|a| (a, None))
+                        .or_else(|| GridAddress::read_as(name).map(|(a, r)| (a, Some(r))))
                 {
                     let mut indices = Vec::new();
                     for expr in d.part_indices(part) {
@@ -1267,7 +1268,7 @@ impl<'a> SourceReader<'a> {
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
                     let whole = placed.is_none()
-                        && !evaluated
+                        && read_as.is_none()
                         && ar.whole_grid
                         && unindexed
                         && i + 1 == parts.len();
@@ -1344,7 +1345,20 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(item);
                     // An evaluated cell (#2970): the place's text once its
                     // formula is computed, its `text`, or that as a number.
-                    if evaluated {
+                    // A point in a cell: the place's text read as a point.
+                    if read_as == Some(ReadAs::Point) {
+                        if parts.len() > i + 1 {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': a name after a point in a cell"
+                            )));
+                        }
+                        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+                        prop = Some(RefProp::named(place_ty, "point").ok_or_else(|| {
+                            Error::Internal("a spreadsheet's place has its point".into())
+                        })?);
+                        break;
+                    }
+                    if read_as == Some(ReadAs::Evaluated) {
                         let place_ty = self.outlined(cols).elems[item.index()].component_type;
                         let field = match names.get(i + 1).map(|&n| d.strings.get(n).trim()) {
                             None => "evaluated",
@@ -3832,6 +3846,15 @@ enum GridAddress {
     Range((i64, i64), (i64, i64)),
 }
 
+/// How a spreadsheet's place is read through a prefixed address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReadAs {
+    /// Its formula computed (`evaluatedCellB1`).
+    Evaluated,
+    /// Its text as a point (`pointsInCellA1`).
+    Point,
+}
+
 /// The places a whole row, column, range or grid of a spreadsheet names
 /// (`SourceReader::grid_lines`): the part they make, and their places row
 /// by row, each a row and column from 1.
@@ -3896,6 +3919,78 @@ impl SourceReader<'_> {
     /// place of a spreadsheet's grid at a literal row and column
     /// (`$s.cellC1`), whether that is past the grid's edge
     /// ([`Self::past_grid_edge`]).
+    /// The count of coordinates element `e` of template `t` writes, a
+    /// point's or a vector's fixed at the load (#2989): the entries of the
+    /// literal tuple that is its content, with no attribute giving
+    /// coordinates; `None` when the source doesn't fix it.
+    pub(in crate::compile) fn written_dims(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let row = self.elem(t, e);
+        let (d, node) = (self.dast, row.node);
+        if !matches!(
+            row.component_type.text_kind(),
+            Some(crate::components::TextKind::Coords(..))
+        ) || node == NodeId::NONE
+            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let children = d.children(node);
+        if children.is_empty() || children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return None;
+        }
+        let mt = self.math_text(children).ok()?;
+        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
+            return None;
+        }
+        expr::tuple_entries(mt.tokens()).map(|e| e.len())
+    }
+
+    /// A literal index past the coordinates a point's DoenetML fixes
+    /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
+    /// an error where it is written (DIAGNOSTICS-2.7, #2989).
+    fn check_coord_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
+        let plan = &ar.refs[p.index()];
+        // A literal index into `xs` is planned as that coordinate's place.
+        let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(pi)),
+        }) = plan.prop
+        else {
+            return;
+        };
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return;
+        }
+        let Some(xs) = RefProp::named(of, "xs").filter(|x| matches!(x.sel, PropSel::Parts { .. }))
+        else {
+            return;
+        };
+        // The first coordinate is always there.
+        let Some(j) = xs.sel.parts().iter().position(|&q| q as usize == pi) else {
+            return;
+        };
+        if j == 0 {
+            return;
+        }
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return;
+        };
+        if self.elem(rt, re).component_type != of {
+            return;
+        }
+        // Written as an index (`$P.xs[3]`), not by name (`$P.z`).
+        if let Some(n) = self.written_dims(rt, re)
+            && j >= n
+        {
+            let written = self.dast.macro_written(m);
+            if written.contains('[') {
+                ar.error_at(m, &Error::BadIndex(written));
+            }
+        }
+    }
+
     fn check_grid_address(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
         use crate::components::containers::spreadsheet::placement::Sheet;
         let plan = &ar.refs[p.index()];
@@ -4121,11 +4216,21 @@ impl GridAddress {
     /// The address `name` spells after `evaluated` (`evaluatedCellB1`,
     /// `evaluatedRows`), a place once its formula is computed (#2970); a
     /// whole row, column or range is no evaluated cell yet.
-    fn evaluated(name: &str) -> Option<GridAddress> {
-        let rest = name
-            .get(9..)
-            .filter(|_| name[..9].eq_ignore_ascii_case("evaluated"))?;
-        GridAddress::of(rest)
+    /// And after `pointsIn` (`pointsInCellA1`), a place read as a point.
+    fn read_as(name: &str) -> Option<(GridAddress, ReadAs)> {
+        for (prefix, read_as) in [
+            ("evaluated", ReadAs::Evaluated),
+            ("pointsIn", ReadAs::Point),
+        ] {
+            let n = prefix.len();
+            if let Some(rest) = name
+                .get(n..)
+                .filter(|_| name[..n].eq_ignore_ascii_case(prefix))
+            {
+                return GridAddress::of(rest).map(|a| (a, read_as));
+            }
+        }
+        None
     }
 
     /// The address `name` spells, in any case; none for any other name.

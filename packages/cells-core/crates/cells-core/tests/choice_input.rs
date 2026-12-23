@@ -202,3 +202,78 @@ fn a_disabled_choice_cant_be_chosen() {
     doc.act(ci, "updateSelectedIndices", &[1.0]);
     assert_eq!(v(&doc, "ci", "selectedIndex"), 1.0);
 }
+
+/// An extend of a choice input with no choices of its own draws its
+/// source's and shares its choice (#3692): a bare one, and one that
+/// writes only how it is drawn (`inline="false"`), which is its own. A
+/// choice in either is the source's.
+#[test]
+fn an_extend_of_a_choice_input_draws_and_shares_its_choices() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" inline><shortDescription>d</shortDescription><choice>cat</choice><choice>dog</choice></choiceInput>
+           <choiceInput name="cb" extend="$ci" inline="false"/>
+           <choiceInput name="cc" extend="$ci"/>
+           <boolean name="bi">$cb.inline</boolean>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "bi", "value"), 0.0);
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    for n in ["ci", "cb", "cc"] {
+        assert_eq!(v(&doc, n, "selectedIndex"), 2.0, "{n}");
+    }
+    let cb = doc.resolve_path("cb").unwrap();
+    doc.act(cb, "updateSelectedIndices", &[1.0]);
+    for n in ["ci", "cb", "cc"] {
+        assert_eq!(v(&doc, n, "selectedIndex"), 1.0, "{n}");
+    }
+    let mut view = cells_core::view::View::new(
+        &doc,
+        cells_core::view::DisplayFlags::default(),
+        std::collections::HashMap::new(),
+    );
+    let root = view.flat_dast(&doc);
+    let json = serde_json::to_value(&root).unwrap();
+    let texts: Vec<_> = json["elements"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter(|e| e["name"] == "choiceInput")
+        .map(|e| e["data"]["props"]["choiceTexts"].clone())
+        .collect();
+    assert_eq!(texts.len(), 3);
+    for t in texts {
+        assert_eq!(t, serde_json::json!(["cat", "dog"]));
+    }
+}
+
+/// An `<updateValue>` whose target is a choice input chooses the choice
+/// shown whose text is its new value (#3770); one naming no choice
+/// changes nothing, and says so with an info, and chooses it once a
+/// choice's text is it.
+#[test]
+fn an_update_value_chooses_the_choice_with_its_text() {
+    let mut doc = load(
+        r#"<textInput name="t" prefill="x"/>
+           <choiceInput name="ci"><shortDescription>d</shortDescription><choice>a</choice><choice>$t</choice></choiceInput>
+           <updateValue name="uv" target="$ci" newValue="c"/>
+           <updateValue name="ub" target="$ci" newValue=" A "/>"#,
+    )
+    .unwrap();
+    let uv = doc.resolve_path("uv").unwrap();
+    let out = doc.act(uv, "updateValue", &[]);
+    assert!(v(&doc, "ci", "selectedIndex").is_nan());
+    assert!(
+        out.warnings.iter().any(|d| d.code == "doenet-w0223"),
+        "{:?}",
+        out.warnings
+    );
+    let c = doc.typed_text("c");
+    set(&mut doc, "t", "value", c);
+    let out = doc.act(uv, "updateValue", &[]);
+    assert_eq!(v(&doc, "ci", "selectedIndex"), 2.0);
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let ub = doc.resolve_path("ub").unwrap();
+    doc.act(ub, "updateValue", &[]);
+    assert_eq!(v(&doc, "ci", "selectedIndex"), 1.0);
+}

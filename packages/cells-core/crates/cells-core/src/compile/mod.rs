@@ -689,10 +689,13 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     // A collection's list of its items' values (`values`, #3822) is read
     // where a bare reference names it whole, or where it is written inside
     // an element that reads values, as a `<sum>` does.
+    // A `<sequence>` is one too where its count follows a value (a
+    // structural sequence, #4176), which its tag doesn't tell.
     let is_collection = |n: crate::dast::NodeId| {
         dast.kind(n) == crate::dast::NodeKind::Element
-            && ComponentType::from_tag(dast.str(n))
-                .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
+            && (dast.str(n) == "sequence"
+                || ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some()))
     };
     let mut collections: Vec<&str> = Vec::new();
     let mut values_read = false;
@@ -741,6 +744,10 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "credit" | "creditAchieved" => &["displayDigitsForCreditAchieved"],
                 "styleDescriptionWithNoun" => &["filled", "numSides"],
                 "styleDescription" | "fillStyleDescription" => &["filled"],
+                // A choice input's choices' maths are each choice's math.
+                "choiceMaths" => &["math"],
+                // A figure's caption is its `<caption>`'s text.
+                "caption" => &["text"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
                 // joined by row and by place (#2970).
                 p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[
@@ -750,6 +757,10 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                     "sheetTexts",
                     "sheetRow",
                 ],
+                // A spreadsheet's cell read as a point (#2970).
+                p if p.len() > 8 && p[..8].eq_ignore_ascii_case("pointsIn") => {
+                    &["pointX", "pointY"]
+                }
                 _ => &[],
             };
             for &part in std::iter::once(&part).chain(implied) {

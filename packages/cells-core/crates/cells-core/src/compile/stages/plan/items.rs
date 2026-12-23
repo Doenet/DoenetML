@@ -18,9 +18,10 @@ pub(crate) struct ItemCtx<'p> {
     owner_ty: ComponentType,
     /// The item's wiring, whose hidden ports hold what the function makes.
     wiring: ElemWiring,
-    /// Whether the repeat writes `fixed` (`fixed="false"`, `fixed="$fx"`),
-    /// so its items may take writes (a sequence's, #3799).
-    owner_writes_fixed: bool,
+    /// The DoenetML, and the repeat's node in it (NONE for one outlining
+    /// made), for what attributes it writes.
+    dast: &'p crate::dast::Dast,
+    owner_node: NodeId,
 }
 
 impl ItemCtx<'_> {
@@ -37,10 +38,10 @@ impl ItemCtx<'_> {
             .hidden(Source::computed_k(crate::program::OpSpec::Add, k, -1.0))
     }
 
-    /// Whether the repeat writes `fixed`: its items may then take writes,
-    /// which its hold decides (a sequence's, #3799).
-    pub(crate) fn owner_writes_fixed(&self) -> bool {
-        self.owner_writes_fixed
+    /// Whether the repeat writes attribute `name`: with `fixed` its items
+    /// may take writes, which its hold decides (a sequence's, #3799).
+    pub(crate) fn owner_writes(&self, name: &str) -> bool {
+        self.owner_node != NodeId::NONE && self.dast.attr_peek(self.owner_node, name).is_some()
     }
 
     /// A given value `v` of the iteration, `id`, which a write sets and a
@@ -114,8 +115,9 @@ impl Planning<'_> {
         };
         let owner_row = self.rd.own_row(t, e);
         let owner_ty = owner_row.component_type;
-        let owner_writes_fixed = owner_row.node != NodeId::NONE
-            && self.rd.dast.attr_peek(owner_row.node, "fixed").is_some();
+        let owner_node = owner_row.node;
+        let owner_writes_fixed =
+            owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
         let has_item = self.has_item(t, e);
         let item = has_item.then(|| owner_ty.def().item).flatten();
         for (i, el) in body.iter().enumerate() {
@@ -135,7 +137,8 @@ impl Planning<'_> {
                         owner: (t, e),
                         owner_ty,
                         wiring: ElemWiring::of(item_ty),
-                        owner_writes_fixed,
+                        dast: self.rd.dast,
+                        owner_node,
                     };
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
