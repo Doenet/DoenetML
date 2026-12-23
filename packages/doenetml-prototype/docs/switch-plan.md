@@ -161,8 +161,9 @@ viewer's:
   first-copy global (`installFirstCopyGlobal`). Now that the bundle has
   chunks (the editor's), a page that loads two versions of it needs the
   chunk URLs pinned to the bundle's own version, as `@doenet/standalone`
-  pins its.
-- The message catalogs served beside the bundle (`locales/`).
+  pins its. (Stream C2's.)
+- The message catalogs served beside the bundle (`locales/`). (Stream
+  C2's, after the pinning.)
 
 ### `CypressTest`'s controls
 
