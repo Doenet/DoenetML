@@ -497,7 +497,7 @@ impl View {
         }
         // A matching's premises and responses as shown, out of their
         // `<match>`es (#3349).
-        if is_tag(doc, k, "matching") {
+        if is_tag(doc, k, "matching") || is_tag(doc, k, "cardSort") {
             return super::matching::shown_children(r, k);
         }
         if prop_cell(doc, k, "inOrderOfComponents").is_none()
@@ -779,9 +779,24 @@ pub(super) fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
         return super::read::shown_parent(doc, owner).is_none_or(|p| labels_nothing(doc, p));
     }
     let tag = ty.tag();
+    // A caption, a title or code text labels nothing either: a label
+    // written in one is drawn in its place, as DoenetViewer draws it.
     if matches!(
         tag,
-        "document" | "li" | "span" | "em" | "alert" | "q" | "sq" | "term" | "footnote"
+        "document"
+            | "li"
+            | "span"
+            | "em"
+            | "alert"
+            | "q"
+            | "sq"
+            | "term"
+            | "footnote"
+            | "caption"
+            | "title"
+            | "c"
+            | "tag"
+            | "attr"
     ) {
         return true;
     }
@@ -890,5 +905,6 @@ fn wraps_in(doc: &Document, owner: CompIdx) -> bool {
             | "sbsGroup"
             | "choiceInput"
             | "matching"
+            | "cardSort"
     )
 }

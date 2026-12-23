@@ -154,6 +154,11 @@ impl Outlining<'_> {
         };
         let mut templates = Vec::with_capacity(branches.len());
         written_in.resize(branches.len(), None);
+        // In an element whose content is math text, a branch of text and
+        // references is a math of its own, as that element reads it: the
+        // choice is then one of one math per branch, which the math reads
+        // as the branch chosen (ADR 0076 §5, CORE-REQUESTS row 14).
+        let math_owner = self.math_choices.get(&el).copied();
         for (((_, nodes, _), &keep), &case) in branches.iter().zip(&keeps_blank).zip(&written_in) {
             let sub = self.push_template(Some((t, e)));
             // A case's `fixed` and `fixLocation` hold what it holds, as
@@ -165,6 +170,34 @@ impl Outlining<'_> {
                 }
             }
             self.outlined_mut(sub).written_in = case;
+            let text_only = nodes.iter().all(|&n| {
+                matches!(
+                    d.kind(n),
+                    NodeKind::Text | NodeKind::Macro | NodeKind::Other
+                )
+            });
+            if let Some(owner) = math_owner
+                && text_only
+                && nodes.iter().any(|&n| d.kind(n) != NodeKind::Other)
+                && let Some(Settle::FromMathText(settled)) =
+                    ComponentType::from_tag(d.str(owner)).and_then(|ty| ty.def().settle)
+            {
+                let read = self.math_read(owner);
+                let mt = self.rd().own_math_text(nodes, read);
+                let ty = match &mt {
+                    Ok(mt) => settled(mt.tokens()),
+                    Err(_) => ComponentType::from_tag(d.str(owner)).expect("a tag"),
+                };
+                let x = self.add_synthetic(sub, ty, StrId::NONE);
+                // Read as the math it is written in reads its text: that
+                // element's attributes (`format`, `simplify`).
+                self.outlined_mut(sub).elems[x.index()].source = owner;
+                self.work.math_texts.push(((sub, x), mt));
+                self.work.to_plan.push((sub, x));
+                self.outlined_mut(sub).children = vec![Child::Elem(x)];
+                templates.push(sub);
+                continue;
+            }
             let kids = self.add_children(sub, None, ROOT_SCOPE, nodes, keep);
             self.outlined_mut(sub).children = kids;
             templates.push(sub);

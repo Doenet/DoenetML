@@ -524,7 +524,7 @@ impl<'a> PlanCtx<'_, 'a> {
             match term {
                 IndexTerm::Const(_) => {}
                 IndexTerm::Iter(hops) => *hops = hops.checked_sub(1)?,
-                IndexTerm::Cell(q) => *q = self.lifted(*q)?,
+                IndexTerm::Cell(q, _) => *q = self.lifted(*q)?,
             }
         }
         Some(())
@@ -1107,6 +1107,12 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// For a `<cell>` that extends a place of a spreadsheet's grid, the
+    /// reference to that place's text, its content.
+    pub(crate) fn place_text(&self) -> Option<RefId> {
+        self.p.place_texts.get(&(self.t, self.e)).copied()
+    }
+
     /// The element's own children as written, blanks left out: what a
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.
@@ -1231,7 +1237,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether an element above the element, in its template or around
     /// it, is of a type `which` accepts: where it sits as written, no
-    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0133).
+    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0134).
     pub(crate) fn within(&self, which: impl Fn(ComponentType) -> bool) -> bool {
         let (mut t, mut e) = (self.t, self.e);
         for _ in 0..256 {
@@ -2202,7 +2208,7 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.list = list;
         let hold = self.p.plan_hold(self.t, inner.0)?;
         self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
-        // A repeat-like inner element (a spreadsheet's grid, ADR 0133):
+        // A repeat-like inner element (a spreadsheet's grid, ADR 0134):
         // its items, which its own wiring does not plan.
         if matches!(self.p.rd.own_row(self.t, inner.0).body, Body::Repeat { .. }) {
             self.p.plan_iteration_names(self.t, inner.0);
@@ -2514,7 +2520,7 @@ impl PlanCtx<'_, '_> {
     }
 
     /// The element being planned, as its template's element: what an
-    /// inner element it plans reads of it (`Arg::Elem`, ADR 0133).
+    /// inner element it plans reads of it (`Arg::Elem`, ADR 0134).
     pub(crate) fn own_elem(&self) -> ElemId {
         self.e
     }

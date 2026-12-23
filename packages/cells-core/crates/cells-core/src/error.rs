@@ -482,6 +482,12 @@ pub enum Error {
     /// 0076 §4): the chain.
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
+    /// A cell of a spreadsheet by its address, read before the
+    /// spreadsheet's grid is made (a container copy, `<cell
+    /// extend="$s.cells[2][1]"/>`): tried again once the grids are made,
+    /// and refused as unsupported if still not known.
+    #[error("{0}")]
+    NoGridYet(String),
     /// A field of an answer's responses naming none of them
     /// (`doenet-e0101`, ANSWERS-1.2).
     #[error("'${0}' names no response of the answer: name an input it records")]

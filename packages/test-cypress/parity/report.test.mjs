@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomDrawOnly } from "./report.mjs";
+import {
+    randomDrawOnly,
+    anonWrapperOnly,
+    footnoteAriaOnly,
+} from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
     random: true,
@@ -40,4 +44,63 @@ test("not a draw: no random content, an element on one side only, or a style", (
 test("an error box alone doesn't make a draw, and a document already the same isn't one", () => {
     assert.equal(randomDrawOnly(doc([line("new", 'b "Error"', "p")])), false);
     assert.equal(randomDrawOnly(doc([], { visible: false })), false);
+});
+
+test("JS-only bare spans with the same text are an accepted anonymous wrapper", () => {
+    const w = (dom, extra = {}) =>
+        doc(dom, { random: false, textSame: true, ...extra });
+    assert.equal(
+        anonWrapperOnly(
+            w([line("old", "span", "text"), line("old", 'span "a"', "text")]),
+        ),
+        true,
+    );
+    assert.equal(
+        anonWrapperOnly(w([line("old", "span")], { textSame: false })),
+        false,
+    );
+    assert.equal(anonWrapperOnly(w([line("new", "span")])), false);
+    assert.equal(anonWrapperOnly(w([line("old", "span[tabindex=0]")])), false);
+    assert.equal(
+        anonWrapperOnly(w([line("old", "span"), line("old", "td")])),
+        false,
+    );
+});
+
+test("a footnote button's aria-expanded alone is accepted; other aria isn't", () => {
+    const f = (dom) => doc(dom, { random: false });
+    const J = line("old", 'button[type=button] "[1]"', "footnote");
+    const P = line(
+        "new",
+        'button[aria-expanded=false type=button] "[1]"',
+        "footnote",
+    );
+    assert.equal(footnoteAriaOnly(f([J, P])), true);
+    assert.equal(footnoteAriaOnly(f([P])), false);
+    assert.equal(
+        footnoteAriaOnly(
+            f([
+                J,
+                line(
+                    "new",
+                    'button[aria-label=x type=button] "[1]"',
+                    "footnote",
+                ),
+            ]),
+        ),
+        false,
+    );
+    assert.equal(
+        footnoteAriaOnly(
+            f([
+                line("old", 'button[type=button] "[1]"', "aside"),
+                line(
+                    "new",
+                    'button[aria-expanded=false type=button] "[1]"',
+                    "aside",
+                ),
+            ]),
+        ),
+        false,
+    );
 });

@@ -347,7 +347,7 @@ impl Error {
             BadCollectType(_) => "cells-bad-collect-type",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
-            Unsupported(_) => "cells-unsupported",
+            Unsupported(_) | NoGridYet(_) => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children

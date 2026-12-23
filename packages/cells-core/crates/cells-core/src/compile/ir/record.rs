@@ -1069,8 +1069,9 @@ impl Reader<'_> {
             }
             // An element in a value position is content, read as a
             // reference to the element built for it (ADR 0113).
+            // An evaluation inlined there (`$$f(2)`, ADR 0088) is too.
             if matches!(decl.kind, ChildrenKind::Math | ChildrenKind::Value)
-                && self.value_elem(t, n).is_some()
+                && (self.value_elem(t, n).is_some() || tag == "evaluate")
                 && !decl
                     .groups
                     .iter()
@@ -1515,7 +1516,17 @@ impl Reader<'_> {
         Ok(match decl.kind {
             AttrKind::Scalar => {
                 let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
-                AttrValue::Scalar(blank_on_bad_math(ar, r)?)
+                let mut v = blank_on_bad_math(ar, r)?;
+                // One an evaluation gives (`y="$$f(2)"`) is computed, not
+                // given: a drag doesn't write it (CORE-REQUESTS row 50).
+                if let Some(x) = v.literal()
+                    && d.attr_children(a).iter().any(|&n| {
+                        d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == "evaluate"
+                    })
+                {
+                    v = Source::constant(x);
+                }
+                AttrValue::Scalar(v)
             }
             AttrKind::Value => {
                 let r = self.plan_value(ar, t, scope, decl.name, d.attr_children(a), None);

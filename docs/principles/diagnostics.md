@@ -726,14 +726,6 @@ expect:
     accessibility:
         - { level: 1, marks: "<matching", code: doenet-a0003 }
         - { level: 1, marks: "<cardSort", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#3349"
-        reason: "the cells core has no matching or card sort: an error at each, and none reported"
-        fails:
-            - "after the load: unexpected error doenet-e0002"
-            - 'after the load: no accessibility level 1 at "<matching"'
-            - 'after the load: no accessibility level 1 at "<cardSort"'
 ```
 
 ---

@@ -134,17 +134,6 @@ steps:
       name: ex
       value: ""
       expect: { shows: "[] 1:1, 2:2, 3:3" }
-expectedFailures:
-    cells:
-        ref: "#3003"
-        reason: "exclude on a <repeatForSequence> is refused (cells-unsupported-attribute), and every value is iterated"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "exclude=\"$ex\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "exclude=\"$ex\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "exclude=\"$ex\""'
 ```
 
 ```yaml case

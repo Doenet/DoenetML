@@ -194,3 +194,43 @@ fn an_extend_of_a_group_of_one_through_an_interface_loads() {
     );
     assert_eq!(v(&doc, "l", "fixed"), 0.0);
 }
+
+/// A name a select's picks hold, each a one-pick select, read through a
+/// pick (`$item`, found in the pick): the build reads what the inner select
+/// picked, as the interface's stand-in and the load's check do. It was the
+/// inner select, a whole select copied, which the load had not reported
+/// (CORE-REQUESTS row 71).
+#[test]
+fn a_name_a_pick_holds_as_a_one_pick_select_is_what_it_picked() {
+    let doc = load(
+        r#"<select name="p"><option><p name="par">A <select name="item"><option><text>red</text></option></select></p></option><option><p name="par">B <select name="item"><option><text>blue</text></option></select></p></option></select><p name="q">$item</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let shown = doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert!(shown == "red" || shown == "blue", "{shown}");
+}
+
+/// A conditional in a math whose cases are text is read as the case shown,
+/// a math of its own, where it is written (CORE-REQUESTS row 14).
+#[test]
+fn a_conditional_in_a_math_reads_the_case_shown() {
+    let doc = load(
+        r#"<number name="n">2</number><math name="k"><conditionalContent><case condition="$n > 1">$n</case><else>0</else></conditionalContent>+1</math>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "k", "value"), 3.0);
+}

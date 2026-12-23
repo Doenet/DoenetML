@@ -157,13 +157,6 @@ doenetML: |
     <setup><list name="l" type="number">10 20 30</list></setup>
     <repeatForSequence from="5" to="7" valueName="v" indexName="i"><p><number>$v^2</number>|<math>$v x + $i</math>|<text>$v and $i</text>|<number>$l[$i]</number>|<number>$l[$i-1+1]</number>|<number displayDigits="$i">pi</number>|<boolean>$i = $v - 4</boolean></p></repeatForSequence>
 expect: { shows: "25|5x+1|5 and 1|10|10|3|true 36|6x+2|6 and 2|20|20|3.1|true 49|7x+3|7 and 3|30|30|3.14|true" }
-expectedFailures:
-    cells:
-        ref: "#3813"
-        reason: "an index computed from the index ($l[$i-1+1]) is refused with cells-dynamic-index: an error box in each iteration"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-dynamic-index at "<number>$l[$i-1+1]</number>"'
 ```
 
 ```yaml case
