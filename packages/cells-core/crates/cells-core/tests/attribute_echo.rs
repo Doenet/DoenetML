@@ -64,3 +64,17 @@ fn an_operators_render_mode_is_read_back() {
     let codes: Vec<&str> = bad.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["cells-bad-keyword"], "{:?}", bad.diagnostics());
 }
+
+/// The function symbols of the other types the current core makes maths
+/// of (#2866): what is written, else `f, g`.
+#[test]
+fn an_intervals_and_a_matrixs_function_symbols_are_read_back() {
+    let doc = load(
+        r#"<interval name="i">(1,2)</interval><matrix name="m">x</matrix>
+           <clampNumber name="c">3</clampNumber><interval name="i2" functionSymbols="h k">(1,2)</interval>
+           <p name="p">$i.functionSymbols; $m.functionSymbols; $c.functionSymbols; $i2.functionSymbols</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "f, g; f, g; f, g; h, k");
+}

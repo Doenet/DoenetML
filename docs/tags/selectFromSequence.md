@@ -774,13 +774,6 @@ steps:
     - { do: typeMath, name: ms, value: "42", expect: { shows: "«a», 42 «c», «d» [42] [«c»]" } }
     - { do: typeMath, name: mt, value: "742", expect: { shows: "«a», 42 742, «d» [42] [742]" } }
     - { do: reload, expect: { shows: "«a», 42 742, «d» [42] [742]" } }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "fixed false is ignored, so the writes snap back"
-        fails:
-            - 'does not load (variant 1): Error: a build after the load found an error the load did not report, which the core must never let happen: Circular dependency involving component ''t.(hidden slot 24)''.'
-            - 'does not load (variant 2): Error: a build after the load found an error the load did not report, which the core must never let happen: Circular dependency involving component ''t.(hidden slot 24)''.'
 ```
 
 ```yaml case

@@ -38,3 +38,4 @@ sections aggregate only when asked and are transparent otherwise: cells 299 · e
 inactive answers do not count: cells 176 · essential 50 · constant 38 · instrs 83 · components 18
 refused: a flag given by a reference: cells 11 · essential 3 · constant 8 · instrs 0 · components 4
 a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber: cells 53 · essential 5 · constant 48 · instrs 0 · components 10
+renameTo on a section or a problem is an error, and the division is made without it: cells 33 · essential 2 · constant 31 · instrs 0 · components 6

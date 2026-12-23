@@ -91,6 +91,22 @@ component! {
         // false, or false on a container around it. Last, set by name
         // after the table's start is planned by position.
         draggable: by_planner { rendered, boolean },
+        // Its analysis (made only where read, ADR 0127): where a spline's
+        // x- or y-coordinate is critical (its tangent vertical or
+        // horizontal), and where its curvature changes sign, each a list
+        // of points and its count, as the current core's; empty for a
+        // function's graph or a parametric curve.
+        xCriticalPoints: by_planner { derived },
+        numXCriticalPoints: by_planner { derived },
+        yCriticalPoints: by_planner { derived },
+        numYCriticalPoints: by_planner { derived },
+        curvatureChangePoints: by_planner { derived },
+        numCurvatureChangePoints: by_planner { derived },
+        // How it is drawn past its first and last through points: none,
+        // the current core's "", as `extrapolateBackward` and
+        // `extrapolateForward` are refused where written.
+        extrapolateBackwardMode: by_planner { text, derived },
+        extrapolateForwardMode: by_planner { text, derived },
     }
     list {
         names: [throughPoints, through],
@@ -105,7 +121,9 @@ component! {
         // points, each side a list of points (ADR 0091), which a renderer
         // draws and drags as it does the points. `$c.controlVectors[k][j]`
         // is side `j`'s vector at point `k`, as the current core's.
-        sequences: [vectorControlDirections],
+        // Whether each point's controls are hidden: none is, as `hide` on
+        // a `<controlVectors>` is refused.
+        sequences: [vectorControlDirections, hiddenControls],
         point_sequences: [
             previousControls,
             nextControls,
@@ -505,6 +523,9 @@ pub(crate) fn constrain_target(
 pub(crate) struct CurveWires {
     props: [Wire; 25],
     points: Vec<[Wire; 2]>,
+    /// A spline's [`SymKind::SampleBezier`] inputs and form; none for
+    /// another curve.
+    spline: Option<(Vec<Port>, bool)>,
 }
 
 /// No function: the props a parametric curve and a spline leave without a
@@ -648,7 +669,14 @@ pub(crate) fn plan_curve(
             extra(&mut wiring),
             no_function(),
         );
-        return Ok((wiring, CurveWires { props, points }));
+        return Ok((
+            wiring,
+            CurveWires {
+                props,
+                points,
+                spline: Some((inputs, uniform)),
+            },
+        ));
     }
     let coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
     if flip && coords.len() != 1 {
@@ -725,6 +753,7 @@ pub(crate) fn plan_curve(
                 CurveWires {
                     props,
                     points: Vec::new(),
+                    spline: None,
                 },
             ))
         }
@@ -777,6 +806,7 @@ pub(crate) fn plan_curve(
                 CurveWires {
                     props,
                     points: Vec::new(),
+                    spline: None,
                 },
             ))
         }
@@ -803,7 +833,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let (mut wiring, wires) = plan_curve(ctx, ComponentType::Curve)?;
+    let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
+    plan_analysis(ctx, &mut wiring, wires.spline.take());
+    for mode in [
+        Props::PORTS.extrapolateBackwardMode,
+        Props::PORTS.extrapolateForwardMode,
+    ] {
+        let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
+        wiring.set_prop(mode, Wire::from(none));
+    }
+    let n = Attrs::of(ctx.record()).through.len();
+    wiring.set_sequence(
+        "hiddenControls",
+        (0..n).map(|_| Wire::constant(0.0)).collect(),
+    );
     // Whether its controls always show, then its label position and its
     // label, planned after (`plan_display`, `plan_label`).
     wires.finish(
@@ -816,6 +859,68 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)
+}
+
+/// A curve's analysis, each list and its count made only where the
+/// document reads it (ADR 0127): where a spline's x- or y-coordinate is
+/// critical, and where its curvature changes sign, as the current core's;
+/// none for another curve, as the current core's are empty.
+fn plan_analysis(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    spline: Option<(Vec<Port>, bool)>,
+) {
+    let at = Props::PORTS;
+    let mut spline = spline;
+    let kinds = [
+        (
+            at.xCriticalPoints,
+            at.numXCriticalPoints,
+            "xCriticalPoints",
+            "numXCriticalPoints",
+        ),
+        (
+            at.yCriticalPoints,
+            at.numYCriticalPoints,
+            "yCriticalPoints",
+            "numYCriticalPoints",
+        ),
+        (
+            at.curvatureChangePoints,
+            at.numCurvatureChangePoints,
+            "curvatureChangePoints",
+            "numCurvatureChangePoints",
+        ),
+    ];
+    for (kind, (list, count, list_name, count_name)) in kinds.into_iter().enumerate() {
+        let (reads_list, reads_count) = (ctx.reads_prop(list_name), ctx.reads_prop(count_name));
+        wiring.set_prop(list, Wire::absent());
+        wiring.set_prop(count, Wire::absent());
+        if !reads_list && !reads_count {
+            continue;
+        }
+        // No spline: its tension alone, through no points.
+        let (inputs, uniform) = spline
+            .get_or_insert_with(|| (vec![wiring.hidden_wire(Wire::constant(0.0))], false))
+            .clone();
+        let points = Wire::computed(
+            OpSpec::Sym(SymKind::BezierPoints {
+                kind: kind as u8,
+                uniform,
+            }),
+            inputs.clone(),
+        );
+        let points = wiring.hidden_wire(points);
+        if reads_list {
+            wiring.set_prop(list, Wire::own(points));
+        }
+        if reads_count {
+            wiring.set_prop(
+                count,
+                Wire::computed(OpSpec::Sym(SymKind::Count), vec![points]),
+            );
+        }
+    }
 }
 
 impl CurveWires {

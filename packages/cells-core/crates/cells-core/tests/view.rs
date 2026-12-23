@@ -4885,6 +4885,34 @@ fn a_prefill_latex_naming_an_element_shows_its_latex() {
     );
 }
 
+/// An `<argMin>`'s and an `<argMax>`'s `renderMode` is drawn as a
+/// `<math>`'s, and a `<periodicSet>` takes one (#2866); an `<indexOf>`
+/// takes none, as the current core's, which is no math.
+#[test]
+fn an_arg_max_is_typeset_as_its_render_mode_says() {
+    let doc = load(
+        r#"<p><argMax name="a" renderMode="display">1 3 2</argMax>
+           <argMin name="b">1 3 2</argMin>
+           <indexOf name="i" target="3" renderMode="display">1 3</indexOf>
+           <periodicSet name="s" offsets="1" period="2" renderMode="display"/></p>"#,
+    )
+    .unwrap();
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-unsupported-attribute")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("<indexOf>"), "{unsupported:?}");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["latex"], Value::from("2"));
+    assert_eq!(a["renderMode"], Value::from("display"));
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["renderMode"], Value::from("inline"));
+}
+
 #[test]
 fn a_generated_entrys_hide_and_an_entrys_value_index() {
     let text = |body: &str| {
