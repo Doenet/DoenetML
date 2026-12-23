@@ -4531,13 +4531,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
 ```
 
 ```yaml case

@@ -9,7 +9,7 @@ component! {
     /// Its children are `Case` components. `<feedback condition>` is the same
     /// thing with one case: content shown while its condition holds.
     tags: ["conditionalContent", "feedback"],
-    flags: [not_extendable],
+    flags: [not_extendable, passes_disabled],
     structure: Transparent { choice: choice },
     props {
         // `hide` hides what the choice shows, not copies of its names.

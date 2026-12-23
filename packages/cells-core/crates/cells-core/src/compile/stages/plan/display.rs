@@ -280,14 +280,23 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => self.rd.plan_value(
-                    &mut self.ar,
-                    t,
-                    scope,
-                    def.name,
-                    d.attr_children(a),
-                    None,
-                )?,
+                None => {
+                    let v = self.rd.plan_value(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        def.name,
+                        d.attr_children(a),
+                        None,
+                    )?;
+                    // A group of several is no one value: a type mismatch,
+                    // and the setting not given.
+                    if self.rd.several_in_one(&mut self.ar, t, a, &v) {
+                        Source::constant(f64::NAN)
+                    } else {
+                        v
+                    }
+                }
             };
             let source = if def.name == "hide" {
                 self.fit_boolean(t, source)

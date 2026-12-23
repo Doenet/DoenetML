@@ -438,14 +438,6 @@ expect:
     shows: "3"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3"><math>5</math></point>' }
-expectedFailures:
-    cells:
-        ref: "#2989, #3370"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\" x=\"3\"><math>5</math></point>"'
 ```
 
 ### point.properties: its coordinates are its properties, and an index selects one

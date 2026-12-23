@@ -898,14 +898,6 @@ expectedFailures:
             - 'after step 1 (editText): no warning at "<textInput name=\"ti\">$t</textInput>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<textInput name=\"ti\">$t</textInput>"'
-            - 'after step 1 (editText): no warning at "<textInput name=\"ti\">$t</textInput>"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
-            - 'after step 3 (typeText): no warning at "<textInput name=\"ti\">$t</textInput>"'
 ```
 
 ```yaml case
@@ -3324,13 +3316,6 @@ expectedFailures:
             - 'after the load: no warning at "<textInput name=\"ti\">$h</textInput>"'
             - 'after step 1 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<textInput name=\"ti\">$h</textInput>"'
-            - 'after step 1 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
 ```
 
 ```yaml case
@@ -3541,16 +3526,6 @@ steps:
     - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding: the inputs snap back silently"
         fails:

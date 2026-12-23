@@ -2426,6 +2426,8 @@ mod tests {
         // math or a list of maths is read as its math (#3163).
         // `names_group_of_several`: a shuffle keeps a group of several
         // whole, one operand (#3163).
+        // `group_of_several`: a group of several written with text and
+        // elements alone is its content in a text or a boolean (#3015).
         // `read_as_operand`: a one-input operator over math read as its
         // operand's text is, by the `format`, `splitSymbols` and the like
         // the operator writes, as a `<math>`'s are (#2986).
@@ -2435,7 +2437,9 @@ mod tests {
         // their reference reads, `$t.words` (#2988).
         // `ref_written_dims`: how many coordinates a point or a vector
         // writes, for an updateValue that would change it (#4120).
-        const PLAN_CTX_METHODS: usize = 142;
+        // `referent_dims`: a point whose content is one point of three
+        // coordinates has its three (#2989).
+        const PLAN_CTX_METHODS: usize = 144;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
