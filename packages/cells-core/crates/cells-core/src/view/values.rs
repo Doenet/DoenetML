@@ -335,7 +335,7 @@ impl Reader<'_> {
             // 117), shows 2.83 in an `<m>` too.
             return super::math::displayed_held_latex(self, c, cell);
         }
-        if matches!(tag, "function" | "piecewiseFunction") {
+        if matches!(tag, "function" | "piecewiseFunction" | "derivative") {
             let Some(cell) = prop_cell(doc, c, "expr") else {
                 return BLANK.into();
             };

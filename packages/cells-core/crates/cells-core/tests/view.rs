@@ -3612,6 +3612,20 @@ fn a_function_in_text_is_drawn_as_its_formula() {
     assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
 }
 
+/// A derivative drawn in text is its formula too (CORE-REQUESTS row 143):
+/// `2 x` for x², where it was sent with no props, an empty math.
+#[test]
+fn a_derivative_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<function name="f" variable="x">x^2</function><p><derivative name="d">$f</derivative></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(d["latex"], Value::from("2 x"));
+    assert_eq!(d["renderMode"], Value::from("inline"));
+}
+
 /// An element the author named in a matrix input's label keeps its name as
 /// its html id, as one in another input's label does (#3348), though the
 /// names of a matrix input's children are its rows'.

@@ -995,6 +995,72 @@ expectedFailures:
             - "after the load: renders s: endpoints"
 ```
 
+```yaml case
+name: a list is indexed as its entries whether it is written, computed or a row or a column of a matrix
+principle: LISTS-1.2
+doenetML: |
+    <setup>
+      <sortIndices name="si">30 10 20</sortIndices><tally name="ta">1 2 2 3</tally><binCounts name="bc" bins="0 1 2">0 1/2 1 3/2 2</binCounts>
+      <indexOf name="io" target="5 6 7">6 7</indexOf><searchSorted name="ss" target="1 3 5">2 4</searchSorted>
+      <cumulativeSum name="cs">1 2 3</cumulativeSum><cumulativeProduct name="cp">1 2 3</cumulativeProduct>
+      <cumulativeMin name="cn">3 1 2</cumulativeMin><cumulativeMax name="cx">1 3 2</cumulativeMax><differences name="df">1 4 9</differences>
+      <sequence name="sq" from="1" to="3"/><function name="f">x+1</function><functionIterates name="fi" function="$f" initialValue="0" numIterates="3"/>
+      <list name="ln" type="number">1 2 3</list><list name="lm">x y z</list><list name="lu">(1,2) (3,4)</list><list name="lt" type="text">a b c</list>
+      <list name="lb" type="boolean">true false</list><list name="lv" type="interval">(1,2) [3,4]</list>
+      <matrix><row name="rw">x y z</row></matrix><matrix><column name="cl">x y z</column></matrix>
+    </setup>
+    <p name="p1">$si|$si[2]</p><p name="p2">$ta|$ta[2]</p><p name="p3">$bc|$bc[2]</p><p name="p4">$io|$io[2]</p><p name="p5">$ss|$ss[2]</p>
+    <p name="p6">$cs|$cs[2]</p><p name="p7">$cp|$cp[2]</p><p name="p8">$cn|$cn[2]</p><p name="p9">$cx|$cx[2]</p><p name="p10">$df|$df[2]</p>
+    <p name="p11">$sq|$sq[2]</p><p name="p12">$fi|$fi[2]</p><p name="p13">$ln|$ln[2]</p><p name="p14">$lm|$lm[2]</p><p name="p15">$lu|$lu[2]</p>
+    <p name="p16">$lt|$lt[2]</p><p name="p17">$lb|$lb[2]</p><p name="p18">$lv|$lv[2]</p><p name="p19">$rw[2]</p><p name="p20">$cl[2]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "2, 3, 1|3" }
+        - { name: p2, shows: "1, 2, 1|2" }
+        - { name: p3, shows: "2, 3|3" }
+        - { name: p4, shows: "0, 1, 2|1" }
+        - { name: p5, shows: "1, 2, 3|2" }
+        - { name: p6, shows: "1, 3, 6|3" }
+        - { name: p7, shows: "1, 2, 6|2" }
+        - { name: p8, shows: "3, 1, 1|1" }
+        - { name: p9, shows: "1, 3, 3|3" }
+        - { name: p10, shows: "3, 5|5" }
+        - { name: p11, shows: "1, 2, 3|2" }
+        - { name: p12, shows: "1, 2, 3|2" }
+        - { name: p13, shows: "1, 2, 3|2" }
+        - { name: p14, shows: "x, y, z|y" }
+        - { name: p15, shows: "(1, 2), (3, 4)|(3, 4)" }
+        - { name: p16, shows: "a, b, c|b" }
+        - { name: p17, shows: "true, false|false" }
+        - { name: p18, shows: "(1, 2), [3, 4]|[3, 4]" }
+        - { name: p19, shows: "y" }
+        - { name: p20, shows: "y" }
+expectedFailures:
+    cells:
+        ref: "#3984, #3005, #3436"
+        reason: "a list of targets gives an indexOf or a searchSorted one place, so neither can be indexed, and an iterate picked by an index shows as a tuple"
+        fails:
+            - "after the load: p4 shows"
+            - "after the load: p5 shows"
+            - "after the load: p12 shows"
+            - 'after the load: unexpected error cells-not-indexable at "$io[2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$ss[2]"'
+```
+
+```yaml case
+name: a list drawn at random is indexed as the entries it shows
+principle: LISTS-1.2
+doenetML: |
+    <setup>
+      <selectFromSequence name="sf" numToSelect="3"/><sampleRandomNumbers name="sr" numSamples="3"/><selectRandomNumbers name="er" numToSelect="3"/>
+      <samplePrimeNumbers name="sp" numSamples="3" to="100"/><selectPrimeNumbers name="ep" numToSelect="3" to="100"/>
+      <sampleMultivariateRandomNumber name="sm" type="hypergeometric" numInCategories="3 4 5" numDraws="5"/>
+    </setup>
+    <p>$sf|$sf[2]</p><p>$sr|$sr[2]</p><p>$er|$er[2]</p><p>$sp|$sp[2]</p><p>$ep|$ep[2]</p><p>$sm|$sm[2]</p>
+expect:
+    shows: "«a», «b», «c»|«b» «d», «e», «f»|«e» «g», «h», «i»|«h» «j», «k», «l»|«k» «m», «n», «o»|«n» «p», «q», «r»|«q»"
+```
+
 ### LISTS-1.3: one thing or many things
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to
@@ -1852,6 +1918,38 @@ expectedFailures:
             - 'after the load: no error at "$col.x"'
             - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$col.x\" newValue=\"2$(p.x)\" />"'
             - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: a name after a property that is a list is an error, on a line, a polygon, a point, a point in a repeat and a collected one
+doenetML: |
+    <graph><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/><point name="Q">(1,2)</point></graph>
+    <setup><repeat name="r" for="1"><point name="P">(1,2)</point></repeat><group name="gr"><point>(3,2)</point><point>(5,4)</point></group><collect name="c" from="$gr" componentType="point"/></setup>
+    <p>$l.points.x|$pg.vertices.coords|$Q.xs.latex|$r[1].P.xs.text|$c[2].xs.text</p>
+expect:
+    shows: "[graph] ⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: $l.points.x }
+        - { level: error, marks: $pg.vertices.coords }
+        - { level: error, marks: $Q.xs.latex }
+        - { level: error, marks: "$r[1].P.xs.text" }
+        - { level: error, marks: "$c[2].xs.text" }
+expectedFailures:
+    js:
+        ref: "#2674, #2852"
+        reason: "the name is a warning, or an info in a repeat, and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l.points.x"'
+            - 'after the load: no error at "$pg.vertices.coords"'
+            - 'after the load: no error at "$Q.xs.latex"'
+            - 'after the load: no error at "$r[1].P.xs.text"'
+            - 'after the load: no error at "$c[2].xs.text"'
+            - 'after the load: unexpected warning doenet-w0200 at "$l.points.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$pg.vertices.coords"'
+            - 'after the load: unexpected warning doenet-w0200 at "$Q.xs.latex"'
+            - 'after the load: unexpected info doenet-i0018 at "$r[1].P.xs.text"'
+            - 'after the load: unexpected warning doenet-w0104 at "$c[2].xs.text"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -3031,6 +3129,31 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a number beside a text is an error in a tally and in a slider's markers, written there or in a group; words among the numbers of a tally written as text are maths
+doenetML: |
+    <p name="p1"><tally><number>1</number><text>a</text></tally></p><slider name="s1"><markers><number>1</number><text>a</text></markers></slider>
+    <p name="p2"><tally><group><number>1</number><text>a</text></group></tally></p><p name="p3"><tally><group><number>1</number><number>2</number></group><text>a</text></tally></p><p name="p4"><tally>1 2 apple</tally></p><slider name="s2"><markers><group><number>1</number><text>a</text></group></markers></slider>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "⟦⟧" }, { name: p3, shows: "⟦⟧" }, { name: p4, shows: "1, 1, 1" }], diagnostics: [{ level: error, marks: '<tally><group><number>1</number><number>2</number></group><text>a</text></tally>' }, { level: error, marks: '<tally><number>1</number><text>a</text></tally>' }, { level: error, marks: '<markers><number>1</number><text>a</text></markers>' }, { level: error, marks: '<tally><group><number>1</number><text>a</text></group></tally>' }, { level: error, marks: '<markers><group><number>1</number><text>a</text></group></markers>' }] }
+```
+
+```yaml case
+name: an input among a sort's or a shuffle's items, or a repeat's, is an item of its value's type
+principle: REPEATS-2.1
+doenetML: |
+    <choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput><slider name="sl" initialValue="3"/><slider name="st" type="text"><text>x</text></slider><choiceInput name="ci"><choice>x</choice></choiceInput><setup><number name="n">1</number></setup>
+    <p name="p1"><sort>$c1<number>9</number></sort></p><p name="p2"><sort>$sl<number>2</number></sort></p><p name="p3"><shuffle>$st<text>x</text></shuffle></p><p name="p4"><repeat for="$ci $n" valueName="v">$v</repeat></p>
+expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "2, 3" }, { name: p3, shows: "x, x" }, { name: p4, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<sort>$c1<number>9</number></sort>' }, { level: error, marks: 'for="$ci $n"' }] }
+expectedFailures:
+    cells:
+        ref: "#2997"
+        reason: "a slider's type is an unsupported attribute, so the shuffle has a number beside a text"
+        fails:
+            - "after the load: p3 shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
+            - 'after the load: unexpected error doenet-e0076 at "<shuffle>$st<text>x</text></shuffle>"'
+```
+
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
 **Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
@@ -3656,15 +3779,6 @@ steps:
       name: mi
       value: (5,6)
       expect: { shows: "[(5, 6)] (5, 6), (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$mi (3,4)</list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"point\">$mi (3,4)</list>"'
 ```
 
 ```yaml case
@@ -4337,6 +4451,22 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<math simplify>($r)</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$r</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>2$r</math>"'
+```
+
+```yaml case
+name: a property of several values in brackets in a math is its items, a function's arguments among them; outside brackets it is a type mismatch
+principle: LISTS-1.7
+doenetML: <graph><point name="P">(1,2)</point></graph><p><math>($P.xs)</math>|<math>f($P.xs)</math>|<math>$P.xs</math></p>
+expect:
+    shows: "[graph] (1,2)|f(1,2)|＿"
+    diagnostics: [{ level: warning, marks: $P.xs }]
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point's xs outside brackets is read as a tuple, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$P.xs"'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
@@ -5020,7 +5150,8 @@ a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Related.** LISTS-1.5, LISTS-2.6, LISTS-2.7, PROPERTIES-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #4422 (the cells core refuses a tag made from an entry of a
+`<collect>`).
 
 **Cases.**
 
@@ -5089,15 +5220,6 @@ steps:
       name: "ci[1]"
       value: bye
       expect: { shows: "[x] [bye] [false] 2 x bye there true [bye] [false] [bye] [x] [bye] [false] 2 x bye there true" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a reference to a collect is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$ci"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "$ci"'
 ```
 
 ```yaml case
