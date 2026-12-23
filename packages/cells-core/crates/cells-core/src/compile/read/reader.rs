@@ -66,6 +66,13 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// A graphical object's `styleNumber` given by a reference, as the
+    /// style walk found it: its node, its template and the reference.
+    pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
+    /// The style numbers given by a value the DoenetML gives as 0 unless
+    /// something writes it (`<number>0</number>`), which the compile warns
+    /// about once the check finds nothing does (ADR 0126, decision 5).
+    pub(in crate::compile) style_zero: Vec<crate::compile::ir::StyleZero>,
     /// Whether a boolean may be read inside the math being planned: in a
     /// condition, where it is one, and in a `<number convertBoolean>`,
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix

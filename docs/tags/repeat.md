@@ -1361,21 +1361,6 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#3178, #3823"
-        reason: "no warning at either binding; the write through the <number> template runs back through the product into l[2] (7.5)"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after the load: no warning at "<mathInput name=\"mim\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mim\"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case

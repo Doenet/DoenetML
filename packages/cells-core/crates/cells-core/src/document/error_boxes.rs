@@ -30,6 +30,19 @@ pub enum BoxPlace {
     After,
 }
 
+/// What an error is about, which decides where its box goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cause {
+    /// A reference: its box in its place when it names nothing.
+    Reference,
+    /// An `<award>` or a `<choice>` made with `extend` or `copyWithState`
+    /// (ANSWERS-2.2): its box before the answer or choice input holding
+    /// it, which draws none among its own.
+    MadeChild,
+    /// Anything else.
+    Other,
+}
+
 /// One error's box: the diagnostic it shows, by its index in
 /// [`Document::diagnostics`], and where it goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -84,14 +97,15 @@ impl Document {
             })
         };
         let mut out = Vec::new();
-        for (i, chain, reference) in chains.iter() {
+        for (i, chain, cause) in chains.iter() {
             if chain.is_empty() {
                 continue;
             }
             // An error inside an element shown as a box (a reference on a
             // cycle the element's box stands for, NAMES-1.7) is shown by
-            // that box.
-            if chain.iter().any(|&a| shown_box(a)) {
+            // that box; an award or a choice made by reference is boxed
+            // before its owner instead.
+            if *cause != Cause::MadeChild && chain.iter().any(|&a| shown_box(a)) {
                 continue;
             }
             // The component made for the cause, else for the nearest
@@ -103,12 +117,17 @@ impl Document {
             else {
                 continue;
             };
-            let place = if k == 0 && *reference {
-                BoxPlace::Instead
-            } else {
-                BoxPlace::After
+            let place = match cause {
+                Cause::Reference if k == 0 => BoxPlace::Instead,
+                Cause::MadeChild => BoxPlace::Before,
+                _ => BoxPlace::After,
             };
             for &c in cs {
+                // Before the answer or the choice input holding it.
+                let c = match cause {
+                    Cause::MadeChild if k == 0 => self.parent(c).unwrap_or(c),
+                    _ => c,
+                };
                 let (at, place) = self.move_out(c, place, &rendered);
                 let error_box = ErrorBox {
                     diagnostic: *i,
@@ -235,12 +254,12 @@ impl Document {
 }
 
 /// For each error diagnostic about a node, by its index in `diagnostics`,
-/// the nodes from that node up to the root, and whether it is a
-/// reference: what [`Document::error_boxes`] places boxes by.
+/// the nodes from that node up to the root, and what it is about
+/// ([`Cause`]): what [`Document::error_boxes`] places boxes by.
 pub(crate) fn error_chains(
     dast: &Dast,
     diagnostics: &[crate::Diagnostic],
-) -> Vec<(usize, Vec<NodeId>, bool)> {
+) -> Vec<(usize, Vec<NodeId>, Cause)> {
     if !diagnostics.iter().any(|d| d.kind == Kind::Error) {
         return Vec::new();
     }
@@ -280,7 +299,22 @@ pub(crate) fn error_chains(
                 chain.push(p);
                 at = p;
             }
-            Some((i, chain, dast.kind(node) == NodeKind::Macro))
+            let cause = if dast.kind(node) == NodeKind::Macro {
+                Cause::Reference
+            } else if dast.kind(node) == NodeKind::Element
+                && crate::components::ComponentType::from_tag(dast.str(node))
+                    .is_some_and(|ty| ty.plays(Role::Award) || ty.plays(Role::Choice))
+                && dast.attrs(node).any(|a| {
+                    let name = dast.attr_name(a);
+                    name.eq_ignore_ascii_case("extend")
+                        || name.eq_ignore_ascii_case("copyWithState")
+                })
+            {
+                Cause::MadeChild
+            } else {
+                Cause::Other
+            };
+            Some((i, chain, cause))
         })
         .collect()
 }

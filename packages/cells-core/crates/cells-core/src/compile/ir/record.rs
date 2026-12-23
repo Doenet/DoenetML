@@ -1188,6 +1188,13 @@ impl Reader<'_> {
                 continue;
             }
             let member = self.parse_member(ar, t, scope, n, decl, None)?;
+            // A choice made with `extend` or `copyWithState` is an error at
+            // it, boxed before its input, and no choice of it (ANSWERS-2.2).
+            if member.component_type.plays(crate::components::Role::Choice)
+                && made_by_reference(d, n)
+            {
+                continue;
+            }
             let g = decl
                 .groups
                 .iter()
@@ -2034,6 +2041,16 @@ impl SourceReader<'_> {
         end(&mut frags, &mut piece, &mut pieces, commas && !filled);
         Ok(pieces)
     }
+}
+
+/// Whether element `node` is made with `extend` or `copyWithState`: an
+/// `<award>` or a `<choice>` so made records its owner's submissions, an
+/// error (ANSWERS-2.2).
+pub(in crate::compile) fn made_by_reference(d: &crate::dast::Dast, node: NodeId) -> bool {
+    d.attrs(node).any(|a| {
+        let name = d.attr_name(a);
+        name.eq_ignore_ascii_case("extend") || name.eq_ignore_ascii_case("copyWithState")
+    })
 }
 
 #[cfg(test)]

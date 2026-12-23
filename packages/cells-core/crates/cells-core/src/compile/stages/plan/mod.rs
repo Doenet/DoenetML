@@ -190,6 +190,7 @@ impl<'a> Planning<'a> {
                 self.plan_elem(t, e);
             }
             self.refuse_stateful_extends(&to_plan);
+            self.warn_style_zero();
             self.own_navigation(&to_plan);
             self.copied_dimensions(&to_plan);
         }
@@ -1246,6 +1247,13 @@ impl<'a> Planning<'a> {
         {
             let row = self.rd.own_row(t, e);
             if row.source != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
+                // Its referent, a choice of its type, is what it extends:
+                // what withholds that (a feedback under exam flags)
+                // withholds it too (#3307). Not one extending a prop.
+                let referent = row
+                    .extend
+                    .filter(|p| self.ar.refs[p.index()].prop.is_none());
+                self.tables[t.index()].plans[e.index()].extend = referent;
                 return Ok(ElemShape::ByType(None));
             }
         }
