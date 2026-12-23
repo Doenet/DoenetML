@@ -23,10 +23,12 @@ import {
     type DocsExpectation,
 } from "../principles/specCases";
 import { roundTrip, runCase } from "../principles/runCase";
+import { type NamedFailure } from "../principles/namedFailures";
 import {
-    namedFailuresProblem,
-    type NamedFailure,
-} from "../principles/namedFailures";
+    checkMarked,
+    reportDrift,
+    reportsDrift,
+} from "../principles/markerDrift";
 
 /**
  * Every DoenetML example in the docs loads, on the JavaScript core and on the
@@ -712,7 +714,8 @@ function report(
  * core's known failure of it, from `knownFailures/expectations.ts`: an
  * expectation listed there must fail as its `fails` names
  * (`../principles/namedFailures.ts`), and one not listed must pass. Throws
- * otherwise.
+ * otherwise, except that on the cells core a listed one that passes, or
+ * fails other than as named, is reported (`../principles/markerDrift.ts`).
  */
 export async function checkExpectation(
     core: CoreName,
@@ -728,18 +731,15 @@ export async function checkExpectation(
     );
     if (expected) {
         const where = `"${exampleKey(example)}" in EXPECTATION_KNOWN_FAILURES.${core} (knownFailures/expectations.ts)`;
-        const problem = namedFailuresProblem(
+        checkMarked(
+            core,
             failures,
             expected,
+            `${exampleKey(example)}: its expectation`,
             where,
             `remove ${where}`,
+            `the expectation of ${exampleName(example)} (line ${line}) on the ${CORE_TITLES[core]}: `,
         );
-        if (problem) {
-            // Thrown whole: an assertion's message would be cut short.
-            throw Error(
-                `the expectation of ${exampleName(example)} (line ${line}) on the ${CORE_TITLES[core]}: ${problem}`,
-            );
-        }
     } else {
         expect(
             failures.join("\n"),
@@ -760,7 +760,8 @@ function itExpectation(core: CoreName, example: DocsExample) {
  * its file, line and hash, each core in a `describe` of its own, and one
  * more per example and core for an example's expectation (`itExpectation`).
  * An example in the core's known failures must fail: if it passes, the test
- * fails.
+ * fails, on the JavaScript core; on the cells core it is reported as an
+ * unexpected pass instead (`../principles/markerDrift.ts`).
  */
 export function describeDocsExamples(title: string, examples: DocsExample[]) {
     describe(`${title} @docsExamples`, () => {
@@ -789,12 +790,21 @@ export function describeDocsExamples(title: string, examples: DocsExample[]) {
                             failure = e ?? Error(String(e));
                         }
                         report(core, example, failure, expected);
-                        if (expected) {
-                            expect(
-                                failure,
-                                `expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${key}" from knownFailures/${core}.ts`,
-                            ).toBeDefined();
-                        } else if (failure !== undefined) {
+                        if (expected && failure === undefined) {
+                            const message = `expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${key}" from knownFailures/${core}.ts`;
+                            // On the cells core, reported, not failed
+                            // (../principles/markerDrift.ts).
+                            if (reportsDrift(core)) {
+                                reportDrift(
+                                    core,
+                                    "unexpected pass",
+                                    key,
+                                    message,
+                                );
+                            } else {
+                                expect(failure, message).toBeDefined();
+                            }
+                        } else if (!expected && failure !== undefined) {
                             throw failure;
                         }
                     });

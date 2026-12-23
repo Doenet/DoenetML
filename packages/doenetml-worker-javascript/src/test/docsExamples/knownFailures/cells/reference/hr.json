@@ -1,6 +1,0 @@
-{
-    "reference/hr.mdx#1afcb19e20": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <hr> in this core: nothing reads it, so the tag is made without it"
-    }
-}

@@ -435,7 +435,15 @@ impl<'a> SourceReader<'a> {
                 reason: "expected a tuple like (x, y)".into(),
             });
         };
-        self.point_from_entries(ar, &entries, src)
+        let mut point = self.point_from_entries(ar, &entries, src)?;
+        // A coordinate an evaluation gives is computed, not given: a drag
+        // doesn't write it (CORE-REQUESTS row 50).
+        for (coord, evaluated) in point.iter_mut().zip(self.evaluated_entries(nodes)) {
+            if evaluated && let Some(v) = coord.literal() {
+                *coord = Source::constant(v);
+            }
+        }
+        Ok(point)
     }
 
     /// The entries of `(a, b)` (`tuple_entries`), as two scalar sources.
@@ -496,8 +504,13 @@ impl<'a> SourceReader<'a> {
             Some(_) => Ok(None),
             None => {
                 // A single value, not a pair, a point or arithmetic over them.
+                // One holding a pair (`(1,1)+2`) is arithmetic over pairs
+                // the core doesn't do (ADR 0083 §5): refused, as `$a+(1,1)`
+                // is, not a coordinate of no value (CORE-REQUESTS row 127).
                 if self.vector_point(ar, t, &toks)?.is_some()
-                    || toks.iter().any(|t| matches!(t, Token::Cell(_)))
+                    || toks
+                        .iter()
+                        .any(|t| matches!(t, Token::Cell(_) | Token::Comma))
                 {
                     return Ok(None);
                 }

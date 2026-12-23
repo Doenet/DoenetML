@@ -82,6 +82,15 @@ user's standing rule); these differences are expected and not reported as gaps:
 - **SAVING-2.4.** DoenetViewer keeps an edit typed and not entered at a reload and when its
   input is hidden; the spec and the cells core enter it. (Disabled, and shown again after
   being withheld, agree: both enter it.)
+- **Random draws.** The spec asks for the same draw within a variant and through a reload, not
+  the JavaScript core's values (CHOICES-1.6): a document whose only difference is the value drawn
+  is counted apart (`randomDrawOnly`), and the report gives the score with and without it.
+- **Anonymous wrapper spans left after unwrapping** (`anonWrapperOnly`): counted apart in the
+  same way.
+- **An aside's heading level.** It follows the aside's depth (docs/tags/aside.md, aside.depth);
+  DoenetViewer always draws an `h4`. Its disclosure button's font size follows the heading.
+- **A footnote's `aria-expanded`.** The prototype's footnote button carries it, as a show/hide
+  button should; DoenetViewer's doesn't (accepted by Y2, the footnote renderer's owner).
 
 ## Corpus
 

@@ -375,6 +375,25 @@ fn math_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
     .collect()
 }
 
+/// A `<repeatForSequence>` of numbers whose `exclude` follows a value
+/// (`exclude="$ex"`, #3003): a structural sequence's parameters, excludes,
+/// count and item, with a repeat's template, tag and rendering, so its
+/// iterations are rebuilt as the count changes and each value is the
+/// `k`-th number left.
+pub(crate) const REPEAT_FOR: ComponentDef = {
+    let base = crate::components::structure::repeat_for_sequence::DEFINITION;
+    let mut def = DEFINITION;
+    def.tags = base.tags;
+    def.children = base.children;
+    def.renders = base.renders;
+    // How many iterations it makes, as a repeat's are named.
+    def.alternate_names = &[("numItems", "numComponents"), ("count", "numComponents")];
+    let mut flags = base.flags;
+    flags.internal = true;
+    def.flags = flags;
+    def
+};
+
 /// The structural sequence of letters (ADR 0074): the same parameters and
 /// count as a sequence of numbers, its item a `<text>`, the letters of the
 /// number a sequence of numbers' item would hold.

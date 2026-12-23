@@ -24,14 +24,15 @@ spec! {
         expect { "s.values" = [0, 1, 3, 5], "first.value" = 0, "s.componentOrder" = [3, 4, 2, 1] }
     }
 
-    case "a write to a sorted entry is dropped: it would move the entry" {
-        doenet r#"<sort name="s">5 3 1</sort>
+    // LISTS-1.2: a write through a sorted entry lands on the operand it
+    // shows, and the sort sorts again (ADR 0053 decision 8, amended).
+    case "a write to a sorted entry lands on its operand, and the sort sorts again" {
+        doenet r#"<number name="b">1</number>
+                  <sort name="s">$b 3 5</sort>
                   <mathInput name="n" bindValueTo="$s[1]"><label>n</label></mathInput>"#;
         expect { "s.values" = [1, 3, 5] }
         request { "n.value" = 7 }
-        dropped(1)
-        expect { "s.values" = [1, 3, 5] }
-        diagnostics["cells-request-lands-nowhere"]
+        expect { "b.value" = 7, "s.values" = [3, 5, 7], "n.value" = 3 }
     }
 
     case "a write to a shuffled entry lands on the operand it shows" {
@@ -127,12 +128,11 @@ spec! {
         expect { "B.coords" = (-3, -4), "s.values" = [1, 2, -3, -4] }
     }
 
-    case "a drag of a sorted point is dropped: it would move the point" {
+    case "a drag of a sorted point moves the point it shows, and the sort sorts again" {
         doenet r#"<graph><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
                   <graph><sort name="s">$A $B</sort></graph>"#;
         request { "s[1].coords" = (5, 0) }
-        dropped(2)
-        expect { "A.coords" = (1, 2), "s.values" = [1, 2, 3, 4] }
+        expect { "A.coords" = (5, 0), "s.values" = [3, 4, 5, 0] }
     }
 
     case "booleans sort false before true, each entry a boolean" {
