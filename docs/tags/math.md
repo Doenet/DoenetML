@@ -1811,7 +1811,7 @@ expectedFailures:
             - "after step 2 (typeMath): $tm.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
     cells:
-        ref: "#3488, #3293, #4253, #3579, #4414"
+        ref: "#3488, #3293, #4253, #4414"
         reason: "an anchor that isn't a point has no value (a math's is NaN), with no info; a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
         fails:
             - "after the load: shows"
