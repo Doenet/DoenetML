@@ -2316,7 +2316,9 @@ mod tests {
         // `<sort>` orders, which the outline makes its own (#3694).
         // `child_literal_text`: a card's text as written, for a card
         // sort's warning that one text is in two piles (`doenet-w0248`).
-        const PLAN_CTX_METHODS: usize = 126;
+        // `case_shown` and `case_objects`: the case a `<conditionalContent>`
+        // of constraints, or of a constraint's objects, shows (ADR 0135).
+        const PLAN_CTX_METHODS: usize = 128;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

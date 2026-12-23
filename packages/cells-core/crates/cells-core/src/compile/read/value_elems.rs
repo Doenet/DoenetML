@@ -38,6 +38,77 @@ impl SourceReader<'_> {
         self.is_value_element_in(&def.children, n)
     }
 
+    /// The members of `decl`'s groups that each case of element child `n`
+    /// holds, when `n` is a reactive choice (a `<conditionalContent>`)
+    /// whose cases hold members of one group and nothing else, and that
+    /// group (`<point><conditionalContent><case condition="$b">
+    /// <constrainToGrid/></case></conditionalContent></point>`, ADR 0135):
+    /// built as a component of the owner, never drawn, whose `choice`
+    /// picks the members applied. A choice with no case, or itself the
+    /// one case (`condition` on it), as outlining reads its branches.
+    pub(in crate::compile) fn case_member_nodes(
+        &self,
+        decl: &ChildrenDecl,
+        n: NodeId,
+    ) -> Option<(usize, Vec<Vec<NodeId>>)> {
+        let d = self.dast;
+        if decl.groups.is_empty()
+            || d.kind(n) != NodeKind::Element
+            || !ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                matches!(
+                    ty.structure_kind(),
+                    Some(crate::components::StructureKind::Transparent { choice: Some(_) })
+                ) && ty.def().machinery == Some(crate::components::Machinery::Choice)
+            })
+        {
+            return None;
+        }
+        let is_case =
+            |m: NodeId| d.kind(m) == NodeKind::Element && matches!(d.str(m), "case" | "else");
+        let bodies: Vec<&[NodeId]> = if d.children(n).iter().any(|&m| is_case(m)) {
+            d.children(n)
+                .iter()
+                .filter(|&&m| is_case(m))
+                .map(|&m| d.children(m))
+                .collect()
+        } else {
+            vec![d.children(n)]
+        };
+        let mut group = None;
+        let mut cases = Vec::with_capacity(bodies.len());
+        for body in bodies {
+            let mut members = Vec::new();
+            let mut stack: Vec<NodeId> = body.iter().rev().copied().collect();
+            while let Some(m) = stack.pop() {
+                if self.is_not_content(m)
+                    || (d.kind(m) == NodeKind::Text && d.str(m).trim().is_empty())
+                {
+                    continue;
+                }
+                if d.kind(m) != NodeKind::Element {
+                    return None;
+                }
+                // A case's body, as the normalizer wraps it in a `<group>`.
+                if d.str(m) == "group" && d.attrs(m).len() == 0 {
+                    stack.extend(d.children(m).iter().rev().copied());
+                    continue;
+                }
+                let tag = d.str(m);
+                let g = decl
+                    .groups
+                    .iter()
+                    .position(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))?;
+                if group.is_some_and(|h| h != g) {
+                    return None;
+                }
+                group = Some(g);
+                members.push(m);
+            }
+            cases.push(members);
+        }
+        Some((group?, cases))
+    }
+
     /// Whether element child `n` of an element of type `owner` is a
     /// reactive choice (a `<conditionalContent>`) that is the owner's whole
     /// content where it reads a value (`<integer><conditionalContent>…`):
