@@ -3166,27 +3166,72 @@ impl<'a> Planning<'a> {
     fn plan_entry_response(&mut self, t: TemplateId, r: ElemId, items: &[RefId]) {
         let n = items.len();
         let mut w = ElemWiring::with_list(Role::Response.ty(), n);
+        // A list of booleans keeps its entries as booleans, in its flags;
+        // of texts, as texts. The other pair is blank.
+        let booleans = items
+            .first()
+            .is_some_and(|&q| self.rd.ref_value_kind(&self.ar, t, q) == Some(ValueKind::Boolean));
+        let (own, other) = if booleans {
+            (
+                ("responseFlags", "submittedFlags"),
+                ("responseEntries", "submittedEntries"),
+            )
+        } else {
+            (
+                ("responseEntries", "submittedEntries"),
+                ("responseFlags", "submittedFlags"),
+            )
+        };
+        // Nothing yet: a boolean's missing value, or a text's.
+        let blank = |boolean: bool| -> Wire {
+            if boolean {
+                Source::given(crate::program::MISSING).into()
+            } else {
+                Source::Leaf(Leaf::missing_text()).into()
+            }
+        };
         w.set_sequence(
-            "responseEntries",
+            own.0,
             items.iter().map(|&q| Source::reference(q).into()).collect(),
         );
-        w.set_sequence(
-            "submittedEntries",
-            (0..n)
-                .map(|_| Source::Leaf(Leaf::missing_text()).into())
-                .collect(),
-        );
-        let join = OpSpec::Sym(SymKind::JoinWith {
-            n: n as u8,
-            kinds: 0,
-            sep: crate::program::texts::Sep::Commas,
-        });
-        let live = w.sequence_ports("responseEntries");
-        let submitted = w.sequence_ports("submittedEntries");
+        w.set_sequence(own.1, (0..n).map(|_| blank(booleans)).collect());
+        for name in [other.0, other.1] {
+            w.set_sequence(name, (0..n).map(|_| blank(!booleans)).collect());
+        }
+        let live = w.sequence_ports(own.0);
+        let submitted = w.sequence_ports(own.1);
+        // The entries joined by commas, a boolean's as `true` or `false`.
+        let joined = |w: &mut ElemWiring, ports: Vec<Port>| -> Source {
+            if booleans {
+                let texts: Vec<Port> = ports
+                    .into_iter()
+                    .map(|p| w.hidden(crate::components::values::join(vec![p], true)))
+                    .collect();
+                Source::computed(
+                    OpSpec::Sym(SymKind::JoinWith {
+                        n: n as u8,
+                        kinds: 0,
+                        sep: crate::program::texts::Sep::Commas,
+                    }),
+                    texts,
+                )
+            } else {
+                Source::computed(
+                    OpSpec::Sym(SymKind::JoinWith {
+                        n: n as u8,
+                        kinds: 0,
+                        sep: crate::program::texts::Sep::Commas,
+                    }),
+                    ports,
+                )
+            }
+        };
+        let response_joined = joined(&mut w, live);
+        let submitted_joined = joined(&mut w, submitted);
         let at = response::Props::PORTS;
         w.set_public_sources(response::Props {
-            response: Source::computed(join, live),
-            submitted: Source::computed(join, submitted),
+            response: response_joined,
+            submitted: submitted_joined,
             value: Source::own(at.submitted),
             creditAchieved: Source::absent(),
         });

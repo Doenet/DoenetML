@@ -767,7 +767,8 @@ impl Outlining<'_> {
                             list_responses.push((x, n));
                             continue;
                         }
-                        Some(EntryKind::Text)
+                        // Of booleans too, in boolean entries.
+                        Some(EntryKind::Text | EntryKind::Boolean)
                             if d.children(n).iter().any(|&c| d.kind(c) == NodeKind::Macro)
                                 && d.children(n).iter().all(|&c| {
                                     d.kind(c) == NodeKind::Macro || self.rd().is_blank(c)
