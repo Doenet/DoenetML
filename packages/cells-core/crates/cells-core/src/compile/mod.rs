@@ -619,11 +619,7 @@ pub(crate) fn name_read(name: &str) -> bool {
 /// Whether the document reads a prop by `name` anywhere (`$x.name`), as
 /// [`unread_derived`] decides; true where nothing tracks the names read.
 pub(crate) fn reads_name(name: &str) -> bool {
-    READ_NAMES.with(|r| {
-        r.borrow()
-            .as_ref()
-            .is_none_or(|read| read.iter().any(|n| *n == name))
-    })
+    READ_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
 }
 
 pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
