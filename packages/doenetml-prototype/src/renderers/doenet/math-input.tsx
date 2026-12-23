@@ -88,6 +88,9 @@ type MathInputData = {
         /** Why what is typed could not be parsed, for the preview; the
          * cells core does not send it yet (#2928). */
         errorMessageRawRenderer?: string | null;
+        /** The names it sets upright as functions, where the author
+         * changed them. */
+        effectiveFunctionNames?: string[];
     } & InputLabelProps;
 };
 
@@ -96,9 +99,17 @@ type MathInputData = {
 const AUTO_COMMANDS =
     "alpha beta gamma delta epsilon zeta eta mu nu xi omega rho sigma tau phi chi psi omega iota kappa lambda Gamma Delta Xi Omega Sigma Phi Psi Omega Lambda sqrt pi Pi theta Theta integral infinity forall exists";
 
-/** The function names MathQuill sets upright. The cells core does not send
- * an input's own names yet (#2996), so every input has the default ones. */
-const AUTO_OPERATOR_NAMES = DEFAULT_MATH_INPUT_FUNCTION_NAMES.join(" ");
+/**
+ * The names the field sets upright as functions, as `DoenetViewer`'s: the
+ * input's own (`effectiveFunctionNames`, from `additionalFunctionNames`,
+ * `removedFunctionNames` and `resetFunctionNames`), else the default ones.
+ * MathQuill refuses an empty list, so none is a name no one can type (a
+ * dash ends a run of letters), as `DoenetViewer` writes it.
+ */
+function autoOperatorNames(names: string[] | undefined): string {
+    const list = names ?? DEFAULT_MATH_INPUT_FUNCTION_NAMES;
+    return list.length > 0 ? list.join(" ") : "a-";
+}
 
 /**
  * What was typed, as text the cells core parses: LaTeX parsed by
@@ -350,6 +361,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         placement: inMathSlot ? "top" : "right",
         onEscapeFromPreview: () => textareaRef.current?.focus(),
     });
+    // Read by the field's textarea, made once.
+    const dismissPreviewRef = React.useRef(preview.dismissPreview);
+    dismissPreviewRef.current = preview.dismissPreview;
 
     const state = useInputValidationState(labelProps.creditAchieved);
     const t = useT();
@@ -450,7 +464,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     latex={fieldLatex}
                     config={{
                         autoCommands: AUTO_COMMANDS,
-                        autoOperatorNames: AUTO_OPERATOR_NAMES,
+                        autoOperatorNames: autoOperatorNames(
+                            node.data.props.effectiveFunctionNames,
+                        ),
                         handlers: {
                             enter: () => pressEnterRef.current(),
                         },
@@ -471,6 +487,14 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             textarea.setAttribute("autocomplete", "off");
                             textarea.setAttribute("autocorrect", "off");
                             textarea.spellcheck = false;
+                            // Escape in the field closes its preview until
+                            // the next edit, as `DoenetViewer`'s; focus
+                            // stays in the field.
+                            textarea.addEventListener("keydown", (e) => {
+                                if (e.key === "Escape") {
+                                    dismissPreviewRef.current();
+                                }
+                            });
                             if (aria["aria-label"] && !shortDescriptionId) {
                                 textarea.setAttribute(
                                     "aria-label",
