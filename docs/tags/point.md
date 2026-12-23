@@ -24,9 +24,12 @@ changing it.
 its content (or in `coords`, point.attributes). `<point>(1, 2)</point>` is the point (1, 2), and `(1, 2, 3)` a point of
 three dimensions. The content may be any math whose value is a tuple or a vector: arithmetic on
 points and tuples, a `<vector>`, a reference to a point or a math. A vector in angle brackets,
-`⟨5,6⟩`, gives the coordinates 5 and 6. A single value is a point of one dimension. A point with no
+`⟨5,6⟩` (`\langle 5,6 \rangle` in a `<math format="latex">`), gives the coordinates 5 and 6. The same holds wherever a
+tuple is read as a point, a vector or an iterate: `⟨a,b⟩` reads the same as `(a,b)`. A `<math>`
+holding `⟨a,b⟩` shows it as a vector. A single value is a point of one dimension. A point with no
 coordinates is the origin, (0, 0). A comma outside brackets, as in `<point>1, 2</point>`, is an
-error at the point. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank
+error at the point. The keyboard's less-than and greater-than signs aren't brackets, so the comma
+in `&lt;1,2&gt;` is outside brackets, and is the same error. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank
 coordinate, with a warning at the point suggesting `(5,6)` (VALUES-2.6). A blank coordinate takes
 no drag: dragging the point leaves what the array comes from as it was. A `<point>` written as content gives its
 coordinates, as a reference to one does, and a drag of the outer point moves it. A coordinate may
@@ -260,6 +263,67 @@ expectedFailures:
         fails:
             - "after the load: $C.x is"
             - "after step 1 (typeMath): $C.x is"
+```
+
+```yaml case
+name: a math holding a vector gives a point and a vector their coordinates, and stays a vector
+doenetML: |
+    <setup><math name="m">⟨1,2⟩</math><math name="n" format="latex">\langle 3,4 \rangle</math></setup>
+    <p name="p">$m $n|<point>$m</point> <point>$n</point> <point coords="$m"/> <point>$m + (1,1)</point> <vector>$m</vector></p>
+expect: { showsOf: [{ name: p, shows: "\\langle 1, 2 \\rangle \\langle 3, 4 \\rangle|(1, 2) (3, 4) (1, 2) (2, 3) (1, 2)" }] }
+expectedFailures:
+    cells:
+        ref: "#4400"
+        reason: "a vector held in a math gives no coordinates"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point>$m</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point>$n</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point coords=\"$m\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<point>$m + (1,1)</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<vector>$m</vector>"'
+```
+
+```yaml case
+name: less-than and greater-than signs aren't brackets, so a comma between them is an error
+doenetML: |
+    <graph><point name="P">&lt;1,2&gt;</point><vector name="v">&lt;1,2&gt;</vector></graph><math>&lt;1,2&gt;</math>
+expect:
+    diagnostics:
+        - { level: error, marks: '<point name="P">&lt;1,2&gt;</point>', code: doenet-e0098 }
+        - { level: error, marks: '<vector name="v">&lt;1,2&gt;</vector>', code: doenet-e0098 }
+        - { level: error, marks: '<math>&lt;1,2&gt;</math>', code: doenet-e0098 }
+```
+
+```yaml case
+name: a tuple or a vector in angle brackets beside a point in a list, a sort or a shuffle is a point
+doenetML: |
+    <p name="p"><list><point>(3,4)</point> ⟨1,2⟩</list></p>
+    <p name="q"><sort><point>(3,4)</point> (1,2)</sort></p>
+    <p name="r"><sort><point>(3,4)</point> ⟨1,2⟩</sort></p>
+    <p name="s"><shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle></p>
+expect: { showsOf: [{ name: p, shows: "(3, 4), (1, 2)" }, { name: q, shows: "(1, 2), (3, 4)" }, { name: r, shows: "(1, 2), (3, 4)" }, { name: s, shows: "(3, 4), (3, 4)" }] }
+expectedFailures:
+    js:
+        ref: "#4403"
+        reason: "in a sort or a shuffle, the vector is read as a math"
+        fails:
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
+    cells:
+        ref: "#4389, #4405"
+        reason: "the vector is split at its comma in a list, and the text beside a point is refused in a sort or a shuffle"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error cells-bad-math at "<list><point>(3,4)</point> ⟨1,2⟩</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> (1,2)</sort>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
+            - 'after the load: unexpected error cells-unsupported at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes

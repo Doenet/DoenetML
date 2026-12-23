@@ -9,7 +9,8 @@ once, from the variant, and never again, not on a reload (CHOICES-1.1); the same
 same order (CHOICES-1.6). It is also a list:
 
 - **Its items** are found as a `<list>`'s are, with one type decided at load; a wrapper of several
-  is one item, moved whole (LISTS-2.5). A word needs `type="text"` (TYPES-2.6).
+  is one item, moved whole; items of two types are an error unless `type` is written, which
+  converts an item of another value type, as on a `<list>` (LISTS-2.5). A word needs `type="text"` (TYPES-2.6).
 - **It shows** its items separated by commas, `$sh[2]` is the second in the order drawn, and
   `numItems` is its own (LISTS-1.1, LISTS-1.2, LISTS-1.3). A hidden item isn't drawn but still
   counts (LISTS-1.5).
@@ -45,6 +46,146 @@ expect:
     shows: "«a», «b», «c», «d», «e», «f» 1, 2, 3, 4, 5, 6"
     references:
         - { ref: $sh.numItems, value: 6 }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a reference to a list of texts among typed items is its entries, each an item
+variants: [1, 2]
+doenetML: <setup><list name="n" type="text">Ann Cal Bob</list></setup><p><shuffle name="sh" type="text">$n Zoe</shuffle></p><p><sort>$sh</sort></p>
+expect:
+    shows: "«a», «b», «c», «d» Ann, Bob, Cal, Zoe"
+    references:
+        - { ref: $sh.numItems, value: 4 }
+expectedFailures:
+    cells:
+        ref: "#4185"
+        reason: "a sort of a shuffle of texts shows numbers"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+```
+
+```yaml case
+principle: LISTS-2.5
+name: texts and lists of texts among the items are texts, each drawn on its own
+variants: [1, 2]
+doenetML: <p><shuffle name="sh"><text>apple</text><text>banana</text><list type="text">hello there</list><text>above</text><list type="text">9 10</list></shuffle></p><p><sort>$sh</sort></p>
+expect:
+    shows: "«a», «b», «c», «d», «e», «f», «g» 10, 9, above, apple, banana, hello, there"
+    references:
+        - { ref: $sh.numItems, value: 7 }
+expectedFailures:
+    cells:
+        ref: "#4185"
+        reason: "a sort of a shuffle of texts shows numbers"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+```
+
+```yaml case
+principle: LISTS-2.5
+name: numbers and lists of numbers among the items are each drawn on their own
+variants: [1, 2]
+doenetML: <p><shuffle name="sh"><number>10</number><number>11</number><list type="number">101 102</list><number>-5</number><list type="number">1 2</list><number>-99</number></shuffle></p><p><sort>$sh</sort></p>
+expect:
+    shows: "«a», «b», «c», «d», «e», «f», «g», «h» -99, -5, 1, 2, 10, 11, 101, 102"
+    references:
+        - { ref: $sh.numItems, value: 8 }
+```
+
+```yaml case
+principle: TYPES-2.6
+name: written items typed math are maths, each once
+variants: [1, 2]
+doenetML: <p><shuffle name="sh" type="math">a b 10 9 x</shuffle></p><p><sort>$sh</sort></p>
+expect:
+    shows: "«a», «b», «c», «d», «e» 9, 10, a, b, x"
+    references:
+        - { ref: $sh.numItems, value: 5 }
+expectedFailures:
+    cells:
+        ref: "#4185"
+        reason: "a sort of a shuffle of maths shows NaN"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+```
+
+```yaml case
+principle: TYPES-2.6
+name: written items typed number are numbers, each once
+variants: [1, 2]
+doenetML: <p><shuffle name="sh" type="number">101 542 1/4 51</shuffle></p><p><sort>$sh</sort></p>
+expect:
+    shows: "«a», «b», «c», «d» 0.25, 51, 101, 542"
+    references:
+        - { ref: $sh.numItems, value: 4 }
+```
+
+```yaml case
+principle: TYPES-2.6
+name: written items typed text are texts, each once
+variants: [1, 2]
+doenetML: <p><shuffle name="sh" type="text">apple banana 10 9 above</shuffle></p><p><sort>$sh</sort></p>
+expect:
+    shows: "«a», «b», «c», «d», «e» 10, 9, above, apple, banana"
+    references:
+        - { ref: $sh.numItems, value: 5 }
+expectedFailures:
+    cells:
+        ref: "#4185"
+        reason: "a sort of a shuffle of texts shows numbers"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+```
+
+```yaml case
+principle: LISTS-1.2
+name: an index reaches every item, the entries of a list among them too
+variants: [1, 2]
+doenetML: <shuffle name="xs"><math>x</math><list>a b</list><math>q</math><list>1 2</list></shuffle><p><sort>$xs[1] $xs[2] $xs[3] $xs[4] $xs[5] $xs[6]</sort></p>
+expect:
+    shows: "«a», «b», «c», «d», «e», «f» 1, 2, a, b, q, x"
+expectedFailures:
+    cells:
+        ref: "#4185"
+        reason: "a sort of the shuffle's maths, read through indices, shows NaN for those with no numerical value"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+```
+
+```yaml case
+name: an item dragged shows in its place, and the order of the others is kept
+variants: [1, 2]
+doenetML: |
+    <graph><point name="A">(0,1)</point><point name="B">(-2,1)</point><point name="C">(7,1)</point></graph>
+    <setup><shuffle name="sh">$A$B$C</shuffle></setup>
+    <p>start [$sh[1]] [$sh[2]] [$sh[3]] end</p>
+expect: { shows: "[graph: point, point, point] «x»[(0, 1)]«y»" }
+steps:
+    - do: drag
+      name: A
+      to: [-8, 9]
+      expect: { shows: "[graph: point, point, point] «x»[(-8, 9)]«y»" }
+    - do: drag
+      name: A
+      to: [4, 5]
+      expect: { shows: "[graph: point, point, point] «x»[(4, 5)]«y»" }
+expectedFailures:
+    cells:
+        ref: "#4357"
+        reason: "an index into a shuffle of points is one of their coordinates"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after step 1 (drag) (variant 1): shows"
+            - "after step 2 (drag) (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - "after step 1 (drag) (variant 2): shows"
+            - "after step 2 (drag) (variant 2): shows"
 ```
 
 ```yaml case
