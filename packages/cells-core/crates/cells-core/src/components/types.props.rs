@@ -398,8 +398,9 @@ impl ComponentType {
     pub const fn declared_props(self) -> &'static [(&'static str, PropType)] {
         use ComponentType::*;
         match self {
-            Document
-            | P
+            Document => &[("title", Is(Text))],
+            Tabular => &[("width", Is(Text))],
+            P
             | Error
             | Hint
             | Setup
@@ -418,7 +419,6 @@ impl ComponentType {
             | NumberedDisplayMath
             | SideBySide
             | Stack
-            | Tabular
             | Row
             | Legend
             | Em
@@ -636,6 +636,7 @@ impl ComponentType {
                 ("notCollapsible", Is(Boolean)),
                 // Always the missing value: a proof takes no number.
                 ("sectionNumber", Is(Text)),
+                ("title", Is(Text)),
             ],
             Cascade => &[
                 ("numCompleted", Is(Integer)),
