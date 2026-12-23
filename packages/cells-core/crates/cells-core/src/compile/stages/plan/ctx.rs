@@ -292,11 +292,37 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 NodeKind::Macro => {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
+                    // A group of several is its content (PLACEMENT-1.1).
+                    if self.group_parts(p, wiring, &show, &mut parts) {
+                        continue;
+                    }
                     show(self, wiring, p)
                 }
                 // An element the type builds (a `<text>`'s, ADR 0053):
-                // as it shows in text.
+                // as it shows in text; a group of several, written or an
+                // extend of one, its content (PLACEMENT-1.1).
                 NodeKind::Element => match self.built_child(n) {
+                    Some(k)
+                        if self
+                            .p
+                            .rd
+                            .own_row(self.t, k)
+                            .component_type
+                            .plays(Role::Group)
+                            && {
+                                let p = self.p.ar.push_ref(RefPlan {
+                                    hops: 0,
+                                    steps: vec![Step::Elem(k)],
+                                    prop: None,
+                                    entries: Vec::new(),
+                                    display: RefDisplay::Spelled("<group>".into()),
+                                    node: n,
+                                });
+                                self.group_parts(p, wiring, &show, &mut parts)
+                            } =>
+                    {
+                        continue;
+                    }
                     Some(k) => match self.elem_shown(k, wiring, &show)? {
                         Some(source) => source,
                         None => return Ok(None),
@@ -308,6 +334,48 @@ impl<'a> PlanCtx<'_, 'a> {
             parts.push(wiring.hidden(source));
         }
         Ok(self.joined_parts(parts))
+    }
+
+    /// Whether reference `p` names a group of several written with text
+    /// and elements alone, read as its content where one value is read
+    /// (PLACEMENT-1.1).
+    pub(crate) fn group_of_several(&self, p: RefId) -> bool {
+        self.p.rd.group_of_several(&self.p.ar, self.t, p).is_some()
+    }
+
+    /// Reference `p`, when it names a group of several
+    /// ([`Self::group_of_several`]), pushed onto `parts` as its content:
+    /// its text as written, each element as `show` shows it read through
+    /// the group. False, pushing nothing, for anything else.
+    fn group_parts(
+        &mut self,
+        p: RefId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        parts: &mut Vec<Port>,
+    ) -> bool {
+        let Some((gt, ge)) = self.p.rd.group_of_several(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let plan = self.p.ar.refs[p.index()].clone();
+        let children = self.p.rd.own_row(gt, ge).children.clone();
+        let d = self.p.rd.dast;
+        for c in children {
+            let source = match c {
+                Child::Text(s) => Source::Leaf(Leaf::GivenText(Some(
+                    self.p.ar.intern_literal(d, d.strings.get(s)),
+                ))),
+                Child::Elem(x) => {
+                    let mut through = plan.clone();
+                    through.steps.push(Step::Elem(x));
+                    let q = self.p.ar.push_ref(through);
+                    show(self, wiring, q)
+                }
+                Child::Macro(_) => continue,
+            };
+            parts.push(wiring.hidden(source));
+        }
+        true
     }
 
     /// `parts`, hidden ports, joined with no separator; the empty text
@@ -1115,6 +1183,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_with_prop(&mut self.p.ar, self.t, p, prop)
     }
 
+    /// The name of the prop reference `p` reads (`$t.words`: `words`);
+    /// None for one that reads no prop.
+    pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
+        self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
+    }
+
     /// A prop of the element a reference names, as an operator's argument.
     pub(crate) fn reference_prop(&mut self, p: RefId, prop: &'static str) -> Result<Arg> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
@@ -1298,6 +1372,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// numeric, else symbolic.
     pub(crate) fn plan_expr(&mut self, id: ExprId) -> Source {
         self.p.rd.plan_from_expr(&self.p.ar, id)
+    }
+
+    /// Whether math text `id` has no free symbols, so the build lowers it
+    /// to numbers.
+    pub(crate) fn expr_is_numeric(&self, id: ExprId) -> bool {
+        self.p.ar.arena.is_numeric(id)
     }
 
     /// Whether one of `nodes` is an input written there: drawn where it
@@ -2104,6 +2184,59 @@ impl<'a> PlanCtx<'_, 'a> {
             ),
             Splice::Value | Splice::Nothing => None,
         }
+    }
+
+    /// The count of coordinates of the element of type `ty` that reference
+    /// `p` names as a whole, fixed at the load (#2989): its planned
+    /// `numDimensions` when that is a constant, else, before it is planned,
+    /// the entries of the literal tuple it writes as its content
+    /// (`<point>(5,6,7)</point>`) with no attribute giving coordinates.
+    pub(crate) fn referent_dims(&self, p: RefId, ty: ComponentType) -> Option<usize> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(rt, re);
+        if row.component_type != ty {
+            return None;
+        }
+        let planned = ty.prop_index("numDimensions").and_then(|k| {
+            match self.p.tables[rt.index()]
+                .plans
+                .get(re.index())?
+                .props
+                .get(k)?
+            {
+                Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
+                _ => None,
+            }
+        });
+        if planned.is_some() {
+            return planned;
+        }
+        let (d, node) = (rd.dast, row.node);
+        if node == NodeId::NONE
+            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let children = d.children(node);
+        if children.is_empty()
+            || children
+                .iter()
+                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
+        {
+            return None;
+        }
+        let mt = rd.math_text(children).ok()?;
+        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
+            return None;
+        }
+        crate::compile::expr::tuple_entries(mt.tokens()).map(|e| e.len())
     }
 
     /// The element of the element's own template that reference `p`

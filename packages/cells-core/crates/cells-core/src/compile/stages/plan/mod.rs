@@ -854,6 +854,11 @@ impl<'a> Planning<'a> {
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
                 self.tables[t.index()].plans[e.index()].settings_from = Some(p);
+                // A structure planned from a prop (a text's pieces, #2988)
+                // has the item its type declares.
+                if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. }) {
+                    self.plan_iteration_names(t, e);
+                }
                 Ok(())
             }
             // A choice records its input's submissions, so only a copy
@@ -1214,6 +1219,15 @@ impl<'a> Planning<'a> {
             {
                 return Ok(ElemShape::ByType(None));
             }
+            // The text a feedback extending a prop shows (`<feedback
+            // extend="$aw.feedback"/>`, #3767): an extend of that prop.
+            if row.source != NodeId::NONE
+                && let Some(p) = row.extend
+                && self.ar.refs[p.index()].prop.is_some()
+                && !matches!(row.body, Body::Choice(_))
+            {
+                return Ok(ElemShape::ExtendProp(p));
+            }
             if row.source != NodeId::NONE && row.extend.is_some() {
                 // A `<repeat for>` plans its item by its machinery, as a
                 // written extend of one does; any other aliases the
@@ -1226,6 +1240,14 @@ impl<'a> Planning<'a> {
                 return Ok(ElemShape::Cloned);
             }
             return Ok(ElemShape::Synthetic);
+        }
+        // An extend or a copy of a reactive choice, rebuilt from its
+        // referent's DoenetML (#3767): a choice of its own, planned by type.
+        {
+            let row = self.rd.own_row(t, e);
+            if row.source != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
+                return Ok(ElemShape::ByType(None));
+            }
         }
         // Every `extend` was planned when outlining (ADR 0031). A container
         // copy got its clones then too.

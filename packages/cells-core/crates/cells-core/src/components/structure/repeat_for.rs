@@ -9,7 +9,7 @@ component! {
     /// it takes are a `<functionIterates>`' `allIteratesWithInitial` and
     /// `iterates`.
     tags: ["repeat"],
-    flags: [rebuilt_on_copy],
+    flags: [rebuilt_on_copy, passes_disabled],
     structure: Repeat { count: count },
     props {
         count: by_planner,

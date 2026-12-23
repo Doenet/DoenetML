@@ -164,6 +164,9 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
         &["matchPartial", "splitSymbols", "parseScientificNotation"],
     ),
     ("when", &["matchPartial"]),
+    // A conditional's one case written on itself (`condition`), its
+    // feedback form's too (outline/choice.rs, #3765).
+    ("conditionalContent", &["condition"]),
     (
         "aside",
         &[

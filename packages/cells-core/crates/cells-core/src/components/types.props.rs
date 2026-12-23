@@ -826,7 +826,7 @@ impl ComponentType {
                 ("numMatches", Is(Integer)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
-            Split => &[("original", Is(Text)), ("by", Is(Number))],
+            Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),

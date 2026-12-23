@@ -1961,13 +1961,6 @@ expect: { shows: "d f g h i x" }
 name: what is in a hidden list is hidden, and still computed
 doenetML: <ol hide><li><p name="p">a</p></li></ol><p>b $p.hidden</p>
 expect: { shows: "b true" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a <p> has no hidden property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.hidden"'
 ```
 
 ```yaml case
@@ -4955,10 +4948,9 @@ expectedFailures:
             - "after the load: w2 shows"
             - "after the load: w6 shows"
     cells:
-        ref: "#2982, #4017"
-        reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
+        ref: "#4017"
+        reason: "an index after the name of a conditionalContent's case is refused"
         fails:
-            - "after the load: w2 shows"
             - "after the load: e2 shows"
             - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
 ```

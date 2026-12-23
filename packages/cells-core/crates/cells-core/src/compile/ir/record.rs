@@ -523,7 +523,14 @@ impl Record {
         node: NodeId,
         kind: ChildrenKind,
     ) -> Option<Record> {
-        if !matches!(self.children.content, Content::Absent) {
+        // Content of no nodes is none written: `<text extend="$t.v"></text>`,
+        // or the structure a `$t.words` child stands as (#2988).
+        let written = match &self.children.content {
+            Content::Absent => false,
+            Content::Value(v) => !(v.nodes.is_empty() && matches!(v.value, ChildValue::Blank)),
+            _ => true,
+        };
+        if written {
             return Some(self);
         }
         self.children.content = match kind {
@@ -1656,6 +1663,9 @@ impl Reader<'_> {
                     let display = d.macro_display(m);
                     v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));
                 }
+                if self.several_in_one(ar, t, a, &v) {
+                    v = Source::constant(crate::program::MISSING);
+                }
                 AttrValue::Scalar(v)
             }
             AttrKind::Value => {
@@ -1671,6 +1681,7 @@ impl Reader<'_> {
                         ar.error_at(node, &Error::BadNumber { attr, text });
                         AttrValue::Absent
                     }
+                    Ok(v) if self.several_in_one(ar, t, a, &v) => AttrValue::Absent,
                     r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                 }
             }
@@ -1686,8 +1697,8 @@ impl Reader<'_> {
                 }
                 Err(e) => return Err(e),
             }),
-            AttrKind::Points { .. } => {
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a)?)
+            AttrKind::Points { planar, .. } => {
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {
@@ -1758,7 +1769,17 @@ impl Reader<'_> {
             ),
             AttrKind::Content => {
                 let nodes = d.attr_children(a).to_vec();
-                AttrValue::Content(self.parse_value_children(ar, t, scope, nodes)?)
+                let v = self.parse_value_children(ar, t, scope, nodes)?;
+                // A group of several is no one value: a type mismatch, and
+                // the attribute as if not written (VALUES-1.4, #3015).
+                match v.value {
+                    ChildValue::Reference(p)
+                        if self.several_in_one(ar, t, a, &Source::reference(p)) =>
+                    {
+                        AttrValue::Absent
+                    }
+                    _ => AttrValue::Content(v),
+                }
             }
             AttrKind::Text => match self.attr_text(a) {
                 Some(text) => AttrValue::Text(text),

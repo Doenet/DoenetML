@@ -26,7 +26,6 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
     loads_with(
         &[
             r#"<group name="g">x</group><p><text>$g</text></p>"#,
-            r#"<group name="g"><text>a</text><text>b</text></group><p><text>$g</text></p>"#,
             r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><p><text>$g</text></p>"#,
             r#"<conditionalContent name="g" condition="true"><text>a</text></conditionalContent><p><text>$g</text></p>"#,
             r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
@@ -148,4 +147,16 @@ fn a_group_or_conditional_of_one_stands_in_as_its_component() {
     let cell = doc.cell("ti", "value").unwrap();
     doc.request(&[cells_core::Request { cell, value: id }]);
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "bye");
+}
+
+/// A group of several written with text and elements alone is its
+/// content in a text (PLACEMENT-1.1, #3015), with no warning.
+#[test]
+fn a_group_of_several_in_a_text_is_its_content() {
+    let doc = load(
+        r#"<group name="g"><text>a</text><text>b</text></group><p name="p"><text>$g</text></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "ab");
 }

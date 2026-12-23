@@ -156,7 +156,9 @@ impl Graph for Cells<'_> {
             Def::Op(op) if matches!(
                 **op,
                 GraphOp::Spec(OpSpec::Sym(
-                    crate::program::SymKind::Tuple { .. } | crate::program::SymKind::ListOf { .. }
+                    crate::program::SymKind::Tuple { .. }
+                        | crate::program::SymKind::ListOf { .. }
+                        | crate::program::SymKind::LiveList { .. }
                 ))
             )
         )

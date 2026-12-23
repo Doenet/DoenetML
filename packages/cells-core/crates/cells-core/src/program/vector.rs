@@ -565,14 +565,14 @@ pub enum VecOp {
         /// How many excluded values follow `length`.
         n_exclude: u8,
     },
-    /// Inputs: an entry a sequence computes, the value written to it (the
-    /// missing value while none is), the `from` and `step` it was written
-    /// at, and the sequence's `from` and `step`; output the value written
-    /// while the sequence's `from` and `step` are those it was written at,
-    /// else the entry: a structural sequence's entry with `fixed="false"`,
-    /// whose written value is gone once its values move, as the current
-    /// core's replacements are (#3799). Inverse: a value asked for is
-    /// written, with the `from` and `step` it is written at.
+    /// Inputs: a value computed, the value written over it (the missing
+    /// value while none is), two keys it was written at, and the two keys
+    /// now; output the value written while the keys are those it was
+    /// written at, else the value computed. A structural sequence's entry
+    /// with `fixed` written, keyed by its `from` and `step`, whose written
+    /// value is gone once its values move, as the current core's
+    /// replacements are (#3799); a select's draw, keyed by the draw (#3892).
+    /// Inverse: a value asked for is written, with the keys it lands at.
     SequenceWritten,
     /// Inputs `edges` cut points then `values` values; outputs how many
     /// of the values fall in each of the `edges - 1` bins between them

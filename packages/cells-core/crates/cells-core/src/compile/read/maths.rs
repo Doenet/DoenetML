@@ -597,6 +597,28 @@ impl SourceReader<'_> {
             .ok_or_else(|| refuse(format!("of {named} at no input")))?;
         let entries =
             self.evaluation_inputs(ar, t, scope, d.attr_children(a), vars.len(), depth, binds)?;
+        // One group of several given for several variables is no value
+        // of them: a type mismatch, the blank (LISTS-1.7).
+        if entries.len() != vars.len()
+            && let [m] = d
+                .attr_children(a)
+                .iter()
+                .copied()
+                .filter(|&n| !(d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty()))
+                .collect::<Vec<_>>()[..]
+            && d.kind(m) == NodeKind::Macro
+            && let Ok(g) = self.plan_ref(ar, t, scope, m)
+            && self.group_of_several(ar, t, g).is_some()
+        {
+            let display = d.macro_display(m);
+            let q = ar.mix_ref(
+                g,
+                &format!(
+                    "`${display}` is a group of several values, not one: {named} takes one value for each of its variables"
+                ),
+            );
+            return Ok((vec![Token::Cell(q)], vec![q]));
+        }
         if entries.len() != vars.len() {
             return Err(refuse(format!(
                 "of {named} at {} inputs, where it takes {}",

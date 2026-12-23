@@ -42,10 +42,11 @@ fn bound_read_from_a_sibling_is_a_forward_min() {
 }
 
 /// `AnimateFromSequence.selectedIndex` wraps a request into
-/// `1..numValues` by reading `stateValues.numValues`. Written as
-/// `stored - numValues * floor((stored - 1) / numValues)`, the inverse of
-/// `Sub` writes `stored` with the current multiple added back, and the
-/// forward wraps it.
+/// `1..numValues` by reading `stateValues.numValues`, in its own table,
+/// which keeps its operators as written (ADR 0026). Written in author
+/// math, `stored - numValues * floor((stored - 1) / numValues)` is a
+/// difference both of whose inputs lead to `stored` (through `floor`),
+/// which doesn't run backward (ADR 0026, amended): the request drops.
 #[test]
 fn wrap_read_from_a_sibling_is_a_forward_modulus() {
     let mut doc = load(
@@ -58,13 +59,9 @@ fn wrap_read_from_a_sibling_is_a_forward_modulus() {
            <number name="index">$stored - $multiple</number>"#,
     )
     .unwrap();
-    // The current core: ((7 - 1) % 5) + 1 = 2.
     set_unchecked(&mut doc, "index", "value", 7.0);
     assert_eq!(v(&doc, "index"), 2.0);
-    set_unchecked(&mut doc, "index", "value", 4.0);
-    assert_eq!(v(&doc, "index"), 4.0);
-    set_unchecked(&mut doc, "index", "value", 11.0);
-    assert_eq!(v(&doc, "index"), 1.0);
+    assert_eq!(v(&doc, "stored"), 2.0);
 }
 
 /// `Graph.xMin` refuses a request when `stateValues.fixAxes`, and

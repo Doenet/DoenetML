@@ -107,7 +107,6 @@
 *.buffer                           #2866
 *.caption                          #2866
 *.characters                       #2866
-*.colNum                           #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866
 *.completedColorRequiresCredit     #2866
@@ -125,7 +124,6 @@
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
-*.endBorder                        #2866
 *.evaluatedCells                   #2866
 *.evaluatedColumns                 #2866
 *.evaluatedRows                    #2866
@@ -144,7 +142,6 @@
 *.fs                               #2866
 *.functionSymbols                  #2866
 *.gapWidth                         #2866
-*.hAlign                           #2866
 *.hasAuthorAnnotations             #2866
 *.hasLatex                         #2866
 *.hiddenColumns                    #2866
@@ -197,7 +194,6 @@
 *.removedFunctionNames             #2866
 *.rendered                         #2866
 *.resetFunctionNames               #2866
-*.rowNum                           #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866
@@ -208,7 +204,6 @@
 *.styleDescriptionWithNoun         #2866
 *.submitLabel                      #2866
 *.submittedResponse                #2866
-*.topBorder                        #2866
 *.vAligns                          #2866
 *.valueToRecordOnSubmit            #2866
 *.vector                           #2866
@@ -232,14 +227,11 @@
 abs@assumptions                    #2866
 abs@createIntervals                #2866
 abs@createVectors                  #2866
-abs@expand                         #2866
-abs@simplify                       #2866
 abs@unordered                      #2866
 abs.draggable                      #2866
 abs.unordered                      #2866
 abs.x                              #2866
 abs.y                              #2866
-alert.text                         #2866
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
@@ -282,7 +274,6 @@ argMin.rows                        #2866
 argMin.text                        #2866
 argMin.x                           #2866
 argMin.y                           #2866
-attr.text                          #2866
 attractTo.relativeToGraphScales    #2866
 attractTo.threshold                #2866
 attractToConstraint.threshold      #2866
@@ -302,7 +293,6 @@ booleanInput@anchor                #2866
 booleanInput@draggable             #2866
 booleanInput@positionFromAnchor    #2866
 booleanInput.draggable             #2866
-c.text                             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
@@ -317,8 +307,6 @@ case.isResponse                    #2866  ADR 0017: a case's name names no compo
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
-ceil@expand                        #2866
-ceil@simplify                      #2866
 ceil@unordered                     #2866
 ceil.draggable                     #2866
 ceil.unordered                     #2866
@@ -477,7 +465,6 @@ count.y                            #2866
 curve@draggable                    #2866
 curve@numDiscretizationPoints      #2866
 curve.draggable                    #2866
-delete.text                        #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
 derivative.text                    #2866
@@ -501,7 +488,6 @@ electronConfiguration.unordered    #2866
 electronConfiguration.x            #2866
 electronConfiguration.y            #2866
 ellipsis.text                      #2866
-em.text                            #2866
 endpoint.latex                     #2866
 endpoint.numDimensions             #2866
 endpoint.value                     #2866
@@ -554,8 +540,6 @@ extractMathOperator.math           #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
-floor@expand                       #2866
-floor@simplify                     #2866
 floor@unordered                    #2866
 floor.draggable                    #2866
 floor.unordered                    #2866
@@ -591,7 +575,6 @@ gcd.y                              #2866
 hint.title                         #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #2866
-insert.text                        #2866
 intComma.draggable                 #2866
 intComma.math                      #2866
 intComma.text                      #2866
@@ -820,7 +803,6 @@ product.draggable                  #2866
 product.unordered                  #2866
 product.x                          #2866
 product.y                          #2866
-q.text                             #2866
 ray@draggable                      #2866
 ray.draggable                      #2866
 rectangle@allowDilation            #2866
@@ -860,8 +842,6 @@ round.text                         #2866  shown with 14 digits by default, which
 round@assumptions                  #2866
 round@createIntervals              #2866
 round@createVectors                #2866
-round@expand                       #2866
-round@simplify                     #2866
 round@unordered                    #2866
 round.draggable                    #2866
 round.unordered                    #2866
@@ -881,8 +861,6 @@ series.x                           #2866
 setSmallToZero@assumptions         #2866
 setSmallToZero@createIntervals     #2866
 setSmallToZero@createVectors       #2866
-setSmallToZero@expand              #2866
-setSmallToZero@simplify            #2866
 setSmallToZero@unordered           #2866
 setSmallToZero.draggable           #2866
 setSmallToZero.unordered           #2866
@@ -892,8 +870,6 @@ shortDescription.text              #2866
 sign@assumptions                   #2866
 sign@createIntervals               #2866
 sign@createVectors                 #2866
-sign@expand                        #2866
-sign@simplify                      #2866
 sign@unordered                     #2866
 sign.draggable                     #2866
 sign.unordered                     #2866
@@ -901,7 +877,6 @@ sign.x                             #2866
 sign.y                             #2866
 slider@type                        #2866
 solveEquations.variables           #2866
-sq.text                            #2866
 standardDeviation@assumptions      #2866
 standardDeviation@createIntervals  #2866
 standardDeviation@createVectors    #2866
@@ -944,11 +919,7 @@ sum.draggable                      #2866
 sum.unordered                      #2866
 sum.x                              #2866
 sum.y                              #2866
-tag.text                           #2866
-tagc.text                          #2866
-tage.text                          #2866
 tally.numItems                     #2866
-term.text                          #2866
 text.draggable                     #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866

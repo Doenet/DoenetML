@@ -12,6 +12,7 @@
 
 /// The inline tags: each a container around its children.
 pub(crate) mod inline {
+    use crate::compile::api::*;
     use crate::components::TextKind;
     use crate::components::define::*;
 
@@ -48,7 +49,43 @@ pub(crate) mod inline {
             "insert",
         }
         flags: [container],
-        planner: Props,
+        props {
+            // What it shows in text, read back (`$e.text`): its children's
+            // text, between its delimiters; made only where read (ADR 0127).
+            text: by_planner { text, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its `text` where a reference reads it: its children's text joined,
+    /// between its delimiters (a `<q>`'s quotes).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = match ctx.reads_prop("text") {
+            false => Wire::absent(),
+            true => match ctx.children_joined(&mut wiring)? {
+                None => Wire::absent(),
+                Some(joined) => match ctx.component_type().text_kind() {
+                    Some(TextKind::Delimited(before, after)) => {
+                        let joined = wiring.hidden(joined);
+                        let [b, a] = [before, after].map(|t| {
+                            let id = ctx.intern(t);
+                            wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+                        });
+                        Wire::computed(
+                            crate::components::containers::section::join_with(
+                                3,
+                                crate::program::texts::Sep::Empty,
+                            ),
+                            vec![b, joined, a],
+                        )
+                    }
+                    _ => Wire::from(joined),
+                },
+            },
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
     }
 }
 
