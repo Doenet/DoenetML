@@ -865,6 +865,7 @@ impl ComponentType {
                 ("value", Is(Boolean)),
                 ("patternMatches", Is(Math)),
                 ("numMatches", Is(Integer)),
+                ("excludeMatches", Is(Math)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
             Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
@@ -1089,6 +1090,8 @@ impl ComponentType {
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
                 ("submittedIndices", ListOf(Integer)),
+                ("responseTexts", ListOf(Text)),
+                ("submittedTexts", ListOf(Text)),
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
@@ -1133,9 +1136,18 @@ impl ComponentType {
                 ("throughPoints", ListOf(Point)),
             ],
             BestFitLine => &[("points", ListOf(Point))],
-            Line | EquilibriumLine => &[
+            Line => &[
                 ("basedOnDirection", Is(Boolean)),
                 // Its equation (REFERENCES-2.2).
+                ("equation", Is(Math)),
+                ("points", ListOf(Point)),
+                ("endpoints", ListOf(Point)),
+                // Its equation's variables, `x` and `y` unless written: one
+                // math list, as a spreadsheet's hidden rows are (#2999).
+                ("variables", Is(Math)),
+            ],
+            EquilibriumLine => &[
+                ("basedOnDirection", Is(Boolean)),
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
@@ -1281,6 +1293,8 @@ impl ComponentType {
             // Lists and structure.
             ConditionalContent => &[
                 ("choice", Is(Integer)),
+                ("liveChoice", Is(Integer)),
+                ("updatesWith", Is(Boolean)),
                 ("notChosen", Is(Boolean)),
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
@@ -1596,6 +1610,8 @@ impl ComponentType {
                 ("aspectRatio", Is(Number)),
                 ("barWidth", Is(Number)),
                 ("title", Is(Text)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
@@ -1742,6 +1758,13 @@ impl PropType {
 }
 
 impl PropType {
+    /// Whether a value of this type is one number: a `<number>`, an
+    /// `<integer>`. A text given whole where one is wanted is read as the
+    /// number it writes, as a `<number>` of the text reads it (#4346).
+    pub fn wants_number(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
     /// Whether a value of this type is held as a string id (ADR 0076 §9,
     /// each type's representations): `Some(true)` for a text,
     /// `Some(false)` for every other type an author names, `None` for a

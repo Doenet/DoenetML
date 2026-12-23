@@ -1033,7 +1033,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
-        of: &[ComponentType::Graph],
+        of: &[ComponentType::Graph, ComponentType::Chart],
         name: "shortDescription",
         spec: NOTHING_WRITTEN,
         args: &[],

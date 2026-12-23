@@ -56,4 +56,13 @@ spec! {
         expect { "m.value" = 1 }
         diagnostics["cells-unsupported"]
     }
+
+    // The matches it excludes, as written, one list: empty when none is.
+    // The compare attributes it takes as a `<boolean>` compare nothing.
+    case "its excludeMatches reads back, and the compare attributes change nothing" {
+        doenet r#"<matchesPattern name="m" pattern="()^2" excludeMatches="x y">z^2</matchesPattern>
+                  <matchesPattern name="n" pattern="()^2" symbolicEquality allowedErrorInNumbers="0.1" matchBlanks>z^2</matchesPattern>
+                  <text name="p">[$m.excludeMatches] [$n.excludeMatches] $m.excludeMatches[2] $n</text>"#;
+        expect { "p.value" = "[x, y] [] y true" }
+    }
 }

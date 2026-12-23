@@ -251,3 +251,29 @@ fn a_huge_integer_power_compares_without_hanging() {
     doc.submit(doc.resolve_path("o").unwrap());
     assert_eq!(doc.value("o", "creditAchieved"), Some(0.0));
 }
+
+/// Compared as written (`symbolicEquality`), a math lowered to numbers is
+/// its text as written, `-$n` with n = -5 the math -(-5), not 5; and two
+/// numbers are compared as written too (#3471).
+#[test]
+fn a_comparison_as_written_reads_a_lowered_math_as_written() {
+    let src = r#"<math name="n5">-5</math><math name="nn5">-$n5</math><math name="p5">5</math>
+        <p name="p"><boolean symbolicEquality>$nn5 = 5</boolean>|<boolean symbolicEquality>$nn5 = -(-5)</boolean>|<boolean symbolicEquality>$p5 = 5</boolean>|<boolean symbolicEquality>2+3 = 5</boolean>|<boolean>$nn5 = 5</boolean></p>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "false|true|true|false|true"
+    );
+}
+
+/// Two empty inputs compared as written match where blanks match
+/// (`matchBlanks`), as they do compared by value.
+#[test]
+fn empty_inputs_compared_as_written_match_where_blanks_match() {
+    let src = r#"<mathInput name="mi"/><mathInput name="mj"/><p name="p"><boolean>$mi = $mj</boolean>|<boolean matchBlanks>$mi = $mj</boolean>|<boolean matchBlanks symbolicEquality>$mi = $mj</boolean></p>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "false|true|true"
+    );
+}

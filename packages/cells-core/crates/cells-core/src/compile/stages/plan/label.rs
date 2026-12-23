@@ -115,6 +115,12 @@ impl Planning<'_> {
                 .ar
                 .intern_literal(d, &crate::program::text_ops::name_as_label(&name));
             Source::Leaf(Leaf::GivenText(Some(id)))
+        } else if component_type.is_button() || component_type.is_input() {
+            // A button's or an input's label is a property an
+            // `updateValue` may change, and a reload keeps (#2984): an
+            // empty one is a value too.
+            let id = self.ar.intern_literal(d, "");
+            Source::Leaf(Leaf::GivenText(Some(id)))
         } else {
             let id = self.ar.intern_literal(d, "");
             Source::constant(id.to_value())

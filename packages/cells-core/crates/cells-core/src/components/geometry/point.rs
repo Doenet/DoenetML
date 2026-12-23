@@ -52,6 +52,8 @@ component! {
         x1: x,
         x2: y,
         x3: z,
+        // Its value is its coordinates (#4544).
+        value: coords,
     }
     // How the renderer draws it.
     presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
