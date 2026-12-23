@@ -2581,9 +2581,61 @@ impl<'a> PlanCtx<'_, 'a> {
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
+        if let Some(found) = self.iterates_items(p, cap) {
+            return Some(found);
+        }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
+        let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The iterates of a `<functionIterates>` whose `numIterates` is not
+    /// written as a number, which `p` names (its `iterates`, its default
+    /// prop, or its `allIteratesWithInitial`): a capped list's collection,
+    /// a reference to its count and one to each of its first `cap`
+    /// entries, the missing value past its end (CORE-REQUESTS row 176).
+    fn iterates_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        use crate::components::structure::function_iterates::{count_written, iterates_count};
+        let prop = {
+            let r = &self.p.ar.refs[p.index()];
+            if !r.entries.is_empty() {
+                return None;
+            }
+            r.prop
+        };
+        let elem = self.ref_of_elem(p)?;
+        let ty = self.ref_elem_type(elem)?;
+        let position = match prop {
+            None => None,
+            Some(rp) if rp.of == ty => match rp.sel {
+                PropSel::At(PropAt::Position(k)) => Some(k),
+                _ => return None,
+            },
+            Some(_) => return None,
+        };
+        let count = iterates_count(ty, position)?;
+        let node = {
+            let r = &self.p.ar.refs[elem.index()];
+            let Some(&Step::Elem(x)) = r.steps.last() else {
+                return None;
+            };
+            self.p
+                .rd
+                .referent_row(self.p.rd.template_up(self.t, r.hops), x)
+                .node
+        };
+        let written = self
+            .p
+            .rd
+            .dast
+            .attr_peek(node, "numIterates")
+            .and_then(|a| self.p.rd.attr_text(a));
+        if count_written(written.as_deref()) {
+            return None;
+        }
+        let count = self.ref_prop(elem, ty.prop_defs()[count].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
         Some((count, items))
     }

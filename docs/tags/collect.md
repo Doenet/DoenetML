@@ -248,16 +248,6 @@ steps:
       value: "4"
       expect:
           shows: "[4] [0.5] [graph: point, point, point, point, line] [graph: point, point, point, point] [graph: point, point, point, point, point, point, point, point] (1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3)"
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a repeat over a collect is refused, so the second graph and what is collected from it are empty"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case
@@ -294,16 +284,6 @@ steps:
       value: "4"
       expect:
           shows: "[4] [0.5] (1, 0.5), (2, 1), (3, 1.5), (4, 2) (2, 0.75), (3, 1.5), (4, 2.25), (5, 3) (1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3) |(1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3)|"
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a repeat over a collect is refused, so the second group and what is collected from it are empty"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case

@@ -3360,21 +3360,6 @@ steps:
               m2: { anchor: [-8, 2] }
               m2a: { anchor: [-8, 2] }
               m2b: { anchor: [-5, -4] }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber has no value on a math or its extends"
-        fails:
-            - "after the load: $m1.styleNumber is"
-            - "after the load: $m2.styleNumber is"
-            - "after the load: $m1a.styleNumber is"
-            - "after the load: $m2a.styleNumber is"
-            - "after the load: $m1c.styleNumber is"
-            - "after the load: $m2c.styleNumber is"
-            - "after the load: $m1b.styleNumber is"
-            - "after the load: $m2b.styleNumber is"
-            - "after the load: $m1d.styleNumber is"
-            - "after the load: $m2d.styleNumber is"
 ```
 
 ```yaml case
