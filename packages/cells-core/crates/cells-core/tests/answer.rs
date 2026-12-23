@@ -1083,3 +1083,25 @@ fn a_conditional_in_consider_as_responses_is_a_response_of_the_case_shown() {
         .collect();
     assert_eq!(codes, ["doenet-e0082"]);
 }
+
+/// `hide` on an answer's extend, the same answer again, hides the extend
+/// alone (REFERENCES-1.9, #4590).
+#[test]
+fn hide_on_an_answer_extend_hides_it_alone() {
+    let doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer name="e" extend="$a" hide/><answer name="f" extend="$a"/>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells") || d.code == "doenet-e0083"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let hidden: Vec<bool> = ["a", "e", "f"]
+        .iter()
+        .map(|n| doc.hidden_value(doc.resolve_path(n).unwrap()))
+        .collect();
+    assert_eq!(hidden, [false, true, false]);
+}
