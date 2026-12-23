@@ -2712,8 +2712,16 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            // A boxed child plays nothing: its error is its own.
+            // A boxed child plays nothing: its error is its own; nor does a
+            // choice made with `extend` or `copyWithState`, boxed as its
+            // own error (ANSWERS-2.2).
             .filter(|&x| !self.p.tables[self.t.index()].is_box(x))
+            .filter(|&x| {
+                let row = self.p.rd.owned_row(self.t, self.e, x);
+                !(row.component_type.plays(crate::components::Role::Choice)
+                    && row.node != NodeId::NONE
+                    && crate::compile::ir::record::made_by_reference(self.p.rd.dast, row.node))
+            })
             .filter(|&x| {
                 self.p
                     .rd

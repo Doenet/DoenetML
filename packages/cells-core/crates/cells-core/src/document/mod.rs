@@ -190,7 +190,7 @@ pub struct Loaded {
     /// For each error diagnostic, by index, the nodes from its cause up to
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
-    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, error_boxes::Cause)>>,
     /// Each DAST node's tag (or text), by node: the tag an element was
     /// written with, which a type with several tags does not keep.
     pub(crate) written: Arc<Vec<StrId>>,
