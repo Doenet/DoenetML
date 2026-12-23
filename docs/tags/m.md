@@ -328,17 +328,22 @@ expectedFailures:
 
 ```yaml case
 name: a filled text input goes in as its text
-doenetML: <m>y = <textInput name="ti"/></m>
-expect: { shows: "y = ＿" }
+doenetML: <m>y = <textInput name="ti"/></m><m name="b">x = <textInput name="tb"/> + 3</m><p>{$b.latex}</p>
+expect: { shows: "y = ＿x = ＿ + 3 {x = \\underline{\\hspace{2em}} + 3}" }
 steps:
-    - { do: typeText, name: ti, value: "abc", expect: { shows: "y = abc" } }
+    - { do: typeText, name: ti, value: "abc", expect: { shows: "y = abcx = ＿ + 3 {x = \\underline{\\hspace{2em}} + 3}" } }
+    - { do: typeText, name: tb, value: "y^2", expect: { shows: "y = abcx = y^2 + 3 {x = y^2 + 3}" } }
 expectedFailures:
     cells:
-        ref: "#4272"
-        reason: "the empty text input leaves \\text{}, and the filled one is wrapped in \\text{}"
+        ref: "#4272, #4266"
+        reason: "the empty text input leaves \\text{}, and the filled one is wrapped in \\text{} (#4272); an m has no latex property: an error box at the reference (#4266)"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
             - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$b.latex"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$b.latex"'
 ```
 
 ```yaml case
