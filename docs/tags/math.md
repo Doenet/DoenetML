@@ -1741,8 +1741,8 @@ expectedFailures:
             - "after step 2 (typeMath): $im.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
     cells:
-        ref: "#3488, #3293, #4253"
-        reason: "an error at each tag, and none is drawn at its anchor"
+        ref: "#3488, #3293, #4253, #3579"
+        reason: "an error at each tag, and none is drawn at its anchor; a text has no anchor (#3579)"
         fails:
             - "after the load: shows"
             - "after the load: $m.anchor is"

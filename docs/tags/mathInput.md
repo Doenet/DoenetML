@@ -2039,8 +2039,8 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - "after step 3 (click): shows"
     cells:
-        ref: "#3599"
-        reason: "valueChanged and immediateValueChanged are 0, and never change"
+        ref: "#3460"
+        reason: "the bound input doesn't show the edit"
         fails:
             - "after step 1 (editMath): shows"
 ```
