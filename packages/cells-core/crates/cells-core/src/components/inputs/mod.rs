@@ -236,6 +236,11 @@ pub mod choice {
             // 1: named, so a write saves and reloads (#3758).
             writtenCredit: by_planner { private },
             text: by_planner { text, rendered },
+            // Its one child's value as math, where that is a math or a
+            // number (`<choice><math>x</math></choice>`), else blank, as
+            // the current core reads it. Planned only where the document
+            // names it (ADR 0127).
+            math: by_planner { derived },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
@@ -422,10 +427,15 @@ pub mod choice {
                 )),
             )
         };
+        let math = match ctx.reads_prop("math") {
+            true => ctx.only_child_math()?.map_or_else(Wire::absent, Wire::from),
+            false => Wire::absent(),
+        };
         wiring.set_planned(Planned {
             credit: credit.into(),
             writtenCredit: written.into(),
             text,
+            math,
             selected,
             submitted,
             selectedRank: rank,

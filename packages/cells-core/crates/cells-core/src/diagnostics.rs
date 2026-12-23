@@ -317,6 +317,15 @@ impl Error {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
             Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::UpdateValueTypeDisagrees {
+                written,
+                target_tag,
+                ty,
+            } => BTreeMap::from([
+                ("typeWritten", written.clone()),
+                ("targetTag", target_tag.clone()),
+                ("type", ty.clone()),
+            ]),
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
@@ -440,6 +449,7 @@ impl Error {
             ListOfLists | RepeatOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
+            UpdateValueTypeDisagrees { .. } => "doenet-e0096",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",

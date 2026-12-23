@@ -38,6 +38,8 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     list {
         names: [points],

@@ -40,9 +40,20 @@ component! {
         parseScientificNotation: echo("false"),
         displayBlanks: echo("true"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     combined_props {
         matrixSize: [numRows, numColumns],
+    }
+    // Its value by the current core's name: `$A.matrix[2][3]` is the
+    // entry `$A[2][3]` is (CORE-REQUESTS row 157).
+    alternate_names {
+        matrix: value,
     }
     // Of several `<math>` children, the last (REFERENCES-1.7).
     read_once { Label, ShortDescription, Math }

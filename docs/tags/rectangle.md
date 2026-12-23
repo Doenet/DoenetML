@@ -348,20 +348,17 @@ expectedFailures:
             - 'after step 2 (drag): no warning at "$r.vertex3.x"'
             - 'after step 2 (drag): no warning at "$r.vertex3.y"'
     cells:
-        ref: "#3448, #3369"
-        reason: "an entry name is read with no warning, and a drag of the second corner moves the fourth too"
+        ref: "#3448"
+        reason: "an entry name is read with no warning"
         fails:
             - 'after the load: no warning at "$r.vertex1.x"'
             - 'after the load: no warning at "$r.vertex1.y"'
             - 'after the load: no warning at "$r.vertex3.x"'
             - 'after the load: no warning at "$r.vertex3.y"'
-            - "after step 1 (drag): renders r: vertices"
             - 'after step 1 (drag): no warning at "$r.vertex1.x"'
             - 'after step 1 (drag): no warning at "$r.vertex1.y"'
             - 'after step 1 (drag): no warning at "$r.vertex3.x"'
             - 'after step 1 (drag): no warning at "$r.vertex3.y"'
-            - "after step 2 (drag): p2 shows"
-            - "after step 2 (drag): p3 shows"
             - 'after step 2 (drag): no warning at "$r.vertex1.x"'
             - 'after step 2 (drag): no warning at "$r.vertex1.y"'
             - 'after step 2 (drag): no warning at "$r.vertex3.x"'
@@ -422,13 +419,6 @@ steps:
           references:
               - { ref: $r.width, value: 5 }
               - { ref: $r.height, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "after earlier drags, a corner dragged moves the opposite corner too"
-        fails:
-            - "after step 3 (drag): renders r: vertices"
-            - "after step 3 (drag): $r.height is"
 ```
 
 ```yaml case
@@ -499,13 +489,6 @@ steps:
               r: { vertices: [[4, 4], [1, 4], [1, 1], [4, 1]] }
           references:
               - { ref: $r.width, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the first corner translates the rectangle"
-        fails:
-            - "after step 1 (drag): renders r: vertices"
-            - "after step 1 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -1031,35 +1014,6 @@ expectedFailures:
             - "after step 9 (drag): $r.height is"
             - "after step 11 (drag): renders"
             - "after step 11 (drag): $r.width is"
-    cells:
-        ref: "#3369, #4390"
-        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
-        fails:
-            - "after step 1 (drag): renders"
-            - "after step 1 (drag): $r.height is"
-            - "after step 2 (drag): renders"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $r.width is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $r.width is"
-            - "after step 7 (drag): $r.height is"
-            - "after step 9 (drag): renders"
-            - "after step 9 (drag): $r.height is"
-            - "after step 11 (drag): renders"
-            - "after step 11 (drag): $r.width is"
-            - "after step 14 (drag): renders"
-            - "after step 14 (drag): $r.width is"
-            - "after step 14 (drag): $r.height is"
-            - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.height is"
-            - "after step 17 (drag): renders"
-            - "after step 17 (drag): $r.width is"
-            - "after step 19 (drag): renders"
-            - "after step 19 (drag): $r.width is"
-            - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.height is"
-            - "after step 22 (drag): renders"
-            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -1467,36 +1421,6 @@ expectedFailures:
             - "after step 9 (drag): $r.height is"
             - "after step 11 (drag): renders"
             - "after step 11 (drag): $r.width is"
-    cells:
-        ref: "#3369, #4390"
-        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
-        fails:
-            - "after step 1 (drag): renders"
-            - "after step 1 (drag): $r.height is"
-            - "after step 2 (drag): renders"
-            - "after step 2 (drag): $r.height is"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $r.width is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $r.width is"
-            - "after step 7 (drag): $r.height is"
-            - "after step 9 (drag): renders"
-            - "after step 9 (drag): $r.height is"
-            - "after step 11 (drag): renders"
-            - "after step 11 (drag): $r.width is"
-            - "after step 14 (drag): renders"
-            - "after step 14 (drag): $r.width is"
-            - "after step 14 (drag): $r.height is"
-            - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.height is"
-            - "after step 17 (drag): renders"
-            - "after step 17 (drag): $r.width is"
-            - "after step 19 (drag): renders"
-            - "after step 19 (drag): $r.width is"
-            - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.height is"
-            - "after step 22 (drag): renders"
-            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -1904,37 +1828,6 @@ expectedFailures:
             - "after step 9 (drag): $r.height is"
             - "after step 11 (drag): renders"
             - "after step 11 (drag): $r.width is"
-    cells:
-        ref: "#3369, #4390"
-        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
-        fails:
-            - "after step 1 (drag): renders"
-            - "after step 1 (drag): $r.width is"
-            - "after step 1 (drag): $r.height is"
-            - "after step 2 (drag): renders"
-            - "after step 2 (drag): $r.height is"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $r.width is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $r.width is"
-            - "after step 7 (drag): $r.height is"
-            - "after step 9 (drag): renders"
-            - "after step 9 (drag): $r.height is"
-            - "after step 11 (drag): renders"
-            - "after step 11 (drag): $r.width is"
-            - "after step 14 (drag): renders"
-            - "after step 14 (drag): $r.width is"
-            - "after step 14 (drag): $r.height is"
-            - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.height is"
-            - "after step 17 (drag): renders"
-            - "after step 17 (drag): $r.width is"
-            - "after step 19 (drag): renders"
-            - "after step 19 (drag): $r.width is"
-            - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.height is"
-            - "after step 22 (drag): renders"
-            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -3064,36 +2957,6 @@ expectedFailures:
             - "after step 9 (drag): $r.height is"
             - "after step 11 (drag): renders"
             - "after step 11 (drag): $r.width is"
-    cells:
-        ref: "#3369, #4390"
-        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
-        fails:
-            - "after step 1 (drag): renders"
-            - "after step 1 (drag): $r.height is"
-            - "after step 2 (drag): renders"
-            - "after step 2 (drag): $r.height is"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $r.width is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $r.width is"
-            - "after step 7 (drag): $r.height is"
-            - "after step 9 (drag): renders"
-            - "after step 9 (drag): $r.height is"
-            - "after step 11 (drag): renders"
-            - "after step 11 (drag): $r.width is"
-            - "after step 14 (drag): renders"
-            - "after step 14 (drag): $r.width is"
-            - "after step 14 (drag): $r.height is"
-            - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.height is"
-            - "after step 17 (drag): renders"
-            - "after step 17 (drag): $r.width is"
-            - "after step 19 (drag): renders"
-            - "after step 19 (drag): $r.width is"
-            - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.height is"
-            - "after step 22 (drag): renders"
-            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -3501,37 +3364,6 @@ expectedFailures:
             - "after step 9 (drag): $r.height is"
             - "after step 11 (drag): renders"
             - "after step 11 (drag): $r.width is"
-    cells:
-        ref: "#3369, #4390"
-        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
-        fails:
-            - "after step 1 (drag): renders"
-            - "after step 1 (drag): $r.width is"
-            - "after step 1 (drag): $r.height is"
-            - "after step 2 (drag): renders"
-            - "after step 2 (drag): $r.height is"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $r.width is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $r.width is"
-            - "after step 7 (drag): $r.height is"
-            - "after step 9 (drag): renders"
-            - "after step 9 (drag): $r.height is"
-            - "after step 11 (drag): renders"
-            - "after step 11 (drag): $r.width is"
-            - "after step 14 (drag): renders"
-            - "after step 14 (drag): $r.width is"
-            - "after step 14 (drag): $r.height is"
-            - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.height is"
-            - "after step 17 (drag): renders"
-            - "after step 17 (drag): $r.width is"
-            - "after step 19 (drag): renders"
-            - "after step 19 (drag): $r.width is"
-            - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.height is"
-            - "after step 22 (drag): renders"
-            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -4300,35 +4132,6 @@ expectedFailures:
             - "after step 9 (drag): $r.height is"
             - "after step 11 (drag): renders"
             - "after step 11 (drag): $r.width is"
-    cells:
-        ref: "#3369, #4390"
-        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
-        fails:
-            - "after step 1 (drag): renders"
-            - "after step 1 (drag): $r.width is"
-            - "after step 1 (drag): $r.height is"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $r.width is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $r.width is"
-            - "after step 7 (drag): $r.height is"
-            - "after step 9 (drag): renders"
-            - "after step 9 (drag): $r.height is"
-            - "after step 11 (drag): renders"
-            - "after step 11 (drag): $r.width is"
-            - "after step 14 (drag): renders"
-            - "after step 14 (drag): $r.width is"
-            - "after step 14 (drag): $r.height is"
-            - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.height is"
-            - "after step 17 (drag): renders"
-            - "after step 17 (drag): $r.width is"
-            - "after step 19 (drag): renders"
-            - "after step 19 (drag): $r.width is"
-            - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.height is"
-            - "after step 22 (drag): renders"
-            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -4736,36 +4539,6 @@ expectedFailures:
             - "after step 9 (drag): $r.height is"
             - "after step 11 (drag): renders"
             - "after step 11 (drag): $r.width is"
-    cells:
-        ref: "#3369, #4390"
-        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
-        fails:
-            - "after step 1 (drag): renders"
-            - "after step 1 (drag): $r.height is"
-            - "after step 2 (drag): renders"
-            - "after step 2 (drag): $r.height is"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $r.width is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $r.width is"
-            - "after step 7 (drag): $r.height is"
-            - "after step 9 (drag): renders"
-            - "after step 9 (drag): $r.height is"
-            - "after step 11 (drag): renders"
-            - "after step 11 (drag): $r.width is"
-            - "after step 14 (drag): renders"
-            - "after step 14 (drag): $r.width is"
-            - "after step 14 (drag): $r.height is"
-            - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.height is"
-            - "after step 17 (drag): renders"
-            - "after step 17 (drag): $r.width is"
-            - "after step 19 (drag): renders"
-            - "after step 19 (drag): $r.width is"
-            - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.height is"
-            - "after step 22 (drag): renders"
-            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -5886,77 +5659,6 @@ steps:
               - { ref: $g2.r4.width, value: 5 }
               - { ref: $g2.r4.height, value: 13 }
               - { ref: $g2.r4.center, value: "(9/2,3/2)" }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the first corner translates the rectangle, and after earlier drags a corner dragged moves the opposite corner too, so its width, height and center are those of where it is drawn"
-        fails:
-            - "after step 2 (drag): renders"
-            - "after step 2 (drag): $g1.r1.width is"
-            - "after step 2 (drag): $g1.r1.height is"
-            - "after step 2 (drag): $g1.r1.center is"
-            - "after step 2 (drag): $g1.r2.width is"
-            - "after step 2 (drag): $g1.r2.height is"
-            - "after step 2 (drag): $g1.r2.center is"
-            - "after step 2 (drag): $g1.r3.height is"
-            - "after step 2 (drag): $g1.r3.center is"
-            - "after step 2 (drag): $g2.r1.width is"
-            - "after step 2 (drag): $g2.r1.height is"
-            - "after step 2 (drag): $g2.r1.center is"
-            - "after step 2 (drag): $g2.r2.width is"
-            - "after step 2 (drag): $g2.r2.height is"
-            - "after step 2 (drag): $g2.r2.center is"
-            - "after step 2 (drag): $g2.r3.height is"
-            - "after step 2 (drag): $g2.r3.center is"
-            - "after step 3 (drag): renders"
-            - "after step 3 (drag): $g1.r1.width is"
-            - "after step 3 (drag): $g1.r1.height is"
-            - "after step 3 (drag): $g1.r1.center is"
-            - "after step 3 (drag): $g1.r2.width is"
-            - "after step 3 (drag): $g1.r2.height is"
-            - "after step 3 (drag): $g1.r2.center is"
-            - "after step 3 (drag): $g1.r3.height is"
-            - "after step 3 (drag): $g1.r3.center is"
-            - "after step 3 (drag): $g2.r1.width is"
-            - "after step 3 (drag): $g2.r1.height is"
-            - "after step 3 (drag): $g2.r1.center is"
-            - "after step 3 (drag): $g2.r2.width is"
-            - "after step 3 (drag): $g2.r2.height is"
-            - "after step 3 (drag): $g2.r2.center is"
-            - "after step 3 (drag): $g2.r3.height is"
-            - "after step 3 (drag): $g2.r3.center is"
-            - "after step 4 (drag): renders"
-            - "after step 4 (drag): $g1.r1.height is"
-            - "after step 4 (drag): $g1.r1.center is"
-            - "after step 4 (drag): $g1.r2.height is"
-            - "after step 4 (drag): $g1.r2.center is"
-            - "after step 4 (drag): $g1.r3.height is"
-            - "after step 4 (drag): $g1.r3.center is"
-            - "after step 4 (drag): $g2.r1.height is"
-            - "after step 4 (drag): $g2.r1.center is"
-            - "after step 4 (drag): $g2.r2.height is"
-            - "after step 4 (drag): $g2.r2.center is"
-            - "after step 4 (drag): $g2.r3.height is"
-            - "after step 4 (drag): $g2.r3.center is"
-            - "after step 6 (drag): renders"
-            - "after step 6 (drag): $g1.r3.width is"
-            - "after step 6 (drag): $g1.r3.center is"
-            - "after step 6 (drag): $g2.r3.width is"
-            - "after step 6 (drag): $g2.r3.center is"
-            - "after step 7 (drag): renders"
-            - "after step 7 (drag): $g1.r3.width is"
-            - "after step 7 (drag): $g1.r3.center is"
-            - "after step 7 (drag): $g1.r4.height is"
-            - "after step 7 (drag): $g1.r4.center is"
-            - "after step 7 (drag): $g2.r3.width is"
-            - "after step 7 (drag): $g2.r3.center is"
-            - "after step 7 (drag): $g2.r4.height is"
-            - "after step 7 (drag): $g2.r4.center is"
-            - "after step 8 (drag): renders"
-            - "after step 8 (drag): $g1.r3.width is"
-            - "after step 8 (drag): $g1.r3.center is"
-            - "after step 8 (drag): $g2.r3.width is"
-            - "after step 8 (drag): $g2.r3.center is"
 ```
 
 ```yaml case
@@ -6080,14 +5782,16 @@ steps:
               s: { vertices: [[-2, -2], [2, -2], [2, 2], [-2, 2]] }
 expectedFailures:
     cells:
-        ref: "#4063, #3369"
-        reason: "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it (step 1 passes only since a first-corner drag translates any rectangle, #3369)"
+        ref: "#4063"
+        reason: "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it"
         fails:
-            - "after step 2 (drag): renders s: vertices"
             - 'after the load: unexpected error cells-unsupported-attribute at "rigid"'
             - 'after the load: unexpected error cells-unsupported-attribute at "preserveSimilarity"'
+            - "after step 1 (drag): renders r: vertices"
+            - "after step 1 (drag): $r.width is"
             - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "rigid"'
             - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "preserveSimilarity"'
+            - "after step 2 (drag): renders s: vertices"
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "rigid"'
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "preserveSimilarity"'
 ```

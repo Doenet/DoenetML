@@ -691,7 +691,22 @@ impl RequestEngine<'_> {
                         false
                     } else {
                         let engine = &mut *self.sym.engine;
-                        match engine.template_binds(template, Handle::from_value(d)) {
+                        let desired = Handle::from_value(d);
+                        // A tuple that matches only entry by entry writes
+                        // the entries that run backward; a leaf two
+                        // entries bind takes the first (INTERACTION-2.4).
+                        let binds = engine.template_binds(template, desired).or_else(|| {
+                            let entries = engine.template_entry_binds(template, desired)?;
+                            let mut seen = HashSet::default();
+                            let binds: Vec<_> = entries
+                                .into_iter()
+                                .flatten()
+                                .flatten()
+                                .filter(|&(cell, _, _)| seen.insert(cell))
+                                .collect();
+                            (!binds.is_empty()).then_some(binds)
+                        });
+                        match binds {
                             Some(binds) => {
                                 for (cell, math, w) in binds {
                                     let cell = CellIdx::new(cell);
@@ -886,7 +901,10 @@ impl RequestEngine<'_> {
                 {
                     let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
                     let inputs = self.program.operands_at(start, 2);
-                    let (h, k) = (self.cells[inputs[0].index()], self.cells[inputs[1].index()]);
+                    // The value as the writes before this one left it: a
+                    // point's two coordinates, each an entry of one math,
+                    // both land (#3444).
+                    let (h, k) = (self.value_after(inputs[0]), self.cells[inputs[1].index()]);
                     let d = desired[0].expect("the first output is asked: checked above");
                     let written = (!h.is_nan() && !d.is_nan())
                         .then(|| {

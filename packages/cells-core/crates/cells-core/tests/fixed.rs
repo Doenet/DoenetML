@@ -405,3 +405,46 @@ fn a_fixed_extend_of_an_input_leaves_the_input_free() {
         );
     }
 }
+
+/// A fixed extend of a value follows that value, and only a change through
+/// it is refused (#4557): an input bound to the value is not warned of,
+/// one bound to the extend is.
+#[test]
+fn a_fixed_extend_follows_its_source_and_holds_only_itself() {
+    for (src, warned, shows) in [
+        (
+            r#"<math name="v">1</math><math name="w" extend="$v" fixed/><mathInput name="mi" bindValueTo="$v"/><p name="p">$v $w</p>"#,
+            false,
+            "1 1",
+        ),
+        (
+            r#"<math name="v">1</math><math name="w" extend="$v" fixed/><mathInput name="mi" bindValueTo="$w"/><p name="p">$v $w</p>"#,
+            true,
+            "1 1",
+        ),
+        (
+            r#"<math name="v">(1,2)</math><math name="w" extend="$v" fixLocation/><mathInput name="mi" bindValueTo="$v"/><p name="p">$w $w[2]</p>"#,
+            false,
+            "(1, 2) 2",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), shows, "{src}");
+        let warns = doc
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-request-lands-nowhere");
+        assert_eq!(warns, warned, "{src}");
+    }
+    // It follows a source an input sets.
+    let src = r#"<mathInput name="a" prefill="1"/><math name="v">$a</math><math name="w" extend="$v" fixed/><mathInput name="mi" bindValueTo="$w"/><p name="p">$v $w</p>"#;
+    let mut doc = load(src).unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    let five = doc.parse_math("5").unwrap();
+    doc.act(a, "updateImmediateValue", &[five]);
+    let out = doc.act(a, "updateValue", &[]);
+    assert!(out.dropped.is_empty(), "{:?}", out.dropped);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "5 5");
+}

@@ -8,8 +8,8 @@ use crate::document::{CellIdx, CompIdx, Document};
 use crate::program::ValueType;
 use crate::sym::Display;
 
-use super::kinds::{LIST_LIKE, is};
-use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
+use super::kinds::{LIST_LIKE, TRANSPARENT, is};
+use super::read::{BLANK, Reader, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
 /// The key a prop's infinite number is sent under: JSON has no
@@ -70,11 +70,12 @@ pub(crate) fn js_number(v: f64) -> String {
 
 pub(crate) use crate::sym::MATH_BLANK_LATEX;
 
-/// A number as LaTeX where it is not math: `\infty`, `\mathrm{NaN}`, or
+/// A number as LaTeX where it is not math: `\infty`, `NaN` (as the current
+/// core writes a number that is no number), or
 /// as JavaScript writes it (the bridge's `numberLatex`).
 pub(crate) fn number_latex(v: f64) -> String {
     if v.is_nan() {
-        "\\mathrm{NaN}".into()
+        "NaN".into()
     } else if v == f64::INFINITY {
         "\\infty".into()
     } else if v == f64::NEG_INFINITY {
@@ -484,7 +485,7 @@ impl Reader<'_> {
     /// none when no row holds an input to draw. One with no rows (an
     /// `<me>`) is its children's.
     pub(crate) fn md_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
-        let rows = children_of_type(self.doc, c, "mrow");
+        let rows = md_rows(self.doc, c);
         if rows.is_empty() {
             return self.children_template(c);
         }
@@ -513,7 +514,7 @@ impl Reader<'_> {
     /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or
     /// not, or its children (the bridge's `mdLatex`).
     pub(crate) fn md_latex(&mut self, c: CompIdx) -> String {
-        let rows = children_of_type(self.doc, c, "mrow");
+        let rows = md_rows(self.doc, c);
         if rows.is_empty() {
             return self.children_latex(c, " ");
         }
@@ -562,6 +563,27 @@ pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
         doc.component_type(k).tag(),
         "mathInput" | "textInput" | "choiceInput"
     ) && doc.components.referent(k).is_none()
+}
+
+/// An `<md>`'s rows: its `<mrow>`s, and those of what stands as its
+/// children (a repeat's), in order, as the current core's rows are (#156).
+fn md_rows(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    fn under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
+        for child in doc.children(c) {
+            let Child::Component(k) = child else {
+                continue;
+            };
+            let ty = doc.component_type(k);
+            if ty.tag() == "mrow" {
+                out.push(k);
+            } else if is(ty, TRANSPARENT) {
+                under(doc, k, out);
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    under(doc, c, &mut rows);
+    rows
 }
 
 #[cfg(test)]

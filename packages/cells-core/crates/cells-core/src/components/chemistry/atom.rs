@@ -42,6 +42,12 @@ component! {
         math: computed(datum(Column::Math), [atomicNumber]) { expr_of: math },
         latex: computed(datum(Column::Latex), [atomicNumber]) { text, rendered },
         text: computed(datum(Column::Text), [atomicNumber]) { text },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     attributes {
         symbol: Content,

@@ -281,8 +281,6 @@ expectedFailures:
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.endpoints[2] is"
             - "after the load: $s.midpoint is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"T\">'
 ```
 
 ## Midpoint, slope and length
@@ -539,20 +537,6 @@ steps:
               - { level: warning, marks: 'midpointOffset="1"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "an info at the whole tag, not a warning at each ignored attribute"
-        fails:
-            - 'after the load: no warning at "slope='
-            - 'after the load: no warning at "length='
-            - 'after the load: no warning at "midpointOffset='
-            - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
-            - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
-            - 'after step 1 (typeMath): no warning at "slope='
-            - 'after step 1 (typeMath): no warning at "length='
-            - 'after step 1 (typeMath): no warning at "midpointOffset='
-            - 'after step 1 (typeMath): unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
-    cells:
         ref: "#4071"
         reason: "an info at the whole tag, not a warning at each ignored attribute"
         fails:
@@ -955,6 +939,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
+            - "after the load: unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
+            - "after the load: unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[$n]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$l.endpoints[2][$n]\""
 ```
 
 ```yaml case
@@ -1548,7 +1538,6 @@ expectedFailures:
             - "after step 3 (drag): $s.length is"
             - "after step 10 (drag): renders w: endpoints"
             - "after step 10 (drag): $K is"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -1616,7 +1605,6 @@ expectedFailures:
         fails:
             - "after step 2 (drag): renders s: endpoints"
             - "after step 2 (drag): $m is"
-            - "after a save and reload: <document>"
 ```
 
 ```yaml case
@@ -2170,19 +2158,6 @@ steps:
       expect:
           renders:
               s: { endpoints: [[-4, 1], [-10, -1]] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and endpointsDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $s.draggable is"
-            - "after the load: $s.endpointsDraggable is"
-            - "after step 4 (setBoolean): $s.draggable is"
-            - "after step 4 (setBoolean): $s.endpointsDraggable is"
-            - "after step 8 (setBoolean): $s.draggable is"
-            - "after step 8 (setBoolean): $s.endpointsDraggable is"
-            - "after step 12 (setBoolean): $s.draggable is"
-            - "after step 12 (setBoolean): $s.endpointsDraggable is"
 ```
 
 ```yaml case

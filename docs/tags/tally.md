@@ -228,12 +228,6 @@ expect:
 name: the places a searchSorted gives, counted into declared categories
 doenetML: <setup><list type="number" name="pop">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><list type="number" name="draws">5 40 80 100 20 90 76 3</list><searchSorted name="which" side="left" target="$draws">$cum</searchSorted><tally name="counts" categories="1 2 3 4">$which</tally></setup><p>$which | $counts | <sum>$counts</sum></p>
 expect: { shows: "1, 2, 3, 4, 1, 4, 3, 1 | 3, 1, 2, 2 | 8" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "the searchSorted gives one place only, the first target's: 1 | 1, 0, 0, 0 | 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
