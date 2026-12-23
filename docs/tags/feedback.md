@@ -1235,7 +1235,10 @@ expect:
     diagnostics:
         - { level: warning, marks: 'feedbackCodes="lostpiBAD goodJob"' }
 steps:
-    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { diagnostics: [{ level: warning, marks: 'feedbackCodes="lostpiBAD goodJob"' }] }
     - do: submit
       name: ans
       expect:
@@ -1248,12 +1251,8 @@ expectedFailures:
         reason: "a code naming no text gets no warning"
         fails:
             - 'after the load: no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
+            - 'after step 1 (typeMath): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
             - 'after step 2 (submit): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
-    cells:
-        ref: "#3769"
-        reason: "the warning at feedbackCodes is there after step 1 too, where the case lists no diagnostics"
-        fails:
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"lostpiBAD goodJob\""'
 ```
 
 ```yaml case
@@ -1280,6 +1279,7 @@ expectedFailures:
             - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
             - "after step 2 (submit): shows"
 ```
+
 
 ### feedback.choice-feedback: a submitted choice's `feedbackText` and codes are the answer's feedback
 
