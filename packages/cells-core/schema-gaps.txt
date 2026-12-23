@@ -45,7 +45,6 @@
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@feedbackText                     #2866
-*@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
 *@includeErrorInNumberExponents    #2866
 *@isLatex                          #2866
@@ -69,8 +68,6 @@
 *@unorderedCompare                 #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
-*@xTickScaleFactor                 #2866
-*@yTickScaleFactor                 #2866
 *@z                                #2866
 *@zOffset                          #2866
 *@zThreshold                       #2866
@@ -113,7 +110,6 @@
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
 *.hiddenControls                   #2866
-*.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
 *.items                            #2866
 *.list                             #2866
@@ -156,11 +152,9 @@
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
-*.xTickScaleFactor                 #2866
 *.yCriticalPoints                  #2866
 *.yLabel                           #2866
 *.yThreshold                       #2866
-*.yTickScaleFactor                 #2866
 *.z                                #2866
 *.zOffset                          #2866
 *.zThreshold                       #2866
@@ -220,12 +214,6 @@ case.isResponse                    #2866  ADR 0017: a case's name names no compo
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
-chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -247,21 +235,10 @@ clampFunction@through              #2866
 clampFunction@throughSlopes        #2866
 clampFunction@variable             #2866
 clampFunction@variables            #2866
-clampFunction@xScale               #2866
 clampFunction@yScale               #2866
 circle.parMax                      #2866  NaN in the current core, which the cells core writes only as no value
 circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
-clampFunction.extrema              #2866
-clampFunction.globalInfimum        #2866
-clampFunction.globalMaximum        #2866
-clampFunction.globalMinimum        #2866
-clampFunction.globalSupremum       #2866
 clampFunction.latex                #2866
-clampFunction.maxima               #2866
-clampFunction.minima               #2866
-clampFunction.numExtrema           #2866
-clampFunction.numMaxima            #2866
-clampFunction.numMinima            #2866
 clampFunction.text                 #2866
 clampFunction.variables            #2866
 clampNumber@assumptions            #2866
@@ -389,9 +366,6 @@ indexOf@asList                     #2866
 indexOf.numItems                   #2866
 intComma.math                      #2866
 intComma.text                      #2866
-integer.latex                      #2866
-integer.math                       #2866
-integer.text                       #2866
 interval@assumptions               #2866
 interval@unordered                 #2866
 interval.unordered                 #2866
@@ -504,8 +478,6 @@ rightHandSide.matrixSize           #2866
 rightHandSide.numColumns           #2866
 rightHandSide.numRows              #2866
 rightHandSide.rows                 #2866
-round.latex                        #2866  shown with 14 digits by default, which MathText does not take
-round.text                         #2866  shown with 14 digits by default, which MathText does not take
 round@assumptions                  #2866
 round@createIntervals              #2866
 round@createVectors                #2866
@@ -560,19 +532,8 @@ wrapFunctionPeriodic@through       #2866
 wrapFunctionPeriodic@throughSlopes #2866
 wrapFunctionPeriodic@variable      #2866
 wrapFunctionPeriodic@variables     #2866
-wrapFunctionPeriodic@xScale        #2866
 wrapFunctionPeriodic@yScale        #2866
-wrapFunctionPeriodic.extrema       #2866
-wrapFunctionPeriodic.globalInfimum #2866
-wrapFunctionPeriodic.globalMaximum #2866
-wrapFunctionPeriodic.globalMinimum #2866
-wrapFunctionPeriodic.globalSupremum #2866
 wrapFunctionPeriodic.latex         #2866
-wrapFunctionPeriodic.maxima        #2866
-wrapFunctionPeriodic.minima        #2866
-wrapFunctionPeriodic.numExtrema    #2866
-wrapFunctionPeriodic.numMaxima     #2866
-wrapFunctionPeriodic.numMinima     #2866
 wrapFunctionPeriodic.text          #2866
 wrapFunctionPeriodic.variables     #2866
 wrapNumberPeriodic@assumptions     #2866
