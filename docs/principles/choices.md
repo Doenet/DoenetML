@@ -5203,13 +5203,6 @@ steps:
           shows: "[false] v 2 2 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $m.value, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a select is refused (cells-uncopyable-type)"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error cells-uncopyable-type at "<group name=\"m\" extend=\"$s\"/>"'
 ```
 
 ```yaml case

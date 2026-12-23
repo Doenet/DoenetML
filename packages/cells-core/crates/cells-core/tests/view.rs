@@ -5044,3 +5044,18 @@ fn a_flipped_region_between_curves_says_so() {
     assert_eq!(p["flipFunctions"], Value::Bool(true));
     assert_eq!(p["boundaryValues"], serde_json::json!([0.0, 1.0]));
 }
+
+/// A vector outside a graph whose coordinate is held as math (a
+/// sequence's entry) shows that math, not the handle as a number.
+#[test]
+fn a_vectors_math_coordinate_shows_its_latex() {
+    let doc = load(
+        r#"<setup><sequence name="l" length="1"/></setup><p><vector name="v">($l, 7)</vector></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "v"))["latex"],
+        r"\left( 1, 7 \right)"
+    );
+}
