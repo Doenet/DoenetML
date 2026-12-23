@@ -630,15 +630,10 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 t._typedLatex.delete(c);
                 if (!boundToNumber(t, c)) {
                     // The box keeps what was typed once it is entered
-                    // (mathInput.box, #3630): the view shows it while the
-                    // input holds what it was entered as, and the value's
-                    // own LaTeX once anything else changes it.
-                    t.core.view_type_latex(
-                        c,
-                        typed?.latex,
-                        typed?.handle ?? NaN,
-                        typed?.handle ?? NaN,
-                    );
+                    // (mathInput.box, #3630), its numbers rounded, as the
+                    // core saved it with the edit (CORE-REQUESTS row 92):
+                    // the view stops drawing it as being typed.
+                    t.core.view_type_latex(c, undefined, NaN, NaN);
                     return { kind: "act", component: c, action: "updateValue" };
                 }
                 t.core.view_type_latex(c, undefined, NaN, NaN);
