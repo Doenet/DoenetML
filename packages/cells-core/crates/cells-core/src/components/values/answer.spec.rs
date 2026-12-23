@@ -1399,4 +1399,27 @@ spec! {
         doenet r#"<answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer><text name="t">$mi1.label</text>"#;
         expect { "t.value" = "Enter x:" }
     }
+
+    // A `<when>`'s own `matchPartial`.
+    case "matchPartial on a when" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when matchPartial>$m = (x,y)</when></award></answer>
+                  <answer name="b"><mathInput name="n"/><award><when>$n = (x,y)</when></award></answer>"#;
+        request { "m.expr" = "(x,z)", "n.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 0.5, "b.credit" = 0 }
+    }
+
+    // A `<when>`'s value is whether all of it holds, its
+    // `fractionSatisfied` how much does (the current core's).
+    case "a partly satisfied when" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when name="w" matchPartial>$m = (x,y)</when></award></answer>
+                  <p><boolean name="v">$w</boolean> <number name="f">$w.fractionSatisfied</number></p>"#;
+        request { "m.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "v.value" = 0, "f.value" = 0.5 }
+        request { "m.expr" = "(x,y)" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "v.value" = 1, "f.value" = 1 }
+    }
 }

@@ -2121,7 +2121,10 @@ impl<'a> Planning<'a> {
                     let compare = self.compare_attrs(&els)?;
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
-                    award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                    award_wiring.hidden(Source::alias(Arg::Elem(
+                        w,
+                        when::Props::PORTS.fractionSatisfied,
+                    )))
                 }
                 None => {
                     let scope = self.rd.own_row(t, e).name_scope;
@@ -2423,6 +2426,7 @@ impl<'a> Planning<'a> {
             let mut wiring = ElemWiring::of(Role::When.ty());
             wiring.set_public_sources(when::Props {
                 value: Source::constant(0.0),
+                fractionSatisfied: Source::constant(0.0),
                 symbolicEquality: Source::absent(),
                 expandOnCompare: Source::absent(),
                 simplifyOnCompare: Source::absent(),
@@ -2452,9 +2456,16 @@ impl<'a> Planning<'a> {
         self.rd.refuse_when_elements(t, w_el)?;
         let nodes = self.rd.value_content_nodes(t, w_el);
         let mut when_wiring = ElemWiring::of(Role::When.ty());
+        let partial = compare.partial;
         let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        // Whether it holds is whether all of it does: only a partial
+        // match holds a fraction.
         when_wiring.set_public_sources(when::Props {
-            value: Source::own(port),
+            value: match partial {
+                true => Source::computed_k(OpSpec::Eq, port, 1.0),
+                false => Source::own(port),
+            },
+            fractionSatisfied: Source::own(port),
             symbolicEquality: Source::absent(),
             expandOnCompare: Source::absent(),
             simplifyOnCompare: Source::absent(),
@@ -2530,7 +2541,10 @@ impl<'a> Planning<'a> {
                 } else {
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
-                    wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                    wiring.hidden(Source::alias(Arg::Elem(
+                        w,
+                        when::Props::PORTS.fractionSatisfied,
+                    )))
                 }
             }
             None if form.from_text => {
