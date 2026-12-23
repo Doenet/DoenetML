@@ -328,6 +328,9 @@ macro_rules! scored_container {
                     creditAchieved: aggregate(Credit, ScoredItems) { score },
                     percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
                     creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+                    // The digits its credit shows where it is referenced,
+                    // as a section's (ADR 0124, `credit_digits`).
+                    displayDigitsForCreditAchieved: echo("3"),
                     // The weight it carries, as a section's (#3703).
                     weight: aggregate(CarriedWeight, ScoredItems),
                     weightWritten: by_planner { private },

@@ -41,7 +41,6 @@
 *@derivVariable                    #2866
 *@derivVariables                   #2866
 *@disableAfterCorrect              #2866
-*@displayDigitsForCreditAchieved   #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
 *@displayWithAngleBrackets         #2866
@@ -125,7 +124,6 @@
 *.data                             #2866
 *.derivVariables                   #2866
 *.disabledDirectly                 #2866
-*.displayDigitsForCreditAchieved   #2866
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
