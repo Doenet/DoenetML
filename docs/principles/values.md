@@ -1549,11 +1549,6 @@ expectedFailures:
         reason: "the area of a polygon with a blank vertex is NaN"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#3444"
-        reason: "a point whose number of coordinates is known only as the document runs is an error"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -1833,12 +1828,6 @@ expectedFailures:
         reason: "a point beside a blank it uses has only the coordinates written"
         fails:
             - "after the load: r[2].q shows"
-    cells:
-        ref: "#3444"
-        reason: "a point whose number of coordinates is known only as the document runs is an error"
-        fails:
-            - 'after the load: r[2].p shows'
-            - 'after the load: r[2].q shows'
 ```
 
 ```yaml case
@@ -2646,10 +2635,9 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#3444"
-        reason: "a point's content of unknown size beside x is an error (arity mismatch)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects none at the load"
         fails:
-            - "after step 1 (typeMath): shows"
             - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
@@ -2716,15 +2704,13 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"B\"'
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"C\"'
     cells:
-        ref: "#3444, #4608"
-        reason: "a point whose number of coordinates is known only as the document runs is an error, and content a value decides is a warning, not an info"
+        ref: "#4608"
+        reason: "content a value decides is a warning, not an info"
         fails:
             - 'after the load: no info at "<point name=\"A\" x=\"3\" y=\"4\">$l[1]</point>"'
             - 'after the load: no info at "<point name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</point>"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"D\"'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
 ```
 
 ```yaml case
@@ -2744,15 +2730,13 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<vector name=\"C\"'
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"H\"'
     cells:
-        ref: "#3444, #4608"
-        reason: "a vector whose number of components is known only as the document runs is an error, so the head beside one isn't reported as ignored, and content a value decides is a warning, not an info"
+        ref: "#4608"
+        reason: "content a value decides is a warning, not an info"
         fails:
             - 'after the load: no info at "<vector name=\"A\" x=\"3\" y=\"4\">$l[1]</vector>"'
             - 'after the load: no info at "<vector name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</vector>"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"A\"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"D\"'
-            - 'after the load: q shows'
-            - 'after the load: r shows'
 ```
 
 ```yaml case
