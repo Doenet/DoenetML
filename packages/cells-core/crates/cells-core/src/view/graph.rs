@@ -54,19 +54,43 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if prop_cell(r.doc, c, "anchorX").is_none() {
         return Props::new();
     }
-    let position = r
-        .doc
-        .attr_through(c, "positionFromAnchor")
+    // Its echo where planned (written as a reference, or read), else as
+    // written: an echo not planned holds no text.
+    let echo = crate::view::read::echo_cell(r.doc, c, "positionFromAnchor")
+        .filter(|&cell| !r.missing_cell(cell))
+        .map(|cell| r.cell(cell))
+        .filter(|id| !id.is_nan())
+        .map(|id| crate::view::read::string(r.doc, id));
+    // One that is no position is centered (`positionFromAnchor.js`).
+    const POSITIONS: [&str; 9] = [
+        "center",
+        "upperright",
+        "upperleft",
+        "lowerright",
+        "lowerleft",
+        "top",
+        "bottom",
+        "left",
+        "right",
+    ];
+    let position = echo
+        .or_else(|| r.doc.attr_through(c, "positionFromAnchor"))
         .map(|p| p.trim().to_lowercase())
-        .filter(|p| !p.is_empty())
+        .filter(|p| POSITIONS.contains(&p.as_str()))
         .unwrap_or_else(|| "center".into());
+    // Its echo where the document reads it or writes it as a reference
+    // (ADR 0127), else as written.
+    let draggable = match crate::view::read::echo_cell(r.doc, c, "draggable") {
+        Some(cell) => r.cell(cell) != 0.0,
+        None => flag_or(r.doc, c, "draggable", true),
+    };
     let mut out = props([
         (
             "numericalAnchor",
             json!([r.num(c, "anchorX"), r.num(c, "anchorY")]),
         ),
         ("positionFromAnchor", position.into()),
-        ("draggable", flag_or(r.doc, c, "draggable", true).into()),
+        ("draggable", draggable.into()),
     ]);
     // What holds it where it is, which its renderer reads as not movable
     // (INHERITANCE-1.1, ADR 0087): `fixed` and `fixLocation` when set.

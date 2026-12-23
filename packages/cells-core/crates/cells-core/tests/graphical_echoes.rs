@@ -287,3 +287,94 @@ fn a_lines_text_and_latex_are_its_equation_rounded() {
     type_into(&mut doc, "mi", "y=-x+4");
     assert_eq!(text(&doc, "tk"), "y = -x + 4");
 }
+
+/// A value drawn at its anchor (a text, an `<m>`, a text input, a
+/// boolean input): its `positionFromAnchor` from an input follows it in
+/// the graph; its `draggable` from an input, or its own a bound input
+/// sets, decides whether a drag moves it; and `fixLocation` holds its
+/// anchor, not its value (INTERACTION-1.1, INHERITANCE-1.2).
+#[test]
+fn an_anchored_values_position_and_draggable_follow_inputs() {
+    use cells_core::api::FlatDastElement;
+    use cells_core::view::{DisplayFlags, View};
+    const SOURCE: &str = r#"<graph decorative>
+             <text name="t" anchor="(1,3)" positionFromAnchor="$pos" draggable="$d" fixLocation="$fl">t</text>
+             <text name="u">u</text>
+             <textInput name="ti" anchor="(1,2)" positionFromAnchor="$pos"><label>A</label></textInput>
+             <booleanInput name="bi" anchor="(1,2)" positionFromAnchor="$pos"><label>B</label></booleanInput>
+             <m name="m" anchor="(1,2)" positionFromAnchor="$pos">x</m>
+           </graph>
+           <textInput name="pos" prefill="top"><label>P</label></textInput>
+           <booleanInput name="d" prefill="true"><label>D</label></booleanInput>
+           <booleanInput name="fl"><label>F</label></booleanInput>
+           <booleanInput name="bd" bindValueTo="$u.draggable"><label>U</label></booleanInput>
+           <p name="p">$t.draggable $u.draggable</p>"#;
+    let mut doc = load(SOURCE).unwrap();
+    let rendered = |doc: &cells_core::Document, name: &str, prop: &str| {
+        let mut view = View::new(doc, DisplayFlags::default(), Default::default());
+        let root = view.flat_dast(doc);
+        let c = doc.resolve_path(name).unwrap();
+        match view.id_of(c).and_then(|id| root.elements.get(&id)) {
+            Some(FlatDastElement::Element { data, .. }) => data.props.get(prop).cloned(),
+            _ => None,
+        }
+    };
+    for n in ["t", "ti", "bi", "m"] {
+        assert_eq!(
+            rendered(&doc, n, "positionFromAnchor"),
+            Some("top".into()),
+            "{n}"
+        );
+    }
+    let id = doc.intern("lowerLeft");
+    set(&mut doc, "pos", "value", id);
+    for n in ["t", "ti", "bi", "m"] {
+        assert_eq!(
+            rendered(&doc, n, "positionFromAnchor"),
+            Some("lowerleft".into()),
+            "{n}"
+        );
+    }
+    let movable = |doc: &cells_core::Document, n: &str| doc.movable(doc.resolve_path(n).unwrap());
+    assert_eq!(text(&doc, "p"), "true true");
+    assert!(movable(&doc, "t") && movable(&doc, "u"));
+    set(&mut doc, "bd", "value", 0.0);
+    set(&mut doc, "d", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "false false");
+    assert!(!movable(&doc, "t") && !movable(&doc, "u"));
+    assert_eq!(rendered(&doc, "u", "draggable"), Some(false.into()));
+    set(&mut doc, "d", "value", 1.0);
+    set(&mut doc, "fl", "value", 1.0);
+    let moved = set(&mut doc, "t", "anchorX", 7.0);
+    assert!(!moved.dropped.is_empty());
+    assert_eq!(doc.value("t", "anchorX"), Some(1.0));
+    set(&mut doc, "fl", "value", 0.0);
+    set(&mut doc, "t", "anchorX", 7.0);
+    assert_eq!(doc.value("t", "anchorX"), Some(7.0));
+    // What a bound input set is saved, and restored.
+    let saved = doc.save_state();
+    let mut again = load(SOURCE).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(text(&again, "p"), "true false");
+    assert!(!movable(&again, "u"));
+}
+
+/// `fixLocation` holds where a text is drawn: its anchor and its position
+/// against it, a request through a bound input refused while it holds
+/// (INHERITANCE-1.2).
+#[test]
+fn fix_location_holds_a_texts_position_from_its_anchor() {
+    let mut doc = load(
+        r#"<graph decorative><text name="u" anchor="(5,5)" positionFromAnchor="left" fixLocation="$fl">u</text></graph>
+           <booleanInput name="fl" prefill="true"><label>F</label></booleanInput>
+           <textInput name="bpos" bindValueTo="$u.positionFromAnchor"><label>P</label></textInput>
+           <p name="p">$u.positionFromAnchor</p>"#,
+    )
+    .unwrap();
+    let right = doc.intern("right");
+    set(&mut doc, "bpos", "value", right);
+    assert_eq!(text(&doc, "p"), "left");
+    set(&mut doc, "fl", "value", 0.0);
+    set(&mut doc, "bpos", "value", right);
+    assert_eq!(text(&doc, "p"), "right");
+}

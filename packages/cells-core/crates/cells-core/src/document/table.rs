@@ -61,6 +61,12 @@ pub struct ComponentTable {
     /// where its own `dast_node` is NONE: the source a reader goes to
     /// from it (CORE-REQUESTS row 85).
     pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
+    /// The cell of each attribute echoed where a reference or the view
+    /// reads it, in a port of no table (ADR 0124, 0127), by component and
+    /// its echo's place among the derived props: where a graph's view
+    /// reads a `draggable` or a `positionFromAnchor` written as a
+    /// reference.
+    pub echo_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
 }
 
 impl ComponentTable {
@@ -309,6 +315,17 @@ impl Built {
     /// `component_type.prop_defs()` order, then two per point of its list.
     pub fn comp_cells(&self, c: CompIdx) -> &[CellIdx] {
         self.components.comp_cells(c)
+    }
+
+    /// The cell of `c`'s echo `name` planned in a port of no table, where
+    /// the document reads it (ADR 0124, 0127); none where it was not.
+    pub fn echo_cell(&self, c: CompIdx, name: &str) -> Option<CellIdx> {
+        if self.components.echo_cells.is_empty() {
+            return None;
+        }
+        let (op, _) = crate::components::derived::echoes_of(self.component_type(c))
+            .find(|(_, d)| d.name == name)?;
+        self.components.echo_cells.get(&(c, op)).copied()
     }
 
     /// Cells of a prop, including combined props such as a point's `coords`

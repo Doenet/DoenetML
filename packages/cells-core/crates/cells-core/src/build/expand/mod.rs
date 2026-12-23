@@ -697,6 +697,7 @@ impl<'c> Builder<'c> {
                 own_entries: Default::default(),
                 settings_from: Default::default(),
                 ref_node: Default::default(),
+                echo_cells: Default::default(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
