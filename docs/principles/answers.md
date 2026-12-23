@@ -236,7 +236,7 @@ TYPES-2.2.
 and the fields of an extended or copied answer with content of its own name nothing), #4330 (the
 JavaScript core: before the first submission, the record of one response shows nothing, and a
 boolean response `false`), #4383 (the JavaScript core: an input named also by
-`referencesAreResponses` counts twice), #2991 (the cells core: no `numResponses`). Open: #3192.
+`referencesAreResponses`, or read twice by the awards, counts twice), #2991 (the cells core: no `numResponses`). Open: #3192.
 `numResponses`, a boolean response before a submission, and an input as one response: decided on
 #3250.
 
@@ -865,6 +865,34 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
     - { do: typeMath, name: mi, value: "1", expect: {} }
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
+```
+
+```yaml case
+name: an input the awards read twice is one response, in one award or in two
+principle: [ANSWERS-2.1]
+doenetML: |
+    <mathInput name="mi"/><answer name="a"><award><when>$mi = 1</when></award><award credit="0.5"><when>$mi = 2</when></award></answer><answer name="b"><award><when>$mi = 1 or $mi = 2</when></award></answer>
+    <p name="p">$a.submittedResponse $a.creditAchieved $b.submittedResponse $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿ 0 ＿ 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "2 0.5 2 1" }] } }
+expectedFailures:
+    js:
+        ref: "#4383"
+        reason: "the input is two responses, so `submittedResponse` names nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - "after step 3 (submit): p shows"
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input
@@ -4040,7 +4068,8 @@ steps:
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
 
 **Rule.** An answer with no input of its own records, as its responses, the references in its
-awards. `<considerAsResponses>` and `referencesAreResponses` select them explicitly; with
+awards. A component they read more than once, in one award or in several, is one response, as an
+input is (ANSWERS-1.2). `<considerAsResponses>` and `referencesAreResponses` select them explicitly; with
 `referencesAreResponses`, only those named are responses. `referencesAreResponses` holds on an
 award made by `copy`, on one reached through an `extend` of what holds it, and through a path
 (`$g.gp.x`) and the math of a `<select>`, from load and after an update.
@@ -4053,7 +4082,8 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Related.** ANSWERS-1.2, ANSWERS-1.3.
 
-**Status.** Holds.
+**Status.** Known violation: #4383 (the JavaScript core: a component the awards read twice is two
+responses), #4338 (the cells core: a math the awards read isn't recorded).
 
 **Cases.**
 
@@ -4829,6 +4859,38 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$t.'
             - 'unexpected error doenet-e0101 at "$a.currentResponses.t'
+```
+
+```yaml case
+name: a math the awards read twice is one response, in one award or in two
+doenetML: |
+    <mathInput name="mi"/><math name="m">$mi+1</math><answer name="a"><award><when>$m = 1+1</when></award><award credit="0.5"><when>$m = 2+1</when></award></answer><answer name="b"><award><when>$m = 1+1 or $m = 2+1</when></award></answer>
+    <p name="p">$a.submittedResponse|$a.creditAchieved|$b.submittedResponse|$b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿|0|＿|0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "2+1|0.5|2+1|1" }] } }
+expectedFailures:
+    js:
+        ref: "#4383"
+        reason: "the math is two responses, so `submittedResponse` names nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
+            - "after step 3 (submit): p shows"
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$b.submittedResponse"'
+    cells:
+        ref: "#4338"
+        reason: "a math that is a response isn't recorded"
+        fails:
+            - "after step 3 (submit): p shows"
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied

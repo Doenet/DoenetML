@@ -1384,8 +1384,13 @@ name or property after a collection free for the collection's own.
 | `<tally name="t">1 3 1</tally><p>$t.categories</p>`                                                             | shows `2, 1 1, 3`                                                                         |
 | `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>`                          | shows `(1, 2), (3, 4) 1`                                                                  |
 
-**Exceptions.** A target of an action is named the same way: ACTIONS-1.4. A one-shown thing
-reaches what it shows: CHOICES-1.8.
+**Exceptions.**
+
+- A list a property makes (`$P.xs`) has no `hide`, `fixed` or `disabled` of its own: asking for one
+  names nothing, an error at the reference that suggests the component's (`$P.hide`). A `<list>`
+  made from it (`<list extend="$P.xs"/>`) has its own, as any tag does.
+- A target of an action is named the same way: ACTIONS-1.4.
+- A one-shown thing reaches what it shows: CHOICES-1.8.
 
 **Related.** LISTS-1.3, LISTS-2.4, NAMES-1.3, NAMES-1.4, DIAGNOSTICS-2.7.
 
@@ -2067,6 +2072,25 @@ expectedFailures:
       - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
 ```
 
+```yaml case
+name: a list a property makes has no hide, fixed or disabled of its own
+principle: [PROPERTIES-1.1]
+doenetML: |
+    <graph><point name="P" hide>(1,2)</point></graph><p>$P.xs.hide</p><p>$P.xs.fixed</p><p>$P.xs.disabled</p>
+expect:
+    diagnostics: [{ level: error, marks: $P.xs.hide }, { level: error, marks: $P.xs.fixed }, { level: error, marks: $P.xs.disabled }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is a warning, not an error, and shows a blank"
+        fails:
+            - 'after the load: no error at "$P.xs.hide"'
+            - 'after the load: no error at "$P.xs.fixed"'
+            - 'after the load: no error at "$P.xs.disabled"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.hide"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.fixed"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.disabled"'
+```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
