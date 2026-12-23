@@ -7,13 +7,13 @@
         "missing_by_kind": {
             "attribute echo": 104,
             "computed": 1366,
-            "meta": 314,
+            "meta": 64,
             "style": 293
         },
-        "missing_properties": 2077,
+        "missing_properties": 1827,
         "probed_tags": 269,
         "properties": 6164,
-        "property_errors": 25,
+        "property_errors": 15,
         "refused_attributes": 1111,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
@@ -61,7 +61,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -88,7 +88,6 @@
         "activity": {
             "attributes": 34,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -101,8 +100,7 @@
         "alert": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -110,8 +108,7 @@
         "and": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -140,41 +137,33 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 25,
             "refused": ["disabled", "maskLabel"]
         },
         "animateFromSequence": {
             "attributes": 17,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 14,
             "refused": []
         },
         "annotation": {
             "attributes": 11,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 11,
             "refused": []
         },
         "annotations": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": []
         },
         "answer": {
             "attributes": 46,
             "missing": {
-                "attribute echo": ["creditByAttempt"],
-                "meta": ["styleNumber"]
+                "attribute echo": ["creditByAttempt"]
             },
             "properties": 59,
             "refused": [
@@ -190,9 +179,7 @@
         },
         "anyOrder": {
             "attributes": 8,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 3,
             "refused": ["rendered", "asList"]
         },
@@ -226,7 +213,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -280,7 +267,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -320,7 +307,6 @@
                     "sectionNumber",
                     "ownNumber"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -354,7 +340,6 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -367,8 +352,7 @@
         "attr": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -405,8 +389,7 @@
                 "computed": [
                     "creditAchievedIfSubmit",
                     "fractionSatisfiedIfSubmit"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 33,
             "refused": [
@@ -436,7 +419,7 @@
                     "text",
                     "data"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -472,33 +455,26 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "binEdges"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 14,
             "refused": ["disabled"]
         },
         "block": {
             "attributes": 8,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 10,
             "refused": []
         },
         "blockQuote": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": []
         },
         "boolean": {
             "attributes": 18,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 21,
             "refused": [
                 "disabled",
@@ -520,24 +496,21 @@
             "attributes": 15,
             "missing": {
                 "computed": ["shortDescription", "focused", "anchor", "text"],
-                "meta": ["styleNumber", "draggable"]
+                "meta": ["draggable"]
             },
             "properties": 20,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "br": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
         "c": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -546,7 +519,7 @@
             "attributes": 18,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["styleNumber", "draggable"]
+                "meta": ["draggable"]
             },
             "properties": 13,
             "refused": ["draggable", "anchor", "positionFromAnchor", "numbers"]
@@ -554,8 +527,7 @@
         "caption": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -563,8 +535,7 @@
         "card": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -586,7 +557,6 @@
                     "shortDescription",
                     "responseOrder"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness"]
             },
             "properties": 37,
@@ -603,7 +573,6 @@
             "attributes": 16,
             "missing": {
                 "computed": ["asList"],
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 11,
@@ -624,7 +593,6 @@
                     "percentCreditAchieved",
                     "text"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness"]
             },
             "properties": 20,
@@ -684,7 +652,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -710,17 +678,14 @@
         },
         "cell": {
             "attributes": 13,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 18,
             "refused": []
         },
         "cellBlock": {
             "attributes": 8,
             "missing": {
-                "attribute echo": ["rowNum", "colNum"],
-                "meta": ["styleNumber"]
+                "attribute echo": ["rowNum", "colNum"]
             },
             "properties": 9,
             "refused": []
@@ -747,8 +712,7 @@
                     "binEdges",
                     "binCounts",
                     "prefigureXML"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 38,
             "refused": [
@@ -778,8 +742,7 @@
             "attributes": 10,
             "missing": {
                 "attribute echo": ["feedbackCodes"],
-                "computed": ["math"],
-                "meta": ["styleNumber"]
+                "computed": ["math"]
             },
             "properties": 15,
             "refused": ["disabled"]
@@ -793,8 +756,7 @@
                     "focused",
                     "choiceMaths",
                     "valueToRecordOnSubmit"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 29,
             "refused": []
@@ -813,7 +775,7 @@
                     "parMax",
                     "parMin"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -877,7 +839,6 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -941,7 +902,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -982,7 +943,6 @@
                     "length",
                     "center"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 46,
@@ -1009,8 +969,7 @@
         "codeEditor": {
             "attributes": 18,
             "missing": {
-                "attribute echo": ["width", "height"],
-                "meta": ["styleNumber"]
+                "attribute echo": ["width", "height"]
             },
             "properties": 20,
             "refused": []
@@ -1030,8 +989,7 @@
                     "hAlign",
                     "topBorder",
                     "endBorder"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 12,
             "refused": []
@@ -1050,7 +1008,6 @@
                     "creditAchieved",
                     "percentCreditAchieved"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness"]
             },
             "properties": 19,
@@ -1070,18 +1027,11 @@
             "attributes": 7,
             "missing": {},
             "properties": 7,
-            "property_errors": [
-                "styleNumber: doenet-w0104",
-                "isResponse: doenet-w0104",
-                "disabled: doenet-w0104"
-            ],
             "refused": ["disabled"]
         },
         "considerAsResponses": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
@@ -1154,7 +1104,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1192,7 +1142,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1225,7 +1175,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1249,33 +1199,25 @@
         },
         "cumulativeMax": {
             "attributes": 14,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
         "cumulativeMin": {
             "attributes": 14,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
         "cumulativeProduct": {
             "attributes": 14,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
         "cumulativeSum": {
             "attributes": 14,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
@@ -1301,7 +1243,7 @@
                     "curvatureChangePoints",
                     "f"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 47,
@@ -1324,7 +1266,6 @@
         "definition": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -1333,8 +1274,7 @@
         "delete": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -1359,7 +1299,6 @@
                     "numDerivatives",
                     "derivVariables"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1379,24 +1318,19 @@
         },
         "description": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": []
         },
         "differences": {
             "attributes": 14,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 13,
             "refused": ["disabled"]
         },
         "displayDoenetML": {
             "attributes": 6,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1409,8 +1343,7 @@
         "div": {
             "attributes": 15,
             "missing": {
-                "computed": ["submitLabel"],
-                "meta": ["styleNumber"]
+                "computed": ["submitLabel"]
             },
             "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
@@ -1430,8 +1363,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 15,
             "refused": ["disabled"]
@@ -1462,7 +1394,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1487,8 +1419,7 @@
         "ellipsis": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -1496,8 +1427,7 @@
         "em": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -1520,7 +1450,6 @@
                     "z",
                     "value"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1564,7 +1493,7 @@
                     "curvatureChangePoints",
                     "f"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 49,
@@ -1602,7 +1531,7 @@
                     "latex",
                     "text"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1637,7 +1566,6 @@
                     "z",
                     "value"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1681,7 +1609,7 @@
                     "formula",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1706,7 +1634,6 @@
         "example": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -1715,7 +1642,6 @@
         "exercise": {
             "attributes": 34,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -1728,7 +1654,6 @@
         "exercises": {
             "attributes": 34,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -1762,7 +1687,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1801,7 +1726,7 @@
                     "numListItems",
                     "list"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1815,26 +1740,18 @@
             "attributes": 6,
             "missing": {},
             "properties": 6,
-            "property_errors": [
-                "styleNumber: doenet-w0104",
-                "isResponse: doenet-w0104",
-                "disabled: doenet-w0104"
-            ],
             "refused": ["updateWith"]
         },
         "feedbackDefinition": {
             "attributes": 8,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
         "figure": {
             "attributes": 8,
             "missing": {
-                "computed": ["caption"],
-                "meta": ["styleNumber"]
+                "computed": ["caption"]
             },
             "properties": 10,
             "refused": []
@@ -1867,7 +1784,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1894,8 +1811,7 @@
         "footnote": {
             "attributes": 6,
             "missing": {
-                "computed": ["text", "footnoteTag"],
-                "meta": ["styleNumber"]
+                "computed": ["text", "footnoteTag"]
             },
             "properties": 9,
             "refused": []
@@ -1919,8 +1835,7 @@
                     "avoidScientificNotation",
                     "immediateValue",
                     "text"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 31,
             "refused": [
@@ -1949,7 +1864,6 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -1971,8 +1885,7 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "allIterates"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 18,
             "refused": ["disabled", "asList", "forceSymbolic", "forceNumeric"]
@@ -2000,7 +1913,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2024,9 +1937,7 @@
         },
         "givenAnswer": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -2043,8 +1954,7 @@
                     "hasAuthorAnnotations",
                     "prefigureXML",
                     "effectiveRenderer"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 49,
             "refused": [
@@ -2057,17 +1967,14 @@
         },
         "group": {
             "attributes": 8,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 3,
             "refused": []
         },
         "hasSameFactoring": {
             "attributes": 22,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -2089,25 +1996,21 @@
         "hint": {
             "attributes": 6,
             "missing": {
-                "computed": ["title"],
-                "meta": ["styleNumber"]
+                "computed": ["title"]
             },
             "properties": 9,
             "refused": []
         },
         "hr": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
         "iff": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -2130,7 +2033,7 @@
             "attributes": 28,
             "missing": {
                 "computed": ["licenseNames", "licenseUrls"],
-                "meta": ["styleNumber", "draggable"]
+                "meta": ["draggable"]
             },
             "properties": 30,
             "refused": ["disabled", "asFileName", "mimeType"]
@@ -2138,8 +2041,7 @@
         "implies": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -2168,8 +2070,7 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "numItems"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": ["disabled", "asList"]
@@ -2177,8 +2078,7 @@
         "insert": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -2198,7 +2098,7 @@
                     "numListItems",
                     "list"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2222,7 +2122,7 @@
                     "math",
                     "latex"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2239,9 +2139,7 @@
         },
         "intersection": {
             "attributes": 7,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 3,
             "refused": ["disabled"]
         },
@@ -2274,7 +2172,7 @@
                     "createIntervals",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2298,7 +2196,6 @@
                     "creditAchieved",
                     "percentCreditAchieved"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness"]
             },
             "properties": 19,
@@ -2317,7 +2214,6 @@
         "ion": {
             "attributes": 9,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2330,7 +2226,6 @@
         "ionicCompound": {
             "attributes": 9,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2344,8 +2239,7 @@
             "attributes": 20,
             "missing": {
                 "attribute echo": ["limits"],
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 23,
             "refused": [
@@ -2367,8 +2261,7 @@
         "isBlank": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -2390,8 +2283,7 @@
         "isInteger": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -2413,8 +2305,7 @@
         "isNumber": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -2437,7 +2328,7 @@
             "attributes": 13,
             "missing": {
                 "computed": ["anchor", "hasLatex", "text", "latex"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2464,7 +2355,7 @@
                     "list",
                     "latex"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2497,7 +2388,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2522,8 +2413,7 @@
         "legend": {
             "attributes": 13,
             "missing": {
-                "computed": ["label"],
-                "meta": ["styleNumber"]
+                "computed": ["label"]
             },
             "properties": 15,
             "refused": [
@@ -2536,8 +2426,7 @@
         "li": {
             "attributes": 15,
             "missing": {
-                "computed": ["submitLabel"],
-                "meta": ["styleNumber"]
+                "computed": ["submitLabel"]
             },
             "properties": 20,
             "refused": ["displayDigitsForCreditAchieved"]
@@ -2558,7 +2447,7 @@
                     "latex",
                     "text"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2580,7 +2469,6 @@
                     "padZeros",
                     "avoidScientificNotation"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 30,
@@ -2594,9 +2482,7 @@
         },
         "list": {
             "attributes": 19,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": [
                 "disabled",
@@ -2608,17 +2494,14 @@
         },
         "lorem": {
             "attributes": 13,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
         "lq": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -2626,8 +2509,7 @@
         "lsq": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -2636,7 +2518,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2648,9 +2530,7 @@
         },
         "match": {
             "attributes": 8,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 3,
             "refused": ["rendered", "asList"]
         },
@@ -2658,8 +2538,7 @@
             "attributes": 26,
             "missing": {
                 "attribute echo": ["excludeMatches"],
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 29,
             "refused": [
@@ -2688,7 +2567,6 @@
                     "numSubmittedResponses",
                     "shortDescription"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness"]
             },
             "properties": 37,
@@ -2714,7 +2592,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2744,7 +2622,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"]
+                "meta": ["draggable"]
             },
             "properties": 53,
             "refused": ["format", "draggable", "anchor", "positionFromAnchor"]
@@ -2777,7 +2655,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2817,8 +2695,7 @@
                     "matrix",
                     "columns",
                     "rows"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 34,
             "refused": [
@@ -2851,7 +2728,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2877,7 +2754,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2890,8 +2767,7 @@
         "mdash": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -2900,7 +2776,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2914,7 +2790,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2947,7 +2823,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -2992,7 +2868,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3018,7 +2894,7 @@
             "attributes": 10,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3051,7 +2927,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3096,7 +2972,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3132,9 +3008,7 @@
         },
         "moduleAttributes": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 3,
             "refused": []
         },
@@ -3142,7 +3016,7 @@
             "attributes": 11,
             "missing": {
                 "computed": ["anchor", "math"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3155,8 +3029,7 @@
         "nbsp": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -3164,8 +3037,7 @@
         "ndash": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -3173,8 +3045,7 @@
         "not": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -3196,7 +3067,6 @@
         "note": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -3206,7 +3076,7 @@
             "attributes": 19,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3219,7 +3089,6 @@
         "objectives": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -3229,7 +3098,6 @@
             "attributes": 20,
             "missing": {
                 "computed": ["equationTag"],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3242,8 +3110,7 @@
         "ol": {
             "attributes": 17,
             "missing": {
-                "computed": ["submitLabel"],
-                "meta": ["styleNumber"]
+                "computed": ["submitLabel"]
             },
             "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
@@ -3251,8 +3118,7 @@
         "option": {
             "attributes": 8,
             "missing": {
-                "attribute echo": ["selectForVariants"],
-                "meta": ["styleNumber"]
+                "attribute echo": ["selectForVariants"]
             },
             "properties": 9,
             "refused": ["selectForVariants", "selectWeight"]
@@ -3260,8 +3126,7 @@
         "or": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -3282,25 +3147,20 @@
         },
         "orbitalDiagram": {
             "attributes": 7,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
         "orbitalDiagramInput": {
             "attributes": 9,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 14,
             "refused": []
         },
         "p": {
             "attributes": 15,
             "missing": {
-                "computed": ["submitLabel"],
-                "meta": ["styleNumber"]
+                "computed": ["submitLabel"]
             },
             "properties": 20,
             "refused": ["displayDigitsForCreditAchieved"]
@@ -3308,17 +3168,14 @@
         "page": {
             "attributes": 6,
             "missing": {
-                "computed": ["asList"],
-                "meta": ["styleNumber"]
+                "computed": ["asList"]
             },
             "properties": 8,
             "refused": []
         },
         "paginator": {
             "attributes": 7,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -3330,8 +3187,7 @@
                     "nextLabel",
                     "pageLabel",
                     "disabledDirectly"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 11,
             "refused": []
@@ -3350,7 +3206,7 @@
                     "parMin",
                     "throughPoints"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 37,
@@ -3373,7 +3229,6 @@
         "paragraphs": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -3382,8 +3237,7 @@
         "parsons": {
             "attributes": 13,
             "missing": {
-                "computed": ["label", "shortDescription", "focused"],
-                "meta": ["styleNumber"]
+                "computed": ["label", "shortDescription", "focused"]
             },
             "properties": 27,
             "refused": ["forAnswer"]
@@ -3391,7 +3245,6 @@
         "part": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -3399,9 +3252,7 @@
         },
         "pegboard": {
             "attributes": 11,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 12,
             "refused": ["disabled"]
         },
@@ -3432,7 +3283,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3477,7 +3328,6 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3504,8 +3354,7 @@
         "pile": {
             "attributes": 8,
             "missing": {
-                "attribute echo": ["rendered"],
-                "meta": ["styleNumber"]
+                "attribute echo": ["rendered"]
             },
             "properties": 3,
             "refused": ["rendered", "asList"]
@@ -3525,7 +3374,7 @@
                     "numListItems",
                     "list"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3549,7 +3398,6 @@
                     "numDimensionsForConstraints",
                     "value"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3582,7 +3430,6 @@
                     "numDimensions",
                     "numSides"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -3614,7 +3461,6 @@
                     "allowDilation",
                     "numDimensions"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 33,
@@ -3627,17 +3473,14 @@
         },
         "pre": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": []
         },
         "premise": {
             "attributes": 7,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -3650,7 +3493,6 @@
                     "showCorrectness",
                     "numSubmittedResponses"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness"]
             },
             "properties": 28,
@@ -3667,7 +3509,6 @@
         "problem": {
             "attributes": 34,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -3680,7 +3521,6 @@
         "problems": {
             "attributes": 34,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -3709,7 +3549,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -3746,7 +3586,6 @@
                     "percentCreditAchieved",
                     "title"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
             },
             "properties": 30,
@@ -3772,8 +3611,7 @@
         "q": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -3781,7 +3619,6 @@
         "question": {
             "attributes": 34,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -3802,7 +3639,7 @@
                     "avoidScientificNotation",
                     "numDimensions"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 25,
@@ -3823,7 +3660,6 @@
                     "numDimensions",
                     "numSides"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -3854,8 +3690,7 @@
         "ref": {
             "attributes": 9,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 11,
             "refused": ["textType"]
@@ -3864,7 +3699,6 @@
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
-                "meta": ["styleNumber"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 15,
@@ -3874,7 +3708,6 @@
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
-                "meta": ["styleNumber"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 16,
@@ -3883,8 +3716,7 @@
         "regionHalfPlane": {
             "attributes": 13,
             "missing": {
-                "computed": ["label"],
-                "meta": ["styleNumber"]
+                "computed": ["label"]
             },
             "properties": 15,
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
@@ -3905,7 +3737,6 @@
                     "circumRadius",
                     "inRadius"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -3934,17 +3765,13 @@
         },
         "repeat": {
             "attributes": 9,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
         "repeatForSequence": {
             "attributes": 15,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
@@ -3963,7 +3790,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4001,7 +3828,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4027,17 +3854,14 @@
         },
         "row": {
             "attributes": 12,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 13,
             "refused": []
         },
         "rq": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -4045,8 +3869,7 @@
         "rsq": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": ["disabled"]
@@ -4061,8 +3884,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 20,
             "refused": ["disabled"]
@@ -4076,8 +3898,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": ["disabled"]
@@ -4104,8 +3925,7 @@
                     "standardDeviations",
                     "variances",
                     "weights"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 32,
             "refused": ["disabled"]
@@ -4119,8 +3939,7 @@
                     "widths",
                     "margins",
                     "vAligns"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 12,
             "refused": []
@@ -4135,8 +3954,7 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "numItems"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": ["disabled", "asList"]
@@ -4144,7 +3962,6 @@
         "section": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -4156,12 +3973,6 @@
                 "computed": ["numItems"]
             },
             "properties": 8,
-            "property_errors": [
-                "styleNumber: doenet-w0104",
-                "isResponse: doenet-w0104",
-                "hidden: doenet-w0104",
-                "disabled: doenet-w0104"
-            ],
             "refused": ["disabled"]
         },
         "selectFromSequence": {
@@ -4173,8 +3984,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": ["disabled"]
@@ -4188,8 +3998,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": ["disabled"]
@@ -4216,8 +4025,7 @@
                     "standardDeviations",
                     "variances",
                     "weights"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 32,
             "refused": ["disabled"]
@@ -4231,8 +4039,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": ["disabled"]
@@ -4273,7 +4080,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4299,26 +4106,21 @@
         },
         "setup": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 3,
             "refused": []
         },
         "shortDescription": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 9,
             "refused": []
         },
         "shuffle": {
             "attributes": 8,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
@@ -4331,8 +4133,7 @@
                     "widths",
                     "margins",
                     "vAligns"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 12,
             "refused": []
@@ -4365,7 +4166,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4392,8 +4193,7 @@
         "slider": {
             "attributes": 24,
             "missing": {
-                "computed": ["label", "items"],
-                "meta": ["styleNumber"]
+                "computed": ["label", "items"]
             },
             "properties": 26,
             "refused": ["type", "rotateTickLabels"]
@@ -4401,7 +4201,6 @@
         "slopeField": {
             "attributes": 16,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 16,
@@ -4409,26 +4208,21 @@
         },
         "solution": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "solveEquations": {
             "attributes": 10,
             "missing": {
-                "computed": ["variables"],
-                "meta": ["styleNumber"]
+                "computed": ["variables"]
             },
             "properties": 12,
             "refused": ["disabled"]
         },
         "sort": {
             "attributes": 11,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
@@ -4441,8 +4235,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": ["disabled"]
@@ -4450,17 +4243,14 @@
         "span": {
             "attributes": 15,
             "missing": {
-                "computed": ["submitLabel"],
-                "meta": ["styleNumber"]
+                "computed": ["submitLabel"]
             },
             "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
         },
         "split": {
             "attributes": 9,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 3,
             "refused": ["disabled"]
         },
@@ -4476,8 +4266,7 @@
                     "pointsInCells",
                     "pointsInRows",
                     "pointsInColumns"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 28,
             "property_errors": [
@@ -4490,17 +4279,14 @@
         "sq": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
         },
         "stack": {
             "attributes": 6,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": []
         },
@@ -4527,7 +4313,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4563,7 +4349,6 @@
                     "creditAchieved",
                     "percentCreditAchieved"
                 ],
-                "meta": ["styleNumber"],
                 "style": ["colorCorrectness"]
             },
             "properties": 19,
@@ -4582,8 +4367,7 @@
         "stickyGroup": {
             "attributes": 13,
             "missing": {
-                "computed": ["label"],
-                "meta": ["styleNumber"]
+                "computed": ["label"]
             },
             "properties": 15,
             "refused": ["applyStyleToLabel", "maskLabel", "angleThreshold"]
@@ -4596,16 +4380,13 @@
         },
         "stylePalette": {
             "attributes": 7,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
         "subsection": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -4639,7 +4420,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4661,8 +4442,7 @@
         "subsetOfRealsInput": {
             "attributes": 11,
             "missing": {
-                "computed": ["label"],
-                "meta": ["styleNumber"]
+                "computed": ["label"]
             },
             "properties": 17,
             "refused": []
@@ -4676,8 +4456,7 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 13,
             "refused": [
@@ -4690,7 +4469,6 @@
         "subsubsection": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -4719,7 +4497,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4744,25 +4522,21 @@
         "summaryStatistics": {
             "attributes": 12,
             "missing": {
-                "computed": ["statisticsToDisplay"],
-                "meta": ["styleNumber"]
+                "computed": ["statisticsToDisplay"]
             },
             "properties": 25,
             "refused": ["disabled"]
         },
         "table": {
             "attributes": 8,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 10,
             "refused": []
         },
         "tabular": {
             "attributes": 14,
             "missing": {
-                "attribute echo": ["width", "height"],
-                "meta": ["styleNumber"]
+                "attribute echo": ["width", "height"]
             },
             "properties": 16,
             "refused": []
@@ -4770,8 +4544,7 @@
         "tag": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -4779,8 +4552,7 @@
         "tagc": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -4788,8 +4560,7 @@
         "tage": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -4804,8 +4575,7 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "numItems"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 14,
             "refused": ["disabled"]
@@ -4813,7 +4583,6 @@
         "task": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -4822,8 +4591,7 @@
         "term": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 8,
             "refused": []
@@ -4832,7 +4600,7 @@
             "attributes": 12,
             "missing": {
                 "computed": ["anchor", "words", "characters", "list"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4854,7 +4622,7 @@
                     "characters",
                     "list"
                 ],
-                "meta": ["styleNumber", "draggable"]
+                "meta": ["draggable"]
             },
             "properties": 30,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
@@ -4862,7 +4630,6 @@
         "theorem": {
             "attributes": 33,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
@@ -4871,8 +4638,7 @@
         "title": {
             "attributes": 6,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 9,
             "refused": []
@@ -4892,7 +4658,6 @@
                     "numDimensions",
                     "numSides"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "styleDescription",
                     "styleDescriptionWithNoun",
@@ -4914,7 +4679,7 @@
             "attributes": 14,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["styleNumber", "draggable"]
+                "meta": ["draggable"]
             },
             "properties": 12,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
@@ -4922,8 +4687,7 @@
         "ul": {
             "attributes": 17,
             "missing": {
-                "computed": ["submitLabel"],
-                "meta": ["styleNumber"]
+                "computed": ["submitLabel"]
             },
             "properties": 19,
             "refused": ["displayDigitsForCreditAchieved"]
@@ -4932,7 +4696,7 @@
             "attributes": 18,
             "missing": {
                 "computed": ["anchor"],
-                "meta": ["styleNumber", "draggable"]
+                "meta": ["draggable"]
             },
             "properties": 13,
             "refused": ["draggable", "anchor", "positionFromAnchor"]
@@ -4960,7 +4724,7 @@
                     "columns",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4984,9 +4748,7 @@
         },
         "variantControl": {
             "attributes": 12,
-            "missing": {
-                "meta": ["styleNumber"]
-            },
+            "missing": {},
             "properties": 7,
             "refused": ["disabled"]
         },
@@ -5001,7 +4763,6 @@
                     "avoidScientificNotation",
                     "latex"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -5023,7 +4784,6 @@
         "vectorField": {
             "attributes": 17,
             "missing": {
-                "meta": ["styleNumber"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 17,
@@ -5039,8 +4799,7 @@
                     "duration",
                     "secondsWatched",
                     "fractionWatched"
-                ],
-                "meta": ["styleNumber"]
+                ]
             },
             "properties": 20,
             "refused": ["disabled", "aspectRatio"]
@@ -5048,8 +4807,7 @@
         "when": {
             "attributes": 19,
             "missing": {
-                "computed": ["fractionSatisfied", "conditionSatisfied", "text"],
-                "meta": ["styleNumber"]
+                "computed": ["fractionSatisfied", "conditionSatisfied", "text"]
             },
             "properties": 24,
             "refused": [
@@ -5097,7 +4855,6 @@
                     "extremumLocations",
                     "extremumValues"
                 ],
-                "meta": ["styleNumber"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -5161,7 +4918,7 @@
                     "z",
                     "numListItems"
                 ],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -5189,7 +4946,7 @@
             "attributes": 13,
             "missing": {
                 "computed": ["anchor", "hasLatex", "text", "latex"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -5209,8 +4966,7 @@
         "xor": {
             "attributes": 18,
             "missing": {
-                "computed": ["text"],
-                "meta": ["styleNumber"]
+                "computed": ["text"]
             },
             "properties": 21,
             "refused": [
@@ -5233,7 +4989,7 @@
             "attributes": 13,
             "missing": {
                 "computed": ["anchor", "hasLatex", "text", "latex"],
-                "meta": ["styleNumber", "draggable"],
+                "meta": ["draggable"],
                 "style": [
                     "textColor",
                     "backgroundColor",

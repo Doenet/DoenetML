@@ -3350,6 +3350,46 @@ fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
     }
 }
 
+/// A function drawn in text is its formula, typeset inline
+/// (function.text, CORE-REQUESTS row 123), not a math with no LaTeX,
+/// which the prototype typeset as the word `undefined`. Its formula is
+/// read here where something reads it (`$f.formula`): one nothing else
+/// reads is not yet live in text (#3645).
+#[test]
+fn a_function_in_text_is_drawn_as_its_formula() {
+    let doc = load(
+        r#"<p><function name="f">x^2+1</function></p><p>$f.formula</p>
+           <graph><function name="g">2x</function></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let f = props(element(&root, &v, &doc, "f"));
+    assert_eq!(f["latex"], Value::from("x^{2} + 1"));
+    assert_eq!(f["renderMode"], Value::from("inline"));
+    // In a graph it is its curve, as before.
+    let g = props(element(&root, &v, &doc, "g"));
+    assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
+}
+
+/// An element the author named in a matrix input's label keeps its name as
+/// its html id, as one in another input's label does (#3348), though the
+/// names of a matrix input's children are its rows'.
+#[test]
+fn a_named_element_in_a_matrix_inputs_label_keeps_its_name() {
+    let doc = load(
+        r#"<p><booleanInput name="bi"><label>Keep <insert name="i1">B</insert></label></booleanInput></p>
+<p><matrixInput name="mxi"><label>Matrix <insert name="i2">E</insert></label></matrixInput></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for name in ["i1", "i2"] {
+        let FlatDastElement::Element { data, .. } = element(&root, &view, &doc, name) else {
+            panic!("{name}: an error box");
+        };
+        assert_eq!(data.html_id.as_deref(), Some(name));
+    }
+}
+
 /// An image in a graph is drawn at its anchor, which a drag moves, as
 /// wide in the graph's units as its width written in pixels, else that
 /// percent of the graph's width, else its size's, as the current core's

@@ -1,7 +1,7 @@
 {
     "concepts/essentialConcepts.mdx#7c5aae89a4": {
         "ref": "#2995",
-        "reason": "a size written with a reference is doenet-e0090 (sizes are read at load) and boxes the input; an unreadable size on an extend takes the default, not its source's",
+        "reason": "an unreadable size on an extend takes the default, not its source's; and no warning or info at a size written with a reference",
         "fails": [
             "renders cp: width",
             "no warning at \"width=\\\"$m\\\"\"",

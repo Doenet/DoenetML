@@ -7,6 +7,7 @@ import {
 } from "@doenet/utils";
 import { coreFactoryOrDefault } from "./defaultCore";
 import { HeadlessError } from "./errors";
+import { isCellsReport } from "../../doenetml-worker/src/cells/headless";
 
 export type GradeStateOptions = {
     /** Viewer flags to run the document with, as `DoenetViewer` takes them. */
@@ -188,6 +189,15 @@ async function checkSavedState({
     attemptNumber?: number;
     dataFormatVersion: string;
 }) {
+    if (isCellsReport(state)) {
+        return checkCellsReport({
+            state,
+            doenetML,
+            variantIndex,
+            attemptNumber,
+            dataFormatVersion,
+        });
+    }
     if (state.data_format_version !== dataFormatVersion) {
         throw new HeadlessError(
             "dataFormatVersion",
@@ -221,15 +231,7 @@ async function checkSavedState({
         );
     }
 
-    if (typeof state.cid === "string" && state.cid !== "") {
-        const cid = await cidFromText(doenetML);
-        if (state.cid !== cid) {
-            throw new HeadlessError(
-                "documentMismatch",
-                `The saved state was written for a different document source (cid ${state.cid}; this document is ${cid}).`,
-            );
-        }
-    }
+    await checkCid(state, doenetML);
 
     // The JavaScript core records the variant in `generatedVariantString`;
     // the cells core, as `variantIndex`.
@@ -253,6 +255,74 @@ async function checkSavedState({
         );
     }
 
+    if (
+        attemptNumber !== undefined &&
+        typeof state.attemptNumber === "number" &&
+        state.attemptNumber !== attemptNumber
+    ) {
+        throw new HeadlessError(
+            "attemptMismatch",
+            `The saved state is for attempt ${state.attemptNumber}, not the attempt ${attemptNumber} asked for.`,
+        );
+    }
+}
+
+/** A state written for another document source (`cid`) is refused; a state
+ * without one is taken. */
+async function checkCid(state: HeadlessSavedState, doenetML: string) {
+    if (typeof state.cid === "string" && state.cid !== "") {
+        const cid = await cidFromText(doenetML);
+        if (state.cid !== cid) {
+            throw new HeadlessError(
+                "documentMismatch",
+                `The saved state was written for a different document source (cid ${state.cid}; this document is ${cid}).`,
+            );
+        }
+    }
+}
+
+/**
+ * The checks for a cells viewer's state report (`coreKind` "cells", the
+ * core's state under `state`), as a host stores what the cells viewer
+ * reports: graded only by the cells core of the release that wrote it, for
+ * the same document, variant and attempt.
+ */
+async function checkCellsReport({
+    state,
+    doenetML,
+    variantIndex,
+    attemptNumber,
+    dataFormatVersion,
+}: {
+    state: HeadlessSavedState & {
+        release: string;
+        variantIndex: number;
+    };
+    doenetML: string;
+    variantIndex: number;
+    attemptNumber?: number;
+    dataFormatVersion: string;
+}) {
+    // The cells core's factory names its release (`cells-<release>`).
+    if (!dataFormatVersion.startsWith("cells-")) {
+        throw new HeadlessError(
+            "dataFormatVersion",
+            `The saved state was written by the cells core; this core reads only ${JSON.stringify(dataFormatVersion)}. States are not converted between cores.`,
+        );
+    }
+    if (`cells-${state.release}` !== dataFormatVersion) {
+        throw new HeadlessError(
+            "dataFormatVersion",
+            `The saved state was written by cells core release ${JSON.stringify(state.release)}; this core is ${JSON.stringify(dataFormatVersion.slice("cells-".length))}, and restores only its own release's states.`,
+        );
+    }
+    await checkCid(state, doenetML);
+    if (state.variantIndex !== variantIndex) {
+        throw new HeadlessError(
+            "variantMismatch",
+            `The saved state is for variant ${state.variantIndex}, not the variant ${variantIndex} asked for.`,
+        );
+    }
     if (
         attemptNumber !== undefined &&
         typeof state.attemptNumber === "number" &&

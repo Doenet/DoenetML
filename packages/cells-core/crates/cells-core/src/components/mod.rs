@@ -189,6 +189,7 @@ component_types! {
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
     CappedNumberList => values::capped_number_list::DEFINITION,
+    IndexOfList => operators::index_of::list::DEFINITION,
     CappedTextList => values::capped_text_list::DEFINITION,
     CappedBooleanList => values::capped_boolean_list::DEFINITION,
     CappedMathList => values::capped_math_list::DEFINITION,
@@ -1570,6 +1571,19 @@ impl ComponentType {
     /// `fixLocation` does not hold (ADR 0087).
     pub fn holds_a_boolean(self, name: &str) -> bool {
         self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
+    }
+
+    /// The table position of the style number every type has, before the
+    /// flags that hold it (ADR 0126); none on a type with no props (the
+    /// refused box).
+    pub fn style_prop(self) -> Option<usize> {
+        self.hold_prop(0).map(|pi| pi - 1)
+    }
+
+    /// Whether the style number every type has is the type's
+    /// `styleNumber`: it declares none of its own (a `<series>` does).
+    pub fn style_is_trailing(self) -> bool {
+        self.style_prop().is_some() && self.prop_index("styleNumber") == self.style_prop()
     }
 
     /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0),

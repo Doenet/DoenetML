@@ -725,6 +725,13 @@ impl Derived {
     }
 }
 
+/// Whether `name` is a derived prop of every type (`EVERY_TYPE`): a
+/// collection's own (`$s.disabled` of a select is the select's), not its
+/// items' (LISTS-2.3).
+pub(crate) fn of_every_type(name: &str) -> bool {
+    DERIVED.iter().any(|d| d.of.is_empty() && d.name == name)
+}
+
 /// Row `op`'s reading up the tree, if it reads one.
 pub(crate) fn up_of(op: u8) -> Option<Up> {
     DERIVED[op as usize].up
