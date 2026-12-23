@@ -2809,6 +2809,7 @@ impl<'a> SourceReader<'a> {
         if let (At::Elem(e), None, false) = (at, &prop, after_iface)
             && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
             && !self.choice(cid).reactive
+            && !ar.whole_select
         {
             self.picks_one(cid, &display.to_string())?;
             steps.push(Step::Item(

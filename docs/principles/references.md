@@ -3061,13 +3061,11 @@ steps:
     - { do: typeMath, name: me, value: "y", expect: { shows: "[y]\ny y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3 | y, 3\n[y]\ny y y y y\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3\ny, 3" } }
 expectedFailures:
     cells:
-        ref: "#4437, #3893"
-        reason: "a name inside an extend of a list is an unknown property (#4437), and an extend of a conditional or a select is refused (cells-banned, #3893)"
+        ref: "#4437"
+        reason: "a name inside an extend of a list is an unknown property (#4437); an extend of a select now shows its picks (ADR 0139)"
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-unknown-prop"
-            - "after the load: unexpected error cells-path-too-deep"
-            - "after the load: unexpected error cells-banned"
             - "after step 1 (typeMath)"
 ```
 

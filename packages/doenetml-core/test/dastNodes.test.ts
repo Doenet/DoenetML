@@ -22,6 +22,26 @@ describe("the dast-nodes entry", () => {
         expect(dastNodes(root)).toEqual([root, text, p]);
     });
 
+    it("numbers an element's attributes before its children, whichever its object lists first (#4346)", () => {
+        const cond = { type: "text", value: "true" };
+        const kid = { type: "text", value: "shown" };
+        // As the normalizer makes a `<case>`: children listed first.
+        const c = {
+            type: "element",
+            name: "case",
+            children: [kid],
+            attributes: {
+                condition: {
+                    type: "attribute",
+                    name: "condition",
+                    children: [cond],
+                },
+            },
+        };
+        const root = { type: "root", children: [c] };
+        expect(dastNodes(root)).toEqual([root, cond, kid, c]);
+    });
+
     it("imports nothing but its own module", () => {
         for (const file of [
             "src/dastNodes.ts",
