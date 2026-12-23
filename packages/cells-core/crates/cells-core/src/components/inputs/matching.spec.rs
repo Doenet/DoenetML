@@ -133,4 +133,24 @@ spec! {
         act("m", "setMatch", [1, 1])
         expect { "m.matchState" = 0 }
     }
+
+    // Its own `showCorrectness` and `colorCorrectness`, else its
+    // container's (answer.show-correctness, INHERITANCE-1.5); its
+    // `submitLabel` is the renderer's.
+    case "a matching's own showCorrectness hides its item feedback" {
+        doenet r#"<matching name="m" shuffleOrder="false" showItemFeedback showCorrectness="false" submitLabel="Go">
+                    <match><premise>A</premise><response>1</response></match>
+                    <match><premise>B</premise><response>2</response></match>
+                  </matching>
+                  <section showCorrectness="false" name="s">
+                    <matching name="n"><match><premise>A</premise><response>1</response></match></matching>
+                  </section>
+                  <matching name="o" colorCorrectness="false"><match><premise>A</premise><response>1</response></match></matching>"#;
+        act("m", "setMatch", [1, 2])
+        act("m", "submitAnswer")
+        expect {
+            "m.numItemFeedback" = 0, "m.showCorrectness" = 0,
+            "n.showCorrectness" = 0, "o.showCorrectness" = 1, "o.colorCorrectness" = 0
+        }
+    }
 }
