@@ -4114,11 +4114,10 @@ expectedFailures:
             - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#4235, #4192, #4563"
-        reason: "a sum and a count of an empty list are NaN, and the sum has no warning; a text holding the empty list of texts is a blank, ＿ (#4563)"
+        ref: "#4563"
+        reason: "a text holding the empty list of texts is a blank, ＿"
         fails:
             - "after the load: t shows"
-            - "after the load: c shows"
 ```
 
 ```yaml case
