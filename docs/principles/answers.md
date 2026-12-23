@@ -3499,11 +3499,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3709"
-        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed; no numSubmittedResponses (#2991)"
+        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><group><award><when>$mi = 2</when>'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -3533,16 +3532,6 @@ expectedFailures:
         fails:
             - 'no info at "$l[$i]"'
             - 'no info at "$l[$j]"'
-    cells:
-        ref: "#3679"
-        reason: "referencesAreResponses with an index is refused, and the answer is boxed; no info (#3075)"
-        fails:
-            - "after the load: shows"
-            - 'no info at "$l[$i]"'
-            - 'no info at "$l[$j]"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

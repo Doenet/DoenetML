@@ -189,12 +189,12 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
 expectedFailures:
     cells:
-        ref: "#3691"
-        reason: "only the first choice chosen is shown; choiceTexts is not a property (#2995), so the comparisons are bad math"
+        ref: "#3691, #4279, #3984"
+        reason: "only the first choice chosen is shown; a text list in a math is refused (#4279), and an indexOf whose target is a list is an arity error (#3984)"
         fails:
             - "after the load (variant 1): p shows"
-            - 'unexpected error cells-bad-math at "<boolean>$ci.selectedValues = $ci.choiceTexts</boolean>'
-            - 'unexpected error cells-bad-math at "<boolean><indexOf type=\"text\" target=\"$ci.selectedValues\"'
+            - 'unexpected error cells-unsupported at "<boolean>$ci.selectedValues = $ci.choiceTexts</boolean>'
+            - 'unexpected error cells-arity-mismatch at "<indexOf type=\"text\" target=\"$ci.selectedValues\">'
             - "after step 1 (choose) (variant 1): p shows"
             - "after step 2 (choose) (variant 1): p shows"
             - "after step 2 (choose) (variant 1): q shows"
@@ -383,12 +383,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3694"
-        reason: "a <shuffle> or a <sort> among the choices is an error, and there is no choice input"
+        reason: "a <shuffle> or a <sort> among the choices is an error, and there is no choice input, so the indexOf reading its choices is refused"
         fails:
             - "after the load (variant 1): p shows"
             - 'unexpected error cells-unsupported at "<choiceInput name=\"sh\"><shuffle><choice name=\"e1\"'
             - 'unexpected error cells-unsupported at "<choiceInput name=\"so\"><sort sortByProp=\"text\"'
-            - 'unexpected error cells-unknown-prop at "$sh.choiceTexts"'
+            - 'unexpected error cells-unsupported at "<indexOf type=\"text\" target=\"$sh\">'
             - 'after step 1 (choose) (variant 1): Error: "sh" is a <_error>: a choose step chooses in a choice input'
             - "after the load (variant 2): p shows"
             - 'after step 1 (choose) (variant 2): Error: "sh" is a <_error>: a choose step chooses in a choice input'
@@ -507,23 +507,14 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«j» «j» «j» false false false true false true" }, { name: q, shows: "true" }] }
 expectedFailures:
     cells:
-        ref: "#3690"
-        reason: "the choices are drawn in written order but chosen by the shuffled one; inline, shuffleOrder and choiceTexts are not properties (#2995); an extend draws no choices (#3692)"
+        ref: "#3692"
+        reason: "an extend draws no choices: its selectedIndex stays blank, and nothing can be chosen in it"
         fails:
-            - "after the load (variant 1): p shows"
-            - 'unexpected error cells-unknown-prop at "$cy.inline"'
-            - 'unexpected error cells-unknown-prop at "$cy.shuffleOrder"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after step 1 (choose) (variant 1): p shows"
-            - "after step 1 (choose) (variant 1): q shows"
             - 'after step 2 (choose) (variant 1): Error: no choice of "cy" shows "mouse": it shows []'
-            - "after the load (variant 2): p shows"
             - "after step 1 (choose) (variant 2): p shows"
-            - "after step 1 (choose) (variant 2): q shows"
             - 'after step 2 (choose) (variant 2): Error: no choice of "cy" shows "mouse": it shows []'
-            - "after the load (variant 3): p shows"
             - "after step 1 (choose) (variant 3): p shows"
-            - "after step 1 (choose) (variant 3): q shows"
             - 'after step 2 (choose) (variant 3): Error: no choice of "cy" shows "mouse": it shows []'
 ```
 
@@ -958,33 +949,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute, and choiceTexts not a property; an extend draws no choices (#3692)"
+        reason: "bindValueTo with selectMultiple is unsupported: the first input is an error, and there is nothing to choose in"
         fails:
             - "after the load (variant 3): o shows"
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder '
-            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"cs\" bindValueTo=\"$ts\" shuffleOrder>'
-            - 'unexpected error cells-unknown-prop at "$cs.choiceTexts"'
-            - "after step 1 (choose) (variant 3): o shows"
-            - "after step 1 (choose) (variant 3): ti shows"
-            - "after step 2 (typeText) (variant 3): q shows"
-            - "after step 3 (typeText) (variant 3): cs shows"
-            - "after step 3 (typeText) (variant 3): q shows"
-            - 'after step 4 (choose) (variant 3): Error: no choice of "cx" shows "cat": it shows []'
+            - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple>'
+            - 'after step 1 (choose) (variant 3): Error: "ci" is a <_error>: a choose step chooses in a choice input'
             - "after the load (variant 7): o shows"
-            - "after step 1 (choose) (variant 7): o shows"
-            - "after step 1 (choose) (variant 7): ti shows"
-            - "after step 2 (typeText) (variant 7): q shows"
-            - "after step 3 (typeText) (variant 7): cs shows"
-            - "after step 3 (typeText) (variant 7): q shows"
-            - 'after step 4 (choose) (variant 7): Error: no choice of "cx" shows "cat": it shows []'
+            - 'after step 1 (choose) (variant 7): Error: "ci" is a <_error>: a choose step chooses in a choice input'
             - "after the load (variant 9): o shows"
-            - "after step 1 (choose) (variant 9): o shows"
-            - "after step 1 (choose) (variant 9): ti shows"
-            - "after step 2 (typeText) (variant 9): q shows"
-            - "after step 3 (typeText) (variant 9): cs shows"
-            - "after step 3 (typeText) (variant 9): q shows"
-            - 'after step 4 (choose) (variant 9): Error: no choice of "cx" shows "cat": it shows []'
+            - 'after step 1 (choose) (variant 9): Error: "ci" is a <_error>: a choose step chooses in a choice input'
 ```
 
 ```yaml case
@@ -1512,13 +1485,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4574"
-        reason: "the reference among the choices is an error, and the answer isn't made; a bare $c is its text (#3979); choiceTexts is not a property (#2995)"
+        reason: "the reference among the choices is an error, and the answer isn't made; a bare $c is its text (#3979)"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "$c1"'
             - 'after the load: no warning at "$c2"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><choiceInput name=\"ci\">$c1 $c2'
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - 'after step 1 (choose): Error: "ci" does not resolve: notFound'
 ```
 

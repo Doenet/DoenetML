@@ -731,12 +731,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3694"
-        reason: "a <shuffle> among the choices is an error, and there is no choice input; a choice has no submitted (#3755)"
+        reason: "a <shuffle> among the choices is an error, and there is no choice input"
         fails:
             - "after the load (variant 1): shows"
             - 'unexpected error cells-unsupported at "<answer name=\"ans1\"><choiceInput name=\"ci1\"><choice '
             - 'unexpected error cells-unsupported at "<answer name=\"ans2\"><choiceInput name=\"ci2\"><choice '
-            - 'unexpected error cells-unknown-prop at "$cat2.submitted"'
             - 'after step 1 (choose) (variant 1): Error: "ci1" does not resolve: notFound'
             - "after the load (variant 2): shows"
             - 'after step 1 (choose) (variant 2): Error: "ci1" does not resolve: notFound'
@@ -837,7 +836,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
-            - 'unexpected error cells-unknown-prop at "$f.hidden"'
             - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
 ```
@@ -1276,10 +1274,9 @@ expectedFailures:
             - 'no warning at "feedbackCodes=\"noSuchCode\""'
     cells:
         ref: "#3767"
-        reason: "an extend of a feedback is refused, and a code naming no text gets no warning (#3769)"
+        reason: "an extend of a feedback is refused"
         fails:
             - "after the load: shows"
-            - 'no warning at "feedbackCodes=\"noSuchCode\""'
             - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
             - "after step 2 (submit): shows"
 ```
