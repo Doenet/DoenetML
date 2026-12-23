@@ -1660,13 +1660,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The references in `nodes`, the element's content, by their place
     /// among them, that its `referencesAreFunctionSymbols` names, as a
     /// `<math>`'s (`Outline::ref_functions`, #2986): each one written as
-    /// one of the references listed. None when it writes none.
+    /// one of the references listed. None when it writes none. With no
+    /// `nodes`, its children's.
     pub(crate) fn ref_function_symbols(&self, nodes: &[NodeId]) -> Vec<u32> {
         let node = self.node();
         let d = self.p.rd.dast;
         if node == NodeId::NONE {
             return Vec::new();
         }
+        let nodes = if nodes.is_empty() {
+            d.children(node)
+        } else {
+            nodes
+        };
         let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
             return Vec::new();
         };

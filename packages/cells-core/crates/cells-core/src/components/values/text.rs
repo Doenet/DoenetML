@@ -88,15 +88,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// A text operator's `math` and `number`, from its value at `value` (a
-/// `<pluralize>`'s, an `<extractMathOperator>`'s), as a `<text>`'s: its
-/// text read as math, and that math's number, NaN where it has none.
-/// Each made only where read (ADR 0127).
+/// `<pluralize>`'s, an `<extractMathOperator>`'s, a `<latex>`'s), as a
+/// `<text>`'s: its text read as math, as LaTeX when `is_latex`, and that
+/// math's number, NaN where it has none. Each made only where read (ADR
+/// 0127).
 pub(crate) fn math_of_text(
     ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     value: Port,
+    is_latex: bool,
 ) -> (Wire, Wire) {
-    let as_math = || Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![value]);
+    let read = if is_latex {
+        SymKind::LatexAsMath
+    } else {
+        SymKind::TextAsMath
+    };
+    let as_math = || Source::computed(OpSpec::Sym(read), vec![value]);
     let math = match ctx.reads_prop("math") {
         true => as_math().into(),
         false => Wire::absent(),

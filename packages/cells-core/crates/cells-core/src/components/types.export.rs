@@ -164,14 +164,6 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
         &["matchPartial", "splitSymbols", "parseScientificNotation"],
     ),
     ("when", &["matchPartial"]),
-    // The references a one-input operator over math reads as function
-    // symbols in its text, as a `<math>` does (`over_math::reading`).
-    ("abs", &["referencesAreFunctionSymbols"]),
-    ("sign", &["referencesAreFunctionSymbols"]),
-    ("floor", &["referencesAreFunctionSymbols"]),
-    ("ceil", &["referencesAreFunctionSymbols"]),
-    ("round", &["referencesAreFunctionSymbols"]),
-    ("setSmallToZero", &["referencesAreFunctionSymbols"]),
     // A conditional's one case written on itself (`condition`), its
     // feedback form's too (outline/choice.rs, #3765).
     ("conditionalContent", &["condition"]),
@@ -376,7 +368,12 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     }
     // A type whose own text is read as math reads the references named
     // function symbols in it (`math_read`, #2986).
-    if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
+    // So does a math operator, in its text (`over_math::reading`), its
+    // operands (`PlanCtx::read_as`) and the `<math>`s in it
+    // (`Outline::math_read`).
+    if matches!(def.settle, Some(crate::components::Settle::FromMathText(_)))
+        || crate::components::operators::over_math::gives_function_refs(t)
+    {
         add("referencesAreFunctionSymbols", None);
     }
     // The compare attributes, on what compares nothing by them, and on a
