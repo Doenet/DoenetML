@@ -4945,13 +4945,6 @@ expect: { shows: "1, 2 \\langle 1, 2 \\rangle" }
 name: the points of a repeat in brackets are a tuple of vectors
 doenetML: <math>(<repeat for="1 2" valueName="n"><point>($n, $n^2)</point></repeat>)</math>
 expect: { shows: "((1,1),(2,4))" }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused: an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>(<repeat for=\"1 2\" valueName=\"n\"><point>($n, $n^2)</point></repeat>)</math>"'
 ```
 
 ```yaml case

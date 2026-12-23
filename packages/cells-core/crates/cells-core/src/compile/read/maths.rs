@@ -364,6 +364,34 @@ impl SourceReader<'_> {
             .then_some((gt, ge))
     }
 
+    /// The group reference `p`, planned from `t`, names, when it holds
+    /// text alone (`<group>1, 2</group>`): read where it is read as that
+    /// text (PLACEMENT-1.1, #3668).
+    pub(in crate::compile) fn group_of_text(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (gt, ge) = self.static_target(ar, t, p)?;
+        let el = &self.outlined(gt).elems[ge.index()];
+        if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+            return None;
+        }
+        let mut text = false;
+        for c in &el.children {
+            match *c {
+                Child::Text(s) => text |= !self.dast.strings.get(s).trim().is_empty(),
+                _ => return None,
+            }
+        }
+        text.then_some((gt, ge))
+    }
+
     /// What reference `p`, planned from `t`, names, when it is a group of
     /// several written with text and elements alone, as math tokens: its
     /// text tokenized, each element a cell read through the group, and the
@@ -376,7 +404,9 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<(Vec<Token>, Vec<RefId>)> {
-        let (gt, ge) = self.group_of_several(ar, t, p)?;
+        let (gt, ge) = self
+            .group_of_several(ar, t, p)
+            .or_else(|| self.group_of_text(ar, t, p))?;
         let plan = ar.refs[p.index()].clone();
         let el = self.outlined(gt).elems[ge.index()].clone();
         let mut toks = Vec::new();
@@ -751,6 +781,14 @@ impl SourceReader<'_> {
             .iter()
             .any(|&m| self.dast.kind(m) == NodeKind::Element)
             || plans.iter().any(|p| ar.group_refs.contains(p))
+            // A reference read as text it inlines (a group of text, #3668):
+            // not one plan per reference written.
+            || plans.len()
+                != mt
+                    .macros
+                    .iter()
+                    .filter(|&&m| self.dast.kind(m) == NodeKind::Macro)
+                    .count()
         {
             if opts.is_some() {
                 return Err(Error::Unsupported(

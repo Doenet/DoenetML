@@ -3340,11 +3340,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select whose options hold text, a group of text, or a conditional content holding a list is no list in math (cells-bad-math, cells-no-default-prop)"
+        reason: "a bare reference to a select whose options hold text, or to a conditional content with no else holding a list, is no list in math (cells-bad-math)"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
             - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
             - "after step 1 (typeMath): unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
@@ -5058,12 +5057,6 @@ expect:
     shows: "[answer] ⟦e0078⟧ [answer]"
     diagnostics:
         - { level: error, marks: <award extend="$aw"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "cells-unsupported at the answer holding it, not e0078 at the award"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5087,14 +5080,6 @@ expect:
     shows: "[] ⟦e0078⟧ []"
     diagnostics:
         - { level: error, marks: <choice extend="$c"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "no error: the extended choice is made"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choice extend=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput><choice extend=\"$c\"/><choice>d</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -5108,16 +5093,6 @@ expect:
     diagnostics:
         - { level: error, marks: <choice extend="$c"/>, code: doenet-e0078 }
         - { level: error, marks: <choice copyWithState="$d"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "the error at an extend or copyWithState of a choice is at its choiceInput, which is made an error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<choice extend=\"$c\"/>"'
-            - 'after the load: no error at "<choice copyWithState=\"$d\"/>"'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\">'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"cj\">'
 ```
 
 ```yaml case
@@ -5131,14 +5106,6 @@ expect:
     diagnostics:
         - { level: error, marks: <award name="aw2" copyWithState="$aw"/>, code: doenet-e0078 }
         - { level: error, marks: <choice copyWithState="$c"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "the award's error box is shown inside the answer, and the choice's error marks and boxes the whole choiceInput"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choice copyWithState=\"$c\"/>'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\"><choice name=\"c\">'
 ```
 
 ```yaml case
@@ -5148,12 +5115,6 @@ expect:
     shows: "[] ⟦e0078⟧ [answer]"
     diagnostics:
         - { level: error, marks: '<award extend="$r[1].aw"/>', code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "the error box is shown inside the answer, after it, not before it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5169,7 +5130,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "the answer draws a check-work button though it has nothing to check, and the <Award>'s box in it shows no code"
+        reason: "the answer, which has nothing to check, draws as an answer with its button, where an empty box is expected"
         fails:
             - "after the load: shows"
 ```
