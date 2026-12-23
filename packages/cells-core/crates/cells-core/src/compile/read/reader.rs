@@ -90,6 +90,11 @@ pub(in crate::compile) struct Arenas {
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
     /// Elsewhere it is refused.
     pub(in crate::compile) whole_grid: bool,
+    /// Whether a bare `$s` of a select names the whole select, not the one
+    /// option it picks: only where the select is shown again, an extend
+    /// of it or a bare reference as content (ADR 0140). Elsewhere a select
+    /// of several needs an index.
+    pub(in crate::compile) whole_select: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
@@ -217,6 +222,23 @@ impl<'a> SourceReader<'a> {
             .value_responses
             .get(&(t, e))
             .map_or(&[], Vec::as_slice)
+    }
+
+    /// The references to the entries response `r` of template `t` records,
+    /// for a list of texts marked isResponse (#3668).
+    pub(in crate::compile) fn entry_response(
+        &self,
+        t: TemplateId,
+        r: ElemId,
+    ) -> Option<&'a [RefId]> {
+        self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
+    }
+
+    /// Whether reference `m`, which an award's `referencesAreResponses`
+    /// names, is one a `<list>` in its when holds alone, so the list is
+    /// its response (#3668).
+    pub(in crate::compile) fn response_as_list(&self, m: NodeId) -> bool {
+        self.settled.responses_as_lists.contains(&m)
     }
 
     /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`

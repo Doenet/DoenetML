@@ -446,6 +446,19 @@ impl AggregateTree for Stamp<'_> {
         self.slot(c, prop)
     }
 
+    /// A repeat's count, or a load-time choice's `numToSelect`, the port
+    /// past its props (`num_to_select_port`), when it has one.
+    fn count_node(&self, c: Comp) -> Option<GraphNode> {
+        let ty = self.component_type(c);
+        let p = ty
+            .count_prop()
+            .or_else(|| self.picks_at_load(c).then(|| ty.prop_defs().len()))?;
+        let Comp::Elem(t, e) = c else {
+            return None;
+        };
+        (p < self.g.n_ports[t.index()][e.index()] as usize).then(|| self.slot(c, p))
+    }
+
     fn constant_node(&mut self, v: f64) -> GraphNode {
         self.constant(v)
     }
@@ -472,6 +485,9 @@ impl AggregateTree for Stamp<'_> {
     }
 
     fn set_number(&mut self, s: GraphNode, counter: &Counter<GraphNode>) {
+        if !counter.counts.is_empty() {
+            self.g.number_counts.push((s, counter.counts.clone()));
+        }
         if counter.follows {
             self.g.counted.push(s);
         } else if counter.varies {

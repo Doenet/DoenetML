@@ -66,6 +66,8 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   to a type mix (a `<number>`, VALUES-1.4) can't write it, so checking it snaps back (#3623).
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and
   what it comes from, as it was.
+- A point's coordinate is a math, so it takes an entry that isn't a number as that math: `b` typed
+  into an input bound to `$P.x` makes the point `(b, 2)`.
 
 **Examples.**
 | Written | Result |
@@ -120,6 +122,36 @@ following of its prefill); #4075 (the JavaScript core: an entry that isn't a num
 input bound to a graph's bound, makes the bound `NaN`).
 
 **Cases.**
+
+```yaml case
+name: an input bound to a point's coordinate writes an entry that isn't a number as its math
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <mathInput name="mi" bindValueTo="$P.x"/>
+    <p name="p">$P</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1,2)" }
+steps:
+    - do: typeMath
+      name: mi
+      value: b
+      expect:
+          showsOf:
+              - { name: p, shows: "(b,2)" }
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect:
+          showsOf:
+              - { name: p, shows: "(3,2)" }
+expectedFailures:
+    cells:
+        ref: "#3441"
+        reason: "an entry that isn't a number, written to a coordinate, is refused; the input snaps back"
+        fails:
+            - "after step 1 (typeMath): p shows"
+```
 
 ```yaml case
 name: an input with a reference child shows its value, and typing changes it
@@ -413,18 +445,6 @@ steps:
           shows: "[4] [5] 5"
           references:
               - { ref: $b, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3602"
-        reason: "a prefill naming another input is unsupported: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $b is"
-            - "after step 1 (typeMath): $b.valueChanged is"
-            - "after step 2 (typeMath): Error"
 ```
 
 ```yaml case
@@ -582,13 +602,10 @@ expectedFailures:
             - "after step 2 (typeMath): $b is"
     cells:
         ref: "#3602"
-        reason: "a prefill naming another input is unsupported: errors, and no inputs"
+        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue; the prototype team's, #4042 comment 8002726692); the core ends it"
         fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"c\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): Error"
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $b is"
 ```
 
 ```yaml case

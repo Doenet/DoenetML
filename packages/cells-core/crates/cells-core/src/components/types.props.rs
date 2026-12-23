@@ -95,6 +95,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("extrapolateForward", Is(C::Boolean)),
     ("feedbackText", Is(C::Text)),
     ("filled", Is(C::Boolean)),
+    ("focused", Is(C::Boolean)),
     ("flipFunction", Is(C::Boolean)),
     ("forceFullCheckWorkButton", Is(C::Boolean)),
     ("forceNumeric", Is(C::Boolean)),
@@ -441,7 +442,6 @@ impl ComponentType {
             InlineMath => &[("math", Is(Math))],
             P
             | Error
-            | Hint
             | Setup
             | LooseOption
             | StyleDefinition
@@ -455,7 +455,6 @@ impl ComponentType {
             | ListItem
             | DisplayMath
             | NumberedDisplayMath
-            | SideBySide
             | Stack
             | Row
             | Legend
@@ -710,6 +709,17 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            Hint => &[("title", Is(Text))],
+            // Its layout as resolved, in percent of the row (#3001).
+            SideBySide => &[
+                ("widths", ListOf(Number)),
+                ("vAligns", ListOf(Text)),
+                ("margins", ListOf(Number)),
+                ("margin1", Is(Number)),
+                ("margin2", Is(Number)),
+                ("gapWidth", Is(Number)),
+                ("absoluteMeasurements", Is(Boolean)),
+            ],
             AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
@@ -855,6 +865,7 @@ impl ComponentType {
                 ("value", Is(Boolean)),
                 ("patternMatches", Is(Math)),
                 ("numMatches", Is(Integer)),
+                ("excludeMatches", Is(Math)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
             Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
@@ -1070,8 +1081,6 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
-                // Whether one of its inputs has focus.
-                ("focused", Is(Boolean)),
                 ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 // `creditByAttempt` (#3760).
@@ -1081,6 +1090,8 @@ impl ComponentType {
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
                 ("submittedIndices", ListOf(Integer)),
+                ("responseTexts", ListOf(Text)),
+                ("submittedTexts", ListOf(Text)),
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
@@ -1090,6 +1101,10 @@ impl ComponentType {
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
+                // A list of texts marked isResponse, its entries live and
+                // as submitted (#3668).
+                ("responseEntries", ListOf(Text)),
+                ("submittedEntries", ListOf(Text)),
             ],
             Award => &[
                 ("awarded", Is(Boolean)),
@@ -1121,9 +1136,18 @@ impl ComponentType {
                 ("throughPoints", ListOf(Point)),
             ],
             BestFitLine => &[("points", ListOf(Point))],
-            Line | EquilibriumLine => &[
+            Line => &[
                 ("basedOnDirection", Is(Boolean)),
                 // Its equation (REFERENCES-2.2).
+                ("equation", Is(Math)),
+                ("points", ListOf(Point)),
+                ("endpoints", ListOf(Point)),
+                // Its equation's variables, `x` and `y` unless written: one
+                // math list, as a spreadsheet's hidden rows are (#2999).
+                ("variables", Is(Math)),
+            ],
+            EquilibriumLine => &[
+                ("basedOnDirection", Is(Boolean)),
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
@@ -1269,6 +1293,8 @@ impl ComponentType {
             // Lists and structure.
             ConditionalContent => &[
                 ("choice", Is(Integer)),
+                ("liveChoice", Is(Integer)),
+                ("updatesWith", Is(Boolean)),
                 ("notChosen", Is(Boolean)),
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
@@ -1584,6 +1610,8 @@ impl ComponentType {
                 ("aspectRatio", Is(Number)),
                 ("barWidth", Is(Number)),
                 ("title", Is(Text)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
@@ -1730,6 +1758,13 @@ impl PropType {
 }
 
 impl PropType {
+    /// Whether a value of this type is one number: a `<number>`, an
+    /// `<integer>`. A text given whole where one is wanted is read as the
+    /// number it writes, as a `<number>` of the text reads it (#4346).
+    pub fn wants_number(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
     /// Whether a value of this type is held as a string id (ADR 0076 §9,
     /// each type's representations): `Some(true)` for a text,
     /// `Some(false)` for every other type an author names, `None` for a

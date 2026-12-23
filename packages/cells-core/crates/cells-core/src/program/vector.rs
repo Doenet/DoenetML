@@ -282,6 +282,13 @@ pub enum VecOp {
         /// How many branches.
         n: u8,
     },
+    /// A value that follows a source until it is written (ADR 0012,
+    /// amended): inputs are a flag, the source and the held value; the
+    /// output is the source while the flag is 0 (or not given), else the
+    /// held value. Any write takes over: the inverse writes the held value
+    /// and sets the flag, and never writes the source (a math input's
+    /// prefill, followed until the reader enters a value).
+    Follow,
     /// Credit over scored items: inputs are `n` weights then `n` credits;
     /// outputs are the weighted mean and the total weight. The mean is 1 when
     /// the total weight is 0 (nothing scored). No inverse: credit is not set by
@@ -2377,6 +2384,7 @@ impl VecOp {
             VecOp::ProjectLine => 6,
             VecOp::First { n } => n as usize,
             VecOp::Choose { n } => n as usize + 1,
+            VecOp::Follow => 3,
             VecOp::WeightedMean { n } => 2 * n as usize,
             VecOp::Clamp => 3,
             VecOp::Centroid { n } => 2 * n as usize,
@@ -2447,6 +2455,8 @@ impl VecOp {
             | VecOp::Draws { .. }
             | VecOp::Moments { .. } => 0,
             VecOp::Choose { n } => first(n as usize + 1) & !1,
+            // The flag and the held value; never the source.
+            VecOp::Follow => 0b101,
             VecOp::Clamp | VecOp::Wrap => 1,
             VecOp::SequenceWritten => 0b1110,
             VecOp::Centroid { n } => first(2 * n as usize),
@@ -2517,6 +2527,11 @@ impl VecOp {
             // known branch has a range.
             VecOp::Choose { n } => match inputs.first().and_then(|r| r.as_point()) {
                 Some(k) if active_branch(k, n).is_some() => inputs[k as usize],
+                _ => Range::Top,
+            },
+            VecOp::Follow => match inputs.first().and_then(|r| r.as_point()) {
+                Some(0.0) => inputs[1],
+                Some(f) if !f.is_nan() => inputs[2],
                 _ => Range::Top,
             },
             VecOp::Clamp => match inputs {
@@ -2593,6 +2608,7 @@ impl VecOp {
             VecOp::PolygonMeasures { .. } => 2,
             VecOp::First { .. }
             | VecOp::Choose { .. }
+            | VecOp::Follow
             | VecOp::Clamp
             | VecOp::SequencePick { .. }
             | VecOp::Reduce { .. }
@@ -2680,6 +2696,33 @@ impl VecOp {
         }
     }
 
+    /// The input output `k` is as it is, where it is one: a vector's tail,
+    /// which its pair passes on. Such an output keeps a symbolic number
+    /// (ADR 0139); every other is cleared of one.
+    #[inline]
+    pub fn passes(&self, k: usize) -> Option<usize> {
+        match *self {
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let (j, second) = (k % d, k >= d);
+                match (by, second) {
+                    (
+                        PairBy::Offset
+                        | PairBy::Corner
+                        | PairBy::Mirror
+                        | PairBy::CornerMirror
+                        | PairBy::Points,
+                        false,
+                    )
+                    | (PairBy::Back, true) => Some(j),
+                    (PairBy::Points, true) => Some(d + j),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
     /// Forward evaluation. `inp` holds the input values, `out` receives
     /// `n_out()` values; every output is missing when an input is and the
     /// operator is strict in it ([`VecOp::strict_in_missing`]).
@@ -2761,6 +2804,13 @@ impl VecOp {
             VecOp::Choose { n } => {
                 out[0] = active_branch(inp[0], n).map_or(crate::program::MISSING, |k| inp[k]);
             }
+            VecOp::Follow => {
+                out[0] = if inp[0] == 0.0 || inp[0].is_nan() {
+                    inp[1]
+                } else {
+                    inp[2]
+                };
+            }
             VecOp::WeightedMean { n } => {
                 let (w, c) = inp[..2 * n as usize].split_at(n as usize);
                 let total: f64 = w.iter().sum();
@@ -2833,7 +2883,13 @@ impl VecOp {
             }
             VecOp::SegmentMeasures => {
                 let (dx, dy) = (inp[2] - inp[0], inp[3] - inp[1]);
-                out[0] = dy / dx;
+                // The blank where a coordinate isn't a number, as where one
+                // is blank (lineSegment.slope, #3441).
+                out[0] = if dx.is_nan() || dy.is_nan() {
+                    crate::program::MISSING
+                } else {
+                    dy / dx
+                };
                 out[1] = fmath::hypot(dx, dy);
             }
             VecOp::Attract => {
@@ -3285,6 +3341,15 @@ impl VecOp {
                     true
                 }
                 _ => false,
+            },
+            // A write takes over from the source, whatever the flag is.
+            VecOp::Follow => match desired[0] {
+                Some(d) => {
+                    out.write(inputs[2], d);
+                    out.write(inputs[0], 1.0);
+                    true
+                }
+                None => false,
             },
             VecOp::Clamp => match desired[0] {
                 Some(d) => {
@@ -4771,6 +4836,7 @@ mod writes {
             }
             VecOp::First { .. }
             | VecOp::Choose { .. }
+            | VecOp::Follow
             | VecOp::WeightedMean { .. }
             | VecOp::Clamp
             | VecOp::SequencePick { .. }

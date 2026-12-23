@@ -224,13 +224,6 @@ expectedFailures:
             - "after the load: renders P: coords"
             - "after the load: $r.boundaryValue is"
             - 'after the load: no warning at "boundaryValue=\"\""'
-    cells:
-        ref: "#4169"
-        reason: "the empty boundaryValue is NaN, with no warning, and the point isn't held"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: $r.boundaryValue is"
-            - 'after the load: no warning at "boundaryValue=\"\""'
 ```
 
 ```yaml case
