@@ -81,7 +81,7 @@ doenetML: <p name="p"><round name="a" numDecimals="10" displayDigits="3">1/7</ro
 expect: { showsOf: [{ name: p, shows: "0.143 -0.429" }, { name: v, shows: "1428571429" }] }
 expectedFailures:
     cells:
-        ref: "#NEW-operator-display-digits"
+        ref: "#4648"
         reason: "displayDigits on a round is ignored: it shows every digit it rounds to"
         fails:
             - "after the load: p shows"
@@ -93,7 +93,7 @@ doenetML: <p><round name="a" numDigits="4" displayDecimals="2">1/7</round> <roun
 expect: { shows: "0.14 -0.4286", references: [{ ref: "$a", value: 0.1429 }] }
 expectedFailures:
     cells:
-        ref: "#NEW-operator-display-digits"
+        ref: "#4648"
         reason: "displayDecimals on a round is ignored: it shows every digit it rounds to"
         fails:
             - "after the load: shows"

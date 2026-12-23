@@ -1818,7 +1818,7 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #4246 (the cells core doesn't report an input a label's `for` no longer names).
+**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
 
 **Cases.**
 
@@ -1851,8 +1851,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/
 expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#4246"
-        reason: "the input the copy's label doesn't name isn't reported"
+        ref: "#4649"
+        reason: "the label in the <setup> still labels the input, so it isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```

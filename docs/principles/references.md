@@ -1655,7 +1655,7 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Related.** REFERENCES-2.5, REFERENCES-1.9, COPIES-1.9, INHERITANCE-1.9, INHERITANCE-2.4.
 
-**Status.** Holds.
+**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
 
 **Cases.**
 
@@ -2016,8 +2016,8 @@ doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend=
 expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
 expectedFailures:
     cells:
-        ref: "#4246"
-        reason: "the input the extend's label doesn't name isn't reported"
+        ref: "#4649"
+        reason: "the label in the <setup> still labels the input, so it isn't reported"
         fails:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
