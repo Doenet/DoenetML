@@ -355,6 +355,25 @@ expect:
     shows: "(1,2) (2,1)"
 ```
 
+```yaml case
+principle: [polygon.vertices, function.properties]
+name: xs written as a reference to a list of numbers, and a polygon's vertices and a function's domain shown by reference
+doenetML: |
+    <list name="nl" type="number">3 4</list>
+    <point name="Q" xs="$nl"/>
+    <setup><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/><function name="f" domain="(0,1)">x^2</function></setup>
+    <p>$pg.vertices | $f.domain</p>
+expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1) | (0, 1)" }
+expectedFailures:
+    cells:
+        ref: "#2989, #4468, #2998"
+        reason: "the point is refused as a point of one coordinate, the vertices shown by reference are 0, and a function has no domain property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\" xs=\"$nl\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$f.domain"'
+```
+
 ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
 
 **Statement.** Each coordinate is taken from `x`, `y` or `z` first, then from `coords` or `xs`, then

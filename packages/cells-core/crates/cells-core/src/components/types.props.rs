@@ -427,6 +427,8 @@ impl ComponentType {
             Document => &[("title", Is(Text))],
             Tabular => &[("width", Is(Text)), ("height", Is(Text))],
             Col => &[("width", Is(Text))],
+            // An `<m>`'s LaTeX read as math (#3163).
+            InlineMath => &[("math", Is(Math))],
             P
             | Error
             | Hint
@@ -441,7 +443,6 @@ impl ComponentType {
             | VariantControl
             | List
             | ListItem
-            | InlineMath
             | DisplayMath
             | NumberedDisplayMath
             | SideBySide
@@ -1152,6 +1153,8 @@ impl ComponentType {
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
                 ("equation", Is(Math)),
+                ("parMin", Is(Number)),
+                ("parMax", Is(Number)),
             ],
             Curve | EquilibriumCurve => &[
                 // 0, 1 or 2 for a function's graph, a parametric curve or a

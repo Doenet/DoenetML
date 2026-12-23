@@ -149,9 +149,17 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
-            // A label in a text is its content (CORE-REQUESTS row 122).
-            if ComponentType::from_tag(dast.str(n))
-                .is_some_and(|ty| ty.def().flags.joins_elements && ty.prop_index("label").is_none())
+            // A label in a text is its content (CORE-REQUESTS row 122), and
+            // so is one in a list of texts, an entry of its text (#3163).
+            let list_of_texts = dast.str(n) == "list"
+                && dast.attr_peek(n, "type").is_some_and(|a| {
+                    matches!(dast.attr_children(a), [t] if dast.kind(*t) == NodeKind::Text
+                        && dast.str(*t).trim().eq_ignore_ascii_case("text"))
+                });
+            if list_of_texts
+                || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
+                    ty.def().flags.joins_elements && ty.prop_index("label").is_none()
+                })
             {
                 for &c in dast.children(n) {
                     if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
@@ -507,17 +515,11 @@ impl<'a> Outlining<'a> {
             source: NodeId::NONE,
         });
         if let Some(id) = name_id {
-            // Two siblings with one name can never be told apart.
+            // Two siblings with one name are allowed: the name is ambiguous
+            // where both are visible, an error only at a reference that
+            // names it there, and each is reached from inside itself
+            // (NAMES-1.2).
             let doc = crate::compile::ir::names::elem_doc(dast, &tpl.elems, ElemId::from_index(e));
-            let siblings = if doc == 0 {
-                &mut names.siblings
-            } else {
-                &mut names.sealed_siblings
-            };
-            if !siblings.insert((t, name_scope, id)) {
-                let s = dast.strings.get(name).trim().to_string();
-                return Err(Error::DuplicateName(s));
-            }
             // Visible from every ancestor up to the template root (or `stop`),
             // and no further than the edge of the document that gave it
             // (NAMES-1.6): there it is sealed, reached only through the edge.
@@ -691,7 +693,24 @@ impl<'a> Outlining<'a> {
         self.blank_receiver = receiver;
         self.scientific_answer = scientific;
         match made {
-            Ok(e) => e,
+            Ok(e) => {
+                // The elements written in a function reference's arguments
+                // (`$$f(<math name="m">x</math>)`, its `<evaluate>`'s
+                // `input`) are made, never drawn: values its input reads,
+                // and names a reference reaches (NAMES-1.2).
+                if tag == "evaluate"
+                    && let Some(a) = self.dast.attr_peek(el, "input")
+                {
+                    let d = self.dast;
+                    for &c in d.attr_children(a) {
+                        if d.kind(c) == NodeKind::Element && !self.rd().is_not_content(c) {
+                            let x = self.add_elem(t, c, e);
+                            self.outlined_mut(t).elems[x.index()].value = true;
+                        }
+                    }
+                }
+                e
+            }
             // The element is boxed where it fails (ADR 0027): the one
             // made for it, when it got that far, else a new one.
             Err(error) if self.outlined(t).elems.len() > n => {

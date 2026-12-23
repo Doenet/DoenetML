@@ -2263,38 +2263,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3640"
-        reason: "caseInsensitiveMatch on an award is refused, and isn't read on a <when> (#3710)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
-            - "after step 3 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 4 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 5 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 7 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 8 (submit): shows"
-            - "after step 8 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 9 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 10 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 11 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 12 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 13 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 14 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 15 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 16 (submit): shows"
-            - "after step 16 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 17 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 18 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 19 (typeText): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 20 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 21 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
-            - "after step 22 (submit): shows"
-            - "after step 22 (submit): unexpected error cells-unsupported-attribute at \"caseInsensitiveMatch\""
 ```
 
 ```yaml case
@@ -3151,12 +3119,6 @@ steps:
     - { do: submit, name: ansW, expect: {} }
     - { do: submit, name: ansF, expect: {} }
     - { do: submit, name: ansN, expect: { showsOf: [{ name: cr, shows: "0.75 0.75 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4427"
-        reason: "an inner when's matchPartial is not passed in from the outer when: half credit is a quarter"
-        fails:
-            - "after step 15 (submit): cr shows"
 ```
 
 ```yaml case
@@ -3236,12 +3198,6 @@ steps:
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4427"
-        reason: "an inner when's unorderedCompare, against the outer when's false, still compares in order: half credit is a quarter"
-        fails:
-            - "after step 20 (submit): cr shows"
 ```
 
 ```yaml case
@@ -6060,6 +6016,7 @@ expectedFailures:
         reason: "a text response's field is typed as a math, so the text made from it is refused"
         fails:
             - "after the load: shows"
+            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a.submittedResponses.ti\"/>"'
             - "after step 3 (setBoolean): shows"
             - "after step 4 (submit): shows"
             - "after step 6 (setBoolean): shows"
@@ -6169,6 +6126,51 @@ expect: { shows: "[answer] false 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
+```
+
+```yaml case
+principle: SAVING-1.1
+name: a response changed while its case is withheld ends justSubmitted; one unchanged keeps it, through a reload, with an else too
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case></conditionalContent>
+expect: { shows: "[true] [1] [answer] false 0" }
+steps:
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: reload, expect: { shows: "[false] [9]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: reload, expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] [1] [answer] false 0" }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: reload, expect: { shows: "[false] [9] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: reload, expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
 ```
 
 ```yaml case
@@ -6608,7 +6610,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; a type that disagrees boxes the <updateValue> rather than being an error at its attribute"
         fails:
             - "after step 3 (click): shows"
             - "after the load: shows"
@@ -8137,7 +8139,6 @@ expectedFailures:
         fails:
             - "after step 3 (click): shows"
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
-            - "after a save and reload: <document>"
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit

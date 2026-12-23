@@ -1542,7 +1542,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
             - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
-            - "after the load: unexpected warning doenet-w0206 at \"<award>$g</award>\""
+            - 'unexpected error cells-no-default-prop at "<award>$g</award>"'
 ```
 
 ```yaml case
@@ -1652,6 +1652,7 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<answer type=\" videoWatched \" video=\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v'
             - 'after the load: unexpected error cells-boxed-referent at "'
 ```
 
@@ -3304,10 +3305,9 @@ expectedFailures:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
+            - 'unexpected error cells-no-default-prop at "<answer name=\"a5\">$c</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"a7\"><award><group><'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
-            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
-            - "after step 1 (typeMath): unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
 ```
 
 ```yaml case
@@ -3329,9 +3329,9 @@ expectedFailures:
         reason: "a bare reference to a group is cells-no-default-prop, and a group in an award cells-unsupported"
         fails:
             - "after the load: shows"
+            - 'unexpected error cells-no-default-prop at "<answer name=\"a1\">$g</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"a2\">'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
-            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a1\\\">$g</answer>\""
 ```
 
 ```yaml case
@@ -3798,8 +3798,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
-            - "after the load: unexpected error cells-no-default-prop at \"<award>$c</award>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<award>$gc</award>\""
 ```
 
 ```yaml case
@@ -3824,9 +3822,17 @@ expect:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a group or select in an award is cells-unsupported, and a collect can't be copied, so no warning at the list"
+        reason: "a group or select in an award is cells-unsupported, and a group holding a copy of a text collect is no value (cells-no-default-prop), so no warning at the list"
         fails:
-            - "does not load: Error: a build after the load found an error the load did not report, which the core "
+            - "after the load: shows"
+            - 'after the load: no warning at "<list type=\"text\">a b</list>"'
+            - 'after the load: no warning at "<list type=\"text\">c d</list>"'
+            - 'after the load: no warning at "<list type=\"text\">e f</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
+            - "after the load: unexpected error cells-no-default-prop at \"<award>$gr</award>\""
 ```
 
 ```yaml case
@@ -4936,6 +4942,12 @@ expectedFailures:
         reason: "the answer draws a check-work button though it has nothing to check, and the <Award>'s box in it shows no code"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<Award name=\"aw2\" copy=\"$aw\"/>'
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><Award name=\"aw2\"'
+            - 'after the load: no error at "<Award name=\"aw3\" extend=\"$aw\"/>'
+            - 'after the load: no error at "<Award name=\"aw4\" copyWithState=\"$aw\"/>'
+            - 'unexpected error cells-unsupported at "<answer name=\"ans2\"><Award name=\"aw3\"'
+            - 'unexpected error cells-unsupported at "<answer name=\"ans3\"><Award name=\"aw4\"'
 ```
 
 ```yaml case

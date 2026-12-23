@@ -771,7 +771,9 @@ leaving the input. Only an entry changes the `value`, what the input is bound to
 and every reference to the input (REFERENCES-1.3); while the reader types, they keep what they were.
 Entering asks the value to change; if the value refuses the entry, `immediateValue` snaps back to it
 too. While nothing is being typed, `immediateValue` is `value`, and an extend of the input, the same
-input again (REFERENCES-1.3), shows the same edit. A write to an input's `immediateValue` from
+input again (REFERENCES-1.3), shows the same edit. A change to the `value` from elsewhere, such as an
+entry in what the input is bound to, replaces an edit not entered: `immediateValue` is the new
+value, and the edit is gone, whatever the value becomes after. A write to an input's `immediateValue` from
 elsewhere, such as an entry in another input bound to `$ti.immediateValue`, enters it: the input's
 `value` becomes what was written (#3618). `valueChanged` is `false` until the reader enters a value in
 the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. An
@@ -788,6 +790,7 @@ entering it, and it has `valueChanged`, but neither `immediateValue` nor `immedi
 |---|---|
 | `<textInput name="ti" prefill="hello"/><textInput name="tc" extend="$ti"/><textInput name="tb" bindValueTo="$ti"/><p>$ti\|$ti.immediateValue</p>` | shows `[hello] [hello] [hello] hello\|hello`. Edit `ti` to `bye`: `[bye] [bye] [hello] hello\|bye`. Enter it: `[bye] [bye] [bye] bye\|bye` |
 | `<text name="t">can't <text>update</text> <text>me</text></text><textInput name="ti">$t</textInput>` | edit `ti` to `gone`: `can't update me [gone]`. Enter it: `can't update me [can't update me]` |
+| `<textInput name="x" prefill="1"/><textInput name="w" bindValueTo="$x"/>` | edit `w` to `6`: `[1] [6]`. Enter `8` in `x`: `[8] [8]`, and the edit `6` is gone |
 | `<textInput name="a" prefill="hi"/><textInput name="b" bindValueTo="$a.immediateValue"/>` | type `yo` in `b` and enter it: `[yo] [yo]`, and `$a` is `yo` |
 | `<textInput name="a"/><textInput name="c" bindValueTo="$a"/>` | type `x` in `c` and enter it: `$c.valueChanged` is `true`, `$a.valueChanged` `false` |
 | `<textInput name="a" prefill="apple"/><booleanInput name="c"/>` | enter `apple` in `a`, set `c` to unchecked: `$a.valueChanged` and `$c.valueChanged` are `false` |
@@ -810,7 +813,9 @@ check an answer or set off an action. An author who wants to follow each keystro
 #3631 (the JavaScript core marks an input a change is written back to through a
 binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
 value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3599 (the cells core never sets a math input's `valueChanged` or
-`immediateValueChanged`); #3460 (the cells core: a bound math input has no edit).
+`immediateValueChanged`); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
+core: an edit comes back when its value returns to what the edit was typed over, and is entered
+while its case is withheld or at a reload).
 
 **Cases.**
 
@@ -1147,6 +1152,83 @@ steps:
               - { ref: $a.value, value: yo }
     - do: reload
       expect: { shows: "[yo] [yo] yo" }
+```
+
+```yaml case
+name: a value changing from elsewhere replaces a text input's edit, which doesn't come back when the value returns while the input's case is withheld
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <textInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><textInput name="w" bindValueTo="$x"/></case></conditionalContent>
+    <p>$x</p>
+expect: { shows: "[true] [1] [1] 1" }
+steps:
+    # the value changes while the edit is shown, then comes back while the case is withheld
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [1] [6] 1" } }
+    - { do: typeText, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [8] 8" } }
+    - { do: typeText, name: x, value: "1", expect: { shows: "[false] [1] 1" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [1] [1] 1" } }
+    # the value changes to the edit itself, and the edit is the value
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the same through a reload while the case is withheld, from an entered value
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] 4" } }
+    - { do: reload, expect: { shows: "[false] [4] 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    # the value comes back while the input is shown, and through a reload
+    - { do: typeText, name: cc.w, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [1] [6] 1" } }
+    - { do: typeText, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
+    - { do: typeText, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
+    - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
+    # with an else, without a reload and through one
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <textInput name="x" prefill="4"/>
+          <conditionalContent name="cc"><case condition="$b"><textInput name="w" bindValueTo="$x"/></case><else>no</else></conditionalContent>
+          <p>$x</p>
+      expect: { shows: "[true] [4] [4] 4" }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+    - { do: typeText, name: cc.w, value: "4", expect: { shows: "[true] [4] [4] 4" } }
+    - { do: editText, name: cc.w, value: "6", expect: { shows: "[true] [4] [6] 4" } }
+    - { do: typeText, name: x, value: "6", expect: { shows: "[true] [6] [6] 6" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [6] no 6" } }
+    - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
+    - { do: reload, expect: { shows: "[false] [4] no 4" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
+expectedFailures:
+    cells:
+        ref: "#4434"
+        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
+        fails:
+            - "after step 4 (typeText): shows"
+            - "after step 5 (setBoolean): shows"
+            - "after step 10 (typeText): shows"
+            - "after step 11 (setBoolean): shows"
+            - "after step 16 (typeText): shows"
+            - "after step 17 (reload): shows"
+            - "after step 18 (setBoolean): shows"
+            - "after step 22 (typeText): shows"
+            - "after step 23 (reload): shows"
+            - "after step 28 (typeText): shows"
+            - "after step 29 (setBoolean): shows"
+            - "after step 34 (typeText): shows"
+            - "after step 35 (reload): shows"
+            - "after step 36 (setBoolean): shows"
 ```
 
 ```yaml case

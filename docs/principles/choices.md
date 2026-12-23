@@ -2657,15 +2657,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] (1, 2) 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -2697,13 +2688,6 @@ name: an index after a select that picks one reaches into its pick
 doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p>|$s[2]|</p>
 variants: [1, 2]
 expect: { shows: "(«a», «b») |«b»|" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index after a one-pick select is a blank"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case

@@ -1420,6 +1420,9 @@ expectedFailures:
         reason: "a sum has no isNumber property"
         fails:
             - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.isNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$t.isNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.isNumber"'
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows
@@ -1532,14 +1535,6 @@ expect:
         - { ref: "$lx[1]", value: x+1 }
         - { ref: $lm.numItems, value: 1 }
         - { ref: "$mi.list[2]", value: 5 }
-expectedFailures:
-    cells:
-        ref: "#2987, #2996"
-        reason: "a math and a math input have no list property"
-        fails:
-            - "after the load: $m.list[2] is"
-            - "after the load: $v.list[2] is"
-            - "after the load: $mi.list[2] is"
 ```
 
 ```yaml case
@@ -1563,8 +1558,11 @@ expectedFailures:
         ref: "#3585"
         reason: "no numListItems property: an error, not a warning"
         fails:
+            - "after the load: shows"
             - 'after the load: no warning at "$m.numListItems"'
             - 'after the load: no warning at "$mi.numListItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m.numListItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.numListItems"'
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order
@@ -1753,7 +1751,11 @@ expectedFailures:
             - "after the load: $im.anchor is"
             - "after the load: $tm.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
+            - "after step 1 (typeMath): $t.anchor is"
+            - "after step 1 (typeMath): $l.anchor is"
+            - "after step 1 (typeMath): $im.anchor is"
             - "after step 1 (typeMath): $tm.anchor is"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"

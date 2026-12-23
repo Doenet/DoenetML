@@ -7,11 +7,24 @@
     "reference/mathInput.mdx#22c4fb2fcd": {
         "ref": "#2996, #3557",
         "reason": "format is unsupported on <mathInput>, so the LaTeX prefill is an error; a blank in a prefill is a warning",
-        "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
+        "fails": [
+            "after the load: shows",
+            "unexpected error cells-bad-math at \"<mathInput name=\\\"fraction1\\\"",
+            "unexpected warning cells-bad-math at \"<mathInput name=\\\"fraction2\\\"",
+            "after step 1 (typeMath): Error"
+        ]
     },
     "reference/mathInput.mdx#3fe5105af5": {
         "ref": "#3630, #3557",
         "reason": "the box shows the prefill in text notation; a blank in a prefill is a warning",
+        "fails": [
+            "after the load: shows",
+            "unexpected warning cells-bad-math at \"<mathInput name=\\\"userInput\\\" prefill=\\\"x^() sin()\\\""
+        ]
+    },
+    "reference/mathInput.mdx#43353da025": {
+        "ref": "#3598",
+        "reason": "a text prefill is split whatever splitSymbols says",
         "fails": ["after the load: shows"]
     },
     "reference/mathInput.mdx#4efac63c51": {
@@ -20,7 +33,8 @@
         "fails": [
             "after the load: shows",
             "unexpected error cells-unknown-prop at \"$mi1.prefill",
-            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols"
+            "unexpected error cells-unknown-prop at \"$mi1.functionSymbols",
+            "unexpected error cells-unknown-prop at \"$mi2.prefillLatex"
         ]
     },
     "reference/mathInput.mdx#554437ac89": {
@@ -47,10 +61,12 @@
         "reason": "an edit typed into an empty input isn't its immediateValue (#3782); the box shows the value while an edit is typed (#3627)",
         "fails": ["after step 1 (editMath): shows"]
     },
-    "reference/mathInput.mdx#7ff7b18281": {
-        "ref": "#2996",
-        "reason": "hideNaN is an unsupported attribute on <mathInput>; a <number/> with no content is a blank (#3509)",
-        "fails": ["after the load: shows"]
+    "reference/mathInput.mdx#90902bac75": {
+        "ref": "#3557",
+        "reason": "a blank in a prefill is a warning",
+        "fails": [
+            "after the load: unexpected warning cells-bad-math at \"<mathInput name=\\\"userFraction\\\" prefill=\\\" / \\\""
+        ]
     },
     "reference/mathInput.mdx#91e8519947": {
         "ref": "#3630",

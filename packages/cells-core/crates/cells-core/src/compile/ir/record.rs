@@ -1361,6 +1361,14 @@ impl Reader<'_> {
                 // An element written in the value (`$$f(<math>3</math>)`,
                 // whose arguments are its `<evaluate>`'s `input`) is
                 // refused, as one inside math is, rather than dropped.
+                // One outlining made (a function reference's argument)
+                // is read as a reference to it (ADR 0113).
+                NodeKind::Element if let Some(x) = self.value_elem(t, n) => {
+                    if !piece.is_empty() {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_value_elem(ar, x, n)));
+                }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an attribute's value: name it and write its value as a reference",

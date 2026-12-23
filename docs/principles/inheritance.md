@@ -2567,13 +2567,6 @@ expect: { shows: "2" }
 name: a repeat of extends sets an attribute on many components
 doenetML: <graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>
 expect: { shows: "[graph] (1,2) [graph] 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$P\" styleNumber=\"2\"/>"'
 ```
 
 ```yaml case
@@ -4027,6 +4020,20 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
+```yaml case
+principle: LISTS-1.2
+name: a list operator's result is generated and takes no change
+doenetML: |
+    <cumulativeSum name="cum">1 2 3</cumulativeSum>
+    <mathInput name="mi" bindValueTo="$cum[2]"/>
+    <mathInput name="free" prefill="1"/>
+    <p>$cum|$free</p>
+expect: { shows: "1, 3, 6 [3] [1] 1, 3, 6|1" }
+steps:
+    - { do: typeMath, name: mi, value: "10", expect: { shows: "1, 3, 6 [3] [1] 1, 3, 6|1" } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "1, 3, 6 [3] [2] 1, 3, 6|2" } }
+```
+
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
 
 **Rule.** A reader can ask, through the page that shows the document, for styles they tell apart
@@ -4933,6 +4940,47 @@ steps:
       expect: { shows: "[false] 5 5" }
 ```
 
+```yaml case
+principle: LISTS-1.5
+name: a reference to a sort or shuffle inside a hidden group or case is shown, as inside a hidden paragraph, section or setup, and so are its entries
+doenetML: |
+    <group hide><sort name="n1"><number>1</number><math>2</math></sort></group><p name="w1">1: $n1</p><p name="e1"><sort>$n1[1] $n1[2]</sort></p>
+    <conditionalContent hide><case condition="true"><sort name="n2"><number>1</number><math>2</math></sort></case></conditionalContent><p name="w2">2: $n2</p><p name="e2"><sort>$n2[1] $n2[2]</sort></p>
+    <p hide><sort name="n3"><number>1</number><math>2</math></sort></p><p name="w3">3: $n3</p><p name="e3"><sort>$n3[1] $n3[2]</sort></p>
+    <section hide><sort name="n4"><number>1</number><math>2</math></sort></section><p name="w4">4: $n4</p><p name="e4"><sort>$n4[1] $n4[2]</sort></p>
+    <setup><sort name="n5"><number>1</number><math>2</math></sort></setup><p name="w5">5: $n5</p><p name="e5"><sort>$n5[1] $n5[2]</sort></p>
+    <group hide><shuffle name="n6"><number>1</number><math>2</math></shuffle></group><p name="w6">6: <sort>$n6</sort></p><p name="e6"><sort>$n6[1] $n6[2]</sort></p>
+expect:
+    showsOf:
+        - { name: w1, shows: "1: 1, 2" }
+        - { name: e1, shows: "1, 2" }
+        - { name: w2, shows: "2: 1, 2" }
+        - { name: e2, shows: "1, 2" }
+        - { name: w3, shows: "3: 1, 2" }
+        - { name: e3, shows: "1, 2" }
+        - { name: w4, shows: "4: 1, 2" }
+        - { name: e4, shows: "1, 2" }
+        - { name: w5, shows: "5: 1, 2" }
+        - { name: e5, shows: "1, 2" }
+        - { name: w6, shows: "6: 1, 2" }
+        - { name: e6, shows: "1, 2" }
+expectedFailures:
+    js:
+        ref: "#4500"
+        reason: "a reference to a sort or shuffle inside a hidden group or case is hidden"
+        fails:
+            - "after the load: w1 shows"
+            - "after the load: w2 shows"
+            - "after the load: w6 shows"
+    cells:
+        ref: "#2982, #4017"
+        reason: "hide on a group is unsupported, and a name inside a conditionalContent is an unknown reference"
+        fails:
+            - "after the load: w2 shows"
+            - "after the load: e2 shows"
+            - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still
@@ -5486,6 +5534,49 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
 ```
 
+```yaml case
+principle: LISTS-2.3
+name: a property of a list entry is shown with the entry's display settings, which follow an input
+doenetML: |
+    <mathInput name="dd" prefill="6"/>
+    <setup><list name="ml" type="math"><math displayDigits="$dd">2.7182818</math> 3.14159</list>
+    <list name="nl" type="number"><number displayDigits="$dd">2.7182818</number> 3.14159</list></setup>
+    <p>$ml[1].number $ml[2].number $ml[1].displayDigits</p>
+    <p>$nl[1].math $nl[2].math</p>
+    <p><repeat for="$ml" valueName="ev">$ev.number</repeat></p>
+    <p>$ml.number</p>
+expect:
+    shows: "[6] 2.71828 3.14 6 2.71828 3.14 2.71828, 3.14 ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $ml.number, code: doenet-w0200 }
+steps:
+    - do: typeMath
+      name: dd
+      value: "2"
+      expect:
+          shows: "[2] 2.7 3.14 2 2.7 3.14 2.7, 3.14 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $ml.number, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error shows no box: ＿ in its place"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#2987, #4378"
+        reason: "a math has no number property and a number no math property, a property after an index is refused as too deep, and $ev.number is an unknown property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$ml[2].number"'
+            - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].number"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
+```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
