@@ -1464,6 +1464,10 @@ pub struct Flags {
     /// is the repeat rebuilt from that DoenetML where the copy stands
     /// (COPIES-1.10), sharing nothing with its iterations.
     pub rebuilt_on_copy: bool,
+    /// A `<collect>` may gather it, a copy with copies of what it holds
+    /// (a `<p>`, CORE-REQUESTS 89): a container a copy of which is its
+    /// content, with no numbering, checking or state of its own.
+    pub gathered_whole: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,

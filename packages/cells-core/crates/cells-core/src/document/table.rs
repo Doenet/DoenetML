@@ -764,8 +764,12 @@ impl Document {
                 };
                 out.push_str(&format!("({}, {})", shown(x), shown(y)));
             }
-            // A vector whose pieces disagree has no value: the blank (#2989).
-            Some(TextKind::Coords(n, ..)) if value(n).is_some_and(crate::program::is_missing) => {
+            // A vector whose pieces disagree has no value: the blank (#2989);
+            // so has a point of no coordinates (an extend of a math holding
+            // no pair), as the current core shows it (CORE-REQUESTS row 93).
+            Some(TextKind::Coords(n, ..))
+                if value(n).is_some_and(|v| crate::program::is_missing(v) || v.is_nan()) =>
+            {
                 out.push_str(BLANK)
             }
             Some(TextKind::Coords(n, x, y, z)) => {

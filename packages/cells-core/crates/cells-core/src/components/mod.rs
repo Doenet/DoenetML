@@ -454,6 +454,9 @@ component_types! {
     /// A `<repeatForSequence>` of letters or math, its values counted
     /// when compiled (ADR 0074).
     RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
+    /// A `<repeatForSequence>` of numbers whose `exclude` follows a value,
+    /// its count a structural cell (#3003).
+    RepeatForStructuralSequence => values::structural_sequence::REPEAT_FOR,
     /// `<men>`: a displayed equation, numbered (ADR 0044, amended).
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
@@ -1604,7 +1607,9 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
+            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => {
+                VariantDecl::Repeat
+            }
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,

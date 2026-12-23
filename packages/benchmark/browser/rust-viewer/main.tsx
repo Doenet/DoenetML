@@ -24,7 +24,9 @@ import { defaultFlags } from "../../../doenetml-prototype/src/DoenetML";
 import { coreThunks } from "../../../doenetml-prototype/src/state/redux-slices/core/thunks";
 import { useAppSelector } from "../../../doenetml-prototype/src/state/hooks";
 import { numberFromSerializedAst } from "../../../doenetml-prototype/src/utils/math/math-expression-utils";
+import * as Comlink from "comlink";
 import type { Remote } from "comlink";
+import { doenetGlobalConfig } from "../../../doenetml-prototype/src/global-config";
 import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
 
 type CellsTimings = NonNullable<ReturnType<CellsSession["timings"]>>;
@@ -37,6 +39,51 @@ const store = createDoenetStore();
 const requested = new URLSearchParams(location.search).get("core");
 const coreType =
     requested === "cells" || requested === "javascript" ? requested : "rust";
+/**
+ * With `?core=cells&sharedCore=parent` in a same-origin iframe, the
+ * iframes of one page host their cores on one cells worker, as a host's
+ * shared core pool would (`createExternalCoreWorkerPort`): the first iframe
+ * starts the worker and keeps it on the parent page for the others. For the
+ * memory benchmark (`packages/memory-benchmark`, `--shared-core`).
+ */
+if (
+    coreType === "cells" &&
+    new URLSearchParams(location.search).get("sharedCore") === "parent" &&
+    window.parent !== window
+) {
+    // The first iframe's realm makes the calls: Comlink keeps what to
+    // transfer per realm, so another realm's proxy could not send the port.
+    type Host = {
+        create(port: MessagePort): Promise<number>;
+        destroy(id: number): Promise<void>;
+    };
+    const parent = window.parent as unknown as { __cellsCoreHost?: Host };
+    if (!parent.__cellsCoreHost) {
+        const remote = Comlink.wrap<{
+            createCore(port: MessagePort): Promise<number>;
+            destroyCore(id: number): Promise<void>;
+        }>(
+            new Worker(doenetGlobalConfig.doenetCellsWorkerUrl!, {
+                type: "classic",
+            }),
+        );
+        parent.__cellsCoreHost = {
+            create: (port) => remote.createCore(Comlink.transfer(port, [port])),
+            destroy: (id) => remote.destroyCore(id),
+        };
+    }
+    const host = parent.__cellsCoreHost;
+    (window as any).doenetGlobalConfig.createExternalCoreWorkerPort = () => {
+        const { port1, port2 } = new MessageChannel();
+        const id = host.create(port2);
+        return {
+            port: port1,
+            destroy: () => {
+                id.then((i) => host.destroy(i)).catch(() => {});
+            },
+        };
+    };
+}
 /** The cells worker's timings (`cells-worker.js`); null for another core,
  * whose worker does not time its work. */
 async function cellsTimings(): Promise<CellsTimings | null> {

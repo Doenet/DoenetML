@@ -73,6 +73,13 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// LaTeX of a point's coordinates, rounded and written by its
 /// number-display settings; a missing coordinate is the blank.
 pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
+    // A point of no coordinates (an extend of a math holding no pair) is
+    // the blank, as the current core shows it (CORE-REQUESTS row 93).
+    if let Some(n) = prop_cell(r.doc, c, "numDimensions")
+        && r.cell(n).is_nan()
+    {
+        return BLANK.into();
+    }
     // Its coordinates, as many as it has (#2989): a point's `coords`, else
     // its `x` and `y`.
     let cells = match r.doc.prop_cells(c, "coords") {

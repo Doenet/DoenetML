@@ -377,13 +377,32 @@ function renderWithLastAugmentedProps() {
  * `window.doenetGlobalConfig` exists (the bundle creates or adopts it) —
  * and before anything renders a viewer.
  */
+/**
+ * The worker script the parent's pool should host this core on: the cells
+ * core's for a viewer that asks for it (the prototype viewer passes
+ * `{ core: "cells" }`), and otherwise none, which the pool reads as the
+ * JavaScript core's `index.js`.
+ */
+function sharedCoreWorkerFile(options?: { core?: string }) {
+    return options?.core === "cells" ? "cells-worker.js" : undefined;
+}
+
 function installSharedCorePortProvider() {
     let coreCounter = 0;
-    window.doenetGlobalConfig.createExternalCoreWorkerPort = () => {
+    window.doenetGlobalConfig.createExternalCoreWorkerPort = (options?: {
+        core?: string;
+    }) => {
         const coreId = `${viewerId}-core-${++coreCounter}`;
         const channel = new MessageChannel();
         window.parent.postMessage(
-            { origin: viewerId, data: { type: "createSharedCore", coreId } },
+            {
+                origin: viewerId,
+                data: {
+                    type: "createSharedCore",
+                    coreId,
+                    workerFile: sharedCoreWorkerFile(options),
+                },
+            },
             window.parent.origin,
             [channel.port2],
         );
