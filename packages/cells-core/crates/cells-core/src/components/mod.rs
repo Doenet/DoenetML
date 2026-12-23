@@ -2008,6 +2008,24 @@ impl ComponentType {
     }
 }
 
+/// Of a copy of a choice input that aliases its referent's ports (a bare
+/// extend, `ListLen::AsReferent`), the `inline` it writes itself, which
+/// is its own and not its referent's (#3692): its position and value, when
+/// its planned source (`prop`) is a constant.
+pub(crate) fn own_copy_inline(
+    ty: ComponentType,
+    prop: impl Fn(usize) -> Option<crate::compile::api::Source>,
+) -> Option<(usize, f64)> {
+    if !ty.def().flags.drawn_extend_is_bare {
+        return None;
+    }
+    let pi = ty.prop_index("inline")?;
+    match prop(pi)? {
+        crate::compile::api::Source::Leaf(crate::compile::api::Leaf::Const(v)) => Some((pi, v)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ComponentType;
