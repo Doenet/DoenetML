@@ -6134,20 +6134,6 @@ steps:
     - { do: typeText, name: tb, value: N, expect: { showsOf: [{ name: p, shows: "N N C D C" }], renders: { A: { label: N }, B: { label: N } } } }
     - { do: typeText, name: th, value: P, expect: { showsOf: [{ name: p, shows: "N N P D P" }], renders: { C: { label: P }, H: { label: P } } } }
     - { do: typeText, name: td, value: Q, expect: { showsOf: [{ name: p, shows: "N N P Q P" }], renders: { D: { label: Q } } } }
-expectedFailures:
-    cells:
-        ref: "#2984, #3398"
-        reason: "an extend's label isn't a property, and a label drawn doesn't follow a change"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
-            - "after step 1 (typeText): renders A: label"
-            - "after step 1 (typeText): renders B: label"
-            - "after step 2 (typeText): p shows"
-            - "after step 2 (typeText): renders C: label"
-            - "after step 2 (typeText): renders H: label"
-            - "after step 3 (typeText): p shows"
-            - "after step 3 (typeText): renders D: label"
 ```
 
 ```yaml case
@@ -6157,12 +6143,6 @@ doenetML: <setup><label name="l">A</label></setup><graph><point name="P"><label 
 expect: { showsOf: [{ name: p, shows: "A A" }], renders: { P: { label: A } } }
 steps:
     - { do: typeText, name: ti, value: B, expect: { showsOf: [{ name: p, shows: "B B" }], renders: { P: { label: B } } } }
-expectedFailures:
-    cells:
-        ref: "#3398"
-        reason: "the label drawn doesn't follow the change"
-        fails:
-            - "after step 1 (typeText): renders P: label"
 ```
 
 ```yaml case
@@ -6171,13 +6151,6 @@ doenetML: <textInput name="n" prefill="A"/><textInput name="ti"><label>T <q>$n</
 expect: { showsOf: [{ name: p, shows: "T “A”" }, { name: q, shows: Own }] }
 steps:
     - { do: typeText, name: n, value: C, expect: { showsOf: [{ name: p, shows: "T “C”" }, { name: q, shows: Own }] } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an extend's label isn't a property"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
 ```
 
 ```yaml case
