@@ -435,7 +435,15 @@ impl<'a> SourceReader<'a> {
                 reason: "expected a tuple like (x, y)".into(),
             });
         };
-        self.point_from_entries(ar, &entries, src)
+        let mut point = self.point_from_entries(ar, &entries, src)?;
+        // A coordinate an evaluation gives is computed, not given: a drag
+        // doesn't write it (CORE-REQUESTS row 50).
+        for (coord, evaluated) in point.iter_mut().zip(self.evaluated_entries(nodes)) {
+            if evaluated && let Some(v) = coord.literal() {
+                *coord = Source::constant(v);
+            }
+        }
+        Ok(point)
     }
 
     /// The entries of `(a, b)` (`tuple_entries`), as two scalar sources.

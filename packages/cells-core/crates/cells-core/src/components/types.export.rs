@@ -215,6 +215,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("image", &["displayMode", "horizontalAlign"]),
     ("video", &["displayMode", "horizontalAlign"]),
     ("parsons", &["horizontalAlign"]),
+    // Its `animationMode`, a setting read in the tick (ADR 0089).
+    ("animateFromSequence", &["animationMode"]),
     // `exclude`: its values less those excluded, counted when compiled
     // (#3003).
     ("repeatForSequence", &["valueName", "indexName", "exclude"]),
@@ -370,7 +372,7 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     names.extend(
         crate::components::derived::DERIVED
             .iter()
-            .filter(|d| d.of == t)
+            .filter(|d| d.of.contains(&t))
             .map(|d| d.name),
     );
     let mut seen: Vec<&'static str> = Vec::new();
@@ -419,10 +421,16 @@ pub fn schema() -> Value {
             .into_iter()
             .map(|(name, kind)| schema_attr(name, kind))
             .collect();
-        let properties: Vec<Value> = prop_names(t)
-            .into_iter()
-            .map(|n| schema_prop(t, n))
-            .collect();
+        // A case is made by its choice, and its name names no component
+        // (ADR 0017): no reference reads a prop of it.
+        let properties: Vec<Value> = if t.plays(crate::components::Role::Case) {
+            Vec::new()
+        } else {
+            prop_names(t)
+                .into_iter()
+                .map(|n| schema_prop(t, n))
+                .collect()
+        };
         for &tag in def.tags {
             if elements.iter().any(|e| e["name"] == tag) {
                 continue;

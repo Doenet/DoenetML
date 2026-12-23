@@ -22,7 +22,9 @@ component! {
         // A whole-circle drag requests the center.
         cx: by_planner { interactive, rendered },
         cy: by_planner { interactive, rendered },
-        radius: by_planner { rendered },
+        // The graph controls' radius field requests it, as the current
+        // core's `changeRadius` writes it (CORE-REQUESTS row 30).
+        radius: by_planner { interactive, rendered },
         diameter: computed(OpSpec::Mul, [radius, (2.0)]),
         circumference: computed(OpSpec::Mul, [radius, (TAU)]),
         area: by_planner,

@@ -319,6 +319,71 @@ pub fn preserved(found: &str, replacement: &str) -> String {
     }
 }
 
+/// A size as a number and its unit, `px`, `%` or `em`: a bare number is
+/// pixels, and `in`, `cm`, `mm` and `pt` are converted to pixels at CSS's
+/// ratios. None for one that can't be read or is negative.
+pub fn read_size(text: &str) -> Option<(f64, &'static str)> {
+    let text = text.trim();
+    let b = text.as_bytes();
+    // A number, in scientific notation too (`1e2px`), as in CSS.
+    let mut end = usize::from(matches!(b.first(), Some(b'-' | b'+')));
+    while end < b.len() && (b[end].is_ascii_digit() || b[end] == b'.') {
+        end += 1;
+    }
+    if end < b.len() && matches!(b[end], b'e' | b'E') {
+        let mut k = end + 1;
+        if k < b.len() && matches!(b[k], b'-' | b'+') {
+            k += 1;
+        }
+        if k < b.len() && b[k].is_ascii_digit() {
+            while k < b.len() && b[k].is_ascii_digit() {
+                k += 1;
+            }
+            end = k;
+        }
+    }
+    let v: f64 = text[..end].parse().ok()?;
+    if !v.is_finite() || v < 0.0 {
+        return None;
+    }
+    let px = |k: f64| Some((v * k, "px"));
+    // A unit in any case, spelled short or out, after a space or not.
+    match text[end..].trim().to_ascii_lowercase().as_str() {
+        "" | "px" | "pixel" | "pixels" => px(1.0),
+        "%" => Some((v, "%")),
+        "em" => Some((v, "em")),
+        "in" | "inch" | "inches" => px(96.0),
+        "cm" | "centimeter" | "centimeters" => px(96.0 / 2.54),
+        "mm" | "millimeter" | "millimeters" => px(96.0 / 25.4),
+        "pt" => px(96.0 / 72.0),
+        _ => None,
+    }
+}
+
+/// A size's number as text, rounded past what a conversion's floating
+/// point leaves (`2.54cm` is `96`).
+pub fn size_number_text(v: f64) -> String {
+    let r = (v * 1e9).round() / 1e9;
+    format!("{r}")
+}
+
+/// Size text `text` in its normal form (`192px` for `2in`, `100%` for
+/// `150%`), as a size written with a reference is read where the document
+/// runs (textInput.size, VALUES-1.1): `None` for one that can't be read,
+/// or a percentage where `percent` is false, a share of nothing.
+pub fn normal_size(text: &str, percent: bool) -> Option<String> {
+    let (v, unit) = read_size(text)?;
+    if unit == "%" {
+        if !percent {
+            return None;
+        }
+        if v > 100.0 {
+            return Some("100%".into());
+        }
+    }
+    Some(format!("{}{unit}", size_number_text(v)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
