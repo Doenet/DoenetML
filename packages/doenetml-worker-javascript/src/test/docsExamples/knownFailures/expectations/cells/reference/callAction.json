@@ -1,27 +1,9 @@
 {
-    "reference/callAction.mdx#a34a4cff1d": {
-        "ref": "#2984, #4110, #3013",
-        "reason": "anchor is an unsupported attribute on a button, and addChildren is refused",
-        "fails": [
-            "after the load: $AddPoint.anchor is",
-            "after step 1 (click): shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-6,4)\\\"\""
-        ]
-    },
     "reference/callAction.mdx#d9af29b099": {
         "ref": "#3013, #2983",
         "reason": "addChildren is refused (the rectangle it adds is no tag: its attributes are unsupported), and a circle's styleNumber can't take the updateValue's change (doenet-w0223)",
         "fails": [
             "unexpected info doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\" \\n  target=\\\"$circ.styleNumber\\\" \\n  newValue=\\\"2\\\" \\n  disabled=\\\"$circ.styleNumber= 2\\\">\\n    <label>Change circle color</label>\\n</updateValue>\""
-        ]
-    },
-    "reference/callAction.mdx#e4de4b3763": {
-        "ref": "#4110, #3013",
-        "reason": "anchor is an unsupported attribute on a button, and addChildren is refused",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (click): shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,6)\\\"\""
         ]
     }
 }

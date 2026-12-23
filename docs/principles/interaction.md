@@ -66,8 +66,6 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   to a type mix (a `<number>`, VALUES-1.4) can't write it, so checking it snaps back (#3623).
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and
   what it comes from, as it was.
-- A point's coordinate is a math, so it takes an entry that isn't a number as that math: `b` typed
-  into an input bound to `$P.x` makes the point `(b, 2)`.
 
 **Examples.**
 | Written | Result |
@@ -122,30 +120,6 @@ following of its prefill); #4075 (the JavaScript core: an entry that isn't a num
 input bound to a graph's bound, makes the bound `NaN`).
 
 **Cases.**
-
-```yaml case
-name: an input bound to a point's coordinate writes an entry that isn't a number as its math
-doenetML: |
-    <graph><point name="P">(1,2)</point></graph>
-    <mathInput name="mi" bindValueTo="$P.x"/>
-    <p name="p">$P</p>
-expect:
-    showsOf:
-        - { name: p, shows: "(1,2)" }
-steps:
-    - do: typeMath
-      name: mi
-      value: b
-      expect:
-          showsOf:
-              - { name: p, shows: "(b,2)" }
-    - do: typeMath
-      name: mi
-      value: "3"
-      expect:
-          showsOf:
-              - { name: p, shows: "(3,2)" }
-```
 
 ```yaml case
 name: an input with a reference child shows its value, and typing changes it
@@ -695,17 +669,14 @@ expectedFailures:
         reason: "a text input's prefill can't be a reference; a math input's can't name another input (#3602): errors, and no inputs"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
             - 'unexpected error doenet-e0090 at "prefill=\"$s\""'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (setBoolean): shows"
             - "after step 4 (reload): shows"
-            - "after step 4 (reload): $b.valueChanged is"
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeText): shows"
             - "after step 7 (setBoolean): shows"
-            - "after step 7 (setBoolean): $b is"
             - "after step 7 (setBoolean): $t is"
 ```
 

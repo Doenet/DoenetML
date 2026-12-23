@@ -117,6 +117,10 @@ pub struct View {
     /// component is not drawn too (an award made by reference, boxed
     /// before its answer, ANSWERS-2.2). Per build.
     boxed_elsewhere: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The cells of the props of what the flags withhold: what a
+    /// reference to one of those props reads (`$h.title` while hints are
+    /// off, #3307). Per build.
+    withheld_cells: crate::fx::HashSet<CellIdx>,
     /// For each component, the component whose element showed it among
     /// its children when last described: where a refused rebuild's error
     /// box beside it goes. Per build.
@@ -376,6 +380,7 @@ impl View {
     /// Read the diagnostics and where their boxes go: per build, since
     /// only the elements a build stamps are in them.
     fn read_diagnostics(&mut self, doc: &Document) {
+        self.read_withheld(doc);
         self.diagnostics = doc.diagnostics().to_vec();
         self.boxes.clear();
         self.boxed_elsewhere.clear();

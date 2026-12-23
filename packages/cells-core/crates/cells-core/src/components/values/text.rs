@@ -5,7 +5,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::program::text_ops::SplitBy;
-use crate::program::{Post, SymKind};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// `<text>` with literal content: `value` is a given value holding the
@@ -214,6 +214,9 @@ fn of_reference(
     match ctx.reference_entries(p) {
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+            if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
+                return source.into();
+            }
             match &entries[..] {
                 [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
                     Source::reference(*q).into()
@@ -270,6 +273,9 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if let Some(entries) = ctx.reference_entries(p) {
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+        if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
+            return source;
+        }
         let commas = !ctx.referent_without_commas(p);
         return super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas);
     }
@@ -278,6 +284,57 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         None => valueless(ctx, p),
     }
     .unwrap_or_else(|| Source::reference(p))
+}
+
+/// The text of the entries of the capped list `p` names, `entries`, those
+/// hidden left out (LISTS-1.5, #2982): each entry's text while its hide
+/// doesn't hold, else nothing, joined as the list joins them. None where
+/// no entry hides but with the list.
+fn hiding(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    entries: &[ListEntry],
+    kind: Option<ValueKind>,
+) -> Option<Source> {
+    // A point's entry is two cells, which the hide sequence follows.
+    if kind == Some(ValueKind::Point) {
+        return None;
+    }
+    let hides = ctx.entry_hides(p, entries.len())?;
+    if hides.len() != entries.len() || entries.len() > usize::from(u8::MAX) {
+        return None;
+    }
+    let booleans = kind == Some(ValueKind::Boolean);
+    let empty = ctx.intern("");
+    let parts = entries
+        .iter()
+        .zip(hides)
+        .map(|(e, h)| {
+            let ListEntry::Ref(q) = e else { return None };
+            let value = wiring.hidden(Source::reference(*q));
+            let text = wiring.hidden(super::join(vec![value], booleans));
+            let hide = wiring.hidden(Source::reference(h));
+            let hidden = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+            let one = wiring.hidden(Source::constant(1.0));
+            let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
+            let blank = wiring.hidden(Source::constant(empty.to_value()));
+            Some(wiring.hidden(Source::vector(
+                VecOp::Choose { n: 2 },
+                vec![pick, text, blank],
+            )))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let sep = match ctx.referent_without_commas(p) {
+        false => crate::program::texts::Sep::Commas,
+        true => crate::program::texts::Sep::Empty,
+    };
+    let join = SymKind::JoinWith {
+        n: crate::limits::byte(parts.len()),
+        kinds: 0,
+        sep,
+    };
+    Some(Source::computed(OpSpec::Sym(join), parts))
 }
 
 /// Reference `p`, read as `kind`, shown as a text through a hidden port of
