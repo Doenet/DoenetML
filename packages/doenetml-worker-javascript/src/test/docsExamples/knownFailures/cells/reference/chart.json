@@ -1,21 +1,9 @@
 {
-    "reference/chart.mdx#07e56601a4": {
-        "ref": "#2960",
-        "reason": "doenet-e0002: unsupported tag <chart>"
-    },
     "reference/chart.mdx#1959da3f40": {
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"
     },
     "reference/chart.mdx#1b068ecf76": {
-        "ref": "#2960",
-        "reason": "doenet-e0002: unsupported tag <chart>"
-    },
-    "reference/chart.mdx#1bab837cd7": {
-        "ref": "#2960",
-        "reason": "doenet-e0002: unsupported tag <chart>"
-    },
-    "reference/chart.mdx#2e0e5e7811": {
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"
     },
@@ -28,10 +16,6 @@
         "reason": "doenet-e0002: unsupported tag <chart>"
     },
     "reference/chart.mdx#599f94acf2": {
-        "ref": "#2960",
-        "reason": "doenet-e0002: unsupported tag <chart>"
-    },
-    "reference/chart.mdx#5f55945300": {
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"
     },
@@ -66,10 +50,6 @@
     "reference/chart.mdx#d3666bdd87": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together"
-    },
-    "reference/chart.mdx#d5a2d81f13": {
-        "ref": "#2960",
-        "reason": "doenet-e0002: unsupported tag <chart>"
     },
     "reference/chart.mdx#d7e963f587": {
         "ref": "#2960",

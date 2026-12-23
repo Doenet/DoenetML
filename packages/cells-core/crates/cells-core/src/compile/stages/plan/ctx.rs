@@ -207,6 +207,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     latex,
                     boolean: false,
                     number: false,
+                    hide: false,
                 }),
             ),
             None => {
@@ -224,6 +225,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 latex,
                                 boolean: false,
                                 number: false,
+                                hide: false,
                             }),
                         ),
                         None => return,
@@ -1592,6 +1594,18 @@ impl<'a> PlanCtx<'_, 'a> {
             out.push_str(d.str(n));
         }
         Some(out)
+    }
+
+    /// The nodes of attribute `name` when it is written as a condition: a
+    /// comparison (`$animal=cat`) or logic (`$t and not $f`), which reads
+    /// as the boolean it is, 1 or 0 (a credit, #3759).
+    pub(crate) fn condition_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
+        let nodes = self.written_attr_nodes(name)?;
+        let d = self.p.rd.dast;
+        nodes
+            .iter()
+            .any(|&n| d.kind(n) == NodeKind::Text && reads_as_condition(d.str(n)))
+            .then_some(nodes)
     }
 
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
@@ -4105,6 +4119,7 @@ fn math_latex(math: Port) -> Source {
         OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
         }),
         args,
     )
@@ -4152,4 +4167,13 @@ enum Joined {
     Shown,
     /// Its `text`, or its `latex`, where it has one, else as shown.
     Text { latex: bool },
+}
+
+/// Whether text `text`, written in a value, makes it a condition: a
+/// comparison sign, or `and`, `or` or `not` as a word.
+pub(crate) fn reads_as_condition(text: &str) -> bool {
+    text.contains(['<', '>', '=', '≠', '≤', '≥'])
+        || text
+            .split(|ch: char| !ch.is_alphanumeric())
+            .any(|w| matches!(w, "and" | "or" | "not"))
 }

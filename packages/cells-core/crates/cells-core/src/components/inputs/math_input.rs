@@ -84,12 +84,12 @@ component! {
         avoidScientificNotation: display,
         displayBlanks: display,
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
@@ -874,6 +874,7 @@ fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, bla
         OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
         }),
         vec![
             at.expr,

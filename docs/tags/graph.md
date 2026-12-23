@@ -3418,33 +3418,11 @@ expectedFailures:
         ref: "#4238, #4237, #4665, #4666"
         reason: "a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the math, and fixLocation doesn't refuse a bound anchor; a drag writes back only the x of an anchor from an input; a math has no draggable property (an error at the reference, and the bound input is false)"
         fails:
-            - "after the load: d2 shows"
-            - "after the load: renders item1: positionFromAnchor"
-            - "after step 1 (drag): a1 shows"
-            - "after step 1 (drag): renders item1: anchor"
-            - "after step 5 (typeText): renders item1: positionFromAnchor"
             - "after step 6 (typeText): renders item2: positionFromAnchor"
-            - "after step 7 (setBoolean): renders item1: movable"
-            - "after step 8 (setBoolean): renders item2: movable"
             - "after step 9 (drag): renders item1: anchor"
             - "after step 10 (drag): renders item2: anchor"
-            - "after step 13 (drag): renders item1: anchor"
-            - "after step 15 (setBoolean): renders item1: movable"
-            - "after step 16 (setBoolean): renders item2: movable"
-            - "after step 18 (typeMath): renders item2: anchor"
-            - "after step 19 (drag): renders item1: anchor"
-            - "after step 20 (drag): renders item2: anchor"
-            - "after step 21 (typeText): renders item1: positionFromAnchor"
             - "after step 22 (typeText): renders item2: positionFromAnchor"
-            - "after step 23 (setBoolean): renders item1: movable"
-            - "after step 24 (setBoolean): renders item2: movable"
-            - "after step 26 (typeMath): renders item2: anchor"
-            - "after step 27 (typeText): renders item1: positionFromAnchor"
             - "after step 28 (typeText): renders item2: positionFromAnchor"
-            - "after step 29 (setBoolean): renders item1: movable"
-            - "after step 31 (setBoolean): renders item2: movable"
-            - "after step 32 (drag): renders item2: anchor"
-            - 'unexpected error cells-unknown-prop at "$item2.draggable"'
 ```
 
 ```yaml case
@@ -3503,35 +3481,11 @@ expectedFailures:
         ref: "#3508, #4238, #4237, #4665"
         reason: "a number has no anchor or draggable property (an error at each reference, and the bound inputs are empty or false); a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the number; a drag writes back only the x of an anchor from an input"
         fails:
-            - "after the load: d2 shows"
-            - "after the load: renders item1: positionFromAnchor"
-            - "after step 1 (drag): a1 shows"
-            - "after step 1 (drag): renders item1: anchor"
-            - "after step 2 (drag): a2 shows"
-            - "after step 4 (typeMath): renders item2: anchor"
-            - "after step 5 (typeText): renders item1: positionFromAnchor"
-            - "after step 6 (typeText): renders item2: positionFromAnchor"
-            - "after step 7 (setBoolean): renders item1: movable"
-            - "after step 8 (setBoolean): renders item2: movable"
-            - "after step 9 (drag): renders item1: anchor"
-            - "after step 10 (drag): renders item2: anchor"
-            - "after step 13 (drag): renders item1: anchor"
-            - "after step 15 (setBoolean): renders item1: movable"
-            - "after step 16 (setBoolean): renders item2: movable"
-            - "after step 19 (drag): renders item1: anchor"
-            - "after step 20 (drag): renders item2: anchor"
-            - "after step 21 (typeText): renders item1: positionFromAnchor"
-            - "after step 22 (typeText): renders item2: positionFromAnchor"
-            - "after step 23 (setBoolean): renders item1: movable"
-            - "after step 24 (setBoolean): renders item2: movable"
-            - "after step 26 (typeMath): renders item2: anchor"
-            - "after step 27 (typeText): renders item1: positionFromAnchor"
-            - "after step 28 (typeText): renders item2: positionFromAnchor"
-            - "after step 29 (setBoolean): renders item1: movable"
-            - "after step 31 (setBoolean): renders item2: movable"
-            - "after step 32 (drag): renders item2: anchor"
-            - 'unexpected error cells-unknown-prop at "$item2.anchor"'
-            - 'unexpected error cells-unknown-prop at "$item2.draggable"'
+            - 'after step 6 (typeText): renders item2: positionFromAnchor'
+            - 'after step 9 (drag): renders item1: anchor'
+            - 'after step 10 (drag): renders item2: anchor'
+            - 'after step 22 (typeText): renders item2: positionFromAnchor'
+            - 'after step 28 (typeText): renders item2: positionFromAnchor'
 ```
 
 ```yaml case
@@ -3752,14 +3706,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4110, #4252"
-        reason: "a button in a graph is drawn at its anchor, but the view sends no positionFromAnchor and draws it movable whatever its draggable or fixed say, so a drag moves a fixed one; and its disabled read from an input differs"
+        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
         fails:
-            - "renders item1: positionFromAnchor is"
             - "a1 shows"
             - "renders item1: anchor is"
-            - "renders item2: positionFromAnchor is"
-            - "renders item1: movable is"
-            - "renders item2: movable is"
             - "renders item2: anchor is"
             - "$item2.disabled is"
 ```
@@ -4270,20 +4220,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4110, #4252"
-        reason: "a button in a graph is drawn at its anchor, but the view sends no positionFromAnchor and draws it movable whatever its draggable or fixed say, so a drag moves a fixed one; and its disabled read from an input differs"
+        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
         fails:
-            - "renders c1: positionFromAnchor is"
-            - "renders t1: positionFromAnchor is"
-            - "renders c2: positionFromAnchor is"
-            - "renders t2: positionFromAnchor is"
-            - "renders c1: movable is"
-            - "renders t1: movable is"
-            - "renders c2: movable is"
-            - "renders t2: movable is"
             - "renders c1: anchor is"
             - "renders t2: anchor is"
-            - "renders c2: anchor is"
-            - "renders t1: anchor is"
             - "$c2.disabled is"
             - "$t2.disabled is"
 ```

@@ -1290,6 +1290,28 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("takes 3/4 typed into a math input bound to a number as 0.75, and refuses what is no number (row 173)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<number name="n" valueOnNaN="5"/><mathInput name="mi">$n</mathInput>`,
+        });
+        const [n, mi] = ["n", "mi"].map((name) => idOf(doc, name));
+        doc.request([
+            { component: mi, prop: "value", value: { latex: "\\frac{3}{4}" } },
+        ]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 0.75 });
+        doc.request([{ component: mi, prop: "value", value: "1/4" }]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 0.25 });
+        const refused = doc.request([
+            { component: mi, prop: "value", value: { latex: "x" } },
+        ]);
+        expect(refused.refusedChanges.map((r) => r.reason)).toEqual([
+            "invalidValue",
+        ]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 0.25 });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({

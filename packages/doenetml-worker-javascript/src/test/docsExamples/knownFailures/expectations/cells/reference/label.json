@@ -1,20 +1,4 @@
 {
-    "reference/label.mdx#035c02bf7a": {
-        "ref": "#3293, #3001",
-        "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no latex property (#3001)",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$label1.latex\""
-        ]
-    },
-    "reference/label.mdx#242645fb72": {
-        "ref": "#3293, #3001",
-        "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no text property (#3001)",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$label1.text\""
-        ]
-    },
     "reference/label.mdx#5ddd6f3498": {
         "ref": "#3993",
         "reason": "the button's label is sent with labelHasLatex false, so its math shows as LaTeX source",

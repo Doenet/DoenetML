@@ -108,8 +108,14 @@ macro_rules! scalar_ops {
             pub fn eval(&self, cells: &[f64]) -> f64 {
                 let v = self.eval_raw(cells);
                 // A symbolic number passes only through what gives an
-                // input back as it is (#3441).
-                if self.keeps_symbolic() { v } else { crate::program::unsymbolic(v) }
+                // input back as it is (#3441). It is a NaN, so a number,
+                // nearly every value, is tested once (a tick runs this
+                // for every scalar instruction it recomputes).
+                if v.is_nan() && !self.keeps_symbolic() {
+                    crate::program::unsymbolic(v)
+                } else {
+                    v
+                }
             }
 
             #[inline(always)]

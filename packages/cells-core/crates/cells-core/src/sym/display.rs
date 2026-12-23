@@ -107,7 +107,7 @@ impl Display {
         }
         match self.round(&number(v)) {
             Expr::Num(n) => n.to_f64(),
-            e => me::evaluate_to_constant(&e).map_or(v, |z| z.re),
+            e => super::engine::evaluate_to_constant(&e).map_or(v, |z| z.re),
         }
     }
 

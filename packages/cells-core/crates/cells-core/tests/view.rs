@@ -4912,3 +4912,49 @@ fn an_arg_max_is_typeset_as_its_render_mode_says() {
     let b = props(element(&root, &v, &doc, "b"));
     assert_eq!(b["renderMode"], Value::from("inline"));
 }
+
+#[test]
+fn a_generated_entrys_hide_and_an_entrys_value_index() {
+    let text = |body: &str| {
+        let doc = load(&format!(r#"<p name="p">{body}</p>"#)).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        let codes: Vec<String> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code != "doenet-w0267")
+            .map(|d| d.code.to_string())
+            .collect();
+        (doc.rendered_text(p), codes)
+    };
+    // An entry a list makes from its own text has no hide attribute: its
+    // hide is false, and its hidden is the list's (#4378, LISTS-1.4).
+    assert_eq!(
+        text(
+            r#"<sequence name="s" from="1" to="2"/><list name="ml" type="math" hide>1 2</list><sort name="st" hide>2 1</sort>|$s[1].hide $s[1].hidden|$ml[1].hide $ml[1].hidden $st[1].hide $st[1].hidden"#
+        ),
+        ("1, 2|false false|false true false true".into(), vec![])
+    );
+    // An entry that is a component is that component; an entry of a
+    // typed list holding a component is not read as false.
+    assert_eq!(
+        text(r#"<list name="l"><math hide>1</math><math>2</math></list>|$l[1].hide|$l[2].hide"#),
+        ("1, 2|true|false".into(), vec![])
+    );
+    let (shown, codes) =
+        text(r#"<mathList name="ml"><math hide>2</math> 3</mathList>|$ml[1].hide"#);
+    assert!(
+        shown.ends_with("|true") && codes.is_empty(),
+        "{shown} {codes:?}"
+    );
+    // An entry's value is the entry: an index after it indexes inside it,
+    // as one after the entry does (#4378, LISTS-2.3).
+    assert_eq!(
+        text(
+            r#"<number name="one">1</number><list name="tl" type="math">(1,2) (3,4)</list><list name="tm" type="math">((1,2),(3,4)) 5</list>|$tl[2].value[1]|$tl[2].value[$one]|$tm[1].value[2][1]|$tl[1].value"#
+        ),
+        (
+            "1(1, 2), (3, 4)((1, 2), (3, 4)), 5|3|3|3|(1, 2)".into(),
+            vec![]
+        )
+    );
+}
