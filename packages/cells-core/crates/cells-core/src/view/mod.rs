@@ -113,6 +113,10 @@ pub struct View {
     diagnostics: Vec<Diagnostic>,
     /// The error boxes by the component each goes at, read per build.
     boxes: HashMap<CompIdx, Boxes>,
+    /// The nodes whose error has a box placed elsewhere: their own error
+    /// component is not drawn too (an award made by reference, boxed
+    /// before its answer, ANSWERS-2.2). Per build.
+    boxed_elsewhere: crate::fx::HashSet<crate::dast::NodeId>,
     /// For each component, the component whose element showed it among
     /// its children when last described: where a refused rebuild's error
     /// box beside it goes. Per build.
@@ -374,6 +378,7 @@ impl View {
     fn read_diagnostics(&mut self, doc: &Document) {
         self.diagnostics = doc.diagnostics().to_vec();
         self.boxes.clear();
+        self.boxed_elsewhere.clear();
         if !self
             .diagnostics
             .iter()
@@ -384,6 +389,9 @@ impl View {
         for b in doc.error_boxes() {
             if b.diagnostic >= self.diagnostics.len() {
                 continue;
+            }
+            if let Some(node) = self.diagnostics[b.diagnostic].node {
+                self.boxed_elsewhere.insert(node);
             }
             let at = self.boxes.entry(b.at).or_default();
             match b.place {
