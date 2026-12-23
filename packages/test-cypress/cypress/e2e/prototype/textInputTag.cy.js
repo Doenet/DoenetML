@@ -21,17 +21,7 @@
  *   On #2934's work list.
  */
 
-function loadPrototype(doenetML) {
-    cy.window().then((win) => {
-        win.postMessage(
-            {
-                doenetML,
-                usePrototype: true,
-            },
-            "*",
-        );
-    });
-}
+import { loadPrototype } from "./prototype";
 
 describe("Prototype textInput tag Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {

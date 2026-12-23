@@ -13,21 +13,11 @@
  * with the section's id and `_title`.
  */
 
+import { loadPrototype } from "./prototype";
+
 const inputSelector = ".doenet-document input.text-input";
 // The section's heading, as `DoenetViewer` names it.
 const headerSelector = ".doenet-document #fun_title";
-
-function loadPrototype(doenetML) {
-    cy.window().then((win) => {
-        win.postMessage(
-            {
-                doenetML,
-                usePrototype: true,
-            },
-            "*",
-        );
-    });
-}
 
 const doenetML = `
 <section name="fun">

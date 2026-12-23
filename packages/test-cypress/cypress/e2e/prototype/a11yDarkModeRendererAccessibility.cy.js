@@ -573,32 +573,7 @@ describe(
         });
 
         function checkContrast() {
-            cy.checkA11y(
-                [".doenet-document"],
-                {
-                    runOnly: { type: "rule", values: ["color-contrast"] },
-                    includedImpacts: [
-                        "critical",
-                        "serious",
-                        "moderate",
-                        "minor",
-                    ],
-                },
-                (violations) => {
-                    expect(
-                        violations,
-                        JSON.stringify(
-                            violations.map((v) => ({
-                                id: v.id,
-                                nodes: v.nodes.map((n) => n.html),
-                            })),
-                            null,
-                            2,
-                        ),
-                    ).to.have.length(0);
-                },
-                true,
-            );
+            expectNoColorContrastViolations(".doenet-document");
         }
 
         it("dark mode: correct check-work button", () => {
