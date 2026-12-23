@@ -176,6 +176,37 @@ impl<'a> Planning<'a> {
             }
             return Splice::Value;
         }
+        // A `<functionIterates>`' iterates, or them after its initial value,
+        // one entry per iterate when `numIterates` is a number written
+        // (functionIterates.collection, CORE-REQUESTS row 124).
+        if ty.def().machinery == Some(crate::components::Machinery::FunctionIterates) {
+            let Some(first) = iterates_first(ty, plan.prop) else {
+                return Splice::Value;
+            };
+            let node = self.rd.referent_row(rt, x).node;
+            let Some(n) = self
+                .rd
+                .dast
+                .attr_peek(node, "numIterates")
+                .and_then(|a| self.rd.attr_text(a))
+                .and_then(|text| text.trim().parse::<f64>().ok())
+            else {
+                return Splice::Value;
+            };
+            let n = if n.is_nan() {
+                0
+            } else {
+                n.floor().clamp(0.0, 10_000.0) as usize
+            } + first;
+            return match &plan.entries[..] {
+                [] => Splice::Entries(n),
+                [only] => match only.index.constant_value() {
+                    Some(_) if only.index.entry_in(n).is_none() => Splice::Nothing,
+                    _ => Splice::Value,
+                },
+                _ => Splice::Value,
+            };
+        }
         if !is_value_list(ty, points) {
             return Splice::Value;
         }
@@ -857,6 +888,28 @@ impl<'a> Planning<'a> {
     /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
         let mut plan = self.ar.refs[p.index()].clone();
+        // A `<functionIterates>`' entry `k` is entry `k` inside the list
+        // its iterates (or them after its initial value) hold.
+        if let Some(x) = plan.steps.iter().rev().find_map(|s| match s {
+            Step::Elem(x) => Some(*x),
+            _ => None,
+        }) {
+            let ty = self
+                .rd
+                .referent_row(self.rd.template_up(t, plan.hops), x)
+                .component_type;
+            if iterates_first(ty, plan.prop).is_some() {
+                if plan.prop.is_none() {
+                    let at = function_iterates_at().iterates;
+                    plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+                }
+                plan.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: EntryIndex::IN_HANDLE,
+                });
+                return self.ar.push_ref(plan);
+            }
+        }
         if plan.prop.is_none()
             && let Some(x) = plan.steps.iter().rev().find_map(|s| match s {
                 Step::Elem(x) => Some(*x),
@@ -926,6 +979,29 @@ impl<'a> Planning<'a> {
 /// (ADR 0041, a static sequence): a value list's, cut at its `maxNumber`,
 /// or a list operator's (`<sort>`, `<cumulativeSum>`, `<differences>`),
 /// as its list declares (`from_children`).
+/// A `<functionIterates>`' props, by position.
+fn function_iterates_at() -> crate::components::prop::function_iterates::Props<usize> {
+    crate::components::prop::function_iterates::Props::AT
+}
+
+/// For a `<functionIterates>` of type `ty`, read by `prop`: how many
+/// entries come before its iterates, 0 for its `iterates` (its default
+/// prop) and 1 for its `allIteratesWithInitial`; None for another prop
+/// or type.
+fn iterates_first(ty: ComponentType, prop: Option<RefProp>) -> Option<usize> {
+    if ty.def().machinery != Some(crate::components::Machinery::FunctionIterates) {
+        return None;
+    }
+    let at = function_iterates_at();
+    match prop {
+        None => Some(0),
+        Some(rp) if rp.of != ty => None,
+        Some(rp) if rp.sel == PropSel::At(PropAt::Position(at.iterates)) => Some(0),
+        Some(rp) if rp.sel == PropSel::At(PropAt::Position(at.allIteratesWithInitial)) => Some(1),
+        _ => None,
+    }
+}
+
 fn is_value_list(ty: ComponentType, points: bool) -> bool {
     (ty.def().static_count.is_some()
         || ty.def().counted_entries.is_some()

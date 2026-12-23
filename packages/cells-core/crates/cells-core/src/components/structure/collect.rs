@@ -16,6 +16,10 @@ component! {
     settle: CollectsByAttr(componentType, from),
     props {
         count: aggregate(Count, Gathered),
+        // The list of its copies' values, each its default prop: what a
+        // bare reference to it reads where a value is read (ADR 0041
+        // decision 5, CORE-REQUESTS 126).
+        values: by_planner { unnamed },
         // NaN when not written: each copy hidden as its original is.
         hide: by_planner { rendered },
         // NaN when not written: no maximum. An attribute, not a property
