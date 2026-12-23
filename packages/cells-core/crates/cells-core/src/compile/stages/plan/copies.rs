@@ -341,6 +341,22 @@ impl<'a> Planning<'a> {
                     && ty.type_decl() != crate::components::TypeDecl::ByElement
             })
             && !of_prop;
+        // A flag its referent took from where it sits, written on neither
+        // it nor a source it extends, is not the copy's, which sits
+        // elsewhere: not set (#2995).
+        let referent_row = match referent {
+            Some(Referent::Here(r)) => Some(self.rd.referent_row(t, r)),
+            Some(Referent::Path(_, rt, re)) => Some(self.rd.referent_row(rt, re)),
+            None => None,
+        };
+        let sited_default = |d: &crate::components::PropDef| {
+            d.sited
+                && referent_row.is_some_and(|row| {
+                    row.extend.is_none()
+                        && (row.node == NodeId::NONE
+                            || self.rd.dast.attr_peek(row.node, d.name).is_none())
+                })
+        };
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -355,6 +371,7 @@ impl<'a> Planning<'a> {
                     Source::absent()
                 }
                 _ if when == Some(i) => Source::constant(0.0),
+                _ if sited_default(d) => Source::constant(0.0),
                 // An extend of a component of another type is refused
                 // (doenet-e0065): its ports are another type's, which no
                 // prop aliases by position; each is the missing value

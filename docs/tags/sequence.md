@@ -848,7 +848,6 @@ expectedFailures:
         ref: "#3799, #3798, #3949"
         reason: "a written value isn't taken, there is no info for the length, and the info at an index whose list may be shorter is decided at load and stays"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
             - 'unexpected info doenet-i0054 at "$s[3]"'
 ```

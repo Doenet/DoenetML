@@ -2529,9 +2529,10 @@ impl VecOp {
                 Some(k) if active_branch(k, n).is_some() => inputs[k as usize],
                 _ => Range::Top,
             },
+            // As the forward pass: a flag of 0 or NaN follows the source.
             VecOp::Follow => match inputs.first().and_then(|r| r.as_point()) {
-                Some(0.0) => inputs[1],
-                Some(f) if !f.is_nan() => inputs[2],
+                Some(f) if f == 0.0 || f.is_nan() => inputs[1],
+                Some(_) => inputs[2],
                 _ => Range::Top,
             },
             VecOp::Clamp => match inputs {
@@ -3343,6 +3344,10 @@ impl VecOp {
                 _ => false,
             },
             // A write takes over from the source, whatever the flag is.
+            // The flag is set whether or not `held` takes the write: that
+            // relies on `held` being an essential given math, as the math
+            // input plans it (ADR 0012), which always does; a held that
+            // could refuse would leave the output on a stale value.
             VecOp::Follow => match desired[0] {
                 Some(d) => {
                     out.write(inputs[2], d);

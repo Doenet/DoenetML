@@ -50,3 +50,18 @@ fn a_repeat_count_from_an_earlier_section_number_is_its_number() {
     assert!(errors.is_empty(), "{errors:?}");
     assert_eq!(doc.value("r", "length"), Some(2.0));
 }
+
+#[test]
+fn a_select_boxed_by_the_cycle_keeps_its_variants_info() {
+    let doc = load(
+        r#"<select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select><section name="s"><p name="p">hi</p></section>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-e0005", "doenet-i0023"]);
+}

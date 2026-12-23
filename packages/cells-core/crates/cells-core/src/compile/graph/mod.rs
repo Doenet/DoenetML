@@ -862,6 +862,11 @@ impl<'c> Stamp<'c> {
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
+                // One the view reads for its parent: placed, its parts not.
+                Renders::Never if ty.def().flags.read_by_view => {
+                    placed.insert(c, (true, sticky));
+                    continue;
+                }
                 Renders::Never => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
                     if ty.def().flags.value_in_text {
@@ -1705,6 +1710,11 @@ impl<'c> Stamp<'c> {
     /// another number of cells fails as the build's arity check does.
     fn one_cell(&mut self, p: RefId, t: TemplateId, e: ElemId, pi: usize) -> (GraphNode, Label) {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
+        // An entry naming nothing at the load (of an empty list): the
+        // blank, as the build reads it (CORE-REQUESTS row 174).
+        if nodes.is_empty() && !self.c.plans.refs[p.index()].entries.is_empty() {
+            return (self.missing(), label);
+        }
         if nodes.len() != 1 {
             let component_type = self.c.plans.templates[t.index()].row(e).component_type;
             let props = &self.c.plans.templates[t.index()].plan(e).props;
