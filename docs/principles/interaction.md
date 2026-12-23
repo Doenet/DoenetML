@@ -1938,11 +1938,7 @@ expectedFailures:
         ref: "#3441"
         reason: "a coordinate that isn't a number, a, is NaN"
         fails:
-            - 'after the load: $v1.head is'
-            - 'after the load: $v2.head is'
-            - 'after the load: $v4.head is'
-            - 'after the load: unexpected error cells-bad-math at'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - 'after step 2 (drag): $v3.head is [[2,3,"NaN"]], expected "(4,5,1+a)"'
 ```
 
 ```yaml case

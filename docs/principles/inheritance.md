@@ -1322,27 +1322,6 @@ steps:
       expect:
           renders:
               q: { vertices: [[-4, 1], [1, 1], [1, 7], [-4, 7]] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and verticesDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $p.draggable is"
-            - "after the load: $p.verticesDraggable is"
-            - "after the load: $q.draggable is"
-            - "after the load: $q.verticesDraggable is"
-            - "after step 5 (setBoolean): $p.draggable is"
-            - "after step 5 (setBoolean): $p.verticesDraggable is"
-            - "after step 8 (setBoolean): $q.draggable is"
-            - "after step 8 (setBoolean): $q.verticesDraggable is"
-            - "after step 11 (setBoolean): $p.draggable is"
-            - "after step 11 (setBoolean): $p.verticesDraggable is"
-            - "after step 14 (setBoolean): $q.draggable is"
-            - "after step 14 (setBoolean): $q.verticesDraggable is"
-            - "after step 17 (setBoolean): $p.draggable is"
-            - "after step 17 (setBoolean): $p.verticesDraggable is"
-            - "after step 20 (setBoolean): $q.draggable is"
-            - "after step 20 (setBoolean): $q.verticesDraggable is"
 ```
 
 ```yaml case
@@ -1431,17 +1410,6 @@ steps:
       expect:
           renders:
               pg: { vertices: [[4, 6], [6, 3], [1, 4]] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and verticesDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $pg.draggable is"
-            - "after the load: $pg.verticesDraggable is"
-            - "after step 2 (setBoolean): $pg.draggable is"
-            - "after step 2 (setBoolean): $pg.verticesDraggable is"
-            - "after step 5 (setBoolean): $pg.draggable is"
-            - "after step 8 (setBoolean): $pg.verticesDraggable is"
 ```
 
 ```yaml case

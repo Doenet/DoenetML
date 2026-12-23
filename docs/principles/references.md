@@ -1676,31 +1676,14 @@ steps:
               - { ref: $g1.k.yIntercept, value: 2 }
 expectedFailures:
     cells:
-        ref: "#4102, #2999"
-        reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
+        ref: "#2999"
+        reason: "variables and the coefficients of the variables have no value"
         fails:
-            - "after the load: $g3.l.equation is"
             - "after the load: $g3.l.coeffVar1 is"
             - "after the load: $g3.l.coeffVar2 is"
-            - "after the load: $g3.l.xIntercept is"
-            - "after the load: $g3.l.yIntercept is"
             - "after the load: $g3.l.variables is"
-            - "after the load: $g3.k.equation is"
-            - "after step 1 (drag): $g1.l.equation is"
-            - "after step 1 (drag): $g3.l.equation is"
             - "after step 1 (drag): $g1.l.coeffVar1 is"
             - "after step 1 (drag): $g1.l.coeffVar2 is"
-            - "after step 1 (drag): $g1.l.xIntercept is"
-            - "after step 1 (drag): $g3.l.yIntercept is"
-            - "after step 2 (drag): $g1.l.equation is"
-            - "after step 2 (drag): $g2.l.equation is"
-            - "after step 2 (drag): $g2.l.xIntercept is"
-            - "after step 3 (drag): $g2.l.equation is"
-            - "after step 3 (drag): $g3.l.equation is"
-            - "after step 3 (drag): $g3.l.yIntercept is"
-            - "after step 4 (drag): $g1.k.equation is"
-            - "after step 4 (drag): $g2.k.equation is"
-            - "after step 4 (drag): $g1.k.yIntercept is"
 ```
 
 ```yaml case

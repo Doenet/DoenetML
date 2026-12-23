@@ -1483,7 +1483,7 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[Aside 1] [Theorem 3] [Note 4] 2 2 4" }] }
 expectedFailures:
     cells:
-        ref: "#2866"
+        ref: "#4662"
         reason: "an aside has no title property"
         fails:
             - "after the load: p shows"
