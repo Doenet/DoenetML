@@ -1778,6 +1778,14 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `pieces`, are its element children as they stand, each its own
     /// row (ADR 0041, decision 4): a value list's, whose entries are its
     /// children in order.
+    /// What a bare reference to the element reads as, where its type says
+    /// nothing of it: a value of `ty`'s kind (a `<selectFromSequence>` of
+    /// letters that picks one is a text). Sealing types a branch
+    /// interface's member by it too (CHOICES-1.5).
+    pub(crate) fn reads_as(&mut self, ty: ComponentType) {
+        self.p.tables[self.t.index()].plans[self.e.index()].reads_as = Some(ty);
+    }
+
     pub(crate) fn element_rows(&mut self, pieces: &[ListPiece], n: usize) {
         self.p.element_rows(self.t, self.e, pieces, n);
     }

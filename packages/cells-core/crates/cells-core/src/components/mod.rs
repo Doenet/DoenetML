@@ -1505,7 +1505,15 @@ impl ComponentType {
     /// a text's `value`, ADR 0077), else the prop of the same name.
     pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> Option<&'static str> {
         match (as_type.default_prop(), self.default_prop()) {
-            (Some(d), Some(r)) if d == name => Some(r),
+            // Its default, where that is one value; a list default (a
+            // `<selectFromSequence>`'s `values`) leaves the prop of the
+            // same name, its one pick (CORE-REQUESTS row 71).
+            (Some(d), Some(r))
+                if d == name
+                    && (self.prop_index(r).is_some() || self.prop_index(name).is_none()) =>
+            {
+                Some(r)
+            }
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
@@ -2336,7 +2344,10 @@ mod tests {
         // their own `showCorrectness` through `correctness`.
         // `case_shown` and `case_objects`: the case a `<conditionalContent>`
         // of constraints, or of a constraint's objects, shows (ADR 0135).
-        const PLAN_CTX_METHODS: usize = 127;
+        // `reads_as`: what a bare reference to the element reads as, where
+        // its type says nothing (a letters `<selectFromSequence>` that picks
+        // one, a text: CORE-REQUESTS row 71).
+        const PLAN_CTX_METHODS: usize = 128;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
