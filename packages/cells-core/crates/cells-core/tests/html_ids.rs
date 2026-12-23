@@ -82,6 +82,23 @@ fn a_name_is_reached_through_its_nearest_named_ancestor() {
     );
 }
 
+/// A plain `<group>` names nothing it holds, as DoenetViewer has it: a
+/// number in a group `grp` in a paragraph `p1` is `p1.n1`, while a copy of
+/// the group names its clones, `c2.n1` (Cypress animateFromSequence,
+/// "animate sourceIndex, array notation").
+#[test]
+fn a_plain_group_names_nothing_it_holds_and_a_copy_of_one_does() {
+    let doc = load(
+        r#"<p name="p1">values: <group name="grp"><number name="n1">1</number><number name="n2">2</number></group></p>
+<p name="p2"><number name="n1">3</number></p>
+<p>copy: <group extend="$grp" name="c2"/></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(html_id(&doc, &v, &root, "grp.n1").as_deref(), Some("p1.n1"));
+    assert_eq!(html_id(&doc, &v, &root, "c2.n2").as_deref(), Some("c2.n2"));
+}
+
 #[test]
 fn a_repeat_item_is_named_by_its_iteration_and_place() {
     let doc =
