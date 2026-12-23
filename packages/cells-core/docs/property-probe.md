@@ -6,19 +6,19 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 
 |                                         | count |   of | share |
 | --------------------------------------- | ----: | ---: | ----: |
-| tags probed                             |   266 |  266 |       |
-| properties missing                      |  2415 | 6372 |   38% |
-| … attribute echo                        |    99 |      |       |
-| … computed                              |  1379 |      |       |
-| … meta                                  |   645 |      |       |
-| … style                                 |   292 |      |       |
-| attributes refused                      |  1106 | 4829 |   23% |
+| tags probed                             |   269 |  269 |       |
+| properties missing                      |  2433 | 6423 |   38% |
+| … attribute echo                        |   104 |      |       |
+| … computed                              |  1385 |      |       |
+| … meta                                  |   651 |      |       |
+| … style                                 |   293 |      |       |
+| attributes refused                      |  1103 | 4865 |   23% |
 | property references failing otherwise   |    22 |      |       |
 | attributes failing at the probe's value |    19 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 116 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
-Attributes not tried: `name`, `extend`, `copy`, `copyWithState` (every tag's naming and copying). Tags of the schema the cells core does not have: 6.
+Attributes not tried: `name`, `extend`, `copy`, `copyWithState` (every tag's naming and copying). Tags of the schema the cells core does not have: 3.
 
 ## By tag
 
@@ -41,9 +41,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `aside`                          |         16/34 |    2 |     2 |    0 |       12 |         17/34 |
 | `atom`                           |         10/37 |    2 |     3 |    0 |        5 |          1/13 |
 | `attr`                           |           3/9 |    2 |     0 |    0 |        1 |           0/6 |
-| `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           2/8 |
-| `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          5/16 |
+| `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           1/8 |
+| `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          5/34 |    2 |     0 |    1 |        2 |          5/25 |
 | `bestFitLine`                    |         23/38 |    4 |     5 |    0 |       14 |          6/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           3/7 |
@@ -56,6 +56,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `c`                              |           3/9 |    2 |     0 |    0 |        1 |           0/6 |
 | `callAction`                     |          4/14 |    3 |     0 |    0 |        1 |          4/18 |
 | `caption`                        |           3/9 |    2 |     0 |    0 |        1 |           0/6 |
+| `card`                           |           3/9 |    2 |     0 |    0 |        1 |           0/6 |
+| `cardSort`                       |         13/38 |    2 |     1 |    4 |        6 |          6/22 |
 | `cascade`                        |          4/12 |    2 |     1 |    0 |        1 |          0/16 |
 | `cascadeMessage`                 |         13/21 |    2 |     1 |    0 |       10 |          9/15 |
 | `case`                           |           0/9 |    0 |     0 |    0 |        0 |           1/6 |
@@ -75,11 +77,11 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `conclusion`                     |         12/20 |    2 |     1 |    0 |        9 |          9/15 |
 | `conditionalContent`             |           0/8 |    0 |     0 |    0 |        0 |           1/7 |
 | `considerAsResponses`            |           2/8 |    2 |     0 |    0 |        0 |           1/6 |
-| `constrainTo`                    |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `constrainToGraph`               |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `constrainToGrid`                |       unnamed |    0 |     0 |    0 |        0 |          4/12 |
-| `constrainToInterior`            |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
-| `constraintUnion`                |       unnamed |    0 |     0 |    0 |        0 |           2/6 |
+| `constrainTo`                    |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `constrainToGraph`               |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `constrainToGrid`                |       unnamed |    0 |     0 |    0 |        0 |          3/12 |
+| `constrainToInterior`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
+| `constraintUnion`                |       unnamed |    0 |     0 |    0 |        0 |           1/6 |
 | `controlVectors`                 |       unnamed |    0 |     0 |    0 |        0 |          5/16 |
 | `convertSetToList`               |         30/50 |    4 |     3 |    2 |       21 |         12/27 |
 | `coords`                         |         18/51 |    4 |     3 |    2 |        9 |          1/27 |
@@ -127,7 +129,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `hint`                           |          3/10 |    2 |     0 |    0 |        1 |           0/6 |
 | `hr`                             |           2/8 |    2 |     0 |    0 |        0 |           1/6 |
 | `iff`                            |          3/22 |    2 |     0 |    0 |        1 |         13/18 |
-| `image`                          |          7/31 |    4 |     0 |    0 |        3 |          6/28 |
+| `image`                          |          6/31 |    4 |     0 |    0 |        2 |          3/28 |
 | `implies`                        |          3/22 |    2 |     0 |    0 |        1 |         13/18 |
 | `indexOf`                        |          8/14 |    2 |     0 |    0 |        6 |          2/14 |
 | `insert`                         |           3/9 |    2 |     0 |    0 |        1 |           0/6 |
@@ -197,6 +199,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `pegboard`                       |          3/13 |    3 |     0 |    0 |        0 |          1/11 |
 | `periodicSet`                    |         30/59 |    4 |     3 |    2 |       21 |         13/34 |
 | `piecewiseFunction`              |         24/52 |    3 |     5 |    0 |       16 |         11/27 |
+| `pile`                           |           3/4 |    2 |     0 |    1 |        0 |           2/8 |
 | `pluralize`                      |         17/28 |    4 |     3 |    0 |       10 |          2/13 |
 | `point`                          |         17/39 |    3 |     5 |    0 |        9 |          5/29 |
 | `polygon`                        |         17/41 |    3 |     4 |    0 |       10 |          6/38 |

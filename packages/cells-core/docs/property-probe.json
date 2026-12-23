@@ -1,27 +1,20 @@
 {
     "summary": {
         "attribute_errors": 19,
-        "attributes": 4829,
+        "attributes": 4865,
         "missing_by_kind": {
-            "attribute echo": 99,
-            "computed": 1379,
-            "meta": 645,
-            "style": 292
+            "attribute echo": 104,
+            "computed": 1385,
+            "meta": 651,
+            "style": 293
         },
-        "missing_properties": 2415,
-        "probed_tags": 266,
-        "properties": 6372,
+        "missing_properties": 2433,
+        "probed_tags": 269,
+        "properties": 6423,
         "property_errors": 22,
-        "refused_attributes": 1106,
-        "schema_tags_not_in_cells": [
-            "else",
-            "asList",
-            "response",
-            "cardSort",
-            "card",
-            "pile"
-        ],
-        "shared_tags": 266,
+        "refused_attributes": 1103,
+        "schema_tags_not_in_cells": ["else", "asList", "response"],
+        "shared_tags": 269,
         "unnamed_tags": [
             "attractTo",
             "attractToConstraint",
@@ -384,21 +377,21 @@
             "attributes": 8,
             "missing": {},
             "properties": 10,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "attractToConstraint": {
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "attractToGrid": {
             "attributes": 16,
             "missing": {},
             "properties": 18,
-            "refused": ["hide", "disabled", "dz", "zOffset", "zThreshold"],
+            "refused": ["disabled", "dz", "zOffset", "zThreshold"],
             "unnamed": true
         },
         "award": {
@@ -566,6 +559,45 @@
             },
             "properties": 9,
             "refused": []
+        },
+        "card": {
+            "attributes": 6,
+            "missing": {
+                "computed": ["text"],
+                "meta": ["styleNumber", "doenetML"]
+            },
+            "properties": 9,
+            "refused": []
+        },
+        "cardSort": {
+            "attributes": 22,
+            "missing": {
+                "attribute echo": [
+                    "disableAfterCorrect",
+                    "displayDigitsForResponses",
+                    "displayDigitsForCreditAchieved",
+                    "labelIsName"
+                ],
+                "computed": [
+                    "submitLabel",
+                    "showCorrectness",
+                    "label",
+                    "numSubmittedResponses",
+                    "shortDescription",
+                    "responseOrder"
+                ],
+                "meta": ["styleNumber", "doenetML"],
+                "style": ["colorCorrectness"]
+            },
+            "properties": 38,
+            "refused": [
+                "showCorrectness",
+                "colorCorrectness",
+                "disableAfterCorrect",
+                "submitLabel",
+                "displayDigitsForResponses",
+                "displayDigitsForCreditAchieved"
+            ]
         },
         "cascade": {
             "attributes": 16,
@@ -1059,35 +1091,35 @@
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constrainToGraph": {
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constrainToGrid": {
             "attributes": 12,
             "missing": {},
             "properties": 14,
-            "refused": ["hide", "disabled", "dz", "zOffset"],
+            "refused": ["disabled", "dz", "zOffset"],
             "unnamed": true
         },
         "constrainToInterior": {
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constraintUnion": {
             "attributes": 6,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "controlVectors": {
@@ -2102,18 +2134,11 @@
         "image": {
             "attributes": 28,
             "missing": {
-                "computed": ["anchor", "licenseNames", "licenseUrls"],
+                "computed": ["licenseNames", "licenseUrls"],
                 "meta": ["styleNumber", "draggable", "layer", "doenetML"]
             },
             "properties": 31,
-            "refused": [
-                "disabled",
-                "asFileName",
-                "mimeType",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
-            ]
+            "refused": ["disabled", "asFileName", "mimeType"]
         },
         "implies": {
             "attributes": 18,
@@ -3485,6 +3510,15 @@
                 "lineStyle",
                 "lineWidth"
             ]
+        },
+        "pile": {
+            "attributes": 8,
+            "missing": {
+                "attribute echo": ["rendered"],
+                "meta": ["styleNumber", "doenetML"]
+            },
+            "properties": 4,
+            "refused": ["rendered", "asList"]
         },
         "pluralize": {
             "attributes": 13,
