@@ -1590,14 +1590,14 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The one component each iteration of the repeat reference `p`
-    /// names holds, with its type: a reference per iteration, as many as
-    /// its count written, else `cap` (one past the count it has names
-    /// nothing). None for anything else.
+    /// names holds, with its type, and a reference per iteration when its
+    /// count is written literally and at most `cap`. None for anything
+    /// else.
     pub(crate) fn repeat_objects(
         &mut self,
         p: RefId,
         cap: usize,
-    ) -> Option<(ComponentType, Vec<RefId>)> {
+    ) -> Option<(ComponentType, Option<Vec<RefId>>)> {
         self.p.repeat_object_refs(self.t, p, cap)
     }
 

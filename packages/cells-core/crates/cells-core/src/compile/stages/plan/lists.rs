@@ -759,18 +759,18 @@ impl<'a> Planning<'a> {
     }
 
     /// The one component each iteration of the repeat reference `p`
-    /// names holds (a `<line>` in each), with its type, as one reference
-    /// per iteration: as many as its count, when written literally, else
-    /// `cap`, an iteration past the count it has as the document runs
-    /// naming nothing, the missing value (ADR 0046). None for a reference
-    /// to anything else, or a repeat whose iterations hold other than one
-    /// component.
+    /// names holds (a `<line>` in each), with its type, and one reference
+    /// per iteration when its count is written literally and at most
+    /// `cap`; no references when it isn't, or follows a value (which no
+    /// reader of a fixed number of them may read whole). None for a
+    /// reference to anything else, or a repeat whose iterations hold other
+    /// than one component.
     pub(super) fn repeat_object_refs(
         &mut self,
         t: TemplateId,
         p: RefId,
         cap: usize,
-    ) -> Option<(ComponentType, Vec<RefId>)> {
+    ) -> Option<(ComponentType, Option<Vec<RefId>>)> {
         let plan = self.ar.refs[p.index()].clone();
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -797,12 +797,16 @@ impl<'a> Planning<'a> {
         }
         let x = one?;
         let ty = self.rd.own_row(template, x).component_type;
+        // Its count, written literally and within `cap`; else no count
+        // known to fit, and no references.
         let n = match tag_of(d, row) {
             Some("repeatForSequence") => self
                 .literal_sequence_count(row)
-                .filter(|n| n.is_finite() && *n >= 0.0)
-                .map_or(cap, |n| (n as usize).min(cap)),
-            _ => cap,
+                .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
+            _ => None,
+        };
+        let Some(n) = n else {
+            return Some((ty, None));
         };
         let refs = (1..=n as i64)
             .map(|k| {
@@ -812,7 +816,7 @@ impl<'a> Planning<'a> {
                 self.ar.push_ref(q)
             })
             .collect();
-        Some((ty, refs))
+        Some((ty, Some(refs)))
     }
 
     /// The count of sequence `row` (a `<sequence>`, a
