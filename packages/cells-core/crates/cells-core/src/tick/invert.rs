@@ -500,7 +500,10 @@ impl RequestEngine<'_> {
                 _ if desired.first().copied().flatten().is_none() => false,
                 // A math input's value: write the constant expression.
                 Op::Sym(_, _, s, start)
-                    if self.program.syms[s.index()].kind == SymKind::Evaluate =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Evaluate | SymKind::Coordinate
+                    ) =>
                 {
                     let expr = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
@@ -913,6 +916,23 @@ impl RequestEngine<'_> {
                     match written {
                         Some(w) => {
                             produced.write(inputs[0], w);
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                // A text read as math (a spreadsheet's cell, #3444): the
+                // math asked, as text, to the text it reads.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::TextAsMath) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let text = self.sym.engine.text(Handle::from_value(d));
+                    match self.sym.texts.as_mut() {
+                        Some(texts) => {
+                            let id = texts.intern(&text);
+                            produced.write(input, id);
                             true
                         }
                         None => false,

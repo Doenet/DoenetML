@@ -307,16 +307,6 @@ steps:
           shows: "[graph: point] [3]"
           references:
               - { ref: $coords.text, value: "(3, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3444, #3367"
-        reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $coords.text is"
-            - "after step 1 (typeMath): $ss.cellA1.text is"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): $coords.text is"
 ```
 
 ```yaml case
