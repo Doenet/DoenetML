@@ -316,7 +316,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: &[ComponentType::Number],
         name: "math",
-        spec: OpSpec::Sym(SymKind::NumberAsMath),
+        spec: OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
         args: &["value"],
         echo: None,
         up: None,
