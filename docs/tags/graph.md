@@ -2771,15 +2771,6 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 0] }
-expectedFailures:
-    cells:
-        ref: "#3579, #3488"
-        reason: "a text's anchor and draggable have no value; a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
-        fails:
-            - 'after the load: renders t: positionFromAnchor is'
-            - 'after step 5 (setBoolean): renders u: movable is'
-            - 'after step 6 (setBoolean): renders t: movable is'
-            - 'after step 11 (drag): renders t: anchor is'
 ```
 
 ```yaml case
@@ -2864,16 +2855,6 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 1] }
-expectedFailures:
-    cells:
-        ref: "#3579, #3488, #4237"
-        reason: "a text's anchor and positionFromAnchor have no value, a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
-        fails:
-            - "after step 6 (typeText): renders u: positionFromAnchor"
-            - "after step 10 (typeText): renders u: positionFromAnchor"
-            - "after the load: renders t: positionFromAnchor is"
-            - "after step 3 (typeText): renders t: positionFromAnchor is"
-            - "after step 2 (typeMath): renders u: anchor"
 ```
 
 ```yaml case
@@ -2923,7 +2904,6 @@ expectedFailures:
         reason: "a drag moves the text with draggable=false and the number with fixLocation, and fixed and fixLocation aren't sent"
         fails:
             - "after step 1 (drag): renders a: anchor"
-            - "after step 3 (drag): renders c: anchor"
 ```
 
 ```yaml case
@@ -3076,17 +3056,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4414, #4237"
-        reason: "an m, an me and an md take no positionFromAnchor from an input; a drag of an me or an md writes only its x; draggable from an input doesn't hold one"
+        reason: "a value's drag (moveMath) is not refused when its draggable, given by an input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
         fails:
-            - "after the load: renders m: positionFromAnchor"
-            - "after the load: renders e: positionFromAnchor"
-            - "after the load: renders d: positionFromAnchor"
-            - "after step 7 (typeText): renders m: positionFromAnchor"
-            - "after step 7 (typeText): renders e: positionFromAnchor"
-            - "after step 7 (typeText): renders d: positionFromAnchor"
-            - "after step 8 (setBoolean): renders m: movable"
-            - "after step 8 (setBoolean): renders e: movable"
-            - "after step 8 (setBoolean): renders d: movable"
             - "after step 9 (drag): renders m: anchor"
             - "after step 10 (drag): renders e: anchor"
             - "after step 11 (drag): renders d: anchor"
@@ -3160,24 +3131,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#4414, #4237"
-        reason: "an m, an me and an md take no positionFromAnchor from an input and have no anchor or positionFromAnchor property (an error at each reference, and the bound inputs are empty); fixed and fixLocation don't hold them"
+        reason: "an input bound to an m's, an me's or an md's positionFromAnchor doesn't write it: an echo takes no write"
         fails:
-            - 'after the load: renders m: positionFromAnchor'
             - 'after step 2 (typeText): renders m2: positionFromAnchor'
             - 'after step 4 (typeText): renders e: positionFromAnchor'
             - 'after step 6 (typeText): renders d: positionFromAnchor'
-            - 'after step 8 (typeMath): renders m2: anchor'
             - 'after step 9 (typeText): renders m2: positionFromAnchor'
-            - 'after step 10 (typeMath): renders e: anchor'
             - 'after step 11 (typeText): renders e: positionFromAnchor'
-            - 'after step 12 (typeMath): renders d: anchor'
             - 'after step 13 (typeText): renders d: positionFromAnchor'
-            - 'after step 15 (typeText): renders m: positionFromAnchor'
-            - 'after step 18 (typeMath): renders m2: anchor'
             - 'after step 19 (typeText): renders m2: positionFromAnchor'
-            - 'after step 20 (typeMath): renders e: anchor'
-            - 'after step 21 (typeMath): renders d: anchor'
-            - 'after step 23 (typeText): renders m: positionFromAnchor'
 ```
 
 ```yaml case
@@ -3232,23 +3194,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4414, #4237"
-        reason: "an m, an me and an md have no draggable property (an error at each reference), and a bound input's draggable, fixLocation or fixed doesn't stop a drag"
+        reason: "a value's drag (moveMath) is not refused when its draggable, given by a bound input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
         fails:
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): renders m: movable'
             - 'after step 2 (drag): renders m: anchor'
-            - 'after step 6 (drag): renders m: anchor'
-            - 'after step 9 (drag): renders m: anchor'
-            - 'after step 11 (setBoolean): p shows'
-            - 'after step 11 (setBoolean): renders e: movable'
             - 'after step 12 (drag): renders e: anchor'
-            - 'after step 16 (drag): renders e: anchor'
-            - 'after step 19 (drag): renders e: anchor'
-            - 'after step 21 (setBoolean): p shows'
-            - 'after step 21 (setBoolean): renders d: movable'
             - 'after step 22 (drag): renders d: anchor'
-            - 'after step 26 (drag): renders d: anchor'
-            - 'after step 29 (drag): renders d: anchor'
 ```
 
 ```yaml case
@@ -3676,9 +3626,7 @@ expectedFailures:
         ref: "#4237, #4253"
         reason: "a drag moves a boolean input held by draggable=\"false\" (#4237), and positionFromAnchor from an input is read as unwritten (#4253)"
         fails:
-            - "after the load: renders ti: positionFromAnchor is"
             - "after step 3 (drag): renders bi: anchor is"
-            - "after step 4 (typeText): renders ti: positionFromAnchor is"
 ```
 
 ```yaml case
@@ -4721,14 +4669,6 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 0] }
-expectedFailures:
-    cells:
-        ref: "#4253"
-        reason: "an image takes no anchor, positionFromAnchor or draggable, and has none to read"
-        fails:
-            - "after the load: renders t: positionFromAnchor"
-            - "after step 5 (setBoolean): renders u: movable"
-            - "after step 6 (setBoolean): renders t: movable"
 ```
 
 ```yaml case
@@ -4821,22 +4761,18 @@ steps:
 expectedFailures:
     cells:
         ref: "#4253"
-        reason: "an image takes no anchor, positionFromAnchor, fixLocation or fixed, and has none to read"
+        reason: "an image's disabled is not a property, so an input bound to it lands nowhere"
         fails:
-            - "after the load: renders t: positionFromAnchor"
             - "after the load: unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 3 (typeText): renders t: positionFromAnchor"
             - "after step 3 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 4 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 6 (typeText): renders u: positionFromAnchor"
             - "after step 6 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 7 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 8 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 9 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 10 (typeText): renders u: positionFromAnchor"
             - "after step 10 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 11 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
             - "after step 12 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
@@ -4860,9 +4796,8 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<text name=\"t\"'
     cells:
         ref: "#4238"
-        reason: "no diagnostic, and bogus is sent as the position"
+        reason: "no diagnostic at a positionFromAnchor that isn't a position"
         fails:
-            - "after the load: renders t: positionFromAnchor"
             - 'after the load: no error at "positionFromAnchor=\"bogus\""'
 ```
 
@@ -4906,12 +4841,9 @@ expectedFailures:
             - 'after step 3 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
     cells:
         ref: "#4238"
-        reason: "the text is centered whatever the value, with no info"
+        reason: "no info while a positionFromAnchor from a value isn't a position"
         fails:
-            - "after the load: renders t: positionFromAnchor"
-            - "after step 1 (typeText): renders t: positionFromAnchor"
             - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
-            - "after step 3 (typeText): renders t: positionFromAnchor"
 ```
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item

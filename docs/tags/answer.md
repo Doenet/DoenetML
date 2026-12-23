@@ -5830,15 +5830,6 @@ steps:
           shows: "[x] [y] x [answer] y 1"
           diagnostics:
               - { level: warning, marks: forAnswer="$m" }
-expectedFailures:
-    js:
-        ref: "#3686"
-        reason: "no warning at forAnswer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
@@ -8494,7 +8485,7 @@ expectedFailures:
         fails:
             - "after step 1 (load): shows"
     cells:
-        ref: "#3075, #3886"
+        ref: "#4669, #3886"
         reason: "the case disagrees with REFERENCES-1.2's case (diagnostics.md), which marks the reference in an extend, and with a tag whose reference names nothing being made with a blank before its box: cells does both"
         fails:
             - 'after step 1 (load): no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
