@@ -404,11 +404,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3445"
-        reason: 'unsupported: a <list type="vector">'
+        reason: "doenet-i0053 is an info, as everywhere else (REFERENCES-2.2); the case and the JS core give a warning here"
         fails:
-            - "after the load: shows"
             - "after the load: no warning at"
-            - 'after the load: unexpected error cells-unsupported at'
+            - "after the load: unexpected info doenet-i0053 at"
 ```
 
 ## Changing it

@@ -44,7 +44,7 @@ const TYPES: [(&str, Option<ComponentType>); 7] = [
     ("text", Some(ComponentType::TextList)),
     ("boolean", Some(ComponentType::BooleanList)),
     ("point", Some(ComponentType::PointList)),
-    ("vector", None),
+    ("vector", Some(ComponentType::VectorList)),
     ("interval", Some(ComponentType::IntervalList)),
 ];
 
@@ -439,8 +439,8 @@ pub(crate) fn brackets_balance(chars: impl Iterator<Item = char>) -> bool {
     let mut depth = 0i32;
     for c in chars {
         match c {
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => {
+            '(' | '[' | '{' | '⟨' => depth += 1,
+            ')' | ']' | '}' | '⟩' => {
                 depth -= 1;
                 if depth < 0 {
                     return false;
