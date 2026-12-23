@@ -148,3 +148,22 @@ dropped `y`.
 The tick holds one rank per write and per pending cell, 16 bytes more per
 tick in the perf gate's counts.
 
+
+## Amendment: a drag whose writes disagree deforms (2026-12-23)
+
+INTERACTION-1.4 says a whole object whose points read one value in
+different ways (`<lineSegment endpoints="($x, 1) (2$x, 3)"/>`) moves and
+deforms, taking what the writes give, as the current core lands it; only
+a `rigid` shape stays put. A segment's and a line's two points are now a
+point group (#3369), so that a point constrained to a grid carries the
+other by where it lands, and the drop above would have held them still.
+
+- **A renderer's drag (a group asked at the top) whose writes disagree is
+  written as asked, point by point**, the first write to a cell kept
+  (the amendment of 2026-12-18), with no equal shift.
+- **Still dropped whole:** a group an inverse makes (a `Centroid`'s, whose
+  request must round-trip: `cx = 100` is refused as before), and a group
+  whose points one vector instruction makes (a `rigid` polygon's frame).
+- **A point asked where it is** (the end a drag of the other holds, a
+  vector's or a ray's anchor) is not carried by the equal shift, and is
+  let go, the rest of the group kept, when holding it is what conflicts.
