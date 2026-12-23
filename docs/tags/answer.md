@@ -5688,15 +5688,6 @@ expectedFailures:
         reason: "a subset of the reals written as a response stops the load"
         fails:
             - "does not load: Error: subset.toMathExpression is not a function"
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a subset of the reals is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s1'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s2'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
