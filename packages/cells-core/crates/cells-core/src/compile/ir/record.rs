@@ -748,10 +748,11 @@ impl Reader<'_> {
             None => scope,
         };
         // An option of text alone, named whole, is a `<text>` of its own
-        // (`text_options_named_whole`): it reads the option's children.
+        // (`text_options_named_whole`): a type reading its children as a
+        // value, which reads the option's.
         let source = self.outlined(t).elems[e.index()].source;
         if node == NodeId::NONE
-            && planned_as == ComponentType::Text
+            && planned_as.def().children.kind == ChildrenKind::Value
             && source != NodeId::NONE
             && self.dast.kind(source) == NodeKind::Element
             && self.dast.str(source) == "option"
