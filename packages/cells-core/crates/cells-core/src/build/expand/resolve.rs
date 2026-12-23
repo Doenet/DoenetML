@@ -850,6 +850,11 @@ impl<'c> Builder<'c> {
         let slots = self.resolve_ref(plan, scope, Some(1))?;
         match slots[..] {
             [s] => Ok(s),
+            // An entry naming nothing at the load (of an empty list): the
+            // blank (CORE-REQUESTS row 174).
+            [] if !self.compiled.plans.refs[plan.index()].entries.is_empty() => {
+                Ok(self.missing_slot())
+            }
             _ => Err(Error::ArityMismatch {
                 component_type: String::new(),
                 prop: String::new(),
