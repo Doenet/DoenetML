@@ -74,7 +74,7 @@ fn a_sort_of_texts_numbers_and_maths_is_a_type_mix() {
     assert_eq!(code, "doenet-e0076");
     assert_eq!(
         message,
-        "a <sort> of items of more than one type: text, number"
+        "a <sort> of items of more than one type: <text>, <number>"
     );
     // The numbers and maths alone sort by value.
     let doc = load(
