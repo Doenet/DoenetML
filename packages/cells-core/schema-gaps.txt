@@ -207,7 +207,6 @@
 *.removedFunctionNames             #2866
 *.rendered                         #2866
 *.resetFunctionNames               #2866
-*.rightHandSides                   #2866
 *.rowNum                           #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
@@ -390,7 +389,6 @@ chart.xMax                         #2866
 chart.xMin                         #2866
 chart.yMax                         #2866
 chart.yMin                         #2866
-choiceInput.values                 #2866
 circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866
