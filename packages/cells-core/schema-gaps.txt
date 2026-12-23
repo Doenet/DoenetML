@@ -121,9 +121,6 @@
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
-*.evaluatedCells                   #2866
-*.evaluatedColumns                 #2866
-*.evaluatedRows                    #2866
 *.excludeMatches                   #2866
 *.expand                           #2866
 *.expandSpecified                  #2866
@@ -176,9 +173,6 @@
 *.outliers                         #2866
 *.pageLabel                        #2866
 *.pointNumber                      #2866
-*.pointsInCells                    #2866
-*.pointsInColumns                  #2866
-*.pointsInRows                     #2866
 *.prefigureXML                     #2866
 *.prefillDenominator               #2866
 *.prefillNumerator                 #2866
