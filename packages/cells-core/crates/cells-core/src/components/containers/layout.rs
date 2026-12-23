@@ -212,8 +212,25 @@ mod col {
         tags: ["column"],
         flags: [container],
         renders: Never,
+        props {
+            // Its `width` as the current core writes a size ("35%",
+            // "40px"), blank when not written (`spreadsheet.rows-and-columns`).
+            width: by_planner { text, derived },
+        }
         presentation { colNum, width, halign, topBorder, endBorder }
         planner: Plan(plan),
+    }
+
+    /// A written size as the current core writes it back: a percent as
+    /// written, a bare number or pixels as pixels; None for any other unit.
+    fn size_text(written: &str) -> Option<String> {
+        let t = written.trim();
+        let (n, unit) = match t.strip_suffix('%') {
+            Some(n) => (n, "%"),
+            None => (t.strip_suffix("px").unwrap_or(t), "px"),
+        };
+        let v: f64 = n.trim().parse().ok().filter(|v: &f64| v.is_finite())?;
+        Some(format!("{v}{unit}"))
     }
 
     /// Nothing of its own: a `colNum` that names no column (below 1, or no
@@ -232,7 +249,28 @@ mod col {
                 ),
             });
         }
-        Ok(ElemWiring::of(ctx.component_type()))
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        // Not read: not made (ADR 0127).
+        let width = if !ctx.reads_prop("width") {
+            Wire::absent()
+        } else {
+            match ctx.written_attr_text("width") {
+                None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+                Some(w) => match size_text(&w) {
+                    Some(text) => {
+                        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&text)))))
+                    }
+                    None => {
+                        return Err(crate::error::Error::Unsupported(format!(
+                            "reading the width \"{}\" of a <column>: only a percent or pixels",
+                            w.trim()
+                        )));
+                    }
+                },
+            }
+        };
+        wiring.set_planned(Planned { width });
+        Ok(wiring)
     }
 }
 
@@ -295,6 +333,10 @@ pub(crate) mod axis_label {
             value: by_planner { text },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+        }
+        // Its text, as the current core's (`$yl.text`).
+        alternate_names {
+            text: value,
         }
         planner: Plan(plan),
     }

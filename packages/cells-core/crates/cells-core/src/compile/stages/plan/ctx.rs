@@ -2743,18 +2743,6 @@ impl PlanCtx<'_, '_> {
         self.p.correctness(self.t, self.e, own, false, ports)
     }
 
-    /// Whether the element, which writes no `showCorrectness` of its own,
-    /// shows correctness: not where the host hides it, else as the
-    /// nearest container that may hold check work says, else true
-    /// (answer.show-correctness).
-    pub(crate) fn shows_correctness(&mut self) -> Source {
-        if !self.p.host.show_correctness {
-            return Source::constant(0.0);
-        }
-        self.check_work_ancestor("showCorrectness")
-            .unwrap_or(Source::constant(1.0))
-    }
-
     /// What the element's check-work button says
     /// ([`Planning::submit_label`]).
     pub(crate) fn submit_label(&mut self) -> Source {

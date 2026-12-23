@@ -19,12 +19,6 @@
 <response>                         #3349  matching and cardSort
 
 # Matching and cardSort (#3349): what the first cut leaves out.
-cardSort@colorCorrectness          #3349
-cardSort@showCorrectness           #3349
-cardSort@submitLabel               #3349
-matching@colorCorrectness          #3349
-matching@showCorrectness           #3349
-matching@submitLabel               #3349
 
 # On every type: disabled, an accepted divergence (ADR 0133).
 *@disabled                         #3212  accepted: INHERITANCE-1.4, only what a reader works and containers (ADR 0122, 0133)
@@ -595,7 +589,6 @@ cobwebPolyline.verticesDraggable   #2866
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
-column.width                       #2866
 conclusion@aggregateScores         #2866
 conclusion@colorAnswersSeparately  #2866
 conclusion@colorCorrectness        #2866
@@ -1695,11 +1688,9 @@ xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
 xLabel.latex                       #2866
-xLabel.text                        #2866
 xor.text                           #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
 yLabel.latex                       #2866
-yLabel.text                        #2866
