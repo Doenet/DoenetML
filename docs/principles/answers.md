@@ -2956,12 +2956,6 @@ steps:
     - do: submit
       name: a14
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 0 1 1 0 1 1 1 0 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a sequence, a select of several or a collect as an answer's content isn't compared as a list, so a list entered earns nothing"
-        fails:
-            - "after step 28 (submit): shows"
 ```
 
 ```yaml case
@@ -3961,7 +3955,7 @@ expectedFailures:
             - 'after the load: no warning at "<list type=\"text\">e f</list>"'
             - 'after the load: unexpected error cells-no-default-prop at "<award><group><group><collect from=\"$g\" componentType=\"text\"/></group></group></award>"'
             - 'after the load: unexpected error cells-unsupported at "<award><group><list type=\"text\">a b</list></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
+            - 'after the load: unexpected error cells-unsupported at "<award><group><select><option><list type=\"text\">e f</list></option></select></group></award>"'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$gr</award>"'
             - 'after the load: unexpected error cells-unsupported at "<award><select><option><list type=\"text\">c d</list></option></select></award>"'
 ```
@@ -4003,20 +3997,11 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
     cells:
         ref: "#3668"
-        reason: "a <collect>, <select>, <group> or point list in an award is cells-unsupported, and no w0221"
+        reason: "a <collect> with no componentType in an award is refused (cells-unsupported), not an error at the collect"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<award><collect from=\"$g\"'
-            - 'after the load: no warning at "<award>$s</award>"'
-            - 'after the load: no warning at "<award><sequence length=\"2\"/></award>"'
-            - 'after the load: no warning at "<award><list type=\"point\">(1,2)'
-            - 'after the load: no warning at "<award><group><collect from=\"$g\"'
-            - 'after the load: no warning at "<award><select><option><list>1 2</list><'
-            - 'after the load: no warning at "<award><group><select><option><list>1 2</list><'
             - 'after the load: no error at "<collect from=\"$g\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
-            - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect from=\"$g\"/></award></answer>"'
 ```
 
 ```yaml case

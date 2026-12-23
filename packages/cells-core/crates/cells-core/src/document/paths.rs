@@ -356,7 +356,11 @@ impl Built {
                                 comps
                                     .iter()
                                     .find_map(|&c| self.find_in_scope(Some(c), name, look))
-                            })?
+                            })
+                            // The iteration's value or index by the name the
+                            // repeat gives it (`r[1].v` of valueName="v"),
+                            // which the iteration holds but shows nothing of.
+                            .or_else(|| self.iteration_item(repeat, scope, name, look))?
                     }
                     (scope, None) => self.find_in_scope(scope, name, look)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
@@ -515,6 +519,34 @@ impl Built {
             at = parent;
         }
         self.find_in_scope(None, name, look)
+    }
+
+    /// The component named `name` that iteration `scope` of `repeat`
+    /// makes and shows nothing of: its value or its index, by the name the
+    /// repeat's `valueName` or `indexName` gives it.
+    fn iteration_item(
+        &self,
+        repeat: CompIdx,
+        scope: ScopeId,
+        name: &str,
+        look: Lookup<'_>,
+    ) -> Option<CompIdx> {
+        let item = CompIdx::below(self.components.len()).find(|&c| {
+            self.components.scope[c.index()] == scope
+                && self.parent(c) == Some(repeat)
+                && self.name(c) == Some(name)
+                && (look.keep)(c)
+        })?;
+        // The item shows nothing itself: a bare copy of it in the
+        // iteration (`$v`) is what shows it and what a reader works, as
+        // the current core's value is (repeats.md, a copy of an item).
+        let copy = CompIdx::below(self.components.len()).find(|&c| {
+            c != item
+                && self.components.referent(c) == Some(item)
+                && self.components.scope[c.index()] == scope
+                && (look.keep)(c)
+        });
+        Some(copy.unwrap_or(item))
     }
 
     /// The components one iteration of a repeat (or one pick of a select)

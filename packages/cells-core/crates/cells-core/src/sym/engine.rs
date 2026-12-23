@@ -1626,9 +1626,11 @@ impl Engine {
     /// Whether `h` is a number as it stands, not evaluated (`$m.isNumber`):
     /// `5` and `-5`, not `3+4`.
     pub fn is_number(&self, h: Handle) -> bool {
+        // A finite one, as the current core's `Number.isFinite(tree)`: NaN
+        // (a number operator's value that is none) is no number.
         match &self.exprs[h.index()] {
-            Expr::Num(_) => true,
-            Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+            Expr::Num(n) => n.to_f64().is_finite(),
+            Expr::Neg(x) => matches!(&**x, Expr::Num(n) if n.to_f64().is_finite()),
             _ => false,
         }
     }
