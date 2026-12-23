@@ -2457,7 +2457,9 @@ mod tests {
         // writes, for an updateValue that would change it (#4120).
         // `referent_dims`: a point whose content is one point of three
         // coordinates has its three (#2989).
-        const PLAN_CTX_METHODS: usize = 144;
+        // `expr_reads_nothing`: a simplified math of text alone holds what
+        // is written to it, shown simplified (#4325).
+        const PLAN_CTX_METHODS: usize = 145;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

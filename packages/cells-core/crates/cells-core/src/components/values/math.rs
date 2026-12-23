@@ -377,9 +377,10 @@ fn with_entry_cells(
             expand: false
         }
     );
-    let cells: Vec<Wire> = entries
-        .into_iter()
-        .map(|id| match ctx.plan_expr(id) {
+    let mut wiring = ElemWiring::with_list(ty, n);
+    let mut cells: Vec<Wire> = Vec::with_capacity(n);
+    for id in entries {
+        cells.push(match ctx.plan_expr(id) {
             reference @ Source::Flow(Flow::Alias(_)) => reference.into(),
             Source::Leaf(_)
                 if keeps_numbers
@@ -389,14 +390,21 @@ fn with_entry_cells(
             {
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
+            // Text alone holds what is written to it, shown simplified,
+            // as a simplified math of text alone does (#4325).
+            Source::Flow(Flow::Math(id))
+                if post != Post::None && !ctx.expr_is_numeric(id) && ctx.expr_reads_nothing(id) =>
+            {
+                let held = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                Wire::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![held])
+            }
             Source::Flow(Flow::Math(id)) if post != Post::None && !ctx.expr_is_numeric(id) => {
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
             Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
             planned => planned.into(),
-        })
-        .collect();
-    let mut wiring = ElemWiring::with_list(ty, n);
+        });
+    }
     wiring.set_sequence("entries", cells);
     let ports = wiring.sequence_ports("entries");
     let at = Props::PORTS;
@@ -459,6 +467,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
                 Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
                 _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
             };
+            // Symbolic text alone, simplified or expanded: its state holds
+            // what is written to it, and its expression is that simplified,
+            // so a value written (`x + x` by an `<updateValue>`) shows
+            // simplified, `2 x`, as the current core's (#4325).
+            if post != Post::None
+                && attrs.assumptions.is_none()
+                && !ctx.expr_is_numeric(id)
+                && ctx.expr_reads_nothing(id)
+            {
+                let held = wiring.hidden(Source::Flow(Flow::MathHandle(
+                    id,
+                    Post::None.with_shapes(shapes.0, shapes.1),
+                )));
+                wiring.set_planned([(
+                    Props::PORTS.expr,
+                    Wire::computed(
+                        OpSpec::Sym(SymKind::Normalize {
+                            post: post.with_shapes(shapes.0, shapes.1),
+                        }),
+                        vec![held],
+                    ),
+                )]);
+            }
             // A literal number is one as it stands, though the build lowers
             // it to a number with no expression (#3646).
             if ctx

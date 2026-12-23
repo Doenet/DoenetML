@@ -647,6 +647,14 @@ pub enum SymKind {
     /// ([`crate::sym::extract::OPERATORS`]): a lookup that makes none, the
     /// missing value for an operator not among them.
     MathOperator,
+    /// Input 0, a math, with `post` applied: a `<math simplify>` of text
+    /// alone, whose state holds what is written to it and whose
+    /// expression is that simplified (the current core simplifies a
+    /// value written to it). A request writes its input.
+    Normalize {
+        /// What to do to the input.
+        post: Post,
+    },
     /// Inputs (math, assumptions): the math simplified under the
     /// assumptions (a relation, an `and` of them, or a list of either;
     /// none when not a math), expanded first when the flag says: a
@@ -1315,7 +1323,7 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
-            SymKind::Substitute { .. } => 1,
+            SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
             // The text or the math at the place asked, to what it reads.
@@ -1483,6 +1491,7 @@ impl SymKind {
                 | SymKind::PiecewiseCases
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
+                | SymKind::Normalize { .. }
                 | SymKind::MathOnBlank
                 // Its first output, the set; the second a number; the
                 // third its listing.
@@ -1691,6 +1700,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
             OpSpec::Sym(SymKind::MathOperator) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
+            OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
@@ -2044,6 +2054,9 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::MathOperator),
             OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
+            OpSpec::Sym(SymKind::Normalize {
+                post: Post::Simplify,
+            }),
             OpSpec::Sym(SymKind::MathOnBlank),
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
@@ -2276,13 +2289,14 @@ mod arity {
                     SymKind::TextItemsNamed { .. } => 112,
                     SymKind::SheetEvaluated => 115,
                     SymKind::ListAsTuple => 114,
+                    SymKind::Normalize { .. } => 117,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 145;
+    const N_TAGS: usize = 146;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
