@@ -124,9 +124,9 @@ impl Outlining<'_> {
     }
 
     /// Whether `<list>` `e` of template `t`, its references `refs`, holds
-    /// beside other items, or as a structural `<sequence>`, a repeat or a
-    /// collect, by an element child or a reference naming one whole: a
-    /// collection whose count is a cell; or, alone too, a reference to a
+    /// one repeat or collect (a structural `<sequence>` among them), by an
+    /// element child or a reference naming one whole, written last: a
+    /// collection whose count is a cell; or anywhere, a reference to a
     /// capped list. A list written as a whole over a
     /// value of its own is one list (ACTIONS-1.4), not one of these.
     fn holds_live_collection(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> bool {
@@ -145,25 +145,24 @@ impl Outlining<'_> {
             el.node
         };
         // The pieces written: element children and references, and text.
-        let written = d
+        let written: Vec<NodeId> = d
             .children(node)
             .iter()
-            .filter(|&&c| match d.kind(c) {
+            .copied()
+            .filter(|&c| match d.kind(c) {
                 NodeKind::Text => !d.str(c).trim().is_empty(),
                 _ => true,
             })
-            .count();
-        let mut found = false;
-        let mut sequence = false;
+            .collect();
+        // The nodes of the collections among them.
+        let mut live_nodes = Vec::new();
         let mut capped = false;
         for x in el.children.iter().filter_map(|c| match c {
             Child::Elem(x) => Some(*x),
             _ => None,
         }) {
             if live(t, x) {
-                found = true;
-                let n = self.outlined(t).elems[x.index()].node;
-                sequence |= n != NodeId::NONE && d.str(n) == "sequence";
+                live_nodes.push(self.outlined(t).elems[x.index()].node);
             }
         }
         for &p in refs {
@@ -184,14 +183,20 @@ impl Outlining<'_> {
                 continue;
             };
             let rt = self.rd().template_up(t, plan.hops);
-            found |= live(rt, x);
-            // A capped list read whole: its live entries, alone too.
+            if live(rt, x) {
+                live_nodes.push(plan.node);
+            }
+            // A capped list read whole: its live entries, alone too, and
+            // one value where it is not last.
             capped |= self.outlined(rt).elems[x.index()]
                 .component_type
                 .live_len()
                 .is_some();
         }
-        capped || found && (written > 1 || sequence)
+        // One collection, written last: its items the list's last live
+        // entries. One elsewhere, or several, stay as they were read
+        // (one value each), not refused.
+        capped || live_nodes.len() == 1 && written.last() == live_nodes.first()
     }
 
     /// Whether reference `p` of template `t` names, by a path of names
@@ -644,7 +649,10 @@ impl Outlining<'_> {
                     NodeKind::Macro => true,
                     _ => false,
                 });
+        // A written `type` keeps the typed list, its entries the
+        // collection's values (#4176, CORE-REQUESTS row 175).
         let collection = !text_beside
+            && written.is_none()
             && el.children.iter().any(|c| {
                 matches!(c, Child::Elem(k)
                     if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))

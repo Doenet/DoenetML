@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::VecOp;
+use crate::program::{Post, VecOp};
 
 component! {
     /// `<graph>`: its x and y range, and their scales. With
@@ -65,6 +65,10 @@ component! {
         // child, with its math typeset.
         xLabel: by_planner { text },
         yLabel: by_planner { text },
+        // A factor its ticks are counted in (`xTickScaleFactor="pi"`):
+        // the math written, which the renderer reads; blank with none.
+        xTickScaleFactor: by_planner { expr_of: xTickScaleFactor, rendered },
+        yTickScaleFactor: by_planner { expr_of: yTickScaleFactor, rendered },
         // Read by the view, no property (a reference to it is unknown, as
         // on the current core).
         grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered, private },
@@ -107,6 +111,8 @@ component! {
         showNavigation: OptFlag,
         showBorder: OptFlag,
         decorative: Flag(false),
+        xTickScaleFactor: Math,
+        yTickScaleFactor: Math,
     }
     planner: Plan(plan),
 }
@@ -161,6 +167,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         decorative: Wire::scalar(a.decorative, GivenId::Attr(attr::decorative, 0)),
         x_label: axis_label(ctx, "xLabel"),
         y_label: axis_label(ctx, "yLabel"),
+        x_tick_scale: tick_scale(ctx, &mut wiring, a.xTickScaleFactor.as_deref())?,
+        y_tick_scale: tick_scale(ctx, &mut wiring, a.yTickScaleFactor.as_deref())?,
     };
     let given = [
         a.xmin.is_some(),
@@ -232,6 +240,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             showBorder: shows.border,
             decorative: shows.decorative.clone(),
             xLabel: shows.x_label.clone(),
+            xTickScaleFactor: shows.x_tick_scale.clone(),
+            yTickScaleFactor: shows.y_tick_scale.clone(),
             yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
@@ -266,6 +276,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             showBorder: shows.border,
             decorative: shows.decorative.clone(),
             xLabel: shows.x_label.clone(),
+            xTickScaleFactor: shows.x_tick_scale.clone(),
+            yTickScaleFactor: shows.y_tick_scale.clone(),
             yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
@@ -386,6 +398,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showBorder: shows.border,
         decorative: shows.decorative.clone(),
         xLabel: shows.x_label.clone(),
+        xTickScaleFactor: shows.x_tick_scale.clone(),
+        yTickScaleFactor: shows.y_tick_scale.clone(),
         yLabel: shows.y_label.clone(),
         // Planned with what holds it (`plan/fix.rs`).
         fixAxes: Wire::absent(),
@@ -411,6 +425,24 @@ struct Shows {
     decorative: Wire,
     x_label: Wire,
     y_label: Wire,
+    x_tick_scale: Wire,
+    y_tick_scale: Wire,
+}
+
+/// A tick scale factor's math, as written (`pi`); the blank with none,
+/// or with none written in it (ADR 0046).
+fn tick_scale(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: Option<&[crate::dast::NodeId]>,
+) -> Result<Wire> {
+    Ok(match nodes {
+        Some(nodes) if !nodes.is_empty() => {
+            let id = ctx.lenient_math(nodes)?;
+            Wire::own(wiring.hidden(Source::sym_expr(id, Post::None)))
+        }
+        _ => Wire::from(Source::constant(crate::program::MISSING)),
+    })
 }
 
 /// The value of its last child written `<tag>` (`xLabel`, `yLabel`):

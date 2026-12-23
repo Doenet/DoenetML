@@ -305,8 +305,11 @@ fn census() {
     // `sir.doenet`'s four bounds, 5 more, dead, which the changes merged
     // with it the same day took off again elsewhere: 524 together. A
     // repeat's `disabled`, which what it makes reads as a container's
-    // (INHERITANCE-1.4): `sir.doenet`'s four repeats, 4 more, dead.
-    assert!(golden[0] <= 250 && golden[1] == 528, "{golden:?}");
+    // (INHERITANCE-1.4): `sir.doenet`'s four repeats, 4 more, dead. A
+    // circle given more through points than it can use is made from those
+    // it can (#4167): `circles.doenet`'s `over`, a center, a radius and a
+    // point, is that circle, not a blank one: 5 more, dead.
+    assert!(golden[0] <= 250 && golden[1] == 533, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

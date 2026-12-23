@@ -6,9 +6,5 @@
     "reference/point.mdx#4136b31943": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'p' has no prop 'latex'"
-    },
-    "reference/point.mdx#a1c297c023": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <booleanInput> in this core: nothing reads it, so the tag is made without it"
     }
 }

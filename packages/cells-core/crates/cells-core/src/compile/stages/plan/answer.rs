@@ -3118,14 +3118,50 @@ impl<'a> Planning<'a> {
             // A comparison (`$mi > 2`): the boolean it is, 1 or 0, as the
             // current core reads a credit (VALUES, "credit takes a
             // boolean").
+            // So is one of logic (`$t and not $f`, #3759).
             Some(c)
                 if d.attr_children(c).iter().any(|&n| {
-                    d.kind(n) == NodeKind::Text && d.str(n).contains(['<', '>', '=', '≠', '≤', '≥'])
+                    d.kind(n) == NodeKind::Text && super::ctx::reads_as_condition(d.str(n))
                 }) =>
             {
                 let nodes = d.attr_children(c).to_vec();
                 let port = self.plan_condition(t, a, wiring, &nodes)?;
                 Source::alias(Arg::Own(port))
+            }
+            // Text alone that is no number (`credit="abc"`): no credit,
+            // a warning at it (#3734).
+            Some(c)
+                if d.attr_children(c)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+                    && self.rd.attr_text(c).is_some_and(|t| {
+                        let t = t.trim();
+                        // `true` and `false` are a boolean credit, 1 or 0.
+                        !t.is_empty()
+                            && t.parse::<f64>().is_err()
+                            && !t.eq_ignore_ascii_case("true")
+                            && !t.eq_ignore_ascii_case("false")
+                    }) =>
+            {
+                let value = self.rd.attr_text(c).unwrap_or_default().trim().to_string();
+                let at = els
+                    .iter()
+                    .copied()
+                    .find(|&el| d.attr_peek(el, "credit").is_some())
+                    .unwrap_or(NodeId::NONE);
+                let tag = d.str(at).to_string();
+                let mut warning = crate::diagnostics::Diagnostic::warning(
+                    "doenet-w0271",
+                    Some(at),
+                    format!(
+                        "The `credit` `{value}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
+                    ),
+                );
+                warning.attribute = Some("credit".to_string());
+                warning.args =
+                    crate::diagnostics::texts([("value", value), ("componentType", tag)]);
+                self.ar.warnings.push(warning);
+                Source::given(0.0)
             }
             Some(c) => {
                 self.rd
