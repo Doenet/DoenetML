@@ -57,6 +57,8 @@ component! {
     alternate_names {
         immediateValueChanged: valueChanged,
         immediateValue: value,
+        // The value as a matrix, as the current core's `matrix`.
+        matrix: value,
     }
     presentation { showSizeControls, minComponentWidth }
     attributes {
@@ -118,6 +120,8 @@ pub(crate) mod bound {
         alternate_names {
             immediateValueChanged: valueChanged,
             immediateValue: value,
+            // The value as a matrix, as the current core's `matrix`.
+            matrix: value,
         }
         presentation { showSizeControls, minComponentWidth }
         attributes {

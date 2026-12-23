@@ -62,6 +62,12 @@ export function maskedSame(r) {
  * core's values, so such a document isn't a failure; it is counted apart
  * and listed. What it can't check: that the draw is from its set, and that
  * it holds through a reload (the round trip checks that). */
+/** The renderer a drawn line counts for. A lorem's paragraph is a `<p>` in
+ * DoenetViewer and a text in the cells view, drawn with the same markup. */
+function drawComp(d) {
+    return d.comp === "text" && /^div\.para\b/.test(d.line) ? "p" : d.comp;
+}
+
 export function randomDrawOnly(r) {
     if (r.failed || !r.random || maskedSame(r)) return false;
     const m = maskedDiffs(r);
@@ -70,14 +76,14 @@ export function randomDrawOnly(r) {
     // place (a card sort's cards, with the names made from them)
     const moved = new Map();
     for (const d of m.dom) {
-        const k = d.comp + "\0" + d.line;
+        const k = drawComp(d) + "\0" + d.line;
         moved.set(k, (moved.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
     }
     if ([...moved.values()].every((v) => v === 0)) return true;
     const count = new Map();
     for (const d of m.dom) {
         if (!/ ".*"$/.test(d.line)) return false;
-        const k = d.comp + "\0" + stripText(d.line);
+        const k = drawComp(d) + "\0" + stripText(d.line);
         count.set(k, (count.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
     }
     return [...count.values()].every((v) => v === 0);

@@ -124,18 +124,22 @@ pub(crate) mod card {
         props {
             hide: display,
             // Its content's text joined, as a premise's shows.
-            text: by_planner { text },
+            text: by_planner { text, derived },
         }
         planner: Plan(plan),
     }
 
-    /// Its text: its children's, joined.
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let text = ctx
-            .children_joined(&mut wiring)?
-            .unwrap_or(Source::Leaf(Leaf::GivenText(None)));
-        wiring.set_planned(Planned { text: text.into() });
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
         Ok(wiring)
     }
 }

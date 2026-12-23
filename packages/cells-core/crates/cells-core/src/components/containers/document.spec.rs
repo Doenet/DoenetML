@@ -161,4 +161,9 @@ spec! {
         doenet r#"<document lang="en"><document name="inner" lang="es"><text name="t">x</text></document><section><document lang="fr"><text name="u">y</text></document></section></document>"#;
         diagnostics["cells-unsupported", "cells-unsupported"]
     }
+
+    case "a document's title is its title child's text, else blank" {
+        doenet r#"<title>My page</title><text name="t">$_document1.title</text>"#;
+        expect { "t.value" = "My page" }
+    }
 }

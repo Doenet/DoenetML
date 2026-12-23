@@ -18,6 +18,9 @@ component! {
     default_prop: awarded,
     props {
         credit: attr(1.0),
+        // Its credit as given or written, before it is held from 0 to 1:
+        // named, so a write saves and reloads (#3758).
+        writtenCredit: by_planner { private },
         fractionSatisfied: by_planner,
         creditAchieved: computed(OpSpec::Mul, [credit, fractionSatisfied]),
         awarded: by_planner,

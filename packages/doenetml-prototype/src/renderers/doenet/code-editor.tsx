@@ -80,8 +80,7 @@ type CodeEditorData = {
         showFormatter: boolean;
         resultsLocation: "bottom" | "top" | "start" | "end" | "left" | "right";
         /** The tab the panel opens on: `first` (context help), `none`
-         * (closed) or a tab's name. Not sent by the cells core yet
-         * (#2923), so `first`. */
+         * (closed) or a tab's name; `first` when it isn't sent. */
         initialOpenTab?: string;
     };
 };
