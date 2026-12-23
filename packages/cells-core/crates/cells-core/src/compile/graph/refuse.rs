@@ -216,6 +216,7 @@ pub(crate) fn refuse_warnings(
     // What an action that says when its write is dropped writes (an
     // `<updateValue>`'s target): asked for whether it can ever land only.
     let n_reader_asked = asked.len();
+    let mut shared: Vec<(usize, usize)> = Vec::new();
     for (ci, comp) in g.comps.iter().enumerate() {
         let (ty, np) = (comp.component_type, comp.n_public as usize);
         if !ty.def().flags.warns_when_dropped {
@@ -223,10 +224,17 @@ pub(crate) fn refuse_warnings(
         }
         for pi in 0..np {
             let cell = d.cell_of(comp.base.offset(pi));
-            if !is_asked[cell.index()] && ty.is_action_prop(np, pi) {
+            if !ty.is_action_prop(np, pi) {
+                continue;
+            }
+            if !is_asked[cell.index()] {
                 is_asked[cell.index()] = true;
                 asked.push(cell);
                 owner.push((ci, pi, np));
+            } else if let Some(at) = asked[..n_reader_asked].iter().position(|&c| c == cell) {
+                // A cell a reader asks already (an input bound to the
+                // target): the action takes the reader's finding.
+                shared.push((at, ci));
             }
         }
     }
@@ -313,11 +321,20 @@ pub(crate) fn refuse_warnings(
                 }
             }
         }
+        // A reader bound to one (an input bound to a repeatForSequence's
+        // value) is warned the same (INHERITANCE-2.3, #3178).
         for (cell, finding) in &mut findings {
             if matches!(finding, Finding::Unwritable { drops: false })
-                && let Some(at) = asked[n_reader_asked..].iter().position(|c| c == cell)
+                && let Some(at) = asked.iter().position(|c| c == cell)
                 && from_constants(&cells, *cell, 8)
-                && in_iteration(*cell, owner[n_reader_asked + at].0)
+                && in_iteration(
+                    *cell,
+                    if at < n_reader_asked {
+                        usize::MAX
+                    } else {
+                        owner[at].0
+                    },
+                )
             {
                 *finding = Finding::Nowhere;
             }
@@ -327,6 +344,33 @@ pub(crate) fn refuse_warnings(
                 asked.iter().enumerate().map(|(i, &c)| (c, i)).collect();
             findings.extend(extra);
             findings.sort_by_key(|(c, _)| order[c]);
+        }
+    }
+    // An action whose target a reader asks already, which can never take
+    // a write: an error at load, as below (#4120).
+    for &(at, ci) in &shared {
+        let comp = g.comps[ci];
+        let ty = comp.component_type;
+        let certain = findings.iter().any(|(c, f)| {
+            *c == asked[at] && matches!(f, Finding::Nowhere | Finding::Unwritable { drops: true })
+        });
+        let own_hold = [0, 1].iter().any(|&k| {
+            ty.hold_prop(k)
+                .filter(|&hp| hp < comp.n_public as usize && !comp.base.is_none())
+                .is_some_and(|hp| {
+                    cells
+                        .constant(d.cell_of(comp.base.offset(hp)))
+                        .is_some_and(|v| v != 0.0)
+                })
+        });
+        let node = comp.elem.and_then(|(t, e)| {
+            Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
+        });
+        if certain && !own_hold && node.is_some() {
+            return Err(Failure {
+                error: Error::ActionNeverActs(ty.tag().to_string()),
+                node,
+            });
         }
     }
     // The findings come in the order of `asked`.

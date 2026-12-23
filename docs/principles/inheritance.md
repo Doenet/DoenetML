@@ -3910,19 +3910,6 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-    cells:
-        ref: "#4120, #3178"
-        reason: "no error at load: the updateValue is a button; and no warning at the binding"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ```yaml case

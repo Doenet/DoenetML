@@ -1575,14 +1575,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
             - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a generated value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\"'
-            - 'after step 3 (reload): no warning at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
