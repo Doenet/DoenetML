@@ -3907,6 +3907,25 @@ expectedFailures:
 
 ```yaml case
 principle: LISTS-2.9
+name: an input bound to a math holding two lists' items in brackets writes each list its own items, and an entry of another count snaps back
+doenetML: |
+    <setup><list name="l" type="math">p</list><list name="m" type="math">a b</list></setup>
+    <p><math name="c">($l, $m)</math> <mathInput name="ci" bindValueTo="$c"/> $l|$m</p>
+expect: { shows: "(p, a, b) [(p, a, b)] p|a, b" }
+steps:
+    - { do: typeMath, name: ci, value: "(q, c, d)", expect: { shows: "(q, c, d) [(q, c, d)] q|c, d" } }
+    - { do: typeMath, name: ci, value: "(r, s)", expect: { shows: "(q, c, d) [(q, c, d)] q|c, d" } }
+expectedFailures:
+    cells:
+        ref: "#4706"
+        reason: "the input takes no entry"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+principle: LISTS-2.9
 name: what is typed beside a sequence's items in brackets stays as the sequence's length changes, and through a reload
 doenetML: |
     <mathInput name="n" prefill="2"/>
