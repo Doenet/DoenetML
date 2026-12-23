@@ -3752,14 +3752,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4110, #4252"
-        reason: "a button in a graph is drawn at its anchor, but the view sends no positionFromAnchor and draws it movable whatever its draggable or fixed say, so a drag moves a fixed one; and its disabled read from an input differs"
+        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
         fails:
-            - "renders item1: positionFromAnchor is"
             - "a1 shows"
             - "renders item1: anchor is"
-            - "renders item2: positionFromAnchor is"
-            - "renders item1: movable is"
-            - "renders item2: movable is"
             - "renders item2: anchor is"
             - "$item2.disabled is"
 ```
@@ -4270,20 +4266,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4110, #4252"
-        reason: "a button in a graph is drawn at its anchor, but the view sends no positionFromAnchor and draws it movable whatever its draggable or fixed say, so a drag moves a fixed one; and its disabled read from an input differs"
+        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
         fails:
-            - "renders c1: positionFromAnchor is"
-            - "renders t1: positionFromAnchor is"
-            - "renders c2: positionFromAnchor is"
-            - "renders t2: positionFromAnchor is"
-            - "renders c1: movable is"
-            - "renders t1: movable is"
-            - "renders c2: movable is"
-            - "renders t2: movable is"
             - "renders c1: anchor is"
             - "renders t2: anchor is"
-            - "renders c2: anchor is"
-            - "renders t1: anchor is"
             - "$c2.disabled is"
             - "$t2.disabled is"
 ```

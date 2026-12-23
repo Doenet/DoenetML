@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 74,
-            "computed": 254,
+            "attribute echo": 55,
+            "computed": 258,
             "meta": 6,
             "style": 9
         },
-        "missing_properties": 343,
+        "missing_properties": 328,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 554,
+        "refused_attributes": 560,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -36,7 +36,7 @@
         "abs": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -340,7 +340,7 @@
         "ceil": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -440,10 +440,12 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
+                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
+                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -475,6 +477,7 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
+                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -483,7 +486,9 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve"
+                "nearestPointAsCurve",
+                "lineStyle",
+                "lineWidth"
             ]
         },
         "clampNumber": {
@@ -656,7 +661,7 @@
         "count": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1006,7 +1011,7 @@
         "floor": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -1067,7 +1072,7 @@
         "gcd": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1258,7 +1263,7 @@
         "lcm": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1365,7 +1370,6 @@
             "attributes": 33,
             "missing": {
                 "attribute echo": [
-                    "functionSymbols",
                     "additionalFunctionNames",
                     "removedFunctionNames",
                     "resetFunctionNames"
@@ -1411,7 +1415,7 @@
         "max": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1453,7 +1457,7 @@
         "mean": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1467,7 +1471,7 @@
         "median": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1489,7 +1493,7 @@
         "min": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1503,7 +1507,7 @@
         "mod": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1838,7 +1842,7 @@
         "product": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -1985,7 +1989,7 @@
         "round": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
+                "attribute echo": ["assumptions"],
                 "computed": ["latex", "text"]
             },
             "properties": 52,
@@ -2125,7 +2129,7 @@
         "setSmallToZero": {
             "attributes": 29,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 51,
             "refused": [
@@ -2164,7 +2168,7 @@
         "sign": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -2258,7 +2262,7 @@
         "standardDeviation": {
             "attributes": 31,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 53,
             "refused": [
@@ -2357,7 +2361,7 @@
         "sum": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -2484,7 +2488,7 @@
         "variance": {
             "attributes": 31,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 53,
             "refused": [
@@ -2538,10 +2542,12 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
+                    "label",
                     "domain",
                     "simplify",
                     "expand",
                     "variables",
+                    "formula",
                     "latex",
                     "text",
                     "numMinima",
@@ -2573,6 +2579,7 @@
                 "numInputs",
                 "numOutputs",
                 "domain",
+                "applyStyleToLabel",
                 "minima",
                 "maxima",
                 "extrema",
@@ -2581,7 +2588,9 @@
                 "variables",
                 "variable",
                 "symbolic",
-                "nearestPointAsCurve"
+                "nearestPointAsCurve",
+                "lineStyle",
+                "lineWidth"
             ]
         },
         "wrapNumberPeriodic": {

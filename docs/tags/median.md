@@ -89,3 +89,23 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
 ```
+
+```yaml case
+name: a median is a number, and not one when an item has no numerical value
+doenetML: <p><median name="a"><number>3</number><number>17</number><number>5-4</number></median> <median name="b">1 4 5 10000</median> <median name="c">1 4 5 x+1</median></p>
+expect:
+    shows: "3 4.5 NaN"
+    references:
+        - { ref: $a.isNumber, value: true }
+        - { ref: $b.isNumber, value: true }
+        - { ref: $c.isNumber, value: false }
+expectedFailures:
+    cells:
+        ref: "#3645, #2987"
+        reason: "NaN is shown \\mathrm{NaN}, and a median has no isNumber"
+        fails:
+            - "after the load: shows"
+            - "after the load: $a.isNumber is"
+            - "after the load: $b.isNumber is"
+            - "after the load: $c.isNumber is"
+```
