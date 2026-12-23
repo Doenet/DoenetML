@@ -3025,12 +3025,6 @@ expectedFailures:
             - 'after the load: no error at "$l[2]"'
             - 'after the load: unexpected warning doenet-w0188 at "$l[1]"'
             - 'after the load: unexpected warning doenet-w0188 at "$l[2]"'
-    cells:
-        ref: "#2957, #3015"
-        reason: "the warning is at the whole tag, and a group of several in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
 ```
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load

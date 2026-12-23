@@ -72,19 +72,6 @@ doenetML: |
     <p><math>$g</math>|<math>2$g</math>|<math>$g^2</math>|<math>($g, 1)</math>|<math>sin($g)</math>|<math>$w</math>|<math>2$s^2</math></p>
     <p><math><group><math>x</math><math>y</math></group></math>|<math>2<group><math>x</math><math>y</math></group>^2</math></p>
 expect: { shows: 'x y|2 x y|x y^{2}|(x y, 1)|\sin(x y)|a b c|2 (x + 1) y^{2} x y|2 x y^{2}' }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error at each math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g^2</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($g, 1)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>sin($g)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$w</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$s^2</math>"'
 ```
 
 ```yaml case
@@ -176,17 +163,6 @@ doenetML: <group name="g"><math>x</math> <mathInput name="i" prefill="y"/></grou
 expect: { showsOf: [{ name: p, shows: "x y|2 x y^{2}" }] }
 steps:
     - { do: typeMath, name: i, value: "z", expect: { showsOf: [{ name: p, shows: "x z|2 x z^{2}" }] } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error at each math"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
 ```
 
 ### math.notation: text notation

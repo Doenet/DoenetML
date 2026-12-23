@@ -663,10 +663,6 @@ expectedFailures:
         reason: "a bare reference to a group is an error, and an extend of one is nothing"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>2$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n+1</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<integer>$n+0.6</integer>"'
 ```
 
 ```yaml case
@@ -687,10 +683,7 @@ expectedFailures:
             - "after the load: unexpected warning doenet-w0203 at \"$g\""
             - "after the load: unexpected error cells-unsupported at \"<text>a <group extend=\\\"$t\\\"/> b</text>\""
             - "after the load: unexpected error cells-unsupported at \"<text>a <group><text>ab</text> <text>cd</text></group> b</text>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$n = 12</boolean>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$g = xy</boolean>\""
             - "after the load: unexpected error cells-no-default-prop at \"<boolean>$b</boolean>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>not ($b)</boolean>\""
             - "after the load: unexpected error cells-unsupported at \"<boolean><group extend=\\\"$n\\\"/> = 12</boolean>\""
             - "after the load: unexpected error cells-unsupported at \"<boolean><group><number>3</number><number>4</number></group> = 12</boolean>\""
 ```
