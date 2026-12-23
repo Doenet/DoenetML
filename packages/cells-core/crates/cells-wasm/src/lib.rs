@@ -1192,6 +1192,12 @@ impl Core {
         self.doc.function_numeric(CompIdx::new(idx), xs)
     }
 
+    /// The text of the math a number cell's symbolic number stands for
+    /// (#3441); none for any other value.
+    pub fn symbolic_text(&self, cell: u32) -> Option<String> {
+        self.doc.symbolic_text(CellIdx::new(cell))
+    }
+
     /// Text of the expression a math cell holds, for display.
     pub fn expr_text(&self, cell: u32) -> String {
         self.doc.math_text(CellIdx::new(cell))

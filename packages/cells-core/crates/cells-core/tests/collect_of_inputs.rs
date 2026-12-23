@@ -47,3 +47,21 @@ fn a_group_of_a_collect_names_what_it_gathers() {
     assert_eq!(shown(&doc, "g"), "x, ＿, z");
     assert_eq!(shown(&doc, "r[3].mi"), "z");
 }
+
+/// A copy of a group holding a bare copy of a collect loads (an unplaced
+/// copy's style read past its ports overflowed), and an index into a
+/// group of that copy names what the collect gathers, so a value typed
+/// there goes to its source.
+#[test]
+fn a_group_of_a_copy_of_a_group_of_a_collect_names_what_it_gathers() {
+    let mut doc = load(
+        r#"<p><repeat for="1 2" name="r"><mathInput name="mi"/></repeat></p>
+           <collect name="col" componentType="mathInput" from="$r"/>
+           <group name="g3a">$col</group>
+           <p name="p"><group name="w2">$g3a</group></p>"#,
+    )
+    .unwrap();
+    enter(&mut doc, "w2[2]", "z");
+    assert_eq!(shown(&doc, "r[2].mi"), "z");
+    assert_eq!(shown(&doc, "p"), "＿, z");
+}

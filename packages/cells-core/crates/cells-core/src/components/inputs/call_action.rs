@@ -39,6 +39,9 @@ component! {
     attributes {
         target: Component,
         number: Scalar,
+        // Numbers passed to its target's action, as the current core's;
+        // no action of a target reads them there either (#2866).
+        numbers: Scalars,
         actionName: Text,
         triggerWhen: Content,
         triggerWith: After(Act),

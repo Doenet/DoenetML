@@ -936,8 +936,11 @@ impl<'s, 'a> Types<'s, 'a> {
             // (the list of its iterations' values, #3822) holds no point's
             // coordinates; a collect of points (a polygon's vertices) and
             // a prop of a repeat-like type (an iterate) are read.
+            // An entry naming nothing at the load (of an empty list) is
+            // the blank in each coordinate, as the build reads it.
             ArityOf::Coords => {
                 got >= 2
+                    || (got == 0 && !self.seal.ar.refs[cells.plan.index()].entries.is_empty())
                     || (got == 1
                         && cells.at.iter().all(|&(t, e, port)| {
                             let ty = self.row(t, e).component_type;

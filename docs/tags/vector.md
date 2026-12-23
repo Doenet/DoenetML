@@ -597,11 +597,10 @@ steps:
               - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
 expectedFailures:
     cells:
-        ref: "#3444"
-        reason: "an entry chosen by an input is an info that it may name nothing, and a scalar value under a written x gives a blank y, with no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #4608"
+        reason: "an entry chosen by an input is an info that it may name nothing, decided at compile; and content a value decides gives no info when the attributes cover it"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$ml[$i]"'
-            - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$ml[$i]"'
 ```

@@ -953,12 +953,6 @@ doenetML: <choiceInput inline><choice><textInput prefill="alpha"/></choice><choi
 expect:
     diagnostics:
         - { level: error, marks: <textInput prefill="alpha"/>, code: doenet-e0100 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<textInput prefill=\"alpha\"/>"'
 ```
 
 ```yaml case
@@ -1633,8 +1627,8 @@ steps:
               - { ref: $g1.k.yIntercept, value: 2 }
 expectedFailures:
     cells:
-        ref: "#4102, #2999"
-        reason: "the equation has no value, and variables, the intercepts and the coefficients of the variables are unknown properties"
+        ref: "#2999"
+        reason: "variables and the coefficients of the variables have no value"
         fails:
             - "after the load: $g3.l.variables is"
 ```

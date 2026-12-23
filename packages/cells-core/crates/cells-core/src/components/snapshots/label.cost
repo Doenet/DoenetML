@@ -1,1 +1,5 @@
 a label holds its children, as a group does: cells 9 · essential 1 · constant 7 · instrs 1 · components 5
+its text writes its math as text, its latex as LaTeX: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
+a label of text takes a change to its text or latex: cells 26 · essential 9 · constant 11 · instrs 6 · components 5
+a label of one math reads its text and latex: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
+whether it holds latex: cells 39 · essential 6 · constant 33 · instrs 0 · components 9

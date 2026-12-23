@@ -64,4 +64,14 @@ spec! {
             "f.statisticsShown" = 0b1011_1110_0000, "a.statisticsShown" = 0b1111_1111_1111,
         }
     }
+
+    // The statistics shown, by name in their order, a selection expanded
+    // (#2866).
+    case "its statistics to display read back" {
+        doenet r#"<summaryStatistics name="s" statisticsToDisplay="median fiveNumberSummary sum">1 2 3</summaryStatistics>
+                  <summaryStatistics name="d">1 2</summaryStatistics>
+                  <text name="t">$s.statisticsToDisplay|$d.statisticsToDisplay</text>"#;
+        expect { "t.value" = "minimum, quartile1, median, quartile3, maximum, sum|mean, stdev, count, minimum, quartile1, median, quartile3, maximum" }
+        diagnostics []
+    }
 }

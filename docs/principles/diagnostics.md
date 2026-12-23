@@ -283,6 +283,8 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
 - A title color with too little contrast: the `<section>` spec (`section.title-contrast`).
+- A style's color with too little contrast: the `<styleDefinition>` spec
+  (`styleDefinition.contrast`).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
@@ -3154,14 +3156,6 @@ expect:
     diagnostics:
         - { level: error, marks: renameTo="L" }
         - { level: error, marks: renameTo="L" }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error is at the whole tag"
-        fails:
-            - 'after the load: no error at "renameTo=\"L\""'
-            - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
-            - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
 ```yaml case
