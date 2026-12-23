@@ -462,6 +462,36 @@ impl Defined {
         if let Some((turned, a, b)) = turn {
             *at.get_mut(g) = Def::op(GraphOp::Spec(turned), vec![b, a]);
         }
+        // A sum or a difference both of whose inputs lead to state doesn't
+        // run backward (INTERACTION-1.1, #4120): no input is the one a
+        // request writes, so none is; a drag or an action through it is
+        // dropped, as the refuse analysis tells at load.
+        let both = match at.get(g) {
+            (node, Def::Op(op))
+                if author[node.index()]
+                    && op.inputs().len() == 2
+                    && leads_from(op.inputs()[0])
+                    && leads_from(op.inputs()[1]) =>
+            {
+                match **op {
+                    GraphOp::Spec(OpSpec::Add) => {
+                        Some((OpSpec::AddBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    GraphOp::Spec(OpSpec::Sub) => {
+                        Some((OpSpec::SubBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    // `b - a`: the difference of the same two, the other way.
+                    GraphOp::Spec(OpSpec::RSub) => {
+                        Some((OpSpec::SubBoth, op.inputs()[1], op.inputs()[0]))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        if let Some((spec, a, b)) = both {
+            *at.get_mut(g) = Def::op(GraphOp::Spec(spec), vec![a, b]);
+        }
         let (node, def) = at.get(g);
         let def = self.def_of(node, def);
         match def.def {

@@ -109,6 +109,14 @@ impl Session {
         }
     }
 
+    /// Forget every value carried for `scope`: an iteration a rebuild
+    /// dropped that is made anew when brought back (#3799).
+    pub(crate) fn forget(&mut self, scope: ScopeId) {
+        if let Some(row) = Arc::make_mut(&mut self.values).get_mut(scope.index()) {
+            row.clear();
+        }
+    }
+
     /// The value carried for `(scope, slot)`, if any.
     pub(crate) fn carried(&self, scope: ScopeId, slot: TemplateSlot) -> Option<f64> {
         self.values

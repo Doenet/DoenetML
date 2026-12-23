@@ -1828,6 +1828,7 @@ mod arity {
             OpSpec::Vec(VecOp::SequenceParams { given: 0b0110 }),
             OpSpec::Vec(VecOp::SequenceCount { n_exclude: 1 }),
             OpSpec::Vec(VecOp::SequenceEntry { n_exclude: 1 }),
+            OpSpec::Vec(VecOp::SequenceWritten),
             OpSpec::Vec(VecOp::BinCounts {
                 edges: 3,
                 values: 2,
@@ -2013,6 +2014,7 @@ mod arity {
                 VecOp::SequenceParams { .. } => 51,
                 VecOp::SequenceCount { .. } => 52,
                 VecOp::SequenceEntry { .. } => 53,
+                VecOp::SequenceWritten => 141,
                 // After the symbolic operators 54 and 55.
                 VecOp::Moments { .. } => 57,
                 // After the symbolic operators to 66.
