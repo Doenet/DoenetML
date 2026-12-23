@@ -3108,7 +3108,7 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
 categories shows a tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>`
-with no `<else>`), B2B-2 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>`
+with no `<else>`), #4654 (the cells core refuses an atom or an ion in a `<math>`, and a `<math>`
 made from one).
 
 **Cases.**
@@ -3496,7 +3496,7 @@ expect:
     shows: "H|\\operatorname{Na}^{+} H|\\operatorname{Na}^{+}|H H|Na⁺ H|Na⁺|H"
 expectedFailures:
     cells:
-        ref: "B2B-2"
+        ref: "#4654"
         reason: "an atom or an ion in a math is refused (cells-no-default-prop), and a math made from one is an error (e0065)"
         fails:
             - 'after the load: shows'

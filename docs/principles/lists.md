@@ -4727,8 +4727,8 @@ with special cases in every list, operator and answer.
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
 **Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
-a math), #2764 (`list` on an extend or copy of an input), B2B-3 (the JavaScript core gives a
-function an atom's or an ion's symbol, a function or an interval as a value, with no warning), B2B-4
+a math), #2764 (`list` on an extend or copy of an input), #4656 (the JavaScript core gives a
+function an atom's or an ion's symbol, a function or an interval as a value, with no warning), #4655
 (the cells core gives a function a function or an interval as a value, with no warning).
 
 **Cases.**
@@ -5281,7 +5281,7 @@ expect:
         - { level: warning, marks: "$il", quotes: ["$il"], code: doenet-w0203 }
 expectedFailures:
     js:
-        ref: "B2B-3"
+        ref: "#4656"
         reason: "each is given as a value, with no warning: `C + H | 10 H | 10 Na⁺ | 10 x² | 10 (1, 2) | x² + x | (1, 2) + (3, 4)`"
         fails:
             - 'after the load: shows'
@@ -5293,7 +5293,7 @@ expectedFailures:
             - 'after the load: no warning at "$fl" quoting ["$fl"]'
             - 'after the load: no warning at "$il" quoting ["$il"]'
     cells:
-        ref: "#4581, B2B-4"
+        ref: "#4581, #4655"
         reason: "an atom, an ion or a list of functions given to a function is refused (cells-no-default-prop); a function, an interval or a list of intervals is given as a value, with no warning"
         fails:
             - 'after the load: shows'
@@ -5457,7 +5457,7 @@ so authors had no tag for a list of components.
 
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
-**Status.** Known violations: B2B-1 (the cells core gives no info for a text entry holding a
+**Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
 comma).
 
 **Cases.**
@@ -5566,7 +5566,7 @@ expect:
         - { level: info, marks: "<sort><text>b, c</text><text>a</text></sort>", quotes: ["b, c", "<sort>"], code: doenet-i0065 }
 expectedFailures:
     cells:
-        ref: "B2B-1"
+        ref: "#4653"
         reason: "no info for a text entry holding a comma"
         fails:
             - 'after the load: no info at "<list type=\"text\"><text>red, green</text> blue</list>" quoting ["red, green","<list>"]'
@@ -5588,7 +5588,7 @@ expect:
         - { level: info, marks: '<list extend="$ci.choiceTexts"/>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
 expectedFailures:
     cells:
-        ref: "B2B-1"
+        ref: "#4653"
         reason: "no info for a text entry holding a comma"
         fails:
             - 'after the load: no info at "$ci.choiceTexts" quoting ["a, b"]'
@@ -5645,7 +5645,7 @@ steps:
               - { level: info, marks: '<list><list type="text"><text>e, f</text></list> g</list>', quotes: ["e, f", "<list>"], code: doenet-i0065 }
 expectedFailures:
     cells:
-        ref: "B2B-1"
+        ref: "#4653"
         reason: "no info for a text entry holding a comma"
         fails:
             - 'after the load: no info at "$l" quoting ["a, b"]'
