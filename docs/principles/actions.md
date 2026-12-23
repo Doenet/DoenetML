@@ -1219,11 +1219,10 @@ doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `
 errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
 `w0203`, not an error, and the `<updateValue>` a button; one reference of a type the target can't
 hold is the same on the JavaScript core, and on the cells core has no diagnostic, and sets a
-`<boolean>` from a number or a text; a literal `newValue` naming no choice of written choices is no
-error), #3190 (the JavaScript core: a `newValue` from a value that can change
+`<boolean>` from a number or a text), #3190 (the JavaScript core: a `newValue` from a value that can change
 that the target can't hold isn't refused: a `<number>` shows `NaN`), #4147 (the cells core writes
-a wrong number for such a text), #3770 (the cells core: a `<choiceInput>` target chooses nothing,
-and gives no info for a text naming no choice), #2647 (a `type` in another case is applied with no
+a wrong number for such a text), #3770 (the cells core: the info of a click naming no choice stays
+through the steps after it), #2647 (a `type` in another case is applied with no
 warning).
 
 **Cases.**
@@ -1563,16 +1562,6 @@ expectedFailures:
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"b\"/>"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: uv2 is a button"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): no error at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): no error at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case
