@@ -1565,15 +1565,14 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         },
                         core,
                     );
-                // The box holds the edit; the cells core's shows its value
-                // while an edit is typed (#3627).
-                const box = core === "js" ? "[x + 1]" : "[]";
+                // The box holds the edit on both cores (#3627).
+                const box = "[x + 1]";
                 expect(await edited(box)).eq("");
                 expect(await edited("[x + 2]")).toMatch(
                     /^after step 1 \(editMath\): mi shows .*, expected "\[x \+ 2\]"$/,
                 );
-                // claimed as the other box
-                expect(await edited(core === "js" ? "[]" : "[x + 1]")).toMatch(
+                // claimed blank, as if the edit were not shown
+                expect(await edited("[]")).toMatch(
                     /^after step 1 \(editMath\): mi shows /,
                 );
                 // the value is unchanged on both: claimed entered, it fails
