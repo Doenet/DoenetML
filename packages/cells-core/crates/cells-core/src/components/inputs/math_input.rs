@@ -98,9 +98,9 @@ component! {
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
-        // Whether it has focus: the core follows no focus, as an answer's
-        // `focused` says, so never; no attribute gives it.
-        focused: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -164,8 +164,9 @@ component! {
     actions {
         updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
+        focusChanged: crate::components::inputs::focus_changed [Edit],
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX, ENTERED }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX, ENTERED, FOCUSED }
     children: Value,
     planner: Plan(plan),
 }
@@ -746,6 +747,7 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         vector: Wire::own(at.expr),
         numItems: Wire::computed(OpSpec::Sub, vec![count, blank_count]),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         value,
         expr,
         immediateValue: Source::vector(

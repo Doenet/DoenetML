@@ -2,7 +2,7 @@
 
 Status: accepted 2026-10-16. Amended 2026-11-05 by ADR 0035: the abstract
 build stops at define and runs no emit, and the prefill rule is define's;
-see the last section. Amended 2026-12-23: a math input's prefill is
+see the last section. Amended 2026-12-23 (twice): a count reading a number it decides is a cycle, see the amendment at the end; and a math input's prefill is
 followed until a value is written to it, not seeded; see "A prefill is
 followed".
 
@@ -391,3 +391,22 @@ write to the prefill moves the value until the reader enters one
   matrix input's boxes. The mathInput `prefill="$n"` seed
   (`ScopeConst::Seed`) is gone.
 
+
+## Amendment, 2026-12-23: a count that reads a number it decides
+
+A section's (or a problem's, or an equation's) number past a repeat or a
+load-time choice is a scope constant the template graph does not hold (ADR
+0037), so a repeat's count or a select's `numToSelect` that reads such a
+number is a loop the graph's reads do not show. The numbering walk records,
+with each number, the counts of the repeats and load-time choices counted
+before it in its sequence, those that counted anything there; the cycle
+check walks each count's reads, and a walk that reaches the number is a
+cycle, `doenet-e0005`, marked at the references written on it and boxing
+what holds them, the rest shown (NAMES-1.7, DIAGNOSTICS-2.5; #4346).
+
+Only a count is a loop. A repeat whose count is fixed while its values read
+such a number (`<repeat for="$s.ownNumber $s.ownNumber">` making sections
+before `s`) is no loop here: its count is two whatever the number is, so
+the number is too. The current core reports a cycle there, as it rebuilds
+the repeat when `for` changes; that difference is accepted (the
+orchestrator's decision, 2026-12-23).

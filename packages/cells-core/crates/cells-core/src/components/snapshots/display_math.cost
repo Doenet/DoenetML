@@ -1,4 +1,4 @@
-hide is a flag, and follows a reference: cells 14 · essential 2 · constant 12 · instrs 0 · components 8
+hide is a flag, and follows a reference: cells 15 · essential 3 · constant 12 · instrs 0 · components 8
 in a graph, its anchor is given or the origin: cells 25 · essential 8 · constant 17 · instrs 0 · components 5
 an attribute nothing reads is an error, and the tag is made without it: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 its latex is its rows', each tagged, and its text theirs with their numbers (#4266): cells 30 · essential 0 · constant 30 · instrs 0 · components 11

@@ -624,7 +624,7 @@ impl<'c> Stamp<'c> {
         for k in self.children(c) {
             if self.component_type(k) == component_type {
                 out.push(k);
-            } else {
+            } else if self.component_type(k).collected_through() {
                 self.descendants(k, component_type, out);
             }
         }

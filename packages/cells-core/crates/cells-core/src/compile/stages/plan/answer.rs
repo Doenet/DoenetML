@@ -602,6 +602,36 @@ impl<'a> Planning<'a> {
     /// at the answer's count of incorrect submissions before the last, the
     /// last entry past the list; 1 without it. A literal list of numbers:
     /// one given by reference is refused.
+    /// Whether one of answer `e`'s inputs has the reader's focus, as the
+    /// current core's `focused`: its inputs (its children, made or
+    /// written, and those inside its content, `inputs_inside`), each one's own
+    /// `focused` (`focusChanged`); false with none.
+    fn answer_focused(&mut self, t: TemplateId, e: ElemId, wiring: &mut ElemWiring) -> Source {
+        let mut inputs = Vec::new();
+        for k in self.rd.elem_children(t, e) {
+            let row = self.rd.owned_row(t, e, k);
+            // Written, or made by the answer (`<answer>x</answer>`).
+            if row.component_type.response().is_some() {
+                inputs.push(k);
+            } else if let Some(more) = self.rd.inputs_inside(t, k) {
+                inputs.extend(more);
+            }
+        }
+        let mut focused: Option<Port> = None;
+        for k in inputs {
+            let ty = self.rd.owned_row(t, e, k).component_type;
+            let Some(pi) = ty.prop_index("focused") else {
+                continue;
+            };
+            let one = wiring.hidden(Source::alias(Arg::Elem(k, Port::table(pi))));
+            focused = Some(match focused {
+                None => one,
+                Some(before) => wiring.hidden(Source::computed(OpSpec::Max, vec![before, one])),
+            });
+        }
+        focused.map_or(Source::constant(0.0), Source::own)
+    }
+
     fn credit_factor(&mut self, el: NodeId, wiring: &mut ElemWiring) -> Result<Port> {
         let d = self.rd.dast;
         let Some(a) = d.attr(el, "creditByAttempt") else {
@@ -958,7 +988,7 @@ impl<'a> Planning<'a> {
             showCorrectness: correctness.show,
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
-            focused: Source::constant(0.0),
+            focused: self.answer_focused(t, e, wiring),
             numSubmittedResponses: Source::computed(
                 OpSpec::Mul,
                 vec![ports.responseHasBeenSubmitted, ports.numResponses],
@@ -2367,7 +2397,8 @@ impl<'a> Planning<'a> {
                     labelPosition: Source::absent(),
                     label: Source::absent(),
                     labelIsName: Source::absent(),
-                    focused: Source::absent(),
+                    // Stored, as the input's own (`focusChanged`).
+                    focused: Source::given(0.0),
                     asToggleButton: Source::absent(),
                     positionFromAnchor: Source::absent(),
                     // Placed nowhere: at the origin, as unwritten.
