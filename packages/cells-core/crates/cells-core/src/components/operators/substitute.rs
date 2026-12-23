@@ -38,7 +38,7 @@ component! {
         value: by_planner { rendered, expr_of: expr },
         // Attributes read back as the current core shows them (ADR 0124).
         r#type: echo_choice(&["math", "text"]),
-        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
         matchWholeWord: echo("false"),
         matchCase: echo("false"),
         preserveCase: echo("false"),
@@ -124,7 +124,7 @@ pub(crate) mod text {
             value: by_planner { text, rendered },
             // Attributes read back as the current core shows them (ADR 0124).
             r#type: echo_choice(&["math", "text"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             matchWholeWord: echo("false"),
             matchCase: echo("false"),
             preserveCase: echo("false"),

@@ -1243,6 +1243,44 @@ describe("events for a host", () => {
         expect(Number.isNaN(Date.parse(submitted[0].timestamp))).toBe(false);
     });
 
+    it("records a matching's check work as the JavaScript core does, numbered with the answers", async () => {
+        // CORE-REQUESTS row 102: a block scored as one submits as an
+        // answer does, its type its own (`submitScoredComponentResponses`).
+        const { worker, id, parsed } = await recording(
+            `<answer name="a"><mathInput/>x</answer>
+            <matching name="m2" shuffleOrder="false"><label>L</label><match><premise>two</premise><response>dos</response></match></matching>`,
+        );
+        await worker.dispatchAction({
+            component: "matching",
+            actionName: "setMatch",
+            componentIdx: id("matching"),
+            args: { premiseSlot: 1, responseSlot: 1 },
+        });
+        await worker.dispatchAction({
+            component: "matching",
+            actionName: "submitAnswer",
+            componentIdx: id("matching"),
+            args: {},
+        });
+        const submitted = parsed().filter((e) => e.verb === "submitted");
+        expect(submitted).toHaveLength(1);
+        expect(submitted[0]).toMatchObject({
+            object: {
+                componentIdx: id("matching"),
+                componentType: "matching",
+                answerNumber: 2,
+                rootName: "m2",
+            },
+            result: {
+                response: [1],
+                responseText: ["dos"],
+                componentTypes: ["numberList"],
+                creditAchieved: 1,
+                numSubmissions: 1,
+            },
+        });
+    });
+
     it("names each response's source as a field of the responses reaches it, null for none", async () => {
         const sources = async (source: string) => {
             const { worker, id, parsed } = await recording(source);

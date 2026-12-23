@@ -401,7 +401,7 @@ pub(crate) mod set_small_to_zero {
             value: by_planner { rendered, expr_of: expr },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             createVectors: echo("false"),
@@ -469,7 +469,7 @@ pub(crate) mod wrap_number_periodic {
             value: computed(OpSpec::Vec(VecOp::Wrap), [operand, lowerValue, upperValue]) { rendered },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             createVectors: echo("false"),
@@ -500,7 +500,7 @@ pub(crate) mod is_integer {
             // Attributes read back as the current core shows them (ADR 0124).
             symbolicEquality: echo("false"),
             expandOnCompare: echo("false"),
-            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+            simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
             unorderedCompare: echo("false"),
             matchByExactPositions: echo("false"),
             allowedErrorInNumbers: echo("0"),
@@ -531,7 +531,7 @@ pub(crate) mod is_number {
             // Attributes read back as the current core shows them (ADR 0124).
             symbolicEquality: echo("false"),
             expandOnCompare: echo("false"),
-            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+            simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
             unorderedCompare: echo("false"),
             matchByExactPositions: echo("false"),
             allowedErrorInNumbers: echo("0"),
