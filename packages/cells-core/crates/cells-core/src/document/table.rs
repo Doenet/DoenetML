@@ -694,7 +694,13 @@ impl Document {
                     }
                     EntryKind::Point => {
                         let y = entry.get(1).map_or(f64::NAN, |c| self.cells[c.index()]);
-                        out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                        // An entry that is no coordinates (a list of
+                        // vectors' `[5,6]`, row 70) is the blank.
+                        if crate::program::is_missing(v) && crate::program::is_missing(y) {
+                            out.push_str(BLANK);
+                        } else {
+                            out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                        }
                     }
                 }
             }

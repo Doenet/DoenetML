@@ -650,19 +650,6 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     let all = derived_names();
     let mut read = Vec::new();
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
-        // A style number written with a reference (`styleNumber="$n"`),
-        // which a point's style reads through its echo (#3292).
-        if dast.kind(n) == crate::dast::NodeKind::Element
-            && let Some(a) = dast.attr_peek(n, "styleNumber")
-            && dast
-                .attr_children(a)
-                .iter()
-                .any(|&c| dast.kind(c) != crate::dast::NodeKind::Text)
-            && let Some(&name) = all.iter().find(|&&a| a == "styleNumber")
-            && !read.contains(&name)
-        {
-            read.push(name);
-        }
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;
         }

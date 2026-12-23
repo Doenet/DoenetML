@@ -96,3 +96,5 @@ in document order, each to the previous one's result, and
 
 - ADR 0100: a parabola is a target too (code `PARABOLA`), its nearest
   point as the current core's.
+- ADR 0135: a `<conditionalContent>` of constraints, or of a constraint's
+  objects, is code `CASES`, the program of the case shown.

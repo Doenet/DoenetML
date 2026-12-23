@@ -474,7 +474,10 @@ impl<'c> Builder<'c> {
                 if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
                     return Ok(vec![self.slot(c, port.index())]);
                 }
-                at = Some(self.components.referent[c.index()]).filter(|r| *r != CompIdx::NONE);
+                at = match self.components.referent[c.index()] {
+                    CompIdx::NONE => self.written_extend_referent(c),
+                    r => Some(r),
+                };
             }
             let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
                 return Ok(vec![self.missing_slot()]);

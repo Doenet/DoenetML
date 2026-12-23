@@ -21,6 +21,7 @@ import type {
     WarningRecord,
 } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
+import { withErrorsAndWarnings } from "./host";
 import { IdPrefixContext } from "./renderers/utils";
 import { AnswerResponsesContext } from "./renderers/doenet/_answer-responses";
 import { Provider } from "react-redux";
@@ -204,7 +205,8 @@ export type DoenetMLProps = {
      * not acted on (#2918). */
     initializeCounters?: Record<string, number>;
     /** @deprecated As in `DoenetViewer`: use `setDiagnosticsCallback`.
-     * Not called. */
+     * Called where it is, with the same diagnostics split into errors and
+     * warnings. */
     setErrorsAndWarningsCallback?: (errorsAndWarnings: {
         errors: ErrorRecord[];
         warnings: WarningRecord[];
@@ -281,7 +283,8 @@ export function DoenetMLWithStore({
     generatedVariantCallback,
     documentStructureCallback,
     initializedCallback,
-    setDiagnosticsCallback,
+    setDiagnosticsCallback: specifiedDiagnosticsCallback,
+    setErrorsAndWarningsCallback,
     coreStartFailedCallback,
     onInit,
     mathjaxUrl,
@@ -309,6 +312,21 @@ export function DoenetMLWithStore({
     forceUnsuppressCheckWork,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
+    // The deprecated `setErrorsAndWarningsCallback`, as `DoenetViewer` keeps
+    // it: called beside `setDiagnosticsCallback`, with the errors and the
+    // warnings among the diagnostics, after a warning that it is
+    // deprecated.
+    React.useEffect(() => {
+        if (setErrorsAndWarningsCallback) {
+            console.warn(
+                "DoenetViewer: setErrorsAndWarningsCallback is deprecated. Use setDiagnosticsCallback instead.",
+            );
+        }
+    }, []);
+    const setDiagnosticsCallback = withErrorsAndWarnings(
+        specifiedDiagnosticsCallback,
+        setErrorsAndWarningsCallback,
+    );
     // Click-to-navigate for the editor (`source-navigation.ts`): the
     // elements note their source nodes as they render, and the document's
     // root, from `onInit`, is where the clicks are heard.

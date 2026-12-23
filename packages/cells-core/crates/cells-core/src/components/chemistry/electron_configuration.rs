@@ -50,7 +50,7 @@ fn settled_type(_: &[Token]) -> ComponentType {
 
 /// A configuration that `extend="$x.prop"` makes of the value: expression
 /// `id`, as a math's.
-fn extended(id: ExprId) -> Vec<Source> {
+fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
     wiring_of_type(ComponentType::ElectronConfiguration, id, Post::None)
         .finish()
         .0

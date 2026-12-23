@@ -19,4 +19,11 @@ spec! {
         doenet r#"<theorem name="t1"/><proof boxed><title>Proof of the first</title><p>Clear.</p></proof><theorem name="t2"/>"#;
         expect { "t1.number" = 1, "t2.number" = 2 }
     }
+
+    case "a proof's title: its title child, else Proof, renamed or left out as its flags say" {
+        doenet r#"<proof name="a"/><proof name="b"><title>Why</title></proof><proof name="c" renameTo="Sketch"/>
+                  <proof name="d" includeAutoNameIfNoTitle="false"/>
+                  <text name="t">$a.title|$b.title|$c.title|$d.title</text>"#;
+        expect { "t.value" = "Proof|Why|Sketch|" }
+    }
 }

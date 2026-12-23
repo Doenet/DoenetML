@@ -83,6 +83,7 @@ const WRAPPED_TAGS: &[&str] = &[
     "select",
     "conditionalContent",
     "pointList",
+    "vectorList",
     "numberList",
     "textList",
     "booleanList",
@@ -119,6 +120,7 @@ const TRANSPARENT_TAGS: &[&str] = &[
     // A component's label, drawn as a group's children (ADR 0075).
     "label",
     "pointList",
+    "vectorList",
     "stickyGroup",
     "conditionalContent",
     "select",
@@ -170,6 +172,7 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "select",
     "asList",
     "pointList",
+    "vectorList",
     "numberList",
     "textList",
     "booleanList",
