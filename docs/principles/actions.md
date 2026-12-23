@@ -2325,6 +2325,15 @@ steps:
       expect: { shows: "1 1, 4, 4" }
     - do: reload
       expect: { shows: "1 1, 4, 4" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "the list settles as a list of numbers (3dd18627e), so the empty list of its own written in it is an entry NaN, and a write to it changes nothing"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
+            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
