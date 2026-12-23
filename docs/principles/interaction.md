@@ -1232,12 +1232,6 @@ expectedFailures:
         fails:
             - "after step 1 (choose): shows"
             - "after step 2 (choose): shows"
-    cells:
-        ref: "#3696"
-        reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (choose): shows"
 ```
 
 ```yaml case
