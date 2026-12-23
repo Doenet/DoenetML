@@ -447,12 +447,9 @@ impl<'a> PlanCtx<'_, 'a> {
                         let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node) else {
                             return Ok(None);
                         };
-                        let mut plan = self.p.ar.refs[p.index()].clone();
-                        if plan.hops == 0 {
+                        let Some(p) = self.lifted(p) else {
                             return Ok(None);
-                        }
-                        plan.hops -= 1;
-                        let p = self.p.ar.push_ref(plan);
+                        };
                         show(self, wiring, p)
                     }
                     Child::Elem(j) => {
@@ -501,6 +498,36 @@ impl<'a> PlanCtx<'_, 'a> {
             },
             args,
         )))
+    }
+
+    /// Reference `p`, planned in a template one level down from this one
+    /// (a choice's case), as read from here: one template level fewer,
+    /// its indices' references and iteration positions likewise. None when
+    /// it or one of its indices names what that template itself holds.
+    fn lifted(&mut self, p: RefId) -> Option<RefId> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.hops = plan.hops.checked_sub(1)?;
+        for step in &mut plan.steps {
+            if let Step::Iter(index) | Step::Item(_, index) = step {
+                self.lift_index(index)?;
+            }
+        }
+        for entry in &mut plan.entries {
+            self.lift_index(&mut entry.index)?;
+        }
+        Some(self.p.ar.push_ref(plan))
+    }
+
+    /// [`Self::lifted`], of an index's terms.
+    fn lift_index(&mut self, index: &mut IndexPlan) -> Option<()> {
+        for term in &mut index.terms {
+            match term {
+                IndexTerm::Const(_) => {}
+                IndexTerm::Iter(hops) => *hops = hops.checked_sub(1)?,
+                IndexTerm::Cell(q) => *q = self.lifted(*q)?,
+            }
+        }
+        Some(())
     }
 
     /// The element's children as they show in text (a `<p>`'s and an
@@ -2747,9 +2774,9 @@ impl Planning<'_> {
                 Some(_) => self.rd.attr_flag(node, "showCorrectness"),
                 None if hand_graded => false,
                 None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
-                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => {
-                        self.rd.attr_flag(giver.row.node, "showCorrectness")
-                    }
+                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
+                        .rd
+                        .attr_flag(giver.case.unwrap_or(giver.row.node), "showCorrectness"),
                     _ => true,
                 },
             };

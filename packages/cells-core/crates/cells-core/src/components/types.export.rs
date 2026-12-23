@@ -419,10 +419,16 @@ pub fn schema() -> Value {
             .into_iter()
             .map(|(name, kind)| schema_attr(name, kind))
             .collect();
-        let properties: Vec<Value> = prop_names(t)
-            .into_iter()
-            .map(|n| schema_prop(t, n))
-            .collect();
+        // A case is made by its choice, and its name names no component
+        // (ADR 0017): no reference reads a prop of it.
+        let properties: Vec<Value> = if t.plays(crate::components::Role::Case) {
+            Vec::new()
+        } else {
+            prop_names(t)
+                .into_iter()
+                .map(|n| schema_prop(t, n))
+                .collect()
+        };
         for &tag in def.tags {
             if elements.iter().any(|e| e["name"] == tag) {
                 continue;

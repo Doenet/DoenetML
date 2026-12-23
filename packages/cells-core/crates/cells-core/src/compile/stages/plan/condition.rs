@@ -218,6 +218,26 @@ impl<'a> Planning<'a> {
                 _ => {}
             }
         }
+        // Two lists of texts compared (`<list type="text">$a $b</list> =
+        // <list type="text">x y</list>`): entry by entry, each text one
+        // entry (answer.text-list).
+        let lone = |s: &str| {
+            s.trim()
+                .strip_prefix('\u{0}')
+                .and_then(|r| r.strip_suffix('\u{0}'))
+                .and_then(|k| k.parse::<usize>().ok())
+        };
+        if let Some((lhs, rhs, negate)) = split_equality(&spelled)
+            && let (Some(a), Some(b)) = (lone(&lhs), lone(&rhs))
+            && let Some(port) =
+                self.text_list_condition(t, scope, (refs[a], refs[b]), compare, wiring)?
+        {
+            return Ok(Some(if negate {
+                wiring.hidden(Source::computed(OpSpec::Not, vec![port]))
+            } else {
+                port
+            }));
+        }
         // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
         // general parser's: no text is compared.
         let lower = spelled.to_ascii_lowercase();
@@ -250,6 +270,74 @@ impl<'a> Planning<'a> {
             Clause::Leaf(_) => self.text_clause(&clauses, &spelled, wiring).map(Some),
             tree => self.plan_clause(&clauses, &tree, wiring).map(Some),
         }
+    }
+
+    /// Lists of texts `sides` (each a reference or a `<list>` written in a
+    /// value position) compared entry by entry as an answer's texts are,
+    /// in order unless `unorderedCompare`, with a fraction under
+    /// `matchPartial` (answer.text-list). None unless both are lists of
+    /// texts whose counts are known at load.
+    fn text_list_condition(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        sides: (NodeId, NodeId),
+        compare: Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        // Both sides read first, nothing recorded: a side that is no list
+        // of texts leaves the condition to the general parser.
+        let mut lists: Vec<RefId> = Vec::with_capacity(2);
+        // A list's own `unordered` (LISTS-2.3), as `unorderedCompare`.
+        let mut unordered = compare.unordered;
+        for n in [sides.0, sides.1] {
+            let Ok(p) = self
+                .rd
+                .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+            else {
+                return Ok(None);
+            };
+            let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+                return Ok(None);
+            };
+            let row = self.rd.own_row(rt, x);
+            if row.component_type.list_entry() != Some(crate::components::EntryKind::Text) {
+                return Ok(None);
+            }
+            unordered |= row.node != NodeId::NONE
+                && self.rd.dast.attr_peek(row.node, "unordered").is_some()
+                && self.rd.attr_on(row.node, "unordered");
+            lists.push(p);
+        }
+        let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
+        for p in lists {
+            let count = match self.splice(t, scope, p) {
+                super::lists::Splice::Entries(k) if k > 0 && k < 32 => k,
+                _ => return Ok(None),
+            };
+            entries.push(
+                (1..=count)
+                    .map(|k| {
+                        let q = self.entry_ref(t, p, k);
+                        wiring.hidden(Source::reference(q))
+                    })
+                    .collect(),
+            );
+        }
+        let (typed, wanted) = (entries[0].len(), entries[1].len());
+        let mut args = entries.concat();
+        let args: Vec<Port> = std::mem::take(&mut args);
+        Ok(Some(wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::TextListEquals {
+                typed: crate::limits::byte(typed),
+                n: crate::limits::byte(wanted),
+                case_insensitive: compare.case_insensitive,
+                partial: compare.partial,
+                unordered,
+                exact: compare.exact_positions,
+            }),
+            args,
+        ))))
     }
 
     /// Clause `tree` of a condition holding a text value, as a port.

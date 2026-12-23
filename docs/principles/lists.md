@@ -1495,15 +1495,6 @@ doenetML: |
     <p name="counts">$cs.numItems $df.numItems $sel.numItems $fi.numItems</p>
 expect:
     showsOf: [{ name: counts, shows: "3 2 2 5" }]
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a cumulativeSum and a differences have no numItems, and a select of several refuses it"
-        fails:
-            - "after the load: counts shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$cs.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$df.numItems"'
-            - 'after the load: unexpected error cells-banned at "$sel.numItems"'
 ```
 
 ```yaml case
@@ -1545,15 +1536,6 @@ steps:
           value: "4",
           expect: { shows: "[4] 1 2 3 4 1, 2, 3, 4 4 4" },
       }
-expectedFailures:
-    cells:
-        ref: "#3003"
-        reason: "a sequence has no numItems"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$sq.numItems"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$sq.numItems"'
 ```
 
 ```yaml case
@@ -1564,15 +1546,6 @@ doenetML: |
     <p name="q">$r.numItems $r[3].numItems $s.numItems $s[1].numItems</p>
 expect:
     showsOf: [{ name: q, shows: "3 3 2 4" }]
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a select of several refuses numItems, and numItems after an index names nothing"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error doenet-w0104 at "$r[3].numItems"'
-            - 'after the load: unexpected error cells-banned at "$s.numItems"'
-            - 'after the load: unexpected error doenet-w0104 at "$s[1].numItems"'
 ```
 
 ```yaml case
@@ -1598,14 +1571,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3852"
-        reason: "a collection's hide and disabled are missing or not booleans, and fixed after an index names nothing"
+        reason: "a collection has no disabled"
         fails:
             - "after the load: p3 shows"
-            - "after the load: p4 shows"
             - 'after the load: unexpected error cells-banned at "$s.disabled"'
             - 'after the load: unexpected error doenet-w0104 at "$cc.disabled"'
-            - 'after the load: unexpected error doenet-w0104 at "$r[1].fixed"'
-            - 'after the load: unexpected error doenet-w0104 at "$s[1].fixed"'
 ```
 
 ```yaml case
@@ -1677,12 +1647,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$s.FIXED"'
             - 'after the load: unexpected warning doenet-w0104 at "$c.Fixed"'
             - 'after the load: unexpected warning doenet-w0104 at "$sh.Fixed"'
-    cells:
-        ref: "#3852, #3003"
-        reason: "a select of several refuses numItems, and a collect has none"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-banned at "$s.numItems"'
 ```
 
 ```yaml case
@@ -1721,13 +1685,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$r.length"'
             - 'after the load: unexpected warning doenet-w0200 at "$sq.length"'
             - 'after the load: unexpected warning doenet-w0200 at "$sel.numToSelect"'
-    cells:
-        ref: "#3852"
-        reason: "a collect's maxNumber and a repeat's length are read as properties"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$c.maxNumber"'
-            - 'after the load: no error at "$r.length"'
 ```
 
 ```yaml case
@@ -1797,14 +1754,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$cs.forceNumeric"'
             - 'after the load: unexpected warning doenet-w0200 at "$si.sortVectorsBy"'
     cells:
-        ref: "#3852, #3003, #4175, #4361"
-        reason: "a collect's maxNumber and an iterates' numIterates are read as properties, a select of several refuses numItems and a collect has none, the sort of points gives infos with no place, and forceSymbolic is refused"
+        ref: "#3003, #4175, #4361"
+        reason: "a collect of a list's maths counts no items, the sort of points gives infos with no place, and forceSymbolic is refused"
         fails:
-            - "after the load: q shows"
             - "after the load: q2 shows"
-            - 'after the load: no error at "$cm.maxNumber"'
-            - 'after the load: no error at "$fi.numIterates"'
-            - 'after the load: unexpected error cells-banned at "$sel.numItems"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<functionIterates name=\"fi\"'
 ```
 
@@ -1844,12 +1797,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "$srn.numSamples"'
             - 'after the load: unexpected warning doenet-w0200 at "$srn.numSamples"'
-    cells:
-        ref: "#3852"
-        reason: "a sampler has no type or from"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$srn.from"'
 ```
 
 ```yaml case
@@ -1893,12 +1840,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$sh.numPoints"'
             - 'after the load: unexpected warning doenet-w0200 at "$cp.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$sh.numDimensions"'
-    cells:
-        ref: "#3852"
-        reason: "a sort's numValues is its count"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$so.numValues"'
 ```
 
 ```yaml case
