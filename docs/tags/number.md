@@ -466,11 +466,6 @@ expectedFailures:
         reason: "the entry isn't refused: the number is NaN, shown as its valueOnNaN"
         fails:
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#2987"
-        reason: "an entry written to a number's value is not restored by a reload: the number shows its valueOnNaN again"
-        fails:
-            - "after a save and reload: <document> (the document's child 1)'s child 1 is"
 ```
 
 ```yaml case
@@ -482,12 +477,6 @@ steps:
     - { do: typeMath, name: mn, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|5|5" }, { name: mn, shows: "[0.75]" }] } }
     - { do: typeMath, name: mo, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|0.75|5" }, { name: mo, shows: "[0.75]" }] } }
     - { do: typeMath, name: mi, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|0.75|0.75" }, { name: mi, shows: "[0.75]" }] } }
-expectedFailures:
-    cells:
-        ref: "#2987, #3821"
-        reason: "an entry written to an empty number's value is not restored by a reload: the number shows its valueOnNaN again"
-        fails:
-            - "after a save and reload: <p> (<document> (the document's child 1)'s child 1)'s child 5 is"
 ```
 
 ```yaml case

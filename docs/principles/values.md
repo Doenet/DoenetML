@@ -333,14 +333,6 @@ expect:
     references:
         - { ref: $a, value: "3.1" }
         - { ref: $b, value: "3.1" }
-expectedFailures:
-    cells:
-        ref: "#3582"
-        reason: "a text whose whole content is a math, written or a reference, writes it at full precision: 3.14159"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a is"
-            - "after the load: $b is"
 ```
 
 ```yaml case
