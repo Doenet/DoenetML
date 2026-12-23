@@ -81,7 +81,9 @@ expectedFailures:
 **Statement.** A line always has two points to be drawn through. With nothing written, it is the
 x-axis, drawn through `(1,0)` and `(0,0)`. With one point written and no `slope`, the second is the
 origin. With `slope` written: through the point written, or through the origin when none is, the
-second point one unit from the first along the line, to the right.
+second point one unit from the first along the line, to the right; for a `slope` of `Infinity`,
+one unit above the first, and for `-Infinity`, one unit below. Either way the line's `slope` reads
+`Infinity` (line.properties).
 
 ```yaml case
 # Pinning: no principle decides where a line with nothing, or with one point, written is drawn;
@@ -110,6 +112,59 @@ expect:
         - { ref: $n.slope, value: -3 }
 ```
 
+```yaml case
+name: a slope of Infinity or -Infinity, written or typed, draws a vertical line whose slope reads Infinity
+doenetML: |
+    <mathInput name="mi" prefill="1"/>
+    <graph>
+      <line name="g" slope="-Infinity"/>
+      <line name="h" slope="Infinity"/>
+      <line name="i" through="(1,2)" slope="-Infinity"/>
+      <line name="l" through="(1,2)" slope="$mi"/>
+    </graph>
+expect:
+    renders:
+        g: { points: [[0, 0], [0, -1]] }
+        h: { points: [[0, 0], [0, 1]] }
+        i: { points: [[1, 2], [1, 1]] }
+    references:
+        - { ref: $g.slope, value: .inf }
+        - { ref: $h.slope, value: .inf }
+        - { ref: $i.slope, value: .inf }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-∞"
+      expect:
+          renders:
+              l: { points: [[1, 2], [1, 1]] }
+          references:
+              - { ref: $l.slope, value: .inf }
+    - do: typeMath
+      name: mi
+      value: "∞"
+      expect:
+          renders:
+              l: { points: [[1, 2], [1, 3]] }
+          references:
+              - { ref: $l.slope, value: .inf }
+expectedFailures:
+    js:
+        ref: "#4423"
+        reason: "a slope of -Infinity reads -Infinity"
+        fails:
+            - "after the load: $g.slope is"
+            - "after the load: $i.slope is"
+            - "after step 1 (typeMath): $l.slope is"
+    cells:
+        ref: "#4424"
+        reason: "a slope of -Infinity reads -Infinity"
+        fails:
+            - "after the load: $g.slope is"
+            - "after the load: $i.slope is"
+            - "after step 1 (typeMath): $l.slope is"
+```
+
 ### line.equation: a line written as an equation
 
 **Statement.** A line may be written as an equation, linear in `x` and `y`, as `equation` or as
@@ -127,11 +182,14 @@ doenetML: |
       <line name="a">y = 2x - 4</line>
       <line name="b" equation="y = -x + 5"/>
       <line name="c" equation="2x + 3y = 6"/>
+      <line name="d" equation="2y - 5x = -3"/>
+      <line name="e" equation="-5x - 2y - 3 = 0"/>
+      <line name="f" equation="-5x - 15 = 0"/>
     </graph>
     <p name="pa">$a.equation</p>
     <p name="pb">$b.equation</p>
 expect:
-    shows: "[graph: line, line, line] y = 2 x - 4 y = -x + 5"
+    shows: "[graph: line, line, line, line, line, line] y = 2 x - 4 y = -x + 5"
     showsOf:
         - { name: pa, shows: "y = 2 x - 4" }
         - { name: pb, shows: "y = -x + 5" }
@@ -145,6 +203,17 @@ expect:
         - { ref: $c.coeff0, value: -6 }
         - { ref: $c.coeffVar1, value: 2 }
         - { ref: $c.coeffVar2, value: 3 }
+        - { ref: $d.coeff0, value: 3 }
+        - { ref: $d.coeffVar1, value: -5 }
+        - { ref: $d.coeffVar2, value: 2 }
+        - { ref: $e.coeff0, value: -3 }
+        - { ref: $e.coeffVar1, value: -5 }
+        - { ref: $e.coeffVar2, value: -2 }
+        - { ref: $e.slope, value: -2.5 }
+        - { ref: $f.coeff0, value: -15 }
+        - { ref: $f.coeffVar1, value: -5 }
+        - { ref: $f.coeffVar2, value: 0 }
+        - { ref: $f.xIntercept, value: -3 }
 expectedFailures:
     cells:
         ref: "#3808, #4102, #2999"
@@ -155,6 +224,13 @@ expectedFailures:
             - "after the load: pb shows"
             - "after the load: $c.coeffVar1 is"
             - "after the load: $c.coeffVar2 is"
+            - "after the load: $d.coeffVar1 is"
+            - "after the load: $d.coeffVar2 is"
+            - "after the load: $e.coeffVar1 is"
+            - "after the load: $e.coeffVar2 is"
+            - "after the load: $f.coeffVar1 is"
+            - "after the load: $f.coeffVar2 is"
+            - "after the load: $f.xIntercept is"
 ```
 
 ```yaml case
@@ -215,6 +291,7 @@ doenetML: |
       <line name="p" through="(3,1)" parallelTo="$a"/>
       <line name="q" through="(3,1)" perpendicularTo="$a"/>
       <line name="v" parallelTo="(1,1)"/>
+      <line name="w" parallelTo="(1,-1)"/>
     </graph>
 expect:
     renders:
@@ -224,6 +301,7 @@ expect:
         - { ref: $p.slope, value: 2 }
         - { ref: $q.slope, value: -0.5 }
         - { ref: $v.slope, value: 1 }
+        - { ref: $w.slope, value: -1 }
 steps:
     - do: drag
       name: B
@@ -511,8 +589,9 @@ doenetML: |
       <line name="b" equation="/2"/>
     </graph>
     <p>after</p>
+    <p name="p">$a.coeff0, $b.coeffVar1</p>
 expect:
-    shows: "[graph: line, line] after"
+    shows: "[graph: line, line] after ＿, ＿"
     diagnostics:
         - { level: warning, marks: "<line name=\"a\">/2</line>" }
         - { level: warning, marks: 'equation="/2"' }
@@ -524,14 +603,40 @@ expectedFailures:
             - 'after the load: no warning at "<line name=\"a\"'
             - 'after the load: no warning at "equation=\"/2\""'
     cells:
-        ref: "#4170"
-        reason: "an error at the whole tag, and the line isn't made"
+        ref: "#4170, #2999"
+        reason: "an error at the whole tag, and the line isn't made; the coefficients of the variables are unknown properties"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<line name=\"a\"'
             - 'after the load: no warning at "equation=\"/2\""'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"a\"'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"b\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.coeffVar1"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: an equation from a reference that names nothing is a blank line, and the error box is below the graph
+doenetML: |
+    <graph>
+      <line name="a">$nothing1</line>
+      <line name="b" equation="$nothing2"/>
+    </graph>
+    <p name="p">$a.coeff0, $a.coeffVar1, $b.coeff0, $b.coeffVar2</p>
+    <p>after</p>
+expect:
+    shows: "[graph: line, line] ⟦e0104⟧ ⟦e0104⟧ ＿, ＿, ＿, ＿ after"
+    diagnostics:
+        - { level: error, marks: $nothing1 }
+        - { level: error, marks: $nothing2 }
+expectedFailures:
+    cells:
+        ref: "#4409, #2999"
+        reason: "the constant of a blank equation is NaN, not blank, and the coefficients of the variables are unknown properties"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.coeffVar1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.coeffVar2"'
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
@@ -717,12 +822,13 @@ expectedFailures:
 
 **Statement.** A line's properties (PROPERTIES-1.1) are `points`, the two points it is written
 through, an index reaching one point and a second index one coordinate (`$l.points[2]`,
-`$l.points[2][1]`, PROPERTIES-1.5); `numDimensions`; `slope`, the rise over the run from the first
-point to the second (for a vertical line, `Infinity` going up and `-Infinity` going down);
-`equation`, an equation of the line; `xIntercept` and `yIntercept`; `coeff0`, `coeffVar1` and
-`coeffVar2`, the constant and the coefficients of the two variables of the equation written as
-`coeffVar1·x + coeffVar2·y + coeff0 = 0`; and `variables`. A line through two points has the
-equation `0 = A x + B y + C` (`0 = -3 x + 2 y - 1` through `(1,2)` and `(3,5)`). Whether a value
+`$l.points[2][1]`, PROPERTIES-1.5); `numDimensions`; `slope`, the rise over the run between its two
+points, the same whichever is first (a vertical line's is `Infinity`, never `-Infinity`, however the
+line is written: through two points in either order, or as any equation of it, since a line has no
+direction); `equation`, an equation of the line; `xIntercept` and `yIntercept`; `coeff0`,
+`coeffVar1` and `coeffVar2`, the constant and the coefficients of the two variables of the equation
+written as `coeffVar1·x + coeffVar2·y + coeff0 = 0`; and `variables`. A line through two points has
+the equation `0 = A x + B y + C` (`0 = -3 x + 2 y - 1` through `(1,2)` and `(3,5)`). Whether a value
 worked out from numbers is written exactly or as a decimal is open (#4066), so the cases check
 values compared as math, and equations shown only where both are written the same. A line has no
 `value`.
@@ -767,18 +873,38 @@ expectedFailures:
 ```
 
 ```yaml case
-# Pinning: no principle decides the slope of a vertical line. Both cores give the rise over a run
-# of 0 the rise's sign.
-name: a vertical line's slope is Infinity going up and -Infinity going down
+name: a vertical line's slope is Infinity however it is written
 doenetML: |
     <graph>
       <line name="u" through="(1,2) (1,5)"/>
       <line name="d" through="(1,5) (1,2)"/>
+      <line name="a" equation="x = 3"/>
+      <line name="b" equation="3 = x"/>
+      <line name="c" equation="-5x - 15 = 0"/>
+      <line name="e" equation="0 = x - 3"/>
     </graph>
 expect:
     references:
         - { ref: $u.slope, value: .inf }
-        - { ref: $d.slope, value: -.inf }
+        - { ref: $d.slope, value: .inf }
+        - { ref: $a.slope, value: .inf }
+        - { ref: $b.slope, value: .inf }
+        - { ref: $c.slope, value: .inf }
+        - { ref: $e.slope, value: .inf }
+expectedFailures:
+    js:
+        ref: "#4423"
+        reason: "the slope is -Infinity through two points going down, and for x = 3 and 0 = x - 3"
+        fails:
+            - "after the load: $d.slope is"
+            - "after the load: $a.slope is"
+            - "after the load: $e.slope is"
+    cells:
+        ref: "#4424"
+        reason: "the slope is -Infinity through two points going down, and for x = 3"
+        fails:
+            - "after the load: $d.slope is"
+            - "after the load: $a.slope is"
 ```
 
 ```yaml case
@@ -867,6 +993,107 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescriptionWithNoun"'
 ```
 
+```yaml case
+principle: INHERITANCE-1.5
+name: a line drawn as text reports the text and background colors of a style defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup>
+      <styleDefinition styleNumber="2" textColor="green"/>
+      <styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/>
+    </setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><line name="a">y = x</line></p>
+    <p><line name="b" styleNumber="2">y = 2x</line></p>
+    <p><line name="c" styleNumber="$sn">y = 3x</line></p>
+expect:
+    references:
+        - { ref: $a.textColor, value: blue }
+        - { ref: $a.backgroundColor, value: none }
+        - { ref: $a.textStyleDescription, value: blue }
+        - { ref: $b.textColor, value: green }
+        - { ref: $b.backgroundColor, value: none }
+        - { ref: $b.textStyleDescription, value: green }
+        - { ref: $c.textColor, value: blue }
+        - { ref: $c.backgroundColor, value: none }
+        - { ref: $c.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="2"' }
+        - { level: info, marks: 'styleNumber="$sn"' }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          references:
+              - { ref: $a.textColor, value: blue }
+              - { ref: $a.backgroundColor, value: none }
+              - { ref: $a.textStyleDescription, value: blue }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.backgroundColor, value: none }
+              - { ref: $b.textStyleDescription, value: green }
+              - { ref: $c.textColor, value: green }
+              - { ref: $c.backgroundColor, value: none }
+              - { ref: $c.textStyleDescription, value: green }
+          diagnostics:
+              - { level: info, marks: 'styleNumber="2"' }
+              - { level: info, marks: 'styleNumber="$sn"' }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          references:
+              - { ref: $a.textColor, value: blue }
+              - { ref: $a.backgroundColor, value: none }
+              - { ref: $a.textStyleDescription, value: blue }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.backgroundColor, value: none }
+              - { ref: $b.textStyleDescription, value: green }
+              - { ref: $c.textColor, value: red }
+              - { ref: $c.backgroundColor, value: blue }
+              - { ref: $c.textStyleDescription, value: red with a blue background }
+          diagnostics:
+              - { level: info, marks: 'styleNumber="2"' }
+              - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
+        fails:
+            - "after the load: $a.textColor is"
+            - "after the load: $a.backgroundColor is"
+            - "after the load: $a.textStyleDescription is"
+            - "after the load: $b.textColor is"
+            - "after the load: $b.backgroundColor is"
+            - "after the load: $b.textStyleDescription is"
+            - "after the load: $c.textColor is"
+            - "after the load: $c.backgroundColor is"
+            - "after the load: $c.textStyleDescription is"
+            - 'after the load: no info at "styleNumber=\"2\""'
+            - 'after the load: no info at "styleNumber=\"$sn\""'
+            - "after step 1 (typeMath): $a.textColor is"
+            - "after step 1 (typeMath): $a.backgroundColor is"
+            - "after step 1 (typeMath): $a.textStyleDescription is"
+            - "after step 1 (typeMath): $b.textColor is"
+            - "after step 1 (typeMath): $b.backgroundColor is"
+            - "after step 1 (typeMath): $b.textStyleDescription is"
+            - "after step 1 (typeMath): $c.textColor is"
+            - "after step 1 (typeMath): $c.backgroundColor is"
+            - "after step 1 (typeMath): $c.textStyleDescription is"
+            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
+            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+            - "after step 2 (typeMath): $a.textColor is"
+            - "after step 2 (typeMath): $a.backgroundColor is"
+            - "after step 2 (typeMath): $a.textStyleDescription is"
+            - "after step 2 (typeMath): $b.textColor is"
+            - "after step 2 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $b.textStyleDescription is"
+            - "after step 2 (typeMath): $c.textColor is"
+            - "after step 2 (typeMath): $c.backgroundColor is"
+            - "after step 2 (typeMath): $c.textStyleDescription is"
+            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
+            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
+```
+
 ## Outside a graph
 
 ### line.outside-graph: outside a graph a line shows its equation
@@ -945,9 +1172,12 @@ expectedFailures:
 with `labelIsName`, by its name. `labelPosition` says where the label is drawn: `center` (the
 default), `upperRight`, `upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`,
 in any case, whether the line is written through points or as an equation. It may come from a
-reference, and the label moves when the reference changes. Another value is invalid, an error at
-`labelPosition`, and the label is drawn at the center (DIAGNOSTICS-2.8). A line has no `label`
-attribute: written, it is an attribute the tag doesn't have.
+reference, and the label moves when the reference changes. A reference that is blank for now (a
+choice input with nothing chosen) is read as not written: the label is drawn at the center, with
+an info at `labelPosition` while it is blank, which goes once it has a value (DIAGNOSTICS-2.8,
+DIAGNOSTICS-2.9). Another value written in the DoenetML is invalid, an error at `labelPosition`,
+and the label is drawn at the center (DIAGNOSTICS-2.8). A line has no `label` attribute: written,
+it is an attribute the tag doesn't have.
 
 ```yaml case
 name: the default and every position written
@@ -992,13 +1222,22 @@ expect:
 ```
 
 ```yaml case
-name: labelPosition from a text input follows it
+name: labelPosition from a text input or a choice input follows it, and a label from a text input follows it
 doenetML: |
     <textInput name="pos" prefill="left"/>
-    <graph><line name="l" through="(0,0) (1,1)" labelPosition="$pos"><label>L</label></line></graph>
+    <textInput name="lab" prefill="line"/>
+    <choiceInput name="cpos" inline preselectChoice="1">
+      <choice>upperRight</choice>
+      <choice>upperLeft</choice>
+    </choiceInput>
+    <graph>
+      <line name="l" through="(0,0) (1,1)" labelPosition="$pos"><label>L</label></line>
+      <line name="m" through="(0,1) (1,2)" labelPosition="$cpos"><label>$lab</label></line>
+    </graph>
 expect:
     renders:
         l: { label: L, labelPosition: left }
+        m: { label: line, labelPosition: upperright }
 steps:
     - do: typeText
       name: pos
@@ -1006,6 +1245,67 @@ steps:
       expect:
           renders:
               l: { labelPosition: lowerright }
+    - do: typeText
+      name: lab
+      value: l
+      expect:
+          renders:
+              m: { label: l }
+    - do: choose
+      name: cpos
+      text: upperLeft
+      expect:
+          renders:
+              m: { label: l, labelPosition: upperleft }
+    - do: choose
+      name: cpos
+      text: upperRight
+      expect:
+          renders:
+              m: { label: l, labelPosition: upperright }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "preselectChoice is an unsupported attribute: an error box, and nothing is chosen until a reader chooses"
+        fails:
+            - "after the load: renders m: labelPosition"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
+            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
+```
+
+```yaml case
+name: a labelPosition from a choice input with nothing chosen is read as not written, with an info until a choice is made
+doenetML: |
+    <choiceInput name="ci" inline><choice>left</choice><choice>right</choice></choiceInput>
+    <graph><line name="l" through="(0,0) (1,1)" labelPosition="$ci"><label>L</label></line></graph>
+expect:
+    renders:
+        l: { label: L, labelPosition: center }
+    diagnostics:
+        - { level: info, marks: labelPosition="$ci" }
+steps:
+    - do: choose
+      name: ci
+      text: right
+      expect:
+          renders:
+              l: { label: L, labelPosition: right }
+expectedFailures:
+    js:
+        ref: "#4210"
+        reason: "an info at the whole tag, not at the attribute, which stays once a choice is made"
+        fails:
+            - 'after the load: no info at "labelPosition=\"$ci\""'
+            - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
+            - 'after step 1 (choose): unexpected info doenet-i0048 at "<line name=\"l\"'
+    cells:
+        ref: "#4210"
+        reason: "no info while the reference is blank"
+        fails:
+            - 'after the load: no info at "labelPosition=\"$ci\""'
 ```
 
 ```yaml case
@@ -1175,31 +1475,73 @@ steps:
 name: an equation written from an input is written back to it
 doenetML: |
     <mathInput name="mi" prefill="y=2x"/>
-    <graph><line name="l" equation="$mi"/></graph>
+    <mathInput name="mu" prefill="v=2u"/>
+    <graph name="g1">
+      <line name="l" equation="$mi"/>
+      <line name="k" variables="u v">$mu</line>
+    </graph>
+    <graph name="g2">
+      <line name="l" extend="$g1.l"/>
+      <line name="k" extend="$g1.k"/>
+    </graph>
+    <graph name="g3" extend="$g2"/>
 expect:
     references:
-        - { ref: $l.slope, value: 2 }
+        - { ref: $g1.l.slope, value: 2 }
+        - { ref: $g3.k.slope, value: 2 }
+        - { ref: $g3.k.variables, value: [u, v] }
 steps:
     - do: drag
-      name: l
+      name: g3.l
       to: [[-0.4, 0.2], [-0.2, 0.6]]
       expect:
           references:
-              - { ref: $l.slope, value: 2 }
-              - { ref: $l.yIntercept, value: 1 }
               - { ref: $mi, value: "y = 2x + 1" }
+              - { ref: $g1.l.slope, value: 2 }
+              - { ref: $g1.l.yIntercept, value: 1 }
+              - { ref: $g2.l.yIntercept, value: 1 }
+    - do: drag
+      name: g2.k
+      to: [[-0.4, 0.2], [-0.2, 0.6]]
+      expect:
+          references:
+              - { ref: $mu, value: "v = 2u + 1" }
+              - { ref: $g3.k.yIntercept, value: 1 }
+    # A new equation typed is the line's, in every extend.
+    - do: typeMath
+      name: mi
+      value: "y = -x + 3"
+      expect:
+          references:
+              - { ref: $g1.l.slope, value: -1 }
+              - { ref: $g3.l.slope, value: -1 }
+              - { ref: $g2.l.yIntercept, value: 3 }
+    - do: typeMath
+      name: mu
+      value: "v = 3u - 2"
+      expect:
+          references:
+              - { ref: $g3.k.slope, value: 3 }
+              - { ref: $g1.k.equation, value: "v = 3u - 2" }
     - do: reload
       expect:
           references:
-              - { ref: $mi, value: "y = 2x + 1" }
+              - { ref: $mi, value: "y = -x + 3" }
+              - { ref: $mu, value: "v = 3u - 2" }
+              - { ref: $g3.l.slope, value: -1 }
 expectedFailures:
     cells:
         ref: "#4102, #2999"
-        reason: "the drag isn't written back to the input, and the intercepts are unknown properties"
+        reason: "the drag isn't written back to the input, the equation has no value, and variables and the intercepts are unknown properties"
         fails:
-            - "after step 1 (drag): $l.yIntercept is"
+            - "after the load: $g3.k.variables is"
             - "after step 1 (drag): $mi is"
-            - "after step 2 (reload): $mi is"
+            - "after step 1 (drag): $g1.l.yIntercept is"
+            - "after step 1 (drag): $g2.l.yIntercept is"
+            - "after step 2 (drag): $mu is"
+            - "after step 2 (drag): $g3.k.yIntercept is"
+            - "after step 3 (typeMath): $g2.l.yIntercept is"
+            - "after step 4 (typeMath): $g1.k.equation is"
 ```
 
 ```yaml case

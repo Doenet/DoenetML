@@ -43,12 +43,5 @@
             "after step 1 (typeText): shows",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(4,5)\\\"\""
         ]
-    },
-    "reference/label.mdx#bc03f29e5b": {
-        "ref": "#2983",
-        "reason": "a point has no styleNumber property for the updateValue to target",
-        "fails": [
-            "after the load: unexpected error cells-unknown-prop at \"$A.styleNumber\""
-        ]
     }
 }

@@ -18,6 +18,15 @@ spec! {
     }
 
     // The minus sign `−` (U+2212) is `-`, as the current core reads it.
+    // CORE-REQUESTS row 116: an extend of another type's value takes the
+    // math's own simplify, as an extend of a math does.
+    case "an extend of a product or a sum takes its own simplify" {
+        doenet r#"<product name="p">x 3y</product><sum name="s">x x</sum>
+                  <math name="mp" extend="$p" simplify/><math name="ms" extend="$s" simplify/>
+                  <math name="raw" extend="$p"/>"#;
+        expect { "mp.expr" = "3 x y", "ms.expr" = "2 x", "raw.expr" = "x * 3 y" }
+    }
+
     case "the minus sign is a minus" {
         doenet r#"<number name="n">−2+5</number><math name="m">x−1</math><number name="v">$m</number>"#;
         expect { "n.value" = 3 }

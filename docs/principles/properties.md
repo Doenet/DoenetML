@@ -602,6 +602,116 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a polygon's entry name is still read, with a warning
+doenetML: |
+    <graph>
+      <triangle name="t" vertices="(1,2) (3,4) (5,0)"/>
+      <point name="E" extend="$t.vertex1"/>
+    </graph>
+    <p name="q">$t.vertexX1_2</p>
+expect:
+    renders:
+        E: { coords: [1, 2] }
+    showsOf:
+        - { name: q, shows: "2" }
+    diagnostics:
+        - { level: warning, marks: $t.vertex1 }
+        - { level: warning, marks: $t.vertexX1_2 }
+steps:
+    - do: drag
+      name: E
+      to: [-2, 6]
+      expect:
+          renders:
+              t: { vertices: [[-2, 6], [3, 4], [5, 0]] }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$t.vertex1"'
+            - 'after the load: no warning at "$t.vertexX1_2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$t.vertex1"'
+            - 'after the load: no warning at "$t.vertexX1_2"'
+```
+
+```yaml case
+name: a line segment's entry names are still read, with a warning
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="(-5,9) (1,2)"/>
+      <point name="A" extend="$l.endpoint1"/>
+      <point name="B" extend="$l.endpoint2"/>
+    </graph>
+expect:
+    renders:
+        A: { coords: [-5, 9] }
+        B: { coords: [1, 2] }
+    diagnostics:
+        - { level: warning, marks: $l.endpoint1 }
+        - { level: warning, marks: $l.endpoint2 }
+steps:
+    - do: drag
+      name: B
+      to: [3, -4]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [3, -4]] }
+    - do: drag
+      name: A
+      to: [0, 6]
+      expect:
+          renders:
+              l: { endpoints: [[0, 6], [3, -4]] }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$l.endpoint1"'
+            - 'after the load: no warning at "$l.endpoint2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$l.endpoint1"'
+            - 'after the load: no warning at "$l.endpoint2"'
+```
+
+```yaml case
+name: a vector's entry names are still read, with a warning
+doenetML: <vector name="v" tail="(1,5)" head="(7,3)"/><p>$v.x1 $v.x2 $v.headX1 $v.headX2</p>
+expect:
+    shows: "(6, -2) 6 -2 7 3"
+    diagnostics:
+        - { level: warning, marks: $v.x1 }
+        - { level: warning, marks: $v.x2 }
+        - { level: warning, marks: $v.headX1 }
+        - { level: warning, marks: $v.headX2 }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$v.x1"'
+            - 'after the load: no warning at "$v.x2"'
+            - 'after the load: no warning at "$v.headX1"'
+            - 'after the load: no warning at "$v.headX2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$v.x1"'
+            - 'after the load: no warning at "$v.x2"'
+            - 'after the load: no warning at "$v.headX1"'
+            - 'after the load: no warning at "$v.headX2"'
+```
+
+```yaml case
 name: a math's entry name is still read, with a warning
 doenetML: <setup><math name="m">(a,b,c,d)</math></setup><p>$m.x1 $m.x4</p>
 expect:
@@ -771,10 +881,14 @@ expectedFailures:
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
 
 **Rule.** Within a section, the sections inside it (`<section>` and its subsections, `<paragraphs>`,
-`<problems>`) are numbered among themselves, 1, 2, 3, …, and the titled blocks (`<aside>`,
+`<problems>`, `<exercises>`) are numbered among themselves, 1, 2, 3, …, and the titled blocks (`<aside>`,
 `<definition>`, `<example>`, `<problem>`, …) share another counter, also from 1, as PreTeXt numbers
 them. A block's `sectionNumber` includes its section's number only with `includeParentNumber`.
 Containers that show no number of their own (a `<div>`, a `<cascade>`) don't interrupt either count.
+Titled blocks inside a titled block are numbered from 1 within it. Sections in a block that isn't a
+division (a `<blockQuote>`, an `<li>`, a `<sideBySide>`, a `<paginator>`, a `<hint>`, a `<solution>`,
+a `<proof>`, a `<span>`) are numbered from 1 there. After any of these, the count around it goes on
+from where it was. A section that extends another is numbered where it is shown.
 
 **Examples.**
 | Written | Result |
@@ -789,7 +903,8 @@ Containers that show no number of their own (a `<div>`, a `<cascade>`) don't int
 
 **Related.** PROPERTIES-1.4.
 
-**Status.** Holds.
+**Status.** Known violations: #4377 (the cells core: a section inside an extend of a `<div>` reads the
+source's number), #4382 (the JavaScript core: a `<div>` in a `<span>` starts the count over).
 
 **Cases.**
 
@@ -809,6 +924,139 @@ expect: { shows: x 1.1 }
 name: a div doesn't interrupt the count
 doenetML: <section name="a"/><div><section name="b"/></div><section name="c"/><p>$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>
 expect: { shows: 1 2 3 }
+```
+
+```yaml case
+name: sections in a cascade, a div or a group are counted with those around them
+principle: section.number
+doenetML: |
+    <section/><section><subsection name="a"/><cascade><subsection name="b"/></cascade><div><subsection name="c"/><cascade><subsection name="d"/></cascade></div><group><subsection name="e"/></group><subsection name="f"/></section>
+    <cascade><section name="g"/></cascade><section name="h"/>
+    <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber $g.sectionNumber $h.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "2.1 2.2 2.3 2.4 2.5 2.6 3 4" }] }
+```
+
+```yaml case
+name: titled blocks in a div are counted with those around them, apart from the sections
+principle: problem.number
+doenetML: |
+    <section name="a"/><div><example name="b"/><problem name="c"/><section name="d"/></div><theorem name="e"/><section name="f"/>
+    <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 1 2 2 3 3" }] }
+```
+
+```yaml case
+name: an aside, a theorem, a note and objectives are counted with the titled blocks, and paragraphs with the sections
+principle: PROPERTIES-1.4
+doenetML: |
+    <aside name="a"/><section/><objectives name="o"/><theorem name="t"/><note name="n"/><paragraphs name="q"/>
+    <p name="p">[$a.title] [$t.title] [$n.title] $o.sectionNumber $q.sectionNumber $n.ownNumber</p>
+expect: { showsOf: [{ name: p, shows: "[Aside 1] [Theorem 3] [Note 4] 2 2 4" }] }
+```
+
+```yaml case
+name: a block with includeParentNumber among subsections is numbered among blocks, and a problem in a section has no parent number
+principle: [problem.number, problem.title]
+doenetML: |
+    <section/><section><subsection/><example name="e" includeParentNumber/><subsection name="s"/><example name="f" includeParentNumber/><problem name="q"/><exercise name="r"/></section>
+    <p name="p">[$e.title] [$f.title] $s.sectionNumber [$q.title] [$r.title] $q.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "[Example 2.1] [Example 2.2] 2.2 [Problem 3] [Exercise 4] 3" }] }
+```
+
+```yaml case
+name: a problems and an exercises are numbered among the sections, and what is in them from 1
+doenetML: <section name="a"/><exercises name="b"><exercise name="x"/></exercises><section name="c"/><problems name="d"><problem name="y"/><problem name="z"/></problems><section name="e"/><p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber|$x.sectionNumber $y.sectionNumber $z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3 4 5|1 1 2" }] }
+```
+
+```yaml case
+name: sections in a block that isn't a division are numbered from 1, and the count around it goes on
+doenetML: |
+    <section name="a"/>
+    <blockQuote><section name="b1"/><section name="b2"/></blockQuote>
+    <ul><li><section name="c1"/><section name="c2"/></li></ul>
+    <proof><section name="d1"/><section name="d2"/></proof>
+    <sideBySide><section name="f1"/><section name="f2"/></sideBySide>
+    <paginator><section name="g1"/><section name="g2"/></paginator>
+    <hint><section name="h1"/><section name="h2"/></hint>
+    <span><section name="i1"/><section name="i2"/></span>
+    <section name="z"/>
+    <p name="p">$a.sectionNumber|$b1.sectionNumber $b2.sectionNumber|$c1.sectionNumber $c2.sectionNumber|$d1.sectionNumber $d2.sectionNumber|$f1.sectionNumber $f2.sectionNumber|$g1.sectionNumber $g2.sectionNumber|$h1.sectionNumber $h2.sectionNumber|$i1.sectionNumber $i2.sectionNumber|$z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1|1 2|1 2|1 2|1 2|1 2|1 2|1 2|2" }] }
+```
+
+```yaml case
+name: sections in a solution are numbered from 1, through a div, and the count around it goes on
+doenetML: <section name="a"/><solution name="s"><section name="b"/><div><section name="c"/></div><section name="d"/></solution><section name="z"/><p name="p">$a.sectionNumber $z.sectionNumber|$b.sectionNumber $c.sectionNumber $d.sectionNumber</p>
+expect: {}
+steps:
+    - { do: open, name: s, expect: { showsOf: [{ name: p, shows: "1 2|1 2 3" }] } }
+```
+
+```yaml case
+name: titled blocks in a titled block are numbered from 1 within it, and the count around it goes on
+doenetML: <example name="a"/><theorem name="b"><example name="c"/><example name="d"/></theorem><example name="e"/><p name="p">$a.sectionNumber $b.sectionNumber|$c.sectionNumber $d.sectionNumber|$e.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2|1 2|3" }] }
+```
+
+```yaml case
+name: a section that extends a later one is numbered where it is shown
+doenetML: <section name="x" extend="$later"/><section name="mid"/><section name="later"><p>hi</p></section><p name="p">$x.sectionNumber $mid.sectionNumber $later.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3" }] }
+```
+
+```yaml case
+name: a div and a cascade in a block that isn't a division don't interrupt its count
+doenetML: <section name="a"/><blockQuote><section name="b"/><div><section name="c"/></div><cascade><div><section name="d"/></div></cascade><section name="e"/></blockQuote><section name="z"/><p name="p">$a.sectionNumber|$b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber|$z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1|1 2 3 4|2" }] }
+```
+
+```yaml case
+name: a reference to a section, or an extend of a repeated section, is numbered where it is shown, as the sections before it change
+doenetML: |
+    <booleanInput name="b"/><mathInput name="n" prefill="2"/>
+    <conditionalContent condition="$b"><section/><section/></conditionalContent>
+    $later
+    <repeatForSequence name="r" length="$n"><section name="x"/></repeatForSequence>
+    <section extend="$r[2].x" name="c"/>
+    <section name="s"/>
+    <section name="later"/>
+    <p name="p">$r[2].x.sectionNumber $c.sectionNumber $s.sectionNumber $later.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
+```
+
+```yaml case
+name: a section in an extend of a div is numbered where it is shown
+doenetML: <div extend="$d" name="e"/><section name="s"/><div name="d"><section name="y"/></div><p name="p">$e.y.sectionNumber $s.sectionNumber $d.y.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3" }] }
+expectedFailures:
+    cells:
+        ref: "#4377"
+        reason: "the source's number is read"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a section shown while a section in a block has some number is no cycle, since the block counts from 1
+principle: NAMES-1.7
+doenetML: <conditionalContent condition="$s.sectionNumber = 1"><section name="x"><p>hi</p></section></conditionalContent><blockQuote><section name="s"/></blockQuote><p name="p">$s.sectionNumber</p>
+expect: { shows: hi 1 }
+```
+
+```yaml case
+name: a div in a span doesn't interrupt its count
+doenetML: <span><section name="b"/><div><section name="c"/><section name="d"/></div><section name="e"/></span><section name="z"/><p name="p">$b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber|$z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3 4|1" }] }
+expectedFailures:
+    js:
+        ref: "#4382"
+        reason: "the div starts the count over"
+        fails:
+            - "after the load: p shows"
 ```
 
 ---

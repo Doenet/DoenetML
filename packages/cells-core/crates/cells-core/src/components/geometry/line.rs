@@ -54,7 +54,7 @@ component! {
     }
     // A point constrained to a line is projected onto it.
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     // A whole drag of a line given by a point and a slope or direction
     // moves its first point (ADR 0125).
