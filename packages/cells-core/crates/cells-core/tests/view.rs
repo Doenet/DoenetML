@@ -3370,3 +3370,33 @@ fn a_function_in_text_is_drawn_as_its_formula() {
     let g = props(element(&root, &v, &doc, "g"));
     assert!(g.contains_key("numericalVertices") && !g.contains_key("latex"));
 }
+
+/// An image in a graph is drawn at its anchor, which a drag moves, as
+/// wide in the graph's units as its width written in pixels, else that
+/// percent of the graph's width, else its size's, as the current core's
+/// `widthForGraph` (CORE-REQUESTS row 72).
+#[test]
+fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
+    let doc = load(
+        r#"<graph xMin="-10" xMax="30"><image name="s" source="a.png" anchor="(-5,-4)" size="small"/><image name="p" source="a.png" width="40%"/><image name="x" source="a.png" width="3"/><image name="m" source="a.png"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let width =
+        |name: &str| props(element(&root, &v, &doc, name))["widthForGraph"]["size"].as_f64();
+    assert_eq!(width("s"), Some(12.0));
+    assert_eq!(width("p"), Some(16.0));
+    assert_eq!(width("x"), Some(3.0));
+    assert_eq!(width("m"), Some(20.0));
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["numericalAnchor"],
+        serde_json::json!([-5.0, -4.0])
+    );
+}
