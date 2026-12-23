@@ -267,30 +267,6 @@ steps:
           references:
               - { ref: $cc.ans.creditAchieved, value: 0.5 }
               - { ref: $cc.ans.numSubmissions, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "an <answer> in a branch interface is refused, an error at the reference: o is an error box, and $cc.ans reads nothing"
-        fails:
-            - "after the load: o shows"
-            - 'after the load: unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 1 (submit): o shows"
-            - "after step 1 (submit): $cc.ans.creditAchieved is"
-            - "after step 1 (submit): $cc.ans.numSubmissions is"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 2 (setBoolean): o shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 3 (setBoolean): o shows"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 4 (submit): o shows"
-            - "after step 4 (submit): $cc.ans.numSubmissions is"
-            - 'after step 4 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 5 (typeMath): o shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 6 (submit): o shows"
-            - "after step 6 (submit): $cc.ans.creditAchieved is"
-            - "after step 6 (submit): $cc.ans.numSubmissions is"
-            - 'after step 6 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
 ```
 
 ### SAVING-2.1: a reload restores exactly what the reader saw

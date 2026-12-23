@@ -19,12 +19,8 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2927",
-        "the prototype's matrix input is no table in an `<id>-container`, as DoenetViewer's is",
-        "with description",
-        () => {
-            loadPrototype(`
+    it("with description", () => {
+        loadPrototype(`
         <matrixInput name="mi">
             <shortDescription>Enter something</shortDescription>
             <description>
@@ -35,40 +31,39 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
     
         `);
 
-            cy.get("#mi-container [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#mi-container [data-test='Description']").should(
-                "not.be.visible",
-            );
-            cy.get("#m").should("not.be.visible");
+        cy.get("#mi-container [data-test='Description Button']").should(
+            "be.visible",
+        );
+        cy.get("#mi-container [data-test='Description']").should(
+            "not.be.visible",
+        );
+        cy.get("#m").should("not.be.visible");
 
-            cy.get("#mi table").should(
-                "have.attr",
-                "aria-details",
-                `mi-description-content`,
-            );
-            cy.get(`#mi-description-content`).should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#mi table").should(
+            "have.attr",
+            "aria-details",
+            `mi-description-content`,
+        );
+        cy.get(`#mi-description-content`).should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#mi-container [data-test='Description Button']").click();
+        cy.get("#mi-container [data-test='Description Button']").click();
 
-            cy.get("#mi-container [data-test='Description']").should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#mi-container [data-test='Description']").should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#m").should("have.text", toMathJaxString("x2+1"));
+        cy.get("#m").should("have.text", toMathJaxString("x2+1"));
 
-            cy.get("#mi-container textarea").focus();
-            cy.get("#mi-container [data-test='Description']").should(
-                "not.be.visible",
-            );
-            cy.get("#m").should("not.be.visible");
-        },
-    );
+        cy.get("#mi-container textarea").focus();
+        cy.get("#mi-container [data-test='Description']").should(
+            "not.be.visible",
+        );
+        cy.get("#m").should("not.be.visible");
+    });
 
     it("without description", () => {
         loadPrototype(`

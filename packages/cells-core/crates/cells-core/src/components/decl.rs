@@ -254,6 +254,9 @@ pub enum AttrKind {
     Points {
         /// The most points the list may hold.
         max: Option<usize>,
+        /// Points in the plane: one of three coordinates loses its third,
+        /// with a warning at the attribute (a rectangle's corners, #2989).
+        planar: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source
@@ -1470,6 +1473,11 @@ pub struct Flags {
     /// vectors, `hiddenControls`), not a setting that hides nothing (a
     /// point's constraint, ADR 0133).
     pub owner_reads_hide: bool,
+    /// What it makes reads its `disabled`, as what is in a container
+    /// reads the container's (INHERITANCE-1.4): a repeat's iterations, a
+    /// conditional content's case, as the current core's replacements
+    /// read their composite's. It has `disabled` (ADR 0122).
+    pub passes_disabled: bool,
     /// Cannot be extended: an `extend` of one is refused. A choice's interface
     /// names are referenced instead.
     pub not_extendable: bool,
@@ -1498,6 +1506,10 @@ pub struct Flags {
     /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
     /// operand it shows: an `<updateValue>` of it whole can never act.
     pub takes_no_whole_write: bool,
+    /// An extend of it with no children that writes only how it is drawn
+    /// (`placeHolder`, `inline="false"`) is its source again, its own
+    /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).
+    pub drawn_extend_is_bare: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.
@@ -1550,6 +1562,11 @@ pub struct Flags {
     /// `<isInteger>`): they change nothing, so they are accepted, not
     /// refused as unread.
     pub compares_nothing: bool,
+    /// An evaluation of it at an input (`$$f(2)`, `<evaluate>`) is a
+    /// number, never its formula with the input put in: a
+    /// `<piecewiseFunction>`, evaluated numerically as the current core's
+    /// (`symbolic` false).
+    pub evaluated_numerically: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).

@@ -13,7 +13,7 @@ component! {
     /// numbers (`from="f"`, `from="x" step="h"`). Its `count` is a
     /// constant; the item is the value at its iteration's place.
     tags: ["repeatForSequence"],
-    flags: [internal, rebuilt_on_copy],
+    flags: [internal, rebuilt_on_copy, passes_disabled],
     structure: Repeat { count: count },
     props {
         count: by_planner,

@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 95,
-            "computed": 621,
+            "attribute echo": 87,
+            "computed": 605,
             "meta": 61,
             "style": 29
         },
-        "missing_properties": 806,
+        "missing_properties": 782,
         "probed_tags": 269,
         "properties": 6164,
-        "property_errors": 18,
-        "refused_attributes": 735,
+        "property_errors": 21,
+        "refused_attributes": 732,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -60,9 +60,7 @@
         },
         "alert": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -228,9 +226,7 @@
         },
         "attr": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -337,9 +333,7 @@
         },
         "c": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -434,9 +428,7 @@
         },
         "cellBlock": {
             "attributes": 8,
-            "missing": {
-                "attribute echo": ["rowNum", "colNum"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
@@ -503,7 +495,6 @@
                 "computed": [
                     "shortDescription",
                     "focused",
-                    "choiceMaths",
                     "valueToRecordOnSubmit"
                 ]
             },
@@ -682,9 +673,7 @@
         },
         "column": {
             "attributes": 11,
-            "missing": {
-                "attribute echo": ["colNum", "hAlign", "topBorder", "endBorder"]
-            },
+            "missing": {},
             "properties": 12,
             "refused": []
         },
@@ -700,7 +689,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "considerAsResponses": {
             "attributes": 6,
@@ -884,9 +873,7 @@
         },
         "delete": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1007,9 +994,7 @@
         },
         "em": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -1422,9 +1407,7 @@
         },
         "insert": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -2363,9 +2346,7 @@
         },
         "q": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -2476,13 +2457,13 @@
             "attributes": 9,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "repeatForSequence": {
             "attributes": 15,
             "missing": {},
             "properties": 7,
-            "refused": ["disabled"]
+            "refused": []
         },
         "rightHandSide": {
             "attributes": 28,
@@ -2789,10 +2770,7 @@
         },
         "spreadsheet": {
             "attributes": 16,
-            "missing": {
-                "attribute echo": ["hiddenColumns", "hiddenRows"],
-                "computed": ["pointsInCells", "pointsInRows", "pointsInColumns"]
-            },
+            "missing": {},
             "properties": 28,
             "property_errors": [
                 "cells: cells-unsupported",
@@ -2800,15 +2778,16 @@
                 "columns: cells-unsupported",
                 "evaluatedCells: cells-unsupported",
                 "evaluatedRows: cells-unsupported",
-                "evaluatedColumns: cells-unsupported"
+                "evaluatedColumns: cells-unsupported",
+                "pointsInCells: cells-unsupported",
+                "pointsInRows: cells-unsupported",
+                "pointsInColumns: cells-unsupported"
             ],
             "refused": []
         },
         "sq": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3000,25 +2979,19 @@
         },
         "tag": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "tagc": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "tage": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3040,9 +3013,7 @@
         },
         "term": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },

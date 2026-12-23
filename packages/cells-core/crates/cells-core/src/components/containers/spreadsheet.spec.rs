@@ -234,4 +234,13 @@ spec! {
         expect { "x.value" = "6 7 6 7", "n.value" = 6 }
         diagnostics []
     }
+
+    // The rows and columns hidden, read back as lists (PROPERTIES-2.1).
+    case "the rows and columns hidden, read back" {
+        doenet r#"<spreadsheet name="s" hiddenRows="2 4" hiddenColumns="1"/><spreadsheet name="t"/>
+                  <number name="a">$s.hiddenRows[1]</number><number name="b">$s.hiddenRows[2]</number>
+                  <number name="c">$s.hiddenColumns[1]</number><text name="d">[$t.hiddenRows]</text>"#;
+        expect { "a.value" = 2, "b.value" = 4, "c.value" = 1, "d.value" = "[]" }
+        diagnostics []
+    }
 }

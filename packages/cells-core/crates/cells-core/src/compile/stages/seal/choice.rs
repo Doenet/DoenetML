@@ -30,7 +30,12 @@ impl Seal<'_> {
                         v.insert(IfaceIdx::from_index(def.used.len()));
                         def.used.push(text.clone());
                     }
-                    if !matches!(r.steps.get(k + 1), Some(Step::Item(Collection::Picks, _))) {
+                    // A prop of it (`$cc.ans.justSubmitted`) reads the
+                    // stand-in's port, not the whole (#3840).
+                    let a_prop = k + 1 == r.steps.len() && r.prop.is_some();
+                    if !a_prop
+                        && !matches!(r.steps.get(k + 1), Some(Step::Item(Collection::Picks, _)))
+                    {
                         def.read_whole.insert(text);
                     }
                 }
@@ -278,10 +283,13 @@ impl Seal<'_> {
         }
         // What planning decided a bare reference to it reads as (a
         // letters `<selectFromSequence>` that picks one: a text), as
-        // the type it joins others at (CORE-REQUESTS row 71).
+        // the type it joins others at (CORE-REQUESTS row 71). What a
+        // reader works (an answer, whose bare reference reads as its
+        // response, #4016) stands as itself, so its props are read
+        // through the interface (#3840).
         if let Some(ty) = self.view(t).plan(x).reads_as
             && row.component_type.copyable()
-            && !row.component_type.is_input()
+            && !row.component_type.reader_works()
         {
             return ty;
         }

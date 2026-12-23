@@ -184,7 +184,9 @@ impl Graph for ProgramGraph<'_> {
             self.instrs[node.index()].op,
             Op::Sym(_, _, s, _) if matches!(
                 self.syms[s.index()].kind,
-                super::SymKind::Tuple { .. } | super::SymKind::ListOf { .. }
+                super::SymKind::Tuple { .. }
+                    | super::SymKind::ListOf { .. }
+                    | super::SymKind::LiveList { .. }
             )
         )
     }
