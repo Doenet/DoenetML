@@ -2116,7 +2116,10 @@ impl<'a> Planning<'a> {
                 // A condition, its `$ti` the submitted text (outlining's
                 // `text_reads`).
                 Some((w, w_el)) => {
-                    let mut els = form.attr_els();
+                    // The when's own settings, then its award's, then its
+                    // answer's.
+                    let mut els = vec![w_el];
+                    els.extend(form.attr_els());
                     els.push(el);
                     let compare = self.compare_attrs(&els)?;
                     self.plan_when(t, w, w_el, compare)?;
@@ -2456,7 +2459,14 @@ impl<'a> Planning<'a> {
         self.rd.refuse_when_elements(t, w_el)?;
         let nodes = self.rd.value_content_nodes(t, w_el);
         let mut when_wiring = ElemWiring::of(Role::When.ty());
-        let partial = compare.partial;
+        // A `<when>` inside a `<when>` is weighed by the one around it as
+        // how far it holds: its value stays that fraction
+        // (answer.match-partial).
+        let nested = self
+            .rd
+            .enclosing_row(t, w)
+            .is_some_and(|(_, _, row)| row.component_type.plays(Role::When));
+        let partial = compare.partial && !nested;
         let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
         // Whether it holds is whether all of it does: only a partial
         // match holds a fraction.

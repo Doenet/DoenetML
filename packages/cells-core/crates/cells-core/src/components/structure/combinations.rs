@@ -68,23 +68,13 @@ pub(crate) fn parse(
                             }
                             text_entries(t, &mut combo);
                         }
-                        PieceFrag::Ref(r) => combo.push(ComboEntry::Ref(r)),
+                        // A reference among them is the entries it names,
+                        // a list's each (`($ec)`), as a bare one is.
+                        PieceFrag::Ref(r) => ref_entries(ctx, tag, r, &mut combo)?,
                     }
                 }
             }
-            ListPiece::Reference(r) => {
-                for entry in ctx.list_entries(vec![ListPiece::Reference(r)], f64::INFINITY)? {
-                    combo.push(match entry {
-                        ListEntry::Ref(p) => ComboEntry::Ref(p),
-                        ListEntry::Text(_, t) => ComboEntry::Text(t),
-                        ListEntry::Math(_) => {
-                            return Err(Error::Unsupported(format!(
-                                "<{tag} excludeCombinations> naming math with a reference"
-                            )));
-                        }
-                    });
-                }
-            }
+            ListPiece::Reference(r) => ref_entries(ctx, tag, r, &mut combo)?,
             ListPiece::Element(_) => {
                 return Err(Error::Unsupported(format!(
                     "<{tag} excludeCombinations> with an element"
@@ -97,6 +87,28 @@ pub(crate) fn parse(
         }
     }
     Ok(combos)
+}
+
+/// The entries reference `r` names in a combination: a list's each, else
+/// its value.
+fn ref_entries(
+    ctx: &mut PlanCtx<'_, '_>,
+    tag: &str,
+    r: RefId,
+    combo: &mut Vec<ComboEntry>,
+) -> Result<()> {
+    for entry in ctx.list_entries(vec![ListPiece::Reference(r)], f64::INFINITY)? {
+        combo.push(match entry {
+            ListEntry::Ref(p) => ComboEntry::Ref(p),
+            ListEntry::Text(_, t) => ComboEntry::Text(t),
+            ListEntry::Math(_) => {
+                return Err(Error::Unsupported(format!(
+                    "<{tag} excludeCombinations> naming math with a reference"
+                )));
+            }
+        });
+    }
+    Ok(())
 }
 
 /// The combinations as numbers, flattened, each entry a source the draw

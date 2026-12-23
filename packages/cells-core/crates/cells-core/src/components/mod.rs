@@ -938,20 +938,15 @@ impl ComponentType {
         }
     }
 
-    /// Where an answer, or a section holding credit, keeps the digits its
-    /// credit shows, when `sel` is its credit (an answer's `credit`, a
-    /// section's `creditAchieved` and `percentCreditAchieved`):
-    /// `displayDigitsForCreditAchieved` (#3760, #2994).
+    /// Where an answer, a scored item or a container of them keeps the
+    /// digits its credit shows, when `sel` is its credit
+    /// (`displayDigitsForCreditAchieved`, #3760): `credit`,
+    /// `creditAchieved` or `percentCreditAchieved`.
     pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
         let digits = self.prop_index("displayDigitsForCreditAchieved")?;
-        let credits: &[&str] = if self.def().machinery == Some(Machinery::Answer) {
-            &["credit"]
-        } else {
-            &["creditAchieved", "percentCreditAchieved"]
-        };
-        credits
+        ["credit", "creditAchieved", "percentCreditAchieved"]
             .iter()
-            .filter_map(|name| self.prop_index(name))
+            .filter_map(|n| self.prop_index(n))
             .any(|i| sel == PropSel::At(PropAt::Position(i)))
             .then_some(digits)
     }
@@ -2414,9 +2409,15 @@ mod tests {
         // one, a text: CORE-REQUESTS row 71).
         // `only_child_math`: a `<choice>`'s `math`, its one child's value
         // read as math where it is a math or a number.
+        // `as_number`: one reference read as a number, a text as the math
+        // it writes, a math list's entry as its number: a point's
+        // coordinate's (moved from the point's planner) and a selection's
+        // exclude's and combination entry's (#3892).
         // `through_one`: a bare reference to a wrapper of one as one to the
         // component it stands for, an action's target (#4096).
-        const PLAN_CTX_METHODS: usize = 131;
+        // `written_as_value` and `notation_math`: an `<m>` written in a
+        // math or a list of maths is read as its math (#3163).
+        const PLAN_CTX_METHODS: usize = 134;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

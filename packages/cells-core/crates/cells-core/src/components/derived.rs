@@ -843,8 +843,6 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::CascadeMessage,
             ComponentType::Conclusion,
             ComponentType::Div,
-            ComponentType::Document,
-            ComponentType::CardSort,
             ComponentType::Introduction,
             ComponentType::ListItem,
             ComponentType::Matching,
@@ -1171,6 +1169,13 @@ pub(crate) fn holds(op: u8) -> u8 {
         OpSpec::Sym(kind) if kind.makes_math() => 1,
         _ => 0,
     }
+}
+
+/// Whether an index on derived prop `op` takes an entry inside the value
+/// its one cell holds: a matrix's rows or columns, and any derived prop
+/// that holds a math (a math's `list`, a math input's `matrix`, #2996).
+pub(crate) fn indexed_in_handle(op: u8) -> bool {
+    matrix_line(op).is_some() || holds(op) == 1
 }
 
 /// Whether derived prop `op` is a matrix's rows (`Some(false)`) or columns

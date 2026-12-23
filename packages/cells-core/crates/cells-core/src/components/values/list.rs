@@ -321,6 +321,11 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
+    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
+    // reads it (#3163).
+    if *t == "math" && item.def().default_prop.is_none() && item.prop_index("math").is_some() {
+        return None;
+    }
     let refused = !is_read_as_entry(item)
         && item.typing().is_some_and(|ty| {
             !matches!(ty.stands_in, Some(StandsIn::IsItsValue { .. }))

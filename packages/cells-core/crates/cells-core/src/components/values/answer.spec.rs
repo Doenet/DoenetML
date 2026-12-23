@@ -655,6 +655,34 @@ spec! {
         diagnostics []
     }
 
+    // A when's own caseInsensitiveMatch compares the texts it names
+    // without regard to case (answer.compare-settings).
+    case "caseInsensitiveMatch on a when of a text input" {
+        doenet r#"<answer name="d"><textInput name="ti"/>
+                    <award><when>$ti = <text>Hello there!</text></when></award>
+                    <award credit="0.5"><when caseInsensitiveMatch>$ti = <text>Hello there!</text></when></award>
+                  </answer>"#;
+        request { "ti.value" = "hello There!" }
+        act("d", "submitAnswer")
+        expect { "d.creditAchieved" = 0.5 }
+    }
+
+    // A when inside a when is weighed by how far it holds, under the
+    // outer award's matchPartial (answer.match-partial).
+    case "a when inside a when, partly satisfied" {
+        doenet r#"<mathInput name="m1"/><mathInput name="m2"/>
+                  <answer name="w"><award matchPartial><when>$m1 = (1,2) and <when unorderedCompare>$m2 = (3,4)</when></when></award></answer>
+                  <answer name="f"><award matchPartial><when>$m1 = (1,2) and <when unorderedCompare matchPartial="false">$m2 = (3,4)</when></when></award></answer>
+                  <answer name="p"><award matchPartial><when unorderedCompare="false">$m1 = (1,2) and <when unorderedCompare>$m2 = (3,4)</when></when></award></answer>"#;
+        request { "m1.expr" = "2", "m2.expr" = "3" }
+        act("w", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "w.creditAchieved" = 0.5, "f.creditAchieved" = 0.25 }
+        request { "m1.expr" = "(2,1)", "m2.expr" = "(4,3)" }
+        act("p", "submitAnswer")
+        expect { "p.creditAchieved" = 0.75 }
+    }
+
     // An award's own splitSymbols and parseScientificNotation read its
     // content, over its answer's (ADR 0098).
     case "an award reads its content as it says" {
