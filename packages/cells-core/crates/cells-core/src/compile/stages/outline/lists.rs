@@ -466,6 +466,18 @@ impl Outlining<'_> {
                         *empties += 1;
                         continue;
                     }
+                    // An input written as an item is the value it stands
+                    // for, which the list reads as an error at the input
+                    // (REFERENCES-1.11): not a component kept whole.
+                    if kid.component_type.is_input()
+                        && let Some(crate::components::types::StandsIn::IsItsValue {
+                            ty: value,
+                            ..
+                        }) = kid.component_type.typing().and_then(|t| t.stands_in)
+                    {
+                        items.push(entry(value).unwrap_or(value));
+                        continue;
+                    }
                     if kid.component_type.plays(Role::ItemList) {
                         elem_items(rd, t, &kid.children, entry, items, empties);
                         continue;

@@ -414,6 +414,26 @@ describe("property requests", () => {
         doc.dispose();
     });
 
+    it("moves a point with one coordinate fixed by the other, and lists its coordinates writable (#3812)", () => {
+        const source = `<number name="a">1</number><graph><point name="P">($a, <number fixed>0.5</number>)</point></graph>`;
+        const shown = core.createDocument();
+        shown.load({ source });
+        expect(names(element(shown, idOf(shown, "P")).data.writable)).toEqual(
+            expect.arrayContaining(["coords"]),
+        );
+        shown.dispose();
+        const doc = core.createDocument({ render: false });
+        doc.load({ source });
+        const [a, P] = ["a", "P"].map((n) => idOf(doc, n));
+        const result = doc.request([
+            { component: P, prop: "coords", value: [6, 3] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(a, ["value"])).toEqual({ value: 6 });
+        expect(doc.readProperties(P, ["x", "y"])).toEqual({ x: 6, y: 0.5 });
+        doc.dispose();
+    });
+
     it("refuses every change, and writes nothing, on a read-only document", () => {
         const doc = core.createDocument();
         doc.load({

@@ -821,11 +821,16 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ["upperright", "upperleft", "lowerright", "lowerleft"].contains(&p.as_str())
                     })
                     .unwrap_or_else(|| "upperright".into());
-                props([
+                let mut out = props([
                     ("legendElements", legend_elements(r, c).into()),
                     ("position", position.into()),
                     ("boxed", flag_or(r.doc, c, "boxed", false).into()),
-                ])
+                ]);
+                // Its layer, 1 unless written (docs/tags/legend.md): above
+                // the curves it describes at layer 0, its box covering them.
+                layer_prop(r.doc, c, &mut out);
+                out.entry("layer".to_string()).or_insert_with(|| 1.0.into());
+                out
             }),
         ),
         ("function", curve()),

@@ -3784,6 +3784,28 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
     );
 }
 
+/// A legend is drawn on layer 1 unless it writes one (docs/tags/legend.md),
+/// so its box covers the layer-0 curves it describes, as DoenetViewer draws
+/// it.
+#[test]
+fn a_legend_is_on_layer_one_unless_written() {
+    let doc = load(
+        r#"<graph><line through="(0,0) (1,1)"/><legend name="a"><label>l</label></legend></graph>
+           <graph><line through="(0,0) (1,1)"/><legend name="b" layer="3"><label>l</label></legend></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "a"))["layer"], 1.0);
+    assert_eq!(props(element(&root, &v, &doc, "b"))["layer"], 3.0);
+}
+
 /// A legend sends its corner, lower-cased, and whether it is boxed; with
 /// `displayClosedSwatches` a closed shape's entry is a rectangle swatch
 /// in its style, filled as it is, paired apart from the lines, as the
