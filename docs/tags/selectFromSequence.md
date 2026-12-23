@@ -77,6 +77,8 @@ name: a value excluded is left out within floating point
 doenetML: |
     <variantControl uniqueVariants="false"/>
     <p><selectFromSequence from="-1.8" to="1.8" step="0.6" exclude="0" numToSelect="6" sort/></p>
+# with the exclude ignored, six of the seven values drawn would leave out the one near 0 one time in seven, so four variants
+variants: [1, 2, 3, 4]
 expect:
     shows: "-1.8, -1.2, -0.6, 0.6, 1.2, 1.8"
 ```
@@ -330,7 +332,8 @@ doenetML: |
     <variantControl uniqueVariants="false"/>
     <p><selectFromSequence name="d" from="1" to="10" numToSelect="10" excludeCombinations="(1 _ _ _ _ _ _ _ _ _) (_ 2 _ _ _ _ _ _ _ _) (_ _ 3 _ _ _ _ _ _ _) (_ _ _ 4 _ _ _ _ _ _) (_ _ _ _ 5 _ _ _ _ _) (_ _ _ _ _ 6 _ _ _ _) (_ _ _ _ _ _ 7 _ _ _) (_ _ _ _ _ _ _ 8 _ _) (_ _ _ _ _ _ _ _ 9 _) (_ _ _ _ _ _ _ _ _ 10)"/></p>
     <p><sort>$d</sort> <boolean>$d[1] != 1 and $d[2] != 2 and $d[3] != 3 and $d[4] != 4 and $d[5] != 5 and $d[6] != 6 and $d[7] != 7 and $d[8] != 8 and $d[9] != 9 and $d[10] != 10</boolean></p>
-variants: [1, 2, 3]
+# with the combinations ignored, ten values drawn would have none in its place about one time in three, so eight variants
+variants: [1, 2, 3, 4, 5, 6, 7, 8]
 expect: { shows: "«d» 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 true" }
 expectedFailures:
     cells:
@@ -340,6 +343,11 @@ expectedFailures:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
             - "after the load (variant 3): shows"
+            - "after the load (variant 4): shows"
+            - "after the load (variant 5): shows"
+            - "after the load (variant 6): shows"
+            - "after the load (variant 7): shows"
+            - "after the load (variant 8): shows"
             - 'unexpected error cells-unsupported at "<selectFromSequence name=\"d\"'
             - 'unexpected error cells-boxed-referent at "<sort>$d</sort>"'
 ```
@@ -365,16 +373,20 @@ doenetML: |
     <setup><list name="ec">-4 -2</list><number name="e1">-2</number><number name="e2">2</number><math name="e3">-4</math></setup>
     <p><selectFromSequence name="a" from="-4" to="2" step="2" exclude="0" numToSelect="2" excludeCombinations="($ec) ($e1 2) ($e2 $e3)"/> <boolean>($a[1] = -4 and $a[2] = 2) or ($a[1] = -2 and $a[2] = -4) or ($a[1] = 2 and $a[2] = -2)</boolean></p>
     <p><selectFromSequence name="b" from="-4" to="2" step="2" exclude="0" numToSelect="2" excludeCombinations="$ec ($e1 2) ($e2 $e3)"/> <boolean>($b[1] = -4 and $b[2] = 2) or ($b[1] = -2 and $b[2] = -4) or ($b[1] = 2 and $b[2] = -2)</boolean></p>
+    <p><selectFromSequence from="-4" to="-2" step="2" numToSelect="2" excludeCombinations="$ec"/></p>
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
-expect: { shows: "«a» true «b» true" }
+# the list written bare is one combination, which leaves one order of two values
+expect: { shows: "«a» true «b» true -2, -4" }
 expectedFailures:
     cells:
         ref: "#4637"
-        reason: "combinations read from references are ignored: variants 1, 3 and 5 draw -4, -2"
+        reason: "combinations read from references are ignored: variants 1, 3, 4, 5 and 8 draw -4, -2"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 3): shows"
+            - "after the load (variant 4): shows"
             - "after the load (variant 5): shows"
+            - "after the load (variant 8): shows"
 ```
 
 ```yaml case
@@ -386,8 +398,10 @@ doenetML: |
     <p><selectFromSequence name="m" type="math" from="x" step="y" length="4" exclude="x+2y" numToSelect="2" excludeCombinations="$ec ($e1 x+3y) ($e2 $e3)"/> <boolean>($m[1] = x and $m[2] = x+3y) or ($m[1] = x+y and $m[2] = x) or ($m[1] = x+3y and $m[2] = x+y)</boolean></p>
     <setup><list type="text" name="lc">m v</list><text name="t1">s</text><text name="t2">v</text><text name="t3">s</text></setup>
     <p><selectFromSequence name="l" type="letters" from="m" step="3" length="4" exclude="p" numToSelect="2" excludeCombinations="$lc ($t1 m) ($t2 $t3)"/><setup><text name="l1">$l[1]</text><text name="l2">$l[2]</text></setup> <boolean>($l1 = m and $l2 = s) or ($l1 = s and $l2 = v) or ($l1 = v and $l2 = m)</boolean></p>
+    <p><selectFromSequence type="math" from="x" step="y" length="2" numToSelect="2" excludeCombinations="$ec"/> <selectFromSequence type="letters" from="m" step="9" length="2" numToSelect="2" excludeCombinations="$lc"/></p>
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
-expect: { shows: "«m» true «l» true" }
+# each list written bare is one combination, which leaves one order of two values
+expect: { shows: "«m» true «l» true x + y, x v, m" }
 expectedFailures:
     cells:
         ref: "#4637"
@@ -403,6 +417,8 @@ expectedFailures:
             - "after the load (variant 8): shows"
             - 'unexpected error cells-unsupported at "<selectFromSequence name=\"m\"'
             - 'unexpected error cells-unsupported at "<selectFromSequence name=\"l\"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"y\" length=\"2\"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"m\" step=\"9\"'
 ```
 
 ```yaml case

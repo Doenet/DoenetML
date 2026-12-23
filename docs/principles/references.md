@@ -1655,7 +1655,10 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Related.** REFERENCES-2.5, REFERENCES-1.9, COPIES-1.9, INHERITANCE-1.9, INHERITANCE-2.4.
 
-**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
+**Status.** Known violations: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
+extend of a repeat can't write it), #3369 (the cells core: a drag of one end of a vector not
+written with both ends keeps the displacement, not the other end), #4649 (the cells core: a `<label for>` in a
+`<setup>` labels its input, so it isn't reported).
 
 **Cases.**
 

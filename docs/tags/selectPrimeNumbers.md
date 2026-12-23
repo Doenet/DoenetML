@@ -193,7 +193,8 @@ doenetML: |
     <variantControl uniqueVariants="false"/>
     <p><selectPrimeNumbers name="s" numToSelect="10" to="30" excludeCombinations="(2 _ _ _ _ _ _ _ _ _) (_ 3 _ _ _ _ _ _ _ _) (_ _ 5 _ _ _ _ _ _ _) (_ _ _ 7 _ _ _ _ _ _) (_ _ _ _ 11 _ _ _ _ _) (_ _ _ _ _ 13 _ _ _ _) (_ _ _ _ _ _ 17 _ _ _) (_ _ _ _ _ _ _ 19 _ _) (_ _ _ _ _ _ _ _ 23 _) (_ _ _ _ _ _ _ _ _ 29)"/></p>
     <p><sort>$s</sort> <boolean>$s[1] != 2 and $s[2] != 3 and $s[3] != 5 and $s[4] != 7 and $s[5] != 11 and $s[6] != 13 and $s[7] != 17 and $s[8] != 19 and $s[9] != 23 and $s[10] != 29</boolean></p>
-variants: [1, 2, 3]
+# with the combinations ignored, ten primes selected would have none in its place about one time in three, so eight variants
+variants: [1, 2, 3, 4, 5, 6, 7, 8]
 expect: { shows: "«s» 2, 3, 5, 7, 11, 13, 17, 19, 23, 29 true" }
 expectedFailures:
     cells:
@@ -203,6 +204,11 @@ expectedFailures:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
             - "after the load (variant 3): shows"
+            - "after the load (variant 4): shows"
+            - "after the load (variant 5): shows"
+            - "after the load (variant 6): shows"
+            - "after the load (variant 7): shows"
+            - "after the load (variant 8): shows"
             - 'unexpected error cells-unsupported at "<selectPrimeNumbers name=\"s\"'
             - 'unexpected error cells-boxed-referent at "<sort>$s</sort>"'
 ```
@@ -250,13 +256,22 @@ doenetML: |
     <setup><list type="number" name="ec">1021 1033</list><number name="e1">1033</number><number name="e2">1039</number><math name="e3">1021</math></setup>
     <p><selectPrimeNumbers numToSelect="2" name="s" from="1020" to="1050" exclude="1031 1049" excludeCombinations="$ec ($e1 1039) ($e2 $e3)"/></p>
     <p><boolean>($s[1] = 1033 and $s[2] = 1021) or ($s[1] = 1021 and $s[2] = 1039) or ($s[1] = 1039 and $s[2] = 1033)</boolean></p>
+    <p><selectPrimeNumbers numToSelect="2" from="1020" to="1034" exclude="1031" excludeCombinations="$ec"/></p>
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
+# the list written bare is one combination, which leaves one order of two primes
 expect:
-    shows: "«s» true"
+    shows: "«s» true 1033, 1021"
     diagnostics:
         - level: info
           marks: <selectPrimeNumbers numToSelect="2" name="s" from="1020" to="1050" exclude="1031 1049" excludeCombinations="$ec ($e1 1039) ($e2 $e3)"/>
+        - level: info
+          marks: <selectPrimeNumbers numToSelect="2" from="1020" to="1034" exclude="1031" excludeCombinations="$ec"/>
 expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "one info in the document, at its first such selection only"
+        fails:
+            - 'no info at "<selectPrimeNumbers numToSelect=\"2\" from=\"1020\" to=\"1034\"'
     cells:
         ref: "#3222"
         reason: "no info that some variants may repeat"

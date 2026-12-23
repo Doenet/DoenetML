@@ -914,6 +914,9 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b»" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f»" } }
 expectedFailures:
     cells:
         ref: "#3015"
@@ -926,6 +929,9 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
             - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\" name=\"p4\"/>"'
             - 'unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
             - 'unexpected error cells-boxed-referent at "<p extend=\"$p4\"/>"'
@@ -948,6 +954,48 @@ steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
+```
+
+```yaml case
+name: prime selections and samplers in a repeat over a sequence from an input, a reference to it, and extends of extends keep their values as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <setup><sequence name="seq" length="$n"/></setup>
+    <p name="p1"><repeat for="$seq" name="r">|<selectPrimeNumbers to="100"/>/<samplePrimeNumbers to="1000"/></repeat></p>
+    <p name="p2">$r</p>
+    <p extend="$p1" name="p3"/>
+    <p extend="$p2" name="p4"/>
+    <p extend="$p3"/>
+    <p extend="$p4"/>
+expect: { shows: "[0]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of what holds a reference to a repeat of selections is cells-uncopyable-type, so is an extend of an extend of what holds the repeat, and an extend of that is a boxed referent"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\" name=\"p4\"/>"'
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p4\"/>"'
 ```
 
 ### CHOICES-2.4: a selection never fails by chance
