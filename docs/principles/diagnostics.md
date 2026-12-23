@@ -2398,6 +2398,24 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: NAMES-1.7
+name: a list whose references are one entry each has an end the DoenetML fixes, so an index past it from inside the list is an error
+doenetML: <list name="n" type="number">1 $n[1] $n[9]</list>
+expect:
+    diagnostics:
+        - { level: error, marks: "$n[9]" }
+    references:
+        - { ref: $n.numItems, value: 3 }
+        - { ref: "$n[2]", value: 1 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is a silent `＿`"
+        fails:
+            - 'after the load: no error at "$n[9]"'
+```
+
+```yaml case
 name: an index into a group of several is an error
 doenetML: <group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>
 expect:
@@ -2579,6 +2597,35 @@ expectedFailures:
             - 'after the load: no error at "$P.xs[3]"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$P.xs[3]"'
+```
+
+```yaml case
+principle: LISTS-2.3
+name: a property an entry doesn't have is an error at load, as on the component written alone
+doenetML: |
+    <list name="g"><math>1</math><math>3</math></list><math name="w">3</math>
+    <p>$g[2].xs|$g[2].Text|$g[2].nothing</p><p>$w.xs|$w.Text|$w.nothing</p>
+expect:
+    shows: "1, 3 3 ⟦e0106⟧|⟦e0106⟧|⟦e0106⟧ ⟦e0106⟧|⟦e0106⟧|⟦e0106⟧"
+    diagnostics:
+        - { level: error, marks: "$g[2].xs" }
+        - { level: error, marks: "$g[2].Text" }
+        - { level: error, marks: "$g[2].nothing" }
+        - { level: error, marks: "$w.xs" }
+        - { level: error, marks: "$w.Text" }
+        - { level: error, marks: "$w.nothing" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "after an index, a warning (w0104) and a blank, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$g[2].xs"'
+            - 'after the load: no error at "$g[2].Text"'
+            - 'after the load: no error at "$g[2].nothing"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].xs"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].Text"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].nothing"'
 ```
 
 ```yaml case
