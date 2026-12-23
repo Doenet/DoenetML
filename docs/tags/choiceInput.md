@@ -767,14 +767,6 @@ steps:
       name: ti
       value: dog,  DOG
       expect: { shows: "[dog] [dog,  DOG]" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "bindValueTo with selectMultiple is refused: an error in the choice input's place"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
-            - 'after step 1 (choose): Error: "ci" is a <_error>'
 ```
 
 ```yaml case

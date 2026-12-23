@@ -1007,6 +1007,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextListEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
+        | SymKind::TextItemsNamed { .. }
         | SymKind::SizeText { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
@@ -1439,6 +1440,28 @@ fn run_text(
                     .find(|&i| text_of(v(1 + i)).trim().to_lowercase() == written)
                     .map_or(0.0, |i| (i + 1) as f64)
             };
+        }
+        SymKind::TextItemsNamed { n } => {
+            let t = texts.as_deref();
+            let text_of = |x: f64| {
+                if is_missing(x) {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                }
+            };
+            let items: Vec<String> = text_of(v(0))
+                .split(',')
+                .map(|item| item.trim().to_lowercase())
+                .filter(|item| !item.is_empty())
+                .collect();
+            out[0] = (0..n as usize)
+                .filter(|&i| {
+                    let text = text_of(v(1 + i)).trim().to_lowercase();
+                    !text.is_empty() && items.contains(&text)
+                })
+                .map(|i| 2f64.powi(i as i32))
+                .sum();
         }
         SymKind::TextOnBlank => {
             let t = texts.as_deref();
