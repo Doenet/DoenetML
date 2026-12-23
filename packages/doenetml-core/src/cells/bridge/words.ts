@@ -37,6 +37,7 @@ export const NUMBER = "";
 /** The section words the core takes, by the tag they name. Written out one
  * call per word, so `lint:i18n` sees each key. */
 const SECTION_NAMES: Record<string, (t: Translator) => string> = {
+    aside: (t) => t("section-name.aside", undefined, "Aside"),
     activity: (t) => t("section-name.activity", undefined, "Activity"),
     definition: (t) => t("section-name.definition", undefined, "Definition"),
     example: (t) => t("section-name.example", undefined, "Example"),
@@ -57,7 +58,6 @@ const SECTION_NAMES: Record<string, (t: Translator) => string> = {
 /** The bridge's words for the divisions the core does not title, and a
  * feedback's heading, by tag. */
 const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
-    aside: (t) => t("section-name.aside", undefined, "Aside"),
     feedback: (t) => t("feedback-heading", undefined, "Feedback"),
     proof: (t) => t("section-name.proof", undefined, "Proof"),
     solution: (t) => t("section-name.solution", undefined, "Solution"),
