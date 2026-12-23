@@ -642,18 +642,15 @@ expectedFailures:
         reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
-            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
 ```
 
 ```yaml case
@@ -2194,17 +2191,6 @@ doenetML: |
     <p>$g[2].list|$g[2].list[2]|<sum>$g[1].list[1] $g[2].list[1]</sum></p>
     <p><list name="cl" type="number">$g[1].list $g[2].list</list>|$cl.numItems</p>
 expect: { shows: "(1, 2), (3, 4) 3, 4|4|4 1, 2, 3, 4|4" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
 ```
 
 ```yaml case
@@ -4502,12 +4488,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"p\""'
 ```
 
 ```yaml case
@@ -4798,14 +4778,6 @@ expect: { shows: "[[3]], x" }
 name: a list-valued property after an index is its entries
 doenetML: <list name="g"><math>(1,2)</math><math>(3,4)</math></list><list type="number">$g[1].list $g[2].list</list>
 expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index into the list reaches the <math> written in it, which has no list property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case

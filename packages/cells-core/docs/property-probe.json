@@ -14,7 +14,7 @@
         "probed_tags": 268,
         "properties": 6151,
         "property_errors": 15,
-        "refused_attributes": 934,
+        "refused_attributes": 910,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -43,16 +43,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -457,16 +453,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -1297,16 +1289,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -2709,16 +2697,12 @@
             "properties": 52,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -2876,16 +2860,12 @@
             "properties": 51,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -2933,16 +2913,12 @@
             "properties": 50,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
                 "referencesAreFunctionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
