@@ -92,6 +92,12 @@ expect: { shows: "8.72|8.72|8.72|8.72|8.72" }
 ```
 
 ```yaml case
+name: a math and a standard deviation among the items
+doenetML: <p><standardDeviation><math>3</math><standardDeviation><number>17</number><number>5-4</number></standardDeviation></standardDeviation> <standardDeviation population><math>3</math><standardDeviation population><number>17</number><number>5-4</number></standardDeviation></standardDeviation></p>
+expect: { shows: "5.88 2.5" }
+```
+
+```yaml case
 principle: REFERENCES-2.4
 name: the sample and population standard deviation of the first primes and of 1 to 100, in an extend and a copied paragraph
 doenetML: |

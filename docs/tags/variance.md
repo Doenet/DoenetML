@@ -92,6 +92,12 @@ expect: { shows: "76|76|76|76|76" }
 ```
 
 ```yaml case
+name: a math and a variance among the items
+doenetML: <p><variance><math>3</math><variance><number>17</number><number>5-4</number></variance></variance> <variance population><math>4</math><variance population><number>17</number><number>5-4</number></variance></variance></p>
+expect: { shows: "7812.5 900" }
+```
+
+```yaml case
 principle: REFERENCES-2.4
 name: the sample and population variance of the first primes and of 1 to 100, in an extend and a copied paragraph
 doenetML: |
