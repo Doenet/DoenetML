@@ -71,25 +71,12 @@ expect: { shows: 1 + 2 3 }
 name: a pick in a math is read as part of its expression
 doenetML: <math>1 + <select><option><math>2</math></option></select></math>
 expect: { shows: 1 + 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <select> inside a math is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1 + <select><option><math>2</math'
 ```
 
 ```yaml case
 name: a repeat in brackets in a math is its items
 doenetML: <math>(<repeat for="1 2 3" valueName="v">$v</repeat>)</math>
 expect: { shows: "(1, 2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <repeat> in a math is the list of its items: in brackets, not yet a tuple"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

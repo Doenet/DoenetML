@@ -114,13 +114,6 @@ doenetML: |
 expect:
     references:
         - { ref: $Q, value: "(1,5)" }
-expectedFailures:
-    cells:
-        ref: "#3326"
-        reason: "the point is right, but a request on it can't land (each coordinate reads the matrix twice), and the core warns so"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.x'' is refused'
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.y'' is refused'
 ```
 
 ```yaml case

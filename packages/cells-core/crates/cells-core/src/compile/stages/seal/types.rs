@@ -484,7 +484,10 @@ impl<'s, 'a> Types<'s, 'a> {
                 }) => PortType::Math,
                 // A spreadsheet's place's text (ADR 0134).
                 Flow::Aggregate(crate::components::Aggregate {
-                    op: crate::components::AggOp::PlaceText | crate::components::AggOp::Texts,
+                    op:
+                        crate::components::AggOp::PlaceText
+                        | crate::components::AggOp::Texts
+                        | crate::components::AggOp::TextsWith(_),
                     ..
                 }) => PortType::Text,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
@@ -546,8 +549,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
                     let chooses = matches!(**spec, OpSpec::Vec(VecOp::Choose { .. }));
-                    // A value shown as it is holds what it reads.
-                    let shown = matches!(**spec, OpSpec::Shown);
+                    // A value shown as it is holds what it reads; a value
+                    // else a fallback, what both hold (a spreadsheet's cell
+                    // typed over from a prefill of references).
+                    let shown = matches!(**spec, OpSpec::Shown | OpSpec::NanTo);
                     let mut branches = PortType::Num;
                     for (i, a) in args.iter().enumerate() {
                         let ty = self.arg_type(t, e, pi, *a, check)?;
@@ -752,6 +757,28 @@ impl<'s, 'a> Types<'s, 'a> {
             .then_some(shape)
     }
 
+    /// Whether reference `p` names a collection's values as one math (a
+    /// bare reference to a repeat or a collect read as a value).
+    fn names_collection_values(&mut self, t: TemplateId, p: RefId) -> bool {
+        let Ok(cells) = self.ref_cells(t, ElemId::NONE, p, false) else {
+            return false;
+        };
+        cells.at.iter().all(|&(ct, ce, pi)| {
+            let ty = self.row(ct, ce).component_type;
+            ty.default_prop().is_none()
+                && ty.prop_defs().get(pi).is_some_and(|def| {
+                    matches!(
+                        def.from,
+                        crate::components::PropFrom::Aggregate(crate::components::Aggregate {
+                            op: crate::components::AggOp::Values { first: None },
+                            over: crate::components::Collection::Gathered
+                                | crate::components::Collection::Iterations,
+                        })
+                    )
+                })
+        }) && !cells.at.is_empty()
+    }
+
     /// Whether the one cell reference `p` names inside math stands for an
     /// expression, so the leaf is a math leaf bound to that expression: a
     /// symbolic math's, math input's or
@@ -833,7 +860,16 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 // One text is the expression or the number it writes.
                 None => {
-                    self.one_cell(t, e, p, ArityOf::MathLeaf)?;
+                    let ty = self.one_cell(t, e, p, ArityOf::MathLeaf)?;
+                    // A repeat's or a collect's values alone in
+                    // parentheses: the tuple of them (LISTS-2.9).
+                    if ty == PortType::Math
+                        && self.seal.ar.list_brackets.get(&p)
+                            == Some(&Bracketed::Alone(crate::sym::Shape::Tuple))
+                        && self.names_collection_values(t, p)
+                    {
+                        self.leaf_shapes.insert(p, LeafShape::ListTuple);
+                    }
                     false
                 }
             };

@@ -63,6 +63,17 @@ struct Outlining<'a> {
     /// bodies are rebuilt from their referents' DoenetML once every name
     /// is in the table (COPIES-1.10).
     repeat_copies: Vec<(TemplateId, ElemId)>,
+    /// Extends and copies of a reactive choice (`<feedback extend="$fb"/>`),
+    /// rebuilt from their referent's DoenetML once every name is in the
+    /// table (`rebuild_choice_extends`, #3767).
+    choice_extends: Vec<(TemplateId, ElemId)>,
+    /// While set, a choice outlined registers no branch names: a rebuilt
+    /// one's are its referent's, already registered (#3767).
+    no_branch_names: bool,
+    /// While set, the element a choice is rebuilt for (an extend or a
+    /// copy of a reactive choice, #3767): its own written condition and
+    /// children join its referent's.
+    choice_own: Option<NodeId>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -191,6 +202,9 @@ impl<'a> Outlining<'a> {
             expanding_stack: Vec::new(),
             expanded: HashSet::default(),
             repeat_copies: Vec::new(),
+            choice_extends: Vec::new(),
+            no_branch_names: false,
+            choice_own: None,
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
@@ -250,6 +264,7 @@ impl<'a> Outlining<'a> {
         // the clones and the answers' children are in place.
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
+        self.rebuild_choice_extends();
         crate::trace::span("lists").run(|| self.settle_lists());
         // Once lists are settled, an `<indexOf>` of a list target is a list
         // too (#3984), before any reference reads its props.

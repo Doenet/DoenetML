@@ -106,4 +106,24 @@ spec! {
         doenet r#"<text name="t">false</text><abs splitSymbols="$t">-xy</abs>"#;
         diagnostics ["doenet-e0090"]
     }
+
+    // Its value simplified and expanded after the operator, as a
+    // `<math>`'s `simplify` (or one of its levels) and `expand` say.
+    case "it simplifies and expands as a math" {
+        doenet r#"<abs name="a" simplify>x+x</abs><abs name="n" simplify="numbers">x+x+1+2</abs>
+                  <floor name="f" simplify expand>(x+1)^2</floor>
+                  <text name="at">$a.text</text><text name="nt">$n.text</text><text name="ft">$f.text</text>
+                  <text name="ns">$n.simplify</text>"#;
+        expect {
+            "at.value" = "|2 x|", "nt.value" = "|x + x + 3|", "ft.value" = "floor(x² + 2 x + 1)",
+            "ns.value" = "numbers",
+        }
+    }
+
+    // A simplify it does not name is an error at it, read as unwritten.
+    case "refused: a simplify it does not name" {
+        doenet r#"<abs name="a" simplify="lots">x+x</abs><text name="at">$a.text</text>"#;
+        expect { "at.value" = "|x + x|" }
+        diagnostics ["cells-bad-keyword"]
+    }
 }

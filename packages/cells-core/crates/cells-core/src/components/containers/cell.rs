@@ -5,7 +5,7 @@ use super::table_layout;
 use super::tabular::given_text;
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::program::{Post, SymKind};
 
 component! {
@@ -25,6 +25,9 @@ component! {
         // The text a `prefill` of references shows, which the view sends
         // for a cell that holds nothing; else none.
         prefillText: by_planner { text, rendered, private },
+        // What a reader typed into a spreadsheet's cell whose `prefill`
+        // follows references, none until then; else none.
+        typedOver: by_planner { text, private },
         math: by_planner,
         number: by_planner,
         inHeader: by_planner { boolean },
@@ -95,18 +98,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .unwrap_or(Source::Leaf(Leaf::GivenText(None)));
         (Wire::from(text), content)
     } else if let Some(text) = prefill_text(ctx, &mut wiring)? {
-        // A spreadsheet's cell is typed over from its prefill, a text
-        // given once; one that follows references is not made yet.
-        if typed {
-            return Err(Error::Unsupported(
-                "a reference in a spreadsheet cell's `prefill`".into(),
-            ));
-        }
         // A `prefill` that holds references (`prefill="$t1"`): the text
         // they show, a text attribute as the current core's; its math is
         // read from that text.
         read_text = true;
-        (Wire::from(text), Vec::new())
+        if typed {
+            // A spreadsheet's cell follows it until a reader types into
+            // it: what is typed, none at first, else the prefill's text
+            // (spreadsheet.prefill-reference). Typing writes what is
+            // typed, never what the prefill references.
+            let prefill = wiring.hidden(text);
+            (
+                Wire::computed(OpSpec::NanTo, vec![Props::PORTS.typedOver, prefill]),
+                Vec::new(),
+            )
+        } else {
+            (Wire::from(text), Vec::new())
+        }
     } else {
         // Nothing written inside: its `prefill`, as written, if any.
         let prefill = ctx.written_attr_text("prefill").unwrap_or_default();
@@ -163,9 +171,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         Wire::absent()
     };
+    let typed_over_prefill = if read_text && typed {
+        Wire::from(Source::Leaf(Leaf::GivenText(None)))
+    } else {
+        Wire::absent()
+    };
     wiring.set_planned(Planned {
         text,
         prefillText: prefill_text,
+        typedOver: typed_over_prefill,
         math,
         number,
         inHeader: in_header,

@@ -428,6 +428,14 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// What a spreadsheet's place shows once its formula is computed
+    /// (`spreadsheet.evaluated-cells`, #2970): of the grid's texts, input 0
+    /// (its rows joined by [`Sep::Record`](crate::program::texts::Sep::Record),
+    /// each its places' by [`Sep::Unit`](crate::program::texts::Sep::Unit)),
+    /// the place at row input 1 and column input 2, from 0: a formula's
+    /// result written as text, or its error code; any other text as it is.
+    /// Reads the strings and makes one.
+    SheetEvaluated,
     /// The place, from 1, of the first of the `n` expressions after input
     /// 0 that is input 0 as written (`EqualsSyntax`), else 0: the choice
     /// a choice input bound to a math shows chosen, each choice's text
@@ -687,6 +695,10 @@ pub enum SymKind {
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
+    /// Input 0 a math: a list of more than one entry as the tuple of its
+    /// entries, anything else as it is: a repeat's or a collect's values
+    /// alone in parentheses, `(<repeat>…</repeat>)` (LISTS-2.9). One-way.
+    ListAsTuple,
     /// Input 0 a math: a tuple's or a vector's entries as a list, a list
     /// itself, anything else a list of it: a math input's `list` (#2996).
     /// One-way.
@@ -971,7 +983,7 @@ pub enum Post {
         /// A population's variance, not a sample's.
         population: bool,
         /// Simplified after.
-        simplify: bool,
+        simplify: Simplify,
         /// Expanded after.
         expand: bool,
     },
@@ -980,6 +992,18 @@ pub enum Post {
     /// comparison of two references the type pass found may be math
     /// (`$a = $b` in a condition; ADR 0041, decision 7).
     ComparePair(crate::sym::CompareOpts),
+    /// A one-input operator's post (`Abs` .. `SmallToZero`), then
+    /// simplified and expanded as a `<math>`'s `simplify` and `expand`
+    /// say (`<abs simplify>`, `simplify="numbers"`), as the current
+    /// core's operators, maths, normalize their value.
+    Then {
+        /// The operator's own post.
+        op: OneOp,
+        /// How far it is simplified after.
+        simplify: Simplify,
+        /// Expanded after.
+        expand: bool,
+    },
     /// Its tuples made vectors (`createVectors`), then its tuples and
     /// arrays of two made intervals (`createIntervals`; ADR 0041, decision
     /// 8), then simplified, then expanded, as the flags say: a `<math>`'s
@@ -1012,8 +1036,9 @@ pub enum Post {
     /// ([`Engine::number_of_numbers`](crate::sym::Engine::number_of_numbers));
     /// elsewhere it is the simplify and expand.
     NumberOverNumbers {
-        /// Simplified after, when no number.
-        simplify: bool,
+        /// How far it is simplified after, when no number (a level, ADR
+        /// 0095).
+        simplify: Simplify,
         /// Expanded after, when no number.
         expand: bool,
     },
@@ -1050,7 +1075,90 @@ impl Post {
     }
 }
 
+/// A one-input operator's own post, which [`Post::Then`] simplifies
+/// and expands after.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OneOp {
+    /// [`Post::Abs`].
+    Abs,
+    /// [`Post::Sign`].
+    Sign,
+    /// [`Post::Floor`].
+    Floor,
+    /// [`Post::Ceil`].
+    Ceil,
+    /// [`Post::RoundDecimals`].
+    RoundDecimals(i32),
+    /// [`Post::RoundDigits`].
+    RoundDigits(i32),
+    /// [`Post::SmallToZero`], its bits as two halves, low first, so that
+    /// [`Post::Then`] keeps a [`SymKind`] its size.
+    SmallToZero([u32; 2]),
+}
+
+impl OneOp {
+    /// The post it stands for.
+    fn post(self) -> Post {
+        match self {
+            OneOp::Abs => Post::Abs,
+            OneOp::Sign => Post::Sign,
+            OneOp::Floor => Post::Floor,
+            OneOp::Ceil => Post::Ceil,
+            OneOp::RoundDecimals(n) => Post::RoundDecimals(n),
+            OneOp::RoundDigits(n) => Post::RoundDigits(n),
+            OneOp::SmallToZero([lo, hi]) => {
+                Post::SmallToZero(u64::from(lo) | (u64::from(hi) << 32))
+            }
+        }
+    }
+}
+
 impl Post {
+    /// An operator over math's simplify and expand after its own work:
+    /// a full simplify then the expand, or a level's [`Post::Level`].
+    pub fn normalized(simplify: Simplify, expand: bool) -> Post {
+        match (simplify, expand) {
+            (Simplify::Full, true) => Post::SimplifyExpand,
+            (simplify, expand) => Post::of_level(simplify, expand),
+        }
+    }
+
+    /// How far this, a `<math>`'s or an operator's post, simplifies, and
+    /// whether it expands: the inverse of [`Post::normalized`].
+    pub fn simplify_expand(self) -> (Simplify, bool) {
+        match self {
+            Post::Simplify => (Simplify::Full, false),
+            Post::Expand => (Simplify::None, true),
+            Post::SimplifyExpand => (Simplify::Full, true),
+            Post::Level { level, expand } => (Simplify::Level(level), expand),
+            _ => (Simplify::None, false),
+        }
+    }
+
+    /// A one-input operator's post simplified and expanded after, as
+    /// `simplify` and `expand` say; itself when neither does, or when it
+    /// is no such post.
+    pub fn then(self, simplify: Simplify, expand: bool) -> Post {
+        if simplify == Simplify::None && !expand {
+            return self;
+        }
+        let op = match self {
+            Post::Abs => OneOp::Abs,
+            Post::Sign => OneOp::Sign,
+            Post::Floor => OneOp::Floor,
+            Post::Ceil => OneOp::Ceil,
+            Post::RoundDecimals(n) => OneOp::RoundDecimals(n),
+            Post::RoundDigits(n) => OneOp::RoundDigits(n),
+            Post::SmallToZero(bits) => OneOp::SmallToZero([bits as u32, (bits >> 32) as u32]),
+            other => return other,
+        };
+        Post::Then {
+            op,
+            simplify,
+            expand,
+        }
+    }
+
     /// `h` with this applied, by `engine`.
     pub fn apply(self, engine: &mut crate::sym::Engine, h: Handle) -> Handle {
         match self {
@@ -1071,6 +1179,14 @@ impl Post {
             Post::RoundDigits(n) => engine.round_digits(h, n),
             Post::SmallToZero(bits) => engine.small_to_zero(h, f64::from_bits(bits)),
             Post::ComparePair(opts) => engine.compare_pair(h, opts),
+            Post::Then {
+                op,
+                simplify,
+                expand,
+            } => {
+                let h = op.post().apply(engine, h);
+                Post::normalized(simplify, expand).apply(engine, h)
+            }
             Post::Shapes {
                 vectors,
                 intervals,
@@ -1091,14 +1207,7 @@ impl Post {
                 engine.simplify_level(h, level)
             }
             Post::NumberOverNumbers { simplify, expand } => {
-                let mut h = h;
-                if simplify {
-                    h = engine.simplify(h);
-                }
-                if expand {
-                    h = engine.expand(h);
-                }
-                h
+                Post::normalized(simplify, expand).apply(engine, h)
             }
             Post::Matrix {
                 rows,
@@ -1115,14 +1224,8 @@ impl Post {
                 simplify,
                 expand,
             } => {
-                let mut h = engine.reduce_entries(h, op, population);
-                if simplify {
-                    h = engine.simplify(h);
-                }
-                if expand {
-                    h = engine.expand(h);
-                }
-                h
+                let h = engine.reduce_entries(h, op, population);
+                Post::normalized(simplify, expand).apply(engine, h)
             }
         }
     }
@@ -1246,6 +1349,7 @@ impl SymKind {
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
+                | SymKind::SheetEvaluated
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
@@ -1281,6 +1385,7 @@ impl SymKind {
                 | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
                 | SymKind::TextItemsNamed { .. }
+                | SymKind::SheetEvaluated
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
@@ -1349,6 +1454,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ListAsTuple
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
                 | SymKind::SequenceTerm
@@ -1551,6 +1657,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
@@ -1584,6 +1691,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
             OpSpec::Sym(
                 SymKind::SetToList
+                | SymKind::ListAsTuple
                 | SymKind::EntriesList
                 | SymKind::AsMatrix
                 | SymKind::MatrixSizeList
@@ -1877,6 +1985,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
+            OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
@@ -1921,6 +2030,7 @@ mod arity {
                 opts: crate::program::text_ops::ReplaceOpts::default(),
             }),
             OpSpec::Sym(SymKind::SetToList),
+            OpSpec::Sym(SymKind::ListAsTuple),
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::AsMatrix),
             OpSpec::Sym(SymKind::MatrixSizeList),
@@ -2137,13 +2247,15 @@ mod arity {
                     SymKind::MatrixLines { .. } => 110,
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
+                    SymKind::SheetEvaluated => 115,
+                    SymKind::ListAsTuple => 114,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 142;
+    const N_TAGS: usize = 144;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

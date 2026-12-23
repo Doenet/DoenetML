@@ -878,13 +878,6 @@ expect:
 name: a conditionalContent with no case shown shows nothing by reference
 doenetML: <boolean name="b">false</boolean><conditionalContent name="cc"><case condition="$b">hi</case></conditionalContent><p>[$cc]</p>
 expect: { shows: "false []" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a whole <conditionalContent> is an error: not allowed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
 ```yaml case

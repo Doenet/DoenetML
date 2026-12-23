@@ -369,6 +369,10 @@ pub(crate) mod abs {
             splitSymbols: Bool(true),
             functionSymbols: Text,
             parseScientificNotation: Bool(false),
+            // Done to its value after the operator, as a `<math>`'s: a
+            // simplify one of its levels (ADR 0095).
+            simplify: Text,
+            expand: On,
         }
         children: Value,
         planner: Plan(plan),
@@ -380,13 +384,14 @@ pub(crate) mod abs {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>, &OneInput(op, post): &OneInput) -> Result<ElemWiring> {
         let at = Props::PORTS;
-        let children = Attrs::of(ctx.record()).children;
+        let attrs = Attrs::of(ctx.record());
+        let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
         over_math::plan_one_input(
             ctx,
-            &children,
+            &attrs.children,
             [at.operand, at.expr],
             |x| Wire::computed(op, vec![x]),
-            Some(post),
+            Some(post.then(simplify, attrs.expand)),
             |w, [operand, expr, value]| {
                 w.set_planned(Planned {
                     operand,
@@ -442,6 +447,10 @@ pub(crate) mod set_small_to_zero {
             splitSymbols: Bool(true),
             functionSymbols: Text,
             parseScientificNotation: Bool(false),
+            // Done to its value after the operator, as a `<math>`'s: a
+            // simplify one of its levels (ADR 0095).
+            simplify: Text,
+            expand: On,
             threshold: Scalar,
         }
         children: Value,
@@ -463,12 +472,13 @@ pub(crate) mod set_small_to_zero {
                 Some(Post::SmallToZero(DEFAULT.to_bits())),
             ),
         };
+        let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
         over_math::plan_one_input(
             ctx,
             &attrs.children,
             [at.operand, at.expr],
             |x| Wire::computed(OpSpec::SmallToZero, vec![x, at.threshold]),
-            post,
+            post.map(|p| p.then(simplify, attrs.expand)),
             |w, [operand, expr, value]| {
                 w.set_planned(Planned {
                     operand,

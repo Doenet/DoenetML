@@ -205,6 +205,20 @@ impl<'a> SourceReader<'a> {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`
+    /// of template `t` (#3680): each repeat, its body template, and the
+    /// references its body makes, each with its response there.
+    pub(in crate::compile) fn considered_repeats_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [ConsideredRepeat] {
+        self.settled
+            .considered_repeats
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
     /// The responses answer `e` of template `t` owns in the iterations of
     /// a `<repeat>` in it: (body template, input, response).
     pub(in crate::compile) fn iteration_responses_of(

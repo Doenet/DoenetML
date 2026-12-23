@@ -786,19 +786,6 @@ doenetML: |
     <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
     <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
 expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group, and a group written there or extended, is an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-no-default-prop at \"<text>a $t b</text>\""
-            - "after the load: unexpected warning doenet-w0203 at \"$g\""
-            - "after the load: unexpected error cells-unsupported at \"<text>a <group extend=\\\"$t\\\"/> b</text>\""
-            - "after the load: unexpected error cells-unsupported at \"<text>a <group><text>ab</text> <text>cd</text></group> b</text>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$b</boolean>\""
-            - "after the load: unexpected error cells-unsupported at \"<boolean><group extend=\\\"$n\\\"/> = 12</boolean>\""
-            - "after the load: unexpected error cells-unsupported at \"<boolean><group><number>3</number><number>4</number></group> = 12</boolean>\""
 ```
 
 ```yaml case
@@ -2279,7 +2266,7 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no caption is drawn"
+        reason: "the last caption, B, is the one drawn and `$f.caption`, but it is drawn after the content with its number (`Figure 1: B`), where the case expects it first and bare"
         fails:
             - "after the load: shows"
 ```

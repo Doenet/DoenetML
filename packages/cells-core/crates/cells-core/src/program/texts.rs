@@ -309,6 +309,12 @@ pub enum Sep {
     /// texts of the choices a choice input that selects several has chosen,
     /// as its answer's response shows them (#3762).
     Commas,
+    /// The unit separator (U+001F): a spreadsheet's row of places' texts,
+    /// as its formulas read them (`spreadsheet.evaluated-cells`).
+    Unit,
+    /// The record separator (U+001E): a spreadsheet's rows, each joined by
+    /// [`Sep::Unit`].
+    Record,
 }
 
 impl Sep {
@@ -320,6 +326,8 @@ impl Sep {
             Sep::Empty => "",
             Sep::Words => " ",
             Sep::Commas => ", ",
+            Sep::Unit => "\u{1f}",
+            Sep::Record => "\u{1e}",
         }
     }
 }

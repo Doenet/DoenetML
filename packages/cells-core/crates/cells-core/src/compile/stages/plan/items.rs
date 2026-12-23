@@ -76,7 +76,13 @@ impl ItemCtx<'_> {
     fn owner_ref(&mut self, port: Port) -> RefId {
         let (_, e) = self.owner;
         let name = self.owner_ty.prop_defs()[port.index()].name;
-        let prop = RefProp::named(self.owner_ty, name).expect("a table prop of the repeat");
+        // A private prop, which no reference names, by its place.
+        let prop = RefProp::named(self.owner_ty, name).unwrap_or_else(|| {
+            RefProp::of(
+                self.owner_ty,
+                crate::components::PropSel::At(crate::components::PropAt::Position(port.index())),
+            )
+        });
         let plan = RefPlan::made(
             1,
             vec![Step::Elem(e)],

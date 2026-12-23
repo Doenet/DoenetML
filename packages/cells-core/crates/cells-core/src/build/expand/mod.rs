@@ -1642,6 +1642,12 @@ impl<'c> Builder<'c> {
         let (target, prop) = self.resolve(plan, scope)?;
         let through_iteration = matches!(target, Resolved::Iter(..));
         let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty();
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313).
+        let point_entry = self.compiled.plans.refs[plan.index()]
+            .entries
+            .last()
+            .is_some_and(|x| x.width == 2);
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
@@ -1697,6 +1703,14 @@ impl<'c> Builder<'c> {
                     && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
                     && self.lists_points(&target, prop) =>
             {
+                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                self.made_point(idx, &targets);
+            }
+            // An entry of a sort of points shows as that point (#4313).
+            (target, Some(prop)) if point_entry => {
                 let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
