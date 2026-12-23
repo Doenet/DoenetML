@@ -24,6 +24,7 @@ export function PageViewer({
     darkMode,
     attempt = {},
     host,
+    render = true,
 }: {
     source: string;
     flags: DoenetMLFlags;
@@ -35,6 +36,9 @@ export function PageViewer({
      * kept beside this document's store, so another document on the page
      * has its own. */
     host?: HostSettings;
+    /** `false` runs the core, reporting to the host as ever, and draws
+     * nothing, as `DoenetViewer`'s `render={false}`. */
+    render?: boolean;
 }) {
     const store = useAppStore();
     if (host) {
@@ -107,6 +111,9 @@ export function PageViewer({
     // A document the core could not load: its message, in place of the
     // document, as `DoenetViewer`'s failure pane, rather than a blank page.
     const loadError = useAppSelector(coreSelector).loadError;
+    if (!render) {
+        return null;
+    }
     if (loadError != null) {
         return (
             <div

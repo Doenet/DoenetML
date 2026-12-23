@@ -522,9 +522,9 @@ reload/host cases, which move to family 7.
    - **Ported** (the prototype takes `DoenetViewer`'s props, #3996), in `prototype/`:
      - `docViewerVariantSelector.cy.js` (`DocViewer/variantSelector.cy.js`): the variant
        index is read from the picker's previous button, not `sharedParameters`;
-     - `docViewerAttributes.cy.js` (`DocViewer/docViewerAttributes.cy.js`): no `render`
-       prop (#2918), and the same variant on each load without a requested index (#3996)
-       are known failures;
+     - `docViewerAttributes.cy.js` (`DocViewer/docViewerAttributes.cy.js`): all pass,
+       `render={false}` (#2918) and a random variant without a requested index (#3996)
+       included;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
        not `callAction1`; one more case reloads through `initialState`. All pass: the cells
