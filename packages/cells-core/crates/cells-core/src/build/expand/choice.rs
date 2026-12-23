@@ -25,7 +25,19 @@ impl<'c> Builder<'c> {
         };
         let mut kids = Vec::new();
         if !def.reactive {
-            let picks = self.pick(cid, scope);
+            // A clone of a select in a copy of a pick takes its original's
+            // draws (#3894): the original is built before the copy.
+            let followed = def.follows.and_then(|p| match self.resolve(p, scope) {
+                Ok((Resolved::Comp(c0), None)) => self
+                    .comp_choice
+                    .get(&c0)
+                    .map(|&i| self.choice_insts[i].branch_of.clone()),
+                _ => None,
+            });
+            let picks = match followed {
+                Some(picks) => picks,
+                None => self.pick(cid, scope),
+            };
             // A pick's scope is its option and which pick of it this is
             // (ADR 0017), so its state is the option's whatever order the
             // options were drawn in.
