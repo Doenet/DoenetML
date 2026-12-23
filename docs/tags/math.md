@@ -476,7 +476,8 @@ A full simplify computes each function below whose arguments are numbers, as the
 name computes its items, a fraction staying exact (`mean(1/2, 1/3)` is `5/12`):
 
 - `sum`, `prod`, `mean` and `median` as sum.value, product.value, mean.value and median.middle;
-- `variance` and `std` the sample's, as variance.sample and standardDeviation.sample; of one
+- `variance` and `std` the sample's, as variance.sample and standardDeviation.sample, `std` where
+  it is a whole number or a fraction (`std(13, 25, 1)` is 12, `std(0, 1/2, 1)` is `1/2`); of one
   value there is none, and the function is left as written, `variance(5)`;
 - `count` the number of its arguments, as count.items: `count(3 17)` is 1;
 - `min` and `max` the smallest and the largest, as min.value and max.value;
@@ -502,7 +503,8 @@ functions with no `simplify`: `<number>mod(17, 3)</number>` is 2, and
 
 Not stated yet: whether `gcd` and `lcm` are functions in a math; how many a `count` of a tuple is
 (`count((1, 2, 3))`); what a full simplify does with a function of an exact number that isn't a
-fraction (`floor(pi)`, `min(pi, 3)`); a second argument to `round`; and whether a written decimal
+fraction (`floor(pi)`, `min(pi, 3)`), and with a `std` whose value isn't a fraction (`std(1, 2)`, which
+both cores leave as written); a second argument to `round`; and whether a written decimal
 is read exactly (#4720).
 
 ```yaml case
@@ -523,9 +525,9 @@ expect:
 name: the statistics of numbers
 doenetML: |
     <p><math simplify>sum(3,17,5-4)</math>|<math simplify>prod(3,17,5-4)</math>|<math simplify>mean(3,17,5-4)</math>|<math simplify>median(3,17,1)</math>|<math simplify>median(3,17,1,5)</math>|<math simplify>variance(3,17,5-4)</math>|<math simplify>std(13,25,5-4)</math>|<math simplify>count(3,17,5-4)</math></p>
-    <p><math simplify>sum(1/2,1/3)</math>|<math simplify>mean(1/2,1/3)</math>|<math simplify>variance(251)</math>|<math simplify>std(251)</math></p>
+    <p><math simplify>sum(1/2,1/3)</math>|<math simplify>mean(1/2,1/3)</math>|<math simplify>variance(251)</math>|<math simplify>std(251)</math>|<math simplify>std(0,1/2,1)</math></p>
 expect:
-    shows: '21|51|7|3|4|76|12|3 \frac{5}{6}|\frac{5}{12}|\operatorname{variance}(251)|\operatorname{std}(251)'
+    shows: '21|51|7|3|4|76|12|3 \frac{5}{6}|\frac{5}{12}|\operatorname{variance}(251)|\operatorname{std}(251)|\frac{1}{2}'
 ```
 
 ```yaml case
@@ -819,10 +821,10 @@ name: a number and a condition compute the functions with no simplify
 doenetML: |
     <setup><list name="l">3 1 2</list><number name="n">2.6</number></setup>
     <p><number>min(3,17,1)</number>|<number>max(3,17,1)</number>|<number>round(2.5)</number>|<number>ceil(2.1)</number>|<number>floor(-2.1)</number>|<number>mod(17,3)</number>|<number>abs(-3)</number>|<number>sign(-3)</number></p>
-    <p><number>sum(3,17,1)</number>|<number>prod(3,17,1)</number>|<number>mean(3,17,1)</number>|<number>median(3,17,1)</number>|<number>variance(3,17,1)</number>|<number>count(3,17,1)</number>|<number>min($l)</number>|<number>sum($l)</number></p>
+    <p><number>sum(3,17,1)</number>|<number>prod(3,17,1)</number>|<number>mean(3,17,1)</number>|<number>median(3,17,1)</number>|<number>variance(3,17,1)</number>|<number>std(13,25,1)</number>|<number>count(3,17,1)</number>|<number>min($l)</number>|<number>sum($l)</number></p>
     <p><boolean>min(3,1) = 1</boolean>|<boolean>round($n) = 3</boolean>|<boolean>mod(17,3) = 2</boolean>|<boolean>abs(-2) = 2</boolean>|<boolean>ceil($n) = 3</boolean>|<boolean>max(2, $n) > 2.5</boolean>|<boolean>sum(1,2) = 3</boolean></p>
 expect:
-    shows: '1|17|3|3|-3|2|3|-1 21|51|7|3|76|3|1|6 true|true|true|true|true|true|true'
+    shows: '1|17|3|3|-3|2|3|-1 21|51|7|3|76|12|3|1|6 true|true|true|true|true|true|true'
 expectedFailures:
     cells:
         ref: "#4739"
