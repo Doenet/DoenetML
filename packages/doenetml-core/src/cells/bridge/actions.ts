@@ -42,6 +42,31 @@ export function parseTypedLatex(
     }
 }
 
+/** The number what is typed into math input `c` bound to a number is: the
+ * LaTeX its editor holds, read with the input's options (`\\frac{3}{4}` is
+ * 0.75), as the core reads a math's text as a number (CORE-REQUESTS row
+ * 173, VALUES-2.8); NaN for what is no real number, blank included. */
+export function numberTyped(
+    core: {
+        parse_math_latex_for(input: number, latex: string): number;
+        handle_text(h: number): string;
+        number_of_text(text: string): number;
+    },
+    c: number,
+    typed: string,
+): number {
+    if (typed.trim() === "") return NaN;
+    let handle = NaN;
+    try {
+        handle = core.parse_math_latex_for(c, typed);
+    } catch {
+        // LaTeX that does not parse is no number.
+    }
+    return Number.isNaN(handle)
+        ? core.number_of_text(typed)
+        : core.number_of_text(core.handle_text(handle));
+}
+
 type Resolver = (
     table: CellsTable,
     component: number,
@@ -643,7 +668,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             const blank = String(text).trim() === "";
             const expr = cellOf(t, c, "expr");
             if (boundToNumber(t, c)) {
-                const n = blank ? NaN : Number(text);
+                const n = blank ? NaN : numberTyped(t.core, c, String(text));
                 if (!blank && Number.isNaN(n)) return { kind: "none" };
                 return { kind: "request", pairs: [[cellOf(t, c, "value"), n]] };
             }

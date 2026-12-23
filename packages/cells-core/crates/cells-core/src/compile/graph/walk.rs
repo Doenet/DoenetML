@@ -484,6 +484,10 @@ impl<'c> Stamp<'c> {
         let Some(then) = self.c.plans.refs[p.index()].then else {
             return self.value_targets(p, at, prop, label, t, expected);
         };
+        // A generated entry's hide: false (#4378).
+        if then.hide {
+            return (vec![Some(self.constant(0.0))], Label::new());
+        }
         // A math's text or LaTeX after its prop (#4417): the text of the
         // one value the plan reaches, as a `<math>`'s with no display
         // settings of its own.
@@ -532,6 +536,7 @@ impl<'c> Stamp<'c> {
         let spec = OpSpec::Sym(SymKind::MathText {
             latex: then.latex,
             number: false,
+            rounded: false,
         });
         let s = self.op(t, spec, inputs);
         self.label(s, node, &label);

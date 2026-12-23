@@ -1935,12 +1935,6 @@ expect: { showsOf: [{ name: p, shows: abc }], diagnostics: &d [{ level: error, m
 steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "5" }], diagnostics: *d } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: zz }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#3611, #4099"
-        reason: "prefill is not a property, and a type that disagrees is no error"
-        fails:
-            - "after a save and reload: <p>"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole

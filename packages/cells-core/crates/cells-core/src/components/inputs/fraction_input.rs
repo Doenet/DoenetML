@@ -65,7 +65,7 @@ component! {
         // Its value as text, its numbers shown as its display settings
         // say, as a math input's (`text`).
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation]
         ) { text, derived },

@@ -207,6 +207,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     latex,
                     boolean: false,
                     number: false,
+                    hide: false,
                 }),
             ),
             None => {
@@ -224,6 +225,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 latex,
                                 boolean: false,
                                 number: false,
+                                hide: false,
                             }),
                         ),
                         None => return,
@@ -4111,6 +4113,7 @@ fn math_latex(math: Port) -> Source {
         OpSpec::Sym(SymKind::MathText {
             latex: true,
             number: false,
+            rounded: false,
         }),
         args,
     )

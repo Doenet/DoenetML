@@ -1,3 +1,4 @@
+its text and latex show as it does: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
 to an integer by default, halves away from zero: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 to decimal places, through the shortest decimal spelling: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
 to significant digits: cells 14 · essential 0 · constant 14 · instrs 0 · components 4

@@ -433,7 +433,10 @@ fn past_exact_powers(e: &Expr) -> bool {
 /// `1e-12`, and never where either is past what a float holds (they agree
 /// on nothing then); an expression with a variable, by sampling.
 fn by_value(x: &Expr, y: &Expr, eq: &EqOptions) -> bool {
-    match (me::evaluate_to_constant(x), me::evaluate_to_constant(y)) {
+    match (
+        super::engine::evaluate_to_constant(x),
+        super::engine::evaluate_to_constant(y),
+    ) {
         (Some(a), Some(b)) => {
             let finite = |z: f64| z.is_finite();
             if !(finite(a.re) && finite(a.im) && finite(b.re) && finite(b.im)) {

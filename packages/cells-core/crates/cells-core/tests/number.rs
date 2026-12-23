@@ -68,3 +68,17 @@ fn an_extend_takes_its_referents_value() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "1000 1000");
 }
+
+/// `1+exp(-560)` is 1, at once: the math crate's certified digits ground
+/// for minutes and gigabytes telling it from 1 (#4213), so an `exp` far
+/// below 1 takes the `f64` walk.
+#[test]
+fn one_plus_a_tiny_exp_is_one_at_once() {
+    let now = std::time::Instant::now();
+    let doc = cells_core::testing::test_utils::load(
+        r#"<p name="p"><number>1+exp(-560)</number> <number>2 exp(-150) + 3</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1 3");
+    assert!(now.elapsed() < std::time::Duration::from_secs(10));
+}

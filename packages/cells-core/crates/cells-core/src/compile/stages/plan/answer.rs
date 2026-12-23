@@ -482,6 +482,7 @@ impl<'a> Planning<'a> {
                 one_input,
             )?;
             wiring.set_public_sources(props);
+            self.keep_given(t, e, &wiring);
             self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
             return Ok(());
         }
@@ -555,6 +556,7 @@ impl<'a> Planning<'a> {
             one_input,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -674,6 +676,19 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The named givens an answer's wiring holds in hidden ports (its
+    /// capped literal `maxNumAttempts`), for saved state to name them by
+    /// (#3786).
+    fn keep_given(&mut self, t: TemplateId, e: ElemId, wiring: &ElemWiring) {
+        if !wiring.given().is_empty() {
+            self.planned
+                .given
+                .entry((t, e))
+                .or_default()
+                .extend(wiring.given().iter().map(|(&k, &v)| (k, v)));
+        }
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -698,6 +713,16 @@ impl<'a> Planning<'a> {
                 None,
             )?),
             None => None,
+        };
+        // A literal under the host's cap is held in a hidden port, which
+        // saved state names by the attribute, so a write to it is kept
+        // through a reload (#3786).
+        let max = match max {
+            Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
+                let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
+                Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
+            }
+            max => max,
         };
         // Under the host's cap (#2498).
         let max = crate::components::containers::check_work::capped_max(
@@ -1954,6 +1979,7 @@ impl<'a> Planning<'a> {
             true,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -2232,6 +2258,7 @@ impl<'a> Planning<'a> {
                 true,
             )?;
             wiring.set_public_sources(props);
+            self.keep_given(t, e, &wiring);
             self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
             return Ok(());
         }
@@ -2361,6 +2388,7 @@ impl<'a> Planning<'a> {
             true,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }
@@ -2603,6 +2631,7 @@ impl<'a> Planning<'a> {
             true,
         )?;
         wiring.set_public_sources(props);
+        self.keep_given(t, e, &wiring);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
     }

@@ -55,6 +55,10 @@ component! {
         extrapolateForward: echo("false"),
         splineForm: echo_choice(&["centripetal", "uniform"]),
         showCoordsWhenDragging: echo("true"),
+        // Whether the renderer leaves out the mark at the graph's edge
+        // that points to it while it is off the graph, as written. A
+        // graph's `hideOffGraphIndicators` isn't read yet.
+        hideOffGraphIndicator: echo("false"),
         addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
@@ -79,7 +83,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, hideOffGraphIndicator }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).

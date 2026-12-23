@@ -1,6 +1,1 @@
-{
-    "reference/mathInput.mdx#4efac63c51": {
-        "ref": "#2996",
-        "reason": "cells-unknown-prop: component 'mi1' has no prop 'prefill'"
-    }
-}
+{}
