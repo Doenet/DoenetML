@@ -799,8 +799,17 @@ impl<'c> Stamp<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match ty.value_sel() {
-                Some(sel) => Some(sel),
-                None => {
+                // A collection whose items each hold a math or a number.
+                Some(sel)
+                    if ty.default_prop().is_some()
+                        || self.children(c).iter().all(|&k| {
+                            let kt = self.component_type(k);
+                            kt.math_list_ports().is_some() || kt.value_typed_by_element()
+                        }) =>
+                {
+                    Some(sel)
+                }
+                _ => {
                     self.fail(Error::NoDefaultProp(self.comp_label(c)));
                     return none(label);
                 }
