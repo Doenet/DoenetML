@@ -170,6 +170,40 @@ impl Linking<'_, '_> {
                     re,
                 });
             }
+            // A copy with state of an input starts with its source's edit
+            // entered (ADR 0056, amended; #4433): its value is seeded from
+            // the source's `immediateValue`, and it has no edit of its own
+            // in progress (its `immediateBase` keeps its default).
+            let input_value = matches!(s.id, GivenId::Children(0))
+                || matches!(s.id, GivenId::Attr(a, 0) if matches!(a.name(), "prefill" | "prefillLatex"));
+            let typed_over = self
+                .rd
+                .elem(rt, re)
+                .component_type
+                .prop_index("immediateValue");
+            if s.seed
+                && typed_over.is_some()
+                && matches!(s.id, GivenId::Param(p) if p.name() == "IMMEDIATE_BASE")
+            {
+                continue;
+            }
+            if s.seed
+                && input_value
+                && let Some(i) = typed_over
+                && planned
+                    .given
+                    .get(&(rt, re))
+                    .is_some_and(|m| m.contains_key(&s.id))
+            {
+                let port = Port::table(i);
+                let arg = match s.referent {
+                    Referent::Here(r) => Arg::Elem(r, port),
+                    Referent::Path(p, ..) => Arg::Ref(p, Sel::Port(port.index() as u16)),
+                };
+                self.tables[s.t.index()].plans[s.e.index()].props[s.port.index()] =
+                    Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+                continue;
+            }
             if let Some(&port) = planned.given.get(&(rt, re)).and_then(|m| m.get(&s.id)) {
                 let arg = match s.referent {
                     Referent::Here(r) => Arg::Elem(r, port),

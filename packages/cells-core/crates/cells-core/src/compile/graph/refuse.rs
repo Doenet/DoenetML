@@ -52,9 +52,9 @@ impl<'a> Cells<'a> {
     /// handle's value is the engine's, and not zero.
     fn constant(&self, cell: GraphNode) -> Option<f64> {
         match *self.def(cell) {
-            Def::Const(v) => Some(v.unwrap_or(f64::NAN)),
+            Def::Const(v) => Some(v.get().unwrap_or(f64::NAN)),
             Def::Given(v) if !self.d.essential[self.d.def(cell).index()] => {
-                Some(v.unwrap_or(f64::NAN))
+                Some(v.get().unwrap_or(f64::NAN))
             }
             _ => None,
         }
@@ -347,7 +347,7 @@ pub(crate) fn refuse_warnings(
                 && on_value(comp, owner[at].1)
                 && cells.producer(cell).is_none()
                 && !cells.is_essential(cell)
-                && matches!(*cells.def(cell), Def::Const(Some(v)) if !v.is_nan())
+                && matches!(*cells.def(cell), Def::Const(v) if v.get().is_some_and(|v| !v.is_nan()))
                 && comp.elem.is_some_and(|(t, _)| t.index() != 0)
             {
                 merged.push((cell, Finding::Nowhere));
@@ -385,7 +385,7 @@ pub(crate) fn refuse_warnings(
             if mine.iter().all(|&c| constant(c) && !found.contains(&c))
                 && let Some(&cell) = mine
                     .iter()
-                    .find(|&&c| matches!(*cells.def(c), Def::Const(Some(v)) if !v.is_nan()))
+                    .find(|&&c| matches!(*cells.def(c), Def::Const(v) if v.get().is_some_and(|v| !v.is_nan())))
                 && in_iteration(cell, ci)
             {
                 extra.push((cell, Finding::Nowhere));
@@ -755,7 +755,7 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
         GraphOp::Spec(OpSpec::Sym(SymKind::ListJoin { .. })) => op
             .inputs()
             .iter()
-            .all(|&s| matches!(*cells.def(cells.d.cell_of(s)), Def::Const(Some(_)))),
+            .all(|&s| matches!(*cells.def(cells.d.cell_of(s)), Def::Const(v) if v.get().is_some())),
         // A list of the maths a `<collect>` gathers, which no write
         // reaches as a whole (#3178).
         GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)) => true,

@@ -87,6 +87,17 @@ export function DescriptionAsDetails({
  * button, in a popover (a block graph's in a disclosure under it), its content in `<id>-description-content`, which
  * the control names in its `aria-details`. With none, nothing.
  */
+/**
+ * The `<description>` of the answer drawn around (its element's id): the
+ * answer draws it, so an input in it that the core gives the same one (the
+ * input the answer makes, and one the author wrote in it) does not draw
+ * it again, as in `DoenetViewer`, where an answer draws its description
+ * and an input only its own.
+ */
+export const AnswerDescriptionContext = React.createContext<number | undefined>(
+    undefined,
+);
+
 export function useDescription(
     props: { descriptionElementId?: number },
     htmlId: string | undefined,
@@ -94,8 +105,9 @@ export function useDescription(
     /** As a disclosure under it, as DoenetViewer draws a block graph's. */
     asDetails = false,
 ): { descriptionId: string | undefined; description: React.ReactNode } {
+    const answers = React.useContext(AnswerDescriptionContext);
     const elementId = props.descriptionElementId;
-    if (elementId == null || htmlId == null) {
+    if (elementId == null || htmlId == null || elementId === answers) {
         return { descriptionId: undefined, description: null };
     }
     const descriptionId = `${htmlId}-description-content`;

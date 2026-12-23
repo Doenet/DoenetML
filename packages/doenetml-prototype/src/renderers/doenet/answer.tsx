@@ -1,5 +1,5 @@
 import React from "react";
-import { useDescription } from "./_description";
+import { AnswerDescriptionContext, useDescription } from "./_description";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
@@ -68,9 +68,9 @@ type InputChild = {
     htmlId: string;
     fullButton: boolean;
     drawsButton: boolean;
-    /** The `<description>` it draws: the answer's, for the input the
-     * answer makes, which takes the answer's description. */
-    descriptionElementId?: number;
+    /** Whether the answer made it (from what the answer holds): it has no
+     * node of the source. */
+    made: boolean;
 };
 
 /** The inputs that draw a delegated check-work button in their own row
@@ -86,7 +86,12 @@ const DRAWS_BUTTON = new Set([
 type StoredElement = {
     type?: string;
     name?: string;
-    data?: { htmlId?: string; props?: Record<string, unknown> };
+    data?: {
+        htmlId?: string;
+        props?: Record<string, unknown>;
+        /** Its node of the source; none for one the core made. */
+        node?: number;
+    };
 };
 
 /** The first input among an answer's children, by the flat DAST; none
@@ -123,8 +128,7 @@ function useInputChild(
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
                             Boolean(props.expanded)),
-                    descriptionElementId: props.descriptionElementId as
-                        number | undefined,
+                    made: element.data?.node === undefined,
                 };
             }
             return null;
@@ -133,7 +137,7 @@ function useInputChild(
             a?.htmlId === b?.htmlId &&
             a?.fullButton === b?.fullButton &&
             a?.drawsButton === b?.drawsButton &&
-            a?.descriptionElementId === b?.descriptionElementId,
+            a?.made === b?.made,
     );
     return React.useMemo(
         () =>
@@ -200,17 +204,18 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
-    // Its description, drawn here unless its input draws it (the input
-    // the answer makes takes the answer's; an input the author wrote has
-    // its own), as `DoenetViewer`'s: behind an info button after its
-    // button, which names it.
-    const ownDescription = node.data.props.descriptionElementId;
+    // Its description, as `DoenetViewer` draws it: in the input the
+    // answer made, which takes the answer's description; else here, behind
+    // an info button after its button, which names it, and no second time
+    // in an input the author wrote in it, which the core gives it too
+    // (`AnswerDescriptionContext`).
     const anyInput = useInputChild(node.children, true);
-    const inputDrawsDescription =
-        ownDescription !== undefined &&
-        anyInput?.descriptionElementId === ownDescription;
+    const madeInputDraws = anyInput?.made === true;
+    const ownDescription = madeInputDraws
+        ? undefined
+        : node.data.props.descriptionElementId;
     const { descriptionId, description } = useDescription(
-        inputDrawsDescription ? {} : node.data.props,
+        madeInputDraws ? {} : node.data.props,
         htmlId,
     );
     const stacked = useHasBlockInput(node.children) && !node.data.props.inline;
@@ -219,9 +224,11 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     // what they hold (ADR 0077, ADR 0097).
     const submitted = numSubmissions > 0 && justSubmitted !== false;
     const inputs = (
-        <AnswerJustSubmittedContext.Provider value={!onServer && submitted}>
-            {children}
-        </AnswerJustSubmittedContext.Provider>
+        <AnswerDescriptionContext.Provider value={ownDescription}>
+            <AnswerJustSubmittedContext.Provider value={!onServer && submitted}>
+                {children}
+            </AnswerJustSubmittedContext.Provider>
+        </AnswerDescriptionContext.Provider>
     );
 
     const responses = (
