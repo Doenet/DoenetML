@@ -23,6 +23,7 @@ fn load() -> Document {
             el("graph")
                 .child(el("point").name("P").text("(a, 2)"))
                 .child(el("vector").name("V").attr("tail", "(1, 1)").text("(a, 2)"))
+                .child(el("vector").name("W").attr("tail", "(a, 1)").text("(1, 2)"))
                 .child(
                     el("lineSegment")
                         .name("S")
@@ -77,6 +78,9 @@ fn a_symbolic_number_never_survives_arithmetic() {
     // A vector's head is its tail plus its displacement; a segment's
     // measures are a vector operator.
     plain_nan(&doc, "V", "headX");
+    // A vector operator passes a tail on as it is, and computes the head.
+    assert!(symbolic_handle(values(&doc, "W", "tailX")[0]).is_some());
+    plain_nan(&doc, "W", "headX");
     plain_nan(&doc, "S", "length");
     plain_nan(&doc, "S", "slope");
     // A point moved keeps no symbolic number.

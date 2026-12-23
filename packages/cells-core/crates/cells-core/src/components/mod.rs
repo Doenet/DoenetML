@@ -1756,6 +1756,12 @@ impl ComponentType {
         self.structure_kind().is_some() || self.numbering() == Some(Numbering::PassesBoth)
     }
 
+    /// Whether a `<collect>` gathers from inside an element of this type:
+    /// not from a `<setup>`, whose content is defined, not shown (#3873).
+    pub fn collected_through(self) -> bool {
+        self != ComponentType::Setup
+    }
+
     /// The structural cell of a type built like a repeat (one scope per
     /// iteration, [`StructureKind::Repeat`]): its `count` prop.
     pub fn count_prop(self) -> Option<usize> {
