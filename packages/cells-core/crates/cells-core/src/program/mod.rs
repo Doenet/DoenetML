@@ -971,6 +971,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = engine.store(solutions).to_value();
         }
+        // The blank stays the blank.
+        SymKind::Normalize { post } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => post.apply(engine, h).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::Substitute { post } => {
             out[0] = match (handle(v(0)), handle(v(1)), handle(v(2))) {
                 (Some(h), Some(m), Some(r)) => {

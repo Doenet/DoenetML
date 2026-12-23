@@ -5600,16 +5600,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [] [answer] ＿" } }
     - { do: typeMath, name: m2, value: "3", expect: { shows: "[true] [3] [answer] 3" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [answer] ＿" } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
