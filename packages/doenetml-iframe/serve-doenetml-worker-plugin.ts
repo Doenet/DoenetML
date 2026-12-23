@@ -13,8 +13,29 @@ const MIME: Record<string, string> = {
 };
 
 /**
+ * `rel` in the first of `roots` that has it as a file, kept inside that root;
+ * `null` if none does.
+ */
+function workerFile(rel: string, roots: string[]): string | null {
+    for (const root of roots) {
+        const file = path.join(root, rel);
+        if (
+            file.startsWith(root + path.sep) &&
+            fs.existsSync(file) &&
+            !fs.statSync(file).isDirectory()
+        ) {
+            return file;
+        }
+    }
+    return null;
+}
+
+/**
  * Dev-server plugin that serves the externalized core worker at
- * `/doenetml-worker/*`.
+ * `/doenetml-worker/*`, and the cells core's worker beside it
+ * (`cells-worker.js` and `cells_wasm_bg.wasm`, from
+ * `@doenet/doenetml-worker`'s `dist-cells/`), as a bundle built on the
+ * prototype viewer ships them.
  *
  * The `@doenet/standalone` bundle no longer embeds the core worker — it loads
  * it from a URL. Both the dev harness (`src/test-main.tsx`) and the Cypress
@@ -28,6 +49,7 @@ const MIME: Record<string, string> = {
  */
 export function serveDoenetmlWorkerPlugin(): Plugin {
     const workerDist = path.resolve(HERE, "../doenetml-worker/dist");
+    const cellsDist = path.resolve(HERE, "../doenetml-worker/dist-cells");
     return {
         name: "serve-doenetml-worker",
         configureServer(server) {
@@ -35,14 +57,11 @@ export function serveDoenetmlWorkerPlugin(): Plugin {
                 const rel = (req.url ?? "")
                     .replace(/[?#].*$/, "")
                     .replace(/^\/+/, "");
-                const file = path.join(workerDist, rel || "index.js");
-                if (
-                    !file.startsWith(workerDist) ||
-                    !fs.existsSync(file) ||
-                    fs.statSync(file).isDirectory()
-                ) {
-                    return next();
-                }
+                const file = workerFile(rel || "index.js", [
+                    workerDist,
+                    cellsDist,
+                ]);
+                if (file === null) return next();
                 res.setHeader(
                     "content-type",
                     MIME[path.extname(file)] ?? "application/octet-stream",
