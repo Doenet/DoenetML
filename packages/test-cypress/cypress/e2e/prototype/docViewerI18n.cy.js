@@ -477,29 +477,25 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             shouldHaveDiagnostic("message", lengthIgnoredInEnglish);
         });
 
-        it("reports diagnostics in the reader's language",
-            () => {
-                render({ doenetML: overprescribed, uiLocale: "es" });
+        it("reports diagnostics in the reader's language", () => {
+            render({ doenetML: overprescribed, uiLocale: "es" });
 
-                cy.get("#ready").should("have.text", "ready");
-                shouldHaveTranslatedIgnoredWarnings();
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            shouldHaveTranslatedIgnoredWarnings();
+        });
 
-        it("follows the reader's language, not the content's",
-            () => {
-                // The mirror image of the style-description case above: a Spanish
-                // reader working a French activity gets the activity's prose in
-                // French and its warnings in Spanish.
-                render({
-                    doenetML: `<document lang="fr">${overprescribed}</document>`,
-                    uiLocale: "es",
-                });
+        it("follows the reader's language, not the content's", () => {
+            // The mirror image of the style-description case above: a Spanish
+            // reader working a French activity gets the activity's prose in
+            // French and its warnings in Spanish.
+            render({
+                doenetML: `<document lang="fr">${overprescribed}</document>`,
+                uiLocale: "es",
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                shouldHaveTranslatedIgnoredWarnings();
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            shouldHaveTranslatedIgnoredWarnings();
+        });
 
         it("keeps the stable code on the record", () => {
             render({ doenetML: overprescribed, uiLocale: "es" });

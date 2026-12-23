@@ -360,8 +360,17 @@ pub enum SymKind {
     /// A line's equation from its two points, inputs 0 to 3 (`x1`, `y1`,
     /// `x2`, `y2`), in the variables the math cells inputs 4 and 5 hold
     /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
-    /// blank where the points are not two. One-way.
-    LineEquation,
+    /// blank where the points are not two. One-way. With `coeffs`, a line
+    /// given by an equation: the equation as written, input 5, while its
+    /// coefficients, inputs 0 to 2 (`a`, `b`, `c`), are those it was
+    /// written with, inputs 6 to 8; else, once a drag moved it,
+    /// `0 = a x + b y + c` in the variables inputs 3 and 4, as the
+    /// current core's line writes its equation back.
+    LineEquation {
+        /// From its coefficients and its equation as written, not its
+        /// two points.
+        coeffs: bool,
+    },
     /// The list of the 1-based places of the bits set in input 0, a
     /// whole number (bit 0 is place 1): a `<matching>` premise's matched
     /// responses, held as a mask, as the current core's list of their
@@ -1508,7 +1517,7 @@ impl SymKind {
                 | SymKind::Entry
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
-                | SymKind::LineEquation
+                | SymKind::LineEquation { .. }
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
                 | SymKind::MaskList
@@ -1685,7 +1694,13 @@ impl OpSpec {
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
-            OpSpec::Sym(SymKind::LineEquation) => 6,
+            OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
+                if *coeffs {
+                    9
+                } else {
+                    6
+                }
+            }
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
             OpSpec::Sym(
                 SymKind::Sample | SymKind::ClampFunction | SymKind::WrapFunctionPeriodic,
@@ -2078,7 +2093,7 @@ mod arity {
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
-            OpSpec::Sym(SymKind::LineEquation),
+            OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
             OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
@@ -2296,7 +2311,7 @@ mod arity {
                     SymKind::MathOperator => 65,
                     SymKind::SimplifyAssuming { .. } => 66,
                     SymKind::TextChoice { .. } => 67,
-                    SymKind::LineEquation => 68,
+                    SymKind::LineEquation { .. } => 68,
                     SymKind::NumberAsMath { .. } => 69,
                     SymKind::SetRelation { .. } => 70,
                     SymKind::IsBlank => 71,

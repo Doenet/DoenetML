@@ -317,7 +317,18 @@ impl Engine {
         if !p.iter().all(|v| v.is_finite()) || (x1 == x2 && y1 == y2) {
             return self.blank();
         }
-        let terms = [(y1 - y2, vx), (x2 - x1, vy), (x1 * y2 - y1 * x2, "")];
+        self.line_equation_of([y1 - y2, x2 - x1, x1 * y2 - y1 * x2], vx, vy)
+    }
+
+    /// The equation `0 = a vx + b vy + c` of coefficients `[a, b, c]`, its
+    /// zero terms left out; the blank where they are not finite or `a` and
+    /// `b` are both 0.
+    pub fn line_equation_of(&mut self, coeffs: [f64; 3], vx: &str, vy: &str) -> Handle {
+        let [a, b, c] = coeffs;
+        if !coeffs.iter().all(|v| v.is_finite()) || (a == 0.0 && b == 0.0) {
+            return self.blank();
+        }
+        let terms = [(a, vx), (b, vy), (c, "")];
         let mut rhs = String::new();
         for (k, v) in terms {
             if k == 0.0 {
