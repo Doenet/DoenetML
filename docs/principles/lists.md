@@ -1996,6 +1996,97 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$sfs.numItems"'
 ```
 
+```yaml case
+name: a single tag made from a property of several values is an error at load, whatever its count and however the count is written, through a reload; an entry of it, or a list made from it, is not
+doenetML: |
+    <setup>
+        <point name="P">(1,2,3)</point><point name="Q">(5)</point><polygon name="poly" vertices="(0,0) (1,0)"/>
+        <point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5" coords="(1,2)"/><point name="P4" xs="5 6" x="7"/><point name="P5" xs="1 2" coords="(1,2,3)"/><point name="P6" xs="1 2 3" coords="(1,2)" z="4"/>
+        <math name="m">3</math><point name="R" coords="(1,2,3)"/><point name="P7" xs="1 2" coords="(1,$m)"/><point name="P8" xs="1 2" coords="$R"/><point name="P9" xs="1 2" coords="(7)"/>
+    </setup>
+    <p name="q"><math extend="$P.xs"/>|<point extend="$poly.vertices"/>|<math extend="$Q.xs"/>|<math copy="$P.xs"/>|<math extend="$P1.xs"/>|<math extend="$P2.xs"/>|<math extend="$P3.xs"/>|<math extend="$P4.xs"/>|<math extend="$P5.xs"/>|<math extend="$P6.xs"/>|<math extend="$P7.xs"/>|<math extend="$P8.xs"/>|<math extend="$P9.xs"/>|after</p>
+    <p name="n">$P3.xs.numItems $P5.xs.numItems $P6.xs.numItems $P9.xs.numItems</p>
+    <p name="q2"><math extend="$P.xs[1]"/>|<list name="b" extend="$P.xs"/>|<point name="c" extend="$poly.vertices[1]"/>|<list name="e" extend="$poly.vertices"/>|$b.numItems|$e.numItems|$c.x</p>
+expect:
+    showsOf: &s8 [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }, { name: n, shows: "2 3 3 1" }, { name: q2, shows: "1|1, 2, 3|( 0, 0 )|( 0, 0 ), ( 1, 0 )|3|2|0" }]
+    diagnostics: &d8
+        - { level: error, marks: <math extend="$P.xs"/>, quotes: [$P.xs, <math>] }
+        - { level: error, marks: <point extend="$poly.vertices"/>, quotes: [$poly.vertices, <point>] }
+        - { level: error, marks: <math extend="$Q.xs"/>, quotes: [$Q.xs, <math>] }
+        - { level: error, marks: <math copy="$P.xs"/>, quotes: [$P.xs, <math>] }
+        - { level: error, marks: <math extend="$P1.xs"/>, quotes: [$P1.xs, <math>] }
+        - { level: error, marks: <math extend="$P2.xs"/>, quotes: [$P2.xs, <math>] }
+        - { level: error, marks: <math extend="$P3.xs"/>, quotes: [$P3.xs, <math>] }
+        - { level: error, marks: <math extend="$P4.xs"/>, quotes: [$P4.xs, <math>] }
+        - { level: error, marks: <math extend="$P5.xs"/>, quotes: [$P5.xs, <math>] }
+        - { level: error, marks: <math extend="$P6.xs"/>, quotes: [$P6.xs, <math>] }
+        - { level: error, marks: <math extend="$P7.xs"/>, quotes: [$P7.xs, <math>] }
+        - { level: error, marks: <math extend="$P8.xs"/>, quotes: [$P8.xs, <math>] }
+        - { level: error, marks: <math extend="$P9.xs"/>, quotes: [$P9.xs, <math>] }
+steps:
+    - do: reload
+      expect:
+          showsOf: *s8
+          diagnostics: *d8
+expectedFailures:
+    js:
+        ref: "#4522, #4734"
+        reason: "a math made from a property of one value is that value, and one whose count the point coords decide at run time is no error"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
+            - 'after step 1 (reload): q shows'
+            - 'after step 1 (reload): no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
+    cells:
+        ref: "#3852, #4593, #4735"
+        reason: "a math or a point made from a property of several values is no error, and shows the tuple or the first vertex; numItems after a property is refused (cells-path-too-deep); a list made from vertices counts NaN"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: n shows'
+            - 'after the load: q2 shows'
+            - 'after the load: no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
+            - 'after the load: no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
+            - 'after the load: no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P1.xs\"/>" quoting ["$P1.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P2.xs\"/>" quoting ["$P2.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P3.xs\"/>" quoting ["$P3.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P4.xs\"/>" quoting ["$P4.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P5.xs\"/>" quoting ["$P5.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P6.xs\"/>" quoting ["$P6.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
+            - 'after the load: no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
+            - 'after the load: unexpected error cells-path-too-deep at "$P3.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P5.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P6.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P9.xs.numItems"'
+            - 'after step 1 (reload): q shows'
+            - 'after step 1 (reload): n shows'
+            - 'after step 1 (reload): q2 shows'
+            - 'after step 1 (reload): no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P1.xs\"/>" quoting ["$P1.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P2.xs\"/>" quoting ["$P2.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P3.xs\"/>" quoting ["$P3.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P4.xs\"/>" quoting ["$P4.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P5.xs\"/>" quoting ["$P5.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P6.xs\"/>" quoting ["$P6.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
+            - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P3.xs.numItems"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P5.xs.numItems"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P6.xs.numItems"'
+            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$P9.xs.numItems"'
+```
+
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
 
 **Rule.**
@@ -3131,6 +3222,52 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$Q.xs.latex"'
             - 'after the load: unexpected info doenet-i0018 at "$r[1].P.xs.text"'
             - 'after the load: unexpected warning doenet-w0104 at "$c[2].xs.text"'
+```
+
+```yaml case
+name: a property of several values counts its items with numItems; a property it lacks, an older count name, and a property after an entry that the entry lacks, name nothing
+doenetML: |
+    <setup><point name="P">(1,2,3)</point><point name="Q">(5)</point><polygon name="poly" vertices="(0,0) (1,0)"/></setup>
+    <p name="q3">$P.xs.numItems|$poly.vertices.numItems|<math>$P.xs.numItems + 1</math>|<integer extend="$P.xs.numItems"/>|$Q.xs.numItems</p>
+    <p name="q4">$P.xs.text|$poly.vertices.x|$P.xs.numComponents|$P.xs[2].numItems|$poly.vertices[2].numItems|$poly.vertices[2].x</p>
+expect:
+    showsOf: [{ name: q3, shows: "3|2|3 + 1|3|1" }, { name: q4, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|1" }]
+    diagnostics:
+        - { level: error, marks: $P.xs.text, quotes: [$P.xs.text] }
+        - { level: error, marks: $poly.vertices.x, quotes: [$poly.vertices.x] }
+        - { level: error, marks: $P.xs.numComponents, quotes: [$P.xs.numComponents] }
+        - { level: error, marks: '$P.xs[2].numItems', quotes: ['$P.xs[2].numItems'] }
+        - { level: error, marks: '$poly.vertices[2].numItems', quotes: ['$poly.vertices[2].numItems'] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "each is a warning, with a blank, not an error with a box"
+        fails:
+            - 'after the load: q4 shows'
+            - 'after the load: no error at "$P.xs.text" quoting ["$P.xs.text"]'
+            - 'after the load: no error at "$poly.vertices.x" quoting ["$poly.vertices.x"]'
+            - 'after the load: no error at "$P.xs.numComponents" quoting ["$P.xs.numComponents"]'
+            - 'after the load: no error at "$P.xs[2].numItems" quoting ["$P.xs[2].numItems"]'
+            - 'after the load: no error at "$poly.vertices[2].numItems" quoting ["$poly.vertices[2].numItems"]'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.text"'
+            - 'after the load: unexpected warning doenet-w0200 at "$poly.vertices.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$P.xs.numComponents"'
+            - 'after the load: unexpected warning doenet-w0104 at "$P.xs[2].numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$poly.vertices[2].numItems"'
+    cells:
+        ref: "#3852"
+        reason: "numItems after a property of several values is refused (cells-path-too-deep)"
+        fails:
+            - 'after the load: q3 shows'
+            - 'after the load: no error at "$P.xs[2].numItems" quoting ["$P.xs[2].numItems"]'
+            - 'after the load: no error at "$poly.vertices[2].numItems" quoting ["$poly.vertices[2].numItems"]'
+            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P.xs[2].numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices[2].numItems"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them

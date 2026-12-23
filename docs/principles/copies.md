@@ -2502,6 +2502,119 @@ expect:
 
 ---
 
+```yaml case
+name: a repeat, a select, a collect, a sort, a sequence, a chooser or a sampler made from what isn't the same written tag is an error at load, in a case not shown too, the same after a reload; one made from its own kind is not
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+        <number name="n">2</number><group name="h"><math>1</math></group><selectFromSequence name="sfs" to="5" numToSelect="2"/>
+        <selectRandomNumbers name="srn" type="gaussian" mean="3" standardDeviation="1" numToSelect="5"/><selectRandomNumbers name="srn1"/><sampleRandomNumbers name="sarn" numSamples="5"/>
+        <repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat>
+    </setup>
+    <p name="q"><repeat extend="$n"/>|<repeat extend="$r[1]"/>|<repeat copy="$h"/>|<select extend="$n"/>|<collect copy="$n"/>|<sort extend="$r"/>|<repeat copyWithState="$n.value"/>|<sequence extend="$n"/>|<selectFromSequence copy="$n"/>|<sequence extend="$sfs"/>|<sampleRandomNumbers name="e" extend="$srn"/>|<sampleRandomNumbers copy="$srn1"/>|<selectRandomNumbers extend="$sarn"/>|<conditionalContent><case condition="$b"><repeat extend="$n"/></case></conditionalContent>|$e|after</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||＿|after" }]
+    diagnostics: &d5
+        - { level: error, marks: <repeat extend="$n"/>, quotes: [$n, <repeat>] }
+        - { level: error, marks: '<repeat extend="$r[1]"/>', quotes: ['$r[1]', <repeat>] }
+        - { level: error, marks: <repeat copy="$h"/>, quotes: [$h, <repeat>] }
+        - { level: error, marks: <select extend="$n"/>, quotes: [$n, <select>] }
+        - { level: error, marks: <collect copy="$n"/>, quotes: [$n, <collect>] }
+        - { level: error, marks: <sort extend="$r"/>, quotes: [$r, <sort>] }
+        - { level: error, marks: <repeat copyWithState="$n.value"/>, quotes: [$n.value, <repeat>] }
+        - { level: error, marks: <sequence extend="$n"/>, quotes: [$n, <sequence>] }
+        - { level: error, marks: <selectFromSequence copy="$n"/>, quotes: [$n, <selectFromSequence>] }
+        - { level: error, marks: <sequence extend="$sfs"/>, quotes: [$sfs, <sequence>] }
+        - { level: error, marks: <sampleRandomNumbers name="e" extend="$srn"/>, quotes: [$srn, <sampleRandomNumbers>] }
+        - { level: error, marks: <sampleRandomNumbers copy="$srn1"/>, quotes: [$srn1, <sampleRandomNumbers>] }
+        - { level: error, marks: <selectRandomNumbers extend="$sarn"/>, quotes: [$sarn, <selectRandomNumbers>] }
+        - { level: error, marks: <repeat extend="$n"/>, quotes: [$n, <repeat>] }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿|after" }]
+          diagnostics: *d5
+    - do: reload
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿|after" }]
+          diagnostics: *d5
+    - do: load
+      doenetML: |
+          <setup>
+              <repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><select name="s"><option><math>1</math></option></select><sequence name="sq" to="3"/>
+              <sampleRandomNumbers name="sa" numSamples="3"/><selectRandomNumbers name="se" numToSelect="3"/>
+              <sampleRandomNumbers name="a" extend="$sa"/><selectRandomNumbers name="c" extend="$se"/>
+          </setup>
+          <p name="q"><repeat extend="$r"/>|<select copy="$s"/>|<sequence extend="$sq"/>|$a.numItems $c.numItems</p>
+      expect:
+          showsOf: [{ name: q, shows: "1, 2|1|1, 2, 3|3 3" }]
+expectedFailures:
+    cells:
+        ref: "#4594, #4730"
+        reason: "a tag in error in a case not shown is drawn as an error box; the refusals (cells-banned, cells-bad-collect, cells-path-too-deep, cells-unsupported) do not quote the reference and the tag"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
+            - 'after the load: no error at "<repeat extend=\"$r[1]\"/>" quoting ["$r[1]","<repeat>"]'
+            - 'after the load: no error at "<repeat copy=\"$h\"/>" quoting ["$h","<repeat>"]'
+            - 'after the load: no error at "<select extend=\"$n\"/>" quoting ["$n","<select>"]'
+            - 'after the load: no error at "<collect copy=\"$n\"/>" quoting ["$n","<collect>"]'
+            - 'after the load: no error at "<repeat copyWithState=\"$n.value\"/>" quoting ["$n.value","<repeat>"]'
+            - 'after the load: no error at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>" quoting ["$srn","<sampleRandomNumbers>"]'
+            - 'after the load: no error at "<selectRandomNumbers extend=\"$sarn\"/>" quoting ["$sarn","<selectRandomNumbers>"]'
+            - 'after the load: no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r[1]\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$h\"/>"'
+            - 'after the load: unexpected error cells-banned at "<select extend=\"$n\"/>"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect copy=\"$n\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$n.value\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "<selectRandomNumbers extend=\"$sarn\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$r[1]\"/>" quoting ["$r[1]","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat copy=\"$h\"/>" quoting ["$h","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<select extend=\"$n\"/>" quoting ["$n","<select>"]'
+            - 'after step 1 (setBoolean): no error at "<collect copy=\"$n\"/>" quoting ["$n","<collect>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat copyWithState=\"$n.value\"/>" quoting ["$n.value","<repeat>"]'
+            - 'after step 1 (setBoolean): no error at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>" quoting ["$srn","<sampleRandomNumbers>"]'
+            - 'after step 1 (setBoolean): no error at "<selectRandomNumbers extend=\"$sarn\"/>" quoting ["$sarn","<selectRandomNumbers>"]'
+            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$r[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$h\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<select extend=\"$n\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-bad-collect at "<collect copy=\"$n\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$n.value\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<selectRandomNumbers extend=\"$sarn\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$r[1]\"/>" quoting ["$r[1]","<repeat>"]'
+            - 'after step 2 (reload): no error at "<repeat copy=\"$h\"/>" quoting ["$h","<repeat>"]'
+            - 'after step 2 (reload): no error at "<select extend=\"$n\"/>" quoting ["$n","<select>"]'
+            - 'after step 2 (reload): no error at "<collect copy=\"$n\"/>" quoting ["$n","<collect>"]'
+            - 'after step 2 (reload): no error at "<repeat copyWithState=\"$n.value\"/>" quoting ["$n.value","<repeat>"]'
+            - 'after step 2 (reload): no error at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>" quoting ["$srn","<sampleRandomNumbers>"]'
+            - 'after step 2 (reload): no error at "<selectRandomNumbers extend=\"$sarn\"/>" quoting ["$sarn","<selectRandomNumbers>"]'
+            - 'after step 2 (reload): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$r[1]\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat copy=\"$h\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<select extend=\"$n\"/>"'
+            - 'after step 2 (reload): unexpected error cells-bad-collect at "<collect copy=\"$n\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$n.value\"/>"'
+            - 'after step 2 (reload): unexpected error cells-path-too-deep at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>"'
+            - 'after step 2 (reload): unexpected error cells-path-too-deep at "<selectRandomNumbers extend=\"$sarn\"/>"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
+            - 'after step 3 (load): q shows'
+            - 'after step 3 (load): unexpected error cells-banned at "<select copy=\"$s\"/>"'
+            - 'after step 3 (load): unexpected error cells-unknown-prop at "$c.numItems"'
+```
+
 ## Tier 3
 
 - **How a copy is made in the JavaScript core.** `copy` serializes its source without reader state

@@ -3649,22 +3649,44 @@ steps:
           shows: "[false] hi ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] ( 1, 2 ) ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
+    - do: reload
+      expect:
+          shows: "[true] ( 1, 2 ) ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
+            - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 3 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
     cells:
         ref: "#4584"
-        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message doesn't quote the reference"
+        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
         fails:
-            - 'after the load: no error at "$cc[2]"'
+            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -6956,6 +6978,59 @@ expectedFailures:
 ```
 
 ---
+
+```yaml case
+name: an index after a conditional whose cases hold texts is an error, bare and on a tag, through a change and a reload
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>hi</text></case><else><text>bye</text></else></conditionalContent><p>$cc[1]</p>
+expect:
+    shows: "[false] bye ⟦⟧"
+    diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] hi ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+    - do: reload
+      expect:
+          shows: "[true] hi ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>hi</text></case><else><text>bye</text></else></conditionalContent><point extend="$cc[1]"/>
+      expect:
+          shows: "[false] bye ( ＿, ＿ ) ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "an index into a text is a warning, not an error, a blank, not an error box; on a point it is marked at the tag, and the point is (0, 0)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after the load: unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 2 (reload): shows'
+            - 'after step 2 (reload): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 2 (reload): unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
+    cells:
+        ref: "#4584"
+        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
+        fails:
+            - 'after the load: no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 1 (setBoolean): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 2 (reload): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$cc[1]"'
+```
 
 ## Variants
 
