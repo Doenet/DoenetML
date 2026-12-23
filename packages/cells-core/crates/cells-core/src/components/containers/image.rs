@@ -13,7 +13,9 @@ component! {
     /// `decorative` when it describes nothing, else it needs a
     /// `<shortDescription>`.
     tags: ["image"],
-    flags: [copyable],
+    // Its one value a reader moves is its anchor, which `fixLocation`
+    // holds (stream 14, #4253).
+    flags: [copyable, located],
     needs: Description,
     list_item: Top,
     props {

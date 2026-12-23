@@ -452,16 +452,6 @@ steps:
       expect:
           renders:
               d: { center: [0, 0], radius: 3 }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a center from a math input is an arity error, and the circle isn't drawn"
-        fails:
-            - "after the load: renders c: it is not drawn"
-            - 'after the load: unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - "after step 1 (typeMath): renders c: it is not drawn"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math

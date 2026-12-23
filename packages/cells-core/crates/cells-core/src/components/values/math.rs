@@ -148,10 +148,12 @@ pub(crate) fn props_of(id: ExprId, post: Post) -> Vec<Source> {
     wiring_of(id, post).finish().0
 }
 
-/// A math that `extend="$x.prop"` makes of the value: expression `id`,
-/// a leaf of it, unsimplified.
-pub(crate) fn extended(id: ExprId) -> Vec<Source> {
-    props_of(id, Post::None)
+/// A math that `extend="$x.prop"`, or an extend of another type, makes
+/// of the value: expression `id`, a leaf of it, with `post`, what the
+/// math's own `simplify` and `expand` ask (`<math extend="$product"
+/// simplify/>` is simplified, CORE-REQUESTS row 116).
+pub(crate) fn extended(id: ExprId, post: Post) -> Vec<Source> {
+    props_of(id, post)
 }
 
 /// A math's wiring: its expression, with `post` applied, and its value.

@@ -861,14 +861,11 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
     cells:
-        ref: "#3444, #4299"
-        reason: "a tuple from a math input is refused: an error at the whole tag, and one blank iterate"
+        ref: "#4299"
+        reason: "an initial value of another size gives iterates of blank pairs, not blanks, with no info"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
             - "after step 2 (typeMath): p shows"
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
 ```
