@@ -88,6 +88,11 @@ struct Outlining<'a> {
     ref_copies: HashSet<(TemplateId, ElemId)>,
     /// The elements holding one of the parser's error nodes (ADR 0096).
     parse_holders: HashSet<NodeId>,
+    /// The choices written directly in an element whose content is math
+    /// text (`<math><conditionalContent>…`), by node, with that element's
+    /// node: a case of text there is a math of its own (CORE-REQUESTS
+    /// row 14).
+    math_choices: HashMap<NodeId, NodeId>,
     /// Whether the element whose children are being outlined, or the
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).
@@ -161,6 +166,7 @@ impl<'a> Outlining<'a> {
             clone_stops: HashMap::new(),
             ref_copies: HashSet::new(),
             parse_holders: blank_text::parse_holders(dast),
+            math_choices: HashMap::new(),
             blank_receiver: true,
             scientific_answer: false,
         }
@@ -1178,7 +1184,7 @@ impl<'a> Outlining<'a> {
     /// `splitSymbols`, `functionSymbols` (ADR 0083) and
     /// `parseScientificNotation` (ADR 0104). One written with a
     /// reference is read by default here; its record refuses it.
-    fn math_read(&self, el: NodeId) -> MathRead {
+    pub(super) fn math_read(&self, el: NodeId) -> MathRead {
         let d = self.dast;
         let text = |name: &str| d.attr(el, name).and_then(|a| self.rd().attr_text(a));
         let opts = crate::sym::ParseOpts {
@@ -1283,6 +1289,17 @@ impl<'a> Outlining<'a> {
                         // Never made, so nothing of it is checked as made.
                         mark_read(d, n);
                         continue;
+                    }
+                    if let Some(o) = owner
+                        && ComponentType::from_tag(tag)
+                            .is_some_and(|ty| ty.def().machinery == Some(Machinery::Choice))
+                        && let o_node = self.outlined(t).elems[o.index()].node
+                        && o_node != NodeId::NONE
+                        && ComponentType::from_tag(d.str(o_node)).is_some_and(|ty| {
+                            matches!(ty.def().settle, Some(Settle::FromMathText(_)))
+                        })
+                    {
+                        self.math_choices.insert(n, o_node);
                     }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
                 }

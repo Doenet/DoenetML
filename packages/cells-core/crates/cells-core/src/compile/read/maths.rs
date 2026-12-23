@@ -117,12 +117,6 @@ impl SourceReader<'_> {
                         }
                     }
                 }
-                NodeKind::Element if matches!(d.str(n), "conditionalContent" | "select") => {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside math: each branch would have to yield the same type",
-                        d.str(n)
-                    )));
-                }
                 NodeKind::Macro => {
                     macros.push(n);
                     toks.push(Token::Cell(RefId::NONE));

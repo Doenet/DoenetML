@@ -61,6 +61,11 @@ impl<'c> Builder<'c> {
                     let flag = self.slot(case, at);
                     self.set_source(flag, BuiltSource::Const(0.0));
                 }
+                // Its `hide`, which every type has (ADR 0133): not given.
+                if let Some(at) = Role::Case.ty().prop_index("hide") {
+                    let hide = self.slot(case, at);
+                    self.set_source(hide, BuiltSource::Const(f64::NAN));
+                }
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active_slot = self.slot(case, active);
                 let source = self.op_source(OpSpec::Eq, &[choice, pos]);

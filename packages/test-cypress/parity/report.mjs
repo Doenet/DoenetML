@@ -92,6 +92,28 @@ export function anonWrapperOnly(r) {
     );
 }
 
+/** Accepted: a footnote's `aria-expanded`. A document whose only difference,
+ * with errors masked, is that the prototype's footnote disclosure button
+ * carries `aria-expanded` (correct ARIA for a show/hide button, and
+ * invisible) where DoenetViewer's doesn't: each such line, with that
+ * attribute set aside, matches a JS line. Only this attribute on a
+ * footnote's button qualifies (the orchestrator, for the user's rule). */
+export function footnoteAriaOnly(r) {
+    if (r.failed || maskedSame(r) || randomDrawOnly(r) || anonWrapperOnly(r))
+        return false;
+    const m = maskedDiffs(r);
+    if (m.styles.length || !m.dom.length) return false;
+    const count = new Map();
+    for (const d of m.dom) {
+        if (d.comp !== "footnote" || !/^button\[/.test(d.line)) return false;
+        const k = d.line
+            .replace(/aria-expanded=(true|false) ?/, "")
+            .replace(/\[\s*\]/, "");
+        count.set(k, (count.get(k) ?? 0) + (d.side === "new" ? 1 : -1));
+    }
+    return [...count.values()].every((v) => v === 0);
+}
+
 function stripText(line) {
     return line.replace(/ ".*"$/, "");
 }
@@ -123,7 +145,8 @@ export function aggregate(results) {
     for (const r of ok) {
         // an accepted random draw or anonymous wrapper is counted apart,
         // not ranked
-        if (randomDrawOnly(r) || anonWrapperOnly(r)) continue;
+        if (randomDrawOnly(r) || anonWrapperOnly(r) || footnoteAriaOnly(r))
+            continue;
         // ranked on what's left with error boxes masked; a document's
         // pixels count only when it holds no error box, since a box moves
         // every pixel after it
@@ -210,6 +233,7 @@ export function aggregate(results) {
     const maskedFixed = ok.filter((r) => !r.random && maskedSame(r)).length;
     const randomDraws = ok.filter(randomDrawOnly);
     const anonWrappers = ok.filter(anonWrapperOnly);
+    const footnoteAria = ok.filter(footnoteAriaOnly);
     const sameAligned = ok.filter((r) => !r.visibleAligned).length;
     const fixed = ok.filter((r) => !r.random);
     const sameFixed = fixed.filter((r) => !r.visible).length;
@@ -241,7 +265,14 @@ export function aggregate(results) {
         anonWrappers: anonWrappers.map((r) =>
             r.private ? "(private)" : r.origin,
         ),
-        maskedWithAccepted: masked + randomDraws.length + anonWrappers.length,
+        footnoteAria: footnoteAria.map((r) =>
+            r.private ? "(private)" : r.origin,
+        ),
+        maskedWithAccepted:
+            masked +
+            randomDraws.length +
+            anonWrappers.length +
+            footnoteAria.length,
         same,
         share: ok.length ? same / ok.length : 0,
         sameAligned,
@@ -295,9 +326,17 @@ export function writeReport(results, outDir, meta = {}) {
     L.push(
         `**Accepted: anonymous wrapper.** ${a.anonWrappers.length} more documents differ only in spans the JavaScript viewer draws ` +
             `around an unnamed copy or repeat (only an author-named list or composite gets a wrapper with its id). ` +
-            `With both kinds accepted, ${a.maskedWithAccepted} of ${a.compared} (${pct(a.compared ? a.maskedWithAccepted / a.compared : 0)}).` +
             (a.anonWrappers.length
                 ? ` They are: ${a.anonWrappers.join(", ")}.`
+                : ""),
+    );
+    L.push("");
+    L.push(
+        `**Accepted: a footnote's aria-expanded.** ${a.footnoteAria.length} more documents differ only in the prototype's footnote ` +
+            `button carrying aria-expanded (correct for a show/hide button, and invisible). ` +
+            `With every accepted kind, ${a.maskedWithAccepted} of ${a.compared} (${pct(a.compared ? a.maskedWithAccepted / a.compared : 0)}).` +
+            (a.footnoteAria.length
+                ? ` They are: ${a.footnoteAria.join(", ")}.`
                 : ""),
     );
     L.push("");
@@ -419,7 +458,7 @@ export function writeReport(results, outDir, meta = {}) {
     // the console summary
     const S = [];
     S.push(
-        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked (${a.maskedWithDraws} with ${a.randomDraws.length} accepted random draws, ${a.maskedWithAccepted} with ${a.anonWrappers.length} anonymous wrappers too); ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
+        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked (${a.maskedWithDraws} with ${a.randomDraws.length} accepted random draws, ${a.maskedWithAccepted} with ${a.anonWrappers.length} anonymous wrappers and ${a.footnoteAria.length} footnote aria-expanded too); ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
     );
     for (const r of a.ranked.slice(0, 25)) {
         S.push(

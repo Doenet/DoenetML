@@ -1016,6 +1016,11 @@ impl<'c> Stamp<'c> {
                     let flag = self.slot(Comp::Made(case), at);
                     self.set(flag, Def::Const(Some(0.0)));
                 }
+                // Its `hide`, which every type has (ADR 0133): not given.
+                if let Some(at) = Role::Case.ty().prop_index("hide") {
+                    let hide = self.slot(Comp::Made(case), at);
+                    self.set(hide, Def::Const(Some(f64::NAN)));
+                }
                 // `active`: whether the choice is this case's position.
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active = self.slot(Comp::Made(case), active);

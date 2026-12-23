@@ -64,6 +64,38 @@ impl SourceReader<'_> {
         {
             return false;
         }
+        // In math text, anywhere, when each case is text and references:
+        // each is a math of its own (`add_choice`, CORE-REQUESTS row 14),
+        // its value read in place.
+        let text = |c: NodeId| {
+            matches!(
+                d.kind(c),
+                NodeKind::Text | NodeKind::Macro | NodeKind::Other
+            )
+        };
+        // A case's body, as the normalizer wraps it in a `<group>`.
+        let branch_text = |b: NodeId| {
+            let kids = d.children(b);
+            let body = match kids {
+                [g] if d.kind(*g) == NodeKind::Element
+                    && d.str(*g) == "group"
+                    && d.attrs(*g).len() == 0 =>
+                {
+                    d.children(*g)
+                }
+                _ => kids,
+            };
+            body.iter().all(|&c| text(c))
+        };
+        let cases_text = d.children(n).iter().all(|&c| {
+            text(c)
+                || (d.kind(c) == NodeKind::Element
+                    && matches!(d.str(c), "case" | "else" | "option")
+                    && branch_text(c))
+        });
+        if def.children.kind == ChildrenKind::Math && cases_text {
+            return owner_node != NodeId::NONE && d.children(owner_node).contains(&n);
+        }
         // The owner's whole content: nothing but space around it.
         owner_node != NodeId::NONE
             && d.children(owner_node).contains(&n)

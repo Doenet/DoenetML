@@ -12,7 +12,7 @@ excluded values are left out: cells 15 · essential 0 · constant 15 · instrs 0
 an empty sequence: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a count that follows a reference is a structural sequence: cells 19 · essential 0 · constant 19 · instrs 0 · components 7
 its entries among a list's and an operator's children: cells 19 · essential 0 · constant 19 · instrs 0 · components 11
-a sequence of math steps symbolically (ADR 0074): cells 21 · essential 0 · constant 21 · instrs 0 · components 10
+a sequence of math steps symbolically (ADR 0074): cells 28 · essential 0 · constant 28 · instrs 0 · components 10
 a sequence of letters counts its letters (ADR 0074): cells 34 · essential 0 · constant 34 · instrs 0 · components 12
 letters as the current core counts them (ADR 0074): cells 95 · essential 0 · constant 95 · instrs 0 · components 46
-math from numbers steps as math: cells 34 · essential 0 · constant 34 · instrs 0 · components 16
+math from numbers steps as math: cells 47 · essential 0 · constant 47 · instrs 0 · components 16
