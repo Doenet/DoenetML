@@ -419,6 +419,19 @@ expectedFailures:
 ```
 
 ```yaml case
+name: extends of and references to points three repeats deep in graphs
+doenetML: |
+    <repeatForSequence from="-10" to="5" step="15" name="r1" valueName="n"><graph><repeatForSequence from="-5" to="5" step="10" name="r2" valueName="m"><repeatForSequence from="1" to="2" name="r3" valueName="l"><point name="A">($l+$n, $m)</point></repeatForSequence></repeatForSequence></graph></repeatForSequence>
+    <graph><point extend="$r1[1].r2[1].r3[1].A" name="c1"/><point extend="$r1[2].r2[2].r3[1].A" name="c7"/></graph>
+    <p>$r1[1].r2[2].r3[2].A $r1[2].r2[1].r3[2].A</p>
+expect:
+    shows: "[graph: point, point, point, point] [graph: point, point, point, point] [graph: point, point] (-8, 5) (7, -5)"
+    references:
+        - { ref: "$c1", value: "(-9,-5)" }
+        - { ref: "$c7", value: "(6,5)" }
+```
+
+```yaml case
 name: an iteration taken by an index from an input is shown in an m, and follows the input
 doenetML: |
     <mathInput name="n" prefill="3" />
@@ -664,6 +677,79 @@ expectedFailures:
         fails:
             - "after step 5 (typeMath): $r[2].ans.creditAchieved is"
             - "after step 5 (typeMath): $r[2].ans.submittedResponse is"
+```
+
+```yaml case
+name: two repeats of answers taken to none, and brought back in the other order after a reload, keep their own answers
+doenetML: |
+    <section name="s1"><mathInput name="n" prefill="2"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></section>
+    <section name="s2"><mathInput name="n" prefill="2"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">3$v</answer></repeatForSequence></section>
+expect: { shows: "[2] [answer], [answer] [2] [answer], [answer]" }
+steps:
+    - { do: typeMath, name: "s1.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "s1.r[1].ans", expect: {} }
+    - { do: typeMath, name: "s1.r[2].ans", value: "4", expect: {} }
+    - { do: submit, name: "s1.r[2].ans", expect: {} }
+    - { do: typeMath, name: "s2.r[1].ans", value: "3", expect: {} }
+    - { do: submit, name: "s2.r[1].ans", expect: {} }
+    - { do: typeMath, name: "s2.r[2].ans", value: "6", expect: {} }
+    - { do: submit, name: "s2.r[2].ans", expect: {} }
+    - { do: typeMath, name: s1.n, value: "0", expect: {} }
+    - { do: typeMath, name: s2.n, value: "0", expect: { shows: "[0] [0]" } }
+    - { do: reload, expect: { shows: "[0] [0]" } }
+    - { do: typeMath, name: s2.n, value: "2", expect: {} }
+    - do: typeMath
+      name: s1.n
+      value: "2"
+      expect:
+          shows: "[2] [answer], [answer] [2] [answer], [answer]"
+          references:
+              - { ref: "$s1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$s1.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$s2.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$s2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$s1.r[2].ans.submittedResponse", value: 4 }
+              - { ref: "$s2.r[2].ans.submittedResponse", value: 6 }
+expectedFailures:
+    cells:
+        ref: "#3795"
+        reason: "iterations withheld at the reload come back never submitted"
+        fails:
+            - "after step 13 (typeMath): $s1.r[1].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s1.r[2].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s2.r[1].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s2.r[2].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s1.r[2].ans.submittedResponse is"
+            - "after step 13 (typeMath): $s2.r[2].ans.submittedResponse is"
+```
+
+```yaml case
+name: answers in nested repeats keep their credit through a reload
+doenetML: |
+    <mathInput name="n1" prefill="1"/><mathInput name="n2" prefill="1"/>
+    <repeatForSequence valueName="v1" length="$n1" name="r1"><repeatForSequence valueName="v2" length="$n2" name="r2"><answer name="ans">$v1+10$v2</answer></repeatForSequence></repeatForSequence>
+expect: { shows: "[1] [1] [answer]" }
+steps:
+    - { do: typeMath, name: "r1[1].r2[1].ans", value: "11", expect: {} }
+    - { do: submit, name: "r1[1].r2[1].ans", expect: {} }
+    - { do: typeMath, name: n1, value: "2", expect: {} }
+    - { do: typeMath, name: "r1[2].r2[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "r1[2].r2[1].ans", expect: {} }
+    - { do: typeMath, name: n2, value: "2", expect: {} }
+    - { do: typeMath, name: "r1[1].r2[2].ans", value: "21", expect: {} }
+    - { do: submit, name: "r1[1].r2[2].ans", expect: {} }
+    - { do: typeMath, name: "r1[2].r2[2].ans", value: "22", expect: {} }
+    - { do: submit, name: "r1[2].r2[2].ans", expect: {} }
+    - do: reload
+      expect:
+          shows: "[2] [2] [answer], [answer], [answer], [answer]"
+          references:
+              - { ref: "$r1[1].r2[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[2].r2[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[1].r2[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[2].r2[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[1].r2[2].ans.submittedResponse", value: 21 }
+              - { ref: "$r1[2].r2[1].ans.submittedResponse", value: 12 }
 ```
 
 ```yaml case

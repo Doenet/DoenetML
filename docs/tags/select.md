@@ -180,6 +180,20 @@ steps:
     - { do: load, expect: { shows: "«a»" } }
 ```
 
+```yaml case
+principle: CHOICES-2.10
+# Unique variants are kept on: the select is the document's only selection, and its twelve ordered
+# pairs of options that show as different text are its twelve variants, so variants 2 and 12 can't
+# show what variant 1 shows.
+name: two picks of four options are a different ordered pair in each of its variants
+variants: [1]
+doenetML: <p><select numToSelect="2"><option><text>a</text></option><option><text>b</text></option><option><text>c</text></option><option><text>d</text></option></select></p>
+expect: { shows: "«x»" }
+steps:
+    - { do: load, variant: 2, expect: { shows: "«≠x»" } }
+    - { do: load, variant: 12, expect: { shows: "«≠x»" } }
+```
+
 ### select.with-replacement: with `withReplacement` an option may be picked more than once
 
 **Statement.** With `withReplacement`, each pick is drawn from all the options, so an option may be
@@ -327,6 +341,34 @@ expect: { shows: "|«q1»-«r1»||«q2»-«r2»||«q3»-«r3»| |«q2»-«r2»| 
 ```
 
 ```yaml case
+# CHOICES-1.5 and CHOICES-1.8: r is a text in the first option and a one-pick selectFromSequence of
+# letters, which stands for its text, in the second: one type, so $o[k].r is visible.
+name: picks whose options hold a selectFromSequence in a setup, or one named directly, show the same draws through an extend and their names
+variants: [1, 2, 3]
+doenetML: |
+    <select name="o" numToSelect="2">
+      <option><p>|<setup><selectFromSequence type="letters" name="s" numToSelect="2" from="a" to="t"/></setup><text extend="$s[1]" name="q"/>-<text extend="$s[2]" name="r"/>-<text extend="$q" name="q2"/>-<text extend="$r" name="r2"/>|</p></option>
+      <option><p>|<text name="q">z</text>-<selectFromSequence type="letters" name="r" from="u" to="y"/>-<text extend="$q" name="q2"/>-<text extend="$r" name="r2"/>|</p></option>
+    </select>
+    <p extend="$o[1]"/><p extend="$o[2]"/>
+    <p>$o[1].q2 $o[1].r2 $o[2].q2 $o[2].r2 $o[1].r $o[2].r</p>
+expect: { shows: "|«a»-«b»-«a»-«b»| |«c»-«d»-«c»-«d»| |«a»-«b»-«a»-«b»| |«c»-«d»-«c»-«d»| «a» «b» «c» «d» «b» «d»" }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a name in every option is compared by tag: r, a <text> in one option and a <selectFromSequence> in the other, makes the select an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - "after the load (variant 3): shows"
+            - 'unexpected error cells-unsupported at "<select name=\"o\" numToSelect=\"2\">'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$o[1]\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$o[2]\"/>"'
+            - 'unexpected error doenet-e0094 at "$o[1].r"'
+            - 'unexpected error doenet-e0094 at "$o[2].r"'
+```
+
+```yaml case
 principle: LISTS-2.4
 name: an index after a pick holding one component reaches into it
 doenetML: |
@@ -378,6 +420,29 @@ expectedFailures:
             - 'after the load (variant 1): unexpected warning doenet-w0100 at "$g.s[2]"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected warning doenet-w0100 at "$g.s[2]"'
+```
+
+```yaml case
+principle: REFERENCES-1.10
+name: a select inside a pick shows its picks by index after its name, and a group made from the pick shows them, by its name too
+variants: [1, 2]
+doenetML: |
+    <select name="o" numToSelect="2" withReplacement>
+      <option><select name="s" numToSelect="2" type="text">a e i o u</select></option>
+    </select>
+    <p>|<group extend="$o[2]" name="g"/>|$o[2].s[1]|$o[2].s[2]|$g.s|</p>
+expect: { shows: "«a», «b», «c», «d» |«c», «d»|«c»|«d»|«c», «d»|" }
+expectedFailures:
+    cells:
+        ref: "#3894"
+        reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
+            - 'unexpected error cells-banned at "$o[2].s[1]"'
+            - 'unexpected error cells-banned at "$o[2].s[2]"'
+            - 'unexpected error cells-unknown-prop at "$g.s"'
 ```
 
 ```yaml case
@@ -647,6 +712,24 @@ doenetML: |
 expect: { shows: "«n»: «a» 2 «a» «m»: «b» 2 «b» |«a»|«b»|«a»|" }
 ```
 
+```yaml case
+name: an option of text and references shows as a sentence, and a group made from the select shows it
+variants: [1, 2]
+doenetML: |
+    <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+    <p>a: <select name="a"><option>The $animal1 $verb1.</option><option>The $animal2 $verb2.</option></select></p>
+    <p>a1: <group extend="$a" name="a1"/></p>
+expect: { shows: "a: The «x» «y». a1: The «x» «y»." }
+expectedFailures:
+    cells:
+        ref: "#3893"
+        reason: "a <group> made from a <select> is cells-uncopyable-type"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
+```
+
 ### select.text-options: plain text in a select is its options, one value of `type` each
 
 **Statement.** Text written directly in a `<select>`, with no `<option>`s, is cut into pieces as a
@@ -670,10 +753,10 @@ expect: { shows: "«a», «b» «c», «d» true true" }
 name: a reference in a piece is part of it
 variants: [1, 2, 3]
 doenetML: |
-    <setup><number name="a">7</number><math name="v">x</math><math name="b">-3</math></setup>
-    <select numToSelect="3" name="sel">$a$v^2  u-$b $v-c</select>
-    <p><boolean>$sel[1] + $sel[2] + $sel[3] = 7x^2 + u + 3 + x - c</boolean></p>
-expect: { shows: "«a», «b», «c» true" }
+    <setup><number name="a">7</number><math name="v">x</math><math name="b">-3</math><math name="w">y</math></setup>
+    <select numToSelect="6" name="sel">$a$v^2  u-$b $v-c $a $b$v/$w $w</select>
+    <p><boolean>$sel[1] + $sel[2] + $sel[3] + $sel[4] + $sel[5] + $sel[6] = 7x^2 + u + 3 + x - c + 7 - 3x/y + y</boolean></p>
+expect: { shows: "«a», «b», «c», «d», «e», «f» true" }
 ```
 
 ```yaml case
@@ -681,10 +764,10 @@ name: type number makes numbers, a reference in a piece evaluated with it
 variants: [1, 2, 3]
 doenetML: |
     <setup><number name="a">5</number><math name="b">-7</math><math name="c">6+2</math></setup>
-    <select type="number" numToSelect="3" name="sel">1/2 $a+$b 3-$c</select>
-    <p><number>$sel[1] + $sel[2] + $sel[3]</number></p>
+    <select type="number" numToSelect="6" name="sel">1/2 $a+$b 3-$c $a $b-1 $c</select>
+    <p><number>$sel[1] + $sel[2] + $sel[3] + $sel[4] + $sel[5] + $sel[6]</number></p>
     <p><select type="number" numToSelect="2" withReplacement>1/4</select> <select type="number">$a+$b</select></p>
-expect: { shows: "«a», «b», «c» -6.5 0.25, 0.25 -2" }
+expect: { shows: "«a», «b», «c», «d», «e», «f» -1.5 0.25, 0.25 -2" }
 ```
 
 ```yaml case
@@ -733,9 +816,12 @@ name: a type that names no type is an error at it, and the pieces are maths
 variants: [1, 2]
 doenetML: |
     <select type="nothing" numToSelect="2" name="sel">x^2  x/y</select>
-    <p><boolean>$sel[1] + $sel[2] = x^2 + x/y</boolean></p>
+    <p><boolean name="b">$sel[1] + $sel[2] = x^2 + x/y</boolean></p>
 expect:
     shows: "«a», «b» ⟦e0099⟧ true"
+    # the reference check reads that the pieces are maths on a core whose shows fails at the box
+    references:
+        - { ref: $b, value: true }
     diagnostics:
         - { level: error, marks: type="nothing", code: doenet-e0099 }
 expectedFailures:
@@ -819,7 +905,8 @@ doenetML: |
     <setup><option name="o1"><math>x</math></option><option name="o2"><math>y</math></option><option name="o3"><math>z</math></option></setup>
     <select name="s" numToSelect="2"><option copy="$o1"/><option copy="$o2"/><option copy="$o3"/></select>
     <p><boolean>$s[1] != $s[2] and ($s[1] = x or $s[1] = y or $s[1] = z) and ($s[2] = x or $s[2] = y or $s[2] = z)</boolean></p>
-expect: { shows: "«a», «b» true" }
+    <p><select name="t" numToSelect="3"><option copy="$o1"/><option copy="$o2"/><option copy="$o3"/></select> <boolean>$t[1] + $t[2] + $t[3] = x + y + z</boolean></p>
+expect: { shows: "«a», «b» true «c» true" }
 ```
 
 ```yaml case
