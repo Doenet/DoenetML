@@ -74,6 +74,24 @@ export function randomDrawOnly(r) {
     return [...count.values()].every((v) => v === 0);
 }
 
+/** Accepted: anonymous wrapper. A document whose only difference, with
+ * errors masked, is spans the JavaScript viewer draws around unnamed
+ * copies and repeats: every differing line is a JS-only bare `span` (its
+ * sole attribute an auto id, which lines leave out), no style differs, and
+ * the page's text is the same. The user decided that only an author-named
+ * list or composite gets a wrapper span with its own id, so these are
+ * counted apart and listed, not failed. */
+export function anonWrapperOnly(r) {
+    if (r.failed || maskedSame(r) || randomDrawOnly(r) || !r.textSame)
+        return false;
+    const m = maskedDiffs(r);
+    return (
+        !m.styles.length &&
+        m.dom.length > 0 &&
+        m.dom.every((d) => d.side === "old" && /^span( ".*")?$/s.test(d.line))
+    );
+}
+
 function stripText(line) {
     return line.replace(/ ".*"$/, "");
 }
@@ -103,8 +121,9 @@ export function aggregate(results) {
         return comps.get(name);
     }
     for (const r of ok) {
-        // an accepted random draw is counted apart, not ranked
-        if (randomDrawOnly(r)) continue;
+        // an accepted random draw or anonymous wrapper is counted apart,
+        // not ranked
+        if (randomDrawOnly(r) || anonWrapperOnly(r)) continue;
         // ranked on what's left with error boxes masked; a document's
         // pixels count only when it holds no error box, since a box moves
         // every pixel after it
@@ -190,6 +209,7 @@ export function aggregate(results) {
     const masked = ok.filter(maskedSame).length;
     const maskedFixed = ok.filter((r) => !r.random && maskedSame(r)).length;
     const randomDraws = ok.filter(randomDrawOnly);
+    const anonWrappers = ok.filter(anonWrapperOnly);
     const sameAligned = ok.filter((r) => !r.visibleAligned).length;
     const fixed = ok.filter((r) => !r.random);
     const sameFixed = fixed.filter((r) => !r.visible).length;
@@ -218,6 +238,10 @@ export function aggregate(results) {
             r.private ? "(private)" : r.origin,
         ),
         maskedWithDraws: masked + randomDraws.length,
+        anonWrappers: anonWrappers.map((r) =>
+            r.private ? "(private)" : r.origin,
+        ),
+        maskedWithAccepted: masked + randomDraws.length + anonWrappers.length,
         same,
         share: ok.length ? same / ok.length : 0,
         sameAligned,
@@ -265,6 +289,15 @@ export function writeReport(results, outDir, meta = {}) {
             `With them, ${a.maskedWithDraws} of ${a.compared} (${pct(a.compared ? a.maskedWithDraws / a.compared : 0)}).` +
             (a.randomDraws.length
                 ? ` They are: ${a.randomDraws.join(", ")}.`
+                : ""),
+    );
+    L.push("");
+    L.push(
+        `**Accepted: anonymous wrapper.** ${a.anonWrappers.length} more documents differ only in spans the JavaScript viewer draws ` +
+            `around an unnamed copy or repeat (only an author-named list or composite gets a wrapper with its id). ` +
+            `With both kinds accepted, ${a.maskedWithAccepted} of ${a.compared} (${pct(a.compared ? a.maskedWithAccepted / a.compared : 0)}).` +
+            (a.anonWrappers.length
+                ? ` They are: ${a.anonWrappers.join(", ")}.`
                 : ""),
     );
     L.push("");
@@ -386,7 +419,7 @@ export function writeReport(results, outDir, meta = {}) {
     // the console summary
     const S = [];
     S.push(
-        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked (${a.maskedWithDraws} with ${a.randomDraws.length} accepted random draws); ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
+        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked (${a.maskedWithDraws} with ${a.randomDraws.length} accepted random draws, ${a.maskedWithAccepted} with ${a.anonWrappers.length} anonymous wrappers too); ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
     );
     for (const r of a.ranked.slice(0, 25)) {
         S.push(
