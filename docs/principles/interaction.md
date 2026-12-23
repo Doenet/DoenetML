@@ -1439,6 +1439,16 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "5 [5] [1]" }
+expectedFailures:
+    cells:
+        ref: "#3610"
+        reason: "a list input bound by its content keeps the list's count: one entry snaps back"
+        fails:
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1669,6 +1679,473 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+name: a list input bound to a list of its own entries, by content or bindValueTo, takes more, fewer and none, a list of one takes two, an empty list takes entries, and a reload keeps them
+principle: ACTIONS-1.4
+doenetML: |
+    <list name="l">3 4</list> <list name="ml" type="math">1, 2</list> <list name="one">5</list> <list name="none" type="math"/>
+    <mathInput list name="mi">$l</mathInput><mathInput list name="mi2" bindValueTo="$l"/><mathInput list name="mml">$ml</mathInput><mathInput list name="mone">$one</mathInput><mathInput list name="mnone" bindValueTo="$none"/>
+    <p>$l.numItems|$none[2]|$none.numItems</p>
+expect: { shows: "3, 4 1, 2 5 [3, 4] [3, 4] [1, 2] [5] [] 2|＿|0" }
+steps:
+    - { do: typeMath, name: mi, value: "7, 8", expect: { shows: "7, 8 1, 2 5 [7, 8] [7, 8] [1, 2] [5] [] 2|＿|0" } }
+    - { do: typeMath, name: mi2, value: "1, 2, 3", expect: { shows: "1, 2, 3 1, 2 5 [1, 2, 3] [1, 2, 3] [1, 2] [5] [] 3|＿|0" } }
+    - { do: typeMath, name: mi, value: "9", expect: { shows: "9 1, 2 5 [9] [9] [1, 2] [5] [] 1|＿|0" } }
+    - { do: typeMath, name: mi, value: "", expect: { shows: "1, 2 5 [] [] [1, 2] [5] [] 0|＿|0" } }
+    - { do: typeMath, name: mi, value: "x, y", expect: { shows: "x, y 1, 2 5 [x, y] [x, y] [1, 2] [5] [] 2|＿|0" } }
+    - { do: typeMath, name: mml, value: "a, b, c", expect: { shows: "x, y a, b, c 5 [x, y] [x, y] [a, b, c] [5] [] 2|＿|0" } }
+    - { do: typeMath, name: mone, value: "7, 8", expect: { shows: "x, y a, b, c 7, 8 [x, y] [x, y] [a, b, c] [7, 8] [] 2|＿|0" } }
+    - { do: typeMath, name: mnone, value: "u, v", expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
+    - { do: reload, expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "1 a, b, c 7, 8 u, v [1] [1] [a, b, c] [7, 8] [u, v] 1|v|2" } }
+expectedFailures:
+    cells:
+        ref: "#3610"
+        reason: "a list input bound by its content is an arity error"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (reload): shows"
+            - "after step 10 (typeMath): shows"
+```
+
+```yaml case
+name: a list input bound to a list of references, a mix, an extend of a list of its own pieces or a point's coordinates writes the same count through, and another count snaps back, through a reload
+principle: ACTIONS-1.4
+doenetML: |
+    <math name="a">1</math> <math name="b">2</math> <list name="refs">$a $b</list> <list name="mix">$a 5</list> <list name="l0" type="math">3 4</list> <list name="ext" extend="$l0"/> <point name="P">(6, 7)</point>
+    <mathInput list name="mrefs">$refs</mathInput><mathInput list name="mmix">$mix</mathInput><mathInput list name="mext" bindValueTo="$ext"/><mathInput list name="mxs">$P.xs</mathInput>
+expect: { shows: "1 2 1, 2 1, 5 3, 4 3, 4 (6, 7) [1, 2] [1, 5] [3, 4] [6, 7]" }
+steps:
+    - { do: typeMath, name: mrefs, value: "x, y", expect: { shows: "x y x, y x, 5 3, 4 3, 4 (6, 7) [x, y] [x, 5] [3, 4] [6, 7]" } }
+    - { do: typeMath, name: mmix, value: "z, 9", expect: { shows: "z y z, y z, 9 3, 4 3, 4 (6, 7) [z, y] [z, 9] [3, 4] [6, 7]" } }
+    - { do: typeMath, name: mext, value: "8, 9", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (6, 7) [z, y] [z, 9] [8, 9] [6, 7]" } }
+    - { do: typeMath, name: mxs, value: "1, 2", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
+    - { do: typeMath, name: mrefs, value: "1, 2, 3", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
+    - { do: typeMath, name: mmix, value: "1", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
+    - { do: typeMath, name: mxs, value: "1, 2, 3", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
+    - { do: reload, expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
+expectedFailures:
+    cells:
+        ref: "#3610, #4106"
+        reason: "a list input bound to an extend of a list is blank, one bound to a point's xs is an arity error, and a write of entries from elsewhere is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-arity-mismatch at "<mathInput list name=\"mxs\">$P.xs</mathInput>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after a save and reload"
+```
+
+```yaml case
+name: a list whose whole content is one list, a list input, a list of its own pieces by reference, extend or nested, passes a list input's entry of any count to it; one with another entry keeps its count; through a reload
+principle: ACTIONS-1.4
+doenetML: |
+    <mathInput list name="mi" prefill="1, 2"/><list name="wmi" type="math">$mi</list><mathInput list name="iwmi">$wmi</mathInput>
+    <list name="ml" type="math">1 2</list><list name="lml">$ml</list><mathInput list name="ilml">$lml</mathInput>
+    <list name="ml2" type="math">1 2</list><list name="ext" extend="$ml2"/><mathInput list name="iext">$ext</mathInput>
+    <list name="ml3" type="math">1 2</list><list name="a">$ml3</list><list name="nest">$a</list><mathInput list name="inest">$nest</mathInput>
+    <mathInput list name="mj" prefill="1, 2"/><list name="mix" type="math">1 $mj</list><mathInput list name="imix">$mix</mathInput>
+    <p>$ml.numItems</p>
+expect: { shows: "[1, 2] 1, 2 [1, 2] 1, 2 1, 2 [1, 2] 1, 2 1, 2 [1, 2] 1, 2 1, 2 1, 2 [1, 2] [1, 2] 1, 1, 2 [1, 1, 2] 2" }
+steps:
+    - { do: typeMath, name: iwmi, value: "5, 6, 7", expect: { shows: "[5, 6, 7] 5, 6, 7 [5, 6, 7] 1, 2 1, 2 [1, 2] 1, 2 1, 2 [1, 2] 1, 2 1, 2 1, 2 [1, 2] [1, 2] 1, 1, 2 [1, 1, 2] 2" } }
+    - { do: typeMath, name: iwmi, value: "8", expect: { shows: "[8] 8 [8] 1, 2 1, 2 [1, 2] 1, 2 1, 2 [1, 2] 1, 2 1, 2 1, 2 [1, 2] [1, 2] 1, 1, 2 [1, 1, 2] 2" } }
+    - { do: typeMath, name: ilml, value: "3, 4, 5", expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 1, 2 1, 2 [1, 2] 1, 2 1, 2 1, 2 [1, 2] [1, 2] 1, 1, 2 [1, 1, 2] 3" } }
+    - { do: typeMath, name: iext, value: "6", expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 6 6 [6] 1, 2 1, 2 1, 2 [1, 2] [1, 2] 1, 1, 2 [1, 1, 2] 3" } }
+    - { do: typeMath, name: inest, value: "9, 8, 7", expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [1, 2] 1, 1, 2 [1, 1, 2] 3" } }
+    - { do: typeMath, name: imix, value: "4, 5, 6", expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 3" } }
+    - { do: typeMath, name: imix, value: "4, 5", expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 3" } }
+    - { do: reload, expect: { shows: "[8] 8 [8] 3, 4, 5 3, 4, 5 [3, 4, 5] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 3" } }
+    - { do: typeMath, name: ilml, value: "1", expect: { shows: "[8] 8 [8] 1 1 [1] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 1" } }
+    - { do: typeMath, name: iwmi, value: "1, 2, 3, 4", expect: { shows: "[1, 2, 3, 4] 1, 2, 3, 4 [1, 2, 3, 4] 1 1 [1] 6 6 [6] 9, 8, 7 9, 8, 7 9, 8, 7 [9, 8, 7] [5, 6] 4, 5, 6 [4, 5, 6] 1" } }
+expectedFailures:
+    cells:
+        ref: "#3610, #4106"
+        reason: "a list input bound to a list holding a list input or an extend is blank or one tuple, and a write through a wrapper list is refused"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (reload): shows"
+            - "after step 9 (typeMath): shows"
+            - "after step 10 (typeMath): shows"
+```
+
+```yaml case
+name: a list input bound to a list of a sequence or of a collect is a binding that can never write, and snaps back for every count
+principle: ACTIONS-1.4
+doenetML: |
+    <sequence name="s" length="2"/><list name="ls">$s</list><mathInput list name="ils">$ls</mathInput>
+    <group name="g"><math>1</math><math>2</math></group><collect name="c" componentType="math" from="$g"/><list name="lc">$c</list><mathInput list name="ilc">$lc</mathInput>
+    <mathInput name="free"/>
+expect:
+    shows: "1, 2 1, 2 [1, 2] 1 2 1, 2 1, 2 [1, 2] []"
+    diagnostics:
+        - { level: warning, marks: <mathInput list name="ils">$ls</mathInput> }
+        - { level: warning, marks: <mathInput list name="ilc">$lc</mathInput> }
+steps:
+    - do: typeMath
+      name: ils
+      value: "7, 8"
+      expect:
+          shows: "1, 2 1, 2 [1, 2] 1 2 1, 2 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: <mathInput list name="ils">$ls</mathInput> }
+              - { level: warning, marks: <mathInput list name="ilc">$lc</mathInput> }
+    - do: typeMath
+      name: ils
+      value: "7, 8, 9"
+      expect:
+          shows: "1, 2 1, 2 [1, 2] 1 2 1, 2 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: <mathInput list name="ils">$ls</mathInput> }
+              - { level: warning, marks: <mathInput list name="ilc">$lc</mathInput> }
+    - do: typeMath
+      name: ilc
+      value: "7, 8"
+      expect:
+          shows: "1, 2 1, 2 [1, 2] 1 2 1, 2 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: <mathInput list name="ils">$ls</mathInput> }
+              - { level: warning, marks: <mathInput list name="ilc">$lc</mathInput> }
+    - do: typeMath
+      name: ilc
+      value: "7, 8, 9"
+      expect:
+          shows: "1, 2 1, 2 [1, 2] 1 2 1, 2 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: <mathInput list name="ils">$ls</mathInput> }
+              - { level: warning, marks: <mathInput list name="ilc">$lc</mathInput> }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: <mathInput list name="ils">$ls</mathInput> }
+              - { level: warning, marks: <mathInput list name="ilc">$lc</mathInput> }
+    - do: reload
+      expect:
+          shows: "1, 2 1, 2 [1, 2] 1 2 1, 2 1, 2 [1, 2] [1]"
+          diagnostics:
+              - { level: warning, marks: <mathInput list name="ils">$ls</mathInput> }
+              - { level: warning, marks: <mathInput list name="ilc">$lc</mathInput> }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the inputs snap back silently"
+        fails:
+            - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
+            - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+    cells:
+        ref: "#3178, #3847"
+        reason: "no warning; a list of a collect is an error"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
+            - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"lc\">$c</list>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 6 (reload): shows"
+```
+
+```yaml case
+name: a list whose whole content is one list written in it, extended or nested, passes a list input's entry of any count to it; a copy has its own, an iteration its own, and a list written with another entry keeps its count
+principle: ACTIONS-1.4
+doenetML: |
+    <list name="w"><list name="ml" type="math">1 2</list></list><mathInput list name="iw">$w</mathInput>
+    <list name="ml2" type="math">1 2</list><list name="we"><list extend="$ml2"/></list><mathInput list name="iwe">$we</mathInput>
+    <list name="wn"><list><list name="ml3" type="math">1 2</list></list></list><mathInput list name="iwn">$wn</mathInput>
+    <list name="wc" copy="$w"/><mathInput list name="iwc">$wc</mathInput>
+    <mathInput list name="mj" prefill="1, 2"/><list name="wf"><list name="mix" type="math">1 $mj</list></list><mathInput list name="iwf">$wf</mathInput>
+    <repeat name="r" for="1 2"><list name="rw"><list name="rml" type="math">1 2</list></list><mathInput list name="riw">$rw</mathInput></repeat>
+    <p>$ml|$ml2|$ml3|$wc|$mix|$r[1].rml|$r[2].rml</p>
+expect: { shows: "1, 2[1, 2] 1, 21, 2[1, 2] 1, 2[1, 2] 1, 2[1, 2] [1, 2]1, 1, 2[1, 1, 2] 1, 2[1, 2], 1, 2[1, 2] 1, 2|1, 2|1, 2|1, 2|1, 1, 2|1, 2|1, 2" }
+steps:
+    - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "5, 6, 7[5, 6, 7] 1, 21, 2[1, 2] 1, 2[1, 2] 1, 2[1, 2] [1, 2]1, 1, 2[1, 1, 2] 1, 2[1, 2], 1, 2[1, 2] 5, 6, 7|1, 2|1, 2|1, 2|1, 1, 2|1, 2|1, 2" } }
+    - { do: typeMath, name: iwe, value: "8", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 1, 2[1, 2] 1, 2[1, 2] [1, 2]1, 1, 2[1, 1, 2] 1, 2[1, 2], 1, 2[1, 2] 5, 6, 7|8|1, 2|1, 2|1, 1, 2|1, 2|1, 2" } }
+    - { do: typeMath, name: iwn, value: "3, 4, 5", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 1, 2[1, 2] [1, 2]1, 1, 2[1, 1, 2] 1, 2[1, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|1, 2|1, 1, 2|1, 2|1, 2" } }
+    - { do: typeMath, name: iwc, value: "9", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [1, 2]1, 1, 2[1, 1, 2] 1, 2[1, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|1, 1, 2|1, 2|1, 2" } }
+    - { do: typeMath, name: "r[1].riw", value: "4, 3, 2", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [1, 2]1, 1, 2[1, 1, 2] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|1, 1, 2|4, 3, 2|1, 2" } }
+    - { do: typeMath, name: iwf, value: "4, 5", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [1, 2]1, 1, 2[1, 1, 2] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|1, 1, 2|4, 3, 2|1, 2" } }
+    - { do: typeMath, name: iwf, value: "4, 5, 6", expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
+    - { do: reload, expect: { shows: "5, 6, 7[5, 6, 7] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 5, 6, 7|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
+    - { do: typeMath, name: iw, value: "1", expect: { shows: "1[1] 88[8] 3, 4, 5[3, 4, 5] 9[9] [5, 6]4, 5, 6[4, 5, 6] 4, 3, 2[4, 3, 2], 1, 2[1, 2] 1|8|3, 4, 5|9|4, 5, 6|4, 3, 2|1, 2" } }
+expectedFailures:
+    cells:
+        ref: "#4106"
+        reason: "a write through a list that holds one list is refused"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (reload): shows"
+            - "after step 9 (typeMath): shows"
+```
+
+```yaml case
+name: a list holding a conditional passes a list input's entry to the list its case shows, whose own rule decides, and keeps an empty count while it shows none; a one-pick select's pick likewise; through a reload
+principle: [ACTIONS-1.4, CHOICES-1.8]
+doenetML: |
+    <mathInput name="n" prefill="1"/><list name="m1" type="math">1 2</list><mathInput list name="mi" prefill="3, 4, 5"/><sequence name="s" length="2"/>
+    <conditionalContent name="cc"><case condition="$n=1">$m1</case><case condition="$n=2">$mi</case><case condition="$n=3">$s</case></conditionalContent>
+    <list name="w">$cc</list><mathInput list name="iw">$w</mathInput>
+    <list name="ww"><conditionalContent><case condition="$n=1"><list name="m2" type="math">6 7</list></case></conditionalContent></list><mathInput list name="iww">$ww</mathInput>
+    <select name="sel"><option><list name="m3" type="math">1 2</list></option></select><list name="wsel">$sel</list><mathInput list name="isel">$wsel</mathInput>
+    <p>$w|$m1|$mi|$m2|$m3</p>
+expect: { shows: "[1]1, 2[3, 4, 5]1, 2 1, 2 1, 2[1, 2] 6, 7[6, 7] 1, 21, 2[1, 2] 1, 2|1, 2|3, 4, 5|6, 7|1, 2" }
+steps:
+    - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "[1]5, 6, 7[3, 4, 5]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|3, 4, 5|6, 7|1, 2" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]5, 6, 7[3, 4, 5]1, 2 3, 4, 5 3, 4, 5[3, 4, 5] [] 1, 21, 2[1, 2] 3, 4, 5|5, 6, 7|3, 4, 5||1, 2" } }
+    - { do: typeMath, name: iw, value: "8", expect: { shows: "[2]5, 6, 7[8]1, 2 8 8[8] [] 1, 21, 2[1, 2] 8|5, 6, 7|8||1, 2" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8||1, 2" } }
+    - { do: typeMath, name: iw, value: "9, 9, 9", expect: { shows: "[3]5, 6, 7[8]1, 2 1, 2 1, 2[1, 2] [] 1, 21, 2[1, 2] 1, 2|5, 6, 7|8||1, 2" } }
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8||1, 2" } }
+    - { do: typeMath, name: iw, value: "1", expect: { shows: "[4]5, 6, 7[8]1, 2 [] [] 1, 21, 2[1, 2] |5, 6, 7|8||1, 2" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|8|6, 7|1, 2" } }
+    - { do: typeMath, name: iww, value: "1, 2, 3", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|8|1, 2, 3|1, 2" } }
+    - { do: typeMath, name: isel, value: "4", expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 44[4] 5, 6, 7|5, 6, 7|8|1, 2, 3|4" } }
+    - { do: reload, expect: { shows: "[1]5, 6, 7[8]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 1, 2, 3[1, 2, 3] 44[4] 5, 6, 7|5, 6, 7|8|1, 2, 3|4" } }
+    - { do: typeMath, name: iw, value: "2", expect: { shows: "[1]2[8]1, 2 2 2[2] 1, 2, 3[1, 2, 3] 44[4] 2|2|8|1, 2, 3|4" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2]2[8]1, 2 8 8[8] [] 44[4] 8|2|8||4" } }
+    - { do: typeMath, name: iw, value: "6, 6", expect: { shows: "[2]2[6, 6]1, 2 6, 6 6, 6[6, 6] [] 44[4] 6, 6|2|6, 6||4" } }
+expectedFailures:
+    cells:
+        ref: "#4273"
+        reason: "a conditional among a list's items is an error"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"ww\"><conditionalContent><case condition=\"$n='
+            - 'unexpected error doenet-w0104 at "$m2"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - "after step 10 (typeMath): shows"
+            - "after step 11 (reload): shows"
+            - "after step 12 (typeMath): shows"
+            - "after step 13 (typeMath): shows"
+            - "after step 14 (typeMath): shows"
+```
+
+```yaml case
+name: a list holding a select of two is a collection of entries from elsewhere, and another count snaps back, through a reload
+principle: [ACTIONS-1.4, LISTS-1.3]
+doenetML: |
+    <list name="sel" type="math"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></list><mathInput list name="isel">$sel</mathInput><mathInput name="free"/>
+expect: { shows: "«a» [«a»] []" }
+steps:
+    - { do: typeMath, name: isel, value: "7, 8, 9", expect: { shows: "«a» [«a»] []" } }
+    - { do: typeMath, name: free, value: "1", expect: { shows: "«a» [«a»] [1]" } }
+    - { do: reload, expect: { shows: "«a» [«a»] [1]" } }
+    - { do: typeMath, name: isel, value: "7", expect: { shows: "«a» [«a»] [1]" } }
+expectedFailures:
+    cells:
+        ref: "#4531"
+        reason: "a select of several written in a list is read as a group, an error at the list"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-no-default-prop at "<list name=\"sel\" type=\"math\"><select name=\"s\" '
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (reload): shows"
+            - "after step 4 (typeMath): shows"
+```
+
+```yaml case
+name: a list with components written in it that show nothing keeps its count of none, and a list of its own pieces or of none takes any count, through a reload
+principle: ACTIONS-1.4
+doenetML: |
+    <list name="g1" type="math"><group/></list><mathInput list name="ig1">$g1</mathInput>
+    <list name="g2" type="math"><group/><group/></list><mathInput list name="ig2">$g2</mathInput>
+    <boolean name="b">false</boolean><list name="cc" type="math"><conditionalContent><case condition="$b"><list type="math">1 2</list></case></conditionalContent></list><mathInput list name="icc">$cc</mathInput>
+    <list name="se" type="math"><select/></list><mathInput list name="ise">$se</mathInput>
+    <list name="t" type="math">1 2</list><mathInput list name="it">$t</mathInput>
+    <list name="e" type="math"/><mathInput list name="ie">$e</mathInput>
+expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" }
+steps:
+    - { do: typeMath, name: ig1, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: ig2, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: icc, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: ise, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: it, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] []" } }
+    - { do: typeMath, name: ie, value: "4, 5", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: reload, expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig1, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig2, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: icc, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ise, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] false[] [] 1[1] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
+expectedFailures:
+    cells:
+        ref: "#4273, #4531"
+        reason: "a group, a conditional or a select written in a list is an error at the list"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"cc\" type=\"math\"><conditionalContent><case '
+            - 'unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (reload): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - "after step 10 (typeMath): shows"
+            - "after step 11 (typeMath): shows"
+            - "after step 12 (typeMath): shows"
+            - "after step 13 (typeMath): shows"
+```
+
+```yaml case
+name: a select made with copy of a one-pick select picks one, an index after it reaches its pick, a function takes the list it shows, and a list holding one passes an entry of any count to its own list
+principle: [CHOICES-1.8, LISTS-1.7, ACTIONS-1.4]
+doenetML: |
+    <setup><function name="f" variables="a b">a+b</function></setup>
+    <select name="s"><option><list name="m" type="math">1 2</list></option></select><select name="c" copy="$s"/>
+    <p>$c[2]|<math>$$f($s)</math>|<math>$$f($c)</math></p>
+    <list name="w"><select copy="$s"/></list><mathInput list name="iw">$w</mathInput>
+    <p>$m</p>
+expect: { shows: "1, 2 1, 2 2|3|3 1, 2 [1, 2] 1, 2" }
+steps:
+    - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
+    - { do: reload, expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
+    - { do: typeMath, name: iw, value: "8", expect: { shows: "1, 2 1, 2 2|3|3 8 [8] 1, 2" } }
+expectedFailures:
+    cells:
+        ref: "#3893, #3894, #4681"
+        reason: "a select made with copy is refused, so is an index after it, and an evaluation inside a math given it"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-banned at "<select name=\"c\" copy=\"$s\"/>"'
+            - 'unexpected error cells-not-indexable at "$c[2]"'
+            - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
+            - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
+            - 'unexpected error cells-banned at "<select copy=\"$s\"/>"'
+            - 'unexpected error cells-no-default-prop at "<mathInput list name=\"iw\">$w</mathInput>"'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+```
+
+```yaml case
+name: a list holding a select whose numToSelect is a reference, or a copy of it, is a collection, written entry by entry, and another count snaps back; a select that picks one by its tag passes any count
+principle: [ACTIONS-1.4, CHOICES-1.8, LISTS-1.3]
+doenetML: |
+    <number name="n">1</number>
+    <select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select><list name="w">$sel</list><mathInput list name="iw">$w</mathInput>|
+    <select name="c" copy="$sel"/><list name="wc">$c</list><mathInput list name="iwc">$wc</mathInput>|
+    <select name="one"><option><list type="math">1 2</list></option></select><list name="w1">$one</list><mathInput list name="iw1">$w1</mathInput>|
+    <select name="lit" numToSelect="1"><option><list type="math">1 2</list></option></select><list name="w2">$lit</list><mathInput list name="iw2">$w2</mathInput>
+expect: { shows: "1 1, 21, 2[1, 2]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] }
+steps:
+    - { do: typeMath, name: iw, value: "7, 8, 9", expect: { shows: "1 1, 21, 2[1, 2]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+    - { do: typeMath, name: iwc, value: "7, 8, 9", expect: { shows: "1 1, 21, 2[1, 2]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+    - { do: typeMath, name: iw, value: "5, 6", expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]| 1, 21, 2[1, 2]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+    - { do: typeMath, name: iw1, value: "7, 8, 9", expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 7, 8, 97, 8, 9[7, 8, 9]| 1, 21, 2[1, 2]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+    - { do: typeMath, name: iw2, value: "7, 8, 9", expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 7, 8, 97, 8, 9[7, 8, 9]| 7, 8, 97, 8, 9[7, 8, 9]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+    - { do: reload, expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 7, 8, 97, 8, 9[7, 8, 9]| 7, 8, 97, 8, 9[7, 8, 9]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+    - { do: typeMath, name: iw, value: "1", expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 7, 8, 97, 8, 9[7, 8, 9]| 7, 8, 97, 8, 9[7, 8, 9]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+    - { do: typeMath, name: iw1, value: "1", expect: { shows: "1 5, 65, 6[5, 6]| 1, 21, 2[1, 2]| 11[1]| 7, 8, 97, 8, 9[7, 8, 9]", diagnostics: [{ level: info, marks: '<select name="sel" numToSelect="$n"><option><list type="math">1 2</list></option></select>' }] } }
+expectedFailures:
+    cells:
+        ref: "#3893, #4531"
+        reason: "a select made with copy is refused, a list holding a select of several is refused, and no info"
+        fails:
+            - "after the load: shows"
+            - 'no info at "<select name=\"sel\" numToSelect=\"$n\"><option><list type='
+            - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
+            - 'unexpected error cells-banned at "<select name=\"c\" copy=\"$sel\"/>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (reload): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+```
+
+```yaml case
+name: a list holding a one-pick select whose option holds one list and a setup passes a list input's entry of any count to that list, through a reload
+principle: [ACTIONS-1.4, LISTS-2.4, CHOICES-1.8]
+doenetML: |
+    <list name="so"><select><option><list name="e" type="math">1 2</list><setup><number name="k3">3</number></setup></option></select></list><mathInput list name="iso">$so</mathInput>
+    <p>$e</p>
+expect: { shows: "1, 2 [1, 2] 1, 2" }
+steps:
+    - { do: typeMath, name: iso, value: "5, 6, 7", expect: { shows: "5, 6, 7 [5, 6, 7] 5, 6, 7" } }
+    - { do: reload, expect: { shows: "5, 6, 7 [5, 6, 7] 5, 6, 7" } }
+    - { do: typeMath, name: iso, value: "1", expect: { shows: "1 [1] 1" } }
+expectedFailures:
+    cells:
+        ref: "#4531"
+        reason: "a list holding a select is refused, with w0213 at the select"
+        fails:
+            - "after the load: shows"
+            - 'unexpected warning doenet-w0213 at "<select><option><list name=\"e\" type=\"math\">1 2</list><'
+            - 'unexpected error cells-no-default-prop at "<mathInput list name=\"iso\">$so</mathInput>"'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+```
+
+```yaml case
+name: a list input bound to a list input of two entries, by content or bindValueTo, writes every entry, and takes another count
+doenetML: <mathInput list name="mi" prefill="1, 2"/><mathInput list name="mi2">$mi</mathInput><mathInput list name="mi3" bindValueTo="$mi"/>
+expect: { shows: "[1, 2] [1, 2] [1, 2]" }
+steps:
+    - { do: typeMath, name: mi2, value: "3, 4", expect: { shows: "[3, 4] [3, 4] [3, 4]" } }
+    - { do: typeMath, name: mi3, value: "5, 6", expect: { shows: "[5, 6] [5, 6] [5, 6]" } }
+    - { do: typeMath, name: mi2, value: "1, 2, 3", expect: { shows: "[1, 2, 3] [1, 2, 3] [1, 2, 3]" } }
+    - { do: typeMath, name: mi3, value: "4", expect: { shows: "[4] [4] [4]" } }
+expectedFailures:
+    js:
+        ref: "#2764"
+        reason: "a list input bound to a list input of two entries keeps its count: another count snaps back"
+        fails:
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+    cells:
+        ref: "#4324"
+        reason: "a list input bound to a list input is one tuple and takes no entry"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension
