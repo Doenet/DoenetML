@@ -5907,15 +5907,31 @@ steps:
           shows: "1, 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: $cc.x.from, code: doenet-e0093 }
+    - do: load
+      doenetML: |
+          <group name="mt"><math>1</math><text>a</text></group><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$mt" valueName="v">$v</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1 a 1 a ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+    js:
+        ref: "#4684"
+        reason: "a repeat over a group of a math and a text is a warning that its type can't be read (w0224), shown, not the every-branch error"
+        fails:
+            - 'after step 11 (load): shows'
+            - 'after step 11 (load): no error at "$cc.x"'
+            - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
     cells:
-        ref: "#3015, #4672"
-        reason: "a reference to a whole conditional, and a sort of a list property, are refused, each an error box of its own"
+        ref: "#3015, #4672, #3825"
+        reason: "a reference to a whole conditional, a sort of a list property and a repeat over a group of a math and a text are refused, each an error box of its own"
         fails:
             - 'after step 4 (load): shows'
             - 'after step 4 (load): unexpected error cells-banned at "$c1": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
             - 'after step 5 (load): shows'
             - 'after step 5 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
+            - 'after step 11 (load): shows'
+            - 'after step 11 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$mt\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> over a <group> whose items are no values of one type'
 ```
 
 ```yaml case
