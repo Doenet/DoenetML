@@ -656,6 +656,11 @@ fn rebase_point(p: &mut GivenPoint, rw: &mut Rebaser<'_, '_>) {
                 rebase_source(s, rw);
             }
         }
+        GivenPoint::Tuple3(xyz) => {
+            for s in xyz {
+                rebase_source(s, rw);
+            }
+        }
     }
 }
 
@@ -743,10 +748,11 @@ impl Reader<'_> {
             None => scope,
         };
         // An option of text alone, named whole, is a `<text>` of its own
-        // (`text_options_named_whole`): it reads the option's children.
+        // (`text_options_named_whole`): a type reading its children as a
+        // value, which reads the option's.
         let source = self.outlined(t).elems[e.index()].source;
         if node == NodeId::NONE
-            && planned_as == ComponentType::Text
+            && planned_as.def().children.kind == ChildrenKind::Value
             && source != NodeId::NONE
             && self.dast.kind(source) == NodeKind::Element
             && self.dast.str(source) == "option"
@@ -1768,8 +1774,16 @@ impl Reader<'_> {
                 }
                 Err(e) => return Err(e),
             }),
-            AttrKind::Points { planar, .. } => {
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar)?)
+            AttrKind::Points {
+                planar, spatial, ..
+            } => {
+                use crate::compile::read::PointDims;
+                let dims = match (planar, spatial) {
+                    (_, true) => PointDims::Spatial,
+                    (true, false) => PointDims::Planar,
+                    (false, false) => PointDims::Any,
+                };
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {

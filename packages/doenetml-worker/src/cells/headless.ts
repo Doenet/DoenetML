@@ -715,11 +715,15 @@ function runAction(
                 prop: "selectedIndices",
                 value: (args.selectedIndices as unknown[]).map(Number),
             });
+        // A code editor's typing is its edit, entered on Enter or blur, as
+        // a text input's (#4435).
         case "codeEditor.updateImmediateValue":
-            return request({ prop: "value", value: String(args.text ?? "") });
+            return request({
+                prop: "immediateValue",
+                value: String(args.text ?? ""),
+            });
         case "codeEditor.updateValue":
-            // Every keystroke was already the value, as a text input's.
-            return undefined;
+            return enter();
         case "matrixInput.updateNumRows":
             return request({ prop: "numRows", value: Number(args.numRows) });
         case "matrixInput.updateNumColumns":

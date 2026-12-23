@@ -419,8 +419,8 @@ expectedFailures:
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
     cells:
-        ref: "#2991"
-        reason: "numResponses is unknown; no warning at a forAnswer naming what isn't an answer (#3686)"
+        ref: "#3686"
+        reason: "no warning at a forAnswer naming what isn't an answer"
         fails:
             - 'after the load: no warning at "forAnswer=\"$m\"'
             - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
@@ -3291,13 +3291,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
+        reason: "a point's xs as an answer's content (q17) isn't compared as the list it is"
         fails:
-            - 'after step 70 (submit): $q13.creditAchieved is'
-            - 'after step 74 (submit): $q14.creditAchieved is'
             - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
-            - 'after step 144 (submit): $q30.creditAchieved is'
-            - 'after step 146 (submit): $q30.creditAchieved is'
 ```
 
 ```yaml case
