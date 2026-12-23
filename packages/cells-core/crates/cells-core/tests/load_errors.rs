@@ -48,6 +48,25 @@ fn a_whole_pick_that_depends_on_the_option_is_reported_at_load() {
     }
 }
 
+// A select of one pick is what it shows, so a name after an index into it
+// reads into the pick (CHOICES-1.5): an option holding several components
+// makes it an error at the reference, at every seed, not a blank
+// (CORE-REQUESTS row 177).
+#[test]
+fn a_name_after_an_index_into_a_select_of_one_holding_several_is_an_error() {
+    let src = r#"<select name="s"><option><table name="t"><number name="n">1</number></table><p>a</p></option><option><table name="t"><number name="n">2</number></table><p>b</p></option></select><p><number>$s[1].t.n</number></p>"#;
+    for seed in 0..6 {
+        let doc = load_with_seed(src, seed).unwrap();
+        let at_load = errors(&doc);
+        assert_eq!(at_load.len(), 1, "seed {seed}: {at_load:?}");
+        assert!(at_load[0].contains("reads into the pick"), "{at_load:?}");
+    }
+    // Every option one component of one type: it reads the pick's name.
+    let one = r#"<select name="s"><option><table name="t"><number name="n">1</number></table></option><option><table name="t"><number name="n">2</number></table></option></select><p><number name="m">$s[1].t.n</number></p>"#;
+    let doc = load(one).unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+}
+
 // Whether a select can draw its picks is checked when it compiles, not when
 // it draws: a select in a repeat that loads with no iterations is reported
 // at load, and by `diagnose`.
