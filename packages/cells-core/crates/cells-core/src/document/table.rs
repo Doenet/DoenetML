@@ -520,7 +520,10 @@ impl Built {
     /// cell whose request is always refused ([`is_refused`](Self::is_refused)).
     /// The core API's `writable` (ADR 0120). A cell's own interactive bit is
     /// not enough: a constant is shared, so one an input's prop marks would
-    /// make every prop holding the same constant look writable.
+    /// make every prop holding the same constant look writable. An anchor
+    /// held in a constant is not writable: a value's anchor outside a
+    /// graph, which nothing draws or drags (ADR 0019); in a graph it is a
+    /// given point or another's.
     pub fn is_writable_prop(&self, comp: CompIdx, prop: &str) -> bool {
         let Some(slots) = self.prop_slots(comp, prop) else {
             return false;
@@ -529,7 +532,12 @@ impl Built {
         let component_type = self.component_type(comp);
         !slots.is_empty()
             && slots.iter().all(|&i| {
-                component_type.is_interactive_prop(cells.len(), i) && !self.is_refused(cells[i])
+                component_type.is_interactive_prop(cells.len(), i)
+                    && !(cells[i].index() < self.n_const
+                        && component_type.prop_defs().get(i).is_some_and(|d| {
+                            matches!(d.from, crate::components::PropFrom::Anchor { .. })
+                        }))
+                    && !self.is_refused(cells[i])
             })
     }
 
