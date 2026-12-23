@@ -86,12 +86,13 @@ expect: { shows: "3 1 (1,3), (2,1), (3,5)" }
 ```yaml case
 name: a list of each type gives values of its type
 doenetML: |
-    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="bl" type="boolean">true false</list></setup>
+    <setup><list name="ml">x y</list><list name="tl" type="text">dog cat</list><list name="nl">1 2</list><list name="tn" type="number">1 2 3</list><list name="bl" type="boolean">true false</list></setup>
     <p><repeat valueName="v" for="$ml"><math simplify>2$v</math></repeat></p>
     <p><repeat valueName="v" for="$nl"><number>$v + 1</number></repeat></p>
+    <p><repeat valueName="v" for="$tn"><number>$v + 1</number></repeat></p>
     <p><repeat valueName="v" for="$tl"><text>Hello $v!</text></repeat></p>
     <p><repeat valueName="v" for="$bl"><boolean>not $v</boolean></repeat></p>
-expect: { shows: "2x, 2y 2, 3 Hello dog!, Hello cat! false, true" }
+expect: { shows: "2x, 2y 2, 3 2, 3, 4 Hello dog!, Hello cat! false, true" }
 ```
 
 ```yaml case
@@ -187,13 +188,6 @@ doenetML: |
     <p><sum><repeat for="$r" valueName="ev">$ev.y</repeat></sum></p>
 expect:
     shows: "[graph] 1, 2, 3 12"
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat in a <sum> is cells-no-default-prop: the sum is an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$r\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
@@ -862,13 +856,6 @@ separated by commas (LISTS-1.1).
 name: a repeat of points is shown as a list, and a repeat over it reads each
 doenetML: <repeatForSequence from="1" to="3" indexName="i" name="rp"><point>($i, 2$i)</point></repeatForSequence><p>$rp</p><p><repeat for="$rp" valueName="ev">$ev.y</repeat></p><p><sum><repeat for="$rp" valueName="ev">$ev.y</repeat></sum></p>
 expect: { shows: "(1,2), (2,4), (3,6) (1,2), (2,4), (3,6) 2, 4, 6 12" }
-expectedFailures:
-    cells:
-        ref: "#3015, #3822"
-        reason: "$rp is cells-uncopyable-type, and a repeat in a <sum> is cells-no-default-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$rp\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
@@ -889,13 +876,6 @@ expectedFailures:
 name: a repeat written inside a sum is summed
 doenetML: <setup><list name="l" type="number">0 0 10 10</list><number name="mean">5</number></setup><p><sum><repeat for="$l" valueName="v"><number>($v-$mean)^2</number></repeat></sum></p>
 expect: { shows: "100" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat as the content of a <sum> is cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat'
 ```
 
 ```yaml case

@@ -117,12 +117,6 @@ expect: { shows: "x = 3 + y^{2}" }
 name: a boolean and a text written in it go in as their values
 doenetML: <m>a <boolean>true</boolean> <text>hi</text> <text>\beta</text></m>
 expect: { shows: "a true hi \\beta" }
-expectedFailures:
-    cells:
-        ref: "#4030"
-        reason: "the boolean shows nothing, and the text is wrapped in \\text{} (#4048)"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Inputs
