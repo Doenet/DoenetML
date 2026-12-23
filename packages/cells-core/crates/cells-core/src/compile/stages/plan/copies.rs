@@ -7,7 +7,7 @@
 
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
-use crate::components::{AttrKind, ChildrenKind, ComponentType, HOLD_PROPS};
+use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
@@ -482,12 +482,14 @@ impl<'a> Planning<'a> {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
-        // An extend of a choice input that writes only how it is drawn, a
+        // An extend of a type whose drawn extend is bare (a choice input)
+        // that writes only how it is drawn, a
         // `placeHolder` or `inline="false"`, and no choices: a bare copy, so
         // it shares its source's choice and choices (#3692), its `inline`
         // its own. An inline one keeps its planner, which refuses one whose
         // source holds an input in a choice (REFERENCES-1.11).
-        if self.rd.own_row(t, e).component_type == ComponentType::ChoiceInput
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty.def().flags.drawn_extend_is_bare
             && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
             && !has_children
             && bare
@@ -502,7 +504,7 @@ impl<'a> Planning<'a> {
         {
             self.plan_bare_copy(t, e);
             if own_attrs.iter().any(|o| o.eq_ignore_ascii_case("inline"))
-                && let Some(pi) = ComponentType::ChoiceInput.prop_index("inline")
+                && let Some(pi) = ty.prop_index("inline")
             {
                 self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
             }

@@ -530,6 +530,7 @@ pub(super) const fn definition(
             collapsible: false,
             no_num_values: false,
             takes_no_whole_write: false,
+            drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
@@ -896,6 +897,12 @@ impl ComponentDef {
     /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
     pub(super) const fn takes_no_whole_write(mut self) -> Self {
         self.flags.takes_no_whole_write = true;
+        self
+    }
+    /// An extend of it that writes only how it is drawn is bare
+    /// ([`super::Flags::drawn_extend_is_bare`]).
+    pub(super) const fn drawn_extend_is_bare(mut self) -> Self {
+        self.flags.drawn_extend_is_bare = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).

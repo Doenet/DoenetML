@@ -107,7 +107,6 @@
 *.buffer                           #2866
 *.caption                          #2866
 *.characters                       #2866
-*.choiceMaths                      #2866
 *.colNum                           #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866

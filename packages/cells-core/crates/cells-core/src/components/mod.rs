@@ -2015,7 +2015,7 @@ pub(crate) fn own_copy_inline(
     ty: ComponentType,
     prop: impl Fn(usize) -> Option<crate::compile::api::Source>,
 ) -> Option<(usize, f64)> {
-    if ty != ComponentType::ChoiceInput {
+    if !ty.def().flags.drawn_extend_is_bare {
         return None;
     }
     let pi = ty.prop_index("inline")?;

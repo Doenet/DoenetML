@@ -1493,6 +1493,10 @@ pub struct Flags {
     /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
     /// operand it shows: an `<updateValue>` of it whole can never act.
     pub takes_no_whole_write: bool,
+    /// An extend of it with no children that writes only how it is drawn
+    /// (`placeHolder`, `inline="false"`) is its source again, its own
+    /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).
+    pub drawn_extend_is_bare: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.
