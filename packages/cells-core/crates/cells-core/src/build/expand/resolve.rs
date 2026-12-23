@@ -28,6 +28,18 @@ impl<'c> Builder<'c> {
             Arg::Ref(p, Sel::Coord(j)) => {
                 // A point's coordinates, or a tuple's entries.
                 let targets = self.resolve_ref(p, scope, Some(2))?;
+                // One math whose tuple is known only as the document runs
+                // (a math input, an entry an input chooses): its entry
+                // `j + 1` as a number, the blank past its entries (#3444).
+                if let &[slot] = targets.as_slice()
+                    && let Some(expr) = self.math_target(slot)
+                {
+                    let k = self.const_slot(f64::from(j) + 1.0);
+                    let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
+                    self.typed_slots.push((s, ValueType::Math));
+                    // A coordinate is a number.
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -474,7 +486,10 @@ impl<'c> Builder<'c> {
                 if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
                     return Ok(vec![self.slot(c, port.index())]);
                 }
-                at = Some(self.components.referent[c.index()]).filter(|r| *r != CompIdx::NONE);
+                at = match self.components.referent[c.index()] {
+                    CompIdx::NONE => self.written_extend_referent(c),
+                    r => Some(r),
+                };
             }
             let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
                 return Ok(vec![self.missing_slot()]);

@@ -250,6 +250,10 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if flag(doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
     }
+    // An opaque background behind its label (CORE-REQUESTS row 22).
+    if flag(doc, c, "maskLabel") {
+        out.insert("maskLabel".into(), true.into());
+    }
     // Whether its coordinates show while it is dragged, true unless
     // written false.
     if !flag_or(doc, c, "showCoordsWhenDragging", true) {
@@ -505,12 +509,20 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
         })
         .collect();
-    props([
+    let mut out = props([
         ("numericalVertices", vertices.into()),
         ("numericalThroughPoints", pairs(r, &through).into()),
         ("numericalControlPoints", controls.into()),
         ("vectorControlDirections", directions.into()),
-    ])
+    ]);
+    // Its controls drawn whether or not it is selected, where its
+    // `<bezierControls>` writes `alwaysVisible` (CORE-REQUESTS row 22).
+    if prop_cell(doc, c, "bezierControlsAlwaysVisible").is_some()
+        && r.bool(c, "bezierControlsAlwaysVisible")
+    {
+        out.insert("bezierControlsAlwaysVisible".into(), true.into());
+    }
+    out
 }
 
 fn curve_name(doc: &Document, c: CompIdx, in_graph: bool) -> Option<&'static str> {
@@ -1178,6 +1190,9 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     if flag(r.doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
+    }
+    if flag(r.doc, c, "maskLabel") {
+        out.insert("maskLabel".into(), true.into());
     }
     if !text.is_empty() {
         out.insert(

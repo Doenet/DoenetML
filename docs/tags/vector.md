@@ -384,13 +384,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3444"
-        reason: "a vector's content of unknown size is an error (arity mismatch)"
+        reason: "an entry chosen by an input is an info that it may name nothing, and a scalar value under a written x gives a blank y, with no info"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at'
+            - 'after the load: unexpected info doenet-i0054 at "$ml[$i]"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at'
+            - 'after step 1 (typeMath): no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$ml[$i]"'
 ```
 
 ```yaml case

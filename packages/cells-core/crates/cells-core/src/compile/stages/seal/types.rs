@@ -869,7 +869,10 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<(), Failure> {
         let got = cells.types.len();
         let ok = match of {
-            ArityOf::Coords => got >= 2,
+            // One cell may stand for a math, whose entries are the
+            // coordinates where it runs (#3444): the graph and the build
+            // tell, and refuse one that doesn't.
+            ArityOf::Coords => got >= 1,
             _ => got == expected,
         };
         if ok || !cells.lands || !cells.known {
