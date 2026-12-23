@@ -5019,6 +5019,210 @@ steps:
 ```
 
 ```yaml case
+name: "a reference to a hidden component is hidden, whatever its kind: a value, a group, a selection, a repeat, a conditional, a sequence, and tags made from them"
+doenetML: |
+    <p><math name="m" hide>x</math><text name="t" hide>hi</text><group name="grp" hide><text>g1</text></group><select name="sel" hide><option><text>s1</text></option></select><repeatForSequence name="rep" length="2" valueName="v" hide><text>r$v</text></repeatForSequence><conditionalContent name="cc" condition="true" hide><text>c1</text></conditionalContent><selectFromSequence name="sfs" from="7" to="7" hide/><sequence name="seq" to="2" hide/>a</p>
+    <p>[$m] [$t] [$grp] [$sel] [$rep] [$cc] [$sfs] [$seq]</p>
+    <p>[<group extend="$grp"/>] [<group copy="$grp"/>] [<text extend="$sel"/>] [<text copy="$sel"/>]</p>
+expect: { shows: "a [] [] [] [] [] [] [] [] [] [] [] []" }
+expectedFailures:
+    cells:
+        ref: "#3897, #3015"
+        reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "$cc"'
+```
+
+```yaml case
+name: a reference to a hidden list, list operator or collect is hidden, and so is a tag made from one
+doenetML: |
+    <setup><line name="l1">y=x</line><line name="l2">y=1-x</line></setup>
+    <p><list name="nl" hide>1 2</list><list type="point" name="pl" hide>(1,2) (3,4)</list><cumulativeSum name="cs" hide>1 2</cumulativeSum><sort name="srt" hide>2 1</sort><shuffle name="shf" hide>9</shuffle><intersection name="int" hide>$l1 $l2</intersection><substitute name="sub" match="x" replacement="y" hide>x^2</substitute><samplePrimeNumbers name="spn" hide/>a</p>
+    <section name="sec"><number>11</number><number>12</number></section>
+    <p><collect name="col" componentType="number" from="$sec" hide/>b</p>
+    <p>[$nl] [$pl] [$cs] [$srt] [$shf] [$col] [$int] [$sub] [$spn]</p>
+    <p>[<list extend="$nl"/>] [<sort extend="$srt"/>]</p>
+expect: { shows: "a 11 12 b [] [] [] [] [] [] [] [] [] [] []" }
+expectedFailures:
+    cells:
+        ref: "#2982, #3015"
+        reason: "hide isn't supported on a <substitute> or a <samplePrimeNumbers>, and a hidden <sort> and <shuffle> are drawn; each is drawn, and so is the reference to it; $col is refused (cells-uncopyable-type)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<substitute name=\"sub\" match=\"x\" replacement=\"y\" hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<samplePrimeNumbers name=\"spn\" hide/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
+```
+
+```yaml case
+name: hiding from a container or a setup does not carry to a reference, and hide written on the reference decides, for a group, a list and a select
+doenetML: |
+    <p hide><math name="mp">y</math><group name="gp"><text>gp1</text></group><list name="nlp">3 4</list><select name="sp"><option><text>sp1</text></option></select></p>
+    <setup><group name="gs"><text>gs1</text></group></setup>
+    <group name="grp" hide><text>g1</text></group>
+    <list name="nl" hide>1 2</list>
+    <select name="sel" hide><option><text>s1</text></option></select>
+    <group name="inner"><group hide><text>a</text></group><text>b</text></group>
+    <group name="holdsRef">$grp</group>
+    <group name="ext" extend="$grp"/>
+    <p>[$mp] [$gp] [$nlp] [$sp] [$gs]</p>
+    <p>[<group extend="$grp" hide="false"/>] [<list extend="$nl" hide="false"/>] [<text extend="$sel" hide="false"/>] [<text copy="$sel" hide="false"/>]</p>
+    <p>[$inner] [$holdsRef] [$ext]</p>
+expect: { shows: "b [y] [gp1] [3, 4] [sp1] [gs1] [g1] [1, 2] [s1] [s1] [b] [] []" }
+```
+
+```yaml case
+principle: PROPERTIES-1.1
+name: a reference to a part, an entry or a property of a hidden group, select, repeat, list or sort is shown
+doenetML: |
+    <select name="sel" hide><option><text name="t1">a</text><text name="t2">b</text></option></select>
+    <repeatForSequence name="rep" length="2" valueName="v" hide><text>r$v</text></repeatForSequence>
+    <list name="nl" hide>1 2</list>
+    <sort name="srt" hide>2 1</sort>
+    <group name="grp" hide><point name="P">(1,2)</point></group>
+    <p>[$sel.t1] [$sel.t2] [$rep[1]] [$rep[2].v] [$nl[1]] [$srt[1]]</p>
+    <p>[$grp.P] [$P.x] [$nl.numItems]</p>
+expect: { shows: "[a] [b] [r1] [2] [1] [1] [( 1, 2 )] [1] [2]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a hidden <sort> is drawn, with no diagnostic"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a reference to a named reference is hidden as that reference is, and follows its source as its hide changes
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <select name="selh" hide="$h"><option><text name="tin">s1</text></option></select>
+    <select name="sel"><option><text>s2</text></option></select>
+    <group name="x2" extend="$selh"/>
+    <text name="e9" extend="$selh"/>
+    <text name="e2" extend="$sel" hide/>
+    <text name="e10" extend="$e9"/>
+    <text name="e3" extend="$selh" hide="false"/>
+    <group name="G" hide><text name="u">u</text></group>
+    <group name="E" extend="$G"><text name="w">w</text></group>
+    <group name="gh" hide><text name="t">t</text></group>
+    <p>[$x2] [$e9] [$e2] [$e10] [<text extend="$e9"/>]</p>
+    <p>[$e3] [$w] [$t] [$x2.tin]</p>
+expect: { shows: "[true] s2 s1 [] [] [] [] [] [s1] [w] [t] [s1]" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] s1 s2 s1 s1 s1 s1 [s1] [s1] [] [s1] [s1] [s1] [w] [t] [s1]" }
+expectedFailures:
+    cells:
+        ref: "#3893"
+        reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$x2.tin"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$x2.tin"'
+```
+
+```yaml case
+principle: REFERENCES-1.3
+name: a bare reference to a hidden answer is its submitted response, shown
+doenetML: <answer name="a" hide><mathInput prefill="y"/><award>y</award></answer><p>[$a]</p>
+expect: { shows: "[＿]" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[y]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <answer>: the answer is drawn, with an error box, and $a shows it again"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
+            - 'after step 1 (submit): shows'
+            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
+```
+
+```yaml case
+name: a reference to a group or a list is hidden and shown with it as its hide changes
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <group name="grp" hide="$h"><text>g1</text></group>
+    <list name="nl" hide="$h">1 2</list>
+    <p>[$grp] [$nl]</p>
+expect: { shows: "[true] [] []" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] g1 1, 2 [g1] [1, 2]" }
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] [] []" }
+```
+
+```yaml case
+name: in a repeat's template, a reference to a hidden group is hidden, and so is a reference to the iteration holding it
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <group name="outer" hide><text>o</text></group>
+    <p><repeat for="1 2" valueName="v" name="r"><group name="g" hide><text>a$v</text></group>[$g][$outer]</repeat></p>
+    <p>[$r[1].g] [$r[1]]</p>
+expect: { shows: "[true] [] [], [] [] [] [[] []]" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] [] [], [] [] [] [[] []]" }
+expectedFailures:
+    cells:
+        ref: "#3015, #4586"
+        reason: "a bare reference to a group is refused (cells-uncopyable-type), and so is one to an iteration of several (cells-ambiguous-iteration)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "$outer"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$r[1].g"'
+            - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$outer"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$r[1].g"'
+            - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
+```
+
+```yaml case
+principle: INHERITANCE-1.12
+name: a reference to a hidden text is left out of a choice's text and of a list item, and comes back as the text is shown
+doenetML: |
+    <booleanInput name="h" prefill="true"/>
+    <text name="t" hide="$h">hi</text>
+    <choiceInput name="ci"><choice name="c">a $t b</choice></choiceInput>
+    <ol><li>$t more</li></ol>
+expect:
+    shows: "[true] [] more"
+    references:
+        - { ref: $c.text, value: a  b }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect:
+          shows: "[false] hi [] hi more"
+          references:
+              - { ref: $c.text, value: a hi b }
+expectedFailures:
+    cells:
+        ref: "#4585"
+        reason: "the choice's text includes the hidden reference: a hi b"
+        fails:
+            - 'after the load: $c.text is'
+```
+
+```yaml case
 principle: LISTS-1.5
 name: a reference to a sort or shuffle inside a hidden group or case is shown, as inside a hidden paragraph, section or setup, and so are its entries
 doenetML: |
