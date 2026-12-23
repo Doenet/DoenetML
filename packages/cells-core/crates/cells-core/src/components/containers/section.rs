@@ -132,6 +132,8 @@ component! {
     attributes {
         weight: Value,
         r#type: Text,
+        // The digits its credit shows where a reference reads it.
+        displayDigitsForCreditAchieved: Text,
         aggregateScores: LiteralFlag,
         includeParentNumber: LiteralFlag,
         asList: LiteralFlag,

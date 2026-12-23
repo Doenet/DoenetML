@@ -114,6 +114,9 @@ pub mod document {
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
             percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            // The digits its credit shows where it is referenced (ADR
+            // 0124, `credit_digits`).
+            displayDigitsForCreditAchieved: echo("3"),
             sectionWideCheckWork: by_planner { boolean },
             numSubmissions: by_planner { written_by_action, read_by_action, rendered },
             maxNumAttempts: by_planner,
@@ -149,6 +152,11 @@ pub mod document {
             // A document type identifier, which the current core keeps
             // and nothing reads: accepted, with no effect.
             r#type: Text,
+            // An XML namespace declaration, accepted as the current core
+            // accepts it, with no effect.
+            xmlns: Text,
+            // The digits its credit shows where a reference reads it.
+            displayDigitsForCreditAchieved: Text,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),

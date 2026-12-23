@@ -262,6 +262,12 @@ impl SourceReader<'_> {
         if tag == "evaluate" {
             return !self.evaluation_inlines(n);
         }
+        // A collection read as the list of its items' values (a repeat,
+        // ADR 0041 decision 5, #3822): `(<repeat>…</repeat>)` is a tuple
+        // of its items.
+        if ty.default_prop().is_none() && ty.value_sel().is_some() {
+            return true;
+        }
         !matches!(tag, "setup" | "module")
             && !ty.is_input()
             && ty.structure_kind().is_none()
