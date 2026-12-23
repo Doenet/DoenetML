@@ -2710,6 +2710,7 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::AmbiguousName(_)
             | Error::NotInInterface { .. }
             | Error::UnknownProp { .. }
+            | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }

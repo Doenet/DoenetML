@@ -614,6 +614,33 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
+        SymKind::SequenceTerm => {
+            let k = v(0);
+            let from = match handle(v(1)) {
+                Some(h) => Some(h),
+                None if v(1).is_finite() => Some(engine.num(v(1))),
+                None => None,
+            };
+            let step = match handle(v(2)) {
+                Some(h) => Some(h),
+                None if v(2).is_finite() => Some(engine.num(v(2))),
+                None => None,
+            };
+            out[0] = match (from, step) {
+                (Some(f), _) if k == 1.0 => f.to_value(),
+                (Some(f), Some(s)) if k.fract() == 0.0 && k > 1.0 => {
+                    let text = format!("({})+({})*({})", engine.text(f), engine.text(s), k - 1.0);
+                    match engine.parse(&text) {
+                        Ok(h) => {
+                            let e = engine.expand(h);
+                            engine.simplify(e).to_value()
+                        }
+                        Err(_) => MISSING,
+                    }
+                }
+                _ => MISSING,
+            };
+        }
         SymKind::Count => out[0] = handle(v(0)).map_or(1.0, |h| engine.count(h) as f64),
         SymKind::ListItem => {
             out[0] = handle(v(0))
