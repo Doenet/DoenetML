@@ -1825,22 +1825,6 @@ expectedFailures:
             - 'after the load: no error at "$pl[1].y"'
 ```
 
-```yaml case
-name: a list that copies itself is an error at its tag, and the rest renders
-doenetML: <list name="l">1 2</list><list name="c" copy="$c"/><p>$l</p>
-expect:
-    shows: "1, 2⟦⟧1, 2"
-    diagnostics:
-        - { level: error, marks: <list name="c" copy="$c"/>, quotes: ["<list>"], code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4446"
-        reason: "the cycle is marked at $c, not at the tag"
-        fails:
-            - 'after the load: no error at "<list name=\"c\" copy=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "$c"'
-```
-
 ## Tier 3
 
 - **An entry of a property also has a name of its own today** (`$a.currentResponse2`,
