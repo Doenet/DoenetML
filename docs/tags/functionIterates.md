@@ -548,12 +548,8 @@ expectedFailures:
         reason: "a point from an iterate is an error, and isn't drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: renders P: it is not drawn'
             - 'after the load: renders Q: it is not drawn'
-            - 'after the load: renders $r[3].R: it is not drawn'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$fi.finalIterate</point>"'
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"R\">$t</point>"'
 ```
 
 ```yaml case
@@ -936,8 +932,6 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
 ```
 
 ```yaml case

@@ -678,7 +678,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $poly.vertices[3] is"
-            - 'after the load: unexpected error cells-no-default-prop at "<polygon name=\"poly\" vertices=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -718,25 +717,11 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$cm"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($cm)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$cm + 1</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sum>$cn</sum>"'
             - 'after the load: unexpected warning doenet-w0203 at "$ct"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$cn 7</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$cm z</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$ct kiwi</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$cb true</list>"'
             - 'after the load: unexpected error cells-uncopyable-type at "$cm"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "$cm"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>($cm)</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$cm + 1</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$cn</sum>"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "$ct"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$cn 7</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$cm z</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$ct kiwi</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$cb true</list>"'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$cm"'
 ```
 
@@ -1915,9 +1900,8 @@ expectedFailures:
         ref: "#3854"
         reason: "a click of the updateValue whose target is in error adds a warning (w0223)"
         fails:
-            - 'after the load: no error at "$col.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$col.x\" newValue=\"2$(p.x)\" />"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$col.x\\\" newValue=\\\"2$(p.x)\\\" />\""
+            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$col.x\\\" newValue=\\\"2$(p.x)\\\" />\""
 ```
 
 ```yaml case
@@ -2673,7 +2657,6 @@ expectedFailures:
             - 'after the load: no error at "<sortIndices><number>3</number> <text>1</text> <number>2</number></sortIndices>"'
             - 'after the load: no error at "<indexOf target=\"5\"><number>3</number> <text>5</text></indexOf>"'
             - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
-            - 'after the load: no error at "<tally><number>3</number> <text>3</text> <number>4</number></tally>"'
             - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
             - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
 ```
@@ -3595,14 +3578,6 @@ expect:
 name: an empty list written in a list takes its type
 doenetML: <list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>b</text></list>
 expect: { shows: a b }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the empty list stays a list of maths: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><text>a</text> <list'
-            - 'after the load: unexpected error doenet-e0076 at "<list>$l2 <text>b</text></list>"'
 ```
 
 ```yaml case
@@ -3610,13 +3585,6 @@ principle: LISTS-2.8
 name: a list of content shows its items one after another
 doenetML: <list type="content"><p>a</p><p>b</p></list>
 expect: { shows: a b }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: '`type="content"` is e0099'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case
@@ -3791,15 +3759,6 @@ steps:
       name: Q
       to: [5, 6]
       expect: { shows: "[(5, 6)] [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"l\" type=\"point\">$mi'
-            - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$l[1]\"/>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -3898,26 +3857,12 @@ expect:
     shows: false, true
     diagnostics:
         - { level: warning, marks: <number>1</number>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the warning marks the list, not the `<number>`"
-        fails:
-            - 'after the load: no warning at "<number>1</number>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<list type=\"boolean\"><number>1</'
 ```
 
 ```yaml case
 name: a text in a list of points is read as `<point>` reads it
 doenetML: <text name="t">(1,2)</text><list type="point">$t <text>(3,4)</text></list>
 expect: { shows: "(1,2) (1, 2), (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a point from a text, whose tuple is known only as the document runs, is cells-arity-mismatch"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$t <text>(3,4)</'
 ```
 
 ```yaml case
@@ -4930,13 +4875,6 @@ expect: { shows: 1 x 1 }
 name: a group of several in a list of content is one content item
 doenetML: <list name="l" type="content"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>
 expect: { shows: 1 x 1 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: '`type="content"` is e0099'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case
@@ -5285,11 +5223,9 @@ expectedFailures:
         reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
             - 'after the load: no error at "$c.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "<p>$c.styleNumber</p>"'
 ```
 
 ```yaml case
@@ -5609,7 +5545,6 @@ expectedFailures:
         reason: "functionSymbols and splitSymbols are unsupported on a list: errors at the list, and its pieces are read without them, with an info that xy is a product"
         fails:
             - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported-attribute at"
             - 'after the load: unexpected info doenet-i0062 at "<list splitSymbols=\"false\">xy yz</list>"'
 ```
 

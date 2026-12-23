@@ -3,14 +3,15 @@
 What an `<m>` does: it typesets the LaTeX written in it, inline, in the line of text around it. What
 it holds is LaTeX: it computes nothing, but a reference, a value or an input written in it puts its
 value in the LaTeX. This is a tag spec ([README](README.md)): each statement has an id from what it
-says, `m.latex`, `m.block-tags`, `m.values`, `m.inputs` or `m.as-value`, and under it the cases
+says, `m.latex`, `m.block-tags`, `m.answer`, `m.values`, `m.inputs` or `m.as-value`, and under it the cases
 that check it, run on the JavaScript core and the cells core.
 
 A result reads as the principle cases do: `shows` reads an `<m>` as text from its LaTeX
 (`docs/principles/README.md`): `\times` and `\cdot` read as spaces, `\left` and `\right` are
 dropped, and a blank is `＿`; other commands stay as written. The LaTeX itself is read through
-`$m.latex`. A list in an `<m>` is LISTS'; a `<shortDescription>`'s own rules and how an embedded
-input is named for a screen reader are #4259's; the text style of an `<m>` is #4258's; how the
+`$m.latex`. A list in an `<m>` is LISTS'; a `<shortDescription>`'s own rules are the
+`<shortDescription>` spec's, and how an embedded input is named for a screen reader is
+DIAGNOSTICS-1.3's; the text style of an `<m>` is INHERITANCE-1.5's; how the
 prototype viewer draws an embedded input is #3351's.
 
 ## LaTeX
@@ -33,6 +34,17 @@ expect: { shows: "3 4 5 \\div 2, \\frac{1}{2} \\approx 0.5, 50\\% \\mathrm{kg}, 
 name: latex is the LaTeX drawn, and text its text
 doenetML: <m name="a">\frac{1}{2} \cdot 50\%</m><m name="b">x^2+y</m><p>{$a.latex} {$b.latex} {$b.text}</p>
 expect: { shows: "\\frac{1}{2} 50\\% x^2+y {\\frac{1}{2} \\cdot 50\\%} {x^2+y} {x² + y}" }
+```
+
+```yaml case
+name: the text of an m and of an md writes numbers in subscripts and superscripts in Unicode, as a math's does
+doenetML: |
+    <p><m name="a">2x_1y_{23}+z_{456}-a_{7+8-90}</m></p>
+    <p><m name="b">2x^1y^{23}+z^{456}-a^{7+8-90}</m></p>
+    <p>{$a.text} {$b.text}</p>
+    <md name="d"><mrow>2x_1y_{23}</mrow><mrow>z^{456}-a^{7+8-90}</mrow></md>
+    <p>{$d.text}</p>
+expect: { shows: "2x_1y_{23}+z_{456}-a_{7+8-90} 2x^1y^{23}+z^{456}-a^{7+8-90} {2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀} {2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰} \\notag 2x_1y_{23}\\\\\\notag z^{456}-a^{7+8-90} {2 x₁ y₂₃\\\\\nz⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰}" }
 ```
 
 ### m.block-tags: a block tag in typeset math isn't drawn, with a warning
@@ -65,6 +77,87 @@ expectedFailures:
             - 'after the load: no warning at "<mrow>x <p>y</p></mrow>"'
 ```
 
+### m.answer: an `<answer>` in typeset math isn't drawn, with a warning
+
+**Statement.** An `<answer>` written inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an
+`<md>`) isn't drawn, nor any input it holds or makes, and there is a warning (DIAGNOSTICS-2.1) at the
+tag that holds it, as for a block tag (`m.block-tags`): an answer can't be typeset inside LaTeX. The
+warning names the `<answer>` and suggests what works: the input written in the math, naming the
+answer with `forAnswer`, and the `<answer>` outside the math, comparing that input in a `<when>`.
+That input is drawn in the math (`m.inputs`), and shows the answer's correctness once it is
+submitted:
+
+```xml
+<m>x = <mathInput name="mi" forAnswer="$ans"/> + 3</m>
+<answer name="ans"><award><when>$mi = 5</when></award></answer>
+```
+
+```yaml case
+name: an answer in an m, an me or an md's row isn't drawn, with a warning at the tag holding it
+doenetML: <p>a <m>x = <answer>5</answer></m> b</p><p><m>y = <answer><mathInput/><award>5</award></answer></m></p><me>z = <answer>1</answer></me><md><mrow>w = <answer>2</answer></mrow></md>
+expect:
+    shows: "a x = by =z =\\notag w ="
+    diagnostics:
+        - { level: warning, marks: "<m>x = <answer>5</answer></m>", quotes: ["<answer>", forAnswer] }
+        - { level: warning, marks: "<m>y = <answer><mathInput/><award>5</award></answer></m>", quotes: ["<answer>", forAnswer] }
+        - { level: warning, marks: "<me>z = <answer>1</answer></me>", quotes: ["<answer>", forAnswer] }
+        - { level: warning, marks: "<mrow>w = <answer>2</answer></mrow>", quotes: ["<answer>", forAnswer] }
+expectedFailures:
+    js:
+        ref: "#4412"
+        reason: "nothing of the answer is drawn, but there is no warning"
+        fails:
+            - 'after the load: no warning at "<m>x = <answer>5</answer></m>"'
+            - 'after the load: no warning at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
+            - 'after the load: no warning at "<me>z = <answer>1</answer></me>"'
+            - 'after the load: no warning at "<mrow>w = <answer>2</answer></mrow>"'
+    cells:
+        ref: "#4413"
+        reason: "nothing of the answer is drawn, but there is no warning"
+        fails:
+            - 'after the load: no warning at "<m>x = <answer>5</answer></m>"'
+            - 'after the load: no warning at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
+            - 'after the load: no warning at "<me>z = <answer>1</answer></me>"'
+            - 'after the load: no warning at "<mrow>w = <answer>2</answer></mrow>"'
+```
+
+```yaml case
+name: an input in an m answered by an answer outside it with forAnswer is drawn in the math and shows its correctness
+doenetML: |
+    <m>x = <mathInput name="mi" forAnswer="$ans"/> + 3</m>
+    <answer name="ans"><award><when>$mi = 5</when></award></answer>
+    <p>$ans.creditAchieved</p>
+expect:
+    shows: "x = ＿ + 3 [answer] 0"
+    renders:
+        mi: { correctness: none }
+        ans: { checkWork: { state: unsubmitted } }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5 + 3 [answer] 0" } }
+    - do: submit
+      name: ans
+      expect:
+          shows: "x = 5 + 3 [answer] 1"
+          renders:
+              mi: { correctness: correct }
+              ans: { checkWork: { state: correct } }
+    - { do: typeMath, name: mi, value: "4", expect: { shows: "x = 4 + 3 [answer] 1" } }
+    - do: submit
+      name: ans
+      expect:
+          shows: "x = 4 + 3 [answer] 0"
+          renders:
+              mi: { correctness: incorrect }
+              ans: { checkWork: { state: incorrect } }
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation is sent no correctness"
+        fails:
+            - "after step 2 (submit): renders mi: correctness"
+            - "after step 4 (submit): renders mi: correctness"
+```
+
 ## Values
 
 ### m.values: a reference, a value or a text written in an `<m>` puts its value in the LaTeX
@@ -85,8 +178,18 @@ steps:
 
 ```yaml case
 name: two references side by side are typeset side by side
-doenetML: <math name="b">beta</math><math name="s">s</math><m name="a">$b$s</m><p>{$a.latex}</p>
-expect: { shows: "\\beta s \\beta s {\\beta s}" }
+doenetML: |
+    <math name="b">beta</math><math name="s">s</math><m name="a">$b$s</m><me name="e">$b$s</me><md name="d"><mrow>$b$s</mrow></md>
+    <setup><text name="al" extend="$a.latex"/><text name="el" extend="$e.latex"/><text name="dl" extend="$d.latex"/></setup>
+expect:
+    shows: "\\beta s \\beta s \\beta s \\notag \\beta s"
+    references:
+        - { ref: $al, value: "\\beta s" }
+        - { ref: $a.text, value: β s }
+        - { ref: $el, value: "\\beta s" }
+        - { ref: $e.text, value: β s }
+        - { ref: $dl, value: "\\notag \\beta s" }
+        - { ref: $d.text, value: β s }
 ```
 
 ```yaml case
@@ -161,10 +264,11 @@ expect: { shows: "x = ＿ + 3" }
 
 ```yaml case
 name: a filled text input goes in as its text
-doenetML: <m>y = <textInput name="ti"/></m>
-expect: { shows: "y = ＿" }
+doenetML: <m>y = <textInput name="ti"/></m><m name="b">x = <textInput name="tb"/> + 3</m><p>{$b.latex}</p>
+expect: { shows: "y = ＿x = ＿ + 3 {x = \\underline{\\hspace{2em}} + 3}" }
 steps:
-    - { do: typeText, name: ti, value: "abc", expect: { shows: "y = abc" } }
+    - { do: typeText, name: ti, value: "abc", expect: { shows: "y = abcx = ＿ + 3 {x = \\underline{\\hspace{2em}} + 3}" } }
+    - { do: typeText, name: tb, value: "y^2", expect: { shows: "y = abcx = y^2 + 3 {x = y^2 + 3}" } }
 ```
 
 ```yaml case

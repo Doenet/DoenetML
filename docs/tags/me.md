@@ -1,7 +1,7 @@
 # `<me>`
 
 What an `<me>` does: it typesets the LaTeX written in it as a displayed equation, on a line of its
-own. What it holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.values`, `m.inputs`). A
+own. What it holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.answer`, `m.values`, `m.inputs`). A
 `<men>` is an `<me>` that is numbered. This is a tag spec ([README](README.md)): each statement has
 an id from what it says, `me.display` or `me.number`, and under it the cases that check it, run on
 the JavaScript core and the cells core.
@@ -29,6 +29,12 @@ doenetML: <number name="n">3</number><me>x = $n + <mathInput name="mi"/></me>
 expect: { shows: "3 x = 3 + ＿" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "3 x = 3 + 5" } }
+```
+
+```yaml case
+name: a math written in an me or a men puts in its value, as in an m
+doenetML: <m name="a"><math simplify>x+x</math></m><me name="e"><math simplify>y+y</math></me><men name="f"><math simplify>z+z</math></men><p>{$a.latex} {$a.text} {$e.latex} {$e.text} {$f.latex} {$f.text} {$f.equationTag}</p>
+expect: { shows: "2 x2 y2 z{2 x} {2 x} {2 y} {2 y} {2 z} {2 z} {1}" }
 ```
 
 ## Numbering

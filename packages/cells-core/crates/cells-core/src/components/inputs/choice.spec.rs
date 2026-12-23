@@ -48,4 +48,41 @@ spec! {
         request { "ci.selectedIndex" = 2 }
         expect { "c1.text" = "cat false", "ci.selectedValue" = "dog true" }
     }
+
+    // A choice's `math`: its one child's value where that is a math or a
+    // number, else none, as the current core reads it.
+    case "a choice's math" {
+        doenet r#"<math name="y">y^2</math>
+                  <choiceInput name="ci">
+                    <choice name="c1"><math>x+1</math></choice>
+                    <choice name="c2"><number>3</number></choice>
+                    <choice name="c3">$y</choice>
+                    <choice name="c4">x+1</choice>
+                    <choice name="c5"><text>hi</text></choice>
+                    <choice name="c6"><math>x</math> and more</choice>
+                  </choiceInput>
+                  <p><math name="m1">$c1.math</math> <math name="m2">$c2.math</math> <math name="m3">$c3.math</math>
+                  <math name="m4">$c4.math</math> <math name="m5">$c5.math</math> <math name="m6">$c6.math</math></p>"#;
+        expect {
+            "m1.expr" = "x + 1",
+            "m2.expr" = "3",
+            "m3.expr" = "y^2",
+            "m4.expr" = "",
+            "m5.expr" = "",
+            "m6.expr" = ""
+        }
+        diagnostics []
+    }
+
+    // The reference page's example (reference/choice.mdx): a choice an
+    // answer's choices are sugar for.
+    case "the math of an answer's choice" {
+        doenet r#"<answer><label>Pick the correct choice</label>
+                    <choice name="c1" credit="1"><math>pi/2</math></choice>
+                    <choice><math>pi</math></choice>
+                  </answer>
+                  <p>First choice, <c>math</c> = <math name="m">$c1.math</math></p>"#;
+        expect { "m.expr" = "π/2" }
+        diagnostics []
+    }
 }

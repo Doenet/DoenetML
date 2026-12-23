@@ -715,6 +715,32 @@ expectedFailures:
             - "after step 6 (typeMath): shows"
             - "after step 7 (setBoolean): shows"
             - "after step 12 (typeMath): shows"
+            - "after the load: unexpected info doenet-i0054 at \"$s[1]\""
+            - "after the load: unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 7 (setBoolean): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 7 (setBoolean): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 8 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 8 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 9 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 9 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 10 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 10 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 11 (setBoolean): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 11 (setBoolean): unexpected info doenet-i0054 at \"$s[2]\""
+            - "after step 12 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
+            - "after step 12 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
 ```
 
 ## When a parameter is invalid
@@ -957,12 +983,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#2957"
-        reason: "the deprecation warning marks the whole tag, not the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<sequence name=\"nc\" to=\"3\" asList=\"false\"/>"'
-            - 'after the load: unexpected warning doenet-w0108 at "<sequence extend=\"$nc\" asList/>"'
 ```

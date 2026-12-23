@@ -16,7 +16,9 @@ makes. A `<slider>` drawn outside a graph is described by its `shortDescription`
 A component a reader would meet with no name, no short description, no label and not `decorative`,
 is reported at load by an accessibility diagnostic (DIAGNOSTICS-1.3), which a case checks with
 `accessibility`. An answer's short description goes to the one input written in it as its label
-does (ANSWERS-1.7).
+does (ANSWERS-1.7). An input written in an `<m>`, an `<me>` or an `<md>` with no short description
+and no label is named by the equation it is in, `x = blank + 3`, and isn't reported
+(DIAGNOSTICS-1.3); a short description of its own names it instead.
 
 ## What it names
 

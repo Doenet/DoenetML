@@ -3909,3 +3909,25 @@ fn a_nan_shows_as_nan_in_math_and_notation() {
     assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "g(a) = NaN");
     assert_eq!(props(element(&root, &v, &doc, "e"))["latex"], "\u{ff3f}");
 }
+
+/// A reference to a `<description>` written in an input describes the
+/// input, as `<description extend="$d"/>` would (#4134,
+/// description.setup): a math, text or choice input names it as its
+/// description element, and reads none of it as its value.
+#[test]
+fn a_reference_to_a_description_in_an_input_describes_it() {
+    let doc = load(
+        r#"<setup><description name="d"><p>A long description</p></description></setup>
+<mathInput name="mi"><shortDescription>sd</shortDescription>$d</mathInput>
+<textInput name="ti"><shortDescription>sd</shortDescription>$d</textInput>
+<choiceInput name="ci"><shortDescription>sd</shortDescription>$d<choice>a</choice><choice>b</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for n in ["mi", "ti", "ci"] {
+        let p = props(element(&root, &view, &doc, n));
+        assert!(p.contains_key("descriptionElementId"), "{n}: {p:?}");
+        assert_eq!(p.get("shortDescription"), Some(&Value::from("sd")), "{n}");
+    }
+}

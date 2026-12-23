@@ -36,7 +36,9 @@ pub use vector::{
     Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,
     sequence_count, sequence_index,
 };
-pub use vector::{MAX_SEQUENCE, sequence_parameters, sequence_values};
+pub use vector::{
+    MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
+};
 
 /// What a cell's `f64` means: a number, a string id into the document's string
 /// table, or an expression handle in the symbolic engine.
@@ -578,6 +580,14 @@ fn handle(v: f64) -> Option<Handle> {
     (!v.is_nan()).then_some(Handle::from_value(v))
 }
 
+/// The math input 0 holds, else, where a second input is given, the
+/// number it holds: a math lowered to a number has no math of its own
+/// (`expr` NaN) and its number in `value`.
+fn shaped(engine: &mut Engine, cells: &[f64], inputs: &[CellIdx]) -> Option<Handle> {
+    let v = |k: usize| inputs.get(k).map_or(f64::NAN, |c| cells[c.index()]);
+    handle(v(0)).or_else(|| v(1).is_finite().then(|| engine.num(v(1))))
+}
+
 /// One symbolic operation. A NaN handle, missing or a blank input's, is a
 /// blank expression: evaluating it gives the missing value, comparing it
 /// gives 0 (ADR 0046).
@@ -908,19 +918,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::EntriesList => {
-            out[0] = match handle(v(0)) {
+            out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => crate::sym::math_ops::entries_list(engine, h).to_value(),
                 None => v(0),
             };
         }
         SymKind::AsMatrix => {
-            out[0] = match handle(v(0)) {
+            out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => engine.as_matrix(h).to_value(),
                 None => v(0),
             };
         }
         SymKind::MatrixLines { cols } => {
-            out[0] = match handle(v(0)) {
+            out[0] = match shaped(engine, cells, inputs) {
                 Some(h) => engine.matrix_lines(h, cols).to_value(),
                 None => v(0),
             };
