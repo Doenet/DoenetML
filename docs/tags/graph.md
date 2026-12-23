@@ -1096,7 +1096,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3000"
-        reason: "a graph's axis labels take no write from a bound input: $g.xLabel and $g.yLabel stay as they are"
+        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.yLabel), but the bridge refuses the input's action, so $g.xLabel and $g.yLabel stay as they are"
         fails:
             - "after step 1 (typeText): renders g: xLabel"
             - "after step 1 (typeText): $g.xLabel is"

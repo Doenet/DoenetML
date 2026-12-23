@@ -1,30 +1,10 @@
 {
-    "reference/image.mdx#4ba21d1e51": {
-        "ref": "#3002",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/image.mdx#4faf477956": {
-        "ref": "#3002",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/image.mdx#52d4d97725": {
-        "ref": "#3002",
-        "reason": "cells-unsupported-attribute: attribute 'draggable' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/image.mdx#7c267ce597": {
-        "ref": "#3002",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/image.mdx#9c2ed3093f": {
         "ref": "#3002",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/image.mdx#9e9e00c76e": {
         "ref": "#3002",
         "reason": "cells-unknown-prop: component 'temple' has no prop 'licenseNames'"
-    },
-    "reference/image.mdx#a8c0fe9881": {
-        "ref": "#3002",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
     }
 }

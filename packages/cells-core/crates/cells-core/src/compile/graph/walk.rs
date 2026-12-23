@@ -463,6 +463,42 @@ impl<'c> Stamp<'c> {
             let node = self.echo_node(at, op, 0);
             return (vec![Some(node)], label);
         }
+        // A style's text prop (ADR 0126, decision 2): one op over its
+        // `styleNumber`, and whether it is filled and its sides where its
+        // words tell them; the build reads the same ports
+        // (`Builder::style_slot`).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && let Some(Up::Style(style)) = crate::components::derived::up_of(op)
+        {
+            let At::Comp(c @ Comp::Elem(..)) = at else {
+                return (vec![Some(self.missing())], label);
+            };
+            let ty = self.component_type(c);
+            let (filled, sides) = crate::style::describe::reads(ty, style);
+            let mut inputs = Vec::with_capacity(3);
+            for (name, wanted) in [
+                ("styleNumber", true),
+                ("filled", filled),
+                ("numSides", sides),
+            ] {
+                if !wanted {
+                    continue;
+                }
+                let pi = match name {
+                    "styleNumber" => ty.style_prop(),
+                    _ => ty.prop_index(name),
+                };
+                let input = match pi {
+                    Some(pi) => self.slot(c, pi),
+                    None => self.constant(0.0),
+                };
+                inputs.push(input);
+            }
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let node = self.op(t, spec, inputs);
+            return (vec![Some(node)], label);
+        }
         // A derived prop read up the tree: `hidden`, or the `disabled` of
         // a type with no flag (ADR 0133).
         if let Some(RefProp { sel, .. }) = prop
@@ -567,6 +603,7 @@ impl<'c> Stamp<'c> {
                         });
                     }
                 }
+                Up::Style(_) => unreachable!("a style prop is no walk up the tree"),
                 Up::Disabled => {
                     if ty.disabled_prop().is_some() {
                         let pi = ty.disabled_prop().expect("a disabled prop");

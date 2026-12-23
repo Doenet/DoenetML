@@ -116,11 +116,13 @@ fn plan_over(
     } else {
         u32::MAX
     };
-    let mut capped = |source: Source| -> Wire {
+    let mut capped = |wire: Wire| -> Wire {
         if max == u32::MAX {
-            return source.into();
+            return wire.source.into();
         }
-        let base = wiring.hidden(source);
+        // A given list in a hidden port keeps its given id, so a write to
+        // it is saved and comes back (#4112).
+        let base = wiring.hidden_wire(wire);
         Wire::computed(OpSpec::Sym(SymKind::ListAtMost { max }), vec![base])
     };
     let p = match (extend, children) {
@@ -152,7 +154,7 @@ fn plan_over(
             // blank math would be one blank entry.
             let tree = tree.unwrap_or(crate::sym::Tree::Shape(crate::sym::Shape::List, vec![]));
             return Ok((
-                capped(Source::Leaf(Leaf::given_math(Some(tree)))),
+                capped(Wire::given_math(GivenId::Children(0), Some(tree))),
                 Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
             ));
         }
@@ -166,7 +168,7 @@ fn plan_over(
         .entry_math(&ListEntry::Ref(p))
         .expect("a reference is math");
     Ok((
-        capped(Source::sym_expr(id, Post::None)),
+        capped(Source::sym_expr(id, Post::None).into()),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
     ))
 }
