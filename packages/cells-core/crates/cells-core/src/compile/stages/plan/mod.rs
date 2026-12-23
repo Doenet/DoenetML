@@ -1259,6 +1259,15 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].extend = original;
                 return Ok(ElemShape::Cloned);
             }
+            // One outlining made to stand for an element it extends (an
+            // option's component, in a group made from a select, #3893):
+            // a copy of it, as a clone is. Planned as written, it would
+            // have no record or text of its own.
+            if row.extend.is_some() && row.copy == CopyKind::Extend {
+                let original = row.extend;
+                self.tables[t.index()].plans[e.index()].extend = original;
+                return Ok(ElemShape::Cloned);
+            }
             return Ok(ElemShape::Synthetic);
         }
         // An extend or a copy of a reactive choice, rebuilt from its
