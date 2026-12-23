@@ -277,3 +277,18 @@ fn an_update_value_chooses_the_choice_with_its_text() {
     doc.act(ub, "updateValue", &[]);
     assert_eq!(v(&doc, "ci", "selectedIndex"), 1.0);
 }
+
+/// A select in a container cloned by an extend or a copyWithState takes
+/// its original's draw; in a copy it chooses for itself (CHOICES-1.1).
+#[test]
+fn a_select_in_a_cloned_container_follows_its_original_unless_copied() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<p name="p1"><selectFromSequence from="1" to="1000"/></p><p name="e" extend="$p1"/><p name="c" copy="$p1"/><p name="w" copyWithState="$p1"/>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("e"), text("p1"));
+    assert_eq!(text("w"), text("p1"));
+    assert_ne!(text("c"), text("p1"));
+}

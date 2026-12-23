@@ -106,13 +106,17 @@ impl<'c> Stamp<'c> {
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
         let through_iteration = matches!(at, At::Iter(_));
-        let entries = !self.c.plans.refs[p.index()].entries.is_empty();
+        // A text or LaTeX after the prop (#4417) is one text, as an entry
+        // is one value.
+        let entries = !self.c.plans.refs[p.index()].entries.is_empty()
+            || self.c.plans.refs[p.index()].then.is_some();
         // An entry two cells wide is a point (an entry of a sort of
         // points, #4313).
         let point_entry = self.c.plans.refs[p.index()]
             .entries
             .last()
-            .is_some_and(|x| x.width == 2);
+            .is_some_and(|x| x.width == 2)
+            && self.c.plans.refs[p.index()].then.is_none();
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());

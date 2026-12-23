@@ -46,13 +46,20 @@ spec! {
         expect { "n.value" = 0, "c.value" = 0 }
     }
 
-    // A number held as a math's one entry: one row, one column, one
-    // dimension, as the current core's (#2866).
+    // A number held as a math's one entry, as the current core's (a math
+    // there, #2866): one row, one column, one dimension, its list, vector
+    // and matrix; a value that is no number is no number.
     case "its shape is one entry" {
         doenet r#"<clampNumber name="c" lowerValue="0" upperValue="5">7</clampNumber>
-                  <wrapNumberPeriodic name="w" lowerValue="0" upperValue="5">7</wrapNumberPeriodic>
+                  <wrapNumberPeriodic name="w" lowerValue="0" upperValue="5">x</wrapNumberPeriodic>
+                  <argMax name="a">3 7 2</argMax>
                   <number name="r" extend="$c.numRows"/><number name="k" extend="$c.numColumns"/>
-                  <number name="d" extend="$w.numDimensions"/>"#;
-        expect { "r.value" = 1, "k.value" = 1, "d.value" = 1 }
+                  <number name="d" extend="$w.numDimensions"/><number name="n" extend="$a.number"/>
+                  <math name="m" extend="$c.matrix"/><math name="v" extend="$a.vector"/>
+                  <boolean name="ci" extend="$c.isNumber"/><boolean name="wi" extend="$w.isNumber"/>"#;
+        expect {
+            "r.value" = 1, "k.value" = 1, "d.value" = 1, "n.value" = 2,
+            "m.expr" = "[[5]]", "v.expr" = "2", "ci.value" = 1, "wi.value" = 0,
+        }
     }
 }
