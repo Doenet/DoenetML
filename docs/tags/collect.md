@@ -84,12 +84,6 @@ doenetML: |
     <div name="d"><setup><point>(1,2)</point></setup><point>(3,4)</point></div><p><collect from="$d" componentType="point"/></p>
 expect:
     shows: "(3, 4) (3, 4)"
-expectedFailures:
-    cells:
-        ref: "#3873"
-        reason: "the collect gathers the point inside the setup too"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

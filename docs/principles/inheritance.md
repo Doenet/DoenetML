@@ -719,6 +719,48 @@ steps:
 ```
 
 ```yaml case
+name: fixLocation holds a math in a graph where it is drawn, and its value still changes through an input bound to an extend
+principle: [INHERITANCE-1.2, REFERENCES-1.5]
+doenetML: |
+    <graph><math name="m" fixLocation anchor="(1,2)" draggable>x</math><math name="free" anchor="(3,3)">f</math></graph>
+    <math name="m2" extend="$m"/>
+    <mathInput name="mi" bindValueTo="$m2"/>
+expect:
+    shows: "[graph: math, math] x [x]"
+    renders:
+        m: { anchor: [1, 2], text: x, movable: false }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: m
+      to: [5, 6]
+      expect:
+          renders:
+              m: { anchor: [1, 2] }
+    - do: drag
+      name: free
+      to: [5, 6]
+      expect:
+          renders:
+              free: { anchor: [5, 6] }
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect:
+          shows: "[graph: math, math] y [y]"
+          renders:
+              m: { anchor: [1, 2], text: y }
+expectedFailures:
+    cells:
+        ref: "#4237"
+        reason: "fixLocation isn't sent, so the math is drawn movable, and a drag moves it"
+        fails:
+            - "after the load: renders m: movable"
+            - "after step 1 (drag): renders m: anchor"
+            - "after step 3 (typeMath): renders m: anchor"
+```
+
+```yaml case
 name: fixLocation holds a point's coordinates and a line's equation against an entry through a math reading the whole object
 principle: INHERITANCE-1.2
 doenetML: |
@@ -6009,14 +6051,6 @@ expect: { shows: "" }
 steps:
     - { do: click, name: uv, expect: { shows: "Hello!" } }
     - { do: reload, expect: { shows: "Hello!" } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
 ```
 
 ```yaml case
@@ -6062,20 +6096,6 @@ steps:
     - { do: typeText, name: tb, value: N, expect: { showsOf: [{ name: p, shows: "N N C D C" }], renders: { A: { label: N }, B: { label: N } } } }
     - { do: typeText, name: th, value: P, expect: { showsOf: [{ name: p, shows: "N N P D P" }], renders: { C: { label: P }, H: { label: P } } } }
     - { do: typeText, name: td, value: Q, expect: { showsOf: [{ name: p, shows: "N N P Q P" }], renders: { D: { label: Q } } } }
-expectedFailures:
-    cells:
-        ref: "#2984, #3398"
-        reason: "an extend's label isn't a property, and a label drawn doesn't follow a change"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
-            - "after step 1 (typeText): renders A: label"
-            - "after step 1 (typeText): renders B: label"
-            - "after step 2 (typeText): p shows"
-            - "after step 2 (typeText): renders C: label"
-            - "after step 2 (typeText): renders H: label"
-            - "after step 3 (typeText): p shows"
-            - "after step 3 (typeText): renders D: label"
 ```
 
 ```yaml case
@@ -6085,12 +6105,6 @@ doenetML: <setup><label name="l">A</label></setup><graph><point name="P"><label 
 expect: { showsOf: [{ name: p, shows: "A A" }], renders: { P: { label: A } } }
 steps:
     - { do: typeText, name: ti, value: B, expect: { showsOf: [{ name: p, shows: "B B" }], renders: { P: { label: B } } } }
-expectedFailures:
-    cells:
-        ref: "#3398"
-        reason: "the label drawn doesn't follow the change"
-        fails:
-            - "after step 1 (typeText): renders P: label"
 ```
 
 ```yaml case
@@ -6099,13 +6113,6 @@ doenetML: <textInput name="n" prefill="A"/><textInput name="ti"><label>T <q>$n</
 expect: { showsOf: [{ name: p, shows: "T “A”" }, { name: q, shows: Own }] }
 steps:
     - { do: typeText, name: n, value: C, expect: { showsOf: [{ name: p, shows: "T “C”" }, { name: q, shows: Own }] } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an extend's label isn't a property"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
 ```
 
 ```yaml case

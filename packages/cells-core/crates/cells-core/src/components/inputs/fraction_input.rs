@@ -34,6 +34,10 @@ component! {
         expr: by_planner { expr_of: expr },
         numerator: by_planner { expr_of: numerator },
         denominator: by_planner { expr_of: denominator },
+        // Each box's prefill, as written (`$fi.prefillNumerator`): planned
+        // where a document reads it, else not (as `<mathInput>`'s prefill).
+        prefillNumerator: by_planner { expr_of: prefillNumerator, derived },
+        prefillDenominator: by_planner { expr_of: prefillDenominator, derived },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
@@ -45,9 +49,9 @@ component! {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
         labelIsName: echo("false"),
-        // Whether it has focus: the core follows no focus, as an answer's
-        // `focused` says, so never; no attribute gives it.
-        focused: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -67,8 +71,12 @@ component! {
         prefillDenominator: Content,
         bindValueTo: Ref,
         minComponentWidth: Number(0.0),
+        // A `U` standing apart in what is typed into a box read as a
+        // union, as a math input reads it (`Document::parse_math_latex_for`).
+        unionFromU: Bool(false),
     }
-    params { VALUE_CHANGED }
+    actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+    params { VALUE_CHANGED, FOCUSED }
     inner {
         numerator: FractionInputPart,
         denominator: FractionInputPart,
@@ -114,6 +122,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "a <fractionInput> whose content is other than one reference".into(),
         ));
     }
+    let (num_prefill, den_prefill) = (
+        prefill_tree(attrs.prefillNumerator.as_ref())?,
+        prefill_tree(attrs.prefillDenominator.as_ref())?,
+    );
+    // A prefill a document reads, as written; none read, none planned.
+    let read_prefill = |name: &str, a, tree: &Option<_>| {
+        if crate::compile::name_read(name) {
+            Wire::given_math(GivenId::Attr(a, 0), tree.clone())
+        } else {
+            Wire::absent()
+        }
+    };
+    let prefill_numerator = read_prefill("prefillNumerator", attr::prefillNumerator, &num_prefill);
+    let prefill_denominator =
+        read_prefill("prefillDenominator", attr::prefillDenominator, &den_prefill);
     let at = part::Props::PORTS;
     let (num, den) = (ctx.inner(0)?, ctx.inner(1)?);
     let ports = Props::PORTS;
@@ -128,17 +151,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::sym_expr(id, Post::Fraction)
         }
         None => {
-            ctx.plan_inner(num, owned_box(attrs.prefillNumerator.as_ref())?)?;
-            ctx.plan_inner(den, owned_box(attrs.prefillDenominator.as_ref())?)?;
+            ctx.plan_inner(num, owned_box(num_prefill)?)?;
+            ctx.plan_inner(den, owned_box(den_prefill)?)?;
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
     };
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![ports.expr]).into(),
         expr: expr.into(),
         numerator: num.port(at.expr).into(),
         denominator: den.port(at.expr).into(),
+        prefillNumerator: prefill_numerator,
+        prefillDenominator: prefill_denominator,
         // A whole number from 0, as the current core's integer clamped.
         minComponentWidth: Wire::constant(attrs.minComponentWidth.round().max(0.0)),
     });
@@ -160,9 +186,9 @@ fn bound_box(id: ExprId, den: bool) -> ElemWiring {
     wiring
 }
 
-/// An owned box: an unbound math input whose expression starts as
-/// `prefill`, literal math text, and whose value evaluates it.
-fn owned_box(prefill: Option<&ValueChildren>) -> Result<ElemWiring> {
+/// A box's prefill, literal math text, parsed: None where none is written
+/// or it is blank.
+fn prefill_tree(prefill: Option<&ValueChildren>) -> Result<Option<crate::sym::Tree<RefId>>> {
     let text = match prefill {
         None => "",
         Some(v) => match &v.value {
@@ -175,7 +201,7 @@ fn owned_box(prefill: Option<&ValueChildren>) -> Result<ElemWiring> {
             }
         },
     };
-    let tree = if text.is_empty() {
+    Ok(if text.is_empty() {
         None
     } else {
         // Build-time only, so a throwaway engine parses it.
@@ -187,7 +213,12 @@ fn owned_box(prefill: Option<&ValueChildren>) -> Result<ElemWiring> {
                     reason,
                 })?,
         )
-    };
+    })
+}
+
+/// An owned box: an unbound math input whose expression starts as
+/// `tree`, its prefill, and whose value evaluates it.
+fn owned_box(tree: Option<crate::sym::Tree<RefId>>) -> Result<ElemWiring> {
     let at = part::Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
     wiring.set_public(part::Props {

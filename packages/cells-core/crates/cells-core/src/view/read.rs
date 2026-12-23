@@ -327,6 +327,24 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     {
         return hidden_by_hide(r, source);
     }
+    // A reference to an entry of a sort or a shuffle (`$s[k]`, a capped
+    // list's row) shows it, though the row is hidden while its operand is
+    // (LISTS-2.4, #2982).
+    let mut x = doc.components.referent(c);
+    let mut seen = 0;
+    while let Some(at) = x {
+        if doc
+            .parent(at)
+            .is_some_and(|p| doc.component_type(p).live_len().is_some())
+        {
+            return false;
+        }
+        seen += 1;
+        if seen > doc.n_components() {
+            break;
+        }
+        x = doc.components.referent(at);
+    }
     let mut k = Some(c);
     while let Some(at) = k {
         let Some(cell) = r.prop_cell(at, "hide") else {

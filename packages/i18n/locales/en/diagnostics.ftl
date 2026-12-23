@@ -3459,6 +3459,10 @@ award-content-several-inputs =
        *[false] This `<award>`'s content is compared with none of the answer's { $numInputs } inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.
     }
 
+# A `forAnswer` naming a component that isn't an `<answer>`. $componentType
+# is the tag it names (`math`); it stays in English.
+for-answer-not-an-answer = `forAnswer` names a `<{ $componentType }>`, not an `<answer>`, so this input is for no answer. Name the `<answer>` it is for.
+
 # An answer with an input written outside it with `forAnswer` (ANSWERS-1.3): an
 # award reaches that input only through a `<when>`, so its content is compared
 # with an input the answer adds, or, when the answer adds none (it has a

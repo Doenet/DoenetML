@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 77,
-            "computed": 271,
+            "attribute echo": 76,
+            "computed": 262,
             "meta": 9,
             "style": 9
         },
-        "missing_properties": 366,
+        "missing_properties": 356,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 603,
+        "refused_attributes": 572,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -369,12 +369,9 @@
             "attributes": 27,
             "missing": {
                 "computed": [
-                    "size",
-                    "width",
                     "xLabel",
                     "yLabel",
                     "hasAuthorAnnotations",
-                    "shortDescription",
                     "categories",
                     "showLegend",
                     "xMin",
@@ -389,11 +386,7 @@
             "properties": 38,
             "refused": [
                 "disabled",
-                "width",
-                "size",
                 "bins",
-                "closed",
-                "layout",
                 "legend",
                 "legendPosition",
                 "xMin",
@@ -401,11 +394,7 @@
                 "yMin",
                 "yMax",
                 "displayValues",
-                "markers",
-                "showBorder",
-                "displayMode",
-                "horizontalAlign",
-                "decorative"
+                "markers"
             ]
         },
         "choice": {
@@ -764,10 +753,8 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "domain",
                     "simplify",
                     "expand",
-                    "variables",
                     "latex",
                     "text",
                     "minimumLocations",
@@ -1069,10 +1056,8 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "domain",
                     "simplify",
                     "expand",
-                    "variables",
                     "latex",
                     "text",
                     "minimumLocations",
@@ -1373,25 +1358,9 @@
         },
         "matchesPattern": {
             "attributes": 26,
-            "missing": {
-                "attribute echo": ["excludeMatches"]
-            },
+            "missing": {},
             "properties": 29,
-            "refused": [
-                "disabled",
-                "symbolicEquality",
-                "expandOnCompare",
-                "simplifyOnCompare",
-                "unorderedCompare",
-                "matchByExactPositions",
-                "allowedErrorInNumbers",
-                "includeErrorInNumberExponents",
-                "allowedErrorIsAbsolute",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired",
-                "caseInsensitiveMatch",
-                "matchBlanks"
-            ]
+            "refused": ["disabled"]
         },
         "matching": {
             "attributes": 22,
@@ -1933,16 +1902,8 @@
             "properties": 42,
             "refused": [
                 "disabled",
-                "rigid",
-                "preserveSimilarity",
                 "rotationHandleVertices",
-                "rotateAround",
-                "rotationCenter",
-                "rotationVertex",
                 "allowRotation",
-                "allowTranslation",
-                "allowDilation",
-                "minShrink",
                 "allowReflection",
                 "addControls",
                 "controlOrder"
@@ -2401,12 +2362,7 @@
             "attributes": 18,
             "missing": {},
             "properties": 13,
-            "refused": [
-                "disabled",
-                "matchWholeWord",
-                "matchCase",
-                "preserveCase"
-            ]
+            "refused": ["disabled"]
         },
         "subsubsection": {
             "attributes": 33,
@@ -2684,7 +2640,7 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "latex"],
+                "computed": ["anchor"],
                 "meta": ["draggable"]
             },
             "properties": 19,
@@ -2699,7 +2655,7 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "latex"],
+                "computed": ["anchor"],
                 "meta": ["draggable"]
             },
             "properties": 19,

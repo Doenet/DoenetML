@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   366 | 6164 |    6% |
-| … attribute echo                                    |    77 |      |       |
-| … computed                                          |   271 |      |       |
+| properties missing                                  |   356 | 6164 |    6% |
+| … attribute echo                                    |    76 |      |       |
+| … computed                                          |   262 |      |       |
 | … meta                                              |     9 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   603 | 4863 |   12% |
+| attributes refused                                  |   572 | 4863 |   12% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -65,7 +65,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `ceil`                           |          2/50 |    0 |     0 |    2 |        0 |          4/28 |
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           0/9 |    0 |     0 |    0 |        0 |           0/8 |
-| `chart`                          |         15/38 |    0 |     0 |    0 |       15 |         18/27 |
+| `chart`                          |         12/38 |    0 |     0 |    0 |       12 |         10/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          1/29 |    0 |     0 |    0 |        1 |          0/17 |
 | `circle`                         |          3/43 |    0 |     0 |    0 |        3 |         13/38 |
@@ -94,7 +94,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `curve`                          |         11/47 |    0 |     0 |    0 |       11 |          6/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `derivative`                     |         17/54 |    0 |     2 |    0 |       15 |          5/35 |
+| `derivative`                     |         15/54 |    0 |     2 |    0 |       13 |          5/35 |
 | `description`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `differences`                    |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `displayDoenetML`                |          0/11 |    0 |     0 |    0 |        0 |           1/6 |
@@ -120,7 +120,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `floor`                          |          2/50 |    0 |     0 |    2 |        0 |          4/28 |
 | `footnote`                       |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
 | `fractionInput`                  |          5/31 |    0 |     0 |    3 |        2 |          5/23 |
-| `function`                       |         13/52 |    0 |     0 |    0 |       13 |          3/33 |
+| `function`                       |         11/52 |    0 |     0 |    0 |       11 |          3/33 |
 | `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          4/14 |
 | `gcd`                            |          2/52 |    0 |     0 |    2 |        0 |          5/30 |
 | `givenAnswer`                    |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
@@ -158,7 +158,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `lsq`                            |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `m`                              |          0/17 |    0 |     0 |    0 |        0 |          0/10 |
 | `match`                          |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
-| `matchesPattern`                 |          1/29 |    0 |     0 |    1 |        0 |         13/26 |
+| `matchesPattern`                 |          0/29 |    0 |     0 |    0 |        0 |          1/26 |
 | `matching`                       |          1/37 |    0 |     0 |    0 |        1 |          2/22 |
 | `math`                           |          0/50 |    0 |     0 |    0 |        0 |          1/29 |
 | `mathInput`                      |          4/53 |    0 |     0 |    4 |        0 |          0/33 |
@@ -215,7 +215,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `q`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `question`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `ray`                            |          0/25 |    0 |     0 |    0 |        0 |          1/22 |
-| `rectangle`                      |          2/42 |    0 |     0 |    0 |        2 |         14/41 |
+| `rectangle`                      |          2/42 |    0 |     0 |    0 |        2 |          6/41 |
 | `ref`                            |          1/11 |    0 |     0 |    0 |        1 |           0/9 |
 | `regionBetweenCurveXAxis`        |          0/15 |    0 |     0 |    0 |        0 |          1/15 |
 | `regionBetweenCurves`            |          0/16 |    0 |     0 |    0 |        0 |          1/15 |
@@ -265,7 +265,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `subsection`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `subsetOfReals`                  |          3/55 |    0 |     0 |    2 |        1 |          7/30 |
 | `subsetOfRealsInput`             |          0/17 |    0 |     0 |    0 |        0 |          0/11 |
-| `substitute`                     |          0/13 |    0 |     0 |    0 |        0 |          4/18 |
+| `substitute`                     |          0/13 |    0 |     0 |    0 |        0 |          1/18 |
 | `subsubsection`                  |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `sum`                            |          2/52 |    0 |     0 |    2 |        0 |          5/30 |
 | `summaryStatistics`              |          0/25 |    0 |     0 |    0 |        0 |          1/12 |
@@ -293,6 +293,6 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `when`                           |          1/24 |    0 |     0 |    0 |        1 |          3/19 |
 | `wrapFunctionPeriodic`           |         27/54 |    0 |     2 |    0 |       25 |         20/35 |
 | `wrapNumberPeriodic`             |          5/52 |    0 |     0 |    2 |        3 |         11/30 |
-| `xLabel`                         |          3/19 |    1 |     0 |    0 |        2 |          3/13 |
+| `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
 | `xor`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
-| `yLabel`                         |          3/19 |    1 |     0 |    0 |        2 |          3/13 |
+| `yLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |

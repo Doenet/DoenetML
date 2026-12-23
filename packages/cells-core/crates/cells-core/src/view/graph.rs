@@ -691,6 +691,10 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         let latex = match &entries[..] {
             _ if missing => BLANK.to_string(),
             [one] => one.clone(),
+            // In angle brackets where it says so (#3428).
+            _ if r.bool(c, "displayWithAngleBrackets") => {
+                format!("\\left\\langle {} \\right\\rangle", entries.join(", "))
+            }
             _ => format!("\\left( {} \\right)", entries.join(", ")),
         };
         return props([("latex", latex.into()), ("renderMode", "inline".into())]);

@@ -666,7 +666,10 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: &[ComponentType::Number],
         name: "math",
-        spec: OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+        spec: OpSpec::Sym(SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        }),
         args: &["value"],
         echo: None,
         up: None,
@@ -1033,7 +1036,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
-        of: &[ComponentType::Graph],
+        of: &[ComponentType::Graph, ComponentType::Chart],
         name: "shortDescription",
         spec: NOTHING_WRITTEN,
         args: &[],
@@ -1181,6 +1184,15 @@ pub(crate) const DERIVED: &[Derived] = &[
         ],
         "displayDigitsForCreditAchieved",
         "3",
+    ),
+    // A function's variables as a list (`$f.variables[2]`), as the current
+    // core's `variables`: its variable, or the entries of the tuple of them
+    // a function of several takes.
+    shape_row(
+        &[ComponentType::Function, ComponentType::Derivative],
+        "variables",
+        SymKind::EntriesList,
+        &["variablesExpr"],
     ),
     echo(FUNCTIONS, "xScale", "1"),
     echo(FUNCTIONS, "yScale", "1"),

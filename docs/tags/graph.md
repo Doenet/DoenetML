@@ -3301,6 +3301,265 @@ steps:
 ```
 
 ```yaml case
+name: a math extended into another graph shares its anchor and its style, and an extend of its value has its own
+principle: [REFERENCES-1.5, INHERITANCE-1.5, INHERITANCE-1.13]
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red"/></setup>
+    <graph><math styleNumber="2" name="m1">x^2</math><math styleNumber="3" anchor="(3,4)" name="m2">x^3</math></graph>
+    <graph><math extend="$m1" name="m1a"/><math extend="$m2" name="m2a"/></graph>
+    <graph><math extend="$m1.value" name="m1b"/><math extend="$m2.value" name="m2b"/></graph>
+    <p><math extend="$m1" name="m1c"/> <math extend="$m2" name="m2c"/></p>
+    <p><math extend="$m1.value" name="m1d"/> <math extend="$m2.value" name="m2d"/></p>
+expect:
+    shows: "[graph: math, math] [graph: math, math] [graph: math, math] x^{2} x^{3} x^{2} x^{3}"
+    renders:
+        m1: { anchor: [0, 0], textColor: green }
+        m2: { anchor: [3, 4], textColor: red }
+        m1a: { anchor: [0, 0], textColor: green }
+        m2a: { anchor: [3, 4], textColor: red }
+        m1b: { anchor: [0, 0], textColor: black }
+        m2b: { anchor: [0, 0], textColor: black }
+        m1c: { textColor: green }
+        m2c: { textColor: red }
+        m1d: { textColor: black }
+        m2d: { textColor: black }
+    references:
+        - { ref: $m1.styleNumber, value: 2 }
+        - { ref: $m2.styleNumber, value: 3 }
+        - { ref: $m1a.styleNumber, value: 2 }
+        - { ref: $m2a.styleNumber, value: 3 }
+        - { ref: $m1c.styleNumber, value: 2 }
+        - { ref: $m2c.styleNumber, value: 3 }
+        - { ref: $m1b.styleNumber, value: 0 }
+        - { ref: $m2b.styleNumber, value: 0 }
+        - { ref: $m1d.styleNumber, value: 0 }
+        - { ref: $m2d.styleNumber, value: 0 }
+steps:
+    - do: drag
+      name: m1
+      to: [-2, 3]
+      expect:
+          renders:
+              m1: { anchor: [-2, 3] }
+              m1a: { anchor: [-2, 3] }
+              m2a: { anchor: [3, 4] }
+              m1b: { anchor: [0, 0] }
+    - do: drag
+      name: m2a
+      to: [-8, 2]
+      expect:
+          renders:
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m1a: { anchor: [-2, 3] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m1b
+      to: [-6, 3]
+      expect:
+          renders:
+              m1: { anchor: [-2, 3] }
+              m1a: { anchor: [-2, 3] }
+              m1b: { anchor: [-6, 3] }
+              m2b: { anchor: [0, 0] }
+    - do: drag
+      name: m2b
+      to: [-5, -4]
+      expect:
+          renders:
+              m2: { anchor: [-8, 2] }
+              m2a: { anchor: [-8, 2] }
+              m2b: { anchor: [-5, -4] }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "styleNumber has no value on a math or its extends"
+        fails:
+            - "after the load: $m1.styleNumber is"
+            - "after the load: $m2.styleNumber is"
+            - "after the load: $m1a.styleNumber is"
+            - "after the load: $m2a.styleNumber is"
+            - "after the load: $m1c.styleNumber is"
+            - "after the load: $m2c.styleNumber is"
+            - "after the load: $m1b.styleNumber is"
+            - "after the load: $m2b.styleNumber is"
+            - "after the load: $m1d.styleNumber is"
+            - "after the load: $m2d.styleNumber is"
+```
+
+```yaml case
+name: a math's anchor, position, draggable, fixed and fixLocation from inputs, and inputs bound to each of them
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1, INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <math name="item1" anchor="$a1" positionFromAnchor="$pos1" draggable="$d1" fixed="$f1" fixLocation="$fl1">x^2/3</math>
+        <math name="item2">e^(-x^2)</math>
+    </graph>
+    <mathInput name="a1" prefill="(1,3)"/><mathInput name="a2" bindValueTo="$item2.anchor"/>
+    <textInput name="pos1" prefill="upperRight"/><textInput name="pos2" bindValueTo="$item2.positionFromAnchor"/>
+    <booleanInput name="d1" prefill="true"/><booleanInput name="d2" bindValueTo="$item2.draggable"/>
+    <booleanInput name="f1"/><booleanInput name="f2" bindValueTo="$item2.fixed"/>
+    <booleanInput name="fl1"/><booleanInput name="fl2" bindValueTo="$item2.fixLocation"/>
+expect:
+    renders:
+        item1: { kind: math, anchor: [1, 3], positionFromAnchor: upperright, movable: true }
+        item2: { kind: math, anchor: [0, 0], positionFromAnchor: center, movable: true }
+    showsOf: [ { name: pos2, shows: "[center]" }, { name: d2, shows: "[true]" }, { name: f2, shows: "[false]" }, { name: fl2, shows: "[false]" } ]
+steps:
+    - { do: drag, name: item1, to: [-2, 5], expect: { showsOf: [ { name: a1, shows: "[(-2, 5)]" } ], renders: { item1: { anchor: [-2, 5] } } } }
+    - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
+    - { do: typeMath, name: a1, value: "(6,7)", expect: { renders: { item1: { anchor: [6, 7] } } } }
+    - { do: typeMath, name: a2, value: "(8,9)", expect: { renders: { item2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pos1, value: lowerLeft, expect: { renders: { item1: { positionFromAnchor: lowerleft } } } }
+    - { do: typeText, name: pos2, value: lowerRight, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: d1, value: false, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: d2, value: false, expect: { renders: { item2: { movable: false } } } }
+    - { do: drag, name: item1, to: [-10, -9], expect: { renders: { item1: { anchor: [6, 7] } } } }
+    - { do: drag, name: item2, to: [-8, -7], expect: { renders: { item2: { anchor: [8, 9] } } } }
+    - { do: setBoolean, name: d1, value: true, expect: { renders: { item1: { movable: true } } } }
+    - { do: setBoolean, name: d2, value: true, expect: { renders: { item2: { movable: true } } } }
+    - { do: drag, name: item1, to: [-10, -9], expect: { renders: { item1: { anchor: [-10, -9] } } } }
+    - { do: drag, name: item2, to: [-8, -7], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: setBoolean, name: fl1, value: true, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: fl2, value: true, expect: { renders: { item2: { movable: false } } } }
+    - { do: typeMath, name: a1, value: "(1,2)", expect: { renders: { item1: { anchor: [1, 2] } } } }
+    - { do: typeMath, name: a2, value: "(3,4)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: drag, name: item1, to: [4, 6], expect: { renders: { item1: { anchor: [1, 2] } } } }
+    - { do: drag, name: item2, to: [7, 8], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: typeText, name: pos1, value: top, expect: { renders: { item1: { positionFromAnchor: top } } } }
+    - { do: typeText, name: pos2, value: bottom, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: f1, value: true, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: f2, value: true, expect: { showsOf: [ { name: f2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
+    - { do: typeMath, name: a1, value: "(5,6)", expect: { renders: { item1: { anchor: [5, 6] } } } }
+    - { do: typeMath, name: a2, value: "(7,8)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: typeText, name: pos1, value: right, expect: { renders: { item1: { positionFromAnchor: right } } } }
+    - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: fl1, value: false, expect: { renders: { item1: { movable: false } } } }
+    - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
+    - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
+    - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+expectedFailures:
+    cells:
+        ref: "#4238, #4237, #4665, #4666"
+        reason: "a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the math, and fixLocation doesn't refuse a bound anchor; a drag writes back only the x of an anchor from an input; a math has no draggable property (an error at the reference, and the bound input is false)"
+        fails:
+            - "after the load: d2 shows"
+            - "after the load: renders item1: positionFromAnchor"
+            - "after step 1 (drag): a1 shows"
+            - "after step 1 (drag): renders item1: anchor"
+            - "after step 5 (typeText): renders item1: positionFromAnchor"
+            - "after step 6 (typeText): renders item2: positionFromAnchor"
+            - "after step 7 (setBoolean): renders item1: movable"
+            - "after step 8 (setBoolean): renders item2: movable"
+            - "after step 9 (drag): renders item1: anchor"
+            - "after step 10 (drag): renders item2: anchor"
+            - "after step 13 (drag): renders item1: anchor"
+            - "after step 15 (setBoolean): renders item1: movable"
+            - "after step 16 (setBoolean): renders item2: movable"
+            - "after step 18 (typeMath): renders item2: anchor"
+            - "after step 19 (drag): renders item1: anchor"
+            - "after step 20 (drag): renders item2: anchor"
+            - "after step 21 (typeText): renders item1: positionFromAnchor"
+            - "after step 22 (typeText): renders item2: positionFromAnchor"
+            - "after step 23 (setBoolean): renders item1: movable"
+            - "after step 24 (setBoolean): renders item2: movable"
+            - "after step 26 (typeMath): renders item2: anchor"
+            - "after step 27 (typeText): renders item1: positionFromAnchor"
+            - "after step 28 (typeText): renders item2: positionFromAnchor"
+            - "after step 29 (setBoolean): renders item1: movable"
+            - "after step 31 (setBoolean): renders item2: movable"
+            - "after step 32 (drag): renders item2: anchor"
+            - 'unexpected error cells-unknown-prop at "$item2.draggable"'
+```
+
+```yaml case
+name: a number's anchor, position, draggable, fixed and fixLocation from inputs, and inputs bound to each of them
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1, INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <number name="item1" anchor="$a1" positionFromAnchor="$pos1" draggable="$d1" fixed="$f1" fixLocation="$fl1">3</number>
+        <number name="item2">5</number>
+    </graph>
+    <mathInput name="a1" prefill="(1,3)"/><mathInput name="a2" bindValueTo="$item2.anchor"/>
+    <textInput name="pos1" prefill="upperRight"/><textInput name="pos2" bindValueTo="$item2.positionFromAnchor"/>
+    <booleanInput name="d1" prefill="true"/><booleanInput name="d2" bindValueTo="$item2.draggable"/>
+    <booleanInput name="f1"/><booleanInput name="f2" bindValueTo="$item2.fixed"/>
+    <booleanInput name="fl1"/><booleanInput name="fl2" bindValueTo="$item2.fixLocation"/>
+expect:
+    renders:
+        item1: { kind: number, anchor: [1, 3], positionFromAnchor: upperright, movable: true }
+        item2: { kind: number, anchor: [0, 0], positionFromAnchor: center, movable: true }
+    showsOf: [ { name: pos2, shows: "[center]" }, { name: d2, shows: "[true]" }, { name: f2, shows: "[false]" }, { name: fl2, shows: "[false]" } ]
+steps:
+    - { do: drag, name: item1, to: [-2, 5], expect: { showsOf: [ { name: a1, shows: "[(-2, 5)]" } ], renders: { item1: { anchor: [-2, 5] } } } }
+    - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
+    - { do: typeMath, name: a1, value: "(6,7)", expect: { renders: { item1: { anchor: [6, 7] } } } }
+    - { do: typeMath, name: a2, value: "(8,9)", expect: { renders: { item2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pos1, value: lowerLeft, expect: { renders: { item1: { positionFromAnchor: lowerleft } } } }
+    - { do: typeText, name: pos2, value: lowerRight, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: d1, value: false, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: d2, value: false, expect: { renders: { item2: { movable: false } } } }
+    - { do: drag, name: item1, to: [-10, -9], expect: { renders: { item1: { anchor: [6, 7] } } } }
+    - { do: drag, name: item2, to: [-8, -7], expect: { renders: { item2: { anchor: [8, 9] } } } }
+    - { do: setBoolean, name: d1, value: true, expect: { renders: { item1: { movable: true } } } }
+    - { do: setBoolean, name: d2, value: true, expect: { renders: { item2: { movable: true } } } }
+    - { do: drag, name: item1, to: [-10, -9], expect: { renders: { item1: { anchor: [-10, -9] } } } }
+    - { do: drag, name: item2, to: [-8, -7], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: setBoolean, name: fl1, value: true, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: fl2, value: true, expect: { renders: { item2: { movable: false } } } }
+    - { do: typeMath, name: a1, value: "(1,2)", expect: { renders: { item1: { anchor: [1, 2] } } } }
+    - { do: typeMath, name: a2, value: "(3,4)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: drag, name: item1, to: [4, 6], expect: { renders: { item1: { anchor: [1, 2] } } } }
+    - { do: drag, name: item2, to: [7, 8], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: typeText, name: pos1, value: top, expect: { renders: { item1: { positionFromAnchor: top } } } }
+    - { do: typeText, name: pos2, value: bottom, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: f1, value: true, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: f2, value: true, expect: { showsOf: [ { name: f2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
+    - { do: typeMath, name: a1, value: "(5,6)", expect: { renders: { item1: { anchor: [5, 6] } } } }
+    - { do: typeMath, name: a2, value: "(7,8)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: typeText, name: pos1, value: right, expect: { renders: { item1: { positionFromAnchor: right } } } }
+    - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: fl1, value: false, expect: { renders: { item1: { movable: false } } } }
+    - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
+    - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
+    - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+expectedFailures:
+    cells:
+        ref: "#3508, #4238, #4237, #4665"
+        reason: "a number has no anchor or draggable property (an error at each reference, and the bound inputs are empty or false); a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the number; a drag writes back only the x of an anchor from an input"
+        fails:
+            - "after the load: d2 shows"
+            - "after the load: renders item1: positionFromAnchor"
+            - "after step 1 (drag): a1 shows"
+            - "after step 1 (drag): renders item1: anchor"
+            - "after step 2 (drag): a2 shows"
+            - "after step 4 (typeMath): renders item2: anchor"
+            - "after step 5 (typeText): renders item1: positionFromAnchor"
+            - "after step 6 (typeText): renders item2: positionFromAnchor"
+            - "after step 7 (setBoolean): renders item1: movable"
+            - "after step 8 (setBoolean): renders item2: movable"
+            - "after step 9 (drag): renders item1: anchor"
+            - "after step 10 (drag): renders item2: anchor"
+            - "after step 13 (drag): renders item1: anchor"
+            - "after step 15 (setBoolean): renders item1: movable"
+            - "after step 16 (setBoolean): renders item2: movable"
+            - "after step 19 (drag): renders item1: anchor"
+            - "after step 20 (drag): renders item2: anchor"
+            - "after step 21 (typeText): renders item1: positionFromAnchor"
+            - "after step 22 (typeText): renders item2: positionFromAnchor"
+            - "after step 23 (setBoolean): renders item1: movable"
+            - "after step 24 (setBoolean): renders item2: movable"
+            - "after step 26 (typeMath): renders item2: anchor"
+            - "after step 27 (typeText): renders item1: positionFromAnchor"
+            - "after step 28 (typeText): renders item2: positionFromAnchor"
+            - "after step 29 (setBoolean): renders item1: movable"
+            - "after step 31 (setBoolean): renders item2: movable"
+            - "after step 32 (drag): renders item2: anchor"
+            - 'unexpected error cells-unknown-prop at "$item2.anchor"'
+            - 'unexpected error cells-unknown-prop at "$item2.draggable"'
+```
+
+```yaml case
 name: a label written in a graph is drawn at its anchor, with its math, and a drag moves the point it is anchored at
 doenetML: |
     <graph>

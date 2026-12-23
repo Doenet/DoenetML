@@ -683,18 +683,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: '1 1' }] } }
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: d, shows: '3 6' }] } }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over a list of points is refused"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
 ```
 
 ```yaml case
@@ -2440,8 +2428,8 @@ expect:
         - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
 expectedFailures:
     cells:
-        ref: "#4346"
-        reason: "a repeat over two references is refused"
+        ref: "ADR 0012 (amended 2026-12-23)"
+        reason: "accepted divergence: the repeat's count is two whatever the number is, so no loop is reported; only a count that reads a number it decides is a cycle (ADR 0012, amendment of 2026-12-23)"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
 ```
@@ -2595,7 +2583,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#1499"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "an index past the end, decided by a value, has no info"
         fails:
             - 'after the load: no info at "$l[4]"'

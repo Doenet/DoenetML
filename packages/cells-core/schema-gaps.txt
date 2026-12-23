@@ -39,7 +39,6 @@
 *@disableAfterCorrect              #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
-*@displayWithAngleBrackets         #2866
 *@dz                               #2866
 *@expandOnCompare                  #2866
 *@extrapolateBackward              #2866
@@ -55,14 +54,11 @@
 *@markers                          #2866
 *@matchBlanks                      #2866
 *@matchByExactPositions            #2866
-*@matchCase                        #2866
-*@matchWholeWord                   #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
-*@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
 *@renderMode                       #2866
@@ -70,7 +66,6 @@
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
-*@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
@@ -104,7 +99,6 @@
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
-*.excludeMatches                   #2866
 *.expand                           #2866
 *.expandSpecified                  #2866
 *.extrapolateBackwardMode          #2866
@@ -146,8 +140,6 @@
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
-*.prefillDenominator               #2866
-*.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.removedFunctionNames             #2866
 *.resetFunctionNames               #2866
@@ -158,7 +150,6 @@
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
-*.valueToRecordOnSubmit            #2866
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
@@ -234,22 +225,11 @@ ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
 chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@closed                       #2866
-chart@decorative                   #2866
-chart@displayMode                  #2866
-chart@horizontalAlign              #2866
-chart@layout                       #2866
-chart@showBorder                   #2866
-chart@size                         #2866
-chart@width                        #2866
 chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
-chart.shortDescription             #2866
-chart.size                         #2866
-chart.width                        #2866
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -360,7 +340,6 @@ curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
 derivative.text                    #2866
-derivative.variables               #2866
 electronConfiguration@anchor       #2866
 electronConfiguration@assumptions  #2866
 electronConfiguration@createIntervals #2866
@@ -413,7 +392,6 @@ fractionInput.text                 #2866
 function@applyStyleToLabel         #2866
 function.latex                     #2866
 function.text                      #2866
-function.variables                 #2866
 functionIterates@asList            #2866
 functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866
@@ -534,16 +512,8 @@ pretzel@showCorrectness            #2866
 product@assumptions                #2866
 product@createIntervals            #2866
 product@createVectors              #2866
-rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
-rectangle@allowTranslation         #2866
-rectangle@minShrink                #2866
-rectangle@preserveSimilarity       #2866
-rectangle@rigid                    #2866
-rectangle@rotateAround             #2866
-rectangle@rotationCenter           #2866
-rectangle@rotationVertex           #2866
 ref.text                           #2866
 regionHalfPlane@applyStyleToLabel  #2866
 regularPolygon@allowDilation       #2866
@@ -662,9 +632,7 @@ xLabel@anchor                      #2866
 xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
-xLabel.latex                       #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
-yLabel.latex                       #2866

@@ -734,7 +734,11 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(is_name) = doc.attr_text(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
     {
-        return name_as_label(doc, c);
+        // The property, which a write changes; a clone's or a copy's
+        // that names nothing of its own reads its referent's name.
+        return written_label(r, c, true)
+            .filter(|l| !l.is_empty())
+            .unwrap_or_else(|| name_as_label(doc, c));
     }
     if let Some(referent) = doc.components.referent(c) {
         return label_of(r, referent);
@@ -752,7 +756,22 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(answer) = sole_input_of(doc, c) {
         return label_of(r, answer);
     }
-    String::new()
+    written_label(r, c, false).unwrap_or_default()
+}
+
+/// The `label` property, where the label is a value a reader or an
+/// `updateValue` may change (#2984): its name made a label (`named`), on
+/// any type with one, or a button's or an input's empty label where
+/// nothing else gives one (`plan_label`).
+fn written_label(r: &mut Reader<'_>, c: CompIdx, named: bool) -> Option<String> {
+    let ty = r.doc.component_type(c);
+    let pi = ty.prop_index("label")?;
+    if ty.prop_defs()[pi].from != crate::components::PropFrom::Display
+        || !(named || ty.is_button() || ty.is_input())
+    {
+        return None;
+    }
+    Some(r.text(c, "label"))
 }
 
 /// The component whose own `<label>` child is `c`'s label, as `label_of`
@@ -809,6 +828,16 @@ fn sole_input_of(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
 pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
+    // A label of one literal text holds it as a value a write through the
+    // label changes (`<textInput>$P.label</textInput>`, #3398): drawn as
+    // its value, which the view follows.
+    if is_tag(doc, c, "label")
+        && matches!(&doc.children(c).collect::<Vec<_>>()[..], [Child::Text(_)])
+        && let Some(cell) = prop_cell(doc, c, "value")
+        && !r.cell(cell).is_nan()
+    {
+        return r.text(c, "value");
+    }
     let mut out = String::new();
     for child in doc.children(c) {
         let piece = match child {

@@ -312,6 +312,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     // A matrix input's.
     ("prefill", Is(C::Math)),
     ("defaultEntry", Is(C::Math)),
+    // A fraction input's boxes' prefills.
+    ("prefillNumerator", Is(C::Math)),
+    ("prefillDenominator", Is(C::Math)),
     ("bound", Is(C::Math)),
     // Section-wide check work (ADR 0097): a container's and an answer's.
     ("sectionWideCheckWork", Is(C::Boolean)),
@@ -865,6 +868,7 @@ impl ComponentType {
                 ("value", Is(Boolean)),
                 ("patternMatches", Is(Math)),
                 ("numMatches", Is(Integer)),
+                ("excludeMatches", Is(Math)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
             Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
@@ -1089,6 +1093,8 @@ impl ComponentType {
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
                 ("submittedIndices", ListOf(Integer)),
+                ("responseTexts", ListOf(Text)),
+                ("submittedTexts", ListOf(Text)),
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
@@ -1102,6 +1108,8 @@ impl ComponentType {
                 // as submitted (#3668).
                 ("responseEntries", ListOf(Text)),
                 ("submittedEntries", ListOf(Text)),
+                ("responseFlags", ListOf(Boolean)),
+                ("submittedFlags", ListOf(Boolean)),
             ],
             Award => &[
                 ("awarded", Is(Boolean)),
@@ -1285,6 +1293,8 @@ impl ComponentType {
                 ("variablesExpr", Code),
                 ("multiExpr", Code),
                 ("domainsExpr", Code),
+                // An interval per variable, as the current core's.
+                ("domain", ListOf(Math)),
             ],
 
             // Lists and structure.
@@ -1607,6 +1617,8 @@ impl ComponentType {
                 ("aspectRatio", Is(Number)),
                 ("barWidth", Is(Number)),
                 ("title", Is(Text)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),

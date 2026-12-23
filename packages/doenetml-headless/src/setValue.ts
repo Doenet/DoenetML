@@ -94,7 +94,7 @@ export async function setValue(
         );
     }
 
-    await refuseIfDisabled(core, component, where);
+    await refuseIfDisabled(core, component, where, value);
 
     switch (component.componentType) {
         case "mathInput":
@@ -283,6 +283,7 @@ async function refuseIfDisabled(
     core: HeadlessCore,
     component: HeadlessComponent,
     where: string,
+    value: ValueToSet,
 ) {
     // An input or point that cannot change ignores the actions sent to it, so
     // a value set on one would silently not be there. A fixed input (`fixed`
@@ -295,7 +296,10 @@ async function refuseIfDisabled(
             "draggable",
         ]);
     if (component.componentType === "point") {
-        if (fixed === true || fixLocation === true || draggable === false) {
+        if (
+            (fixed === true || fixLocation === true || draggable === false) &&
+            !(await pointHas(core, component, value))
+        ) {
             throw new HeadlessError(
                 "targetDisabled",
                 `${where} is a point that cannot be moved (fixed, its location fixed, or not draggable).`,
@@ -312,6 +316,18 @@ async function refuseIfDisabled(
             `${where} is fixed, so it does not take a value.`,
         );
     }
+}
+
+/** Whether point `component` is where `value` would put it: a move that
+ * changes nothing, which a fixed point, or one whose location comes from a
+ * fixed one (INHERITANCE-1.6), does not refuse. */
+async function pointHas(
+    core: HeadlessCore,
+    component: HeadlessComponent,
+    value: ValueToSet,
+) {
+    const { xs } = await core.readProperties(component.componentIdx, ["xs"]);
+    return same(value, xs);
 }
 
 /**
@@ -387,19 +403,31 @@ async function typeMath(
     where: string,
 ) {
     const before = await readProperty(core, componentIdx, "value");
-    await send(core, where, {
-        componentIdx,
-        actionName: "updateRawValue",
-        args: { rawRendererValue: latex },
-    });
+    // A keystroke of what the input already holds changes nothing, so a
+    // refusal of it (an input bound to a fixed component) is no refusal.
+    const holds =
+        String(before) === latex.trim() ||
+        same(latex, await readProperty(core, componentIdx, "latex"));
+    await send(
+        core,
+        where,
+        {
+            componentIdx,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: latex },
+        },
+        { alreadyHas: holds },
+    );
     // What was typed, as the math the input makes of it
     const typed = await readProperty(core, componentIdx, "immediateValue");
     await send(
         core,
         where,
         { componentIdx, actionName: "updateValue" },
-        { alreadyHas: same(typed, before) },
+        { alreadyHas: holds || same(typed, before) },
     );
+    // What it held already it keeps, taken or refused.
+    if (holds) return;
     await expectTaken(core, componentIdx, "value", typed, before, where);
 }
 

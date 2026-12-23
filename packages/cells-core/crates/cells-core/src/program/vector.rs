@@ -2696,6 +2696,33 @@ impl VecOp {
         }
     }
 
+    /// The input output `k` is as it is, where it is one: a vector's tail,
+    /// which its pair passes on. Such an output keeps a symbolic number
+    /// (ADR 0139); every other is cleared of one.
+    #[inline]
+    pub fn passes(&self, k: usize) -> Option<usize> {
+        match *self {
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let (j, second) = (k % d, k >= d);
+                match (by, second) {
+                    (
+                        PairBy::Offset
+                        | PairBy::Corner
+                        | PairBy::Mirror
+                        | PairBy::CornerMirror
+                        | PairBy::Points,
+                        false,
+                    )
+                    | (PairBy::Back, true) => Some(j),
+                    (PairBy::Points, true) => Some(d + j),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
     /// Forward evaluation. `inp` holds the input values, `out` receives
     /// `n_out()` values; every output is missing when an input is and the
     /// operator is strict in it ([`VecOp::strict_in_missing`]).
@@ -2856,7 +2883,13 @@ impl VecOp {
             }
             VecOp::SegmentMeasures => {
                 let (dx, dy) = (inp[2] - inp[0], inp[3] - inp[1]);
-                out[0] = dy / dx;
+                // The blank where a coordinate isn't a number, as where one
+                // is blank (lineSegment.slope, #3441).
+                out[0] = if dx.is_nan() || dy.is_nan() {
+                    crate::program::MISSING
+                } else {
+                    dy / dx
+                };
                 out[1] = fmath::hypot(dx, dy);
             }
             VecOp::Attract => {
@@ -3365,8 +3398,13 @@ impl VecOp {
                 let mut next = [0.0; 6];
                 next[..2 * d].copy_from_slice(&inp[..2 * d]);
                 for j in 0..d {
-                    let (asked_a, asked_b) = (desired[j].is_some(), desired[d + j].is_some());
-                    let (a, b) = (want(j), want(d + j));
+                    // A symbolic number asked for is no number to compute
+                    // with: the end stays as it is (ADR 0139).
+                    let asked =
+                        |k: usize| desired[k].is_some_and(|v| super::symbolic_handle(v).is_none());
+                    let (asked_a, asked_b) = (asked(j), asked(d + j));
+                    let end = |k: usize| if asked(k) { want(k) } else { cur[k] };
+                    let (a, b) = (end(j), end(d + j));
                     let q = inp[d + j];
                     let (np, nq) = match by {
                         PairBy::Offset => (a, if asked_b { b - a } else { q }),
@@ -3392,12 +3430,15 @@ impl VecOp {
                     return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
                 // One coordinate (a rectangle's axis), or three (a
-                // vector's, #2989): each input written apart.
-                if next[..2 * d].iter().any(|v| !v.is_finite()) {
+                // vector's, #2989): each input written apart. An input
+                // left as it is (a coordinate that isn't a number, a
+                // symbolic number) doesn't block the others.
+                let kept = |i: usize| next[i].to_bits() == inp[i].to_bits();
+                if (0..2 * d).any(|i| !kept(i) && !next[i].is_finite()) {
                     return false;
                 }
                 for i in 0..2 * d {
-                    if next[i] != inp[i] {
+                    if !kept(i) && next[i] != inp[i] {
                         out.write(inputs[i], next[i]);
                     }
                 }
@@ -3570,6 +3611,34 @@ fn write_points(
 }
 
 /// One coordinate of a [`VecOp::Pair`]'s two outputs from its inputs'.
+/// [`pair`] over maths, for a pair one of whose coordinates is a
+/// symbolic number (ADR 0139).
+pub(crate) fn pair_math(
+    by: PairBy,
+    p: math_expressions::Expr,
+    q: math_expressions::Expr,
+) -> (math_expressions::Expr, math_expressions::Expr) {
+    use math_expressions::Expr;
+    let neg = |e: Expr| Expr::Neg(Box::new(e));
+    let half = |e: Expr| Expr::Div(Box::new(e), Box::new(crate::sym::engine::number(2.0)));
+    match by {
+        PairBy::Offset | PairBy::Corner => (p.clone(), Expr::Add(vec![p, q])),
+        PairBy::Back => (Expr::Add(vec![p.clone(), neg(q)]), p),
+        PairBy::Mirror | PairBy::CornerMirror => (
+            p.clone(),
+            Expr::Add(vec![
+                Expr::Mul(vec![crate::sym::engine::number(2.0), q]),
+                neg(p),
+            ]),
+        ),
+        PairBy::Center => (
+            Expr::Add(vec![p.clone(), neg(half(q.clone()))]),
+            Expr::Add(vec![p, half(q)]),
+        ),
+        PairBy::Points => (p, q),
+    }
+}
+
 fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
     match by {
         PairBy::Offset | PairBy::Corner => (p, p + q),

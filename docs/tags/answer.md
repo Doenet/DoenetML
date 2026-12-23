@@ -5289,13 +5289,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
+        reason: "each iteration is a response, but the when compares the iterations' submitted values, whose `$mi` evaluates blank, so the credit is 0"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
@@ -5843,14 +5839,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
             - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
             - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
-    cells:
-        ref: "#3686"
-        reason: "no warning at forAnswer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
@@ -6015,16 +6003,6 @@ steps:
     - { do: typeMath, name: mi, value: y, expect: {} }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[answer] y hi false | x hi true 1" } }
     - { do: reload, expect: { shows: "[answer] y hi false | x hi true 1" } }
-expectedFailures:
-    cells:
-        ref: "#3688"
-        reason: "a text response's field is typed as a math, so the text made from it is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (setBoolean): shows"
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case
