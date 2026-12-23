@@ -576,6 +576,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         walking: RefId::NONE,
         next_elem: false,
         next_pick: false,
+        next_option: None,
         order_index: FxMap::default(),
         engine: None,
         need: None,
@@ -666,6 +667,9 @@ pub(super) struct Stamp<'c> {
     /// name of a select of one option then names its element there, a
     /// select whose pick it is (#3894).
     pub(super) next_pick: bool,
+    /// The option template the step after a pick names
+    /// ([`Step::InOption`]), if it names one.
+    pub(super) next_option: Option<TemplateId>,
     /// Each component's position in `order`, which an unnamed one is
     /// shown by.
     pub(super) order_index: FxMap<Comp, u32>,
@@ -1575,9 +1579,19 @@ impl<'c> Stamp<'c> {
                 // One math whose tuple is known only as the document runs
                 // (a math input, an entry an input chooses): its entry
                 // `j + 1`, the blank past its entries (#3444).
-                if let &[Some(node)] = nodes.as_slice()
-                    && let Some(expr) = self.math_target(node)
-                {
+                // A text is the math it writes, parsed in the tick, as a
+                // `<point>` reads it (CORE-REQUESTS row 152), as the build
+                // reads it.
+                let one = match *nodes.as_slice() {
+                    [Some(node)] if self.value_type(node) == PortType::Text => {
+                        let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![node]);
+                        self.label(parsed, node, &label);
+                        Some(parsed)
+                    }
+                    [Some(node)] => self.math_target(node),
+                    _ => None,
+                };
+                if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
                     let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
                     self.label(s, expr, &label);

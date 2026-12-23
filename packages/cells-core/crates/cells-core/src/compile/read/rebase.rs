@@ -139,11 +139,17 @@ impl<'a> SourceReader<'a> {
             let want = down - inner_plan.hops;
             let mut entered = 0;
             let mut prefix = Vec::new();
-            for step in &path_plan.steps {
+            let mut steps = path_plan.steps.iter().peekable();
+            while let Some(step) = steps.next() {
                 prefix.push(step.clone());
                 if enters_template(step) {
                     entered += 1;
                     if entered == want {
+                        // The pick as one option's goes with the pick
+                        // (#3894).
+                        if let Some(&next @ Step::InOption(_)) = steps.peek() {
+                            prefix.push(next.clone());
+                        }
                         break;
                     }
                 }
@@ -299,6 +305,7 @@ impl<'a> SourceReader<'a> {
                 },
                 SymText::Leaf(p) => SymText::Leaf(self.rebase_ref(ar, path, down, p)),
                 SymText::Spelled(s) => SymText::Spelled(s),
+                SymText::SpelledAs(s, opts) => SymText::SpelledAs(s, opts),
             };
             ar.sym_text.insert(new, text);
         }

@@ -181,10 +181,11 @@ expectedFailures:
         ref: "#3371"
         reason: "an array from an input is an error at the point, not a blank coordinate with an info, and the drag throws"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<point name=\"P\">$mi</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
+            - "after step 3 (drag): shows"
+            - "after step 3 (drag): renders P: coords"
 ```
 
 ```yaml case
@@ -262,11 +263,7 @@ expectedFailures:
         reason: "a vector held in a math gives no coordinates"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$m</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$n</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point coords=\"$m\"/>"'
             - 'after the load: unexpected error cells-bad-math at "<point>$m + (1,1)</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector>$m</vector>"'
 ```
 
 ```yaml case
@@ -1855,6 +1852,19 @@ expectedFailures:
         reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change"
         fails:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
+```
+
+```yaml case
+name: a point held to a repeat's points equals the one it is on, compared with each in another repeat, as it is dragged
+principle: VALUES-1.1
+doenetML: |
+    <graph><repeatForSequence name="pts" from="1" to="4" valueName="k"><point>($k, 0)</point></repeatForSequence><point name="P">(1.1, 0.2)<constrainTo>$pts</constrainTo></point></graph>
+    <p name="p"><repeatForSequence from="1" to="4" valueName="j"><boolean>$P = <point>$pts[$j]</point></boolean></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "true, false, false, false" }]
+    renders: { P: { coords: [1, 0] } }
+steps:
+    - { do: drag, name: P, to: [3.2, 1], expect: { showsOf: [{ name: p, shows: "false, false, true, false" }], renders: { P: { coords: [3, 0] } } } }
 ```
 
 ```yaml case

@@ -160,6 +160,7 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
+        settled.description_refs = description_refs(dast);
         Outlining {
             dast,
             settled,
@@ -742,8 +743,9 @@ impl<'a> Outlining<'a> {
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR
         // 0041, decision 2), told from what its attributes hold: literal
-        // numbers, or, for a sequence of letters or math, any text with no
-        // reference, whose count the compile counts (ADR 0074). Its
+        // numbers or constant math, or, for a sequence of letters or math,
+        // any text with no reference, whose count the compile counts (ADR
+        // 0074). Its
         // `length` is a number whatever its type.
         let typed = match d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a)) {
             Some(t) => crate::components::values::typed_sequence::SeqKind::of(Some(&t)),
@@ -758,6 +760,13 @@ impl<'a> Outlining<'a> {
                             || text
                                 .split_whitespace()
                                 .all(|x| x.parse::<f64>().is_ok_and(f64::is_finite))
+                            // Constant math (`1000+0.3`, `2pi`), its value:
+                            // counted when compiled, so a count past the
+                            // limit is refused there, not cut short where
+                            // it runs (#4348).
+                            || (attr != "exclude"
+                                && crate::compile::constant_math(text.trim())
+                                    .is_some_and(f64::is_finite))
                     })
                 })
             })
@@ -1653,4 +1662,40 @@ fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
         }
         scope = tpl.elems[scope.index()].name_scope;
     }
+}
+
+/// The references to a `<description>` (`$d`) in `dast`, told from the
+/// source: one name, no index or prop, every element of that name a
+/// `<description>` (#4134). Nothing is allocated for a source with no
+/// named `<description>`.
+fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
+    let literal_name = |n: NodeId| -> Option<&str> {
+        let a = dast.attr_peek(n, "name")?;
+        match dast.attr_children(a) {
+            [c] if dast.kind(*c) == NodeKind::Text => Some(dast.str(*c).trim()),
+            _ => None,
+        }
+    };
+    let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
+    let mut names: crate::fx::HashSet<&str> = elements()
+        .filter(|&n| dast.str(n) == "description")
+        .filter_map(literal_name)
+        .collect();
+    if names.is_empty() {
+        return Default::default();
+    }
+    for n in elements() {
+        if dast.str(n) != "description"
+            && let Some(name) = literal_name(n)
+        {
+            names.remove(name);
+        }
+    }
+    NodeId::below(dast.len())
+        .filter(|&m| {
+            dast.kind(m) == NodeKind::Macro
+                && !dast.macro_has_index(m)
+                && matches!(dast.macro_path(m), &[name] if names.contains(dast.strings.get(name)))
+        })
+        .collect()
 }

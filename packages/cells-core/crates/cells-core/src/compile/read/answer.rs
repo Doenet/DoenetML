@@ -833,6 +833,7 @@ impl SourceReader<'_> {
                 Step::Item(c, ix) => write!(s, "/{c:?}[{}]", index(ix)?).ok()?,
                 Step::Iface(c, names) => write!(s, "/{c:?}{names:?}").ok()?,
                 Step::Named(map) => write!(s, "/n{map:?}").ok()?,
+                Step::InOption(b) => write!(s, "/o{}", b.index()).ok()?,
                 Step::Nothing => return None,
             }
         }

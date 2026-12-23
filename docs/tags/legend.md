@@ -414,7 +414,8 @@ expectedFailures:
         ref: "#3989"
         reason: "position is refused, with an error box at the whole legend"
         fails:
-            - "after the load: $lg.position is"
+            - "after the load: shows"
+            - "after the load: no error at \"position=\\\"middle\\\"\""
 ```
 
 ## What a legend holds

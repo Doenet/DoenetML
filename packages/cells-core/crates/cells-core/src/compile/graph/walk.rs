@@ -45,6 +45,10 @@ impl<'c> Stamp<'c> {
         for (si, step) in plan.steps.iter().enumerate() {
             let to_iface = matches!(plan.steps.get(si + 1), Some(Step::Iface(..)));
             self.next_elem = matches!(plan.steps.get(si + 1), Some(Step::Elem(_)));
+            self.next_option = match plan.steps.get(si + 1) {
+                Some(Step::InOption(b)) => Some(*b),
+                _ => None,
+            };
             self.next_pick = matches!(
                 plan.steps.get(si + 1),
                 Some(Step::Item(Collection::Picks, _))
@@ -115,6 +119,8 @@ impl<'c> Stamp<'c> {
         }
         match step {
             Step::Nothing => At::Missing,
+            // The pick as one option's: entered by the pick step.
+            Step::InOption(_) => cur,
             // A name in a gathered item: in its original, the element of
             // that name planning found for the original's element.
             Step::Named(map) => {
@@ -368,6 +374,11 @@ impl<'c> Stamp<'c> {
         let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
             return At::Missing;
         };
+        // The pick as one option's (a copy of a pick of a select of
+        // several, #3894): that option's template.
+        if let Some(b) = self.next_option {
+            return At::Iter(b);
+        }
         // An element of a pick of a select of one option: that option's,
         // in whichever pick (a cloned pick's content, #3894).
         if self.next_elem

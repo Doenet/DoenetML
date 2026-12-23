@@ -1,6 +1,0 @@
-{
-    "reference/row_matrix.mdx#69aaaee26f": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'referencesAreFunctionSymbols' is not supported on <row> in this core: nothing reads it, so the tag is made without it"
-    }
-}

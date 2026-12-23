@@ -252,3 +252,51 @@ fn a_text_chosen_by_a_cell_is_text() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "b");
 }
+
+/// A sequence of a few hundred values loads (#4348: one of 254 stopped
+/// the core), and one past the limit is refused at load, its count
+/// counted from constant math too (`to="1000+0.3"`), never cut short
+/// where it runs.
+#[test]
+fn a_long_sequence_loads_and_one_past_the_limit_is_refused() {
+    let doc = load(
+        r#"<sequence name="f" from="1" to="300" hide/><p name="p"><number>$f[300]</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "300");
+    let doc = load(r#"<sequence name="g" from="1" to="10+0.5" step="0.5" hide/><p name="p"><number>$g[20]</number></p>"#)
+        .unwrap();
+    assert_eq!(text(&doc, "p"), "10.5");
+    for src in [
+        r#"<sequence from="1" to="100000"/>"#,
+        r#"<sequence name="f" to="1000+0.3" step="0.1" hide/><p><number>$f[9994]</number></p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.message.contains("<sequence> of more than 1000 numbers")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// Every sequence counts its values one way (CHOICES-2.5, #3799): a count
+/// floating point leaves just below a whole number is that number, one
+/// not near a whole number is rounded down, and a count rounded up ends
+/// at `to` exactly; a run of whole numbers stays whole.
+#[test]
+fn a_count_rounded_up_ends_at_to_and_one_not_near_a_whole_number_is_rounded_down() {
+    let doc = load(
+        r#"<sequence name="e" from="0" to="0.3" step="0.1" hide/>
+           <sequence name="k" to="2.9999999999" hide/>
+           <p name="t"><sequence from="1000" to="1000.3" step="0.1"/></p>
+           <p name="w"><sequence from="1" to="(0.1+0.7)*10"/></p>
+           <p name="p"><number>10^17($e[4]-0.3)</number> <number>$k.numComponents</number> <number>10^10($k[1]-1.9999999999)</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "1000, 1000.1, 1000.2, 1000.3");
+    assert_eq!(text(&doc, "w"), "1, 2, 3, 4, 5, 6, 7, 8");
+    assert_eq!(text(&doc, "p"), "0 2 0");
+}
