@@ -7,5 +7,5 @@
         "key": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 },
         "Enter": { "max_ratio": 1.0, "tolerance_ms": 8, "min_ms": 8 }
     },
-    "bundle_brotli_bytes": 3523700
+    "bundle_brotli_bytes": 3755400
 }

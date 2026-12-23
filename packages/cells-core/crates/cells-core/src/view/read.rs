@@ -303,9 +303,12 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     // A row a copy of a list made, with no `hide` of its own, is hidden as
     // the copied list's row at its place is (LISTS-1.5): a reference to
     // the list keeps a hidden entry hidden. A made row writes nothing, so
-    // its `hide` of 0 is none of its own (ADR 0133).
-    let own = r.prop_cell(c, "hide").map(|cell| r.cell(cell));
-    if own.is_none_or(|v| v.is_nan() || v == 0.0)
+    // its `hide` of 0 is a constant, none of its own (ADR 0133). One whose
+    // `hide` is computed (a module copy's element, its source's `hide`
+    // read where the copy is) says for itself: its source's, read with
+    // the source's attributes, is not its (CORE-REQUESTS row 166).
+    let own = r.prop_cell(c, "hide").map(|cell| (cell, r.cell(cell)));
+    if own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const))
         && let Some(source) = copied_row(doc, c)
     {
         return hidden_by_hide(r, source);
@@ -318,6 +321,15 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         let v = r.cell(cell);
         if !v.is_nan() {
             return v != 0.0;
+        }
+        // Not given, but written on it as a literal: an answer's extend,
+        // whose props alias its referent's, is shown as it says (#4590).
+        if let Some(text) = doc.attr_text(at, "hide") {
+            match text.trim().to_ascii_lowercase().as_str() {
+                "" | "true" => return true,
+                "false" => return false,
+                _ => {}
+            }
         }
         // Made from its referent's value or a prop of it (`$mi` of an
         // input), not an extend of it: shown wherever it is

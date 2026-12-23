@@ -687,6 +687,36 @@ impl Reader<'_> {
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
         let given = self.module_attr(ar, t, e);
+        // A module's attribute written in another case than the name it
+        // declares is applied, with a warning at it, for one release
+        // (NAMES-2.2, #4462).
+        if let Some((module, a)) = given {
+            let d = self.dast;
+            let written = d.attr_name(a).to_string();
+            let declared = d.strings.get(self.outlined(t).elems[e.index()].name).trim();
+            let at = self.outlined(t).elems[module.index()].node;
+            if written != declared
+                && !ar
+                    .warnings
+                    .iter()
+                    .any(|w| w.node == Some(at) && w.attribute.as_deref() == Some(written.as_str()))
+            {
+                let mut warning = crate::diagnostics::Diagnostic::warning(
+                    "doenet-w0197",
+                    Some(at),
+                    format!(
+                        "Attribute names are case-sensitive: write `{declared}`, not `{written}`, on a `<module>`. It is applied for now, but will be an error in a later release."
+                    ),
+                );
+                warning.attribute = Some(written.clone());
+                warning.args = crate::diagnostics::texts([
+                    ("attribute", written),
+                    ("suggestion", declared.to_string()),
+                    ("componentType", "module".to_string()),
+                ]);
+                ar.warnings.push(warning);
+            }
+        }
         // One written with no value (PLACEMENT-1.3): a boolean is true, as
         // any boolean attribute written bare is; anything else needs a
         // value, so it is an error at the module, and the component keeps
@@ -747,6 +777,16 @@ impl Reader<'_> {
         }
         self.one_value_commas(node, self.outlined(t).elems[e.index()].component_type)?;
         let mut record = self.parse_node_record(ar, t, scope, node, planned_as)?;
+        // A list of a repeat written as its `extend` or `copy` alone: the
+        // reference is its content (names.md, #3015).
+        if self.settled().extend_as_content.contains(&(t, e))
+            && let Some(a) = self.dast.attr(node, "extend")
+        {
+            let kids = self.dast.attr_children(a);
+            let tag = self.dast.str(node);
+            record.children =
+                self.parse_children(ar, t, scope, kids, &planned_as.def().children, tag)?;
+        }
         if let Some(a) = given {
             let kids = self.dast.attr_children(a);
             let tag = self.dast.str(node);

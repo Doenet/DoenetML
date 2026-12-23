@@ -165,17 +165,7 @@ const TEXT_STYLE_KEYS: [&str; 4] = [
 /// list the core resolves that default as style 1, the list's `marker`
 /// counting as graphical (#4042, comment 7939327234).
 pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    let doc = r.doc;
-    let mut at = Some(c);
-    let mut written = false;
-    while let Some(k) = at {
-        if doc.attr_through(k, "styleNumber").is_some() {
-            written = true;
-            break;
-        }
-        at = doc.parent(k);
-    }
-    if !written {
+    if !r.doc.writes_style_number(c) {
         return;
     }
     let style = style_of(r, c);
@@ -205,6 +195,16 @@ fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
         let v = r.cell(cell);
         v != 0.0 && !v.is_nan()
     })
+}
+
+/// Whether a reader may drag `c` (ADR 0070), which a line's, a ray's and
+/// a circle's renderers read, where its type has the flag. A curve's is
+/// not sent: it is drawn as a polyline through its samples, which a
+/// reader does not drag (`curve_name`).
+fn draggable_prop(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    if prop_cell(r.doc, c, "draggable").is_some() {
+        out.insert("draggable".into(), r.bool(c, "draggable").into());
+    }
 }
 
 /// What keeps a reader from dragging `c` (INHERITANCE-1.1, 1.2, 1.3, ADR
@@ -409,7 +409,9 @@ pub(crate) fn line_equation_latex(
 fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let [p1, p2] = line_points(r, c);
     if r.in_graph {
-        return props([("numericalPoints", json!([p1, p2]))]);
+        let mut out = props([("numericalPoints", json!([p1, p2]))]);
+        draggable_prop(r, c, &mut out);
+        return out;
     }
     let variables = r.doc.attr_through(c, "variables");
     props([
@@ -798,11 +800,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 if flag_or(r.doc, c, "filled", false) {
                     out.insert("filled".into(), true.into());
                 }
-                // A circle written not draggable is drawn as one a reader
-                // can't drag.
-                if !flag_or(r.doc, c, "draggable", true) {
-                    out.insert("draggable".into(), false.into());
-                }
+                draggable_prop(r, c, &mut out);
                 out
             }),
         ),
@@ -826,11 +824,16 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ["upperright", "upperleft", "lowerright", "lowerleft"].contains(&p.as_str())
                     })
                     .unwrap_or_else(|| "upperright".into());
-                props([
+                let mut out = props([
                     ("legendElements", legend_elements(r, c).into()),
                     ("position", position.into()),
                     ("boxed", flag_or(r.doc, c, "boxed", false).into()),
-                ])
+                ]);
+                // Its layer, 1 unless written (docs/tags/legend.md): above
+                // the curves it describes at layer 0, its box covering them.
+                layer_prop(r.doc, c, &mut out);
+                out.entry("layer".to_string()).or_insert_with(|| 1.0.into());
+                out
             }),
         ),
         ("function", curve()),
@@ -875,7 +878,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 if !r.in_graph {
                     return Props::new();
                 }
-                props([
+                let mut out = props([
                     (
                         "numericalEndpoint",
                         json!([r.num(c, "endpointX"), r.num(c, "endpointY")]),
@@ -884,7 +887,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         "numericalThroughpoint",
                         json!([r.num(c, "throughX"), r.num(c, "throughY")]),
                     ),
-                ])
+                ]);
+                draggable_prop(r, c, &mut out);
+                out
             }),
         ),
         ("vector", with(vector_props)),

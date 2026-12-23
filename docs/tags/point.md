@@ -177,8 +177,6 @@ expectedFailures:
             - 'after the load: no info at "<point name=\"P\">$mi</point>"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
-            - "after step 3 (drag): shows"
-            - "after step 3 (drag): renders P: coords"
 ```
 
 ```yaml case
@@ -2681,12 +2679,6 @@ expectedFailures:
         fails:
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
-    cells:
-        ref: "#3812"
-        reason: "the drag through the renderer's move leaves the list 1, 4, 5, though the core's point request writes it (the y part, fixed, refused)"
-        fails:
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): renders r[2].P: coords"
 ```
 
 ### point.reference: a reference to a point is the point; a copy is a new point

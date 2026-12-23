@@ -705,13 +705,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: it passed only while the input's accessibility diagnostic counted as one"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ```yaml case
@@ -768,29 +761,24 @@ expectedFailures:
         reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
         fails:
             - "after the load: hl shows"
-            - 'after the load: no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after the load: no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 3 (typeMath): hl shows"
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hk\">$k</math>"'
             - "after step 4 (typeMath): hk shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
             - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hl\">$l</math>"'
@@ -819,7 +807,6 @@ expectedFailures:
         fails:
             - "after the load: hm shows"
             - "after the load: hm2 shows"
-            - "after the load: renders t: movable"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 1 (typeMath): ht shows"
@@ -1631,23 +1618,6 @@ steps:
           shows: "Two Three 1 [a] Sol"
           renders:
               sol: { open: true }
-expectedFailures:
-    cells:
-        ref: "#4367"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "\n'
-            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h1: open"
-            - "after step 1 (open): renders h2: open"
-            - "after step 1 (open): renders h3: open"
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "\n'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
-            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case
@@ -2400,12 +2370,6 @@ expect:
     shows: "0 [graph] 1"
     diagnostics:
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: 'no warning at styleNumber="$n", a 0 the compile could decide (ADR 0126, decision 5)'
-        fails:
-            - 'after the load: no warning at "styleNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -2548,12 +2512,6 @@ expect: { shows: "[graph] 2 1" }
 name: a list's styleNumber fills in what an entry's source doesn't set
 doenetML: <group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>
 expect: { shows: "x y x, y 3 2" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "an entry of a collect reads its source's styleNumber, 0, not the collect's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3335,12 +3293,6 @@ expectedFailures:
         fails:
             - "after the load: renders b: textColor"
             - "after the load: renders b: textColorDarkMode"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a text, a math, a number or a boolean: drawn in the page's color"
-        fails:
-            - "after the load: renders b: textColor"
-            - "after the load: renders b: textColorDarkMode"
 ```
 
 ```yaml case
@@ -3360,13 +3312,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <p> and an <em> are sent no style: their own words are in the page's color"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders e: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <p> or for what is in it"
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
@@ -3394,12 +3339,11 @@ expectedFailures:
             - "after the load: renders s.li: textColor"
     cells:
         ref: "#4227"
-        reason: "no text color is sent for a container"
+        reason: "the section is sent its style, but it is drawn as a division, whose renderer reads none: its heading, words and list items are in the page's color"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
             - "after the load: renders s.ti: textColor"
-            - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
 ```
 
@@ -3422,16 +3366,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <div>, an <alert>, an <em> and a <span> are sent no style"
-        fails:
-            - "after the load: renders d: textColor"
-            - "after the load: renders a: textColor"
-            - "after the load: renders e: textColor"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders e2: textColor"
-            - "after the load: renders a2: textColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a container or for a text in one"
         fails:
             - "after the load: renders d: textColor"
             - "after the load: renders a: textColor"
@@ -3470,18 +3404,6 @@ expectedFailures:
     js:
         ref: "#911"
         reason: "a <p>, a <span> and a <div> are sent no style: no color and no background"
-        fails:
-            - "after the load: renders p: textColor"
-            - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders p: backgroundColor"
-            - "after the load: renders p: backgroundColorDarkMode"
-            - "after the load: renders sp: textColor"
-            - "after the load: renders sp: backgroundColor"
-            - "after the load: renders d: textColor"
-            - "after the load: renders d: backgroundColor"
-    cells:
-        ref: "#4227"
-        reason: "no text color or background is sent"
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
@@ -3537,17 +3459,6 @@ steps:
         renders:
             t: { textColor: "#BE5A0E", textColorDarkMode: "#FFA94D" }
             f: { textColor: "#BE5A0E" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <text> or a <function> drawn as text"
-        fails:
-            - "after the load: renders t: textColor"
-            - "after the load: renders t: textColorDarkMode"
-            - "after the load: renders f: textColor"
-            - "after step 1 (typeMath): renders t: textColor"
-            - "after step 1 (typeMath): renders t: textColorDarkMode"
-            - "after step 1 (typeMath): renders f: textColor"
 ```
 
 ```yaml case
@@ -4577,14 +4488,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
             - 'after step 3 (setBoolean): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
-            - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding to a graph's bound that can never write"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-            - 'after step 1 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
             - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
 ```
 

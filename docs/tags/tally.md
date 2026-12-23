@@ -387,11 +387,7 @@ expectedFailures:
         reason: "a repeat in a list is an error, cells-no-default-prop, so the tally has no items"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
 ```

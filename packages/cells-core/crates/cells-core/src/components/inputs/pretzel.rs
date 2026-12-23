@@ -80,11 +80,15 @@ component! {
         disableAfterCorrect: echo("false"),
         displayDigitsForResponses: echo("10"),
         displayDigitsForCreditAchieved: echo("3"),
+        // What its check-work button says (answer.submit-label).
+        submitLabel: by_planner { text, derived },
     }
     alternate_names {
         // The current core's name for `credit`.
         creditAchieved: credit,
     }
+    // What its submit button says: the renderer reads it as written.
+    presentation { submitLabel }
     attributes {
         mode: Choice(MODES),
         weight: Value,
@@ -445,6 +449,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     )
     .unwrap_or(Source::constant(f64::INFINITY));
     wiring.set_planned(Planned {
+        submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
         numProblems: Wire::constant(n as f64),
         mode: Source::Leaf(Leaf::GivenText(Some(mode))).into(),
         maxNumColumns: max_columns,

@@ -18,6 +18,13 @@ pub struct LoadOptions {
     /// with unique variants it decides every load-time choice; None loads
     /// the document at `seed`, as it always did.
     pub variant: Option<f64>,
+    /// A seed of this load's own, apart from the variant's: what a sampler
+    /// the variant does not determine (no `variantDeterminesSeed`) draws
+    /// from, so a new load in the same variant draws again (#3011). The
+    /// host gives a fresh one per new load; a reload restores the draws
+    /// from the saved state. None draws from the seed and the variant, as
+    /// before.
+    pub load_seed: Option<u64>,
     /// Sample curves through the engine instead of tapes compiled at build
     /// time; for checking the tapes and for measuring. Only with the
     /// `testing` feature.
@@ -134,6 +141,7 @@ impl Default for LoadOptions {
         LoadOptions {
             seed: 0,
             variant: None,
+            load_seed: None,
             #[cfg(feature = "testing")]
             sample_with_engine: false,
             #[cfg(feature = "testing")]
@@ -335,8 +343,12 @@ impl Document {
         };
         // The variant asked for: its seed is the document's (ADR 0085).
         if let Some(requested) = options.variant {
-            let chosen = compiled.plans.variants.choose(requested, options.seed);
+            let mut chosen = compiled.plans.variants.choose(requested, options.seed);
             session.seed = chosen.draw_seed();
+            // A load's own seed, given, is what its free samplers draw from.
+            if let Some(load_seed) = options.load_seed {
+                chosen.sample_seed = load_seed ^ 0x5a3b_1e0d_4c6f_9e21;
+            }
             session.variant = Some(Arc::new(chosen));
         }
         // After the first pass no student has changed a value yet, so a

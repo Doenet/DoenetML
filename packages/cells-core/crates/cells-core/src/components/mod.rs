@@ -38,6 +38,26 @@ pub use types::{
     accepted_attributes, prop_names, schema,
 };
 
+/// The attributes a comparison by `=` is made under, as the current core's
+/// `<boolean>` declares them: read where something compares
+/// (`compare_attrs`), and accepted where nothing does, changing nothing
+/// there as in the current core ([`Flags::compares_nothing`], a
+/// `<boolean>` of no comparison).
+pub const COMPARE_ATTRS: &[&str] = &[
+    "symbolicEquality",
+    "expandOnCompare",
+    "simplifyOnCompare",
+    "unorderedCompare",
+    "matchByExactPositions",
+    "allowedErrorInNumbers",
+    "includeErrorInNumberExponents",
+    "allowedErrorIsAbsolute",
+    "numSignErrorsMatched",
+    "numPeriodicSetMatchesRequired",
+    "caseInsensitiveMatch",
+    "matchBlanks",
+];
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -2453,13 +2473,23 @@ mod tests {
         // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
         // `ref_prop_name`: a text's pieces take their split from the prop
         // their reference reads, `$t.words` (#2988).
+        // `compares_nothing`: a `<boolean>` of no comparison takes the
+        // compare attributes, which change nothing there.
         // `ref_written_dims`: how many coordinates a point or a vector
         // writes, for an updateValue that would change it (#4120).
         // `referent_dims`: a point whose content is one point of three
         // coordinates has its three (#2989).
+        // `inherited_flag`: a flag attribute as the nearest element
+        // around writes it (a section's `completedColorRequiresCredit`).
+        // `ref_written_choice_texts`: the choices a literal newValue of an
+        // updateValue must name (#4120).
+        // `ref_never_shown`: a conditionalContent whose conditions are all
+        // written false, which an updateValue can never act on (#4120).
+        // `expr_reads_nothing`: a simplified math of text alone holds what
+        // is written to it, shown simplified (#4325).
         // `item_ref`: item `k` of a repeat or a collect whose count is a
         // cell, an entry of a capped list over it (ADR 0129, amended).
-        const PLAN_CTX_METHODS: usize = 145;
+        const PLAN_CTX_METHODS: usize = 150;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

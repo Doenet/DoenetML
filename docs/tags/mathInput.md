@@ -865,17 +865,6 @@ steps:
                     name: p,
                     shows: '3; 4; \begin{bmatrix} 5 \ 4 \ 3 \end{bmatrix}; 3, 1; 3; 1; \begin{bmatrix} 4 \end{bmatrix}',
                 }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "an entry of a math input's matrix is its row as a tuple, ( 2 ), where the case shows a 1 by 1 matrix; and an index read from an input is an info"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
-            - 'after the load: unexpected info doenet-i0054 at "$mi.matrix[$i]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.matrix[$i]"'
 ```
 
 ```yaml case
@@ -1667,12 +1656,6 @@ expectedFailures:
 name: doubled subscripts in a prefillLatex are one, and the box keeps them
 doenetML: <mathInput name="mj" prefillLatex="y_{_{3}}"/><p name="p">$mj</p>
 expect: { showsOf: [{ name: mj, shows: "[y_{_{3}}]" }, { name: p, shows: "y_{3}" }] }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "prefillLatex is an unsupported attribute"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

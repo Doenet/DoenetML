@@ -1,7 +1,0 @@
-{
-    "reference/circle.mdx#5bc83fa1c7": {
-        "ref": "#4162",
-        "reason": "a circle written not draggable is sent movable",
-        "fails": ["after the load: renders circleA: movable"]
-    }
-}

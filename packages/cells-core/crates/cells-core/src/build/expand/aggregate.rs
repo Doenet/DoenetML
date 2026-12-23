@@ -121,7 +121,9 @@ impl<'c> Builder<'c> {
             }
             let inst = self.instances[i.index()];
             let plans = self.compiled.plans;
-            let lists: Vec<(usize, Option<u8>)> = plans.templates[inst.template.index()]
+            // Each a list of values, or of products where each iteration
+            // holds several (ADR 0136).
+            let lists: Vec<(usize, Option<u8>, bool)> = plans.templates[inst.template.index()]
                 .plan(inst.elem)
                 .props
                 .iter()
@@ -130,11 +132,24 @@ impl<'c> Builder<'c> {
                     Source::Flow(Flow::Aggregate(Aggregate {
                         op: AggOp::Values { first },
                         over: Collection::Iterations | Collection::Gathered,
-                    })) => Some((pi, *first)),
+                    })) => Some((pi, *first, false)),
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::Products,
+                        over: Collection::Iterations,
+                    })) => Some((pi, None, true)),
                     _ => None,
                 })
                 .collect();
-            for (pi, first) in lists {
+            // The components an iteration holds: its template's.
+            let per = match plans.templates[inst.template.index()].row(inst.elem).body {
+                Body::Repeat { template } => plans.templates[template.index()]
+                    .children
+                    .iter()
+                    .filter(|c| !matches!(c, Child::Text(_)))
+                    .count(),
+                _ => 1,
+            };
+            for (pi, first, products) in lists {
                 // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<SlotId> = first
                     .map(|f| self.slot(c, usize::from(f)))
@@ -189,9 +204,21 @@ impl<'c> Builder<'c> {
                 let source = if inputs.len() > u8::MAX as usize {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    self.op_source(OpSpec::Sym(SymKind::ListOfMath), &inputs)
+                    let kind = if products {
+                        SymKind::ListOfProducts {
+                            per: crate::limits::byte(per),
+                        }
+                    } else {
+                        SymKind::ListOfMath
+                    };
+                    self.op_source(OpSpec::Sym(kind), &inputs)
                 };
-                self.fill_aggregate(s, AggOp::Values { first }, source);
+                let op = if products {
+                    AggOp::Products
+                } else {
+                    AggOp::Values { first }
+                };
+                self.fill_aggregate(s, op, source);
             }
         }
     }
@@ -304,6 +331,7 @@ impl<'c> Builder<'c> {
                 0,
             );
             self.copy_into(copy, c);
+            self.collect_style(copy, c, comp, inst);
             self.copy_children(copy, c, inst.scope);
             copies.push(copy);
         }
@@ -324,6 +352,37 @@ impl<'c> Builder<'c> {
         self.fill_aggregate(s0, AggOp::Count, count);
         self.collected.insert(comp, copies);
         Ok(())
+    }
+
+    /// The collect's style number on its copy `copy` of `of`, where `of`
+    /// writes none ([`Plans::collect_style_port`], as the template graph
+    /// asks): its slot, or its constant where a pruned build gives the
+    /// constant no slot.
+    fn collect_style(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
+        let i = self.comp_instance[of.index()];
+        if i.is_none() {
+            return;
+        }
+        let source = self.instances[i.index()];
+        let Some((pi, at)) = self.compiled.plans.collect_style_port(
+            self.compiled.dast,
+            (source.template, source.elem),
+            (inst.template, inst.elem),
+        ) else {
+            return;
+        };
+        let slot = self.slot(collect, at);
+        let around = if Some(slot) == self.elided {
+            let tpl = &self.compiled.plans.templates[inst.template.index()];
+            match tpl.plan(inst.elem).props.get(at) {
+                Some(Source::Leaf(Leaf::Const(v))) => self.const_slot(*v),
+                _ => return,
+            }
+        } else {
+            slot
+        };
+        let s = self.slot(copy, pi);
+        self.set_source(s, BuiltSource::Alias(around));
     }
 
     /// Give `copy`, a bare copy of collect `collect`, copies of what the

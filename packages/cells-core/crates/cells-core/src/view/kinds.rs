@@ -67,9 +67,39 @@ fn of_tag(tag: &str) -> u8 {
 
 /// The types drawn in a style's text colors (#4227) beside those whose
 /// contract sends them (a text, a math, a number, a label): a function
-/// drawn as text, which the math renderer draws. A container's or a
-/// boolean's renderer reads no style.
-const TEXT_STYLED_TAGS: &[&str] = &["function"];
+/// drawn as text, which the math renderer draws; a boolean; and the
+/// containers, whose own words are in their style and, as CSS inherits
+/// it, what they hold (INHERITANCE-1.13): a paragraph, a division, a
+/// span, an alert, an emphasis and a section of each kind.
+const TEXT_STYLED_TAGS: &[&str] = &[
+    "function",
+    "boolean",
+    "p",
+    "div",
+    "span",
+    "alert",
+    "term",
+    "em",
+    "section",
+    "subsection",
+    "subsubsection",
+    "aside",
+    "activity",
+    "definition",
+    "example",
+    "exercise",
+    "exercises",
+    "note",
+    "objectives",
+    "paragraphs",
+    "part",
+    "problem",
+    "problems",
+    "proof",
+    "question",
+    "task",
+    "theorem",
+];
 
 /// The lists and composites drawn in a span of their own: all that stand
 /// as their children but a label, a case, a postponed container, a sticky
