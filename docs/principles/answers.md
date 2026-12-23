@@ -1764,15 +1764,6 @@ steps:
     - { do: typeMath, name: b, value: "2", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] [answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of an answer is cells-banned"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a\" copy=\"$s1\"><award>'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"b\" copy=\"$s2\"><award>'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -3732,12 +3723,6 @@ expect: { shows: "[answer] [answer] 0" }
 steps:
     - { do: typeMath, name: b, value: "1, 2", expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a list answer whose input it makes grades 0: what is typed into the copy's input isn't its submission"
-        fails:
-            - 'after step 2 (submit): shows'
 ```
 
 ```yaml case
@@ -4010,10 +3995,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
+        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
         fails:
-            - "after step 14 (submit): $a.submittedResponse[1] is [\"<_error> with no value\"], expected \"x+y\""
-            - "after step 14 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected \"z\""
             - "after step 14 (submit): $c.submittedResponse[2] is [\"<_error> with no value\"], expected true"
 ```
 
@@ -4065,12 +4048,6 @@ steps:
               - { ref: $a.numSubmittedResponses, value: 1 }
               - { ref: "$a.submittedResponse[2]", value: 2 }
               - { ref: $b.numSubmittedResponses, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after step 32 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected 2"
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit

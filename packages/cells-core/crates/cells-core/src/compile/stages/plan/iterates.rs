@@ -21,6 +21,14 @@ fn item_ref_prop(i: usize) -> RefProp {
 
 /// A repeat's `values`: the list of its iterations' values (ADR 0041
 /// decision 5, #3822), as its table declares it.
+/// A repeat's list of its iterations' products (ADR 0136).
+pub(super) fn repeat_products() -> Source {
+    Source::aggregate(crate::components::Aggregate {
+        op: AggOp::Products,
+        over: crate::components::Collection::Iterations,
+    })
+}
+
 pub(super) fn repeat_values() -> Source {
     Source::aggregate(crate::components::Aggregate {
         op: AggOp::Values { first: None },
@@ -473,6 +481,7 @@ impl<'a> Planning<'a> {
             count: Source::reference(count),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
             values: repeat_values(),
+            products: repeat_products(),
             hide: self.repeat_hide(t, e),
         }
         .into_vec();
@@ -662,6 +671,7 @@ impl<'a> Planning<'a> {
                 count,
                 numItems: Source::own(prop::repeat_for::Props::PORTS.count),
                 values: repeat_values(),
+                products: repeat_products(),
                 hide,
             }
             .into_vec();
@@ -719,6 +729,7 @@ impl<'a> Planning<'a> {
                     count,
                     numItems: Source::own(prop::repeat_for::Props::PORTS.count),
                     values: repeat_values(),
+                    products: repeat_products(),
                     hide,
                 }
                 .into_vec();
@@ -874,6 +885,7 @@ impl<'a> Planning<'a> {
             count,
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
             values: repeat_values(),
+            products: repeat_products(),
             hide,
         }
         .into_vec();
@@ -928,6 +940,7 @@ impl<'a> Planning<'a> {
             count: Source::constant(n as f64),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
             values: repeat_values(),
+            products: repeat_products(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
@@ -996,6 +1009,7 @@ impl<'a> Planning<'a> {
             count: Source::own(count),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
             values: repeat_values(),
+            products: repeat_products(),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
@@ -1034,6 +1048,7 @@ impl<'a> Planning<'a> {
             count,
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
             values: repeat_values(),
+            products: repeat_products(),
             hide,
         }
         .into_vec();

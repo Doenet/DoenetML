@@ -1817,6 +1817,10 @@ pub enum AggOp {
         /// any.
         first: Option<u8>,
     },
+    /// The list of its iterations' values where each holds several: an
+    /// entry per iteration, the product of what it holds, as math reads
+    /// a group of several (ADR 0136).
+    Products,
 }
 
 /// A prop wired from a collection: `op` over the ports of `over`.

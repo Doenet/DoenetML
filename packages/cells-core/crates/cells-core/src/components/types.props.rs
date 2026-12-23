@@ -494,7 +494,6 @@ impl ComponentType {
             | Footnote
             | PostponeRenderContainer
             | SbsGroup
-            | Latex
             | Pretext
             | Article
             | Book
@@ -797,6 +796,14 @@ impl ComponentType {
                 ("value", Is(Text)),
                 // What it reads as (#2988): its characters, words and list
                 // items counted, and the math it is.
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
+            // Its LaTeX, that read as math, and what it reads as (#2866).
+            Latex => &[
+                ("value", Is(Text)),
                 ("numWords", Is(Integer)),
                 ("numListItems", Is(Integer)),
                 ("math", Is(Math)),
@@ -1243,7 +1250,7 @@ impl ComponentType {
                 ("hidden", Is(Boolean)),
             ],
             Collect => &[("values", Is(Math))],
-            RepeatFor => &[("values", Is(Math))],
+            RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -1257,6 +1264,7 @@ impl ComponentType {
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
                 ("values", Is(Math)),
+                ("products", Is(Math)),
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
@@ -1535,6 +1543,9 @@ impl ComponentType {
                 ("asList", Is(Math)),
             ],
             Chart => &[
+                ("aspectRatio", Is(Number)),
+                ("barWidth", Is(Number)),
+                ("title", Is(Text)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
