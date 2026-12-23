@@ -557,6 +557,57 @@ expect:
           code: doenet-i0023
 ```
 
+```yaml case
+name: an answer reads an entry of a list given to a module's copy, alone and inside a math
+principle: ANSWERS-2.1
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><list type="number" name="values"/></moduleAttributes></module></setup>
+    <module copy="$mod" name="mc" values="1 2"/><mathInput name="mi"/>
+    <answer name="d"><award><when>$mc.values[1] = $mi</when></award></answer>
+    <answer name="e"><award><when><math>$mc.values[2]+1</math> = 3 and $mi = 1</when></award></answer>
+    <p name="p">$d.creditAchieved $e.creditAchieved</p><p name="q">$d.numSubmittedResponses $e.numSubmittedResponses</p><p name="m">$d.submittedResponses.mi $e.submittedResponses.mi</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "2 2" }, { name: m, shows: "1 1" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "2 2" }, { name: m, shows: "2 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#4338"
+        reason: "an entry an award reads beside an input isn't counted as a response"
+        fails:
+            - "after step 3 (submit): q shows"
+            - "after step 6 (submit): q shows"
+```
+
+```yaml case
+name: an entry of a list given to a module's copy is a number response, alone and inside a math
+principle: [TYPES-2.2, ANSWERS-2.1]
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><list type="number" name="values"/></moduleAttributes></module></setup><module copy="$mod" name="mc" values="1 2"/>
+    <answer name="d"><award><when>$mc.values[1] = 1</when></award></answer><answer name="e"><award><when><math>$mc.values[2]+1</math> = 3</when></award></answer>
+    <p name="p">$d.submittedResponse|$e.submittedResponse</p><p name="c">$d.creditAchieved $e.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0" }] }
+steps:
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1|2" }, { name: c, shows: "1 1" }] } }
+expectedFailures:
+    js:
+        ref: "#2646"
+        reason: "the type of a response reached through an index is taken as undecided, so a reference to it is an error"
+        fails:
+            - 'after the load: unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after the load: unexpected error doenet-e0091 at "$e.submittedResponse"'
+            - 'after step 1 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after step 1 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
+            - "after step 2 (submit): p shows"
+            - 'after step 2 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
+```
+
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown
 
 **Rule.** What is written in a `<setup>` is made, and a reference reaches it as it reaches
