@@ -163,7 +163,7 @@ impl<'a> Remap<'a> {
     fn index(&mut self, ar: &mut Arenas, k: usize, ip: &mut IndexPlan) -> bool {
         let mut changed = false;
         for term in &mut ip.terms {
-            if let IndexTerm::Cell(q) = term {
+            if let IndexTerm::Cell(q, _) = term {
                 let r = self.step(ar, k, *q);
                 changed |= r != *q;
                 *q = r;

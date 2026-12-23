@@ -10,10 +10,16 @@
             // iframes of the prototype viewer's page on the cells core
             // (/rust/?core=cells), each given the document through the
             // page's window hook. ?doc= selects the document from
-            // /doenetml-source.
+            // /doenetml-source; ?sharedCore=parent hosts every iframe's
+            // core on one worker (the viewer page's own option).
             const params = new URLSearchParams(location.search);
             const n = parseInt(params.get("n") ?? "1", 10);
             const doc = params.get("doc") ?? "default";
+            const viewerUrl =
+                "/rust/?core=cells" +
+                (params.get("sharedCore") === "parent"
+                    ? "&sharedCore=parent"
+                    : "");
             window.__done = false;
             window.__initializedCount = 0;
             (async () => {
@@ -24,7 +30,7 @@
                     const iframe = document.createElement("iframe");
                     iframe.style =
                         "width: 600px; height: 400px; display: block;";
-                    iframe.src = "/rust/?core=cells";
+                    iframe.src = viewerUrl;
                     document.body.appendChild(iframe);
                     (async () => {
                         const w = iframe.contentWindow;

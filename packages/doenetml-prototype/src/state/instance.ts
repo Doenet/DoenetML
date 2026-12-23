@@ -18,18 +18,37 @@ export type CoreWorker = Comlink.Remote<DoenetCoreWorker>;
  * (`createDoenetStore`), which its thunks get as their `extra` argument.
  * Two `DoenetML`s on one page so share nothing.
  */
+export type StateSaveHoldReason = "host" | "refused";
+
 export type DoenetInstance = {
     /** The host's attempt and callbacks; `PageViewer` puts the latest here. */
     host: HostSettings;
     /** The core's worker, once a load has started one (`_loadWorker`). */
     worker?: CoreWorker;
-    /** Ends the worker's thread; none for a worker this did not start. */
-    terminate?: () => void;
+    /** Ends the worker's core, and its thread unless other documents share
+     * it; `suspectWedge` when the core stopped answering. None for a worker
+     * this did not start. */
+    terminate?: (suspectWedge?: boolean) => void;
     /** The latest report the worker's throttle holds back from the host
      * (`setPendingStateReporter`), for `flushPendingStateReport` to hand
      * over if the page goes away first; the worker's next report takes it
      * away. */
     pendingStateReport?: ScoreAndStateReport;
+    /**
+     * Set while the reports are held back from the host because the saved
+     * work it holds could not be restored, and the document on screen
+     * started without it (#2759, `holdStateSaves`): what this document
+     * would report would replace that work for good. `held` is the newest
+     * report kept back, the throttle's mirror included, for the reader's
+     * `replaceSavedState` to hand over.
+     */
+    stateSaveHold?: {
+        held?: ScoreAndStateReport;
+        /** Why: the host could not give the saved work (`"host"`), or the
+         * worker refused the state it gave (`"refused"`), which each load
+         * finds again. */
+        reason: StateSaveHoldReason;
+    };
     /**
      * Counts the loads started (`setSourceAndStartWorker`). A load holds
      * the count it started at, and once another has started it is stale:
@@ -91,13 +110,17 @@ export async function terminateWorker(instance: DoenetInstance) {
     instance.terminate = undefined;
     instance.loadGeneration++;
     if (!terminate) return;
+    let timedOut = false;
     if (worker) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
             await Promise.race([
                 worker.terminate(),
                 new Promise((resolve) => {
-                    timer = setTimeout(resolve, GRACEFUL_TERMINATE_TIMEOUT_MS);
+                    timer = setTimeout(() => {
+                        timedOut = true;
+                        resolve(undefined);
+                    }, GRACEFUL_TERMINATE_TIMEOUT_MS);
                 }),
             ]);
         } catch {
@@ -110,7 +133,7 @@ export async function terminateWorker(instance: DoenetInstance) {
     // took the pending report away; one still here is what a worker that
     // didn't answer in time would have lost.
     flushPendingStateReport(instance);
-    terminate();
+    terminate(timedOut);
 }
 
 /**

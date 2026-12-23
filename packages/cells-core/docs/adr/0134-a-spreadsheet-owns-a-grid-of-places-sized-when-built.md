@@ -109,9 +109,15 @@ each place across rebuilds, by its row and column.
    source again: it makes no grid (`outline/inner.rs`). Its addresses,
    its view and its `onChange` follow its referent to the source's grid,
    so what is typed into either is in both. An extend that writes rows
-   of its own has a grid of its own. An extend of a place by its address
-   (`<cell extend="$s.cellB3"/>`) is refused (`cells-unsupported`): a
-   place has a cell's text but none of what else a `<cell>` holds.
+   of its own has a grid of its own. A `<cell>` that extends a place by
+   its address (`<cell extend="$s.cellB3"/>`, `$s.cells[$i][2]`) holds
+   that place's text, as the current core's `cells` are texts: it is
+   planned from its own record, its content a reference to the place's
+   `text`, so it follows what is typed there. Such a container copy waits
+   for the grids, which are made after the container copies, and is
+   expanded once they are (`outline/copies.rs`). An extend of a place by
+   any other type is refused (`cells-unsupported`): a place has a cell's
+   text but none of what else a `<cell>` holds.
 
 ## Consequences
 

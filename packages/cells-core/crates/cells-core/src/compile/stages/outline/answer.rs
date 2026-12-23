@@ -301,6 +301,80 @@ impl Outlining<'_> {
         self.mark_values(t, &values);
     }
 
+    /// The inputs a reference anywhere in the `<when>`s of `forms` names,
+    /// in an attribute of an element in it too.
+    fn inputs_in_whens(&mut self, t: TemplateId, forms: &[AwardForm]) -> Result<Vec<InputKey>> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        for form in forms {
+            let Some((w, w_el)) = form.when else {
+                continue;
+            };
+            // A copied when's references are read under the copy (ADR 0130).
+            let copied = form.copied_when();
+            let mut stack = vec![(w_el, w)];
+            while let Some((n, scope)) = stack.pop() {
+                let mut macros = Vec::new();
+                for &c in d.children(n) {
+                    match d.kind(c) {
+                        NodeKind::Element => {
+                            let inner = self.settled.elem_at.get(&(t, c)).copied().unwrap_or(scope);
+                            stack.push((c, inner));
+                        }
+                        NodeKind::Macro => macros.push(c),
+                        _ => {}
+                    }
+                }
+                for a in d.attrs(n) {
+                    macros.extend(
+                        d.attr_children(a)
+                            .iter()
+                            .copied()
+                            .filter(|&k| d.kind(k) == NodeKind::Macro),
+                    );
+                }
+                for m in macros {
+                    let at = if copied { form.e } else { scope };
+                    let p =
+                        Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, at, m)?;
+                    if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
+                        out.push(key);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Record the award each award copy in answer `e` is made from, an
+    /// award of the same template, followed through copies of copies
+    /// ([`Settled::award_sources`], #3705).
+    fn settle_award_sources(&mut self, t: TemplateId, e: ElemId) {
+        for a in self.rd().elem_children(t, e) {
+            let mut at = a;
+            for _ in 0..8 {
+                let row = &self.outlined(t).elems[at.index()];
+                if !row.component_type.plays(Role::Award) {
+                    break;
+                }
+                let Some(source) = row
+                    .extend
+                    .and_then(|p| self.rd().plan_elem_target(&self.ar, t, p))
+                    .filter(|&s| {
+                        s != at
+                            && self.outlined(t).elems[s.index()]
+                                .component_type
+                                .plays(Role::Award)
+                    })
+                else {
+                    break;
+                };
+                self.settled.award_sources.insert((t, at), source);
+                at = source;
+            }
+        }
+    }
+
     /// Add answer `e`'s synthetic children. Stops early where the answer's
     /// planner would refuse it.
     fn add_answer_children_of(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -323,6 +397,7 @@ impl Outlining<'_> {
         }) {
             return Ok(());
         }
+        self.settle_award_sources(t, e);
         self.settle_answer_ref_kind(t, e, el);
         // Its inputs' kind (ANSWERS-1.3) is the typing stage's once outlining is
         // done; here, an answer with no `type` whose inputs written in it
@@ -420,6 +495,9 @@ impl Outlining<'_> {
                     }
                 }
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
+                // A child boxed as an error (an unknown tag, NAMES-1.1): the
+                // error is at it, as at an award boxed for how it is made.
+                ty if ty.plays(Role::Refused) => boxed_awards = true,
                 // Content, or a group, holding inputs: the answer's (ANSWERS-1.2).
                 // Content written as a value (ADR 0113).
                 _ => match self.rd().inputs_inside(t, k) {
@@ -567,7 +645,7 @@ impl Outlining<'_> {
             }
             let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, n)?;
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
-                also.push(key);
+                also.push((key, considered.contains(&scope)));
             } else if let Some(key) = self.value_key(t, p) {
                 named.push((key, p, considered.contains(&scope)));
             }
@@ -619,7 +697,9 @@ impl Outlining<'_> {
                     Some(&(_, r)) => r,
                     // With `forAnswer` inputs, a reference is a
                     // response only where it is named so.
-                    None if (selects || !for_answer.is_empty()) && !also.contains(&key) => {
+                    None if (selects || !for_answer.is_empty())
+                        && !also.iter().any(|&(k, _)| k == key) =>
+                    {
                         continue;
                     }
                     None => {
@@ -655,10 +735,17 @@ impl Outlining<'_> {
             self.settled.submitted.insert((t, scope, m), r);
             self.settled.value_reads.insert((t, scope, m));
         }
-        // An input named so that no when reads is a response all the
-        // same, after those its whens read; so is a value.
-        for key in also {
-            if for_answer.iter().any(|(k, _)| *k == key) || keys.iter().any(|(k, _)| *k == key) {
+        // An input `<considerAsResponses>` names is a response all the
+        // same, after those its whens read; so is one `referencesAreResponses`
+        // names that a when reads through an attribute (a `<math
+        // extend="$mi">` in it, #3679). One no reference in a when names is
+        // none (ANSWERS-2.1, #3705).
+        let in_whens = self.inputs_in_whens(t, &forms)?;
+        for (key, considered) in also {
+            if for_answer.iter().any(|(k, _)| *k == key)
+                || keys.iter().any(|(k, _)| *k == key)
+                || (!considered && !in_whens.contains(&key))
+            {
                 continue;
             }
             let r = self.add_response(t, e);

@@ -13,19 +13,30 @@ use crate::program::{OpSpec, SymKind};
 /// the props `args`; or, with `echo`, the attribute of that name as the
 /// element writes it (ADR 0124), with no operator and no args.
 pub(crate) struct Derived {
-    /// The types that have it.
+    /// The types that have it; `EVERY_TYPE` for a prop of every type
+    /// whose table has no prop of its name (ADR 0133).
     pub(crate) of: &'static [ComponentType],
     pub(crate) name: &'static str,
     pub(crate) spec: OpSpec,
     pub(crate) args: &'static [&'static str],
     pub(crate) echo: Option<Echo>,
+    /// Read up the tree from the component (ADR 0133), not from its own
+    /// props alone.
+    pub(crate) up: Option<Up>,
 }
 
-impl Derived {
-    /// Whether type `ty` has it.
-    pub(crate) fn has(&self, ty: ComponentType) -> bool {
-        self.of.contains(&ty)
-    }
+/// The `of` of a prop of every type (ADR 0133).
+pub(crate) const EVERY_TYPE: &[ComponentType] = &[];
+
+/// A derived prop read up the tree (ADR 0133).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Up {
+    /// `hidden`: whether its own `hide` or an ancestor's holds
+    /// (INHERITANCE-1.12, INHERITANCE-1.5).
+    Hidden,
+    /// `disabled` of a type with no `disabled` flag (ADR 0122): its
+    /// nearest ancestor's flag, else false.
+    Disabled,
 }
 
 /// An attribute echoed where a reference reads it (ADR 0124, 0127): what
@@ -69,6 +80,7 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
             choices: None,
             integer: false,
         }),
+        up: None,
     }
 }
 
@@ -101,6 +113,7 @@ const fn echo_choice(
             choices: Some(choices),
             integer: false,
         }),
+        up: None,
     }
 }
 
@@ -287,6 +300,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         }),
         args: NUMBER_SHOWN,
         echo: None,
+        up: None,
     },
     Derived {
         of: &[ComponentType::Number],
@@ -297,6 +311,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         }),
         args: NUMBER_SHOWN,
         echo: None,
+        up: None,
     },
     Derived {
         of: &[ComponentType::Number],
@@ -304,6 +319,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::NumberAsMath),
         args: &["value"],
         echo: None,
+        up: None,
     },
     // A point's attributes read back (ADR 0124): six on every point, which
     // as table ports cost each point a fifth of its load.
@@ -337,6 +353,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         }),
         args: &["expr"],
         echo: None,
+        up: None,
     },
     Derived {
         of: &[ComponentType::Math],
@@ -347,6 +364,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         }),
         args: &["expr"],
         echo: None,
+        up: None,
     },
     echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
     // A math input's entries as a list: a tuple's or a vector's, a list
@@ -357,6 +375,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::EntriesList),
         args: &["expr"],
         echo: None,
+        up: None,
     },
     // A math input's value as a matrix, and its size (#2996).
     Derived {
@@ -365,6 +384,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::AsMatrix),
         args: &["expr"],
         echo: None,
+        up: None,
     },
     Derived {
         of: &[ComponentType::MathInput],
@@ -372,6 +392,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: OpSpec::Sym(SymKind::MatrixSizeList),
         args: &["expr"],
         echo: None,
+        up: None,
     },
     // A math input's size read as a matrix's, as a math's (#2996).
     Derived {
@@ -383,6 +404,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         }),
         args: &["expr"],
         echo: None,
+        up: None,
     },
     Derived {
         of: &[ComponentType::MathInput],
@@ -393,6 +415,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         }),
         args: &["expr"],
         echo: None,
+        up: None,
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
@@ -401,6 +424,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: NOTHING_WRITTEN,
         args: &[],
         echo: None,
+        up: None,
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
@@ -409,6 +433,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: NOTHING_WRITTEN,
         args: &[],
         echo: None,
+        up: None,
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
@@ -417,6 +442,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         spec: NOTHING_WRITTEN,
         args: &[],
         echo: None,
+        up: None,
     },
     // Attributes read back as the current core shows them (ADR 0124), on
     // the types whose planner does not plan them: each row on every type
@@ -646,10 +672,63 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_integer(LAYERED_GRAPHICAL, "layer", "0"),
     echo_integer(&[ComponentType::Legend], "layer", "1"),
     echo(LAYERED_VALUES, "layer", "0"),
+    // Whether it is a response, as written (ADR 0133): what an award
+    // reads where it is written in one (ANSWERS), and read back on every
+    // type, as the current core's `isResponse`.
+    Derived {
+        of: EVERY_TYPE,
+        name: "isResponse",
+        spec: OpSpec::Copy,
+        args: &[],
+        echo: Some(Echo {
+            default: "false",
+            choices: None,
+            integer: false,
+        }),
+        up: None,
+    },
+    // Whether it is hidden: its own `hide` or an ancestor's (ADR 0133).
+    Derived {
+        of: EVERY_TYPE,
+        name: "hidden",
+        // Where the reference reaches no element (a chosen one), its own
+        // `hide` alone.
+        spec: OpSpec::Truthy,
+        args: &["hide"],
+        echo: None,
+        up: Some(Up::Hidden),
+    },
+    // `disabled` of a type with no flag of its own: its nearest
+    // ancestor's (ADR 0133).
+    Derived {
+        of: EVERY_TYPE,
+        name: "disabled",
+        spec: OpSpec::Copy,
+        args: &[],
+        echo: None,
+        up: Some(Up::Disabled),
+    },
 ];
 
 // A row's place is a `u8` (`PropSel::Derived`).
 const _: () = assert!(DERIVED.len() <= u8::MAX as usize + 1);
+
+impl Derived {
+    /// Whether it is a prop of `ty`: of a type it lists, or of every type
+    /// but one whose table has a prop of its name.
+    pub(crate) fn of_type(&self, ty: ComponentType) -> bool {
+        if self.of.is_empty() {
+            ty.prop_index(self.name).is_none()
+        } else {
+            self.of.contains(&ty)
+        }
+    }
+}
+
+/// Row `op`'s reading up the tree, if it reads one.
+pub(crate) fn up_of(op: u8) -> Option<Up> {
+    DERIVED[op as usize].up
+}
 
 /// The echo of row `op`, if it is one.
 pub(crate) fn echo_of(op: u8) -> Option<Echo> {
@@ -664,8 +743,10 @@ pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static
         let mut by_type = vec![Vec::new(); ComponentType::ALL.len()];
         for (i, d) in DERIVED.iter().enumerate() {
             if d.echo.is_some() {
-                for &t in ComponentType::ALL.iter().filter(|&&t| d.has(t)) {
-                    by_type[t as usize].push(i as u8);
+                for &t in ComponentType::ALL {
+                    if d.of_type(t) {
+                        by_type[t as usize].push(i as u8);
+                    }
                 }
             }
         }
@@ -687,7 +768,13 @@ impl ComponentType {
         let (op, d) = DERIVED
             .iter()
             .enumerate()
-            .find(|(_, d)| d.has(self) && d.name == name)?;
+            .find(|(_, d)| d.of.contains(&self) && d.name == name)
+            .or_else(|| {
+                DERIVED
+                    .iter()
+                    .enumerate()
+                    .find(|(_, d)| d.of.is_empty() && d.name == name)
+            })?;
         let mut idx = [0u8; MAX_PARTS];
         for (slot, arg) in idx.iter_mut().zip(d.args) {
             *slot = self.prop_index(arg)? as u8;

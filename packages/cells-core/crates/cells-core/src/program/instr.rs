@@ -18,6 +18,11 @@ const _: () = assert!(
 /// cells holding numbers or expression handles; every input is in
 /// [`Program::operands`](crate::program::Program::operands). Each one keeps the input values it last ran on and its
 /// outputs, and reruns only when an input changed.
+///
+/// A new kind gets a test tag of its own in `arity::tag` (the next free
+/// one, raising `N_TAGS`) and an entry in `arity::every`. When two branches
+/// each took the same tag, give one the next free tag at merge time:
+/// `every_operator_has_its_own_tag` names a tag taken twice.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SymKind {
     /// The template with each cell leaf replaced by its cell's value (a number,
@@ -247,6 +252,12 @@ pub enum SymKind {
     /// count. Its inverse writes input 0 with that entry replaced, its
     /// head kept.
     Entry,
+    /// Term `k` (input 0) of a math sequence from input 1 by input 2 (a
+    /// `<sequence type="math">` whose length follows a value): `from +
+    /// (k - 1) step`, expanded and simplified as a sequence counted when
+    /// compiled is; the missing value for a `k` that is no whole number
+    /// from 1. One-way.
+    SequenceTerm,
     /// How many entries the value input 0 holds (`numDimensions`): a
     /// list's, tuple's or vector's, 1 for a scalar, a number (no handle)
     /// or the blank expression.
@@ -1275,6 +1286,7 @@ impl SymKind {
                 | SymKind::ListOfMath
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
+                | SymKind::SequenceTerm
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
@@ -1497,6 +1509,7 @@ impl OpSpec {
             ) => *n as usize,
             OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
+            OpSpec::Sym(SymKind::SequenceTerm) => 3,
             OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
@@ -1806,6 +1819,7 @@ mod arity {
             OpSpec::Sym(SymKind::LettersLowercase),
             OpSpec::Sym(SymKind::Lorem),
             OpSpec::Sym(SymKind::EmptyText),
+            OpSpec::Sym(SymKind::SequenceTerm),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -1873,7 +1887,12 @@ mod arity {
         ops
     }
 
-    /// A number per vector and symbolic operator.
+    /// A number per vector and symbolic operator, each its own, from 0 to
+    /// `N_TAGS - 1`: what `every_operator_works_at_its_arity` checks
+    /// `every` covers. A new operator takes the next free tag and raises
+    /// `N_TAGS`. Two branches can each take the same tag; at merge time,
+    /// give one of them the next free tag (the test names a tag taken
+    /// twice, and the free ones).
     fn tag(op: &OpSpec) -> Option<usize> {
         Some(match op {
             OpSpec::Vec(v) => match v {
@@ -1928,7 +1947,7 @@ mod arity {
                 VecOp::RegularSizes => 87,
                 VecOp::RegularRadius { .. } => 88,
                 VecOp::BezierControl { .. } => 89,
-                VecOp::PolygonMeasures { .. } => 90,
+                VecOp::PolygonMeasures { .. } => 137,
             },
             OpSpec::Sym(k) => {
                 28 + match k {
@@ -2034,12 +2053,59 @@ mod arity {
                     SymKind::MatrixSizeList => 105,
                     SymKind::TextListEquals { .. } => 106,
                     SymKind::SizeText { .. } => 107,
+                    SymKind::SequenceTerm => 108,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 136;
+    /// One more than the highest tag (`tag`).
+    const N_TAGS: usize = 138;
+
+    /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
+    /// `Sym(Join`.
+    fn variant(op: &OpSpec) -> String {
+        let debug = format!("{op:?}");
+        let end = debug
+            .char_indices()
+            .skip_while(|&(_, c)| c != '(')
+            .skip(1)
+            .find(|&(_, c)| !(c.is_alphanumeric() || c == '_'))
+            .map_or(debug.len(), |(i, _)| i);
+        debug[..end].to_string()
+    }
+
+    // Each operator has a tag of its own, and the tags run from 0 to
+    // N_TAGS - 1 with none missing: a tag two branches each took, or an
+    // N_TAGS out of step, is named here.
+    #[test]
+    fn every_operator_has_its_own_tag() {
+        let mut by_tag: std::collections::BTreeMap<usize, std::collections::BTreeSet<String>> =
+            Default::default();
+        for op in every() {
+            if let Some(t) = tag(&op) {
+                by_tag.entry(t).or_default().insert(variant(&op));
+            }
+        }
+        let shared: Vec<String> = by_tag
+            .iter()
+            .filter(|(_, v)| v.len() > 1)
+            .map(|(t, v)| format!("{t}: {v:?}"))
+            .collect();
+        let next = by_tag.keys().next_back().map_or(0, |t| t + 1);
+        assert!(
+            shared.is_empty(),
+            "a tag taken by more than one operator: {shared:?}. Give each \
+             but one the next free tag, from {next} on, and raise N_TAGS"
+        );
+        let missing: Vec<usize> = (0..N_TAGS).filter(|t| !by_tag.contains_key(t)).collect();
+        assert!(
+            missing.is_empty() && next == N_TAGS,
+            "N_TAGS is {N_TAGS} and the highest tag is {}; tags with no \
+             operator in `every`: {missing:?}",
+            next as isize - 1
+        );
+    }
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

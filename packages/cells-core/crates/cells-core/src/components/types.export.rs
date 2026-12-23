@@ -217,6 +217,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     // Its mode, a setting read in the tick (ADR 0089).
     ("animateFromSequence", &["animationMode"]),
     ("parsons", &["horizontalAlign"]),
+    // Its `animationMode`, a setting read in the tick (ADR 0089).
+    ("animateFromSequence", &["animationMode"]),
     // `exclude`: its values less those excluded, counted when compiled
     // (#3003).
     ("repeatForSequence", &["valueName", "indexName", "exclude"]),
@@ -372,7 +374,7 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     names.extend(
         crate::components::derived::DERIVED
             .iter()
-            .filter(|d| d.has(t))
+            .filter(|d| d.of_type(t))
             .map(|d| d.name),
     );
     let mut seen: Vec<&'static str> = Vec::new();

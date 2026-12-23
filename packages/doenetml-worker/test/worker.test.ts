@@ -1281,6 +1281,81 @@ describe("events for a host", () => {
         });
     });
 
+    it("sorts a card sort's cards into piles and records its check work as the JavaScript core does", async () => {
+        // CORE-REQUESTS row 101: a `<cardSort>` drawn by `<matching>`'s
+        // renderer in its open mode; its cards named by their places
+        // shown.
+        const { worker, id, parsed } = await recording(
+            `<cardSort name="cs" shuffleOrder="false"><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>`,
+        );
+        const act = (actionName: string, args: object) =>
+            worker.dispatchAction({
+                component: "matching",
+                actionName,
+                componentIdx: id("matching"),
+                args,
+            });
+        const root = await worker.returnDast();
+        const sort = (root.elements as any[]).find(
+            (e) => e?.name === "matching",
+        );
+        expect(sort.data.props).toMatchObject({
+            openSort: true,
+            numPremises: 3,
+            numResponses: 0,
+            allowMultipleMatches: false,
+            matchedResponseSlots: [[], [], []],
+            piles: [],
+            numPilesHint: null,
+            premisesLabel: "Cards",
+            responsesLabel: "Piles",
+        });
+        const changed = async (actionName: string, args: object) => {
+            const response = (await act(actionName, args)) as any;
+            return Object.values(response.payload).find(
+                (u: any) => u.type === "elementUpdate",
+            ) as any;
+        };
+        expect(
+            (
+                await changed("setMatchWith", {
+                    premiseSlot: 2,
+                    ontoPremiseSlot: 1,
+                })
+            ).changedState,
+        ).toMatchObject({
+            matchedResponseSlots: [[1], [1], []],
+            piles: [{ pile: 1, cardSlots: [1, 2] }],
+        });
+        expect(
+            (await changed("setMatch", { premiseSlot: 3, pile: "new" }))
+                .changedState,
+        ).toMatchObject({
+            matchedResponseSlots: [[1], [1], [2]],
+            piles: [
+                { pile: 1, cardSlots: [1, 2] },
+                { pile: 2, cardSlots: [3] },
+            ],
+        });
+        await act("submitAnswer", {});
+        const submitted = parsed().filter((e) => e.verb === "submitted");
+        expect(submitted).toHaveLength(1);
+        expect(submitted[0]).toMatchObject({
+            object: {
+                componentType: "cardSort",
+                answerNumber: 1,
+                rootName: "cs",
+            },
+            result: {
+                response: [1, 1, 2],
+                responseText: ["pile 1: a1", "pile 1: a2", "pile 2: c"],
+                componentTypes: ["integer", "integer", "integer"],
+                creditAchieved: 1,
+                numSubmissions: 1,
+            },
+        });
+    });
+
     it("names each response's source as a field of the responses reaches it, null for none", async () => {
         const sources = async (source: string) => {
             const { worker, id, parsed } = await recording(source);

@@ -72,6 +72,10 @@ struct Planning<'a> {
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
+    /// The `<cell>`s that extend a place of a spreadsheet's grid
+    /// (`<cell extend="$s.cells[2][1]"/>`), each with the reference to
+    /// that place's text, which its planner reads as its content.
+    place_texts: std::collections::HashMap<(TemplateId, ElemId), RefId>,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -156,6 +160,7 @@ impl<'a> Planning<'a> {
             clones: Clones::default(),
             response_kinds: Vec::new(),
             host: Default::default(),
+            place_texts: Default::default(),
         }
     }
 
@@ -179,6 +184,7 @@ impl<'a> Planning<'a> {
             }
             self.refuse_stateful_extends(&to_plan);
             self.own_navigation(&to_plan);
+            self.copied_dimensions(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -259,6 +265,47 @@ impl<'a> Planning<'a> {
     /// `open` or `openState`, where it would alias its source's, is a value
     /// of its own, which starts where the source's DoenetML starts its own.
     /// What the extend writes itself (`startOpen`) was planned as its own.
+    /// A bare copy of a point (or a vector) aliases its referent's count
+    /// of coordinates, fixed at the load (#2989): that constant, so what
+    /// reads the count of its parts as planned (its `xs`) reads all of
+    /// them (CORE-REQUESTS row 90). A copy of a copy takes it once its
+    /// referent has, so the pass runs until nothing changes.
+    fn copied_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) {
+        loop {
+            let mut changed = false;
+            for &(t, e) in planned {
+                let ty = self.rd.own_row(t, e).component_type;
+                let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
+                    continue;
+                };
+                let Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k))))) =
+                    self.tables[t.index()].plans[e.index()].props.get(n)
+                else {
+                    continue;
+                };
+                let (p, k) = (*p, *k as usize);
+                if k != n || self.ar.refs[p.index()].prop.is_some() {
+                    continue;
+                }
+                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                    continue;
+                };
+                if self.rd.own_row(rt, re).component_type != ty {
+                    continue;
+                }
+                if let Some(&Source::Leaf(Leaf::Const(v))) =
+                    self.tables[rt.index()].plans[re.index()].props.get(k)
+                {
+                    self.tables[t.index()].plans[e.index()].props[n] = Source::constant(v);
+                    changed = true;
+                }
+            }
+            if !changed {
+                return;
+            }
+        }
+    }
+
     fn own_navigation(&mut self, planned: &[(TemplateId, ElemId)]) {
         for &(t, e) in planned {
             if self.tables[t.index()].is_box(e) {
@@ -1097,6 +1144,12 @@ impl<'a> Planning<'a> {
             {
                 return Ok(ElemShape::ByType(None));
             }
+            // A case of text in a math, a math of its own read as the math
+            // it is written in (CORE-REQUESTS row 14).
+            if row.source != NodeId::NONE && row.extend.is_none() && matches!(row.body, Body::Plain)
+            {
+                return Ok(ElemShape::ByType(None));
+            }
             if row.source != NodeId::NONE && row.extend.is_some() {
                 // A `<repeat for>` plans its item by its machinery, as a
                 // written extend of one does; any other aliases the
@@ -1123,12 +1176,25 @@ impl<'a> Planning<'a> {
         });
         // A place of a spreadsheet's grid (`$s.cellB3`) has a cell's text
         // but none of what else a `<cell>` holds: an extend of one is not
-        // modelled yet (ADR 0133), and is refused rather than read wrong.
+        // modelled yet (ADR 0134), and is refused rather than read wrong.
         if let Some(p) = extend
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)
             && crate::components::containers::spreadsheet::placement::is_place(ty)
         {
+            // A `<cell>` holds the place's text, as the current core's
+            // `cells` are texts: planned from its own record, its content
+            // that text.
+            if component_type.table_part() == Some(crate::components::TablePart::Cell)
+                && let Some(sel) = ty.resolve_prop("text")
+            {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.prop = Some(RefProp::of(ty, sel));
+                let text = self.ar.push_ref(plan);
+                self.place_texts.insert((t, e), text);
+                self.tables[t.index()].plans[e.index()].extend = None;
+                return Ok(ElemShape::ByType(None));
+            }
             return Err(Error::Unsupported(
                 "an extend of a spreadsheet's cell by its address ($s.cellB3): reference its text instead ($s.cellB3.text)".into(),
             ));

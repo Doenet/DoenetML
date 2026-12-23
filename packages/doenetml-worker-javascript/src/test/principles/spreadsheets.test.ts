@@ -539,7 +539,7 @@ describe("spreadsheetFieldsProblems", () => {
 });
 
 /** What each core draws for the document of the end-to-end tests: a grid
- * on the JavaScript core, a table of the rows written on the cells core. */
+ * on both. */
 const DRAWN: Record<CoreName, Record<string, unknown>> = {
     js: {
         kind: "spreadsheet",
@@ -560,21 +560,24 @@ const DRAWN: Record<CoreName, Record<string, unknown>> = {
         fixedCells: ["B1"],
         headerCells: [],
     },
+    // The same grid (ADR 0134 of the cells core).
     cells: {
         kind: "spreadsheet",
-        numRows: 1,
+        numRows: 3,
         numColumns: 2,
-        rows: [["1", "=A1+1"]],
-        rowHeaders: null,
-        columnHeaders: null,
-        hiddenRows: [],
+        rows: [
+            ["1", "2"],
+            ["", ""],
+        ],
+        rowHeaders: ["1", "3"],
+        columnHeaders: ["A", "B"],
+        hiddenRows: [2],
         hiddenColumns: [],
-        fixedRowsTop: 0,
+        fixedRowsTop: 1,
         width: "300px",
-        // 40px and 23px a row, as the JavaScript core sizes it.
         height: "109px",
-        editable: false,
-        fixedCells: [],
+        editable: true,
+        fixedCells: ["B1"],
         headerCells: [],
     },
 };
@@ -610,9 +613,7 @@ describe.each(CORES)("renders of a spreadsheet on the %s core", (core) => {
             ).toBe(
                 [
                     `after the load: renders s: numRows is ${DRAWN[core].numRows}, expected 4`,
-                    core === "js"
-                        ? "after the load: renders s: rows: 2 drawn, expected 1"
-                        : 'after the load: renders s: rows[1][2] is "=A1+1", expected "3"',
+                    "after the load: renders s: rows: 2 drawn, expected 1",
                     "after the load: renders p: it is drawn as a <p>, not as a grid or a table, expected a spreadsheet",
                 ].join("\n"),
             );

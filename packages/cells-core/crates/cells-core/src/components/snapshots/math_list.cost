@@ -1,8 +1,8 @@
-a piece of text per entry: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
-references and element children are entries, a list's spliced: cells 16 · essential 0 · constant 16 · instrs 0 · components 12
-maxNumber keeps the first entries: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
-each entry holds its expression, a list's spliced: cells 21 · essential 0 · constant 21 · instrs 0 · components 16
-an entry is math inside math: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
-a tuple, written or referenced, is one entry: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
-an entry inside the value an entry holds: cells 19 · essential 0 · constant 19 · instrs 0 · components 9
-mergeMathLists is an error, and the list is made without it: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
+a piece of text per entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
+references and element children are entries, a list's spliced: cells 22 · essential 0 · constant 22 · instrs 0 · components 12
+maxNumber keeps the first entries: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
+each entry holds its expression, a list's spliced: cells 29 · essential 0 · constant 29 · instrs 0 · components 16
+an entry is math inside math: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
+a tuple, written or referenced, is one entry: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
+an entry inside the value an entry holds: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
+mergeMathLists is an error, and the list is made without it: cells 9 · essential 0 · constant 9 · instrs 0 · components 3

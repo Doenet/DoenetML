@@ -219,12 +219,60 @@ pub(super) const HOLD_FLAGS: [Prop; 3] = [
     hold_flag(super::HOLD_PROPS[2]),
 ];
 
-/// The table of a type that declares no props: the flags alone.
-pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
+/// `hide`, which every type has (INHERITANCE-1.12, ADR 0133): planned
+/// as a display setting is ([`PropFrom::Display`], ADR 0071), last before
+/// the hold flags in a table that declares no `hide` of its own.
+pub(super) const HIDE: Prop = display("hide");
+
+/// What a table's macro appends to the declared props: [`HIDE`] and the
+/// [`HOLD_FLAGS`].
+pub(crate) const TRAILER_LEN: usize = 1 + HOLD_FLAGS.len();
+
+/// The length of `raw`, declared props then the trailer, without the
+/// trailer's `hide` where a declared prop is named `hide`.
+pub(super) const fn trailed_len(raw: &[Prop]) -> usize {
+    raw.len() - declares_hide(raw) as usize
+}
+
+/// Whether a declared prop of `raw` (before the trailer) is `hide`.
+const fn declares_hide(raw: &[Prop]) -> bool {
+    let mut i = 0;
+    while i + TRAILER_LEN < raw.len() {
+        if str_eq(raw[i].def.name, "hide") {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// `raw` as a table of `N` ([`trailed_len`]): the trailer's `hide` left
+/// out where the type declares its own.
+pub(super) const fn trailed<const N: usize>(raw: &[Prop]) -> [Prop; N] {
+    let skip = if N < raw.len() {
+        raw.len() - TRAILER_LEN
+    } else {
+        raw.len()
+    };
+    let mut out = [raw[0]; N];
+    let (mut i, mut j) = (0, 0);
+    while i < raw.len() {
+        if i != skip {
+            out[j] = raw[i];
+            j += 1;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The table of a type that declares no props: `hide` and the flags.
+pub(super) const ONLY_HOLD_FLAGS: &[PropDef] =
+    &props([HIDE, HOLD_FLAGS[0], HOLD_FLAGS[1], HOLD_FLAGS[2]]);
 
 /// The table of a type that declares no props and has no `disabled`:
-/// `fixed` and `fixLocation` alone (ADR 0122).
-pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(2).0;
+/// `hide`, `fixed` and `fixLocation` (ADR 0122).
+pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(3).0;
 
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
@@ -465,6 +513,7 @@ pub(super) const fn definition(
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
+            gathered_whole: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -851,9 +900,20 @@ impl ComponentDef {
         self.flags.source_content = true;
         self
     }
+    /// It and its descendants would tell the order they were written in
+    /// ([`super::Flags::hides_authored_order`]).
+    pub(super) const fn hides_authored_order(mut self) -> Self {
+        self.flags.hides_authored_order = true;
+        self
+    }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
+    pub(super) const fn gathered_whole(mut self) -> Self {
+        self.flags.gathered_whole = true;
         self
     }
     /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).
@@ -1669,7 +1729,7 @@ macro_rules! component {
 
         /// The table with every flag; a type with no `disabled` (ADR 0122)
         /// leaves the last out.
-        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] = &$crate::components::define::props([
+        const RAW_PROPS: &[$crate::components::define::Prop] = &[
             $(
                 $crate::components::define::component!(@prop $kind $pname $(($($karg)*))?)
                     $($(.$opt($(stringify!($oval))?))*)?,
@@ -1678,11 +1738,18 @@ macro_rules! component {
                 $crate::components::define::component!(@anchor $anch anchorX 0),
                 $crate::components::define::component!(@anchor $anch anchorY 1),
             )?
+            // `hide`, which every type has (ADR 0133), unless it
+            // declares its own.
+            $crate::components::define::HIDE,
             // The flags that hold it, which every type has (ADR 0087).
             $crate::components::define::HOLD_FLAGS[0],
             $crate::components::define::HOLD_FLAGS[1],
             $crate::components::define::HOLD_FLAGS[2],
-        ]);
+        ];
+        /// The table's length, its own `hide` or the shared one.
+        const N_PROPS: usize = $crate::components::define::trailed_len(RAW_PROPS);
+        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] =
+            &$crate::components::define::props($crate::components::define::trailed::<N_PROPS>(RAW_PROPS));
         const PROPS: &[$crate::components::PropDef] =
             if $crate::components::define::definition(&[], &[])
                 $($(.$flag())*)?
@@ -1730,10 +1797,8 @@ macro_rules! component {
                         $crate::components::define::component!(@with $anch self.anchorX),
                         $crate::components::define::component!(@with $anch self.anchorY),
                     )?
-                    T::absent(),
-                    T::absent(),
                 ];
-                if PROPS.len() > v.len() {
+                while v.len() < PROPS.len() {
                     v.push(T::absent());
                 }
                 v
@@ -1744,7 +1809,7 @@ macro_rules! component {
         /// ends with (ADR 0087), which no planner writes.
         #[allow(dead_code)]
         const PROPS_LEN: usize =
-            PROPS_WITH_DISABLED.len() - $crate::components::define::HOLD_FLAGS.len();
+            RAW_PROPS.len() - $crate::components::define::TRAILER_LEN;
 
         /// The props in table order, with no allocation.
         impl<T> IntoIterator for Props<T> {
