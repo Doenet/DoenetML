@@ -44,7 +44,8 @@ attributes: it is shown even when x is hidden, and it has no label and no style 
 INHERITANCE-1.6, LISTS-1.4.
 
 **Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
-#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index).
+#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4419
+(the cells core ignores the display settings of a point or a vector given by a reference).
 
 **Cases.**
 
@@ -431,7 +432,8 @@ that names nothing is.
 **Related.** PROPERTIES-1.1, PROPERTIES-1.2, NAMES-1.3, LISTS-2.3, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2852 (a step that names nothing is a warning, or an info after an
-index from an input).
+index from an input), #2674 (nor is an index past a fixed end an error), #4417 (the cells core
+refuses a property after a property).
 
 **Cases.**
 

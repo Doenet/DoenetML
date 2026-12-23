@@ -5317,7 +5317,8 @@ a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Related.** LISTS-1.5, LISTS-2.6, LISTS-2.7, PROPERTIES-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #4422 (the cells core refuses a tag made from an entry of a
+`<collect>`).
 
 **Cases.**
 
