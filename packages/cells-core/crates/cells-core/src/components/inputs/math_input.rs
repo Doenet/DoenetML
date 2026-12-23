@@ -306,6 +306,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             crate::sym::latex_input::wrap_words(&normalized, attrs.splitSymbols, opts.scientific);
         let latex_opts = crate::sym::ParseOpts {
             latex: true,
+            // Read at load too as an entry is (`y_{_{3}}` is `y_{3}`).
+            input_latex: Some(crate::sym::InputLatex {
+                remove_strings: words(&attrs.removeStrings),
+                union_from_u: attrs.unionFromU,
+            }),
             ..opts.clone()
         };
         let given = GivenId::Attr(attr::prefillLatex, 0);

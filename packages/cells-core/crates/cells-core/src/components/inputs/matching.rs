@@ -85,6 +85,8 @@ component! {
         showCorrectness: by_planner { boolean, rendered },
         colorCorrectness: by_planner { boolean, rendered },
         colorCorrectnessWritten: by_planner { private, boolean },
+        // What its check-work button says (answer.submit-label).
+        submitLabel: by_planner { text, derived },
     }
     alternate_names {
         // The current core's name for `credit`.
@@ -515,6 +517,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
+        submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
     });
     Ok(wiring)
 }

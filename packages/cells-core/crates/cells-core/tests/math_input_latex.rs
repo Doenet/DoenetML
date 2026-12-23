@@ -120,3 +120,28 @@ fn a_reference_to_raw_renderer_value_is_the_latex_the_box_holds() {
     fresh.act(uv, "updateValue", &[]);
     assert_eq!(shown(&fresh), "y|x^{2}");
 }
+
+/// A `prefillLatex` is read at load as an entry is: `y_{_{3}}` is `y₃`, as
+/// the current core reads it (CORE-REQUESTS row 137).
+#[test]
+fn a_prefill_latex_is_normalized_as_an_entry_is() {
+    let doc =
+        load(r#"<mathInput name="i" prefillLatex="y_{_{3}}"/><math name="m">$i</math>"#).unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    assert_eq!(doc.rendered_text(m), "y₃");
+}
+
+/// A `$` written as text in a prefill or a math's text (`&#36;x`) is the
+/// `$` symbol, as the current core reads it (CORE-REQUESTS row 150).
+#[test]
+fn a_dollar_written_as_text_is_a_symbol() {
+    for src in [
+        r#"<math name="m">&#36;x</math>"#,
+        r#"<mathInput name="i" prefill="&#36;x"/><math name="m">$i</math>"#,
+        r#"<text name="t">&#36;x</text><math name="m">$t</math>"#,
+    ] {
+        let doc = load(src).unwrap();
+        let m = doc.resolve_path("m").unwrap();
+        assert_eq!(doc.rendered_text(m), "$ x", "{src}");
+    }
+}
