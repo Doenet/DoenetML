@@ -299,7 +299,7 @@ COPIES-1.2.
 
 **Status.** Known violations: #2485 (a copy of a source that a repeat or select in a case makes,
 `$cc.r[2].p`, is made again at a reload from the case shown then, and copies' saved ids can
-collide).
+collide), #4550 (the cells core loses a change to an entry of a matrix).
 
 **Cases.**
 

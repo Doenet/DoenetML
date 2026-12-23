@@ -686,7 +686,8 @@ impl ComponentType {
                 ("revealAll", Is(Boolean)),
                 ("hideFutureSections", Is(Boolean)),
             ],
-            Label | ShortDescription => &[("value", Is(Text))],
+            Label => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
+            ShortDescription => &[("value", Is(Text))],
             // markup-text group (ADR 0119).
             Annotation => &[
                 ("speech", Is(Text)),
@@ -707,7 +708,7 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
-            AxisLabel => &[("value", Is(Text))],
+            AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
                 ("math", Is(Math)),
@@ -897,6 +898,7 @@ impl ComponentType {
             IsBlank => &[("value", Is(Boolean))],
             IsNumber => &[("operand", Is(Math)), ("value", Is(Boolean))],
             IsBetween => &[
+                ("limits", Is(Text)),
                 ("operand", Is(Number)),
                 ("strict", Is(Boolean)),
                 ("value", Is(Boolean)),
@@ -1272,6 +1274,7 @@ impl ComponentType {
             Collect => &[("values", Is(Math))],
             RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
+            AddedChildren => &[("numAdded", Is(Integer))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
                 ("to", Is(Number)),
@@ -1288,7 +1291,7 @@ impl ComponentType {
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
-                ("numIteratesFloor", Is(Integer)),
+                ("numIteratesRounded", Is(Integer)),
                 ("numIteratesClamped", Is(Integer)),
                 ("initialValue", Is(Math)),
                 ("initialEntry1", Is(Number)),

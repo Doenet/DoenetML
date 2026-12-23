@@ -127,7 +127,7 @@ expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)"
+        reason: "an extend of a <select> is refused (cells-banned)"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -136,7 +136,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
 ```
 
 ```yaml case
@@ -1108,6 +1107,29 @@ doenetML: |
     <p>$s.numItems</p>
 variants: [1, 2]
 expect: { shows: "«s» 5" }
+```
+
+```yaml case
+name: a boolean in a parameter is an error at it, and one counted by convertBoolean is read
+principle: VALUES-1.4
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><boolean name="b">true</boolean><number name="nb" convertBoolean>$b</number></setup>
+    <p name="p"><selectFromSequence from="0" to="$b + 2"/></p><p name="q"><selectFromSequence from="3" to="$nb + 2"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: '⟦⟧' }
+        - { name: q, shows: '3' }
+    diagnostics:
+        - { level: warning, marks: '$b' }
+        - { level: error, marks: 'to="$b + 2"' }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the error marks the whole tag, not the attribute, and there is no warning at the boolean"
+        fails:
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no error at "to=\"$b + 2\""'
+            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"0\" to=\"$b + 2\"/>"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -2840,6 +2862,94 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "$s[3]"'
             - 'after the load: no error at "$s[3].x"'
+```
+
+```yaml case
+name: an index after a selection or a sampler that picks one number or text is an index into it, an error, and a value typed into an input bound to one changes nothing
+principle: [NAMES-1.3, DIAGNOSTICS-2.7]
+doenetML: |
+    <setup><selectFromSequence name="s1" from="4" to="4"/><selectFromSequence name="s2" type="letters" from="d" to="d"/><selectPrimeNumbers name="s3" from="7" to="7"/><selectRandomNumbers name="s4" type="discreteUniform" from="4" to="4"/><sampleRandomNumbers name="s5" type="discreteUniform" from="4" to="4"/><samplePrimeNumbers name="s6" from="7" to="7"/></setup>
+    <p name="p">$s1|$s2|$s3|$s4|$s5|$s6</p><p name="q">$s1[1]|$s2[1]|$s3[1]|$s4[1]|$s5[1]|$s6[1]</p><mathInput name="w" bindValueTo="$s1[1]"/><mathInput name="free"/>
+expect:
+    showsOf:
+        - { name: p, shows: '4|d|7|4|4|7' }
+        - { name: q, shows: '⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧' }
+    diagnostics: &d
+        - { level: error, marks: '$s1[1]' }
+        - { level: error, marks: '$s2[1]' }
+        - { level: error, marks: '$s3[1]' }
+        - { level: error, marks: '$s4[1]' }
+        - { level: error, marks: '$s5[1]' }
+        - { level: error, marks: '$s6[1]' }
+        - { level: error, marks: '$s1[1]' }
+steps:
+    - { do: typeMath, name: w, value: '17', expect: { showsOf: [{ name: p, shows: '4|d|7|4|4|7' }], diagnostics: *d } }
+    - { do: typeMath, name: free, value: '5', expect: { showsOf: [{ name: free, shows: '[5]' }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning or silent, and a blank, not an error"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$s1[1]"'
+            - 'after the load: no error at "$s2[1]"'
+            - 'after the load: no error at "$s3[1]"'
+            - 'after the load: no error at "$s4[1]"'
+            - 'after the load: no error at "$s5[1]"'
+            - 'after the load: no error at "$s6[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s1[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s2[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s3[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s4[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s5[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s6[1]"'
+            - 'after step 1 (typeMath): no error at "$s1[1]"'
+            - 'after step 1 (typeMath): no error at "$s2[1]"'
+            - 'after step 1 (typeMath): no error at "$s3[1]"'
+            - 'after step 1 (typeMath): no error at "$s4[1]"'
+            - 'after step 1 (typeMath): no error at "$s5[1]"'
+            - 'after step 1 (typeMath): no error at "$s6[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$s1[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$s2[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$s3[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$s4[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$s5[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$s6[1]"'
+            - 'after step 2 (typeMath): no error at "$s1[1]"'
+            - 'after step 2 (typeMath): no error at "$s2[1]"'
+            - 'after step 2 (typeMath): no error at "$s3[1]"'
+            - 'after step 2 (typeMath): no error at "$s4[1]"'
+            - 'after step 2 (typeMath): no error at "$s5[1]"'
+            - 'after step 2 (typeMath): no error at "$s6[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s1[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s2[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s3[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s4[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s5[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s6[1]"'
+    cells:
+        ref: "#4547"
+        reason: "an index into one number or text gives it, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$s1[1]"'
+            - 'after the load: no error at "$s2[1]"'
+            - 'after the load: no error at "$s3[1]"'
+            - 'after the load: no error at "$s4[1]"'
+            - 'after the load: no error at "$s5[1]"'
+            - 'after the load: no error at "$s6[1]"'
+            - 'after step 1 (typeMath): no error at "$s1[1]"'
+            - 'after step 1 (typeMath): no error at "$s2[1]"'
+            - 'after step 1 (typeMath): no error at "$s3[1]"'
+            - 'after step 1 (typeMath): no error at "$s4[1]"'
+            - 'after step 1 (typeMath): no error at "$s5[1]"'
+            - 'after step 1 (typeMath): no error at "$s6[1]"'
+            - 'after step 2 (typeMath): no error at "$s1[1]"'
+            - 'after step 2 (typeMath): no error at "$s2[1]"'
+            - 'after step 2 (typeMath): no error at "$s3[1]"'
+            - 'after step 2 (typeMath): no error at "$s4[1]"'
+            - 'after step 2 (typeMath): no error at "$s5[1]"'
+            - 'after step 2 (typeMath): no error at "$s6[1]"'
 ```
 
 ---

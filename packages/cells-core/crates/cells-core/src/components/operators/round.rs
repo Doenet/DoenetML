@@ -39,12 +39,16 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: echo("true"),
+        // Whether its value is compared in any order, as a `<math>`'s: as
+        // written, else a sole reference child's (ADR 0104).
+        unordered: display,
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
         renderMode: Choice(&["inline", "display"]),
+        unordered: Flag(false),
         // How its text is read, as a `<math>`'s (ADR 0083, 0104).
         format: Text,
         splitSymbols: Bool(true),

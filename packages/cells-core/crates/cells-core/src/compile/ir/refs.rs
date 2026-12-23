@@ -210,6 +210,17 @@ pub(crate) struct RefPlan {
     /// The macro node the plan came from, or NONE for a plan the build
     /// made itself; what an error in resolving it is reported on.
     pub(crate) node: NodeId,
+    /// A property of the value the plan reaches, named after its prop
+    /// (`$Q.x.latex`, PROPERTIES-1.3): that math's or number's text or
+    /// LaTeX, a text. None for most plans.
+    pub(crate) then: Option<ValueText>,
+}
+
+/// A math's or a number's text (`.text`) or LaTeX (`.latex`), read after
+/// the prop a reference reaches (PROPERTIES-1.3, #4417).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ValueText {
+    pub(crate) latex: bool,
 }
 
 impl RefPlan {
@@ -222,6 +233,7 @@ impl RefPlan {
         display: RefDisplay,
     ) -> Self {
         RefPlan {
+            then: None,
             hops,
             steps,
             prop,

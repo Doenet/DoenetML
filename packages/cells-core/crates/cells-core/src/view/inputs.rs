@@ -842,13 +842,7 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     out.trim().to_string()
 }
 
-/// Whether a label holds LaTeX: `\(`, then `\)` on the same line.
-pub(crate) fn label_has_latex(text: &str) -> bool {
-    text.split('\n').any(|line| {
-        line.find("\\(")
-            .is_some_and(|open| line[open + 2..].contains("\\)"))
-    })
-}
+pub(crate) use crate::program::text_ops::label_has_latex;
 
 /// A name shown as a label (`labelIsName`): `x_axis` as `x axis`,
 /// `firstName` as `first name`, `FirstName` as `First Name`; none for a

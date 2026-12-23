@@ -398,6 +398,9 @@ pub(crate) mod axis_label {
         default_prop: value,
         props {
             value: by_planner { text },
+            // Whether its text holds LaTeX in `\(` and `\)`, as a
+            // label's (#2866).
+            hasLatex: computed(OpSpec::Sym(crate::program::SymKind::HasLatex), [value]) { derived },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
@@ -412,11 +415,12 @@ pub(crate) mod axis_label {
     /// reads.
     pub(crate) const VALUE: Port = Props::PORTS.value;
 
-    /// Its value: its children's text joined, blank text when one has no
-    /// value to join (as a `<title>`'s).
+    /// Its value: its children's text joined as a label's (an `<m>` as
+    /// `\(…\)`, as the current core's `xLabel`, a `Label`), blank text
+    /// when one has no value to join (as a `<title>`'s).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let value = match ctx.children_joined(&mut wiring)? {
+        let value = match ctx.children_shown(&mut wiring)? {
             Some(source) => Wire::from(source),
             None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
         };

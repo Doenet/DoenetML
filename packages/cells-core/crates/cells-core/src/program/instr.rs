@@ -512,6 +512,11 @@ pub enum SymKind {
     /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
     /// text. Reads the strings and makes none.
     TextLength,
+    /// 1 when the text of input 0 (a string id) holds LaTeX between `\(`
+    /// and `\)` on one line, as a label's `hasLatex` (the current core's
+    /// `Label.js`); 0 otherwise, also for a missing text. Reads the
+    /// strings and makes none.
+    HasLatex,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -1427,6 +1432,7 @@ impl SymKind {
                 | SymKind::TextAsMath
                 | SymKind::LatexAsMath
                 | SymKind::TextLength
+                | SymKind::HasLatex
                 | SymKind::Letters
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
@@ -1707,6 +1713,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
+            OpSpec::Sym(SymKind::HasLatex) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
@@ -2044,6 +2051,7 @@ mod arity {
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
+            OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
             OpSpec::Sym(SymKind::MathNumber),
@@ -2314,13 +2322,14 @@ mod arity {
                     SymKind::ListAsTuple => 114,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
+                    SymKind::HasLatex => 120,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 148;
+    const N_TAGS: usize = 149;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
