@@ -1469,14 +1469,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-    cells:
-        ref: "#3178"
-        reason: "no warning: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
 ```
 
 ```yaml case
