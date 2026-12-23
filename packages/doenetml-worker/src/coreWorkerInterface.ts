@@ -89,6 +89,11 @@ export interface DoenetCoreWorker {
      * does not run. */
     setCoreType(coreType: CoreType): void;
     setSource(args: { source: string; dast: DastRoot }): Promise<void>;
+    /** The cells core's wasm, compiled once by the host for all its
+     * workers (`compileCellsWasm`), to instantiate in place of fetching its
+     * own; before `initialize`. Only the cells worker takes it; false when
+     * it came too late. */
+    setWasmModule?(module: WebAssembly.Module): Promise<boolean>;
     initialize(options: CoreInitializeOptions): Promise<void>;
     /** Load the document and return it as flat DAST. `variantIndex`
      * overrides the variant `initialize` requested. */

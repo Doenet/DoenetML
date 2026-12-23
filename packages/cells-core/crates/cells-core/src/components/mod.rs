@@ -454,6 +454,9 @@ component_types! {
     /// A `<repeatForSequence>` of letters or math, its values counted
     /// when compiled (ADR 0074).
     RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
+    /// A `<repeatForSequence>` of numbers whose `exclude` follows a value,
+    /// its count a structural cell (#3003).
+    RepeatForStructuralSequence => values::structural_sequence::REPEAT_FOR,
     /// `<men>`: a displayed equation, numbered (ADR 0044, amended).
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
@@ -492,6 +495,12 @@ component_types! {
     MatchResponse => inputs::matching::response::DEFINITION,
     /// `<match>`: premises and their response, in a `<matching>`.
     Match => inputs::matching::group::DEFINITION,
+    /// `<cardSort>`: cards a student sorts into piles.
+    CardSort => inputs::card_sort::DEFINITION,
+    /// `<card>` in a `<cardSort>`.
+    Card => inputs::card_sort::card::DEFINITION,
+    /// `<pile>`: cards that belong together, in a `<cardSort>`.
+    Pile => inputs::card_sort::pile::DEFINITION,
     /// `<pretzel>`: problems a student numbers back into order.
     Pretzel => inputs::pretzel::DEFINITION,
     /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
@@ -1312,7 +1321,7 @@ impl ComponentType {
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
-    /// `onChange` reads (ADR 0133): the places no `<cell>` fills are held
+    /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held
     /// by nothing else; or a cell's `disabled`, which its spreadsheet's
     /// `onChange` reads to keep typing out of the place it fills.
     fn sheet_hold(self, pi: usize) -> bool {
@@ -1535,7 +1544,7 @@ impl ComponentType {
     /// Whether the type is an input another type owns ([`InnerInput`],
     /// ADR 0045): a fraction input's box, a pretzel's.
     pub fn is_inner_input(self) -> bool {
-        // A repeat another type owns (a spreadsheet's grid, ADR 0133)
+        // A repeat another type owns (a spreadsheet's grid, ADR 0134)
         // holds its places; it is no input.
         !matches!(self.structure_kind(), Some(StructureKind::Repeat { .. }))
             && ComponentType::ALL
@@ -1598,7 +1607,7 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
+            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
@@ -2219,11 +2228,16 @@ mod tests {
         // `answer_list_entry`: a choice input that selects several reads
         // each place its answer submitted, its response's texts (#3762).
         // `own_elem` names the element a spreadsheet plans, whose grid's
-        // counts alias its own (ADR 0133). `within` says a `<cell>` sits in
-        // a spreadsheet, whose cells a reader types into (ADR 0133).
+        // counts alias its own (ADR 0134). `within` says a `<cell>` sits in
+        // a spreadsheet, whose cells a reader types into (ADR 0134).
         // `last_child_written` finds a graph's `<xLabel>` and `<yLabel>`
-        // children, one type told apart by its tag (#3000).
-        const PLAN_CTX_METHODS: usize = 116;
+        // children, one type told apart by its tag (#3000). `place_text`
+        // is what a `<cell>` that extends a spreadsheet's place holds: that
+        // place's text (ADR 0134).
+        // `referent_without_commas`: a text of a list written
+        // `displayWithCommas="false"` joins its items with nothing between
+        // them (LISTS-1.1, #4311).
+        const PLAN_CTX_METHODS: usize = 118;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

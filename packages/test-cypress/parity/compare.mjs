@@ -282,6 +282,11 @@ const ALIASES = new Map([
     // a matrix input's cells: DoenetViewer's are `_matrixComponentInput`s,
     // the cells view's `mathInput`s, drawn with the same markup
     ["_matrixComponentInput", "mathInput"],
+    // DoenetViewer draws an `<ion>` with its math renderer and a `.latex`
+    // with its text renderer (Latex.js, rendererType "text"); the cells
+    // view sends them as a math and a text, drawn with the same markup
+    ["ion", "math"],
+    ["latex", "text"],
 ]);
 export function canonicalComp(comp) {
     return ALIASES.get(comp) ?? comp;

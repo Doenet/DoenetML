@@ -2103,7 +2103,7 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
 }
 
 /// A spreadsheet's extend that writes nothing of its own shares its
-/// source's grid (ADR 0133): it draws the same cells, typed text included,
+/// source's grid (ADR 0134): it draws the same cells, typed text included,
 /// and the same fixed ones.
 #[test]
 fn a_spreadsheets_extend_draws_its_sources_cells() {
@@ -3348,4 +3348,34 @@ fn a_label_in_a_caption_title_or_code_text_is_drawn_in_place() {
             "{tag}: its label is drawn first, in place: {children:?}"
         );
     }
+}
+
+/// An image in a graph is drawn at its anchor, which a drag moves, as
+/// wide in the graph's units as its width written in pixels, else that
+/// percent of the graph's width, else its size's, as the current core's
+/// `widthForGraph` (CORE-REQUESTS row 72).
+#[test]
+fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
+    let doc = load(
+        r#"<graph xMin="-10" xMax="30"><image name="s" source="a.png" anchor="(-5,-4)" size="small"/><image name="p" source="a.png" width="40%"/><image name="x" source="a.png" width="3"/><image name="m" source="a.png"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let width =
+        |name: &str| props(element(&root, &v, &doc, name))["widthForGraph"]["size"].as_f64();
+    assert_eq!(width("s"), Some(12.0));
+    assert_eq!(width("p"), Some(16.0));
+    assert_eq!(width("x"), Some(3.0));
+    assert_eq!(width("m"), Some(20.0));
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["numericalAnchor"],
+        serde_json::json!([-5.0, -4.0])
+    );
 }

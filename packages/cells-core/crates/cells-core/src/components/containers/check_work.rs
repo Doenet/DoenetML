@@ -276,7 +276,7 @@ macro_rules! scored_container {
             component! {
                 $(#[$doc])*
                 tags { $($rows)* }
-                flags: [container],
+                flags: [container, gathered_whole],
                 scored: Aggregates(weight, aggregateScores),
                 props {
                     // As a section's, when it aggregates scores (ADR 0097).
