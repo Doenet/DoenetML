@@ -202,6 +202,16 @@ fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
     })
 }
 
+/// Whether a reader may drag `c` (ADR 0070), which a line's, a ray's and
+/// a circle's renderers read, where its type has the flag. A curve's is
+/// not sent: it is drawn as a polyline through its samples, which a
+/// reader does not drag (`curve_name`).
+fn draggable_prop(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    if prop_cell(r.doc, c, "draggable").is_some() {
+        out.insert("draggable".into(), r.bool(c, "draggable").into());
+    }
+}
+
 /// What keeps a reader from dragging `c` (INHERITANCE-1.1, 1.2, 1.3, ADR
 /// 0087): `fixed` and `fixLocation` when they hold it, and `movable`,
 /// whether a drag may move it at all, as the core decides it.
@@ -404,7 +414,9 @@ pub(crate) fn line_equation_latex(
 fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let [p1, p2] = line_points(r, c);
     if r.in_graph {
-        return props([("numericalPoints", json!([p1, p2]))]);
+        let mut out = props([("numericalPoints", json!([p1, p2]))]);
+        draggable_prop(r, c, &mut out);
+        return out;
     }
     let variables = r.doc.attr_through(c, "variables");
     props([
@@ -793,6 +805,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 if flag_or(r.doc, c, "filled", false) {
                     out.insert("filled".into(), true.into());
                 }
+                draggable_prop(r, c, &mut out);
                 out
             }),
         ),
@@ -870,7 +883,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 if !r.in_graph {
                     return Props::new();
                 }
-                props([
+                let mut out = props([
                     (
                         "numericalEndpoint",
                         json!([r.num(c, "endpointX"), r.num(c, "endpointY")]),
@@ -879,7 +892,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         "numericalThroughpoint",
                         json!([r.num(c, "throughX"), r.num(c, "throughY")]),
                     ),
-                ])
+                ]);
+                draggable_prop(r, c, &mut out);
+                out
             }),
         ),
         ("vector", with(vector_props)),
@@ -1232,15 +1247,6 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         );
     }
     out.insert("selectedStyle".into(), Value::Object(style_of(r, c)));
-    // Whether a reader may drag it (ADR 0070), which its renderer reads,
-    // where its type has the flag (a line's, a ray's, a circle's). Not a
-    // curve's, drawn as a polyline through its samples, which a reader
-    // does not drag (`curve_name`).
-    if prop_cell(r.doc, c, "draggable").is_some()
-        && r.doc.component_type(c) != crate::components::ComponentType::Curve
-    {
-        out.insert("draggable".into(), r.bool(c, "draggable").into());
-    }
     hold_props(r, c, &mut out);
     out
 }

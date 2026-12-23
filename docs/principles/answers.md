@@ -890,14 +890,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
     - { do: typeMath, name: mi, value: "1", expect: {} }
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4650"
-        reason: "the headless harness drops an element of a module copy that unhides; core's flat DAST has it"
-        fails:
-            - "after step 3 (submit): d shows"
-            - "after step 4 (typeMath): d shows"
-            - "after step 5 (reload): d shows"
 ```
 
 ```yaml case

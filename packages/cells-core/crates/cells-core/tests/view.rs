@@ -4393,3 +4393,50 @@ fn reductions_of_a_sequences_values_are_numbers() {
     assert_eq!(text("2"), "3|2|1.5|0.5|0.707");
     assert_eq!(text("0"), "0|＿|＿|＿|＿");
 }
+
+/// A module copy's element whose `hide` turns false is drawn, in an
+/// unpruned load too (CORE-REQUESTS row 166): its `hide` is its own,
+/// computed where the copy is, not its source's in the `<setup>`, which
+/// an unpruned load computes hidden.
+#[test]
+fn a_module_copys_element_shows_as_its_own_hide_turns_false() {
+    let src = r#"<setup><module name="door">
+          <moduleAttributes><number name="num">1</number><number name="chosen"/></moduleAttributes>
+          <boolean name="sel">$num = $chosen</boolean>
+          <p name="mark" hide="not $sel">chosen</p>
+        </module></setup>
+        <answer name="a"><mathInput name="mi"/>1</answer>
+        <div name="d"><module name="d1" copy="$door" num="1" chosen="$a"/><module name="d2" copy="$door" num="2" chosen="$a"/></div>"#;
+    for unpruned in [false, true] {
+        let mut doc = if unpruned {
+            cells_core::testing::test_utils::load_unpruned(src).unwrap()
+        } else {
+            load(src).unwrap()
+        };
+        let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
+        let _ = view.flat_dast(&doc);
+        let a = doc.resolve_path("a").unwrap();
+        let input = doc.resolve_path("mi").unwrap();
+        let h = doc.parse_math_for(input, "2").unwrap();
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        for tick in [
+            doc.submit(a),
+            doc.request(&[Request { cell, value: h }]),
+            doc.submit(a),
+        ] {
+            view.after_tick(&doc, &tick);
+        }
+        let root = view.flat_dast(&doc);
+        let mark = doc.resolve_path("d2.mark").unwrap();
+        assert!(
+            view.id_of(mark)
+                .is_some_and(|id| root.elements.contains_key(&id)),
+            "unpruned: {unpruned}"
+        );
+        assert_eq!(
+            shown(&root).iter().filter(|n| *n == "p").count(),
+            1,
+            "unpruned: {unpruned}"
+        );
+    }
+}
