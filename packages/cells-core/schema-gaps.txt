@@ -25,8 +25,6 @@
 match.styleNumber                  #3349
 match@asList                       #3349
 match@rendered                     #3349
-matching.disableAfterCorrect       #2866
-matching.displayDigitsForResponses #2866
 matching.styleNumber               #3349
 matching@colorCorrectness          #3349
 matching@showCorrectness           #3349
@@ -121,13 +119,8 @@ premise.text                       #3349
 *.additionalFunctionNames          #2866
 *.allIterates                      #2866
 *.allowDilation                    #2866
-*.allowedErrorInNumbers            #2866
-*.allowedErrorIsAbsolute           #2866
-*.allowRotation                    #2866
-*.allowTranslation                 #2866
 *.alwaysVisible                    #2866
 *.anchor                           #2866
-*.applyStyleToLabel                #2866
 *.assumptions                      #2866
 *.backgroundColor                  #2866
 *.barWidth                         #2866
@@ -137,7 +130,6 @@ premise.text                       #3349
 *.boxed                            #2866
 *.buffer                           #2866
 *.caption                          #2866
-*.caseInsensitiveMatch             #2866
 *.cells                            #2866
 *.characters                       #2866
 *.choiceMaths                      #2866
@@ -152,7 +144,6 @@ premise.text                       #3349
 *.controlPoints                    #2866
 *.controlVectors                   #2866
 *.createIntervals                  #2866
-*.createVectors                    #2866
 *.creditAchievedIfSubmit           #2866
 *.creditByAttempt                  #2866
 *.currentAnimationDirection        #2866
@@ -161,7 +152,6 @@ premise.text                       #3349
 *.data                             #2866
 *.derivVariables                   #2866
 *.disabledDirectly                 #2866
-*.displayClosedSwatches            #2866
 *.displayDigitsForCreditAchieved   #2866
 *.domain                           #2866
 *.duration                         #2866
@@ -173,7 +163,6 @@ premise.text                       #3349
 *.evaluatedRows                    #2866
 *.excludeMatches                   #2866
 *.expand                           #2866
-*.expandOnCompare                  #2866
 *.expandSpecified                  #2866
 *.extrapolateBackwardMode          #2866
 *.extrapolateForwardMode           #2866
@@ -184,9 +173,6 @@ premise.text                       #3349
 *.fillStyleDescription             #2866
 *.focused                          #2866
 *.footnoteTag                      #2866
-*.forceNumeric                     #2866
-*.forceSymbolic                    #2866
-*.format                           #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fractionWatched                  #2866
 *.fs                               #2866
@@ -199,23 +185,18 @@ premise.text                       #3349
 *.hiddenControls                   #2866
 *.hiddenRows                       #2866
 *.hideOffGraphIndicator            #2866
-*.includeErrorInNumberExponents    #2866
 *.includeGridlines                 #2866
 *.inRadius                         #2866
 *.isNumber                         #2866
 *.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
-*.labelIsName                      #2866
 *.layer                            #2866
 *.licenseNames                     #2866
 *.licenseUrls                      #2866
 *.limits                           #2866
 *.list                             #2866
 *.margins                          #2866
-*.maskLabel                        #2866
-*.matchBlanks                      #2866
-*.matchByExactPositions            #2866
 *.matrix                           #2866
 *.maximumLocations                 #2866
 *.maximumValues                    #2866
@@ -231,8 +212,6 @@ premise.text                       #3349
 *.numDimensionsForConstraints      #2866
 *.numInCategories                  #2866
 *.numListItems                     #2866
-*.numPeriodicSetMatchesRequired    #2866
-*.numSignErrorsMatched             #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
 *.numVectors                       #2866
@@ -242,13 +221,10 @@ premise.text                       #3349
 *.outliers                         #2866
 *.ownNumber                        #2866
 *.pageLabel                        #2866
-*.parseScientificNotation          #2866
 *.pointNumber                      #2866
 *.pointsInCells                    #2866
 *.pointsInColumns                  #2866
 *.pointsInRows                     #2866
-*.position                         #2866
-*.positionFromAnchor               #2866
 *.prefigureXML                     #2866
 *.prefillDenominator               #2866
 *.prefillLatex                     #2866
@@ -258,18 +234,14 @@ premise.text                       #3349
 *.rawRendererValue                 #2866
 *.removedFunctionNames             #2866
 *.rendered                         #2866
-*.renderMode                       #2866
 *.resetFunctionNames               #2866
 *.rightHandSides                   #2866
-*.rigid                            #2866
 *.rowNum                           #2866
 *.secondsWatched                   #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866
 *.simplify                         #2866
-*.simplifyOnCompare                #2866
-*.splitSymbols                     #2866
 *.standardDeviations               #2866
 *.state                            #2866
 *.statisticsToDisplay              #2866
@@ -277,12 +249,10 @@ premise.text                       #3349
 *.styleDescriptionWithNoun         #2866
 *.submitLabel                      #2866
 *.submittedResponse                #2866
-*.symbolicEquality                 #2866
 *.textColor                        #2866
 *.textStyleDescription             #2866
 *.time                             #2866
 *.topBorder                        #2866
-*.unorderedCompare                 #2866
 *.vAligns                          #2866
 *.valueToRecordOnSubmit            #2866
 *.vector                           #2866
@@ -314,7 +284,6 @@ abs@simplify                       #2866
 abs@splitSymbols                   #2866
 abs@unordered                      #2866
 abs.avoidScientificNotation        #2866
-abs.displayBlanks                  #2866
 abs.displayDecimals                #2866
 abs.displayDigits                  #2866
 abs.displaySmallAsZero             #2866
@@ -370,7 +339,6 @@ argMax@simplify                    #2866
 argMax@splitSymbols                #2866
 argMax@unordered                   #2866
 argMax.avoidScientificNotation     #2866
-argMax.displayBlanks               #2866
 argMax.displayDecimals             #2866
 argMax.displayDigits               #2866
 argMax.displaySmallAsZero          #2866
@@ -397,7 +365,6 @@ argMin@simplify                    #2866
 argMin@splitSymbols                #2866
 argMin@unordered                   #2866
 argMin.avoidScientificNotation     #2866
-argMin.displayBlanks               #2866
 argMin.displayDecimals             #2866
 argMin.displayDigits               #2866
 argMin.displaySmallAsZero          #2866
@@ -490,7 +457,6 @@ booleanInput@anchor                #2866
 booleanInput@draggable             #2866
 booleanInput@positionFromAnchor    #2866
 booleanInput.draggable             #2866
-booleanInput.prefill               #2866
 booleanInput.styleNumber           #2866
 booleanInput.text                  #2866
 br.styleNumber                     #2866
@@ -519,11 +485,12 @@ cascadeMessage.maxNumAttempts      #2866
 cascadeMessage.numAttemptsLeft     #2866
 cascadeMessage.numSubmissions      #2866
 cascadeMessage.percentCreditAchieved #2866
-cascadeMessage.sectionWideCheckWork #2866
 cascadeMessage.styleNumber         #2866
 cascadeMessage.text                #2866
 cascadeMessage.weight              #2866
 case.styleNumber                   #2866
+case.fixed                         #2866  ADR 0017: a case's name names no component
+case.fixLocation                   #2866  ADR 0017: a case's name names no component
 ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
@@ -535,7 +502,6 @@ ceil@simplify                      #2866
 ceil@splitSymbols                  #2866
 ceil@unordered                     #2866
 ceil.avoidScientificNotation       #2866
-ceil.displayBlanks                 #2866
 ceil.displayDecimals               #2866
 ceil.displayDigits                 #2866
 ceil.displaySmallAsZero            #2866
@@ -623,7 +589,6 @@ clampFunction.globalInfimum        #2866
 clampFunction.globalMaximum        #2866
 clampFunction.globalMinimum        #2866
 clampFunction.globalSupremum       #2866
-clampFunction.labelPosition        #2866
 clampFunction.latex                #2866
 clampFunction.maxima               #2866
 clampFunction.minima               #2866
@@ -637,8 +602,6 @@ clampFunction.styleNumber          #2866
 clampFunction.symbolic             #2866
 clampFunction.text                 #2866
 clampFunction.variables            #2866
-clampFunction.xScale               #2866
-clampFunction.yScale               #2866
 clampNumber@assumptions            #2866
 clampNumber@createIntervals        #2866
 clampNumber@createVectors          #2866
@@ -679,7 +642,6 @@ cobwebPolyline@rotationCenter      #2866
 cobwebPolyline@rotationVertex      #2866
 cobwebPolyline@vertices            #2866
 cobwebPolyline@verticesDraggable   #2866
-cobwebPolyline.allowReflection     #2866
 cobwebPolyline.avoidScientificNotation #2866
 cobwebPolyline.center              #2866
 cobwebPolyline.displayDecimals     #2866
@@ -710,7 +672,6 @@ conclusion.maxNumAttempts          #2866
 conclusion.numAttemptsLeft         #2866
 conclusion.numSubmissions          #2866
 conclusion.percentCreditAchieved   #2866
-conclusion.sectionWideCheckWork    #2866
 conclusion.styleNumber             #2866
 conclusion.weight                  #2866
 conditionalContent.styleNumber     #2866
@@ -814,8 +775,6 @@ derivative.latex                   #2866
 derivative.styleNumber             #2866
 derivative.text                    #2866
 derivative.variables               #2866
-derivative.xScale                  #2866
-derivative.yScale                  #2866
 description.styleNumber            #2866
 differences.styleNumber            #2866
 displayDoenetML.styleNumber        #2866
@@ -968,7 +927,6 @@ floor@simplify                     #2866
 floor@splitSymbols                 #2866
 floor@unordered                    #2866
 floor.avoidScientificNotation      #2866
-floor.displayBlanks                #2866
 floor.displayDecimals              #2866
 floor.displayDigits                #2866
 floor.displaySmallAsZero           #2866
@@ -1004,8 +962,6 @@ function.latex                     #2866
 function.styleNumber               #2866
 function.text                      #2866
 function.variables                 #2866
-function.xScale                    #2866
-function.yScale                    #2866
 functionIterates@asList            #2866
 functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866
@@ -1118,7 +1074,6 @@ introduction.maxNumAttempts        #2866
 introduction.numAttemptsLeft       #2866
 introduction.numSubmissions        #2866
 introduction.percentCreditAchieved #2866
-introduction.sectionWideCheckWork  #2866
 introduction.styleNumber           #2866
 introduction.weight                #2866
 ion.styleNumber                    #2866
@@ -1385,7 +1340,6 @@ ol.styleNumber                     #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
-option.selectWeight                #2866
 option.styleNumber                 #2866
 or.styleNumber                     #2866
 or.text                            #2866
@@ -1740,7 +1694,6 @@ sign@simplify                      #2866
 sign@splitSymbols                  #2866
 sign@unordered                     #2866
 sign.avoidScientificNotation       #2866
-sign.displayBlanks                 #2866
 sign.displayDecimals               #2866
 sign.displayDigits                 #2866
 sign.displaySmallAsZero            #2866
@@ -1760,8 +1713,6 @@ sign.y                             #2866
 slider@type                        #2866
 slider.styleNumber                 #2866
 slopeField.styleNumber             #2866
-slopeField.xOffset                 #2866
-slopeField.yOffset                 #2866
 solution.styleNumber               #2866
 solveEquations.styleNumber         #2866
 solveEquations.variables           #2866
@@ -1814,7 +1765,6 @@ statement.maxNumAttempts           #2866
 statement.numAttemptsLeft          #2866
 statement.numSubmissions           #2866
 statement.percentCreditAchieved    #2866
-statement.sectionWideCheckWork     #2866
 statement.styleNumber              #2866
 statement.weight                   #2866
 stickyGroup@applyStyleToLabel      #2866
@@ -1844,7 +1794,6 @@ subsetOfReals.text                 #2866
 subsetOfReals.unordered            #2866
 subsetOfReals.x                    #2866
 subsetOfReals.y                    #2866
-subsetOfRealsInput.prefill         #2866
 subsetOfRealsInput.styleNumber     #2866
 substitute.avoidScientificNotation #2866
 substitute.displayDecimals         #2866
@@ -1900,7 +1849,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-textInput.prefill                  #2866
 textInput.styleNumber              #2866
 textInput.text                     #2866
 theorem.styleNumber                #2866
@@ -1954,8 +1902,6 @@ vector.latex                       #2866
 vector.padZeros                    #2866
 vector.styleNumber                 #2866
 vectorField.styleNumber            #2866
-vectorField.xOffset                #2866
-vectorField.yOffset                #2866
 video@aspectRatio                  #2866
 video.aspectRatio                  #2866
 video.styleNumber                  #2866
@@ -1991,7 +1937,6 @@ wrapFunctionPeriodic.globalInfimum #2866
 wrapFunctionPeriodic.globalMaximum #2866
 wrapFunctionPeriodic.globalMinimum #2866
 wrapFunctionPeriodic.globalSupremum #2866
-wrapFunctionPeriodic.labelPosition #2866
 wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.maxima        #2866
 wrapFunctionPeriodic.minima        #2866
@@ -2005,8 +1950,6 @@ wrapFunctionPeriodic.styleNumber   #2866
 wrapFunctionPeriodic.symbolic      #2866
 wrapFunctionPeriodic.text          #2866
 wrapFunctionPeriodic.variables     #2866
-wrapFunctionPeriodic.xScale        #2866
-wrapFunctionPeriodic.yScale        #2866
 wrapNumberPeriodic@assumptions     #2866
 wrapNumberPeriodic@createIntervals #2866
 wrapNumberPeriodic@createVectors   #2866
