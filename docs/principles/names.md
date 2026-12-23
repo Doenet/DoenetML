@@ -386,9 +386,10 @@ CHOICES-1.8, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2674 (an index that can never name anything is a warning, not an
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an
-action's target with an index after a property, an index then a property, a vector's value),
-#2854 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix
-is a 1×n matrix, not a vector).
+action's target with an index after a property, an index then a property, a vector's value), #2854
+(a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
+matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
+the iteration, not by its value).
 
 **Cases.**
 
