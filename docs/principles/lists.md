@@ -3250,8 +3250,9 @@ function: LISTS-1.7.
 
 **Status.** Known violations: #2674 (an index or property after a wrapper of several is a
 warning), #2569 (a reference whose one item goes away keeps its value in a `<text>`, a `<math>`,
-an attribute or `bindValueTo`, where a `<p>` and a reload show nothing).
-#4710 (the JavaScript core gives a group of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an index through a reference in error, and at a cycle).
+an attribute or `bindValueTo`, where a `<p>` and a reload show nothing), #4710 (the JavaScript core
+gives a group of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an
+index through a reference in error, and at a cycle).
 
 **Cases.**
 
@@ -3716,7 +3717,7 @@ principle: CHOICES-1.8
 name: "a property some branch's component lacks is a warning at load and a blank while that branch shows, and one every branch has is silent, both ways and through a reload, bare, on a tag, in a math, in an attribute and in a bindValueTo"
 doenetML: |
     <booleanInput name="b"/>
-    <conditionalContent name="cc"><case condition="$b"><math name="m">x</math></case><else><text>hi</text></else></conditionalContent>
+    <conditionalContent name="cc"><case condition="$b"><math name="m">(5,6)</math></case><else><text>hi</text></else></conditionalContent>
     <p name="p">[$cc.x] [$cc.value] [$cc.latex]</p>
 expect:
     showsOf: [{ name: p, shows: "[＿] [hi] [＿]" }]
@@ -3728,7 +3729,7 @@ steps:
       name: b
       value: true
       expect:
-          showsOf: [{ name: p, shows: "[x] [x] [x]" }]
+          showsOf: [{ name: p, shows: '[5] [(5, 6)] [\left( 5, 6 \right)]' }]
           diagnostics:
               - { level: warning, marks: $cc.x, quotes: [$cc.x] }
               - { level: warning, marks: $cc.latex, quotes: [$cc.latex] }
@@ -3749,7 +3750,7 @@ steps:
     - do: load
       doenetML: |
           <booleanInput name="b"/>
-          <conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><text>hi</text></else></conditionalContent>
+          <conditionalContent name="cc"><case condition="$b"><math>(5,6)</math></case><else><text>hi</text></else></conditionalContent>
           <p name="p">[<math extend="$cc.x"/>]</p>
       expect:
           showsOf: [{ name: p, shows: "[＿]" }]
@@ -3759,7 +3760,7 @@ steps:
       name: b
       value: true
       expect:
-          showsOf: [{ name: p, shows: "[x]" }]
+          showsOf: [{ name: p, shows: "[5]" }]
           diagnostics:
               - { level: warning, marks: $cc.x }
     - do: setBoolean
@@ -3772,7 +3773,7 @@ steps:
     - do: load
       doenetML: |
           <booleanInput name="b"/>
-          <conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><text>hi</text></else></conditionalContent>
+          <conditionalContent name="cc"><case condition="$b"><math>(5,6)</math></case><else><text>hi</text></else></conditionalContent>
           <math name="m">$cc.x+1</math><point name="Q" x="$cc.x" y="3"/><mathInput name="mi" bindValueTo="$cc.x"/>
           <p name="p">$Q</p>
       expect:
@@ -3785,7 +3786,7 @@ steps:
       name: b
       value: true
       expect:
-          showsOf: [{ name: m, shows: "x + 1" }, { name: p, shows: "(x, 3)" }]
+          showsOf: [{ name: m, shows: "5 + 1" }, { name: p, shows: "(5, 3)" }]
           diagnostics:
               - { level: warning, marks: $cc.x }
               - { level: warning, marks: $cc.x }

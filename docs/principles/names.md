@@ -1696,7 +1696,23 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[1]', quotes: ['$s[1]', $g], code: doenet-e0095 }
+              - { level: error, marks: '$s[1]', quotes: ['$s[1]', 'option 1', $g], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc" condition="true"><math>5</math></conditionalContent>
+          <p name="p">[$cc[1]]</p>
+      expect:
+          shows: "5 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[1]', code: doenet-w0100 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="false"><math>5</math></case><else><math>7</math></else></conditionalContent>
+          <p name="p">[$cc[1]]</p>
+      expect:
+          shows: "7 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[1]', code: doenet-w0100 }
 expectedFailures:
     js:
         ref: "#2674"
@@ -1714,6 +1730,12 @@ expectedFailures:
             - 'after step 3 (load): p shows'
             - 'after step 3 (load): no error at "$s[1]"'
             - 'after step 3 (load): unexpected warning doenet-w0100 at "$s[1]": Cannot reference index `$s[1]`'
+            - 'after step 5 (load): shows'
+            - 'after step 5 (load): no error at "$cc[1]"'
+            - 'after step 5 (load): unexpected warning doenet-w0100 at "$cc[1]": Cannot reference index `$cc[1]`'
+            - 'after step 6 (load): shows'
+            - 'after step 6 (load): no error at "$cc[1]"'
+            - 'after step 6 (load): unexpected warning doenet-w0100 at "$cc[1]": Cannot reference index `$cc[1]`'
     cells:
         ref: "#4547, #4584"
         reason: "an index into one value is ignored, and an index after a one-pick select holding a group of several is cells-uncopyable-type"
@@ -1722,7 +1744,7 @@ expectedFailures:
             - 'after step 1 (load): no error at "$s[1]"'
             - 'after step 2 (load): p shows'
             - 'after step 2 (load): no error at "$s[1]"'
-            - 'after step 4 (load): no error at "$s[1]" quoting ["$s[1]","$g"]'
+            - 'after step 4 (load): no error at "$s[1]" quoting ["$s[1]","option 1","$g"]'
             - 'after step 4 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <group>'
 ```
 

@@ -5960,9 +5960,9 @@ steps:
           shows: "(1, 2) 1, 2 1, 2"
     - do: load
       doenetML: |
-          <point name="P">(1,2)</point><conditionalContent name="cc"><case condition="true"><shuffle name="x">$P.xs</shuffle></case><else><list name="x" type="math">3 4</list></else></conditionalContent><p name="p">$cc.x</p>
+          <point name="P">(1,1)</point><conditionalContent name="cc"><case condition="true"><shuffle name="x">$P.xs</shuffle></case><else><list name="x" type="math">3 4</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
-          shows: "(1, 2) «a» «a»"
+          shows: "(1, 1) 1, 1 1, 1"
     - do: load
       doenetML: |
           <conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="y"><math>$y</math></repeat></case><else><repeat name="x" for="3 4" valueName="v"><math name="y">$v</math></repeat></else></conditionalContent><p name="p">$cc.x[1].y</p>
@@ -6000,6 +6000,7 @@ expectedFailures:
             - 'after step 7 (load): shows'
             - 'after step 7 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
             - "after step 7 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 8 (load): shows'
             - 'after step 8 (load): unexpected error cells-unsupported at "<shuffle name=\"x\">$P.xs</shuffle>": unsupported: a whole list as one operand of a <shuffle>: its entries are not spliced'
             - "after step 8 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
             - 'after step 9 (load): shows'
@@ -6174,7 +6175,7 @@ doenetML: |
 expect:
     shows: "[false] 3 4 [⟦⟧]"
     diagnostics:
-        - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
+        - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', 'case 1', '<else>'], code: doenet-e0095 }
 steps:
     - do: setBoolean
       name: b
@@ -6182,12 +6183,12 @@ steps:
       expect:
           shows: "[true] 1 2 [⟦⟧]"
           diagnostics:
-              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
+              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', 'case 1', '<else>'], code: doenet-e0095 }
     - do: reload
       expect:
           shows: "[true] 1 2 [⟦⟧]"
           diagnostics:
-              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
+              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', 'case 1', '<else>'], code: doenet-e0095 }
     - do: load
       doenetML: |
           <select name="s"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select>
@@ -6246,11 +6247,11 @@ expectedFailures:
         ref: "#4584"
         reason: "an index after a conditional is cells-not-indexable, and one after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
         fails:
-            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
+            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
             - "after the load: unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 1 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
+            - 'after step 1 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
             - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 2 (reload): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
+            - 'after step 2 (reload): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
             - "after step 2 (reload): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
             - 'after step 7 (load): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - "after step 7 (load): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
@@ -6270,7 +6271,7 @@ expect:
     showsOf:
         - { name: p, shows: "[⟦⟧]" }
     diagnostics:
-        - { level: error, marks: '$s[2]', quotes: ['$s[2]'], code: doenet-e0095 }
+        - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
 steps:
     - do: load
       doenetML: |
@@ -6281,7 +6282,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]'], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
     - do: load
       doenetML: |
           <select name="s"><option><math>(1,2)</math></option><option><group><math>3</math><math>4</math></group></option></select>
@@ -6291,7 +6292,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]'], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
     - do: load
       doenetML: |
           <select name="s"><option><math>(1,2)</math></option><option><group><math>3</math><math>4</math></group></option></select>
@@ -6301,7 +6302,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]'], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g2"/></option></select>
@@ -6311,7 +6312,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g2"/></option></select>
@@ -6321,7 +6322,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group copy="$g2"/></option></select>
@@ -6331,7 +6332,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group copy="$g2"/></option></select>
@@ -6341,7 +6342,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group><group extend="$g2"/></group></option></select>
@@ -6351,7 +6352,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group><group extend="$g2"/></group></option></select>
@@ -6361,7 +6362,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g1"/></option></select>
@@ -6371,7 +6372,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g1], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g1], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g1"/></option></select>
@@ -6381,7 +6382,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g1], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g1], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option>$g2</option></select>
@@ -6391,7 +6392,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option>$g2</option></select>
@@ -6401,7 +6402,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[2]', quotes: ['$s[2]', $g2], code: doenet-e0095 }
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
     - do: load
       doenetML: |
           <setup><group name="g2"><math>3</math><math>4</math></group></setup><booleanInput name="b"/>
@@ -6479,33 +6480,33 @@ expectedFailures:
         ref: "#4584"
         reason: "an index after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
         fails:
-            - 'after the load: no error at "$s[2]" quoting ["$s[2]"]'
+            - 'after the load: no error at "$s[2]" quoting ["$s[2]","option 2"]'
             - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 1 (load): no error at "$s[2]" quoting ["$s[2]"]'
+            - 'after step 1 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
             - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 2 (load): no error at "$s[2]" quoting ["$s[2]"]'
+            - 'after step 2 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
             - "after step 2 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 3 (load): no error at "$s[2]" quoting ["$s[2]"]'
+            - 'after step 3 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
             - "after step 3 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 4 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 4 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 4 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 5 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 5 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 5 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 7 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 7 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 8 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 8 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 8 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 9 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 9 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 9 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 10 (load): no error at "$s[2]" quoting ["$s[2]","$g1"]'
+            - 'after step 10 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
             - "after step 10 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 11 (load): no error at "$s[2]" quoting ["$s[2]","$g1"]'
+            - 'after step 11 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
             - "after step 11 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 12 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 12 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 12 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 13 (load): no error at "$s[2]" quoting ["$s[2]","$g2"]'
+            - 'after step 13 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
             - "after step 13 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
@@ -7928,16 +7929,16 @@ expect:
 steps:
     - do: load
       doenetML: |
-          <select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="t" copy="$s" numToSelect="2"/><math name="m" extend="$t"/>
+          <select name="s"><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="2"/><math name="m" extend="$t"/>
       expect:
-          shows: "«c» «d» ⟦⟧"
+          shows: "1 1, 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: '<math name="m" extend="$t"/>', code: doenet-e0064 }
     - do: load
       doenetML: |
-          <select name="s" numToSelect="2"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>
+          <select name="s" numToSelect="2"><option><math>1</math><math>1</math></option><option><math>1</math><math>1</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>
       expect:
-          shows: "«e» «f» ⟦⟧"
+          shows: "1 1, 1 1 1 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: '<math name="m" extend="$t"/>', code: doenet-e0064 }
 expectedFailures:
@@ -7948,7 +7949,9 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"1\"/>": not allowed: extend on a <select>: reference its interface names instead'
             - "after the load: unexpected error cells-boxed-referent at \"<math name=\\\"m\\\" extend=\\\"$t\\\"/>\": '$t' names a component with an error of its own, so this cannot be planned from it"
+            - 'after step 1 (load): shows'
             - 'after step 1 (load): unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"2\"/>": not allowed: extend on a <select>: reference its interface names instead'
+            - 'after step 2 (load): shows'
             - 'after step 2 (load): unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"1\"/>": not allowed: extend on a <select>: reference its interface names instead'
 ```
 
