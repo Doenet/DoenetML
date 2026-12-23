@@ -47,7 +47,7 @@ expectedFailures:
         ref: "#4151"
         reason: "the ref shows the title"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -68,7 +68,7 @@ expectedFailures:
         ref: "#4151"
         reason: "the ref to the figure shows ???, and the ref to the table its title"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case

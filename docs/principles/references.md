@@ -350,7 +350,7 @@ expectedFailures:
         reason: "a point from a math input is refused"
         fails:
             - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
-            - 'after the load: p shows'
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2022,7 +2022,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused, and a label isn't drawn in a paragraph"
         fails:
-            - "after the load: no accessibility level 1 at \"<mathInput\""
+            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ```yaml case
@@ -2776,11 +2776,11 @@ expectedFailures:
         ref: "#4437, #3445"
         reason: "a name inside an extend of a list is an unknown property, and a list of vectors is unsupported"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$e2.h"'
-            - 'after step 1 (typeMath): shows'
+            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
-            - 'after step 2 (typeMath): shows'
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
 ```
 
@@ -2848,13 +2848,13 @@ expectedFailures:
         ref: "#4176, #4437"
         reason: "the sequence whose length an input gives is refused among the list's items, and a name inside an extend of a list is an unknown property"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after step 1 (typeMath): shows'
+            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after step 2 (typeMath): shows'
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after step 3 (typeMath): shows'
+            - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
@@ -2900,8 +2900,8 @@ expectedFailures:
         ref: "#3822, #4437"
         reason: "the repeat in the list is refused (cells-no-default-prop), and a name inside an extend of a list is an unknown property"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
 ```

@@ -12,3 +12,4 @@ texts compare as text, a referenced text list too: cells 23 · essential 0 · co
 text values out of text order are warned of: cells 10 · essential 0 · constant 10 · instrs 0 · components 2
 booleans compare false before true: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 a target on argMin is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+argMax and argMin show their positions: cells 14 · essential 0 · constant 14 · instrs 0 · components 6

@@ -393,7 +393,7 @@ steps:
       expect: { shows: "10, 20, 30 [1.5] 20" }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
@@ -728,13 +728,13 @@ expectedFailures:
         ref: "#3816, #3462"
         reason: "an index into a scalar entry gives the scalar, c, with no error, and the coordinate typed in is lost on reload"
         fails:
-            - 'after the load: p1 shows'
+            - "after the load: p1 shows"
             - 'after the load: no error at "$ml[2][1]"'
             - 'after the load: unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - 'after step 1 (typeMath): p1 shows'
+            - "after step 1 (typeMath): p1 shows"
             - 'after step 1 (typeMath): no error at "$ml[2][1]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
-            - 'after step 2 (typeMath): p1 shows'
+            - "after step 2 (typeMath): p1 shows"
             - 'after step 2 (typeMath): no error at "$ml[2][1]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
 ```
@@ -1777,9 +1777,9 @@ expectedFailures:
         ref: "#3822, #4176"
         reason: "a sequence whose length is a value, and a repeat, written in a list are each an error at the list (cells-no-default-prop)"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$s[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
@@ -1839,11 +1839,11 @@ expectedFailures:
         ref: "#4176"
         reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no info at "$l[4]"'
             - 'after the load: no info at "$t[4]"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
@@ -1966,9 +1966,9 @@ expectedFailures:
         ref: "#3445"
         reason: "a list of vectors is unsupported: an error, and the list shows nothing"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

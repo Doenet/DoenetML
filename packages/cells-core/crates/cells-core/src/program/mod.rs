@@ -1757,7 +1757,8 @@ fn run_text(
             if let Some(x) = given(v(6)) {
                 d.avoid_scientific_notation = x != 0.0;
             }
-            if let Some(x) = given(v(7)) {
+            // A type whose value is never blank has no `displayBlanks`.
+            if let Some(x) = (inputs.len() > 7).then(|| v(7)).and_then(given) {
                 d.show_blanks = x != 0.0;
             }
             // A math lowered to numbers shows its text as written, its

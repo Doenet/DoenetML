@@ -773,7 +773,7 @@ expectedFailures:
             - 'unexpected warning doenet-w0104 at "$a.currentResponses.r[$i].mi'
             - "after step 2 (typeMath): shows"
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input is decided at compile and kept"
         fails:
             - 'unexpected info doenet-i0054 at "$a.currentResponses.r[$i].mi"'
@@ -1427,7 +1427,7 @@ expectedFailures:
         ref: "#3666"
         reason: "an answer with both content and <award> children is cells-unsupported"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "<answer><textInput/> <award><text>hello<'
             - 'after the load: no warning at "<answer><textInput/> <math>x</math> <'
@@ -1435,7 +1435,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer><textInput/> <award><text>hello<'
             - 'after the load: unexpected error cells-unsupported at "<answer><textInput/> <math>x</math> <'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\"><text>hello</text><'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -1590,7 +1590,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
             - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
-            - "after the load: unexpected warning doenet-w0206 at \"<award>$g</award>\""
+            - 'after the load: unexpected warning doenet-w0206 at "<award>$g</award>"'
 ```
 
 ```yaml case
@@ -1790,7 +1790,7 @@ expectedFailures:
         ref: "#3666"
         reason: "a boolean answer with both content and <award> children is cells-unsupported"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "1 and true"'
             - 'after the load: no warning at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><booleanInput/><label>L</label>'
@@ -3222,15 +3222,28 @@ expectedFailures:
         ref: "#3668"
         reason: "a list entered in a plain input gets no info, or the answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a6\"><select type=\"math\'
+            - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a10\">$mixed</answer>'
             - 'no info at "<answer name=\"a1\">x</answer>"'
             - 'no info at "<answer name=\"a2\">(1,2)</answer>"'
             - 'no info at "<answer name=\"a3\">f(1,2)</answer>"'
             - 'no info at "<answer name=\"a4\">$l[2]</answer>"'
             - 'after step 5 (typeMath): no info at "<answer name=\"a5\">$m</answer>"'
-            - 'after step 6 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - 'after step 6 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
+            - 'after step 6 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
+            - 'after step 7 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
+            - 'after step 7 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
+            - 'after step 7 (typeMath): no info at "<answer name=\"a7\">[1,2)</answer>'
+            - 'after step 8 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
+            - 'after step 8 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
+            - 'after step 8 (typeMath): no info at "<answer name=\"a7\">[1,2)</answer>'
+            - 'after step 8 (typeMath): no info at "<answer name=\"a8\">{1,2}</answer>'
+            - 'after step 9 (typeMath): no info at "<answer name=\"a5\">$m</answer>'
+            - 'after step 9 (typeMath): no info at "<answer name=\"a6\"><select type=\"math\">1 2</select></answer>'
+            - 'after step 9 (typeMath): no info at "<answer name=\"a7\">[1,2)</answer>'
+            - 'after step 9 (typeMath): no info at "<answer name=\"a8\">{1,2}</answer>'
+            - 'after step 9 (typeMath): no info at "<answer name=\"a9\"><vector>(1,2)</vector></answer>'
+            - "after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -3278,9 +3291,9 @@ expectedFailures:
         ref: "#3668"
         reason: "a <select> in an answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\" unorderedCompare><'
-            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -3342,7 +3355,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a bare reference to a select whose options hold text is no list in math (cells-bad-math)"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
@@ -3408,8 +3421,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a math with a comma in an award isn't e0098"
         fails:
-            - 'after the load: shows'
-            - 'after step 4 (submit): shows'
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
             - 'no info at "<answer name=\"a\"><award><math>1,2</math></award></answer>"'
             - 'after step 6 (typeMath): no info at "<answer name=\"b\"><award>$m</award></answer>"'
 ```
@@ -3808,7 +3821,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a <collect>, <select> or bare reference to a composite in an award is cells-unsupported"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
             - 'after the load: unexpected error cells-no-default-prop at "<award>$r</award>'
             - 'after the load: unexpected error cells-unsupported at "<award><sequence type=\"letters\"'
@@ -3816,8 +3829,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
             - "after the load: unexpected error cells-no-default-prop at \"<award><collect from=\\\"$g\\\" componentType=\\\"text\\\"/></award>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<award>$c</award>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<award>$gc</award>\""
+            - 'after the load: unexpected error cells-no-default-prop at "<award>$c</award>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<award>$gc</award>"'
 ```
 
 ```yaml case
@@ -3850,9 +3863,9 @@ expectedFailures:
             - 'after the load: no warning at "<list type=\"text\">e f</list>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
-            - "after the load: unexpected error cells-no-default-prop at \"<award>$gr</award>\""
+            - 'after the load: unexpected error cells-no-default-prop at "<award>$gr</award>"'
+            - 'after the load: unexpected error cells-unsupported at "<award><select><option><list type=\"text\">c d</list></option></select></award>"'
 ```
 
 ```yaml case
@@ -3894,7 +3907,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a <collect>, <select>, <group> or point list in an award is cells-unsupported, and no w0221"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<award><collect from=\"$g\"'
             - 'after the load: no warning at "<award>$s</award>"'
             - 'after the load: no warning at "<award><sequence length=\"2\"/></award>"'
@@ -3906,7 +3919,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
 ```
 
 ```yaml case
@@ -3981,7 +3993,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
         fails:
-            - "after step 14 (submit): $c.submittedResponse[2] is [\"<_error> with no value\"], expected true"
+            - 'after step 14 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'
 ```
 
 ```yaml case
@@ -4460,7 +4472,7 @@ steps:
     - { do: submit, name: a2, expect: { shows: "[2] (1,2), (2,2), (3,2) [answer] 0 1" } }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
             - 'unexpected info doenet-i0054 at "$r[$i].q.x'
@@ -4704,27 +4716,27 @@ expectedFailures:
         ref: "#3705"
         reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
         fails:
-            - "after the load: unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 1 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 2 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 3 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 4 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 5 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 6 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 7 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 8 (submit): p1 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
-            - "after step 8 (submit): p2 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
-            - "after step 8 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 9 (typeMath): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 10 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 11 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 12 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 13 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 14 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 15 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 16 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
-            - "after step 17 (submit): p1 shows \"1 1 | 1 1 | 1 1 | 1 0\", expected \"1 1 | 1 1 | 1 1 | 1 1\""
-            - "after step 17 (submit): unexpected info doenet-i0054 at \"$r[$i].q.x\""
+            - 'after the load: unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 1 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 2 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 3 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 4 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 5 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 6 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 7 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 8 (submit): p1 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
+            - 'after step 8 (submit): p2 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
+            - 'after step 8 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 10 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 11 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 12 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 13 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 14 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 15 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 16 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'after step 17 (submit): p1 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
+            - 'after step 17 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
 ```
 
 ```yaml case
@@ -4920,18 +4932,18 @@ expectedFailures:
         ref: "#3705"
         reason: "the answer in the extend of a section shows no submitted response (`sec2.s1`), and an index a reader enters gives an info (i0054) at each `$l[$i]`"
         fails:
-            - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 1 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 2 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 3 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]"'
+            - 'after step 1 (submit): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'after step 2 (submit): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'after step 3 (submit): unexpected info doenet-i0054 at "$l[$i]"'
             - "after step 4 (submit): p1 shows"
-            - "after step 4 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 6 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 7 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 8 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'after step 4 (submit): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'after step 6 (submit): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'after step 7 (submit): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'after step 8 (submit): unexpected info doenet-i0054 at "$l[$i]"'
             - "after step 9 (submit): p1 shows"
-            - "after step 9 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'after step 9 (submit): unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ```yaml case
