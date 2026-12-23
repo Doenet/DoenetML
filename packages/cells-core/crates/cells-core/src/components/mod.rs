@@ -2417,7 +2417,9 @@ mod tests {
         // component it stands for, an action's target (#4096).
         // `written_as_value` and `notation_math`: an `<m>` written in a
         // math or a list of maths is read as its math (#3163).
-        const PLAN_CTX_METHODS: usize = 134;
+        // `expr_is_numeric`: whether a tuple's entry is lowered, so a
+        // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
+        const PLAN_CTX_METHODS: usize = 135;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
