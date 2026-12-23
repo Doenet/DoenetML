@@ -1,6 +1,9 @@
 # A style number is a prop every type has, and its style is read from the table
 
-Status: proposed 2026-12-18. Approved by the user as a plan (#2983). Amends
+Status: accepted 2026-12-22. Approved by the user as a plan (#2983).
+Decisions 1, 3 and 4 are in place (`compile/stages/plan/style.rs`,
+`Document::style_number`); decision 2 (the style's text props) and the
+diagnostics of decision 5 are still to do. Amends
 ADR 0084 (its "Not done": a `styleNumber` given by a reference, and the
 style descriptions). Builds on ADR 0087, ADR 0122 and ADR 0123.
 
@@ -37,7 +40,11 @@ reference to one is `cells-unknown-prop`.
    - the type's default, 1 or 0 by its declaration (`draws_in_style`).
 
    A label's default is its object's `styleNumber`. A list's
-   `styleNumber` fills in what an entry's source doesn't set.
+   `styleNumber` fills in what an entry's source doesn't set (not yet:
+   a reference to an entry reads its source's). A 0 that a reference
+   gives on a type that draws in a style's colors gives way, as the
+   document runs, to the rest of the walk (`ZeroTo`). A copy's clones
+   are planned where the copy puts them, not where their originals sit.
 2. **A style's text props are computed from the table.** `textColor`,
    `textColorDarkMode`, `backgroundColor`, `backgroundColorDarkMode`,
    `textStyleDescription` and the other descriptions are text props of

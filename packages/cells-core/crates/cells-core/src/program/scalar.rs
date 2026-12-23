@@ -321,6 +321,15 @@ scalar_ops! {
         exact |d| (!d.is_nan()).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `a` unless it is 0, then `b`: a style number of 0 on what draws in
+    /// a style's colors gives way to what is around it (INHERITANCE-1.5,
+    /// ADR 0126). A 0 ask has no inverse.
+    ZeroTo(a, b) {
+        missing: reads,
+        eval: if a == 0.0 { b } else { a },
+        exact |d| (d != 0.0).then_some((A, d)),
+        range: a.hull(b),
+    }
     /// `a` unless it is `＿`, then `b`: `valueOnBlank` (VALUES-2.5). A
     /// NaN from a computation stays. A blank ask has no inverse.
     BlankTo(a, b) {
