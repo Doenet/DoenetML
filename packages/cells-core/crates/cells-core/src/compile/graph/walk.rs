@@ -536,6 +536,18 @@ impl<'c> Stamp<'c> {
             let node = self.up_node(t, at_t, at_e, up);
             return (vec![Some(node)], label);
         }
+        // A choice's stand-in for what it picks (a case's content) sits in
+        // the choice, as the build's picked component does: its
+        // `disabled` is read from the choice up (INHERITANCE-1.4).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::up_of(op) == Some(Up::Disabled)
+            && let At::Comp(Comp::Made(m)) = at
+            && let Some(Comp::Elem(ot, oe)) = self.made_owner(m)
+        {
+            let node = self.up_node_from(t, Some((ot, oe)), Up::Disabled);
+            return (vec![Some(node)], label);
+        }
         // What reaches no element has no ancestors to read: no `disabled`
         // from one.
         if let Some(RefProp { sel, .. }) = prop
@@ -630,10 +642,20 @@ impl<'c> Stamp<'c> {
     /// `disabled`, its nearest ancestor's flag, else 0. The build reads
     /// the same ports (`Expand::up_slot`).
     fn up_node(&mut self, t: TemplateId, at: TemplateId, e: ElemId, up: Up) -> GraphNode {
-        let mut here = Some((at, e));
-        if up == Up::Disabled {
-            here = self.enclosing(at, e);
-        }
+        let here = match up {
+            Up::Disabled => self.enclosing(at, e),
+            _ => Some((at, e)),
+        };
+        self.up_node_from(t, here, up)
+    }
+
+    /// `up` read from element `here` up, `here` included (`up_node`).
+    fn up_node_from(
+        &mut self,
+        t: TemplateId,
+        mut here: Option<(TemplateId, ElemId)>,
+        up: Up,
+    ) -> GraphNode {
         let mut acc: Option<GraphNode> = None;
         while let Some((tx, ex)) = here {
             let ty = self.component_type(Comp::Elem(tx, ex));

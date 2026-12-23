@@ -175,14 +175,6 @@ expect:
         - { ref: "$s.hiddenRows[1]", value: 2 }
         - { ref: "$s.hiddenRows[2]", value: 4 }
         - { ref: "$s.hiddenColumns[1]", value: 1 }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "hiddenRows and hiddenColumns are presentation the renderer reads as written, not properties"
-        fails:
-            - "after the load: $s.hiddenRows[1] is"
-            - "after the load: $s.hiddenRows[2] is"
-            - "after the load: $s.hiddenColumns[1] is"
 ```
 
 ```yaml case
@@ -896,17 +888,10 @@ expect:
         - { ref: "$s.pointsInColumn1[2]", value: "(3,4)" }
 expectedFailures:
     cells:
-        ref: "#2970"
-        reason: "a spreadsheet has no pointsInCells (cells-unknown-prop), and the graph draws a number"
+        ref: "#3163"
+        reason: "a cell that is no point is a point with no coordinates, which shows as `( ＿, ＿ )`, not `＿`"
         fails:
             - "after the load: shows"
-            - "after the load: $s.pointsInCellA1 is"
-            - "after the load: $s.pointsInCells[2][1] is"
-            - "after the load: $s.pointsInRows[1][1] is"
-            - "after the load: $s.pointsInColumns[1][2] is"
-            - "after the load: $s.pointsInColumn1[2] is"
-            - "after the load: unexpected error cells-unknown-prop at \"$s.pointsInCellA1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.pointsInCellB1\""
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text

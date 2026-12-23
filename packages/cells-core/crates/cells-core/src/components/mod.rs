@@ -2435,9 +2435,11 @@ mod tests {
         // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
         // `ref_prop_name`: a text's pieces take their split from the prop
         // their reference reads, `$t.words` (#2988).
+        // `ref_written_dims`: how many coordinates a point or a vector
+        // writes, for an updateValue that would change it (#4120).
         // `referent_dims`: a point whose content is one point of three
         // coordinates has its three (#2989).
-        const PLAN_CTX_METHODS: usize = 143;
+        const PLAN_CTX_METHODS: usize = 144;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

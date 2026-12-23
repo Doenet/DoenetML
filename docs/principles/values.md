@@ -436,8 +436,8 @@ doenetML: <setup><list name="l"><math displayDigits="2">1.23456</math><math disp
 expect: { shows: "1.2, 1.2346, 1.23, 1.235, 1.235, 1.235" }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
+        ref: "#3810"
+        reason: "each value shows the default digits, 1.23: the list entry's settings and the template's displayDigits are lost"
         fails:
             - "after the load: shows"
 ```
