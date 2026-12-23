@@ -267,6 +267,9 @@ impl SourceReader<'_> {
             // A group of one reference stands for what it names
             // (LISTS-2.4): `<group name="g">$s</group>`, `$g` (#3668).
             let p = self.group_of_one_ref(ar, t, p).unwrap_or(p);
+            // A conditional whose cases each hold one, with no else: the
+            // shown case's value, the missing value while none is (#3668).
+            let p = self.cases_in_math(ar, t, p).unwrap_or(p);
             // A repeat whose iterations each hold several is, in math, the
             // list of their products (ADR 0136).
             let products = self.read_products(ar, t, p);
@@ -1108,6 +1111,36 @@ impl SourceReader<'_> {
 impl SourceReader<'_> {
     /// Whether reference `p`, planned from template `t`, names a `<list>`
     /// written with nothing in it: no children, no `extend`.
+    /// The conditional reference `p`, planned from `t`, names bare, with
+    /// no else and every case holding one element of types that join:
+    /// the shown case's value, read through its interface by its default
+    /// prop (no whole component, ADR 0076 §5, amended).
+    fn cases_in_math(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.static_target(ar, t, p)?;
+        let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
+            || !def.reactive
+            || def.branches.is_empty()
+            || def.conditions.last().is_none_or(|c| c.is_none())
+            || !def.branches.iter().all(|&b| self.one_elem(b).is_some())
+        {
+            return None;
+        }
+        let ty = self.branches_type(&def.branches)?;
+        let sel = ty.default_sel()?;
+        let mut q = plan.clone();
+        q.steps.push(Step::Iface(cid, Box::new([])));
+        q.prop = Some(RefProp::of(ty, sel));
+        Some(ar.push_ref(q))
+    }
+
     /// What the group reference `p`, planned from `t`, names stands for
     /// when it holds one reference and nothing else: that reference,
     /// planned where it is written. Within one template only.
