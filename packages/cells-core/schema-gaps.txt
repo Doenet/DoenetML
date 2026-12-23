@@ -39,7 +39,6 @@
 *@disableAfterCorrect              #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
-*@displayWithAngleBrackets         #2866
 *@dz                               #2866
 *@expandOnCompare                  #2866
 *@extrapolateBackward              #2866
@@ -67,7 +66,6 @@
 *@showCoordsWhenDragging           #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
-*@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
@@ -142,8 +140,6 @@
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
-*.prefillDenominator               #2866
-*.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.removedFunctionNames             #2866
 *.resetFunctionNames               #2866
@@ -154,7 +150,6 @@
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
-*.valueToRecordOnSubmit            #2866
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
@@ -345,7 +340,6 @@ curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 derivative.latex                   #2866
 derivative.text                    #2866
-derivative.variables               #2866
 electronConfiguration@anchor       #2866
 electronConfiguration@assumptions  #2866
 electronConfiguration@createIntervals #2866
@@ -398,7 +392,6 @@ fractionInput.text                 #2866
 function@applyStyleToLabel         #2866
 function.latex                     #2866
 function.text                      #2866
-function.variables                 #2866
 functionIterates@asList            #2866
 functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866

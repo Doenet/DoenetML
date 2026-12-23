@@ -26,7 +26,15 @@ export type PropertyType = ComponentProperty;
 export function propertiesOf(componentType: string): Map<string, PropertyType> {
     // What a reference to a prop holding math makes (`$m.number`), which
     // is no tag of the language, reads as a `<math>` (#3646).
-    const tag = componentType === "mathValue" ? "math" : componentType;
+    // A matrix input's or a fraction input's box, an internal type, reads
+    // as the math input it is drawn as.
+    const tag =
+        componentType === "mathValue"
+            ? "math"
+            : componentType === "_fractionInputComponent" ||
+                componentType === "_matrixComponentInput"
+              ? "mathInput"
+              : componentType;
     return (
         propertiesOfTag(tag) ??
         (isTypedListTag(tag) ? propertiesOfTag("list") : undefined) ??
@@ -85,6 +93,11 @@ export function readProperty(
         if (Number.isNaN(v)) return core.symbolic_text(cell) ?? v;
         return v;
     };
+    // A choice input's selection holds a slot for each choice, the ones not
+    // selected missing: the selection is the slots that hold one.
+    if (name === "selectedIndices" || name === "selectedValues") {
+        return cells.map(one).filter((v) => v !== null);
+    }
     return cells.length === 1 &&
         !isArray &&
         !type.endsWith("List") &&

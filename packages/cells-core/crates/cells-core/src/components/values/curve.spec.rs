@@ -249,6 +249,21 @@ spec! {
         expect { "a.expr" = "3", "b.expr" = "＿", "c.expr" = "z", "d.expr" = "NaN" }
     }
 
+    // The current core's `variables` and `domain` (docs/tags/function.md).
+    case "its variables and its domain read as lists" {
+        doenet r#"<function name="f" variables="s t">s+t</function>
+                  <function name="g" domain="[0,2)">x^2</function>
+                  <function name="h">x^2</function>
+                  <function name="k" variables="u v" domain="[0,1] (2,3)">u+v</function>
+                  <derivative name="d">$g</derivative>
+                  <text name="p">$f.variables | $f.variables[2] | $g.variables | $d.variables</text>
+                  <text name="q">$h.domain | $g.domain[1] | $k.domain | $k.domain[2] | $f.domain | $d.domain</text>"#;
+        expect {
+            "p.value" = "s, t | t | x | x",
+            "q.value" = "(-∞, ∞) | [0, 2) | [0, 1], (2, 3) | (2, 3) | (-∞, ∞), (-∞, ∞) | [0, 2)",
+        }
+    }
+
     case "a function of four variables: x_1 to x_4 by default" {
         doenet r#"<function name="f" numInputs="4">x_3/x_2+x_1 x_4</function>
                   <evaluate name="a" function="$f" input="1 2 3 4"/>

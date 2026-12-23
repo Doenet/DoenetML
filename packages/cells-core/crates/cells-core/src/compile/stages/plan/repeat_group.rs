@@ -161,7 +161,7 @@ impl Planning<'_> {
                 }
             })
             .collect();
-        self.plan_repeat_over_pieces(t, e, kind, pieces)
+        self.plan_repeat_over_pieces(t, e, kind, pieces, false)
     }
 
     /// The references, planned from template `t` where repeat `e` sits,

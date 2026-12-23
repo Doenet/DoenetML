@@ -1061,7 +1061,10 @@ export class CellsDocument implements DoenetDocument {
 
     getAnswers(): DocumentAnswer[] {
         const bridge = this._loaded();
-        const answers = bridge.answers();
+        // The scored parts: the answers, and a part scored as a whole (a
+        // `<pretzel>`, a `<matching>`, a `<cardSort>`) in place of the
+        // answers inside it, as the current core's.
+        const answers = bridge.scored();
         // Where each answer is, and its path, are the build's: kept until
         // a rebuild makes the answers anew, so a state report's read of
         // the answers' credit does not walk the source each time.
@@ -1297,8 +1300,14 @@ export class CellsDocument implements DoenetDocument {
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
         if (refusedByHold(core, c, target, cells)) {
+            // Held where it is: a location (a point's, a shape's) by a
+            // fixLocation, unless the component itself is fixed; any other
+            // value (an input's, bound to a fixed component) by a fixed.
             return {
-                reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+                reason:
+                    this._isFixed(bridge, c) || !core.is_point_prop(c, target)
+                        ? "fixed"
+                        : "fixLocation",
             };
         }
         // The edit being typed is the input's action (`updateImmediateValue`),
@@ -1437,7 +1446,11 @@ export class CellsDocument implements DoenetDocument {
         if (!core.is_writable_prop(c, guard)) return "notWritable";
         const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
         if (cells.some((k) => core.is_held(k))) {
-            return this._isFixed(bridge, c) ? "fixed" : "fixLocation";
+            // As a write's (`_write`): a location by a fixLocation, any
+            // other value (a text input's, bound to a fixed text) by a fixed.
+            return this._isFixed(bridge, c) || !core.is_point_prop(c, guard)
+                ? "fixed"
+                : "fixLocation";
         }
         return undefined;
     }

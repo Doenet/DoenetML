@@ -175,9 +175,13 @@ async function snapshot(page) {
         const D = document.querySelector(".doenet-document");
         if (!D) return [];
         const out = [];
-        // An id React's `useId` made differs from one load to the next:
-        // such a control is named by its place instead.
-        const stable = (id) => (id && !/^_r_|^:r|^«r/.test(id) ? id : null);
+        // An id React's `useId` made differs from one load to the next,
+        // as does an opaque id the cells core gives a component that
+        // hides its authored order (`_oid_`, keyed by the host's entropy:
+        // a matching's selects, CORE-REQUESTS row 64): such a control is
+        // named by its place instead.
+        const stable = (id) =>
+            id && !/^_r_|^:r|^«r|^_oid_/.test(id) ? id : null;
         let place = 0;
         const name = (el) =>
             stable(el.id) ||

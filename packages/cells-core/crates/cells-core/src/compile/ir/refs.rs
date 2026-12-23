@@ -216,11 +216,28 @@ pub(crate) struct RefPlan {
     pub(crate) then: Option<ValueText>,
 }
 
-/// A math's or a number's text (`.text`) or LaTeX (`.latex`), read after
-/// the prop a reference reaches (PROPERTIES-1.3, #4417).
+/// A math's or a number's text (`.text`) or LaTeX (`.latex`), or a
+/// boolean's text, read after the prop a reference reaches
+/// (PROPERTIES-1.3, #4417, #4378).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ValueText {
     pub(crate) latex: bool,
+    /// The value is a boolean: its text is `true` or `false`.
+    pub(crate) boolean: bool,
+    /// Not its text: a math's number, as a math (`$c[2].number`, #3646,
+    /// #4378).
+    pub(crate) number: bool,
+}
+
+impl ValueText {
+    /// The type of what it reads: a math for a number, else a text.
+    pub(crate) fn role(&self) -> crate::components::Role {
+        if self.number {
+            crate::components::Role::MathValue
+        } else {
+            crate::components::Role::TextValue
+        }
+    }
 }
 
 impl RefPlan {
