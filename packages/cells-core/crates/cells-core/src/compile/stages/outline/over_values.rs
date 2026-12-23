@@ -467,6 +467,7 @@ impl Outlining<'_> {
     fn names_point_entry(&self, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         matches!(&plan.entries[..], [entry] if entry.width == 2)
+            && plan.then.is_none()
             && plan.prop.is_some()
             && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
     }
