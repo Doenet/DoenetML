@@ -1,0 +1,6 @@
+{
+    "tutorials/introdTutorial/iT1-10-advice.mdx#c37e53c403": {
+        "ref": "#4292",
+        "reason": "a domain that isn't an interval is warnings, not an error at domain: marked expect-error, but has no error"
+    }
+}

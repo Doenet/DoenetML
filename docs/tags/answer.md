@@ -3866,10 +3866,6 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected error cells-unsupported at "<attractTo>$goal1</attractTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<attractTo>$goal2</attractTo>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<attractTo>$goal1</attractTo>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<attractTo>$goal2</attractTo>"'
 ```
 
 ```yaml case
@@ -8427,6 +8423,10 @@ expectedFailures:
             - "after step 3 (submit): renders mi1: correctness"
             - "after step 3 (submit): renders mi2: correctness"
             - "after step 4 (typeMath): renders mi1: correctness"
+            - "after the load: renders ans1: it draws a check-work button (unsubmitted)"
+            - "after the load: renders ans2: it draws a check-work button (unsubmitted)"
+            - "after step 3 (submit): renders ans1: it draws a check-work button (correct)"
+            - "after step 3 (submit): renders ans2: it draws a check-work button (incorrect)"
 ```
 
 ```yaml case

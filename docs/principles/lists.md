@@ -159,11 +159,9 @@ expectedFailures:
             - "after the load: $pd.text is"
             - "after the load: $pw.text is"
             - "after the load: $pa.text is"
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pd\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\"/></p>\""
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pw\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" displayWithCommas=\\\"false\\\"/></p>\""
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" asList=\\\"false\\\"/></p>\""
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pd\"><collect componentType=\"text\" from=\"$p\"/></p>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pw\"><collect componentType=\"text\" from=\"$p\" displayWithCommas=\"false\"/></p>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\"><collect componentType=\"text\" from=\"$p\" asList=\"false\"/></p>"'
 ```
 
 ```yaml case
@@ -1500,7 +1498,7 @@ expectedFailures:
         fails:
             - "after the load: counts shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cpp\"'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"p\""'
 ```
 
 ```yaml case
@@ -1781,7 +1779,7 @@ expectedFailures:
             - 'after the load: no error at "$cm.maxNumber"'
             - 'after the load: no error at "$fi.numIterates"'
             - 'after the load: unexpected error cells-banned at "$sel.numItems"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<functionIterates name=\"fi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forceSymbolic"'
 ```
 
 ```yaml case
@@ -1950,8 +1948,9 @@ expectedFailures:
         ref: "#3854"
         reason: "a click of the updateValue whose target is in error adds a warning (w0223)"
         fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.x\" newValue=\"2$(p.x)\" />"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.x\" newValue=\"2$(p.x)\" />"'
+            - 'after the load: no error at "$col.x"'
+            - 'after the load: unexpected error cells-unknown-prop at "<updateValue name=\"uv1\" target=\"$col.x\" newValue=\"2$(p.x)\" />"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -4867,6 +4866,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
             - 'after the load: unexpected error cells-unknown-prop at "$ct[1].hidden"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
+            - 'after the load: no error at "$c.styleNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "<p>$c.styleNumber</p>"'
 ```
 
 ```yaml case

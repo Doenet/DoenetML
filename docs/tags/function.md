@@ -150,12 +150,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "variables=\"2\""'
             - 'after the load: unexpected warning doenet-w0017 at "variables=\"2\""'
-    cells:
-        ref: "#4298, #3075"
-        reason: "a warning at the whole tag, not an error at variables"
-        fails:
-            - 'after the load: no error at "variables=\"2\""'
-            - 'after the load: unexpected warning cells-bad-variable at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -422,7 +416,7 @@ expectedFailures:
         reason: "a domain written as a reference to an interval is refused, with a warning at the whole tag: defined everywhere"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
+            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
 ```
 
 ```yaml case
@@ -494,12 +488,6 @@ expectedFailures:
             - 'after the load: no error at "domain=\"hello\""'
             - 'after the load: unexpected warning doenet-w0106 at "domain=\"hello\""'
             - 'after the load: unexpected warning doenet-w0038 at "domain=\"hello\""'
-    cells:
-        ref: "#4298, #3075"
-        reason: "a warning at the whole tag, not an error at domain"
-        fails:
-            - 'after the load: no error at "domain=\"hello\""'
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -520,12 +508,6 @@ expectedFailures:
             - 'after the load: no error at "domain=\"5\""'
             - 'after the load: unexpected warning doenet-w0106 at "domain=\"5\""'
             - 'after the load: unexpected warning doenet-w0038 at "domain=\"5\""'
-    cells:
-        ref: "#4298, #3075"
-        reason: "a warning at the whole tag, not an error at domain"
-        fails:
-            - 'after the load: no error at "domain=\"5\""'
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -538,13 +520,6 @@ expect:
         - { name: p, shows: "25" }
     diagnostics:
         - { level: warning, marks: 'domain=""' }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the warning is at the whole tag"
-        fails:
-            - 'after the load: no warning at "domain=\"\""'
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -580,11 +555,11 @@ expectedFailures:
         reason: "a domain written as a reference to an interval is refused, with a warning at the whole tag: defined everywhere"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
             - 'after step 1 (typeMath): no info at "domain=\"$i\""'
-            - 'after step 1 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\"'
             - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\"'
+            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
+            - 'after step 1 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
+            - 'after step 2 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
 ```
 
 ## Drawing

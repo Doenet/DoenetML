@@ -144,8 +144,7 @@ expectedFailures:
             - "after the load: $c2[4].hidden is"
             - "after the load: $c2[3].text is"
             - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"p\""'
 ```
 
 ```yaml case
@@ -652,8 +651,7 @@ expectedFailures:
             - "after the load: $c2[4].hidden is"
             - "after the load: $c2[3].text is"
             - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"p\""'
 ```
 
 ```yaml case

@@ -148,21 +148,21 @@ expectedFailures:
         reason: "copy is not read on a <case>: the copied case is an error box; a bare reference to a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after the load: unexpected error cells-banned at "$cc1"'
             - 'after the load: unexpected error cells-banned at "$cc2"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc2"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$positiveCase\""'
 ```
 
 ### conditionalContent.else-copy: an else copied into another conditional is its else
@@ -205,21 +205,21 @@ expectedFailures:
         reason: "copy is not read on an <else>: the copied else is an error box; a bare reference to a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after the load: unexpected error cells-banned at "$cc1"'
             - 'after the load: unexpected error cells-banned at "$cc2"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc1"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "$cc2"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "copy=\"$bye\""'
 ```
 
 ### conditionalContent.else-no-condition: an `<else>` has no `condition` and no `conditionSatisfied`
@@ -713,21 +713,15 @@ expectedFailures:
         reason: "an extend of a <conditionalContent> is refused, and a <p> has no text property"
         fails:
             - "after the load: shows"
-            - "after the load: $pa.text is"
             - "after the load: $pPieces.text is"
             - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $pa.text is"
             - "after step 1 (typeMath): $pPieces.text is"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $pa.text is"
             - "after step 2 (typeMath): $pPieces.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
-            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
-            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
-            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
-            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc\" name=\"cc2\" /></p>"'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc\" name=\"cc2\" /></p>"'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc\" name=\"cc2\" /></p>"'
 ```

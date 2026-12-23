@@ -84,8 +84,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
             - 'after the load: unexpected error cells-unknown-prop at "$j.licenseNames"'
             - 'after the load: unexpected error cells-unknown-prop at "$j.licenseUrls"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "licenseCodes=\"CC-BY\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "licenseCodes=\"CC0\""'
 ```
 
 ```yaml case
@@ -103,8 +101,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "licenseCodes=\"cc-By\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "licenseVersion=\"3.0\""'
 ```
 
 ```yaml case

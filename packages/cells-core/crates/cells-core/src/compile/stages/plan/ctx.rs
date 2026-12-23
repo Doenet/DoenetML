@@ -1180,14 +1180,15 @@ impl<'a> PlanCtx<'_, 'a> {
         true
     }
 
-    /// Whether `nodes`, an attribute's children, are blank text alone
-    /// (`domain=""`): as if the attribute were not written, with a warning
-    /// (DIAGNOSTICS-2.8).
-    pub(crate) fn blank_text(&self, nodes: &[NodeId]) -> bool {
+    /// The text of `nodes`, an attribute's children, when they are text
+    /// alone (`domain="5"`, `domain=""`): None when a reference or an
+    /// element is among them.
+    pub(crate) fn literal_text(&self, nodes: &[NodeId]) -> Option<String> {
         let d = self.p.rd.dast;
         nodes
             .iter()
-            .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
+            .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+            .collect()
     }
 
     /// Whether the element's parent writes flag `name` on (`<row header>`):

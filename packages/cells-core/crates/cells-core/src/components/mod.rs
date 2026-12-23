@@ -2191,8 +2191,8 @@ mod tests {
         // `answer_list_entry`: a choice input that selects several reads
         // each place its answer submitted, its response's texts (#3762).
         // `literal_not_a_number` refuses a literal number attribute at the
-        // attribute (DIAGNOSTICS-2.8), and `blank_text` tells an attribute
-        // written blank (`domain=""`), a warning, from one written wrong.
+        // attribute (DIAGNOSTICS-2.8), and `literal_text` tells an attribute
+        // written wrong, an error, from one written blank or as a reference.
         const PLAN_CTX_METHODS: usize = 115;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();

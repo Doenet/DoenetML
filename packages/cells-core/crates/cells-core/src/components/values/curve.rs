@@ -427,15 +427,23 @@ pub(crate) fn plan_domains(
                  variable: the function is defined everywhere."
             )
         };
-        // Written empty, it is as if not written, with a warning
-        // (DIAGNOSTICS-2.8); otherwise an error at it.
-        if ctx.blank_text(nodes) {
-            ctx.warn_at_attribute("domain", "cells-bad-domain", &message, &[]);
-        } else {
-            ctx.error_not_boxing(&Error::BadDomain {
-                attr: "domain".into(),
-                message,
-            });
+        // Written as literal text, an error at it, or, written blank, as if
+        // not written with a warning (DIAGNOSTICS-2.8). One that reads a
+        // value the compile can't read as intervals (an `<interval>`
+        // referenced, #4298) stays a warning.
+        match ctx.literal_text(nodes) {
+            Some(text) if !text.trim().is_empty() => {
+                ctx.error_not_boxing(&Error::BadDomain {
+                    attr: "domain".into(),
+                    message,
+                });
+            }
+            Some(_) => {
+                ctx.warn_at_attribute("domain", "cells-bad-domain", &message, &[]);
+            }
+            None => {
+                ctx.warn("cells-bad-domain", &message);
+            }
         }
         return Ok((whole(), false));
     };
