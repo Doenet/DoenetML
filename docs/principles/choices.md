@@ -2788,7 +2788,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: "a group of several in one case and a repeat in another differ: the name and an index after it are the every-branch error, whatever is shown"
+name: "a group of several in one case and a repeat in another differ: the name and an index after it are the every-branch error, whatever is shown; with a repeat in both they work"
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><repeat name="x" for="3 4" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p1">$cc.x</p><p name="p2">$cc.x[2]</p>
 expect:
     showsOf: [{ name: p1, shows: "⟦e0094⟧" }, { name: p2, shows: "⟦e0094⟧" }]
@@ -2812,6 +2812,28 @@ steps:
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><repeat name="x" for="3 4" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p1">$cc.x</p><p name="p2">$cc.x[2]</p>
+      expect:
+          showsOf: [{ name: p1, shows: "3, 4" }, { name: p2, shows: "4" }]
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p1, shows: "1, 2" }, { name: p2, shows: "2" }]
+expectedFailures:
+    cells:
+        ref: "#3901, #4584"
+        reason: "a repeat named in a branch is refused (cells-unsupported, \"a <repeat> in a branch interface\"), and an index after the name is refused (cells-banned), so with a repeat in both branches the name and the index are error boxes"
+        fails:
+            - 'after step 3 (load): p1 shows'
+            - 'after step 3 (load): p2 shows'
+            - "after step 3 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
+            - "after step 3 (load): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
+            - 'after step 4 (setBoolean): p1 shows'
+            - 'after step 4 (setBoolean): p2 shows'
+            - "after step 4 (setBoolean): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
+            - "after step 4 (setBoolean): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
 ```
 
 ```yaml case
@@ -8024,7 +8046,7 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$s[3]', quotes: ['$s[3]', '<repeat>'], code: doenet-w0181 }
+              - { level: error, marks: '$s[3]', quotes: ['$s[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
     - do: load
       doenetML: |
           <setup><list name="nl" type="math">a b c</list></setup><select name="s"><option><setup><number name="n">5</number></setup>$nl</option></select><p name="p">[$s[1]] [$s[2]] [$s[4]]</p>
@@ -8064,7 +8086,7 @@ expectedFailures:
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): no error at "$s[4]"'
             - 'after step 5 (load): p shows'
-            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>"]'
+            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
             - 'after step 5 (load): unexpected warning doenet-w0181 at "$s[3]": `$s[3]`: the `<repeat>` made only 2 iterations.'
             - 'after step 6 (load): p shows'
             - 'after step 6 (load): no error at "$s[4]"'
@@ -8074,8 +8096,8 @@ expectedFailures:
             - 'after step 8 (load): p shows'
             - 'after step 8 (load): no error at "$g[5]"'
     cells:
-        ref: "#4584"
-        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type, cells-unsupported), and one after a conditional is cells-not-indexable"
+        ref: "#4584, #4728"
+        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type), a setup in an option counts as a component (cells-unsupported), and one after a conditional is cells-not-indexable"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeatForSequence>'
@@ -8087,7 +8109,7 @@ expectedFailures:
             - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeat>'
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): no error at "$s[4]"'
-            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>"]'
+            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeat>'
             - 'after step 6 (load): p shows'
             - "after step 6 (load): unexpected error cells-unsupported at \"$s[1]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
