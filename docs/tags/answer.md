@@ -5287,10 +5287,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect inside a when is refused, as one in an answer is, and numSubmittedResponses isn't a property (#2991)"
+        reason: "a collect inside a when is refused, as one in an answer is"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><award><when><collect'
-            - 'after the load: unexpected error cells-unknown-prop at "$a2.numSubmittedResponses"'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -5592,15 +5591,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿ | ＿" }] }
 steps:
     - { do: typeMath, name: "r[2].mi", value: "7", expect: { showsOf: [{ name: p, shows: "＿ | 7" }] } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming an input in a repeat is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><repeat'
-            - 'after the load: unexpected error doenet-e0101 at "<math extend=\"$a.currentResponses.r[2].mi\"/>"'
-            - "after step 1 (typeMath): Error: \"r[2].mi\" does not resolve"
 ```
 
 ```yaml case
@@ -5637,11 +5627,10 @@ expect: { showsOf: [{ name: n, shows: "2" }] }
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused, and numResponses isn't a property (#2991)"
+        reason: "a considerAsResponses holding a repeat is refused"
         fails:
             - "after the load: n shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses><repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.numResponses"'
 ```
 
 ```yaml case
@@ -5655,15 +5644,12 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[] []" }] } }
 expectedFailures:
     cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming an input in a case is refused"
+        ref: "#3681"
+        reason: "a response field of an input in a case names nothing, an e0101 naming the path twice"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m\"/><considerAsResponses>'
-            - 'after the load: unexpected error doenet-w0104 at "$ml"'
-            - 'after the load: unexpected error doenet-w0104 at "$cl"'
-            - 'after the load: unexpected error doenet-e0101 at "$a.currentResponses.ml"'
-            - 'after the load: unexpected error doenet-e0101 at "$a.submittedResponses.cl"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
+            - "after step 1 (submit): p shows"
+            - 'unexpected error doenet-e0101 at "$a.currentResponses.ml"'
+            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cl"'
 ```
 
 ```yaml case
@@ -6477,13 +6463,11 @@ steps:
     - { do: submit, name: ans4, expect: { showsOf: [{ name: p, shows: "z 1" }], diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "an extend or copy of an answer is cells-banned"
+        ref: "#3015, #4590"
+        reason: "a copy of an answer writing an input of its own is cells-banned (#3015), and hide on an extend is e0083 (#4590)"
         fails:
-            - 'after the load: unexpected error cells-banned at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"e4\" extend=\"$ans\">'
+            - 'after the load: unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
             - 'after the load: unexpected error cells-banned at "<answer name=\"ans4\" copy=\"$ans3\">'
-            - 'after the load: unexpected error cells-unknown-prop at "$ans4.numResponses"'
             - "after step 1 (typeMath): Error: \"ans4.mi2\" does not resolve"
 ```
 

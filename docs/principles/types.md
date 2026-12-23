@@ -447,12 +447,6 @@ name: a tag made from an extend of a text answer is a tag made from a text
 doenetML: <answer name="t" type="text">hello</answer><answer name="te" extend="$t"/><p><point extend="$te"/></p>
 expect:
     diagnostics: [{ level: error, marks: <point extend="$te"/>, code: doenet-e0065 }]
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is cells-banned"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<answer name=\"te\" extend=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -560,11 +554,11 @@ steps:
     - { do: submit, name: a4, expect: { showsOf: [{ name: p, shows: "false | ＿" }] } }
 expectedFailures:
     cells:
-        ref: "#2982"
-        reason: "isResponse on a boolean isn't read, and a considerAsResponses holding a polygon is refused (#3680)"
+        ref: "#4372, #3680"
+        reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680)"
         fails:
-            - 'unexpected error cells-unsupported-attribute at "<boolean isResponse>$bl[$five]</boolean>"'
             - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
+            - "after a save and reload: <p>"
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -691,10 +685,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a select inside a when is refused, and a copy of an answer is cells-banned (#3015)"
+        reason: "a select inside a when is refused, so the answer and its copy are error boxes"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a2\" copy=\"$a\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a\"/>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type

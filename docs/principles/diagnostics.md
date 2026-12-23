@@ -2956,16 +2956,11 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "isResponse=\" \""'
     cells:
-        ref: "#2982"
-        reason: "isResponse is refused, and numResponses isn't a property (#2991)"
+        ref: "#4588"
+        reason: 'isResponse=" " is read as true, with no warning'
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "isResponse=\" \""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse=\" \"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.numResponses"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.numResponses"'
 ```
 
 ```yaml case

@@ -624,14 +624,10 @@ expectedFailures:
             - 'after step 1 (submit): no error at "$b.currentResponses.mi"'
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a list entry is refused, so each answer is an error box"
+        reason: "a considerAsResponses holding a repeat is refused, so answer a is an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "$a.currentResponses.mi"'
-            - 'after the load: no error at "$a.submittedResponses.mi"'
-            - 'after the load: no error at "$b.currentResponses.mi"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi[1]'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>$mi[1]'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -842,14 +838,6 @@ expect:
     diagnostics:
         - { level: error, marks: $a2.currentResponses.nothing, code: doenet-e0101 }
         - { level: error, marks: $a3.submittedResponse1, code: doenet-e0102 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend or copy of an answer is cells-banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a2\" extend=\"$a\"/>"'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>"'
 ```
 
 ```yaml case
@@ -3190,28 +3178,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list, collect or group in an answer is cells-unsupported, and a list award adds a plain input"
+        reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"q5\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"q6\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"q7\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"q8\" matchPartial>'
-            - 'unexpected error cells-unsupported at "<answer name=\"q11\" matchPartial>'
-            - 'unexpected error cells-unsupported at "<answer name=\"q12\">'
             - 'unexpected error cells-unsupported at "<answer name=\"q16\">'
             - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"q30\">'
-            - 'unexpected error cells-unknown-prop at "$P.xs"'
-            - "after step 2 (submit): $q1.creditAchieved is"
-            - "after step 10 (submit): $q2.creditAchieved is"
-            - "after step 12 (submit): $q2.creditAchieved is"
-            - "after step 16 (submit): $q2.creditAchieved is"
-            - "after step 18 (submit): $q2.creditAchieved is"
-            - "after step 20 (submit): $q3.creditAchieved is"
-            - "after step 22 (submit): $q3.creditAchieved is"
-            - "after step 26 (submit): $q3.creditAchieved is"
-            - "after step 28 (submit): $q4.creditAchieved is"
-            - "after step 31 (typeMath): Error: the cells bridge has no renderer action _error."
+            - "after step 70 (submit): $q13.creditAchieved is"
+            - "after step 74 (submit): $q14.creditAchieved is"
+            - "after step 79 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -3605,7 +3578,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668, #4484"
-        reason: "a LaTeX math in an award is cells-bad-math (#4484); a copy in an award an empty award, a reference to a group has no default prop, and a list entered in a plain input gets no info (#3668)"
+        reason: "a LaTeX math in an award is cells-bad-math (#4484), and a copy in an award is an empty award (#3668)"
         fails:
             - "after the load: cr shows"
             - 'no error at "<math format=\"latex\">\\{1,2\\}, 3</math>"'
@@ -3613,7 +3586,6 @@ expectedFailures:
             - 'unexpected error cells-bad-math at "<answer name=\"a4\">'
             - 'unexpected error cells-bad-math at "<answer name=\"a5\">'
             - 'unexpected error cells-unsupported at "<answer name=\"a6\">'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a8\">$c</answer>'
             - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3894,15 +3866,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a group, select or bare reference to a composite in an award is cells-unsupported, so no warning at the list"
+        reason: "a group or select in an award is cells-unsupported, and a collect can't be copied, so no warning at the list"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<list type=\"text\">a b</list>"'
             - 'after the load: no warning at "<list type=\"text\">c d</list>"'
             - 'after the load: no warning at "<list type=\"text\">e f</list>"'
             - 'after the load: unexpected error cells-uncopyable-type at "$c"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award>$gr</award></'
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$gr</award>'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
@@ -4359,15 +4329,10 @@ steps:
     - { do: submit, name: w, expect: { showsOf: [{ name: p, shows: "0 1 | 0 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "an award outside an answer and its copies are refused, and numResponses isn't a property (#2991)"
+        ref: "#4589"
+        reason: "an input referencesAreResponses names that the award doesn't read is a response, and the award gets no credit while it is empty"
         fails:
-            - 'unexpected error cells-unsupported at "<award name=\"plain\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award copy=\"$plain\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w\"><award referencesAreResponses'
-            - 'unexpected error cells-unknown-prop at "$c.numResponses'
-            - 'unexpected error cells-unknown-prop at "$w.numResponses'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
+            - "after step 3 (submit): p shows"
 ```
 
 ```yaml case
@@ -4392,15 +4357,6 @@ expectedFailures:
             - 'unexpected error doenet-e0091 at "$a.submittedResponse"'
             - "after step 3 (submit): p shows"
             - "after step 6 (submit): p shows"
-    cells:
-        ref: "#3705"
-        reason: "an award outside an answer and its copies are refused, and numResponses isn't a property (#2991)"
-        fails:
-            - 'unexpected error cells-unsupported at "<award name=\"when\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$when\"/></answer>'
-            - 'unexpected error cells-unknown-prop at "$a.numResponses'
-            - 'unexpected error cells-unknown-prop at "$w.numResponses'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -4922,13 +4878,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "an extend or copyWithState of a choice is no error, and choiceTexts isn't a property"
+        reason: "the error at an extend or copyWithState of a choice is at its choiceInput, which is made an error box"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "<choice extend=\"$c\"/>"'
             - 'after the load: no error at "<choice copyWithState=\"$d\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cj.choiceTexts"'
+            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\">'
+            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"cj\">'
 ```
 
 ```yaml case
