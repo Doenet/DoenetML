@@ -5830,15 +5830,6 @@ steps:
           shows: "[x] [y] x [answer] y 1"
           diagnostics:
               - { level: warning, marks: forAnswer="$m" }
-expectedFailures:
-    js:
-        ref: "#3686"
-        reason: "no warning at forAnswer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case

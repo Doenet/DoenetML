@@ -184,10 +184,17 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // with the core's LaTeX for the student's own entry loses what they
     // typed, and brings the core's blanks (＿) into MathQuill as characters,
     // which the next entry would send back (`x * 2 x` grew a blank a round).
-    const [fieldLatex, setFieldLatex] = React.useState(fromCore);
+    // It mounts with what the core's view says the field holds
+    // (`rawRendererValue`): the entry as typed, which the core saves, so a
+    // reload shows the field as the student typed it (CORE-REQUESTS row
+    // 92, mathInput.box); else the value's LaTeX.
+    const [mountedLatex] = React.useState(
+        () => node.data.props.rawRendererValue ?? fromCore,
+    );
+    const [fieldLatex, setFieldLatex] = React.useState(mountedLatex);
     // The LaTeX the field and the core last agreed on, so a commit that
     // changed nothing sends nothing.
-    const agreed = React.useRef(fromCore);
+    const agreed = React.useRef(mountedLatex);
     // While an entry is with the core: what was entered.
     const awaiting = React.useRef<{ entered: string } | null>(null);
     // The entry the core last answered (a new object each answer).
@@ -198,7 +205,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // The LaTeX the core last had from the field, typed or entered, so a
     // change the field didn't type (the core's own value set into it) is
     // not sent back as a keystroke.
-    const typedKnown = React.useRef(fromCore);
+    const typedKnown = React.useRef(mountedLatex);
     // Set while the field is being given the core's LaTeX (on mount, from
     // elsewhere, or as the core's answer), until the field has drawn it:
     // MathQuill writes it back in its own form (`x + 1` as `x+1`), and that
@@ -367,7 +374,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // The preview of the parsed expression (`showPreview`), as
     // `DoenetViewer`'s: it follows what the field holds while focused.
     const [focused, setFocused] = React.useState(false);
-    const [typedLatex, setTypedLatex] = React.useState(fromCore);
+    const [typedLatex, setTypedLatex] = React.useState(mountedLatex);
     const showPreview = Boolean(node.data.props.showPreview);
     // The preview's id: the htmlId, else this instance's own, which no
     // other instance on the page repeats.
