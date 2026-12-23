@@ -5972,13 +5972,6 @@ steps:
     - do: click
       name: "c[2]"
       expect: { showsOf: [{ name: pm, shows: "11, 99, 99, 44" }] }
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "componentType updateValue is refused: only some tags can be collected"
-        fails:
-            - 'after step 1 (click): Error: "c[1]" does not resolve'
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"updateValue\""'
 ```
 
 ```yaml case
