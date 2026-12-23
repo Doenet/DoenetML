@@ -958,6 +958,284 @@ expectedFailures:
             - 'after the load: no error at "<tally><number>1</number><text>a</text>'
 ```
 
+```yaml case
+principle: LISTS-2.5
+name: plain text in a sort is maths, letters, numbers beside a letter, tuples, words and fractions, and a written type text makes texts, through a reload
+doenetML: |
+    <p><sort>b a c</sort></p>
+    <p><sort>10 9 x</sort></p>
+    <p><sort>(3,4) (1,2)</sort></p>
+    <p><sort>banana apple</sort></p>
+    <p><sort type="text">banana apple</sort></p>
+    <p><sort type="text">10 9 x</sort></p>
+    <p><sort>3 1 2</sort></p>
+    <p><sort>1/3 1/4</sort></p>
+expect: { shows: "a, b, c 9, 10, x (1, 2), (3, 4) a p p l e, b a n a n a apple, banana 10, 9, x 1, 2, 3 \\frac{1}{4}, \\frac{1}{3}" }
+steps:
+    - { do: reload, expect: { shows: "a, b, c 9, 10, x (1, 2), (3, 4) a p p l e, b a n a n a apple, banana 10, 9, x 1, 2, 3 \\frac{1}{4}, \\frac{1}{3}" } }
+expectedFailures:
+    cells:
+        ref: "#4535"
+        reason: "fractions written as text in a sort are shown as decimals, 0.25, 0.333"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (reload): shows"
+```
+
+```yaml case
+principle: LISTS-2.5
+name: an index into a sort or a shuffle of tuples written as text is a math, in a list beside a math, through a reload
+doenetML: |
+    <setup><sort name="so">(3,4) (1,2)</sort><shuffle name="sh">(5,6) (7,8)</shuffle></setup>
+    <p><list>$so[1] $so[2]</list></p>
+    <p><list>$sh[1] $sh[2]</list> | <list>$sh[1] <math>z</math></list></p>
+expect: { shows: "(1, 2), (3, 4) «a», «b» | «a», z" }
+steps:
+    - { do: reload, expect: { shows: "(1, 2), (3, 4) «a», «b» | «a», z" } }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: plain text in a shuffle is maths, tuples and letters, and a written type text makes texts, through a reload
+doenetML: |
+    <p><shuffle name="sh1">(1,2) (3,4)</shuffle></p>
+    <p><shuffle name="sh2">10 9 x</shuffle></p>
+    <p><shuffle name="sh3" type="text">banana apple</shuffle></p>
+    <p><sort>$sh1</sort> | <sort>$sh2</sort> | <sort type="text">$sh3</sort></p>
+    <shuffle name="sh">a b</shuffle><list>$sh <text>c</text></list>
+expect:
+    shows: "«a» «b» «c» (1, 2), (3, 4) | 9, 10, x | apple, banana «d» ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <list>$sh <text>c</text></list>, code: doenet-e0076 }
+steps:
+    - do: reload
+      expect:
+          shows: "«a» «b» «c» (1, 2), (3, 4) | 9, 10, x | apple, banana «d» ⟦e0076⟧"
+          diagnostics:
+              - { level: error, marks: <list>$sh <text>c</text></list>, code: doenet-e0076 }
+expectedFailures:
+    cells:
+        ref: "#4185, #3855"
+        reason: "a sort of a shuffle reads the wrong values, and a text beside a shuffle's items is no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<list>$sh <text>c</text></list>"'
+            - "after step 1 (reload): shows"
+            - 'after step 1 (reload): no error at "<list>$sh <text>c</text></list>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: plain text in a sortIndices, an indexOf, an argMin, an argMax and a searchSorted is maths, ordered as a sort orders them, and a written type text makes texts, through a reload
+doenetML: |
+    <p><sortIndices>10 9 x</sortIndices> | <sortIndices>(3,4) (1,2)</sortIndices> | <sortIndices>b a c</sortIndices> | <sortIndices type="text">10 9 x</sortIndices></p>
+    <p><indexOf target="b">a b c</indexOf> <indexOf target="(1,2)">(3,4) (1,2)</indexOf> <indexOf target="1/2">0.5 1</indexOf> <indexOf type="text" target="b">a b c</indexOf> <indexOf type="text" target="apple">banana apple</indexOf></p>
+    <p><argMin>10 9 x</argMin> <argMax>10 9 x</argMax> <argMin>b a c</argMin> <argMin type="text">10 9 x</argMin></p>
+    <p><searchSorted target="9.5">9 10 x</searchSorted> <searchSorted target="b">a b c</searchSorted> <searchSorted target="y">9 10 x z</searchSorted></p>
+expect: { shows: "2, 1, 3 | 2, 1 | 2, 1, 3 | 1, 2, 3 2 2 1 2 2 2 3 2 1 2 2 4" }
+steps:
+    - { do: reload, expect: { shows: "2, 1, 3 | 2, 1 | 2, 1, 3 | 1, 2, 3 2 2 1 2 2 2 3 2 1 2 2 4" } }
+expectedFailures:
+    cells:
+        ref: "#4535"
+        reason: "an argMin of 10 9 x gives 1, and a searchSorted takes a symbol after numbers as out of order, 0 with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"9.5\">9 10 x</'
+            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"y\">9 10 x z</'
+            - "after step 1 (reload): shows"
+            - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"9.5\">9 10 x</'
+            - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"y\">9 10 x z</'
+```
+
+```yaml case
+principle: [VALUES-1.2, DIAGNOSTICS-2.2, LISTS-2.5]
+name: a piece that doesn't parse is a blank, with a warning at the tag holding it, and a piece ＿ a blank with none, through a reload
+doenetML: |
+    <setup><math name="e"/></setup>
+    <p name="i1"><indexOf target="x²">＿ y</indexOf></p>
+    <p name="i2"><indexOf target="＿">＿ y</indexOf></p>
+    <p name="i3"><indexOf target="y ＿">x² y</indexOf></p>
+    <p name="t1"><tally>x² ＿ x</tally></p>
+    <p name="t2"><tally>＿ a+＿ a+＿</tally></p>
+    <p name="c1"><tally categories="＿">x² ＿ $e</tally></p>
+    <p name="c2"><tally categories="x ＿">x ＿ x²</tally></p>
+    <p name="c3"><tally categories="＿ ＿">＿</tally></p>
+    <p name="c4"><tally type="math" categories="＿ x²">＿</tally></p>
+    <p name="c5"><tally categories="x²">＿ $e</tally></p>
+    <p name="s1"><searchSorted target="x²">1 ＿ ＿</searchSorted></p>
+    <p name="s2"><searchSorted target="1" side="right">1 1 x²</searchSorted></p>
+    <p name="o1"><sort>x² 1 ＿ a</sort></p>
+    <p name="o2"><sortIndices>x² 1 ＿ a</sortIndices></p>
+    <p name="o3"><sort>a+＿ b</sort></p>
+    <p name="o4"><sortIndices>＿ a+＿ x² b</sortIndices></p>
+expect:
+    showsOf:
+        - { name: i1, shows: "0" }
+        - { name: i2, shows: "0" }
+        - { name: i3, shows: "2, 0" }
+        - { name: t1, shows: "1" }
+        - { name: t2, shows: "" }
+        - { name: c1, shows: "0" }
+        - { name: c2, shows: "1, 0" }
+        - { name: c3, shows: "0, 0" }
+        - { name: c4, shows: "0, 0" }
+        - { name: c5, shows: "0" }
+        - { name: s1, shows: "2" }
+        - { name: s2, shows: "3" }
+        - { name: o1, shows: "1, a, ＿, ＿" }
+        - { name: o2, shows: "2, 4, 1, 3" }
+        - { name: o3, shows: "b, a + ＿" }
+        - { name: o4, shows: "4, 1, 2, 3" }
+    diagnostics:
+        - { level: warning, marks: '<indexOf target="x²">＿ y</indexOf>' }
+        - { level: warning, marks: '<indexOf target="y ＿">x² y</indexOf>' }
+        - { level: warning, marks: '<tally>x² ＿ x</tally>' }
+        - { level: warning, marks: '<tally categories="＿">x² ＿ $e</tally>' }
+        - { level: warning, marks: '<tally categories="x ＿">x ＿ x²</tally>' }
+        - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
+        - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
+        - { level: warning, marks: '<searchSorted target="x²">1 ＿ ＿</searchSorted>' }
+        - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
+        - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
+        - { level: warning, marks: '<sortIndices>x² 1 ＿ a</sortIndices>' }
+        - { level: warning, marks: '<sortIndices>＿ a+＿ x² b</sortIndices>' }
+        - { level: info, marks: '<tally categories="＿">x² ＿ $e</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="x ＿">x ＿ x²</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="＿ ＿">＿</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally type="math" categories="＿ x²">＿</tally>', code: doenet-i0050 }
+        - { level: info, marks: '<tally categories="x²">＿ $e</tally>', code: doenet-i0050 }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: i1, shows: "0" }
+              - { name: i2, shows: "0" }
+              - { name: i3, shows: "2, 0" }
+              - { name: t1, shows: "1" }
+              - { name: t2, shows: "" }
+              - { name: c1, shows: "0" }
+              - { name: c2, shows: "1, 0" }
+              - { name: c3, shows: "0, 0" }
+              - { name: c4, shows: "0, 0" }
+              - { name: c5, shows: "0" }
+              - { name: s1, shows: "2" }
+              - { name: s2, shows: "3" }
+              - { name: o1, shows: "1, a, ＿, ＿" }
+              - { name: o2, shows: "2, 4, 1, 3" }
+              - { name: o3, shows: "b, a + ＿" }
+              - { name: o4, shows: "4, 1, 2, 3" }
+          diagnostics:
+              - { level: warning, marks: '<indexOf target="x²">＿ y</indexOf>' }
+              - { level: warning, marks: '<indexOf target="y ＿">x² y</indexOf>' }
+              - { level: warning, marks: '<tally>x² ＿ x</tally>' }
+              - { level: warning, marks: '<tally categories="＿">x² ＿ $e</tally>' }
+              - { level: warning, marks: '<tally categories="x ＿">x ＿ x²</tally>' }
+              - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
+              - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
+              - { level: warning, marks: '<searchSorted target="x²">1 ＿ ＿</searchSorted>' }
+              - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
+              - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
+              - { level: warning, marks: '<sortIndices>x² 1 ＿ a</sortIndices>' }
+              - { level: warning, marks: '<sortIndices>＿ a+＿ x² b</sortIndices>' }
+              - { level: info, marks: '<tally categories="＿">x² ＿ $e</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="x ＿">x ＿ x²</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="＿ ＿">＿</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally type="math" categories="＿ x²">＿</tally>', code: doenet-i0050 }
+              - { level: info, marks: '<tally categories="x²">＿ $e</tally>', code: doenet-i0050 }
+expectedFailures:
+    js:
+        ref: "#2581"
+        reason: "no warning for a piece that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<indexOf target=\"x²\">＿ y</indexOf>"'
+            - 'after the load: no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
+            - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
+            - 'after the load: no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'after the load: no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'after the load: no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'after the load: no warning at "<tally categories=\"x²\">＿ $e</tally>"'
+            - 'after the load: no warning at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
+            - 'after the load: no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
+            - 'after the load: no warning at "<sort>x² 1 ＿ a</sort>"'
+            - 'after the load: no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
+            - 'after the load: no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
+            - 'after step 1 (reload): no warning at "<indexOf target=\"x²\">＿ y</indexOf>"'
+            - 'after step 1 (reload): no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
+            - 'after step 1 (reload): no warning at "<tally>x² ＿ x</tally>"'
+            - 'after step 1 (reload): no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'after step 1 (reload): no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'after step 1 (reload): no warning at "<tally categories=\"x²\">＿ $e</tally>"'
+            - 'after step 1 (reload): no warning at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
+            - 'after step 1 (reload): no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
+            - 'after step 1 (reload): no warning at "<sort>x² 1 ＿ a</sort>"'
+            - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
+            - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
+    cells:
+        ref: "#4180, #4535, BATCH2-1, BATCH2-9"
+        reason: "a blank equals a blank in an indexOf and is not put after every other value; a tally counts a blank, gives no info for an unmatched item and takes two blanks as one category; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿"
+        fails:
+            - 'after the load: i1 shows'
+            - 'after the load: i2 shows'
+            - 'after the load: i3 shows'
+            - 'after the load: t1 shows'
+            - 'after the load: t2 shows'
+            - 'after the load: c1 shows'
+            - 'after the load: c2 shows'
+            - 'after the load: c3 shows'
+            - 'after the load: c4 shows'
+            - 'after the load: o1 shows'
+            - 'after the load: o2 shows'
+            - 'after the load: o3 shows'
+            - 'after the load: o4 shows'
+            - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
+            - 'after the load: no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'after the load: no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'after the load: no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'after the load: no warning at "<tally categories=\"x²\">＿ $e</tally>"'
+            - 'after the load: no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
+            - 'after the load: no warning at "<sort>x² 1 ＿ a</sort>"'
+            - 'after the load: no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
+            - 'after the load: no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
+            - 'after the load: no info at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'after the load: no info at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'after the load: no info at "<tally categories=\"＿ ＿\">＿</tally>"'
+            - 'after the load: no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'after the load: no info at "<tally categories=\"x²\">＿ $e</tally>"'
+            - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
+            - 'after the load: unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
+            - 'after step 1 (reload): i1 shows'
+            - 'after step 1 (reload): i2 shows'
+            - 'after step 1 (reload): i3 shows'
+            - 'after step 1 (reload): t1 shows'
+            - 'after step 1 (reload): t2 shows'
+            - 'after step 1 (reload): c1 shows'
+            - 'after step 1 (reload): c2 shows'
+            - 'after step 1 (reload): c3 shows'
+            - 'after step 1 (reload): c4 shows'
+            - 'after step 1 (reload): o1 shows'
+            - 'after step 1 (reload): o2 shows'
+            - 'after step 1 (reload): o3 shows'
+            - 'after step 1 (reload): o4 shows'
+            - 'after step 1 (reload): no warning at "<tally>x² ＿ x</tally>"'
+            - 'after step 1 (reload): no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'after step 1 (reload): no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'after step 1 (reload): no warning at "<tally categories=\"x²\">＿ $e</tally>"'
+            - 'after step 1 (reload): no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
+            - 'after step 1 (reload): no warning at "<sort>x² 1 ＿ a</sort>"'
+            - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
+            - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
+            - 'after step 1 (reload): no info at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'after step 1 (reload): no info at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'after step 1 (reload): no info at "<tally categories=\"＿ ＿\">＿</tally>"'
+            - 'after step 1 (reload): no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'after step 1 (reload): no info at "<tally categories=\"x²\">＿ $e</tally>"'
+            - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
+```
+
 ---
 
 ## Tier 3

@@ -3170,6 +3170,148 @@ expect:
         - { level: error, marks: "$s[2]", code: doenet-e0095 }
 ```
 
+```yaml case
+principle: REFERENCES-2.2
+name: a list made from, or holding, a name a repeat declares in one case and a select of several in the other follows the case shown, a list of maths, and a repeat made from it is an error
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case>
+      <else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else>
+    </conditionalContent>
+    <p><list name="l" extend="$cc.x"/></p>
+    <p><list>$cc.x</list> | <list>$cc.x 5/4</list></p>
+    <p><repeat extend="$cc.x"/></p>
+expect:
+    shows: "[false] 3, 3 3, 3 3, 3 | 3, 3, \\frac{5}{4} ⟦e0071⟧"
+    diagnostics:
+        - { level: error, marks: <repeat extend="$cc.x"/>, code: doenet-e0071 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1, 2 1, 2 1, 2 | 1, 2, \\frac{5}{4} ⟦e0071⟧"
+          diagnostics:
+              - { level: error, marks: <repeat extend="$cc.x"/>, code: doenet-e0071 }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a repeat in one case and a select in the other are refused (cells-not-in-interface)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+```
+
+```yaml case
+principle: [REFERENCES-2.2, LISTS-1.8]
+name: a list made from a name the branches declare takes the type they hold, points, paragraphs or atoms, as the case shown changes
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph>
+      <conditionalContent name="cc">
+        <case condition="$b"><repeat name="x" for="1 2" valueName="v"><point>($v, 1)</point></repeat></case>
+        <else><repeat name="x" for="7" valueName="v"><point>($v, 7)</point></repeat></else>
+      </conditionalContent>
+      <list name="pts" extend="$cc.x"/>
+    </graph>
+    <p>$pts</p>
+    <conditionalContent name="cc2">
+      <case condition="$b"><repeat name="y" for="1 2" valueName="v"><p>para $v</p></repeat></case>
+      <else><repeat name="y" for="3" valueName="v"><p>para $v</p></repeat></else>
+    </conditionalContent>
+    <list name="paras" extend="$cc2.y"/>
+    <p>$paras[2].text, $paras.numItems</p>
+    <conditionalContent name="cc3">
+      <case condition="$b"><select name="z" numToSelect="2"><option><atom symbol="H"/></option><option><atom symbol="H"/></option></select></case>
+      <else><repeat name="z" for="1"><atom symbol="O"/></repeat></else>
+    </conditionalContent>
+    <list name="atoms" extend="$cc3.z"/>
+    <p>$atoms.numItems: $atoms[1].symbol $atoms[2].symbol</p>
+expect: { shows: "[true] [graph: point, point, point, point] (1, 1), (2, 1) para 1 para 2 para 1 para 2 para 2, 2 \\text{H}, \\text{H} \\text{H}, \\text{H} 2: H H" }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          shows: "[false] [graph: point, point] (7, 7) para 3 para 3 ＿, 1 \\text{O} \\text{O} 1: O ＿"
+          diagnostics:
+              - { level: info, marks: "$paras[2].text" }
+              - { level: info, marks: "$atoms[2].symbol" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after step 1 (setBoolean): no info at "$paras[2].text"'
+            - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
+    cells:
+        ref: "#3840"
+        reason: "a repeat or a select named in the branches is refused, and the lists made from them are empty"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">'
+            - 'after the load: unexpected error cells-no-entry at "$paras[2].text": ''$paras.text[2]'' can never '
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc3\">'
+            - 'after the load: unexpected error cells-no-entry at "$atoms[1].symbol": ''$atoms.symbol[1]'' can '
+            - 'after the load: unexpected error cells-no-entry at "$atoms[2].symbol": ''$atoms.symbol[2]'' can '
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no info at "$paras[2].text"'
+            - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">'
+            - 'after step 1 (setBoolean): unexpected error cells-no-entry at "$paras[2].text": ''$paras.text[2]'' can never '
+            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc3\">'
+            - 'after step 1 (setBoolean): unexpected error cells-no-entry at "$atoms[1].symbol": ''$atoms.symbol[1]'' can '
+            - 'after step 1 (setBoolean): unexpected error cells-no-entry at "$atoms[2].symbol": ''$atoms.symbol[2]'' can '
+```
+
+```yaml case
+name: with no else, a list made from a name in the case is one blank entry while no case is shown, and the case's items while it is
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <booleanInput name="c"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><repeat name="r" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat></case>
+    </conditionalContent>
+    <list name="l" extend="$cc.r"/>
+    <p>$l.numItems: $l</p>
+    <conditionalContent name="cc2">
+      <case condition="$c"><list name="z"><atom symbol="C"/><atom symbol="O"/></list></case>
+    </conditionalContent>
+    <list name="l2" extend="$cc2.z"/>
+    <p>$l2.numItems: $l2</p>
+expect: { shows: "[true] [false] \\text{H}, \\text{He} \\text{H}, \\text{He} 2: \\text{H}, \\text{He} ＿ 1: ＿" }
+steps:
+    - { do: setBoolean, name: c, value: true, expect: { shows: "[true] [true] \\text{H}, \\text{He} \\text{H}, \\text{He} 2: \\text{H}, \\text{He} \\text{C}, \\text{O} \\text{C}, \\text{O} 2: \\text{C}, \\text{O}" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [true] ＿ 1: ＿ \\text{C}, \\text{O} \\text{C}, \\text{O} 2: \\text{C}, \\text{O}" } }
+    - { do: setBoolean, name: c, value: false, expect: { shows: "[false] [false] ＿ 1: ＿ ＿ 1: ＿" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [false] \\text{H}, \\text{He} \\text{H}, \\text{He} 2: \\text{H}, \\text{He} ＿ 1: ＿" } }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a name in a conditional with no else is refused (cells-not-in-interface)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - "after step 3 (setBoolean): shows"
+            - 'after step 3 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - 'after step 3 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+            - "after step 4 (setBoolean): shows"
+            - 'after step 4 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\">'
+            - 'after step 4 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc2\">'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with

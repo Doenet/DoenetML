@@ -1892,6 +1892,60 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "$c"'
 ```
 
+```yaml case
+principle: DIAGNOSTICS-1.1
+name: an entry may read an entry that a nested list, a sequence, a repeat or a reference to a list before it gives, its place found from the counts the DoenetML writes
+doenetML: |
+    <list name="k">7 8</list>
+    <p><list name="l0">1 <list>5 6</list> <math simplify>$l0[3]+10</math></list></p>
+    <p><list name="n0" type="number">1 <list type="number">5 6</list> <number>$n0[3]+10</number></list></p>
+    <p><list name="l1">1 <sequence length="2"/> <math simplify>$l1[3]+10</math></list></p>
+    <p><list name="l2">1 <sequence from="4" to="6"/> <math simplify>$l2[4]+10</math></list></p>
+    <p><list name="l3">1 <repeat for="3 4" valueName="v"><math simplify>$v+1</math></repeat> <math simplify>$l3[3]+10</math></list></p>
+    <p><list name="l4">1 $k <math simplify>$l4[3]+10</math></list></p>
+    <p><list name="l5">1 <repeat for="$k" valueName="v"><math>$v</math></repeat> <math simplify>$l5[3]+10</math></list></p>
+    <p><list name="l6">1 <list>5 <math simplify>$l6[1]+1</math></list> <math simplify>$l6[3]+10</math></list></p>
+    <p><list name="ls"><sequence length="2"/><math>3</math><math simplify>$ls[3]+1</math></list></p>
+expect: { shows: "7, 8 1, 5, 6, 16 1, 5, 6, 16 1, 1, 2, 12 1, 4, 5, 6, 16 1, 4, 5, 15 1, 7, 8, 18 1, 7, 8, 18 1, 5, 2, 12 1, 2, 3, 4" }
+expectedFailures:
+    cells:
+        ref: "#4176, #3822"
+        reason: "a sequence or a repeat written among a list's items is an error at the list, with a written length too"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l1\">1 <sequence length=\"2\"/> '
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l2\">1 <sequence from=\"4\" to=\'
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l3\">1 <repeat for=\"3 4\" '
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l5\">1 <repeat for=\"$k\" '
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"ls\"><sequence length=\"2\"/><'
+```
+
+```yaml case
+name: a sequence's length or a repeat's for that reads the list holding it is a cycle, and the rest renders
+doenetML: |
+    <list name="a">1 <sequence length="$a[1]"/></list>
+    <list name="b"><sequence length="$b[3]"/> 1 2 3</list>
+    <list name="c">1 <repeat for="$c" valueName="v"><math>$v</math></repeat></list>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics:
+        - { level: error, marks: "$a[1]", code: doenet-e0005 }
+        - { level: error, marks: "$b[3]", code: doenet-e0005 }
+        - { level: error, marks: $c, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4533"
+        reason: "the cycle isn't found: other errors, at the sequence and the repeat"
+        fails:
+            - 'after the load: no error at "$a[1]"'
+            - 'after the load: no error at "$b[3]"'
+            - 'after the load: no error at "$c"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sequence length=\"$a[1]\"/>": ''<sequence>#2'''
+            - 'after the load: unexpected error cells-no-entry at "<sequence length=\"$b[3]\"/>": ''$b[3]'' can '
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"v\"><math>$v</'
+```
+
 ## Tier 3
 
 - **An entry of a property also has a name of its own today** (`$a.currentResponse2`,

@@ -3144,6 +3144,44 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
+```yaml case
+principle: LISTS-2.8
+name: an attribute a list's type doesn't take is an error at it, and the list is made without it, a box after it
+doenetML: |
+    <p name="p1"><list type="text" displayDigits="3">a b</list></p>
+    <p name="p2"><list type="number" splitSymbols="false">1 2</list></p>
+    <p name="p3"><list draggable>1 2</list></p>
+    <p name="p4"><list displayDigits="3">1 2</list></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "a, b ⟦e0004⟧" }
+        - { name: p2, shows: "1, 2 ⟦e0004⟧" }
+        - { name: p3, shows: "1, 2 ⟦e0004⟧" }
+        - { name: p4, shows: "1, 2" }
+    diagnostics:
+        - { level: error, marks: displayDigits="3", code: doenet-e0004 }
+        - { level: error, marks: splitSymbols="false", code: doenet-e0004 }
+        - { level: error, marks: draggable, code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the attributes' errors show no box"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+    cells:
+        ref: "#4532"
+        reason: "no error for displayDigits on a list of texts, and the other two errors mark the whole list"
+        fails:
+            - "after the load: p1 shows"
+            - 'after the load: no error at "displayDigits=\"3\""'
+            - 'after the load: no error at "splitSymbols=\"false\""'
+            - 'after the load: no error at "draggable"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list type=\"number\" splitSymbols=\"false\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list draggable>1 2</list>": attribute '''
+```
+
 ---
 
 ## Diagnostics over time
