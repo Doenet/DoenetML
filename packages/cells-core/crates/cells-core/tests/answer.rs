@@ -1350,3 +1350,35 @@ fn composites_holding_a_list_are_lists_as_answer_content() {
         );
     }
 }
+
+/// An award holding a list of maths, a sequence or a select of one whose
+/// option is a list warns that it is one entry (`doenet-w0221`); a select
+/// of booleans or a list of texts does not (#3668).
+#[test]
+fn a_list_in_an_award_warns_only_when_it_holds_maths() {
+    let setup = r#"<setup><p name="p"><math>1</math><math>2</math></p></setup>"#;
+    for (award, warns) in [
+        (r#"<collect componentType="math" from="$p"/>"#, true),
+        (r#"<sequence length="2"/>"#, true),
+        (
+            r#"<select><option><list>1 2</list></option></select>"#,
+            true,
+        ),
+        (r#"<list type="text">a b</list>"#, false),
+        (
+            r#"<select><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select>"#,
+            false,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{setup}<answer name="a"><mathInput/><award>{award}</award></answer>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-w0221"),
+            warns,
+            "{award}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
