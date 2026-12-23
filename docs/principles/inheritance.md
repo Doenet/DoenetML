@@ -3061,22 +3061,34 @@ doenetML: |
     <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup>
     <mathInput name="sn" prefill="1"/>
     <p><m name="a">x</m>|<m name="b" styleNumber="2">y</m>|<m name="c" styleNumber="$sn">z</m></p>
-    <me name="e0">u</me><me name="e" styleNumber="$sn">v</me>
-    <md name="d0"><mrow>w</mrow></md><md name="d" styleNumber="$sn"><mrow>t</mrow></md>
+    <me name="e0">u</me><me name="e2" styleNumber="2">s</me><me name="e" styleNumber="$sn">v</me>
+    <md name="d0"><mrow>w</mrow></md><md name="d2" styleNumber="2"><mrow>r</mrow></md><md name="d" styleNumber="$sn"><mrow>t</mrow></md>
 expect:
-    shows: "[1] x|y|z uv \\notag w\\notag t"
+    shows: "[1] x|y|z usv \\notag w\\notag r\\notag t"
     references:
         - { ref: $a.textColor, value: black }
         - { ref: $a.backgroundColor, value: none }
         - { ref: $a.textStyleDescription, value: black }
-        - { ref: $e0.textColor, value: black }
-        - { ref: $e0.backgroundColor, value: none }
-        - { ref: $d0.textColor, value: black }
-        - { ref: $d0.backgroundColor, value: none }
         - { ref: $b.textColor, value: green }
         - { ref: $b.textStyleDescription, value: green }
         - { ref: $c.textStyleDescription, value: blue }
+        - { ref: $e0.textColor, value: black }
+        - { ref: $e0.backgroundColor, value: none }
+        - { ref: $e0.textStyleDescription, value: black }
+        - { ref: $d0.textColor, value: black }
+        - { ref: $d0.backgroundColor, value: none }
+        - { ref: $d0.textStyleDescription, value: black }
+        - { ref: $e2.textColor, value: green }
+        - { ref: $e2.backgroundColor, value: none }
+        - { ref: $e2.textStyleDescription, value: green }
+        - { ref: $d2.textColor, value: green }
+        - { ref: $d2.backgroundColor, value: none }
+        - { ref: $d2.textStyleDescription, value: green }
+        - { ref: $e.textColor, value: blue }
+        - { ref: $e.backgroundColor, value: none }
         - { ref: $e.textStyleDescription, value: blue }
+        - { ref: $d.textColor, value: blue }
+        - { ref: $d.backgroundColor, value: none }
         - { ref: $d.textStyleDescription, value: blue }
 steps:
     - do: typeMath
@@ -3086,8 +3098,23 @@ steps:
           references:
               - { ref: $a.textColor, value: black }
               - { ref: $c.textColor, value: green }
+              - { ref: $e0.textColor, value: black }
+              - { ref: $e0.backgroundColor, value: none }
+              - { ref: $e0.textStyleDescription, value: black }
+              - { ref: $d0.textColor, value: black }
+              - { ref: $d0.backgroundColor, value: none }
+              - { ref: $d0.textStyleDescription, value: black }
+              - { ref: $e2.textColor, value: green }
+              - { ref: $e2.backgroundColor, value: none }
+              - { ref: $e2.textStyleDescription, value: green }
+              - { ref: $d2.textColor, value: green }
+              - { ref: $d2.backgroundColor, value: none }
+              - { ref: $d2.textStyleDescription, value: green }
               - { ref: $e.textColor, value: green }
+              - { ref: $e.backgroundColor, value: none }
+              - { ref: $e.textStyleDescription, value: green }
               - { ref: $d.textColor, value: green }
+              - { ref: $d.backgroundColor, value: none }
               - { ref: $d.textStyleDescription, value: green }
     - do: typeMath
       name: sn
@@ -3097,6 +3124,18 @@ steps:
               - { ref: $c.textColor, value: red }
               - { ref: $c.backgroundColor, value: blue }
               - { ref: $c.textStyleDescription, value: red with a blue background }
+              - { ref: $e0.textColor, value: black }
+              - { ref: $e0.backgroundColor, value: none }
+              - { ref: $e0.textStyleDescription, value: black }
+              - { ref: $d0.textColor, value: black }
+              - { ref: $d0.backgroundColor, value: none }
+              - { ref: $d0.textStyleDescription, value: black }
+              - { ref: $e2.textColor, value: green }
+              - { ref: $e2.backgroundColor, value: none }
+              - { ref: $e2.textStyleDescription, value: green }
+              - { ref: $d2.textColor, value: green }
+              - { ref: $d2.backgroundColor, value: none }
+              - { ref: $d2.textStyleDescription, value: green }
               - { ref: $e.textColor, value: red }
               - { ref: $e.backgroundColor, value: blue }
               - { ref: $e.textStyleDescription, value: red with a blue background }
@@ -3111,23 +3150,62 @@ expectedFailures:
             - "after the load: $a.textColor is"
             - "after the load: $a.backgroundColor is"
             - "after the load: $a.textStyleDescription is"
-            - "after the load: $e0.textColor is"
-            - "after the load: $e0.backgroundColor is"
-            - "after the load: $d0.textColor is"
-            - "after the load: $d0.backgroundColor is"
             - "after the load: $b.textColor is"
             - "after the load: $b.textStyleDescription is"
             - "after the load: $c.textStyleDescription is"
+            - "after the load: $e0.textColor is"
+            - "after the load: $e0.backgroundColor is"
+            - "after the load: $e0.textStyleDescription is"
+            - "after the load: $d0.textColor is"
+            - "after the load: $d0.backgroundColor is"
+            - "after the load: $d0.textStyleDescription is"
+            - "after the load: $e2.textColor is"
+            - "after the load: $e2.backgroundColor is"
+            - "after the load: $e2.textStyleDescription is"
+            - "after the load: $d2.textColor is"
+            - "after the load: $d2.backgroundColor is"
+            - "after the load: $d2.textStyleDescription is"
+            - "after the load: $e.textColor is"
+            - "after the load: $e.backgroundColor is"
             - "after the load: $e.textStyleDescription is"
+            - "after the load: $d.textColor is"
+            - "after the load: $d.backgroundColor is"
             - "after the load: $d.textStyleDescription is"
             - "after step 1 (typeMath): $a.textColor is"
             - "after step 1 (typeMath): $c.textColor is"
+            - "after step 1 (typeMath): $e0.textColor is"
+            - "after step 1 (typeMath): $e0.backgroundColor is"
+            - "after step 1 (typeMath): $e0.textStyleDescription is"
+            - "after step 1 (typeMath): $d0.textColor is"
+            - "after step 1 (typeMath): $d0.backgroundColor is"
+            - "after step 1 (typeMath): $d0.textStyleDescription is"
+            - "after step 1 (typeMath): $e2.textColor is"
+            - "after step 1 (typeMath): $e2.backgroundColor is"
+            - "after step 1 (typeMath): $e2.textStyleDescription is"
+            - "after step 1 (typeMath): $d2.textColor is"
+            - "after step 1 (typeMath): $d2.backgroundColor is"
+            - "after step 1 (typeMath): $d2.textStyleDescription is"
             - "after step 1 (typeMath): $e.textColor is"
+            - "after step 1 (typeMath): $e.backgroundColor is"
+            - "after step 1 (typeMath): $e.textStyleDescription is"
             - "after step 1 (typeMath): $d.textColor is"
+            - "after step 1 (typeMath): $d.backgroundColor is"
             - "after step 1 (typeMath): $d.textStyleDescription is"
             - "after step 2 (typeMath): $c.textColor is"
             - "after step 2 (typeMath): $c.backgroundColor is"
             - "after step 2 (typeMath): $c.textStyleDescription is"
+            - "after step 2 (typeMath): $e0.textColor is"
+            - "after step 2 (typeMath): $e0.backgroundColor is"
+            - "after step 2 (typeMath): $e0.textStyleDescription is"
+            - "after step 2 (typeMath): $d0.textColor is"
+            - "after step 2 (typeMath): $d0.backgroundColor is"
+            - "after step 2 (typeMath): $d0.textStyleDescription is"
+            - "after step 2 (typeMath): $e2.textColor is"
+            - "after step 2 (typeMath): $e2.backgroundColor is"
+            - "after step 2 (typeMath): $e2.textStyleDescription is"
+            - "after step 2 (typeMath): $d2.textColor is"
+            - "after step 2 (typeMath): $d2.backgroundColor is"
+            - "after step 2 (typeMath): $d2.textStyleDescription is"
             - "after step 2 (typeMath): $e.textColor is"
             - "after step 2 (typeMath): $e.backgroundColor is"
             - "after step 2 (typeMath): $e.textStyleDescription is"
