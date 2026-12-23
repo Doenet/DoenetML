@@ -195,6 +195,38 @@ impl SourceReader<'_> {
         let mut plans = Vec::with_capacity(macros.len());
         let mut pieces: Vec<Vec<Token>> = Vec::with_capacity(macros.len());
         for (k, &m) in macros.iter().enumerate() {
+            // In a copied award's `<when>` (ADR 0130), a plain `<math>` is
+            // its content, in parentheses, its references read under the
+            // copy; any other element there is its source's, refused.
+            if ar.copied_when && self.dast.kind(m) == NodeKind::Element {
+                if !self.transparent_in_copied_when(m) {
+                    return Err(Error::Unsupported(
+                        "a copy of an award whose <when> holds an element other than a plain <math>"
+                            .into(),
+                    ));
+                }
+                let (inner, inner_macros) = match self.extend_macro(m) {
+                    Some(x) => (vec![Token::Cell(RefId::NONE)], vec![x]),
+                    None => self.tokenize_math(self.dast.children(m))?,
+                };
+                let (inner, read) = self.resolve_tokens_at(
+                    ar,
+                    t,
+                    scope,
+                    &inner,
+                    &inner_macros,
+                    depth,
+                    binds,
+                    false,
+                )?;
+                plans.extend(read);
+                let mut piece = Vec::with_capacity(inner.len() + 2);
+                piece.push(Token::LParen);
+                piece.extend(inner);
+                piece.push(Token::RParen);
+                pieces.push(piece);
+                continue;
+            }
             // An evaluation of a plain function is inlined; any other
             // was built as an `<evaluate>`, read as the value it is (ADR
             // 0088, amended). In a condition every one takes the inlining
@@ -221,6 +253,7 @@ impl SourceReader<'_> {
                     .map(ElemId::from_index)
             {
                 let p = ar.push_ref(RefPlan {
+                    then: None,
                     hops: 0,
                     steps: vec![Step::Elem(x)],
                     prop: None,
@@ -1183,6 +1216,7 @@ impl SourceReader<'_> {
             (1..=k)
                 .map(|i| {
                     ar.push_ref(RefPlan {
+                        then: None,
                         hops: 0,
                         steps: vec![
                             Step::Elem(x),

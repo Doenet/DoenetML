@@ -877,9 +877,7 @@ expectedFailures:
         ref: "#4554"
         reason: "a math has no assumptions property"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.assumptions"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.assumptions"'
+            - 'after the load: shows'
 ```
 
 ## How it is shown
@@ -1693,18 +1691,17 @@ expectedFailures:
         ref: "#3488, #3293, #4253, #4414"
         reason: "an anchor that isn't a point has no value (a math's is NaN), with no info; a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
         fails:
-            - "after the load: $m.anchor is"
-            - "after the load: $t.anchor is"
-            - "after the load: $l.anchor is"
-            - "after the load: $im.anchor is"
-            - "after the load: $tm.anchor is"
+            - 'after the load: $m.anchor is'
+            - 'after the load: $t.anchor is'
+            - 'after the load: $l.anchor is'
+            - 'after the load: $im.anchor is'
+            - 'after the load: $tm.anchor is'
             - 'after the load: no info at "anchor=\"$ai\""'
-            - "after step 1 (typeMath): $tm.anchor is"
-            - "after step 2 (typeMath): $m.anchor is"
-            - "after step 2 (typeMath): $t.anchor is"
-            - "after step 2 (typeMath): $l.anchor is"
-            - "after step 2 (typeMath): $im.anchor is"
-            - "after step 2 (typeMath): $tm.anchor is"
+            - 'after step 2 (typeMath): $m.anchor is'
+            - 'after step 2 (typeMath): $t.anchor is'
+            - 'after step 2 (typeMath): $l.anchor is'
+            - 'after step 2 (typeMath): $im.anchor is'
+            - 'after step 2 (typeMath): $tm.anchor is'
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
 ```
 

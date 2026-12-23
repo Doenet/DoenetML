@@ -179,6 +179,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("case", &["condition"]),
     // What a collect gathers, read where it settles (`CollectsByAttr`).
     ("collect", &["componentType"]),
+    // What a repeat iterates over (outline/repeat_items.rs).
+    ("repeat", &["for"]),
     (
         "aside",
         &[

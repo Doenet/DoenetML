@@ -1641,13 +1641,17 @@ impl<'c> Builder<'c> {
     ) -> Result<()> {
         let (target, prop) = self.resolve(plan, scope)?;
         let through_iteration = matches!(target, Resolved::Iter(..));
-        let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty();
+        // A text or LaTeX after the prop (#4417) is one text, as an entry
+        // is one value.
+        let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty()
+            || self.compiled.plans.refs[plan.index()].then.is_some();
         // An entry two cells wide is a point (an entry of a sort of
         // points, #4313).
         let point_entry = self.compiled.plans.refs[plan.index()]
             .entries
             .last()
-            .is_some_and(|x| x.width == 2);
+            .is_some_and(|x| x.width == 2)
+            && self.compiled.plans.refs[plan.index()].then.is_none();
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
@@ -2551,17 +2555,28 @@ impl<'c> Builder<'c> {
                 // a math list's entry, `plan_scalar`) reads the number the
                 // cell is: its expression evaluated where it holds math,
                 // the cell itself where it holds a number.
+                // A coordinate read from a value (`plan_coord`): its
+                // expression's number where it holds math, else the number
+                // it is (a numeric math holds none).
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
+                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                {
+                    let expr = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
+                    let number = self.arg_slot(args[1], comp, inst.scope, component_type, pi)?;
+                    if self.value_type(expr) == ValueType::Math {
+                        BuiltSource::Alias(self.op_slot(**spec, &[expr], inst.scope))
+                    } else {
+                        BuiltSource::Alias(number)
+                    }
+                }
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
                         && matches!(**args, [Arg::Ref(..)]) =>
                 {
                     let slot = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
                     if self.value_type(slot) == ValueType::Math {
-                        BuiltSource::Alias(self.op_slot(
-                            OpSpec::Sym(SymKind::Evaluate),
-                            &[slot],
-                            inst.scope,
-                        ))
+                        BuiltSource::Alias(self.op_slot(**spec, &[slot], inst.scope))
                     } else {
                         BuiltSource::Alias(slot)
                     }
@@ -2593,7 +2608,16 @@ impl<'c> Builder<'c> {
                     } else if self.arena.is_numeric(id) {
                         BuiltSource::Alias(self.lower(id, inst.scope))
                     } else {
-                        BuiltSource::Const(f64::NAN)
+                        // A coordinate that is no number, `a`, is the
+                        // symbolic number of its expression, which shows
+                        // it (#3441).
+                        let coord = self.compiled.plans.coord_exprs.contains(expr);
+                        match coord.then(|| self.sym_source(*expr, Post::None, inst.scope)) {
+                            Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
+                                BuiltSource::Const(crate::program::symbolic(h as u32))
+                            }
+                            _ => BuiltSource::Const(f64::NAN),
+                        }
                     }
                 }
                 Flow::MathHandle(expr, post) => {

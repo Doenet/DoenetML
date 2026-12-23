@@ -262,3 +262,28 @@ fn an_index_after_a_solve_equations_names_nothing() {
     assert_eq!(warned.len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "t"), "＿ 1");
 }
+
+/// What is typed into an item of a math's `list` goes to the math, its
+/// shape kept: a tuple's entry, an entry of a list's math (LISTS-1.2,
+/// #2987); an index past its entries takes nothing.
+#[test]
+fn a_value_typed_into_an_item_of_a_maths_list_goes_to_the_math() {
+    for (src, shows) in [
+        (
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[1]"><label>i</label></mathInput>"#,
+            "(9, 4)",
+        ),
+        (
+            r#"<p name="p"><list name="g"><math>(1,2)</math><math>(3,4)</math></list></p><mathInput name="mi" bindValueTo="$g[2].list[1]"><label>i</label></mathInput>"#,
+            "(1, 2), (9, 4)",
+        ),
+        (
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[3]"><label>i</label></mathInput>"#,
+            "(3, 4)",
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        type_into(&mut doc, "mi", "9");
+        assert_eq!(text(&doc, "p"), shows, "{src}");
+    }
+}

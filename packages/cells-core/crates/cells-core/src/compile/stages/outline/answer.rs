@@ -63,6 +63,27 @@ impl Outlining<'_> {
             // A linked clone, the same answer again, aliases its original's
             // responses: only the input it shows is cloned.
             let unlinked = map.unlinked;
+            // The records its referent keeps, of a value (ADR 0098) or of
+            // an input, are its responses too: a linked clone shares each,
+            // so its submit runs theirs as its referent's does, where its
+            // own response is none of them (an input read only through
+            // an attribute, `<math extend="$mi"/>`; #3705).
+            let values: Vec<ElemId> = self
+                .settled
+                .value_responses
+                .get(&(ft, a))
+                .into_iter()
+                .flatten()
+                .map(|&(_, r)| r)
+                .chain(
+                    self.settled
+                        .answer_responses
+                        .get(&(ft, a))
+                        .into_iter()
+                        .flatten()
+                        .map(|&(_, r)| r),
+                )
+                .collect();
             let made: Vec<ElemId> = self.outlined(ft).elems[a.index()]
                 .children
                 .iter()
@@ -71,6 +92,7 @@ impl Outlining<'_> {
                         if self.outlined(ft).elems[c.index()].node == NodeId::NONE
                             && !self.work.clones.maps[&(t, root)].elems.contains_key(&c)
                             && (unlinked
+                                || values.contains(&c)
                                 || self.outlined(ft).elems[c.index()]
                                     .component_type
                                     .response()

@@ -443,6 +443,7 @@ impl SourceReader<'_> {
             ));
         }
         ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps,
             prop,
@@ -472,6 +473,7 @@ impl SourceReader<'_> {
             // An input stands for no value: an error at the input, and
             // what is read there is missing (REFERENCES-1.11, DIAGNOSTICS-2.5).
             None if self.report_input_in_value(ar, n) => Ok(ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Nothing],
                 prop: None,
@@ -651,6 +653,89 @@ impl SourceReader<'_> {
     /// element written as a value in it, through theirs (ADR 0113), so a
     /// `$mi` in `<when><math>$mi</math> = x</when>` is a response as one
     /// written in the when is.
+    /// Whether element `n`, written in a `<when>` an award copies, is read
+    /// as its content there (ADR 0130): a `<math>` with no attribute but a
+    /// `simplify` and an `extend` naming one reference and holding nothing
+    /// else. Its references are then the copy's, as the when's own are;
+    /// any other element is its source's, and refused in a copy.
+    pub(in crate::compile) fn transparent_in_copied_when(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element || d.str(n) != "math" {
+            return false;
+        }
+        if !d.attrs(n).all(|a| {
+            let name = d.attr_name(a);
+            name.eq_ignore_ascii_case("extend") || name.eq_ignore_ascii_case("simplify")
+        }) {
+            return false;
+        }
+        let Some(a) = d.attr(n, "extend") else {
+            return true;
+        };
+        let macros = d
+            .attr_children(a)
+            .iter()
+            .filter(|&&k| d.kind(k) == NodeKind::Macro);
+        let blank = |k: NodeId| d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty();
+        macros.count() == 1
+            && d.attr_children(a)
+                .iter()
+                .all(|&k| d.kind(k) == NodeKind::Macro || blank(k))
+            && d.children(n).iter().all(|&k| blank(k))
+    }
+
+    /// The macro an `extend` on element `n` writes, for a `<math>` read as
+    /// its content in a copied when ([`Self::transparent_in_copied_when`]).
+    pub(in crate::compile) fn extend_macro(&self, n: NodeId) -> Option<NodeId> {
+        let d = self.dast;
+        let a = d.attr(n, "extend")?;
+        d.attr_children(a)
+            .iter()
+            .copied()
+            .find(|&k| d.kind(k) == NodeKind::Macro)
+    }
+
+    /// The references in the `<when>` `w_el` that an award copies, each
+    /// read under the copy `copy` (ADR 0130): its own, and those in a
+    /// `<math>` read as its content there. Any other element holding a
+    /// value is its source's, refused.
+    pub(in crate::compile) fn copied_when_macros(
+        &self,
+        t: TemplateId,
+        w_el: NodeId,
+        copy: ElemId,
+    ) -> Result<Vec<(NodeId, ElemId)>> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        let mut stack = vec![w_el];
+        while let Some(el) = stack.pop() {
+            let mut inner = Vec::new();
+            for &n in d.children(el) {
+                match d.kind(n) {
+                    NodeKind::Macro => out.push((n, copy)),
+                    NodeKind::Element if self.transparent_in_copied_when(n) => {
+                        out.extend(self.extend_macro(n).map(|m| (m, copy)));
+                        inner.push(n);
+                    }
+                    NodeKind::Element
+                        if self
+                            .value_elem(t, n)
+                            .is_some_and(|x| self.outlined(t).elems[x.index()].value) =>
+                    {
+                        return Err(Error::Unsupported(
+                            "a copy of an award whose <when> holds an element other than a plain <math>"
+                                .into(),
+                        ));
+                    }
+                    _ => {}
+                }
+            }
+            // In document order: the first inner element read next.
+            stack.extend(inner.into_iter().rev());
+        }
+        Ok(out)
+    }
+
     pub(in crate::compile) fn when_macros(
         &self,
         t: TemplateId,

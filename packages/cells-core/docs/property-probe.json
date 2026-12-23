@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 80,
-            "computed": 325,
+            "attribute echo": 78,
+            "computed": 309,
             "meta": 9,
             "style": 9
         },
-        "missing_properties": 423,
+        "missing_properties": 405,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 616,
+        "refused_attributes": 605,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -292,7 +292,7 @@
                 "meta": ["draggable"]
             },
             "properties": 13,
-            "refused": ["draggable", "anchor", "positionFromAnchor", "numbers"]
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "caption": {
             "attributes": 6,
@@ -1297,9 +1297,7 @@
         },
         "label": {
             "attributes": 13,
-            "missing": {
-                "computed": ["hasLatex", "text", "latex"]
-            },
+            "missing": {},
             "properties": 19,
             "refused": []
         },
@@ -1329,7 +1327,7 @@
                 "computed": ["label"]
             },
             "properties": 15,
-            "refused": ["applyStyleToLabel", "maskLabel"]
+            "refused": ["applyStyleToLabel"]
         },
         "li": {
             "attributes": 15,
@@ -1340,7 +1338,7 @@
         "line": {
             "attributes": 25,
             "missing": {
-                "computed": ["variables", "latex", "text"]
+                "computed": ["variables"]
             },
             "properties": 36,
             "refused": ["disabled"]
@@ -1606,9 +1604,7 @@
                 "asList: doenet-e0004"
             ],
             "attributes": 7,
-            "missing": {
-                "attribute echo": ["rendered"]
-            },
+            "missing": {},
             "properties": 2,
             "refused": []
         },
@@ -1999,7 +1995,7 @@
                 "computed": ["text"]
             },
             "properties": 11,
-            "refused": ["textType"]
+            "refused": []
         },
         "regionBetweenCurveXAxis": {
             "attribute_errors": [
@@ -2025,7 +2021,7 @@
             "attributes": 13,
             "missing": {},
             "properties": 15,
-            "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
+            "refused": ["disabled", "applyStyleToLabel"]
         },
         "regularPolygon": {
             "attribute_errors": [
@@ -2120,9 +2116,7 @@
         },
         "sampleMultivariateRandomNumber": {
             "attributes": 13,
-            "missing": {
-                "attribute echo": ["numInCategories"]
-            },
+            "missing": {},
             "properties": 20,
             "refused": ["disabled"]
         },
@@ -2143,14 +2137,7 @@
                 "probability: doenet-w0129"
             ],
             "attributes": 34,
-            "missing": {
-                "computed": [
-                    "means",
-                    "standardDeviations",
-                    "variances",
-                    "weights"
-                ]
-            },
+            "missing": {},
             "properties": 32,
             "refused": ["disabled"]
         },
@@ -2213,14 +2200,7 @@
                 "probability: doenet-w0129"
             ],
             "attributes": 32,
-            "missing": {
-                "computed": [
-                    "means",
-                    "standardDeviations",
-                    "variances",
-                    "weights"
-                ]
-            },
+            "missing": {},
             "properties": 32,
             "refused": ["disabled"]
         },
@@ -2405,7 +2385,7 @@
                 "computed": ["label"]
             },
             "properties": 15,
-            "refused": ["applyStyleToLabel", "maskLabel", "angleThreshold"]
+            "refused": ["applyStyleToLabel", "angleThreshold"]
         },
         "styleDefinition": {
             "attribute_errors": [
@@ -2501,9 +2481,7 @@
         },
         "summaryStatistics": {
             "attributes": 12,
-            "missing": {
-                "computed": ["statisticsToDisplay"]
-            },
+            "missing": {},
             "properties": 25,
             "refused": ["disabled"]
         },
@@ -2761,18 +2739,11 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "latex"],
+                "computed": ["anchor", "latex"],
                 "meta": ["draggable"]
             },
             "properties": 19,
-            "refused": [
-                "for",
-                "forObject",
-                "draggable",
-                "maskLabel",
-                "anchor",
-                "positionFromAnchor"
-            ]
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "xor": {
             "attributes": 18,
@@ -2783,18 +2754,11 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "latex"],
+                "computed": ["anchor", "latex"],
                 "meta": ["draggable"]
             },
             "properties": 19,
-            "refused": [
-                "for",
-                "forObject",
-                "draggable",
-                "maskLabel",
-                "anchor",
-                "positionFromAnchor"
-            ]
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         }
     }
 }

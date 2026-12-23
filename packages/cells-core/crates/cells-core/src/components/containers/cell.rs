@@ -29,7 +29,7 @@ component! {
         // follows references, none until then; else none.
         typedOver: by_planner { text, private },
         math: by_planner,
-        number: by_planner,
+        number: by_planner { derived },
         inHeader: by_planner { boolean },
         hAlign: by_planner { text, derived },
         bottomBorder: by_planner { text, derived },

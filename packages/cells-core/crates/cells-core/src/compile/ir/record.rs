@@ -742,6 +742,29 @@ impl Reader<'_> {
             Some(_) => self.module_attr_scope(ar, t, e),
             None => scope,
         };
+        // An option of text alone, named whole, is a `<text>` of its own
+        // (`text_options_named_whole`): it reads the option's children.
+        let source = self.outlined(t).elems[e.index()].source;
+        if node == NodeId::NONE
+            && planned_as == ComponentType::Text
+            && source != NodeId::NONE
+            && self.dast.kind(source) == NodeKind::Element
+            && self.dast.str(source) == "option"
+        {
+            let children = self.parse_children(
+                ar,
+                t,
+                scope,
+                self.dast.children(source),
+                &planned_as.def().children,
+                planned_as.tag(),
+            )?;
+            return Ok(Record {
+                values: vec![AttrValue::Absent; planned_as.def().attributes.len()],
+                children,
+                tag: String::new(),
+            });
+        }
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
             // The hidden `<number>` of an expression index (CORE-REQUESTS
@@ -1506,6 +1529,7 @@ impl Reader<'_> {
             .map(ElemId::from_index)
             .ok_or_else(|| Error::Internal(format!("<{}> was never outlined", d.str(n))))?;
         Ok(ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(x)],
             prop: None,

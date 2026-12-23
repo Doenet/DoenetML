@@ -936,8 +936,11 @@ impl<'s, 'a> Types<'s, 'a> {
             // (the list of its iterations' values, #3822) holds no point's
             // coordinates; a collect of points (a polygon's vertices) and
             // a prop of a repeat-like type (an iterate) are read.
+            // An entry naming nothing at the load (of an empty list) is
+            // the blank in each coordinate, as the build reads it.
             ArityOf::Coords => {
                 got >= 2
+                    || (got == 0 && !self.seal.ar.refs[cells.plan.index()].entries.is_empty())
                     || (got == 1
                         && cells.at.iter().all(|&(t, e, port)| {
                             let ty = self.row(t, e).component_type;
@@ -992,6 +995,17 @@ impl<'s, 'a> Types<'s, 'a> {
         check: bool,
     ) -> std::result::Result<Cells, Failure> {
         let mut cells = self.port_cells(t, e, p, check)?;
+        // A math's text or LaTeX after its prop (#4417): one text, no port
+        // of the table.
+        if self.seal.ar.refs[p.index()].then.is_some() {
+            if !cells.types.is_empty() {
+                cells.types = vec![PortType::Text];
+            }
+            cells.at.clear();
+            cells.shape = None;
+            cells.mixed = false;
+            return Ok(cells);
+        }
         let entries = &self.seal.ar.refs[p.index()].entries;
         // An entry is one value: a tuple when it is several cells.
         if let Some(last) = entries.last() {
