@@ -596,11 +596,11 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
         // Its displacement, as many coordinates as it has; the blank when
         // its pieces disagree (#2989).
-        let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
-        let entries: Vec<String> = r
-            .doc
-            .prop_cells(c, "displacement")
-            .unwrap_or_default()
+        let cells = r.doc.prop_cells(c, "displacement").unwrap_or_default();
+        // Or a list of vectors' entry that is no coordinates (row 70).
+        let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
+            || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
+        let entries: Vec<String> = cells
             .into_iter()
             .map(|cell| math_number(r.cell(cell)))
             .collect();

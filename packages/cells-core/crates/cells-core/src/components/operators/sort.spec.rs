@@ -35,6 +35,17 @@ spec! {
         expect { "b.value" = 7, "s.values" = [3, 5, 7], "n.value" = 3 }
     }
 
+    // With a math among them, the operands are maths: a number's entry
+    // is the number as math, and a write through it writes the number.
+    case "a write to a sorted number among maths lands on the number" {
+        doenet r#"<number name="b">1</number><list name="nl">3 8</list>
+                  <sort name="s">$b $nl</sort>
+                  <mathInput name="n" bindValueTo="$s[1]"><label>n</label></mathInput>"#;
+        expect { "s.numComponents" = 3 }
+        request { "n.expr" = "9" }
+        expect { "b.value" = 9, "n.expr" = "3" }
+    }
+
     case "a write to a shuffled entry lands on the operand it shows" {
         doenet r#"<shuffle name="s">5 3 1</shuffle>
                   <sort name="back">$s[1] $s[2] $s[3]</sort>

@@ -333,7 +333,7 @@ expect:
         - { level: warning, marks: '<numberList name="q" displayDecimals="4" padZeros>$start $it.iterates</numberList>' }
 expectedFailures:
     cells:
-        ref: "#3983"
+        ref: "#4562"
         reason: "a number list's numItems shows with its displayDecimals and padZeros (3.00, 2.00)"
         fails:
             - "after the load: p shows"

@@ -2745,6 +2745,13 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): c shows"
             - "after step 2 (drag): p shows"
+    cells:
+        ref: "#4557"
+        reason: "the fixed extend of b holds b's own value, so b takes no typing, and that is a warning at b"
+        fails:
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"b\" prefill=\"2\"/>"'
+            - 'after step 1 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"b\" prefill=\"2\"/>"'
+            - 'after step 2 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"b\" prefill=\"2\"/>"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

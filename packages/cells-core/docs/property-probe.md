@@ -7,9 +7,9 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |  1827 | 6164 |   30% |
+| properties missing                                  |  1824 | 6164 |   30% |
 | … attribute echo                                    |   104 |      |       |
-| … computed                                          |  1366 |      |       |
+| … computed                                          |  1363 |      |       |
 | … meta                                              |    64 |      |       |
 | … style                                             |   293 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
@@ -52,7 +52,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
 | `blockQuote`                     |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `boolean`                        |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
-| `booleanInput`                   |          5/20 |    1 |     0 |    0 |        4 |          3/15 |
+| `booleanInput`                   |          4/20 |    1 |     0 |    0 |        3 |          3/15 |
 | `br`                             |           0/7 |    0 |     0 |    0 |        0 |           1/6 |
 | `c`                              |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
 | `callAction`                     |          2/13 |    1 |     0 |    0 |        1 |          4/18 |
@@ -163,7 +163,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `math`                           |         13/50 |    1 |     3 |    2 |        7 |          1/29 |
 | `mathInput`                      |         14/53 |    1 |     0 |    6 |        7 |          4/33 |
 | `matrix`                         |         28/50 |    1 |     3 |    2 |       22 |         12/31 |
-| `matrixInput`                    |         13/34 |    0 |     0 |    1 |       12 |          4/26 |
+| `matrixInput`                    |         12/34 |    0 |     0 |    1 |       11 |          4/26 |
 | `max`                            |         23/52 |    1 |     3 |    2 |       17 |         11/30 |
 | `md`                             |          5/16 |    1 |     3 |    0 |        1 |          0/10 |
 | `mdash`                          |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -278,7 +278,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `task`                           |          1/33 |    0 |     1 |    0 |        0 |          2/33 |
 | `term`                           |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
 | `text`                           |          8/25 |    1 |     3 |    0 |        4 |          1/12 |
-| `textInput`                      |          8/30 |    1 |     0 |    0 |        7 |          3/17 |
+| `textInput`                      |          7/30 |    1 |     0 |    0 |        6 |          3/17 |
 | `theorem`                        |          1/33 |    0 |     1 |    0 |        0 |          2/33 |
 | `title`                          |           1/9 |    0 |     0 |    0 |        1 |           0/6 |
 | `triangle`                       |         14/40 |    0 |     4 |    0 |       10 |          6/38 |

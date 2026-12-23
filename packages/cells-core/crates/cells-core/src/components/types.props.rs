@@ -186,6 +186,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),
     ("numPoints", Is(C::Integer)),
+    ("numVectors", Is(C::Integer)),
     ("numDimensions", Is(C::Integer)),
     ("numRows", Is(C::Integer)),
     ("numColumns", Is(C::Integer)),
@@ -398,8 +399,9 @@ impl ComponentType {
     pub const fn declared_props(self) -> &'static [(&'static str, PropType)] {
         use ComponentType::*;
         match self {
-            Document
-            | P
+            Document => &[("title", Is(Text))],
+            Tabular => &[("width", Is(Text))],
+            P
             | Error
             | Hint
             | Setup
@@ -418,7 +420,6 @@ impl ComponentType {
             | NumberedDisplayMath
             | SideBySide
             | Stack
-            | Tabular
             | Row
             | Legend
             | Em
@@ -636,6 +637,7 @@ impl ComponentType {
                 ("notCollapsible", Is(Boolean)),
                 // Always the missing value: a proof takes no number.
                 ("sectionNumber", Is(Text)),
+                ("title", Is(Text)),
             ],
             Cascade => &[
                 ("numCompleted", Is(Integer)),
@@ -1248,7 +1250,7 @@ impl ComponentType {
             CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList | IndexOfList => {
                 &[]
             }
-            Sequence | PointList
+            Sequence | PointList | VectorList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],

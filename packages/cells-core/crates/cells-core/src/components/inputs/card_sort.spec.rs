@@ -57,8 +57,9 @@ spec! {
                   </cardSort>
                   <boolean name="d">$s.disableAfterCorrect</boolean>
                   <integer name="g">$s.displayDigitsForResponses</integer>
-                  <boolean name="l">$s.labelIsName</boolean>"#;
-        expect { "c1.text" = "a big cat", "d.value" = 0, "g.value" = 10, "l.value" = 0 }
+                  <boolean name="l">$s.labelIsName</boolean>
+                  <text name="t">$c1.text</text>"#;
+        expect { "t.value" = "a big cat", "d.value" = 0, "g.value" = 10, "l.value" = 0 }
     }
 
     case "partial credit is the share of cards that would not have to move" {

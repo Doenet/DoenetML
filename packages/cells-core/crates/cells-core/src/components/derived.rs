@@ -316,7 +316,21 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: &[ComponentType::Number],
         name: "math",
-        spec: OpSpec::Sym(SymKind::NumberAsMath),
+        spec: OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+        args: &["value"],
+        echo: None,
+        up: None,
+    },
+    // A boolean input's value as the word it shows, `true` or `false`, as
+    // a `<boolean>`'s `text`.
+    Derived {
+        of: &[ComponentType::BooleanInput],
+        name: "text",
+        spec: OpSpec::Sym(SymKind::Join {
+            n: 1,
+            kinds: 0,
+            booleans: true,
+        }),
         args: &["value"],
         echo: None,
         up: None,

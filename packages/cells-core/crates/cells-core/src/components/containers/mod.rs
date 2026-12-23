@@ -132,6 +132,8 @@ pub mod document {
             // 55): its `lang`, else the host's, as the bridge resolves it
             // and sends it (`locale` among the words), else `en`.
             locale: by_planner { text, derived },
+            // Its `<title>` child's text, else blank, as the current core's.
+            title: by_planner { text, derived },
         }
         presentation {
             colorAnswersSeparately,
@@ -189,8 +191,20 @@ pub mod document {
         } else {
             Wire::absent()
         };
+        // Its first `<title>` child's text, as the current core reads it:
+        // with more than one, the one this core keeps may not be that.
+        let title = if !ctx.reads_prop("title") {
+            Wire::absent()
+        } else if ctx.supersedes(crate::components::ComponentType::Title) {
+            return Err(crate::error::Error::Unsupported(
+                "the `title` of a document with more than one <title>".into(),
+            ));
+        } else {
+            super::title::of_child(ctx, "").into()
+        };
         wiring.set_planned(Planned {
             locale,
+            title,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),

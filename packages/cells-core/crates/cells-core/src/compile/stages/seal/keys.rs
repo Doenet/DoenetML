@@ -286,7 +286,6 @@ impl Keys {
     }
 
     /// The type of the element `key` names.
-    #[cfg(feature = "testing")]
     pub(crate) fn key_type(&self, key: ElemKey) -> ComponentType {
         self.types[key.index()]
     }
