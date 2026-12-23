@@ -233,7 +233,7 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4457"
         reason: "a <math> from a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
@@ -2001,6 +2001,18 @@ expectedFailures:
             - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
+```yaml case
+name: display settings written on an extend, of a number or of a property and along a chain of extends, win over the ones taken, which follow an input
+doenetML: |
+    <mathInput name="k" prefill="4"/><setup><number name="n" displayDigits="$k">1.234567</number><point name="P" displayDigits="4">(1.23456,2)</point>
+    <math extend="$P.x" name="c"/><math extend="$c" name="e" displayDecimals="1"/></setup>
+    <p name="p">$n|<number extend="$n" displayDigits="5"/>|<number extend="$n"/>|<number extend="$n" displayDecimals="1"/></p>
+    <p name="q">$c|<math extend="$P.x" displayDigits="5"/>|<math extend="$P.x" displayDecimals="1"/>|<math extend="$c" displayDigits="5"/>|$e|<math extend="$c"/>|<math extend="$e"/></p>
+expect: { showsOf: [{ name: p, shows: "1.235|1.2346|1.235|1.2" }, { name: q, shows: "1.235|1.2346|1.2|1.2346|1.2|1.235|1.2" }] }
+steps:
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.2346|1.2|1.2" }] } }
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -2816,7 +2828,9 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged).
+judged), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a tally's
+categories shows a tag name), #4457 (the cells core refuses a tag made from a `<conditionalContent>`
+with no `<else>`).
 
 **Cases.**
 
