@@ -32,7 +32,7 @@ file (December 2026). A principle's open questions are issues, named in its Stat
 | [choices.md](choices.md) | CHOICES: `<conditionalContent>`, `<select>` and the other selections, variants |
 | [attributes.md](attributes.md) | ATTRIBUTES: what an attribute holds, written as text, as one reference or as an expression |
 | [properties.md](properties.md) | PROPERTIES: `$x.prop`, read and changed through the property |
-| [values.md](values.md) | VALUES: a reference read as a value, missing values, number formatting |
+| [values.md](values.md) | VALUES: a reference read as a value, missing values, number formatting, the math operators' values |
 | [types.md](types.md) | TYPES: every value a reference reaches has one type, decided from the DoenetML |
 | [inheritance.md](inheritance.md) | INHERITANCE: `fixed`, `fixLocation`, `draggable`, `disabled`, `hide`, `styleNumber`, display settings, labels |
 | [interaction.md](interaction.md) | INTERACTION: inputs, dragging, inverse updates and `bindValueTo` |

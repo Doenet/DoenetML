@@ -4097,12 +4097,17 @@ expectedFailures:
 name: the max or min of several values takes no change, with a warning at the binding
 doenetML: |
     <number name="a">3</number><number name="b">4</number><max name="x">$a 2</max><min name="y">$b 9</min><mathInput name="mi">$x</mathInput><mathInput name="ni">$y</mathInput>
+    <p><max name="u"><number>3</number><number>6</number></max> <max name="v"><math fixed>3</math><math fixed>6</math></max></p><mathInput name="mu" bindValueTo="$u"/><mathInput name="mv" bindValueTo="$v"/><mathInput name="free" prefill="1"/>
 expect:
-    shows: "3 4 3 4 [3] [4]"
-    diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }]
+    shows: "3 4 3 4 [3] [4]6 6[6][6][1]"
+    diagnostics: &d [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }, { level: warning, marks: <mathInput name="mu" bindValueTo="$u"/> }, { level: warning, marks: <mathInput name="mv" bindValueTo="$v"/> }]
 steps:
-    - { do: typeMath, name: mi, value: "7", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
-    - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]", diagnostics: [{ level: warning, marks: <mathInput name="mi">$x</mathInput>, quotes: [$x] }, { level: warning, marks: <mathInput name="ni">$y</mathInput>, quotes: [$y] }] } }
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: ni, value: "1", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mu, value: "9", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mu, value: "x", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mv, value: "9", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "3 4 3 4 [3] [4]6 6[6][6][2]", diagnostics: *d } }
 expectedFailures:
     js:
         ref: "#3178"
@@ -4110,10 +4115,133 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after the load: no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after the load: no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+```
+
+```yaml case
+principle: INTERACTION-1.3
+name: a max of a changeable value and a fixed one takes no change, with a warning at the binding
+doenetML: |
+    <p><max name="x"><number>3</number><number fixed>6</number></max> <max name="y"><number fixed>3</number><number>6</number></max> <max name="z"><math fixed>3</math><math>6</math></max></p><mathInput name="mx" bindValueTo="$x"/><mathInput name="my" bindValueTo="$y"/><mathInput name="mz" bindValueTo="$z"/><mathInput name="free" prefill="1"/>
+expect:
+    shows: "6 6 6[6][6][6][1]"
+    diagnostics: &d
+        - { level: warning, marks: <mathInput name="mx" bindValueTo="$x"/> }
+        - { level: warning, marks: <mathInput name="my" bindValueTo="$y"/> }
+        - { level: warning, marks: <mathInput name="mz" bindValueTo="$z"/> }
+steps:
+    - { do: typeMath, name: mx, value: "9", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: my, value: "2", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mz, value: "9", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: mz, value: "x", expect: { shows: "6 6 6[6][6][6][1]", diagnostics: *d } }
+    - { do: typeMath, name: free, value: "2", expect: { shows: "6 6 6[6][6][6][2]", diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4667, #3178"
+        reason: "the entry is passed to the changeable value, and no warning"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
+            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
@@ -4480,10 +4608,11 @@ steps:
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
 
-**Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`, `<abs>`,
-a slider's `step`) runs backward by writing to its source the value it shows: what was entered,
-snapped. A slider does this whether it is dragged or its value is written by another input bound to
-the same value. An author who wants the raw entry reads it from the input.
+**Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`,
+`<wrapNumberPeriodic>`, `<abs>`, a slider's `step`) runs backward by writing to its source the
+value it shows: what was entered, snapped. A slider does this whether it is dragged or its value is
+written by another input bound to the same value. An author who wants the raw entry reads it from
+the input.
 
 **Examples.**
 | Written | Result |
@@ -4600,6 +4729,109 @@ expectedFailures:
         reason: "n takes 3.7 and keeps it; the slider snaps only what it shows"
         fails:
             - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a drag back through a floor, a ceil, a round and an abs, in a graph and in its extend, writes the snapped values, 0 for an abs asked for a negative value
+doenetML: |
+    <graph name="g"><point name="A" layer="1">(6.1,7.6)</point><point name="B">(<floor>$A.x</floor>, <ceil>$A.y</ceil>)</point><point name="C">(<abs>$B.y</abs>, <round>$A.x</round>)</point></graph><graph extend="$g" name="g2"/><p>$A $B $C</p><p>$g2.A $g2.B $g2.C</p>
+expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6.1, 7.6 ) ( 6, 8 ) ( 8, 6 ) ( 6.1, 7.6 ) ( 6, 8 ) ( 8, 6 )" }
+steps:
+    - do: drag
+      name: A
+      to: [-5.1, 0.3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5.1, 0.3 ) ( -6, 1 ) ( 1, -5 ) ( -5.1, 0.3 ) ( -6, 1 ) ( 1, -5 )" }
+    - do: drag
+      name: A
+      to: [-7.9, -5.8]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -7.9, -5.8 ) ( -8, -5 ) ( 5, -8 ) ( -7.9, -5.8 ) ( -8, -5 ) ( 5, -8 )" }
+    - do: drag
+      name: B
+      to: [3.4, 8.6]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 3, 9 ) ( 3, 9 ) ( 9, 3 ) ( 3, 9 ) ( 3, 9 ) ( 9, 3 )" }
+    - do: drag
+      name: B
+      to: [7.7, -4.4]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 7, -4 ) ( 7, -4 ) ( 4, 7 ) ( 7, -4 ) ( 7, -4 ) ( 4, 7 )" }
+    - do: drag
+      name: C
+      to: [9.4, -1.3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -1, 10 ) ( -1, 10 ) ( 10, -1 ) ( -1, 10 ) ( -1, 10 ) ( 10, -1 )" }
+    - do: drag
+      name: C
+      to: [-8.9, -4.6]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, 0 ) ( -5, 0 ) ( 0, -5 ) ( -5, 0 ) ( -5, 0 ) ( 0, -5 )" }
+    - do: drag
+      name: g2.A
+      to: [6.8, 3.7]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6.8, 3.7 ) ( 6, 4 ) ( 4, 7 ) ( 6.8, 3.7 ) ( 6, 4 ) ( 4, 7 )" }
+    - do: drag
+      name: g2.A
+      to: [1.2, -1.4]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 1.2, -1.4 ) ( 1, -1 ) ( 1, 1 ) ( 1.2, -1.4 ) ( 1, -1 ) ( 1, 1 )" }
+    - do: drag
+      name: g2.B
+      to: [-6.6, 3.2]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -7, 4 ) ( -7, 4 ) ( 4, -7 ) ( -7, 4 ) ( -7, 4 ) ( 4, -7 )" }
+    - do: drag
+      name: g2.B
+      to: [-4.3, -8.9]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, -8 ) ( -5, -8 ) ( 8, -5 ) ( -5, -8 ) ( -5, -8 ) ( 8, -5 )" }
+    - do: drag
+      name: g2.C
+      to: [6.4, 2.3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 2, 7 ) ( 2, 7 ) ( 7, 2 ) ( 2, 7 ) ( 2, 7 ) ( 7, 2 )" }
+    - do: drag
+      name: g2.C
+      to: [-5.6, 7.8]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 8, 0 ) ( 8, 0 ) ( 0, 8 ) ( 8, 0 ) ( 8, 0 ) ( 0, 8 )" }
+expectedFailures:
+    js:
+        ref: "#3220"
+        reason: "the value dragged is written to A, not the snapped value"
+        fails:
+            - "after step 3 (drag): shows"
+            - "after step 4 (drag): shows"
+            - "after step 5 (drag): shows"
+            - "after step 6 (drag): shows"
+            - "after step 9 (drag): shows"
+            - "after step 10 (drag): shows"
+            - "after step 11 (drag): shows"
+            - "after step 12 (drag): shows"
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a drag back through a clampNumber and a wrapNumberPeriodic, in a graph and in its extend, writes the clamped and wrapped values
+doenetML: |
+    <graph name="g"><point name="A" layer="1">(6,7)</point><point name="B">(<clampNumber lowerValue="-2" upperValue="5">$A.x</clampNumber>, <wrapNumberPeriodic lowerValue="-2" upperValue="5">$A.y</wrapNumberPeriodic>)</point><point name="C">($B.y, $B.x)</point></graph><graph extend="$g" name="g2"/><p>$A $B $C</p><p>$g2.A $g2.B $g2.C</p>
+expect: { shows: "[graph: point, point, point][graph: point, point, point]( 6, 7 ) ( 5, 0 ) ( 0, 5 ) ( 6, 7 ) ( 5, 0 ) ( 0, 5 )" }
+steps:
+    - do: drag
+      name: A
+      to: [-5, 0]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -5, 0 ) ( -2, 0 ) ( 0, -2 ) ( -5, 0 ) ( -2, 0 ) ( 0, -2 )" }
+    - do: drag
+      name: B
+      to: [9, -3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 5, 4 ) ( 5, 4 ) ( 4, 5 ) ( 5, 4 ) ( 5, 4 ) ( 4, 5 )" }
+    - do: drag
+      name: C
+      to: [8, -4]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -2, 1 ) ( -2, 1 ) ( 1, -2 ) ( -2, 1 ) ( -2, 1 ) ( 1, -2 )" }
+    - do: drag
+      name: g2.A
+      to: [10, -10]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 10, -10 ) ( 5, 4 ) ( 4, 5 ) ( 10, -10 ) ( 5, 4 ) ( 4, 5 )" }
+    - do: drag
+      name: g2.B
+      to: [11, -13]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( 5, 1 ) ( 5, 1 ) ( 1, 5 ) ( 5, 1 ) ( 5, 1 ) ( 1, 5 )" }
+    - do: drag
+      name: g2.C
+      to: [12, -3]
+      expect: { shows: "[graph: point, point, point][graph: point, point, point]( -2, -2 ) ( -2, -2 ) ( -2, -2 ) ( -2, -2 ) ( -2, -2 ) ( -2, -2 )" }
 ```
 
 ### INTERACTION-1.5: what blocks a change
