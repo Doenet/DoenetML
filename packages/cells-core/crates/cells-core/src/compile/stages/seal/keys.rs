@@ -184,17 +184,22 @@ impl Seal<'_> {
                 };
                 let n_public = n_public(el, tpl.plan(ElemId::from_index(e)));
                 let id = keys.push(&text, el.component_type, n_public);
-                if el.node != NodeId::NONE {
+                // A repeat or choice no DoenetML node is written for (a
+                // clone in a copied container, one rebuilt there) owns its
+                // scopes by a node of its own key (`owner_node`), so its
+                // iterations and their state are its own.
+                let owner = crate::compile::ir::owner_node(el.node, id);
+                {
                     match el.body {
                         Body::Repeat { .. } => {
-                            keys.owners.insert(el.node, (id, None));
+                            keys.owners.insert(owner, (id, None));
                         }
                         Body::Choice(ci) => {
                             let branches = Branches {
                                 reactive: self.choices[ci.index()].reactive,
                                 keys: self.choices[ci.index()].branch_keys.clone(),
                             };
-                            keys.owners.insert(el.node, (id, Some(branches)));
+                            keys.owners.insert(owner, (id, Some(branches)));
                         }
                         _ => {}
                     }
