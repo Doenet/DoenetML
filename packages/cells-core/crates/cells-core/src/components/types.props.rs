@@ -865,6 +865,7 @@ impl ComponentType {
                 ("value", Is(Boolean)),
                 ("patternMatches", Is(Math)),
                 ("numMatches", Is(Integer)),
+                ("excludeMatches", Is(Math)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
             Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
@@ -1089,6 +1090,8 @@ impl ComponentType {
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
                 ("submittedIndices", ListOf(Integer)),
+                ("responseTexts", ListOf(Text)),
+                ("submittedTexts", ListOf(Text)),
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
@@ -1607,6 +1610,8 @@ impl ComponentType {
                 ("aspectRatio", Is(Number)),
                 ("barWidth", Is(Number)),
                 ("title", Is(Text)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),

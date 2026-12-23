@@ -2595,7 +2595,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#1499"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "an index past the end, decided by a value, has no info"
         fails:
             - 'after the load: no info at "$l[4]"'

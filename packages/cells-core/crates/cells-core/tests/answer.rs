@@ -1513,3 +1513,23 @@ fn a_feedback_with_update_with_follows_its_condition_only_at_a_submission() {
     doc.submit(a);
     assert!(!shown(&doc), "at the next submission");
 }
+
+/// An index after the one response of a choice input that selects
+/// several is the text of the choice at that place, live or as submitted
+/// (#4551, NAMES-1.3).
+#[test]
+fn an_index_into_a_several_choice_response_is_the_chosen_text() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice preSelect>y</choice><choice>z</choice></choiceInput></answer>
+        <p name="c">$a.currentResponse[1]</p><p name="s">$a.submittedResponse[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "c"), "y");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(common::text(&doc, "c"), "x");
+    assert_eq!(common::text(&doc, "s"), "＿");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(common::text(&doc, "s"), "z");
+}

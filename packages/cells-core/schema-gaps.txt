@@ -55,14 +55,11 @@
 *@markers                          #2866
 *@matchBlanks                      #2866
 *@matchByExactPositions            #2866
-*@matchCase                        #2866
-*@matchWholeWord                   #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
-*@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
 *@renderMode                       #2866
@@ -104,7 +101,6 @@
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
-*.excludeMatches                   #2866
 *.expand                           #2866
 *.expandSpecified                  #2866
 *.extrapolateBackwardMode          #2866
@@ -234,22 +230,11 @@ ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
 chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
-chart@closed                       #2866
-chart@decorative                   #2866
-chart@displayMode                  #2866
-chart@horizontalAlign              #2866
-chart@layout                       #2866
-chart@showBorder                   #2866
-chart@size                         #2866
-chart@width                        #2866
 chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
-chart.shortDescription             #2866
-chart.size                         #2866
-chart.width                        #2866
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -440,7 +425,6 @@ lcm@createIntervals                #2866
 lcm@createVectors                  #2866
 legend.label                       #2866
 legend@applyStyleToLabel           #2866
-line.variables                     #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
@@ -529,7 +513,6 @@ piecewiseFunction.symbolic         #2866
 piecewiseFunction.text             #2866
 piecewiseFunction.variables        #2866
 point.latex                        #2866
-point.value                        #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
@@ -664,9 +647,7 @@ xLabel@anchor                      #2866
 xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
-xLabel.latex                       #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
-yLabel.latex                       #2866

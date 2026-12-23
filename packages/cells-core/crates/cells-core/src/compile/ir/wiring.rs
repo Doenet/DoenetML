@@ -525,6 +525,12 @@ impl ElemWiring {
     /// A capped list's live length `live` (ADR 0041 decision 2), which
     /// its live prop aliases, each row hidden past it or with the list
     /// (its `hide`).
+    /// The element's own `hide`, where its type has one: what a capped
+    /// list's rows hide with.
+    pub(crate) fn own_hide(&self) -> Option<Port> {
+        self.component_type.prop_index("hide").map(Port::table)
+    }
+
     pub(crate) fn set_live(&mut self, live: Port) {
         let ty = self.component_type;
         if let Some(i) = ty.live_len() {
