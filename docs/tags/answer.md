@@ -667,7 +667,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list type=\"text\" isResponse> is recorded as one response per text, not one response holding the list"
+        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
         fails:
             - "after step 7 (submit): $a.numSubmittedResponses is"
             - "after step 7 (submit): $a.submittedResponse[2] is"
@@ -4288,7 +4288,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -4333,7 +4333,7 @@ expectedFailures:
             - "after step 11 (submit): shows"
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -4375,7 +4375,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
