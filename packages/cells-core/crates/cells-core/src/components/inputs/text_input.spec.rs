@@ -48,4 +48,12 @@ spec! {
         doenet r#"<textInput name="ti">hello</textInput>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // `text` is its value, as the current core's (no port of its own).
+    case "its text is its value" {
+        doenet r#"<textInput name="ti" prefill="hello"/>"#;
+        expect { "ti.text" = "hello" }
+        request { "ti.value" = "bye" }
+        expect { "ti.text" = "bye" }
+    }
 }

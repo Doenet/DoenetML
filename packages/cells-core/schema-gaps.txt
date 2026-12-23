@@ -19,11 +19,6 @@
 <response>                         #3349  matching and cardSort
 
 # Matching and cardSort (#3349): what the first cut leaves out.
-card.text                          #3349
-cardSort.disableAfterCorrect       #3349
-cardSort.displayDigitsForResponses #3349
-cardSort.labelIsName               #3349
-cardSort.responseOrder             #3349
 cardSort@colorCorrectness          #3349
 cardSort@showCorrectness           #3349
 cardSort@submitLabel               #3349
@@ -32,8 +27,6 @@ match@rendered                     #3349
 matching@colorCorrectness          #3349
 matching@showCorrectness           #3349
 matching@submitLabel               #3349
-pile@asList                        #3349
-pile@rendered                      #3349
 premise.text                       #3349
 
 # On every type: disabled, an accepted divergence (ADR 0133).
@@ -58,7 +51,6 @@ premise.text                       #3349
 *@derivVariable                    #2866
 *@derivVariables                   #2866
 *@disableAfterCorrect              #2866
-*@displayClosedSwatches            #2866
 *@displayDigitsForCreditAchieved   #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
@@ -92,7 +84,6 @@ premise.text                       #3349
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
-*@position                         #2866
 *@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
@@ -429,7 +420,6 @@ booleanInput@anchor                #2866
 booleanInput@draggable             #2866
 booleanInput@positionFromAnchor    #2866
 booleanInput.draggable             #2866
-booleanInput.text                  #2866
 c.text                             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
@@ -1002,7 +992,6 @@ lcm.unordered                      #2866
 lcm.x                              #2866
 lcm.y                              #2866
 legend@applyStyleToLabel           #2866
-legend@boxed                       #2866
 line@draggable                     #2866
 line.avoidScientificNotation       #2866
 line.displayDecimals               #2866
@@ -1057,7 +1046,6 @@ matrix.draggable                   #2866
 matrix.latex                       #2866
 matrix.numDimensions               #2866
 matrix.padZeros                    #2866
-matrix.rows                        #2866
 matrix.text                        #2866
 matrix.unordered                   #2866
 matrix.x                           #2866
@@ -1608,7 +1596,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-textInput.text                     #2866
 title.text                         #2866
 triangle.avoidScientificNotation   #2866
 triangle.displayDecimals           #2866

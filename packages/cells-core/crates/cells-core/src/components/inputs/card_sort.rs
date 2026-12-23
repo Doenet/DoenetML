@@ -48,6 +48,8 @@ component! {
         // in the order written.
         activeCards: by_planner { read_by_action },
         numResponses: by_planner,
+        // A card sort has no responses: as a matching's with none.
+        responseOrder: by_planner,
         shuffleOrder: by_planner { boolean },
         matchPartial: by_planner { boolean },
         showItemFeedback: by_planner { boolean },
@@ -111,6 +113,7 @@ component! {
 
 /// `<card>`: a card of a `<cardSort>`, its content shown.
 pub(crate) mod card {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -120,7 +123,20 @@ pub(crate) mod card {
         flags: [container],
         props {
             hide: display,
+            // Its content's text joined, as a premise's shows.
+            text: by_planner { text },
         }
+        planner: Plan(plan),
+    }
+
+    /// Its text: its children's, joined.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = ctx
+            .children_joined(&mut wiring)?
+            .unwrap_or(Source::Leaf(Leaf::GivenText(None)));
+        wiring.set_planned(Planned { text: text.into() });
+        Ok(wiring)
     }
 }
 
@@ -137,7 +153,11 @@ pub(crate) mod pile {
         structure: Transparent,
         props {
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            rendered: echo("true"),
+            asList: echo("true"),
         }
+        presentation { rendered, asList }
     }
 }
 
@@ -348,6 +368,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numResponses: Wire::constant(0.0),
+        responseOrder: Wire::absent(),
         activeCards: active_mask,
         shuffleOrder: bool_wire(attrs.shuffleOrder),
         matchPartial: bool_wire(attrs.matchPartial),

@@ -3279,6 +3279,26 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
     assert_eq!(name, "math");
 }
 
+/// A card's or a premise's slot text reads an `<m>` in it as the math it
+/// writes, not its LaTeX, as the current core's `<m>` text (CORE-REQUESTS
+/// row 133).
+#[test]
+fn a_slot_text_reads_an_m_as_its_math() {
+    let doc = load(
+        r#"<cardSort name="s" shuffleOrder="false"><card><m>x^2+2x+1</m></card><card>is <m>(x+1)^2</m></card></cardSort>
+        <matching name="m" shuffleOrder="false"><match><premise><m>x^2</m></premise><response>a</response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["premiseSlotTexts"],
+        serde_json::json!(["x² + 2 x + 1", "is (x + 1)²"])
+    );
+    let m = props(element(&root, &v, &doc, "m"));
+    assert_eq!(m["premiseSlotTexts"], serde_json::json!(["x²"]));
+}
+
 /// A matching item's text has its white space collapsed to single spaces
 /// and trimmed, as the current core's `clean` (`B: a dog`).
 #[test]
@@ -3393,6 +3413,39 @@ fn a_click_on_an_extend_is_its_own() {
     assert_eq!(doc.value("n", "value"), Some(0.0));
     doc.act(p, "pointClicked", &[]);
     assert_eq!(doc.value("n", "value"), Some(1.0));
+}
+
+/// A point's coordinates in its own label (`$p.coords`) are sent as math,
+/// as the current core's label typesets them, not as text.
+#[test]
+fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
+    let doc = load(
+        r#"<graph><point name="p"><constrainToGrid xOffset="0.5" yOffset="0.5"/><label>$p.coords</label></point></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    assert_eq!(
+        p["labelForGraph"],
+        Value::String("\\(\\left( 0.5, 0.5 \\right)\\)".into())
+    );
+    assert_eq!(p["labelHasLatex"], Value::Bool(true));
+}
+
+/// A `<label forObject>` in a legend labels the object's entry there, not
+/// the object: it isn't drawn beside the object too, as the current core's
+/// legend alone reads `forObject`.
+#[test]
+fn a_legend_label_for_an_object_is_not_its_own_label() {
+    let doc = load(
+        r#"<graph><point name="P">(1,2)</point><legend name="lg"><label forObject="$P">a point</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "P"));
+    assert_eq!(p.get("labelForGraph"), None, "{p:?}");
+    let legend = serde_json::to_string(&props(element(&root, &v, &doc, "lg"))).unwrap();
+    assert!(legend.contains("a point"), "{legend}");
 }
 
 /// The elements a paragraph draws its references as: each one's name and
@@ -3549,6 +3602,54 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
         props(element(&root, &v, &doc, "s"))["numericalAnchor"],
         serde_json::json!([-5.0, -4.0])
     );
+}
+
+/// A legend sends its corner, lower-cased, and whether it is boxed; with
+/// `displayClosedSwatches` a closed shape's entry is a rectangle swatch
+/// in its style, filled as it is, paired apart from the lines, as the
+/// current core's `Legend.js` (CORE-REQUESTS row 21).
+#[test]
+fn a_legend_sends_its_position_and_box_and_a_closed_shapes_rectangle_swatch() {
+    let doc = load(
+        r#"<graph><line through="(0,0) (1,1)"/><circle styleNumber="2" filled/>
+             <legend name="lg" position="lowerLeft" boxed displayClosedSwatches>
+               <label>line</label><label>circle</label></legend></graph>
+           <graph><line through="(0,0) (1,1)"/><circle styleNumber="2" filled/>
+             <legend name="plain"><label>line</label><label>circle</label></legend></graph>
+           <p name="t">$lg.position $lg.boxed $plain.position $plain.boxed</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "lowerleft true upperright false");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(lg["position"], "lowerleft");
+    assert_eq!(lg["boxed"], true);
+    let swatches: Vec<&str> = lg["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["swatchType"].as_str().unwrap())
+        .collect();
+    assert_eq!(swatches, ["line", "rectangle"]);
+    assert_eq!(lg["legendElements"][1]["filled"], true);
+    let plain = props(element(&root, &v, &doc, "plain"));
+    assert_eq!(plain["position"], "upperright");
+    assert_eq!(plain["boxed"], false);
+    let swatches: Vec<&str> = plain["legendElements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["swatchType"].as_str().unwrap())
+        .collect();
+    assert_eq!(swatches, ["line", "line"]);
 }
 
 /// The LaTeX typed into a math input is saved with its edit: after a

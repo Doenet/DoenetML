@@ -1350,8 +1350,9 @@ impl<'a> Outlining<'a> {
                     // are written (#3694).
                     if matches!(tag, "shuffle" | "sort")
                         && owner.is_some_and(|o| {
-                            self.outlined(t).elems[o.index()].component_type
-                                == ComponentType::ChoiceInput
+                            self.outlined(t).elems[o.index()]
+                                .component_type
+                                .plays(Role::ImplicitChoiceInput)
                         })
                     {
                         let names: Vec<String> =
