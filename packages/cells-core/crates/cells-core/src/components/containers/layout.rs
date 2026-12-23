@@ -408,6 +408,14 @@ pub(crate) mod axis_label {
         alternate_names {
             text: value,
         }
+        // A box behind it, which the renderer draws.
+        presentation { maskLabel }
+        // As a `<label>`'s (the current core's `xLabel` is one): what it
+        // names, which an axis label draws nothing more for.
+        attributes {
+            r#for: Link,
+            forObject: Link,
+        }
         planner: Plan(plan),
     }
 
