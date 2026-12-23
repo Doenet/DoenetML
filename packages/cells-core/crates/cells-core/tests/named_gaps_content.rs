@@ -3,14 +3,11 @@
 //! `<ref>`'s address and text are its spec,
 //! `src/components/containers/reference.spec.rs`.
 
-use cells_core::Document;
 use cells_core::testing::test_utils::{load, load_unpruned};
+mod common;
+use common::text;
 
 #[allow(dead_code)]
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
-
 /// A reference boxed when the compile runs again (here a copy of a
 /// `<graph>`, which cannot be copied) is outlined as a box: it has no
 /// attributes, and reading them read its path parts as attributes,
@@ -49,7 +46,7 @@ fn a_reference_boxed_on_a_later_compile_loads() {
 fn a_text_holding_an_element_joins_it() {
     let doc = load(r#"<text name="t">a <number>1</number></text>"#).unwrap();
     assert_eq!(text(&doc, "t"), "a 1");
-    let doc = load(r#"<text name="t">a <asList>x</asList></text>"#).unwrap();
+    let doc = load(r#"<text name="t">a <group displayWithCommas>x</group></text>"#).unwrap();
     assert!(
         doc.diagnostics()
             .iter()

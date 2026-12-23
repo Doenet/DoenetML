@@ -410,7 +410,7 @@ impl ComponentType {
 
             // Inputs, each its value (REFERENCES-1.3, REFERENCES-2.2); an input is not made from
             // a value (`doenet-e0062`), so none declares a conversion.
-            NumberInput | Slider => input("value", Number),
+            NumberInput | Slider | ItemSlider => input("value", Number),
             BooleanInput => input("value", Boolean),
             TextInput => input("value", Text),
             // A choice input is the text of its choice (ADR 0077, amended):
@@ -444,10 +444,17 @@ impl ComponentType {
                 prop: "awarded",
                 ty: Boolean,
             })),
+            // A choice shows whether it was submitted, and nothing further
+            // (#3979).
+            Choice => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "submitted",
+                ty: Boolean,
+            })),
             Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
             | Function | Answer | UpdateValue | CallAction | TriggerSet
-            | Choice | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
-            | ConstrainToGraph | ConstrainToInterior | BezierControls | ControlVectors
+            | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
+            | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
+            | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
             | SummaryStatistics => object(),
             // structure-pages group: a button the host presses on its clock.
@@ -525,6 +532,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | LooseOption
             | StyleDefinition
             | StylePalette
             | StyleDefinitions
@@ -583,7 +591,6 @@ impl ComponentType {
             | PostponeRenderContainer
             | Table
             | SbsGroup
-            | AsList
             | Latex
             | Pretext
             | Article
@@ -622,6 +629,12 @@ impl ComponentType {
             Pretzel | PretzelResponse => object(),
             PretzelArranger => ByElement,
             PretzelProblem => TypeDecl::Named(Typing::of(Content)),
+            // A matching is read through its props, as an answer is; its
+            // premises and responses are content, and a `<match>` holds
+            // them as a group does.
+            Matching => object(),
+            Premise | MatchResponse => TypeDecl::Named(Typing::of(Content)),
+            Match => ByElement,
 
             // chemistry group
             // An atom and an ion have their name to show (D69 decision 1):

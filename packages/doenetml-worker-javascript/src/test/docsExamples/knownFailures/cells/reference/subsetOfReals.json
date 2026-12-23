@@ -1,0 +1,6 @@
+{
+    "reference/subsetOfReals.mdx#c8ed5b4946": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'simplify' is not supported on <subsetOfReals> in this core: nothing reads it, so the tag is made without it"
+    }
+}

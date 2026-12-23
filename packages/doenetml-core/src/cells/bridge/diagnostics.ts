@@ -51,32 +51,6 @@ function attributePosition(element: any, name: string): Position | undefined {
  * current core reports it (`diagnosticCodeFrom`). */
 export const PARSE_ERROR_UNCODED = "cells-parse-error";
 
-/**
- * The registry message's blanks, read from the cells core's sentence, for a
- * code whose `args` the core does not fill yet: once it fills every coded
- * diagnostic's (#3045), these are never read.
- */
-export const ARGS_FROM_MESSAGE: Record<
-    string,
-    (message: string) => Record<string, string> | null
-> = {
-    // reference-no-referent
-    "doenet-w0104": (m) => {
-        const r = /^unknown reference '(\$.*)'$/.exec(m);
-        return r ? { reference: r[1] } : null;
-    },
-    // reference-multiple-referents
-    "doenet-w0105": (m) => {
-        const r = /^reference '(\$.*)' is ambiguous: /.exec(m);
-        return r ? { reference: r[1] } : null;
-    },
-    // component-type-invalid
-    "doenet-e0002": (m) => {
-        const r = /^unsupported tag <(.*)>$/.exec(m);
-        return r ? { componentType: r[1] } : null;
-    },
-};
-
 /** The characters of a DoenetML tag name. */
 const TAG_NAME_REGEX = /^[A-Za-z0-9_:-]+/;
 
@@ -115,54 +89,8 @@ export function narrowToOpeningTag(
     };
 }
 
-/** A diagnostic's `args`: the core's, else those its sentence gives. */
-export function argsOf(d: CellsDiagnostic): Record<string, string> | undefined {
-    if (d.args && Object.keys(d.args).length > 0) return d.args;
-    return ARGS_FROM_MESSAGE[d.code]?.(d.message) ?? undefined;
-}
-
-/** The DAST's nodes, by the id the cells core's loader gives each
- * (`cells-core/src/dast/json.rs`): the root is 0, and every other node is
- * numbered after its contents, in the order the JSON lists them (a macro's
- * index expressions, an element's attributes' children, its children). */
-export function dastNodes(root: any): any[] {
-    const out: any[] = [root];
-    const field = (o: any, key: string, f: (v: any) => void) => {
-        if (o && typeof o === "object" && o[key] !== undefined) f(o[key]);
-    };
-    const nodes = (list: any) => {
-        if (Array.isArray(list)) for (const n of list) node(n);
-    };
-    const node = (n: any) => {
-        for (const [key, v] of Object.entries(n)) {
-            if (v === undefined) continue;
-            if (key === "path" && Array.isArray(v)) {
-                for (const part of v)
-                    field(part, "index", (index) => {
-                        if (Array.isArray(index))
-                            for (const i of index) field(i, "value", nodes);
-                    });
-            } else if (key === "attributes" && v && typeof v === "object") {
-                for (const attr of Object.values(v))
-                    field(attr, "children", nodes);
-            } else if (key === "children") {
-                nodes(v);
-            } else if (key === "input" && n.type === "function") {
-                if (Array.isArray(v)) for (const arg of v) nodes(arg);
-            }
-        }
-        // A function macro, `$$f(a, b)`, is read as the `<evaluate>` it
-        // stands for: a macro of its path, a comma between two arguments,
-        // then the element, each at the function macro's position.
-        if (n.type === "function") {
-            const args = Array.isArray(n.input) ? n.input.length : 0;
-            for (let k = 0; k < Math.max(args, 1); k++) out.push(n);
-        }
-        out.push(n);
-    };
-    field(root, "children", nodes);
-    return out;
-}
+import { dastNodes } from "./dastNodes";
+export { dastNodes };
 
 /**
  * Diagnostic `d` as a viewer's record of it. `nodes` are the DAST's
@@ -174,7 +102,7 @@ export function cellsDiagnosticRecord(
     d: CellsDiagnostic,
     nodes: any[],
     source: string | undefined,
-    args: Record<string, string> | undefined = argsOf(d),
+    args: Record<string, string> | undefined = d.args,
     message: string = d.message,
 ): DiagnosticRecord {
     const record: any = { type: d.kind, message };
@@ -193,6 +121,15 @@ export function cellsDiagnosticRecord(
     }
     if (position) record.position = position;
     return record as DiagnosticRecord;
+}
+
+/** Attribute `name` of DAST element `node`, from either form the DAST
+ * writes its attributes in: a record by name, or a list. */
+function attributeOf(node: any, name: string): any {
+    const attrs = node?.attributes;
+    if (!attrs || typeof attrs !== "object") return undefined;
+    if (Array.isArray(attrs)) return attrs.find((a: any) => a?.name === name);
+    return attrs[name];
 }
 
 /** A document's diagnostics as a viewer's records, in document order (the

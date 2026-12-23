@@ -1,6 +1,7 @@
 //! The layout and presentation containers (`<table>`, `<sbsGroup>`,
-//! `<asList>`, `<latex>`, the axis labels and the PreTeXt wrappers): none
-//! has props, so a case checks that each loads with no diagnostic, that
+//! `<latex>`, the axis labels and the PreTeXt wrappers): a table's props
+//! are its number, its name and its title (#3001), and for the rest a case
+//! checks that each loads with no diagnostic, that
 //! what it holds computes and inverts as anywhere else, and where the
 //! sections inside it are numbered (`sectioning.test.ts`, "figures and
 //! tables are numbered in their own sequence"). What they show in text is
@@ -40,8 +41,8 @@ spec! {
         expect { "d.value" = 10 }
     }
 
-    case "values in an asList and a latex snippet" {
-        doenet r#"<p><asList><number name="a">1</number><number name="b">$a+1</number></asList></p>
+    case "values in a group and a latex snippet" {
+        doenet r#"<p><group displayWithCommas><number name="a">1</number><number name="b">$a+1</number></group></p>
                   <p><latex>\frac{<number name="c">$b+1</number>}{2}</latex></p>"#;
         expect { "a.value" = 1, "b.value" = 2, "c.value" = 3 }
     }
@@ -63,5 +64,24 @@ spec! {
         doenet r#"<graph name="g" xMin="-3"><xLabel>x</xLabel><yLabel><m>y</m></yLabel>
                     <point name="P">(1,2)</point></graph>"#;
         expect { "g.xmin" = -3, "P.x" = 1 }
+    }
+
+    case "a table's title, number and name, after a figure" {
+        doenet r#"<figure/><table name="t"><title>Data</title></table><table name="u" number="false"/>
+                  <p>$t.title $t.tableName $t.tableEnumeration $u.title $u.tableName</p>"#;
+        expect {
+            "t.title" = "Data", "t.tableName" = "Table 2", "t.tableEnumeration" = "2",
+            "u.tableName" = "Table",
+        }
+    }
+
+    case "a table's number given by a reference counts it while on" {
+        doenet r#"<booleanInput name="b"/><table name="t" number="$b"/><table name="u"/>
+                  <p>$t.tableName $t.tableEnumeration $u.tableName</p>"#;
+        expect { "t.tableName" = "Table", "u.tableName" = "Table 1" }
+        request { "b.value" = 1 }
+        expect { "t.tableName" = "Table 1", "t.tableEnumeration" = "1", "u.tableName" = "Table 2" }
+        request { "b.value" = 0 }
+        expect { "t.tableName" = "Table", "u.tableName" = "Table 1" }
     }
 }

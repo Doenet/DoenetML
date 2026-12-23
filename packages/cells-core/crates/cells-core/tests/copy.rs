@@ -3,7 +3,7 @@
 //! starting from x's state.
 
 mod common;
-use common::{move_point, set, v};
+use common::{move_point, set, type_into, v};
 
 use cells_core::DiagnosticKind;
 use cells_core::testing::test_utils::{load, load_with_seed};
@@ -686,4 +686,153 @@ fn a_copy_of_an_extended_container_takes_the_chains_attributes() {
             "{kind}"
         );
     }
+}
+
+/// A copy reached through a path (it sits in a case or an iteration, its
+/// referent outside) takes the referent's math text when it is text
+/// alone, `(1, 2)`, which reads the same from any template; and a copy
+/// with state shown later starts where the reader left the referent
+/// (COPIES-1.2).
+#[test]
+fn a_copy_through_a_path_takes_text_children() {
+    for (kind, expect) in [
+        ("copy", (1.0, 2.0)),
+        ("copyWithState", (7.0, 8.0)),
+        ("extend", (7.0, 8.0)),
+    ] {
+        let mut doc = load(&format!(
+            r#"<graph><point name="P">(1,2)</point></graph>
+<booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent condition="$b"><graph><point name="Q" {kind}="$P"/></graph></conditionalContent>
+<repeatForSequence name="r" length="1"><graph><point name="R" copy="$P"/></graph></repeatForSequence>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (1.0, 2.0), "{kind}");
+        assert_eq!((v(&doc, "r[1].R", "x"), v(&doc, "r[1].R", "y")), (1.0, 2.0));
+        move_point(&mut doc, "P", 7.0, 8.0);
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), expect, "{kind}");
+    }
+}
+
+/// A copy with state of a math input, shown after the reader typed in
+/// its referent, starts from what was typed (COPIES-1.2): the typed
+/// expression is state a copy seeds, as a number input's value is.
+#[test]
+fn a_copy_with_state_of_a_math_input_takes_what_was_typed() {
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="1"><label>mi</label></mathInput>
+<booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent condition="$b"><mathInput name="m2" copyWithState="$mi"><label>m2</label></mathInput></conditionalContent>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    type_into(&mut doc, "mi", "5");
+    assert_eq!(v(&doc, "m2", "value"), 1.0);
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "m2", "value"), 5.0);
+    type_into(&mut doc, "mi", "6");
+    assert_eq!(v(&doc, "m2", "value"), 5.0);
+}
+
+/// A list input bound by its content to one math sees a list of one
+/// entry (INTERACTION-1.7): typing two entries snaps back.
+#[test]
+fn a_list_input_bound_by_its_content_to_one_math_sees_one_entry() {
+    let mut doc = load(
+        r#"<math name="m">x</math><mathInput name="mi" list><label>l</label>$m</mathInput>
+<p>$m</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "mi", "y");
+    let y = doc.value("m", "expr").unwrap();
+    type_into(&mut doc, "mi", "y,z");
+    assert_eq!(doc.value("m", "expr").unwrap(), y);
+}
+
+/// The text a path shows.
+fn shows(doc: &cells_core::Document, path: &str) -> String {
+    doc.rendered_text(doc.resolve_path(path).unwrap())
+}
+
+/// A copy of a repeat is the repeat rebuilt from its DoenetML
+/// (COPIES-1.10): a bare `$r` shows its iterations again (#3425).
+#[test]
+fn a_bare_reference_to_a_repeat_rebuilds_it() {
+    let doc = load(
+        r#"<repeatForSequence name="rs" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
+<p name="p">$rs</p>
+<p name="q"><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p name="q2">$r</p>
+<p name="l"><repeatForSequence name="ls" type="letters" from="a" to="c" valueName="v">$v</repeatForSequence></p><p name="l2">$ls</p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(shows(&doc, "p"), "1, 2, 3");
+    assert_eq!(shows(&doc, "q2"), "1, 2");
+    assert_eq!(shows(&doc, "l2"), "a, b, c");
+}
+
+/// `copy="$r"` takes the attributes it writes, the referent's for the
+/// rest, and adds its children to every iteration (COPIES-1.10).
+#[test]
+fn a_copy_of_a_repeat_writes_its_own_attributes_and_children() {
+    let doc = load(
+        r#"<p name="a"><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p>
+<p name="b"><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>
+<p name="c"><repeatForSequence copy="$r" to="3"/></p>
+<p name="d"><repeat name="s" for="1 2" valueName="v">$v</repeat></p><p name="e"><repeat copy="$s"/></p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(shows(&doc, "a"), "1, 2");
+    assert_eq!(shows(&doc, "b"), "1x, 2x");
+    assert_eq!(shows(&doc, "c"), "1, 2, 3");
+    assert_eq!(shows(&doc, "e"), "1, 2");
+}
+
+/// A rebuilt repeat counts its own iterations: its count follows the
+/// value the referent's does, and a copy's attribute replaces it; nothing
+/// is shared with the referent's iterations.
+#[test]
+fn a_rebuilt_repeat_counts_its_own_iterations() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"/>
+<p name="a"><repeatForSequence name="r" length="$n" valueName="v" indexName="i">($v,$i)</repeatForSequence></p>
+<p name="b">$r</p>
+<p name="c"><repeatForSequence copy="$r" from="5"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shows(&doc, "b"), "(1,1), (2,2)");
+    assert_eq!(shows(&doc, "c"), "(5,1), (6,2)");
+    set(&mut doc, "n", "value", 3.0);
+    assert_eq!(shows(&doc, "a"), "(1,1), (2,2), (3,3)");
+    assert_eq!(shows(&doc, "b"), "(1,1), (2,2), (3,3)");
+    assert_eq!(shows(&doc, "c"), "(5,1), (6,2), (7,3)");
+}
+
+/// A copy of a repeat inside that repeat would rebuild itself without
+/// end: an error. An extend of a repeat is the repeat rebuilt where it
+/// stands (REFERENCES-1.9).
+#[test]
+fn a_repeat_copy_inside_itself_is_refused_and_an_extend_is_made() {
+    let doc = load(r#"<repeatForSequence name="r" from="1" to="2"><p>$r</p></repeatForSequence>"#)
+        .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let doc = load(
+        r#"<repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence><repeatForSequence name="e" extend="$r"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(shows(&doc, "e"), "1, 2");
 }

@@ -8,6 +8,7 @@
 import type { DastRoot } from "@doenet/parser";
 import type { CellsBridge } from "./bridge";
 import { dastNodes } from "./diagnostics";
+import { readProperty } from "./properties";
 
 /** One event as a host receives it: the current core's payload, `object`,
  * `result` and `context` JSON-encoded. */
@@ -73,6 +74,209 @@ export function interactedEvent(action: {
         object: { componentIdx: action.componentIdx, componentType: "point" },
         result: z === undefined ? { x, y } : { x, y, z },
     };
+}
+
+/** A video's renderer action and the event the current core records for
+ * it (`Video.js`): `played` as it starts, `watched` for a stretch played,
+ * `paused`, `skipped` and `completed`, each with the video's `duration`
+ * and, in `context`, where it starts or ends. Its other actions (ready, a
+ * source changed, a time set) record none. */
+export function videoEvent(action: {
+    component: string;
+    actionName: string;
+    componentIdx: number;
+    args?: Record<string, any>;
+}): EventBody | null {
+    if (action.component !== "video") return null;
+    const { beginTime, endTime, duration, rate, rates } = action.args ?? {};
+    const object = {
+        componentIdx: action.componentIdx,
+        componentType: "video",
+        duration,
+    };
+    switch (action.actionName) {
+        case "recordVideoStarted":
+            return {
+                verb: "played",
+                object,
+                result: {},
+                context: { startingPoint: beginTime, rate },
+            };
+        case "recordVideoWatched":
+            return {
+                verb: "watched",
+                object,
+                result: {},
+                context: {
+                    startingPoint: beginTime,
+                    endingPoint: endTime,
+                    rates,
+                },
+            };
+        case "recordVideoPaused":
+            return {
+                verb: "paused",
+                object,
+                result: {},
+                context: { endingPoint: endTime },
+            };
+        case "recordVideoSkipped":
+            return {
+                verb: "skipped",
+                object,
+                result: {},
+                context: { startingPoint: beginTime, endingPoint: endTime },
+            };
+        case "recordVideoCompleted":
+            return { verb: "completed", object, result: {} };
+        default:
+            return null;
+    }
+}
+
+/** The renderer actions that enter an input's value, which the current
+ * core records as `answered` (what was typed) or `selected` (what was
+ * chosen), each with the prop the value is read from and, for a choice,
+ * the prop its text is. */
+export const INPUT_ENTRIES: Record<
+    string,
+    {
+        verb: "answered" | "selected";
+        prop: string;
+        textProp?: string;
+        /** A box, whose value is its expression (`boxValue`). */
+        box?: true;
+    }
+> = {
+    "mathInput.updateValue": { verb: "answered", prop: "value" },
+    "textInput.updateValue": { verb: "answered", prop: "value" },
+    "codeEditor.updateValue": { verb: "answered", prop: "value" },
+    // A matrix or a fraction input's box: the box, as the current core
+    // records it (`mathComponentInputUpdateValue`); a number input records
+    // nothing there.
+    "_matrixComponentInput.updateValue": {
+        verb: "answered",
+        prop: "expr",
+        box: true,
+    },
+    "_fractionInputComponent.updateValue": {
+        verb: "answered",
+        prop: "expr",
+        box: true,
+    },
+    "booleanInput.updateBoolean": { verb: "selected", prop: "value" },
+    "choiceInput.updateSelectedIndices": {
+        verb: "selected",
+        prop: "selectedIndices",
+        textProp: "selectedValues",
+    },
+};
+
+/**
+ * The component type an action is on, as the table has it: a matrix or a
+ * fraction input's box is rendered as a `mathInput`, so its action names
+ * that, but the current core records the box.
+ */
+export function actionComponentType(
+    bridge: CellsBridge,
+    action: { component: string; componentIdx: number },
+): string {
+    const c = bridge._componentById.get(action.componentIdx);
+    return c === undefined || c === null
+        ? action.component
+        : bridge.table.componentType(c);
+}
+
+/** A box's value, which no public property gives: its expression, as
+ * text. */
+export function boxValue(bridge: CellsBridge, componentIdx: number): unknown {
+    const c = bridge._componentById.get(componentIdx);
+    if (c === undefined || c === null) return undefined;
+    return readProperty(bridge.core, bridge.table, c, "expr", {
+        type: "math",
+        isArray: false,
+    });
+}
+
+/** The entry an action is (`INPUT_ENTRIES`), if any. */
+export function inputEntry(
+    bridge: CellsBridge,
+    action: { component: string; actionName: string; componentIdx: number },
+) {
+    return INPUT_ENTRIES[
+        `${actionComponentType(bridge, action)}.${action.actionName}`
+    ];
+}
+
+/**
+ * The `answered` or `selected` event of an input whose value an entry
+ * changed (`INPUT_ENTRIES`), in the current core's shape
+ * (`buildInputResponseEvent`): the input, the value it now holds and its
+ * text, and the answer it is in, if any. Nothing when the value is as it
+ * was: the current core records only a change.
+ */
+export function inputEvent(
+    bridge: CellsBridge,
+    action: { component: string; actionName: string; componentIdx: number },
+    before: unknown,
+    after: { value: unknown; text?: unknown },
+): EventBody | null {
+    const entry = inputEntry(bridge, action);
+    if (!entry || JSON.stringify(after.value) === JSON.stringify(before)) {
+        return null;
+    }
+    const text =
+        after.text !== undefined
+            ? after.text
+            : Array.isArray(after.value)
+              ? after.value.map(String)
+              : String(after.value);
+    const event: EventBody = {
+        verb: entry.verb,
+        object: {
+            componentIdx: action.componentIdx,
+            componentType: actionComponentType(bridge, action),
+        },
+        result: { response: after.value, responseText: text },
+    };
+    // The answer it is in, as the current core names it (its element).
+    const { table } = bridge;
+    let at = bridge._componentById.get(action.componentIdx);
+    while (at !== undefined && at !== null) {
+        const parent = table.parent(at);
+        if (parent === null) break;
+        if (table.componentType(parent) === "answer") {
+            const id = bridge._idByComponent.get(parent);
+            if (id !== undefined) event.context = { answerAncestor: id };
+            break;
+        }
+        at = parent;
+    }
+    return event;
+}
+
+/** The `experienced` event of a document shown, in the current core's
+ * shape (`onDocumentFirstVisible`): the document, by its element. */
+export function experiencedEvent(bridge: CellsBridge): EventBody | null {
+    const id = bridge._idByComponent.get(bridge.table.root());
+    if (id === undefined) return null;
+    return {
+        verb: "experienced",
+        object: { componentIdx: id, componentType: "document" },
+        result: {},
+    };
+}
+
+/** The event the current core records for a renderer action, if any: a
+ * point's `interacted`, a video's played, watched, paused, skipped or
+ * completed. */
+export function actionEvent(action: {
+    component: string;
+    actionName: string;
+    componentIdx: number;
+    args?: Record<string, any>;
+}): EventBody | null {
+    return interactedEvent(action) ?? videoEvent(action);
 }
 
 /** Each answer's `numSubmissions`, by component: what a tick is compared
@@ -194,11 +398,16 @@ function submittedEvent(
             componentIdx: bridge._idByComponent.get(c) ?? -1,
             componentType: "answer",
             answerNumber,
-            rootName: table.name(c),
+            rootName: bridge.rootName(c),
         },
         result: {
             response,
             responseText,
+            // The path of each response's source from the answer, null for
+            // none, as the JavaScript core's `Answer.js` sends it.
+            responseSources: [...core.answer_response_sources(c)].map(
+                (s) => s || null,
+            ),
             componentTypes,
             creditAchieved: bridge.credit(c),
             numSubmissions,

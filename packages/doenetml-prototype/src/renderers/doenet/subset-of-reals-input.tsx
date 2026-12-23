@@ -1,11 +1,15 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
-import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
+import {
+    ActionButton,
+    ActionButtonGroup,
+    ToggleButton,
+    ToggleButtonGroup,
+} from "@doenet/ui-components";
 import "./subset-of-reals-input.css";
+import { useT, type Translator } from "../../i18n";
+import { useCoreAction } from "./_core-action";
 
 type PointDisplayed = { value: number; inSubset: boolean };
 type IntervalDisplayed = { left: number; right: number; inSubset: boolean };
@@ -25,36 +29,33 @@ type SubsetOfRealsInputData = {
 
 type Mode = "add" | "toggle" | "move";
 
-const MODES: [Mode, string][] = [
-    ["add", "Add/Remove points"],
-    ["toggle", "Toggle points and intervals"],
-    ["move", "Move points"],
+const MODES: [Mode, (t: Translator) => string][] = [
+    [
+        "add",
+        (t) => t("subset-add-remove-points", undefined, "Add/Remove points"),
+    ],
+    [
+        "toggle",
+        (t) =>
+            t(
+                "subset-toggle-points-intervals",
+                undefined,
+                "Toggle points and intervals",
+            ),
+    ],
+    ["move", (t) => t("subset-move-points", undefined, "Move Points")],
 ];
 
-// The drawing's coordinates: the line runs between the arrowheads at
-// LINE_START and LINE_END; xMin and xMax sit at FIRST_TICK and LAST_TICK,
-// as the current viewer lays out -10 and 10.
+// The current viewer's drawing: xMin and xMax at FIRST_TICK and
+// LAST_TICK, its hash marks HASH_STEP apart.
 const WIDTH = 808;
 const HEIGHT = 80;
-const AXIS_Y = 40;
-const LINE_START = 20;
-const LINE_END = 780;
 const FIRST_TICK = 40;
-const LAST_TICK = 760;
+const HASH_STEP = 36;
+const NUM_HASH_STEPS = 20;
+const LAST_TICK = FIRST_TICK + NUM_HASH_STEPS * HASH_STEP;
 /** How near, in drawing units, a press must be to grab a point. */
 const HIT_TOLERANCE = 8;
-
-/** A step between labeled ticks giving at most about 20 of them: 1, 2 or 5
- * times a power of ten. */
-function tickStep(span: number): number {
-    if (!(span > 0) || !Number.isFinite(span)) return 1;
-    const raw = span / 20;
-    const power = 10 ** Math.floor(Math.log10(raw));
-    for (const m of [1, 2, 5, 10]) {
-        if (m * power >= raw) return m * power;
-    }
-    return 10 * power;
-}
 
 /**
  * SubsetOfRealsInput: a number line on which a student marks a subset of
@@ -68,12 +69,11 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
-    const onServer = useAppSelector(renderingOnServerSelector);
+    const t = useT();
+    const send = useCoreAction("subsetOfRealsInput", node.data.id);
     const {
         label,
         labelHasLatex,
-        shortDescription,
         pointsDisplayed = [],
         intervalsDisplayed = [],
         fixed,
@@ -90,16 +90,6 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     const svgRef = React.useRef<SVGSVGElement | null>(null);
     const labelId = htmlId ? `${htmlId}-label` : undefined;
     const hasLabel = !!label?.trim();
-
-    const send = (actionName: string, args: Record<string, unknown> = {}) => {
-        const action: Action = {
-            component: "subsetOfRealsInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
-    };
 
     const toPosition = (x: number) =>
         FIRST_TICK + ((x - xMin) / (xMax - xMin)) * (LAST_TICK - FIRST_TICK);
@@ -166,140 +156,146 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
         }
     };
 
-    // The axis: its ticks and their labels.
-    const step = tickStep(xMax - xMin);
-    const ticks: React.ReactNode[] = [];
-    const first = Math.ceil(xMin / step - 1e-9);
-    const last = Math.floor(xMax / step + 1e-9);
-    for (let k = first; k <= last; k++) {
-        const x = Number((k * step).toPrecision(12));
-        const at = toPosition(x);
-        ticks.push(
-            <g key={k}>
-                <line
-                    x1={at}
-                    y1={AXIS_Y - 5}
-                    x2={at}
-                    y2={AXIS_Y + 5}
-                    className="subset-axis"
-                    strokeWidth={1}
-                />
-                <text x={at} y={AXIS_Y + 26} className="subset-tick-label">
-                    {x}
-                </text>
-            </g>,
+    // The axis, as the current viewer lays it out: 21 hash marks from
+    // FIRST_TICK, HASH_STEP apart, labeled from xMin to xMax (-10 to 10
+    // unless the author set others).
+    const hashLines: React.ReactNode[] = [];
+    const labels: React.ReactNode[] = [];
+    for (let k = 0; k <= NUM_HASH_STEPS; k++) {
+        const x = FIRST_TICK + k * HASH_STEP;
+        hashLines.push(
+            <line
+                key={"hash" + x}
+                x1={x}
+                y1="35"
+                x2={x}
+                y2="45"
+                style={{ stroke: "var(--canvasText)", strokeWidth: "1" }}
+                shapeRendering="geometricPrecision"
+            />,
+        );
+        const value = xMin + (k * (xMax - xMin)) / NUM_HASH_STEPS;
+        labels.push(
+            <text
+                key={"label" + x}
+                x={x}
+                y="66"
+                textAnchor="middle"
+                className="text-no-select"
+            >
+                {Number(value.toPrecision(12))}
+            </text>,
         );
     }
 
-    // The intervals in the subset, drawn thick, with an arrowhead where
-    // one runs off the line.
-    const intervals: React.ReactNode[] = [];
-    intervalsDisplayed.forEach((iv, i) => {
-        if (!iv.inSubset || iv.right < iv.left) return;
-        let lo = toPosition(iv.left);
-        let hi = toPosition(iv.right);
-        if (lo < LINE_START + 18) {
-            lo = LINE_START;
-            intervals.push(
-                <polygon
-                    key={`lo${i}`}
-                    points={`5,${AXIS_Y} 20,${AXIS_Y + 10} 20,${AXIS_Y - 10}`}
-                    className="subset-in"
-                />,
-            );
-        }
-        if (hi > LINE_END - 2) {
-            hi = LINE_END + 2;
-            intervals.push(
-                <polygon
-                    key={`hi${i}`}
-                    points={`795,${AXIS_Y} 780,${AXIS_Y + 10} 780,${AXIS_Y - 10}`}
-                    className="subset-in"
-                />,
-            );
-        }
-        if (hi > lo) {
-            intervals.push(
-                <line
-                    key={`iv${i}`}
-                    x1={lo}
-                    y1={AXIS_Y}
-                    x2={hi}
-                    y2={AXIS_Y}
-                    className="subset-in"
-                    strokeWidth={8}
-                />,
-            );
-        }
-    });
-
-    const points = pointsDisplayed.map((p, i) => (
-        <circle
-            key={i}
-            cx={toPosition(p.value)}
-            cy={AXIS_Y}
-            r={6}
-            className={p.inSubset ? "subset-point-closed" : "subset-point-open"}
-            strokeWidth={1}
-        />
-    ));
-
-    const description = describe(pointsDisplayed, intervalsDisplayed);
-
-    const controls =
-        fixed || onServer ? null : (
-            <div className="subset-of-reals-input-controls">
-                <span
-                    className="subset-of-reals-input-modes"
-                    role="group"
-                    aria-label="Mode"
-                >
-                    {MODES.map(([m, text]) => (
-                        <button
-                            key={m}
-                            type="button"
-                            aria-pressed={mode === m}
-                            className={mode === m ? "selected" : undefined}
-                            onClick={() => setMode(m)}
-                        >
-                            {text}
-                        </button>
-                    ))}
-                </span>
-                <span className="subset-of-reals-input-actions">
-                    <button type="button" onClick={() => send("clear")}>
-                        Clear
-                    </button>
-                    <button
-                        type="button"
-                        aria-label="All real numbers"
-                        onClick={() => send("setToR")}
-                    >
-                        ℝ
-                    </button>
-                </span>
-            </div>
+    // The points, then an arrowhead where an interval runs off the line.
+    const storedPoints: React.ReactNode[] = pointsDisplayed.map((pt) => {
+        const xPosition = toPosition(pt.value);
+        return (
+            <circle
+                key={`point-${xPosition}`}
+                cx={xPosition}
+                cy="40"
+                r="6"
+                stroke="var(--mainPurple)"
+                strokeWidth="1"
+                fill={pt.inSubset ? "var(--mainPurple)" : "var(--canvas)"}
+            />
         );
+    });
+    // The intervals in the subset, drawn thick.
+    const storedLines: React.ReactNode[] = [];
+    const inSubsetStyle = {
+        fill: "var(--mainPurple)",
+        stroke: "var(--mainPurple)",
+        strokeWidth: "1",
+    };
+    for (const iv of intervalsDisplayed) {
+        if (iv.right < iv.left || !iv.inSubset) continue;
+        const lower = toPosition(iv.left);
+        const higher = toPosition(iv.right);
+        let lowerLine = lower;
+        let higherLine = higher;
+        if (lower < 38) {
+            lowerLine = 20;
+            storedPoints.push(
+                <polygon
+                    key={`lowerIntervalPoint${lower}`}
+                    points="5,40 20,50 20,30"
+                    style={inSubsetStyle}
+                />,
+            );
+        }
+        if (higher > 778) {
+            higherLine = 782;
+            storedPoints.push(
+                <polygon
+                    key={`higherIntervalPoint${higher}`}
+                    points="795,40 780,50 780,30"
+                    style={inSubsetStyle}
+                />,
+            );
+        }
+        storedLines.push(
+            <line
+                key={`line${lower}-${higher}`}
+                x1={lowerLine}
+                y1="40"
+                x2={higherLine}
+                y2="40"
+                style={{ stroke: "var(--mainPurple)", strokeWidth: "8" }}
+            />,
+        );
+    }
 
+    const controlButtons = fixed ? null : (
+        <>
+            <ToggleButtonGroup onClick={(i) => setMode(MODES[i][0])}>
+                {MODES.map(([m, text]) => (
+                    <ToggleButton key={m} value={text(t)} />
+                ))}
+            </ToggleButtonGroup>
+            <ActionButtonGroup>
+                <ActionButton
+                    onClick={() => send("clear")}
+                    value={t("subset-clear", undefined, "Clear")}
+                />
+                <ActionButton onClick={() => send("setToR")} value="R" />
+            </ActionButtonGroup>
+        </>
+    );
+
+    const axisStyle = {
+        fill: "var(--canvasText)",
+        stroke: "var(--canvasText)",
+        strokeWidth: "1",
+    };
+    // A number line runs left to right in every language: it is notation,
+    // so the whole widget is a left-to-right island; its label is prose,
+    // outside it.
     return (
-        <div className="subset-of-reals-input" id={htmlId}>
+        <>
             {hasLabel ? (
-                <div className="input-label" id={labelId}>
+                <div id={labelId}>
                     {processLabelWithMath(label, labelHasLatex)}
                 </div>
             ) : null}
-            {/* A number line runs left to right in every language. */}
-            <div dir="ltr">
-                {controls}
+            <div
+                id={htmlId}
+                {...(hasLabel
+                    ? { role: "group", "aria-labelledby": labelId }
+                    : {})}
+                dir="ltr"
+                style={{ width: "fit-content", maxWidth: "100%" }}
+            >
+                <div style={{ display: "flex", gap: "12px" }}>
+                    {controlButtons}
+                </div>
                 <svg
                     ref={svgRef}
-                    viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
                     width={WIDTH}
                     height={HEIGHT}
-                    role="img"
-                    aria-labelledby={hasLabel ? labelId : undefined}
-                    aria-label={hasLabel ? undefined : shortDescription}
-                    aria-description={description}
+                    style={{ backgroundColor: "var(--canvas)" }}
                     onPointerDown={onPointerDown}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
@@ -309,51 +305,24 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
                         }
                     }}
                 >
-                    <polygon
-                        points={`5,${AXIS_Y} 20,${AXIS_Y + 10} 20,${AXIS_Y - 10}`}
-                        className="subset-axis-head"
-                    />
-                    <polygon
-                        points={`795,${AXIS_Y} 780,${AXIS_Y + 10} 780,${AXIS_Y - 10}`}
-                        className="subset-axis-head"
-                    />
-                    {intervals}
-                    {ticks}
+                    <polygon points="5,40 20,50 20,30" style={axisStyle} />
+                    <polygon points="795,40 780,50 780,30" style={axisStyle} />
+                    {storedLines}
+                    {hashLines}
                     <line
-                        x1={LINE_START}
-                        y1={AXIS_Y}
-                        x2={LINE_END}
-                        y2={AXIS_Y}
-                        className="subset-axis"
-                        strokeWidth={2}
+                        x1="20"
+                        y1="40"
+                        x2="780"
+                        y2="40"
+                        style={{
+                            stroke: "var(--canvasText)",
+                            strokeWidth: "2",
+                        }}
                     />
-                    {points}
+                    {storedPoints}
+                    {labels}
                 </svg>
             </div>
-        </div>
+        </>
     );
 };
-
-/** The subset in words, for a screen reader: its intervals and points. */
-function describe(
-    points: PointDisplayed[],
-    intervals: IntervalDisplayed[],
-): string {
-    const number = (x: number) =>
-        x === Infinity
-            ? "infinity"
-            : x === -Infinity
-              ? "minus infinity"
-              : String(x);
-    const parts: string[] = [];
-    intervals.forEach((iv, i) => {
-        if (iv.inSubset) {
-            parts.push(`from ${number(iv.left)} to ${number(iv.right)}`);
-        }
-        const p = points[i];
-        if (p?.inSubset) parts.push(`the point ${number(p.value)}`);
-    });
-    return parts.length === 0
-        ? "The empty set"
-        : `The subset: ${parts.join(", ")}`;
-}

@@ -865,7 +865,7 @@ describe("showsMatch", () => {
 
 describe("the values `shows` reads", () => {
     /** The elements the prototype's renderer map draws in text as a value:
-     * a math (`M`), a number, a boolean, a text, an angle or a point, or one
+     * a math (`M`), a number, a boolean, a text, a formatted value (`TextValue`), an angle or a point, or one
      * of their props (`showAttrOnly`), read from its source. */
     function drawnAsValues(): Set<string> {
         const source = readFileSync(
@@ -884,7 +884,7 @@ describe("the values `shows` reads", () => {
         // several and with `component` anywhere in it, or
         // `name: showAttrOnly(...)`.
         const entry =
-            /^\s*(\w+):\s*(?:\{[^{}]*?\bcomponent:\s*(M|Number|Boolean|Text|Angle|PointInText)\b|showAttrOnly\()/gm;
+            /^\s*(\w+):\s*(?:\{[^{}]*?\bcomponent:\s*(M|Number|Boolean|Text|TextValue|Angle|PointInText)\b|showAttrOnly\()/gm;
         for (const [, name] of map.matchAll(entry)) names.add(name);
         return names;
     }

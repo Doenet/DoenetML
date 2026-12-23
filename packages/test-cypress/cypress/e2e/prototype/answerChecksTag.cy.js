@@ -16,12 +16,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2928",
-        "a keystroke in a math input turns the button back to Check Work only once entered",
-        "submit buttons with two answer blanks",
-        () => {
-            loadPrototype(`
+    it("submit buttons with two answer blanks", () => {
+        loadPrototype(`
   <p>Enter values that sum to <m>3x</m>: <mathInput name="mi1"/> <mathInput name="mi2" />
   <answer name="answer1">
   <award><when><math><math isResponse extend="$mi1" />+<math isResponse extend="$mi2" /></math> = <math>3x</math></when></award>
@@ -30,229 +26,189 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
   `);
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Enter correct answer");
-            cy.get("#mi1" + " textarea").type(`x+y`, {
-                force: true,
-            });
-            cy.get("#mi2" + " textarea").type(`2x-y`, {
-                force: true,
-            });
+        cy.log("Enter correct answer");
+        cy.get("#mi1" + " textarea").type(`x+y`, {
+            force: true,
+        });
+        cy.get("#mi2" + " textarea").type(`2x-y`, {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−y",
-            );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−y");
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#mi2" + " textarea").blur();
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "Correct");
+        cy.log("Submit answer");
+        cy.get("#mi2" + " textarea").blur();
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "Correct");
 
-            cy.log("Type letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}z", {
-                force: true,
-            });
+        cy.log("Type letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}z", {
+            force: true,
+        });
 
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+yz",
-            );
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+yz");
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Delete letter (no longer goes back to saying correct)");
-            cy.get("#mi1" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
+        cy.log("Delete letter (no longer goes back to saying correct)");
+        cy.get("#mi1" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
 
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "not.contain.text",
-                "x+yz",
-            );
+        cy.get("#mi1" + " .mq-editable-field").should(
+            "not.contain.text",
+            "x+yz",
+        );
 
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+y",
-            );
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+y");
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Type letter in input2");
-            cy.get("#mi1" + " textarea").blur();
-            cy.get("#mi2" + " textarea").type("{end}q", {
-                force: true,
-            });
+        cy.log("Type letter in input2");
+        cy.get("#mi1" + " textarea").blur();
+        cy.get("#mi2" + " textarea").type("{end}q", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−yq",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−yq");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Delete letter (no longer goes back to saying correct)");
-            cy.get("#mi2" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
+        cy.log("Delete letter (no longer goes back to saying correct)");
+        cy.get("#mi2" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "not.contain.text",
-                "2x−yq",
-            );
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−y",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should(
+            "not.contain.text",
+            "2x−yq",
+        );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "Correct");
 
-            cy.log("Type letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}z", {
-                force: true,
-            });
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+yz",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Type letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}z", {
+            force: true,
+        });
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+yz");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Type letter in input2");
-            cy.get("#mi1" + " textarea").blur();
-            cy.get("#mi2" + " textarea").type("{end}q", {
-                force: true,
-            });
+        cy.log("Type letter in input2");
+        cy.get("#mi1" + " textarea").blur();
+        cy.get("#mi2" + " textarea").type("{end}q", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−yq",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−yq");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Delete letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "not.contain.text",
-                "x+yz",
-            );
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+y",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Delete letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
+        cy.get("#mi1" + " .mq-editable-field").should(
+            "not.contain.text",
+            "x+yz",
+        );
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log(
-                "Don't go back to saying correct if return to previous answer",
-            );
-            cy.get("#mi1" + " textarea").blur();
-            cy.get("#mi2" + " textarea")
-                .type("{end}{backspace}", { force: true })
-                .blur();
+        cy.log("Don't go back to saying correct if return to previous answer");
+        cy.get("#mi1" + " textarea").blur();
+        cy.get("#mi2" + " textarea")
+            .type("{end}{backspace}", { force: true })
+            .blur();
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "not.contain.text",
-                "2x−yq",
-            );
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−y",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should(
+            "not.contain.text",
+            "2x−yq",
+        );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "Correct");
 
-            cy.log("Enter partially correct answer");
-            cy.get("#mi1" + " textarea")
-                .type(`{ctrl+home}{shift+end}{backspace}x`, { force: true })
-                .blur();
-            cy.get("#mi2" + " textarea")
-                .type(`{ctrl+home}{shift+end}{backspace}3-x`, { force: true })
-                .blur();
+        cy.log("Enter partially correct answer");
+        cy.get("#mi1" + " textarea")
+            .type(`{ctrl+home}{shift+end}{backspace}x`, { force: true })
+            .blur();
+        cy.get("#mi2" + " textarea")
+            .type(`{ctrl+home}{shift+end}{backspace}3-x`, { force: true })
+            .blur();
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "3−x",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−x");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "50% Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "50% Correct");
 
-            cy.log("Delete letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Delete letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log(
-                "Add letter back (no longer goes back to saying partially correct)",
-            );
-            cy.get("#mi1" + " textarea").type("{end}x", {
-                force: true,
-            });
+        cy.log(
+            "Add letter back (no longer goes back to saying partially correct)",
+        );
+        cy.get("#mi1" + " textarea").type("{end}x", {
+            force: true,
+        });
 
-            cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x");
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "50% Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "50% Correct");
 
-            cy.log("Enter incorrect answer");
-            cy.get("#mi1" + " textarea")
-                .type(`{end}{backspace}y`, { force: true })
-                .blur();
-            cy.get("#mi1" + " .mq-editable-field").should("contain.text", "y");
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Enter incorrect answer");
+        cy.get("#mi1" + " textarea")
+            .type(`{end}{backspace}y`, { force: true })
+            .blur();
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").type("{enter}", { force: true });
-            cy.get("#answer1_button").should("contain.text", "Incorrect");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").type("{enter}", { force: true });
+        cy.get("#answer1_button").should("contain.text", "Incorrect");
 
-            cy.log("Delete letter in input2");
-            cy.get("#mi2" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
+        cy.log("Delete letter in input2");
+        cy.get("#mi2" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "not.contain.text",
-                "3−x",
-            );
-            cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−");
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should(
+            "not.contain.text",
+            "3−x",
+        );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Add letter back (no longer goes back to saying incorrect)");
-            cy.get("#mi2" + " textarea").type("{end}x", {
-                force: true,
-            });
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "3−x",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Add letter back (no longer goes back to saying incorrect)");
+        cy.get("#mi2" + " textarea").type("{end}x", {
+            force: true,
+        });
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−x");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").type("{enter}", { force: true });
-            cy.get("#answer1_button").should("contain.text", "Incorrect");
-        },
-    );
+        cy.log("Submit answer");
+        cy.get("#answer1_button").type("{enter}", { force: true });
+        cy.get("#answer1_button").should("contain.text", "Incorrect");
+    });
 
-    knownFailure(
-        "#2928",
-        "a keystroke in a math input turns the button back to Check Work only once entered",
-        "submit button with external inputs",
-        () => {
-            loadPrototype(`
+    it("submit button with external inputs", () => {
+        loadPrototype(`
     <text name="a">a</text>
     <p>Favorite variable: <mathInput name="var" prefill="x"/></p>
     <p>Second favorite variable: <mathInput name="var2" prefill="y"/></p>
@@ -265,100 +221,95 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     </p>
   `);
 
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Type correct answer in");
-            cy.get("#ans" + " textarea").type(`x`, { force: true });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "x");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Type correct answer in");
+        cy.get("#ans" + " textarea").type(`x`, { force: true });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "x");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
 
-            cy.log("Change correct answer");
-            cy.get("#var" + " textarea").type(`{end}{backspace}u{enter}`, {
-                force: true,
-            });
-            cy.get("#var" + " .mq-editable-field").should("contain.text", "u");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change correct answer");
+        cy.get("#var" + " textarea").type(`{end}{backspace}u{enter}`, {
+            force: true,
+        });
+        cy.get("#var" + " .mq-editable-field").should("contain.text", "u");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Incorrect");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Incorrect");
 
-            cy.log("Change to new correct answer");
-            cy.get("#ans" + " textarea").type(`{end}{backspace}u`, {
-                force: true,
-            });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "u");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change to new correct answer");
+        cy.get("#ans" + " textarea").type(`{end}{backspace}u`, {
+            force: true,
+        });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "u");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
 
-            cy.log("Change partial credit answer");
-            cy.get("#var2" + " textarea").type(`{end}{backspace}v{enter}`, {
-                force: true,
-            });
-            cy.get("#var2" + " .mq-editable-field").should("contain.text", "y");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change partial credit answer");
+        cy.get("#var2" + " textarea").type(`{end}{backspace}v{enter}`, {
+            force: true,
+        });
+        cy.get("#var2" + " .mq-editable-field").should("contain.text", "y");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
 
-            cy.log("Change to new partial correct answer");
-            cy.get("#ans" + " textarea").type(`{end}{backspace}v`, {
-                force: true,
-            });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "v");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change to new partial correct answer");
+        cy.get("#ans" + " textarea").type(`{end}{backspace}v`, {
+            force: true,
+        });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "v");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button")
-                .should("contain.text", "50 %")
-                .should("contain.text", "50% Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button")
+            .should("contain.text", "50 %")
+            .should("contain.text", "50% Correct");
 
-            cy.log("Change correct answer");
-            cy.get("#var" + " textarea").type(`{end}{backspace}w{enter}`, {
-                force: true,
-            });
-            cy.get("#var" + " .mq-editable-field").should("contain.text", "w");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change correct answer");
+        cy.get("#var" + " textarea").type(`{end}{backspace}w{enter}`, {
+            force: true,
+        });
+        cy.get("#var" + " .mq-editable-field").should("contain.text", "w");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button")
-                .should("contain.text", "50 %")
-                .should("contain.text", "50% Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button")
+            .should("contain.text", "50 %")
+            .should("contain.text", "50% Correct");
 
-            cy.log("Change to new correct answer");
-            cy.get("#ans" + " textarea").type(`{end}{backspace}w`, {
-                force: true,
-            });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "w");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change to new correct answer");
+        cy.get("#ans" + " textarea").type(`{end}{backspace}w`, {
+            force: true,
+        });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "w");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
-        },
-    );
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
+    });
 
     // actually test the interface of block versus inline choice inputs.
     // An `<answer>`'s `inline` is literal (decided at load, a reference
     // there is `doenet-e0090`), so an inline answer and a block one are
     // written side by side rather than switched.
 
-    knownFailure(
-        "#3960",
-        "a math in a paragraph shows its LaTeX, not its typeset text",
-        "immediate value used for submit button",
-        () => {
-            loadPrototype(`
+    it("immediate value used for submit button", () => {
+        loadPrototype(`
         <p>Enter value larger than 3: <mathInput name="val" /></p>
         
         <answer name="a"> 
@@ -370,76 +321,75 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         <p>Credit: <number extend="$a.creditAchieved" name="ca" /></p>
  `);
 
-            let button = "#a_button";
+        let button = "#a_button";
 
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("contain.text", "＿");
-            cy.get(`#sr`).should("contain.text", "＿");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("contain.text", "＿");
+        cy.get(`#sr`).should("contain.text", "＿");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("3{enter}", { force: true });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("contain.text", "＿");
-            cy.get(`#ca`).should("have.text", "0");
-            cy.get(button).should("contain.text", "Check Work");
+        cy.get("#val" + " textarea").type("3{enter}", { force: true });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("contain.text", "＿");
+        cy.get(`#ca`).should("have.text", "0");
+        cy.get(button).should("contain.text", "Check Work");
 
-            cy.get("#a_button").click();
-            cy.get(button).should("contain.text", "Incorrect");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#a_button").click();
+        cy.get(button).should("contain.text", "Incorrect");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("{end}{backspace}4", {
-                force: true,
-            });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "4");
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#val" + " textarea").type("{end}{backspace}4", {
+            force: true,
+        });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "4");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("{end}{backspace}3", {
-                force: true,
-            });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#val" + " textarea").type("{end}{backspace}3", {
+            force: true,
+        });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#a_button").click();
-            cy.get(button).should("contain.text", "Incorrect");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#a_button").click();
+        cy.get(button).should("contain.text", "Incorrect");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("{end}{backspace}5", {
-                force: true,
-            });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "5");
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#val" + " textarea").type("{end}{backspace}5", {
+            force: true,
+        });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "5");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").blur();
-            cy.get(`#cr`).should("have.text", "5");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
-            cy.get(button).should("contain.text", "Check Work");
+        cy.get("#val" + " textarea").blur();
+        cy.get(`#cr`).should("have.text", "5");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
+        cy.get(button).should("contain.text", "Check Work");
 
-            cy.get("#a_button").click();
-            cy.get(button).should("contain.text", "Correct");
-            cy.get(`#cr`).should("have.text", "5");
-            cy.get(`#sr`).should("have.text", "5");
-            cy.get(`#ca`).should("have.text", "1");
-        },
-    );
+        cy.get("#a_button").click();
+        cy.get(button).should("contain.text", "Correct");
+        cy.get(`#cr`).should("have.text", "5");
+        cy.get(`#sr`).should("have.text", "5");
+        cy.get(`#ca`).should("have.text", "1");
+    });
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, math",
         () => {
             loadPrototype(`
@@ -484,8 +434,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, text",
         () => {
             loadPrototype(`
@@ -524,8 +474,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, boolean",
         () => {
             loadPrototype(`
@@ -565,8 +515,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, choices",
         () => {
             loadPrototype(`
@@ -607,8 +557,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, choices, inline",
         () => {
             loadPrototype(`
@@ -648,12 +598,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description, full answer button",
-        () => {
-            loadPrototype(`
+    it("with description, full answer button", () => {
+        loadPrototype(`
     <answer name="ans" inline>
         <shortDescription>Click something</shortDescription>
         <award><when>true</when></award>
@@ -664,30 +610,27 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#ans [data-test='Details Associated")
-                .should("have.attr", "aria-details")
-                .then((ariaDetailsId) => {
-                    cy.get(`#${ariaDetailsId}`).should(
-                        "contain.text",
-                        "Click when you like.",
-                    );
-                });
+        cy.get("#ans [data-test='Description Button']").should("be.visible");
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#ans [data-test='Details Associated")
+            .should("have.attr", "aria-details")
+            .then((ariaDetailsId) => {
+                cy.get(`#${ariaDetailsId}`).should(
+                    "contain.text",
+                    "Click when you like.",
+                );
+            });
 
-            cy.get("#ans [data-test='Description Button']").click();
+        cy.get("#ans [data-test='Description Button']").click();
 
-            cy.get("#ans [data-test='Description']").should(
-                "contain.text",
-                "Click when you like.",
-            );
+        cy.get("#ans [data-test='Description']").should(
+            "contain.text",
+            "Click when you like.",
+        );
 
-            cy.get("#ans_button").focus();
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ans_button").focus();
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+    });
 
     it("without description, full answer button", () => {
         loadPrototype(`
@@ -705,12 +648,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         cy.get("#ans [data-test='Details Associated").should("not.exist");
     });
 
-    knownFailure(
-        "#3960",
-        "an answer holding a block choice input isn't drawn as a block",
-        "answer display mode changes with block choiceInput children",
-        () => {
-            loadPrototype(`
+    it("answer display mode changes with block choiceInput children", () => {
+        loadPrototype(`
     <answer name="ans1" inline>
         <choice>a</choice>
         <choice>b</choice>
@@ -741,21 +680,16 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans1").should("have.css", "display", "inline");
-            cy.get("#ans2").should("have.css", "display", "flex");
-            cy.get("#ans3").should("have.css", "display", "inline");
-            cy.get("#ans4").should("have.css", "display", "flex");
-            cy.get("#ans5").should("have.css", "display", "inline");
-            cy.get("#ans6").should("have.css", "display", "inline");
-        },
-    );
+        cy.get("#ans1").should("have.css", "display", "inline");
+        cy.get("#ans2").should("have.css", "display", "flex");
+        cy.get("#ans3").should("have.css", "display", "inline");
+        cy.get("#ans4").should("have.css", "display", "flex");
+        cy.get("#ans5").should("have.css", "display", "inline");
+        cy.get("#ans6").should("have.css", "display", "inline");
+    });
 
-    knownFailure(
-        "#3960",
-        "an input's border isn't DoenetViewer's gray",
-        "input's border color changes with correctness by default",
-        () => {
-            loadPrototype(`
+    it("input's border color changes with correctness by default", () => {
+        loadPrototype(`
     <answer name="ansMath">
         <shortDescription>What is x?</shortDescription>
         <award>x</award>
@@ -774,189 +708,168 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     </answer>
     `);
 
-            cy.window().then((win) => {
-                // Get CSS variable values from the root element
-                const correctColor = getCSSVariableAsRGB(win, "--mainGreen");
-                const incorrectColor = getCSSVariableAsRGB(win, "--mainRed");
+        cy.window().then((win) => {
+            // Get CSS variable values from the root element
+            const correctColor = getCSSVariableAsRGB(win, "--mainGreen");
+            const incorrectColor = getCSSVariableAsRGB(win, "--mainRed");
 
-                const defaultColor = "rgb(0, 0, 0)"; // black
-                const partialColor = getCSSVariableAsRGB(win, "--mainOrange");
+            const defaultColor = "rgb(0, 0, 0)"; // black
+            const partialColor = getCSSVariableAsRGB(win, "--mainOrange");
 
-                // Math answer
-                cy.get("#ansMath textarea").as("mathInput");
-                cy.get("#ansMath .mq-editable-field").as("mathInputField");
+            // Math answer
+            cy.get("#ansMath textarea").as("mathInput");
+            cy.get("#ansMath .mq-editable-field").as("mathInputField");
 
-                function checkMathInputLabelText(expectedText) {
-                    cy.get("@mathInput")
-                        .should("have.attr", "aria-labelledby")
-                        .then((ariaLabelledBy) => {
-                            const labelIds = ariaLabelledBy.split(" ");
-                            cy.document().then((doc) => {
-                                const hasExpectedLabel = labelIds.some(
-                                    (labelId) => {
-                                        const labelElement =
-                                            doc.getElementById(labelId);
-                                        return (
-                                            labelElement &&
-                                            labelElement.textContent.includes(
-                                                expectedText,
-                                            )
-                                        );
-                                    },
-                                );
-                                expect(hasExpectedLabel).eq(true);
-                            });
+            function checkMathInputLabelText(expectedText) {
+                cy.get("@mathInput")
+                    .should("have.attr", "aria-labelledby")
+                    .then((ariaLabelledBy) => {
+                        const labelIds = ariaLabelledBy.split(" ");
+                        cy.document().then((doc) => {
+                            const hasExpectedLabel = labelIds.some(
+                                (labelId) => {
+                                    const labelElement =
+                                        doc.getElementById(labelId);
+                                    return (
+                                        labelElement &&
+                                        labelElement.textContent.includes(
+                                            expectedText,
+                                        )
+                                    );
+                                },
+                            );
+                            expect(hasExpectedLabel).eq(true);
                         });
-                }
+                    });
+            }
 
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                checkMathInputLabelText("What is x?");
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            checkMathInputLabelText("What is x?");
 
-                cy.get("@mathInput").type("x{enter}", { force: true });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    correctColor,
-                );
-                checkMathInputLabelText("What is x? (Correct)");
+            cy.get("@mathInput").type("x{enter}", { force: true });
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                correctColor,
+            );
+            checkMathInputLabelText("What is x? (Correct)");
 
-                cy.get("@mathInput").type("{backspace}y{enter}", {
-                    force: true,
-                });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    partialColor,
-                );
-                checkMathInputLabelText("What is x? (Partially correct)");
-
-                cy.get("@mathInput").type("{backspace}z{enter}", {
-                    force: true,
-                });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    incorrectColor,
-                );
-                checkMathInputLabelText("What is x? (Incorrect)");
-
-                // Text answer
-                cy.get("#ansText input").as("textInput");
-                cy.get("@textInput")
-                    .should("have.css", "border-color", defaultColor)
-                    .should("not.have.attr", "aria-label");
-                cy.get("@textInput")
-                    .type("hello{enter}", { force: true })
-                    .blur();
-                cy.get("@textInput")
-                    .should("have.css", "border-color", correctColor)
-                    .should("have.attr", "aria-description", "(Correct)");
-                cy.get("@textInput")
-                    .clear()
-                    .type("bye{enter}", { force: true });
-                cy.get("@textInput")
-                    .should("have.css", "border-color", partialColor)
-                    .should(
-                        "have.attr",
-                        "aria-description",
-                        "(Partially correct)",
-                    );
-                cy.get("@textInput").clear().type("hi{enter}", { force: true });
-                cy.get("@textInput")
-                    .should("have.css", "border-color", incorrectColor)
-                    .should("have.attr", "aria-description", "(Incorrect)");
-
-                // choice inline answer
-                cy.get("#ansChoiceInline .custom-select").as(
-                    "choiceInlineSelect",
-                );
-                cy.get("#ansChoiceInline .custom-select input").as(
-                    "choiceInlineSelectInput",
-                );
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color",
-                );
-
-                cy.get("#ansChoiceInline button").click(); // to submit without selection
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    incorrectColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Incorrect)",
-                );
-
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("red")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    correctColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Correct)",
-                );
-
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("green")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    incorrectColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Incorrect)",
-                );
-
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("blue")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    partialColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Partially correct)",
-                );
+            cy.get("@mathInput").type("{backspace}y{enter}", {
+                force: true,
             });
-        },
-    );
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                partialColor,
+            );
+            checkMathInputLabelText("What is x? (Partially correct)");
 
-    knownFailure(
-        "#3960",
-        "an input's border isn't DoenetViewer's gray",
-        "input's border color does not change if colorCorrectness is false",
-        () => {
-            loadPrototype(`
+            cy.get("@mathInput").type("{backspace}z{enter}", {
+                force: true,
+            });
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                incorrectColor,
+            );
+            checkMathInputLabelText("What is x? (Incorrect)");
+
+            // Text answer
+            cy.get("#ansText input").as("textInput");
+            cy.get("@textInput")
+                .should("have.css", "border-color", defaultColor)
+                .should("not.have.attr", "aria-label");
+            cy.get("@textInput").type("hello{enter}", { force: true }).blur();
+            cy.get("@textInput")
+                .should("have.css", "border-color", correctColor)
+                .should("have.attr", "aria-description", "(Correct)");
+            cy.get("@textInput").clear().type("bye{enter}", { force: true });
+            cy.get("@textInput")
+                .should("have.css", "border-color", partialColor)
+                .should("have.attr", "aria-description", "(Partially correct)");
+            cy.get("@textInput").clear().type("hi{enter}", { force: true });
+            cy.get("@textInput")
+                .should("have.css", "border-color", incorrectColor)
+                .should("have.attr", "aria-description", "(Incorrect)");
+
+            // choice inline answer
+            cy.get("#ansChoiceInline .custom-select").as("choiceInlineSelect");
+            cy.get("#ansChoiceInline .custom-select input").as(
+                "choiceInlineSelectInput",
+            );
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color",
+            );
+
+            cy.get("#ansChoiceInline button").click(); // to submit without selection
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                incorrectColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Incorrect)",
+            );
+
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("red").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                correctColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Correct)",
+            );
+
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("green").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                incorrectColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Incorrect)",
+            );
+
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("blue").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                partialColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Partially correct)",
+            );
+        });
+    });
+
+    it("input's border color does not change if colorCorrectness is false", () => {
+        loadPrototype(`
     <answer name="ansMath" colorCorrectness="false">
         <award>x</award>
         <award credit="0.5">y</award>
@@ -978,180 +891,167 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     </answer>
     `);
 
-            cy.window().then((win) => {
-                const defaultColor = "rgb(0, 0, 0)"; // black
+        cy.window().then((win) => {
+            const defaultColor = "rgb(0, 0, 0)"; // black
 
-                // Math answer
-                cy.get("#ansMath textarea").as("mathInput");
-                cy.get("#ansMath .mq-editable-field").as("mathInputField");
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@mathInput").type("x{enter}", { force: true });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@mathInput").type("{backspace}y{enter}", {
-                    force: true,
-                });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@mathInput").type("{backspace}z{enter}", {
-                    force: true,
-                });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-
-                // Text answer
-                cy.get("#ansText input").as("textInput");
-                cy.get("@textInput").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@textInput")
-                    .type("hello{enter}", { force: true })
-                    .blur();
-                cy.get("@textInput").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@textInput")
-                    .clear()
-                    .type("bye{enter}", { force: true });
-                cy.get("@textInput").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@textInput").clear().type("hi{enter}", { force: true });
-                cy.get("@textInput").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-
-                // Boolean answer
-                cy.get("#ansBool input").as("boolInput");
-                cy.get("#ansBool .checkmark").as("boolCheckmark");
-                cy.get("@boolCheckmark").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@boolInput").check({ force: true });
-                cy.get("#ansBool button").click(); // to submit
-                cy.get("@boolCheckmark").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@boolInput").uncheck({ force: true });
-                cy.get("#ansBool button").click(); // to submit
-                cy.get("@boolCheckmark").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-
-                // choice answer
-                cy.get("#ansChoice .radio-checkmark").as("choiceRadios");
-                cy.get("@choiceRadios").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("#ansChoice button").click(); // to submit without selection
-                cy.get("@choiceRadios").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceRadios").eq(0).click({ force: true });
-                cy.get("#ansChoice button").click(); // to submit
-                cy.get("@choiceRadios").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceRadios").eq(1).click({ force: true });
-                cy.get("#ansChoice button").click(); // to submit
-                cy.get("@choiceRadios").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceRadios").eq(2).click({ force: true });
-                cy.get("#ansChoice button").click(); // to submit
-                cy.get("@choiceRadios").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-
-                // choice inline answer
-                cy.get("#ansChoiceInline .custom-select").as(
-                    "choiceInlineSelect",
-                );
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("#ansChoiceInline button").click(); // to submit without selection
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("red")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("green")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("blue")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
+            // Math answer
+            cy.get("#ansMath textarea").as("mathInput");
+            cy.get("#ansMath .mq-editable-field").as("mathInputField");
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@mathInput").type("x{enter}", { force: true });
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@mathInput").type("{backspace}y{enter}", {
+                force: true,
             });
-        },
-    );
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@mathInput").type("{backspace}z{enter}", {
+                force: true,
+            });
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+
+            // Text answer
+            cy.get("#ansText input").as("textInput");
+            cy.get("@textInput").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@textInput").type("hello{enter}", { force: true }).blur();
+            cy.get("@textInput").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@textInput").clear().type("bye{enter}", { force: true });
+            cy.get("@textInput").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@textInput").clear().type("hi{enter}", { force: true });
+            cy.get("@textInput").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+
+            // Boolean answer
+            cy.get("#ansBool input").as("boolInput");
+            cy.get("#ansBool .checkmark").as("boolCheckmark");
+            cy.get("@boolCheckmark").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@boolInput").check({ force: true });
+            cy.get("#ansBool button").click(); // to submit
+            cy.get("@boolCheckmark").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@boolInput").uncheck({ force: true });
+            cy.get("#ansBool button").click(); // to submit
+            cy.get("@boolCheckmark").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+
+            // choice answer
+            cy.get("#ansChoice .radio-checkmark").as("choiceRadios");
+            cy.get("@choiceRadios").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("#ansChoice button").click(); // to submit without selection
+            cy.get("@choiceRadios").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceRadios").eq(0).click({ force: true });
+            cy.get("#ansChoice button").click(); // to submit
+            cy.get("@choiceRadios").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceRadios").eq(1).click({ force: true });
+            cy.get("#ansChoice button").click(); // to submit
+            cy.get("@choiceRadios").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceRadios").eq(2).click({ force: true });
+            cy.get("#ansChoice button").click(); // to submit
+            cy.get("@choiceRadios").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+
+            // choice inline answer
+            cy.get("#ansChoiceInline .custom-select").as("choiceInlineSelect");
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("#ansChoiceInline button").click(); // to submit without selection
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("red").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("green").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("blue").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+        });
+    });
 
     knownFailure(
-        "#3960",
-        "an input's border isn't DoenetViewer's gray",
+        "#4042",
+        "an answer's submittedResponses before a submission is empty on the cells core, where the JS core shows a blank (＿)",
         "mathInput with forAnswer colors border and determines response",
         () => {
             // Also test that bug where current responses was not rendering correctly.

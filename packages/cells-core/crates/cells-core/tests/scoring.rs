@@ -103,3 +103,31 @@ fn section_flags_must_be_literals() {
         "{code} {m}"
     );
 }
+
+/// A section with nothing to score has full credit but no progress, so
+/// its heading is drawn not started, as the current core draws it (the
+/// viewer's row 2); a cascade step holding nothing scored is still
+/// complete once reached.
+#[test]
+fn a_section_with_nothing_to_score_has_no_progress() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<section name="s" collapsible><title>T</title><p>Text</p></section>
+        <section name="t" aggregateScores><title>U</title><p>Text</p></section>
+        <section name="u"><answer name="a">1</answer></section>"#,
+    )
+    .unwrap();
+    for name in ["s", "t"] {
+        assert_eq!(
+            doc.value(name, "creditAchievedForProgress"),
+            Some(0.0),
+            "{name}"
+        );
+        assert_eq!(doc.value(name, "creditAchieved"), Some(1.0), "{name}");
+    }
+    assert_eq!(doc.value("u", "creditAchievedForProgress"), Some(0.0));
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<cascade name="c"><section><p>Read this.</p></section><section><answer>1</answer></section></cascade>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.value("c", "numCompleted"), Some(1.0));
+}

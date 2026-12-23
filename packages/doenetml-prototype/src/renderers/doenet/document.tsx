@@ -1,15 +1,30 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { SubmitAllButton } from "./_check-work";
-import { useAppStore } from "../../state/hooks";
+import { Element } from "../element";
+import { useAppSelector, useAppStore } from "../../state/hooks";
+import { darkModeSelector } from "../../state/redux-slices/global";
+import { flatDastSelector } from "../../state/redux-slices/dast";
+import { useContentLocale, useT, useUiLocale } from "../../i18n";
 
-export const Document: BasicComponentWithPassthroughChildren = ({
+type DocumentData = {
+    props: {
+        /** The id of its title element, drawn as its heading; none when
+         * it has no title. */
+        title?: number | null;
+    };
+};
+
+/** The document: its title as the top-level heading (`<h1>`, as
+ * `DoenetViewer` draws a document's title), then its content. */
+export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     children,
     node,
+    ancestors,
     htmlId,
 }) => {
     // The host's `onInit`, as `DoenetViewer` calls it: with the root
-    // element, here this one, once it is mounted.
+    // element, here the document, once it is mounted.
     const store = useAppStore();
     const onMount = React.useCallback(
         (element: HTMLElement | null) => {
@@ -17,10 +32,69 @@ export const Document: BasicComponentWithPassthroughChildren = ({
         },
         [store],
     );
+    // The frame, as `DoenetViewer` draws it: a `div[data-theme]` naming
+    // the theme (so the document's colors follow the `darkMode` setting),
+    // holding `div.doenet-viewer` (whose styles the old renderers' CSS is
+    // scoped to) and then `div.before-keyboard`. Inside the viewer, first
+    // the `role="status"` region where `DoenetViewer` reports saved work it
+    // could not load (the prototype has no such report yet, so it is
+    // empty), then the document.
+    const theme = useAppSelector(darkModeSelector) ? "dark" : "light";
+    const titleId = node.data.props?.title;
+    // `DoenetViewer`'s banner over a document whose source has an error.
+    const hasError = useAppSelector(
+        (state) =>
+            flatDastSelector(state).diagnostics?.some(
+                (d) => d.type === "error",
+            ) ?? false,
+    );
+    const t = useT();
+    // The language the content is rendered in, and its direction, as
+    // `DocViewer` writes them: a screen reader then pronounces it as the
+    // core wrote it, and a right-to-left document lays out right to left.
+    const content = useContentLocale();
+    // The frame around it is the chrome's, in the reader's language, as
+    // `DoenetViewer`'s outer wrapper.
+    const chrome = useUiLocale();
     return (
-        <article className="doenet-document" id={htmlId} ref={onMount}>
-            {children}
-            <SubmitAllButton node={node as any} htmlId={htmlId} />
-        </article>
+        <div data-theme={theme} lang={chrome.locale} dir={chrome.dir}>
+            <div
+                className="doenet-viewer"
+                lang={content.locale}
+                dir={content.dir}
+            >
+                <div role="status" />
+                {hasError ? (
+                    <div
+                        style={{
+                            backgroundColor: "var(--lightRed)",
+                            color: "var(--canvasText)",
+                            textAlign: "center",
+                            borderWidth: 3,
+                            borderStyle: "solid",
+                            borderColor: "var(--mainRed)",
+                        }}
+                    >
+                        <b>
+                            {t(
+                                "document-contains-errors",
+                                undefined,
+                                "This document contains errors!",
+                            )}
+                        </b>
+                    </div>
+                ) : null}
+                <div className="doenet-document" id={htmlId} ref={onMount}>
+                    {titleId != null ? (
+                        <h1 id={htmlId ? `${htmlId}_title` : undefined}>
+                            <Element id={titleId} ancestors={ancestors} />
+                        </h1>
+                    ) : null}
+                    {children}
+                    <SubmitAllButton node={node as any} htmlId={htmlId} />
+                </div>
+            </div>
+            <div className="before-keyboard" />
+        </div>
     );
 };

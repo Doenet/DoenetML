@@ -33,6 +33,9 @@ macro_rules! containers {
 
 pub(crate) mod image;
 pub(crate) mod layout;
+pub(crate) mod table_layout;
+pub(crate) mod tabular;
+pub(crate) use tabular::row;
 pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
@@ -89,16 +92,12 @@ mod side_by_side_spec;
 mod stack_spec;
 
 #[cfg(all(test, feature = "testing"))]
-#[path = "tabular.spec.rs"]
-mod tabular_spec;
+#[path = "row.spec.rs"]
+mod row_spec;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "spreadsheet.spec.rs"]
 mod spreadsheet_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "row.spec.rs"]
-mod row_spec;
 
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
@@ -125,16 +124,22 @@ pub mod document {
             suppressAnswerSubmitButtons: by_planner { rendered, boolean },
             createSubmitAllButton: by_planner { rendered, boolean },
             justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
-        creditAchievedForCheckWork: by_planner { rendered },
+            creditAchievedForCheckWork: by_planner { rendered },
+            // Whether the answers in it show correctness and color their
+            // inputs (answer.show-correctness, answer.color-correctness):
+            // its own, else true (INHERITANCE-1.5).
+            showCorrectness: by_planner { boolean },
+            colorCorrectness: by_planner { boolean },
+            colorCorrectnessWritten: by_planner { private, boolean },
         }
         presentation {
-            showCorrectness,
-            colorCorrectness,
             colorAnswersSeparately,
             submitLabel,
             submitLabelNoCorrectness,
         }
         attributes {
+            showCorrectness: OptFlag,
+            colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
         }
@@ -165,7 +170,14 @@ pub mod document {
             attrs.sectionWideCheckWork,
             attrs.maxNumAttempts,
         );
+        let correctness = ctx.correctness(
+            (attrs.showCorrectness, attrs.colorCorrectness),
+            (at.showCorrectness, at.colorCorrectnessWritten),
+        );
         wiring.set_planned(Planned {
+            showCorrectness: correctness.show.into(),
+            colorCorrectness: correctness.color.into(),
+            colorCorrectnessWritten: correctness.color_written.into(),
             sectionWideCheckWork: check.section_wide,
             numSubmissions: check.num_submissions,
             maxNumAttempts: check.max_num_attempts,
@@ -179,8 +191,6 @@ pub mod document {
 
     /// The position of `creditAchieved`: the weighted credit of the document's scored items.
     pub const CREDIT: usize = Props::AT.creditAchieved;
-    /// The position of `percentCreditAchieved`: that credit as a percentage.
-    pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
 pub(crate) mod short_description {
@@ -220,10 +230,19 @@ pub(crate) mod error {
 containers! {
     /// `<hint>`: a container the reader opens; `open` is its own state (0
     /// or 1).
-    hint: ["hint"] {
+    hint: ["hint"] with [navigation] {
         props {
             open: attr(0.0) { interactive, rendered },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
         }
+    };
+
+    /// `<option>` outside a `<select>`: an unrendered container, what an
+    /// `<option copy>` in a select copies (COPIES-1.1, #3900).
+    loose_option: ["option"] {
+        renders: Never,
+        scored: Skip,
     };
 
     /// `<setup>`: an unrendered container.
@@ -233,9 +252,9 @@ containers! {
     };
 }
 
-/// `<group>` and `<asList>`.
+/// `<group>`. The `<asList>` it replaced is retired (LISTS-1.1): see
+/// [`RETIRED`](group::RETIRED).
 pub(crate) mod group {
-    use crate::components::TextKind;
     use crate::components::define::*;
 
     component! {
@@ -244,25 +263,32 @@ pub(crate) mod group {
             /// `<group>`: what a repeat is over the items of (its role). The
             /// prototype renders `<label>` (`label.rs`) the same way.
             "group",
-            /// `<asList>`: a `<group displayWithCommas>`, its children shown separated
-            /// by commas; its text is theirs, so separated; no repeat is over
-            /// its items.
-            "asList" => .roles(&[]).text(TextKind::Separated(", ")),
         }
         flags: [container],
         roles: [Group],
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.
         rewrite { rendered: ConditionalContent }
+        props {
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
+        }
         presentation { asList }
         planner: Props,
     }
+
+    /// The tag `<group displayWithCommas>` replaced (LISTS-1.1), with what an
+    /// author writes instead.
+    pub(crate) const RETIRED: (&str, &str) = ("asList", "<group displayWithCommas>");
 }
 
 // The specs of the inline modules here sit beside this file.
 #[cfg(all(test, feature = "testing"))]
 #[path = "group.spec.rs"]
 mod group_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "loose_option.spec.rs"]
+mod loose_option_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "setup.spec.rs"]
 mod setup_spec;
@@ -283,16 +309,14 @@ pub mod sticky_group {
         props {
             threshold: attr(NO_VALUE),
             relativeToGraphScales: attr(0.0),
+            // Attributes read back as the current core shows them (ADR 0124).
+            labelIsName: echo("false"),
+            applyStyleToLabel: echo("false"),
+            maskLabel: echo("false"),
+            angleThreshold: echo("0.09425"),
         }
         planner: Props,
     }
-
-    /// The position of `threshold`: how near a dragged member must come to snap; NaN for
-    /// the default.
-    pub const THRESHOLD: usize = Props::AT.threshold;
-    /// The position of `relativeToGraphScales`: 1 when `threshold` is measured in the
-    /// enclosing graph's scales.
-    pub const RELATIVE: usize = Props::AT.relativeToGraphScales;
 }
 
 // Text and layout containers: rendered, with no props of their own. What
@@ -300,32 +324,70 @@ pub mod sticky_group {
 // spreadsheet's height) is presentation, read by the renderer from the
 // element's attributes (`Document::attr_text`), not state.
 
-containers! {
-    /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
-    /// shows the referent's value.
-    inline_math: ["m"] {
-        encloses: Notation,
-        props {
-            // Planned as a display setting is (ADR 0071).
-            hide: display,
-            ..anchor
-        }
-    };
+/// `<m>`: inline math notation.
+pub(crate) mod inline_math {
+    use crate::compile::api::*;
+    use crate::components::define::*;
 
-    /// `<md>` and `<me>`: displayed math notation, one line per `<mrow>`.
-    display_math: ["md", "me"] {
+    component! {
+        /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
+        /// shows the referent's value. Its `latex` is the LaTeX it draws,
+        /// and its `text` that LaTeX's text (#4266).
+        tags: ["m"],
+        flags: [container],
         encloses: Notation,
         props {
+            latex: by_planner { text, derived },
+            text: by_planner { text, derived },
             // Planned as a display setting is (ADR 0071).
             hide: display,
             ..anchor
         }
-    };
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, None)?;
+        wiring.set_planned(Planned { latex, text });
+        Ok(wiring)
+    }
+}
+
+/// `<md>` and `<me>`: displayed math notation.
+pub(crate) mod display_math {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<md>` and `<me>`: displayed math notation, one line per
+        /// `<mrow>`. Its `latex` is the LaTeX it draws, and its `text` that
+        /// LaTeX's text, a row's number after it (#4266).
+        tags: ["md", "me"],
+        flags: [container],
+        encloses: Notation,
+        props {
+            latex: by_planner { text, derived },
+            text: by_planner { text, derived },
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
+            ..anchor
+        }
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, Some(false))?;
+        wiring.set_planned(Planned { latex, text });
+        Ok(wiring)
+    }
 }
 
 pub(crate) mod aside;
 pub(crate) mod check_work;
 pub(crate) mod equation;
+pub(crate) mod notation;
 pub(crate) use equation::{math_row, numbered_display_math, numbered_equation};
 
 containers! {
@@ -339,15 +401,6 @@ containers! {
 
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
-
-    /// `<tabular>`: a table of `<row>`s, after its `<column>`s. Its size,
-    /// alignment and borders are presentation, as written (ADR 0089); a
-    /// cell's alignment and borders fall back on its row's, its column's
-    /// and the tabular's.
-    tabular: ["tabular"] {
-        list_item: Top,
-        presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
-    };
 
     /// `<spreadsheet>`: a grid of `<row>`s and `<column>`s. The prototype
     /// shows the cells' values and does not edit them. Its size, the
@@ -369,17 +422,13 @@ containers! {
         }
     };
 
-    /// `<row>` of a tabular or spreadsheet: where it lands (`rowNum`), its
-    /// alignment and borders, and whether it is a header, are
-    /// presentation, as written (ADR 0089).
-    row: ["row"] {
-        presentation { rowNum, header, halign, valign, startBorder, bottomBorder }
-    };
-
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // A `<label>` per curve: of what describes it, only its title and
+        // short description are read once (REFERENCES-1.7).
+        read_once { Title, ShortDescription, Caption }
     };
 }
 

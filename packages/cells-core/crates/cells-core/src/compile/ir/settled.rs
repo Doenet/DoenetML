@@ -37,6 +37,10 @@ pub(in crate::compile) struct Clones {
     /// container copy it belongs to.
     pub(in crate::compile) ref_children:
         HashMap<(TemplateId, RefChildId), ((TemplateId, RefChildId), ElemId)>,
+    /// Each repeat rebuilt in a copied container in place of a clone of
+    /// it (COPIES-1.10), by (template, element): the container copy it
+    /// belongs to.
+    pub(in crate::compile) rebuilt: HashMap<(TemplateId, ElemId), ElemId>,
 }
 
 /// One container copy's clones.
@@ -93,6 +97,13 @@ impl Clones {
 
 /// What outlining settles that the stages after it read and never change,
 /// beside what it settles of each element in the templates.
+/// A reference in a `<when>` where it is read: its template, the scope
+/// it resolves from and its macro node. A copied award reads its source's
+/// `<when>` under a scope of its own, the copy, so each answer holding the
+/// when, written or copied, maps the same `$mi` to its own response
+/// (ADR 0130).
+pub(in crate::compile) type WhenRef = (TemplateId, ElemId, NodeId);
+
 #[derive(Default)]
 pub(in crate::compile) struct Settled {
     /// Outlining's part of every template: its elements' rows, its children
@@ -102,11 +113,15 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
-    /// The references in an answer's whens, by macro node.
-    pub(in crate::compile) when_refs: HashMap<NodeId, RefId>,
+    /// Whether every answer's children are outlined, the responses it
+    /// records among them: before, a reference to an answer's one
+    /// response can't yet tell whether it is the answer's own.
+    pub(in crate::compile) answers_outlined: bool,
+    /// The references in an answer's whens, by [`WhenRef`].
+    pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
     /// answer's `response` for that input, which it stands for.
-    pub(in crate::compile) submitted: HashMap<NodeId, ElemId>,
+    pub(in crate::compile) submitted: HashMap<WhenRef, ElemId>,
     /// By (template, answer), the `response` outlining made for each input
     /// its whens read.
     pub(in crate::compile) answer_responses: HashMap<(TemplateId, ElemId), Vec<(InputKey, ElemId)>>,
@@ -119,6 +134,11 @@ pub(in crate::compile) struct Settled {
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
     pub(in crate::compile) for_answer: HashMap<(TemplateId, ElemId), Vec<(InputKey, RefId)>>,
+    /// By (template, answer), what the references among its content and
+    /// its awards' content give, when they agree on a text or a boolean
+    /// and nothing else decides its type: its typed content then does
+    /// (ANSWERS-1.3).
+    pub(in crate::compile) answer_ref_kind: HashMap<(TemplateId, ElemId), ValueKind>,
     /// By (template, answer), the `response` outlining made for each value
     /// that is no input it records at submit (ADR 0098): one its awards'
     /// `referencesAreResponses` or its `<considerAsResponses>` names, or,
@@ -127,14 +147,56 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) value_responses: HashMap<(TemplateId, ElemId), Vec<(RefId, ElemId)>>,
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
-    pub(in crate::compile) value_reads: HashSet<NodeId>,
+    pub(in crate::compile) value_reads: HashSet<WhenRef>,
     /// The references in a text answer's whens that name its input: each
     /// stands for the answer's submitted text (ADR 0067), with the answer.
-    pub(in crate::compile) text_reads: HashMap<NodeId, ElemId>,
+    pub(in crate::compile) text_reads: HashMap<WhenRef, ElemId>,
+    /// Each reference written in an element's attribute, with the
+    /// element's node: an attribute resolves as if it were written in a
+    /// child of its tag (NAMES-2.1).
+    pub(in crate::compile) attr_owner: HashMap<NodeId, NodeId>,
+    /// By (template, node), the element outlining made of the node.
+    pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
         HashMap<crate::compile::read::same_as::Node, crate::compile::read::same_as::Resolved>,
+    /// By body template, the record a `<repeat for>`'s item stands for
+    /// when `for` names a repeat whose iterations each hold several
+    /// components (CHOICES-1.5): a name after the item (`$d.P`) names
+    /// that component of the iteration.
+    pub(in crate::compile) records: HashMap<TemplateId, Record>,
+    /// By body template, the items a `<repeat for>` of several references
+    /// goes over when they hold several components each (CHOICES-1.5): a
+    /// name after its item (`$d.P`) is checked against every one.
+    pub(in crate::compile) record_sets: HashMap<TemplateId, RecordSet>,
+}
+
+/// The items of a `<repeat for>` of several references that hold several
+/// components each: where each kind of item declares its names, and what
+/// counts them.
+#[derive(Debug, Clone, Default)]
+pub(in crate::compile) struct RecordSet {
+    /// Each kind of item, where its names are looked up: a group, or the
+    /// root of a repeat's iterations.
+    pub(in crate::compile) sources: Vec<(TemplateId, ElemId)>,
+    /// How many items: this many groups, beside each repeat's count
+    /// (the reference to the repeat, planned where the repeat sits).
+    pub(in crate::compile) ones: u32,
+    pub(in crate::compile) repeats: Vec<RefId>,
+}
+
+/// Where a `<repeat for>`'s item that is a record stands: an iteration of
+/// another repeat, reached from the item's body template.
+#[derive(Debug, Clone)]
+pub(in crate::compile) struct Record {
+    /// Templates up from the body.
+    pub(in crate::compile) hops: u32,
+    /// The path to the iteration: to the repeat, then
+    /// `Step::Iter` by the body's own iteration (`IndexTerm::Iter(0)`).
+    pub(in crate::compile) steps: Vec<Step>,
+    /// The template of that repeat's iterations.
+    pub(in crate::compile) body: TemplateId,
 }
 
 /// A recorded cross-element read: the reader, and the reference to what it

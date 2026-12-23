@@ -19,7 +19,7 @@ spec! {
         doenet r#"<number name="n">4</number><sign name="s">$n</sign>
                   <mathInput name="mi" bindValueTo="$s"><label>m</label></mathInput>"#;
         // The lint sees, at load, that the input bound to it cannot write.
-        diagnostics["cells-request-meets-no-inverse"]
+        diagnostics["cells-request-lands-nowhere"]
         request { "mi.value" = -1 }
         dropped(1)
         expect { "s.value" = 1, "n.value" = 4 }

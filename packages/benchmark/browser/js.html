@@ -38,7 +38,7 @@
             while (!window.renderDoenetViewerToContainer || window.renderDoenetViewerToContainer.__doenetPendingRenderStub) {
                 await new Promise((ok) => setTimeout(ok, 20));
             }
-            const t0 = performance.now();
+            const t0 = (this.loadStart = performance.now());
             await new Promise((ok, fail) => {
                 window.renderDoenetViewerToContainer(document.getElementById("viewer"), text, {
                     addVirtualKeyboard: false,
@@ -82,22 +82,30 @@
             }
             if (!xs) return null;
             const c = new window.JXG.Coords(window.JXG.COORDS_BY_USER, [Number(xs[0]), Number(xs[1])], b).scrCoords;
-            let best = null, bestD = Infinity;
+            let best = null, bestD = Infinity, bestSize = -1;
             for (const o of b.objectsList) {
                 if (o.elType !== "point" || o.visProp.fillopacity === 0 || !o.visProp.visible) continue;
-                const d = Math.hypot(o.coords.scrCoords[1] - c[1], o.coords.scrCoords[2] - c[2]);
-                if (d < bestD) { best = o; bestD = d; }
+                // To the pixel: a polygon's or a segment's own small vertex
+                // points sit on the point it is drawn through.
+                const d = Math.round(Math.hypot(o.coords.scrCoords[1] - c[1], o.coords.scrCoords[2] - c[2]));
+                // At one place, the largest point is the marker the reader
+                // sees, not a polygon's or segment's vertex under it; among
+                // those the later, drawn on top, is the one the pointer
+                // grabs (unit-circle-labeling's P over its copies). As
+                // rust-adapter.js's.
+                const size = Number(o.visProp.size) || 0;
+                if (d < bestD || (d === bestD && size >= bestSize)) { best = o; bestD = d; bestSize = size; }
             }
             (this._pts ??= new Map()).set(name, { board: b, el: best });
             return this.position(name);
         },
-        /** Screen position of a located point right now, synchronously, for the frame poller. */
+        /** Screen position of a located point as drawn right now, synchronously, for the frame poller: the centre of its SVG node, as the prototype adapter's (rust-adapter.js), not JSXGraph's own coordinates, which change before anything is drawn. */
         position(name) {
             const p = this._pts?.get(name);
-            if (!p?.el) return null;
+            if (!p?.el?.rendNode) return null;
             p.board.containerObj.scrollIntoView({ block: "center" });
-            const r = p.board.containerObj.getBoundingClientRect();
-            return [r.left + p.el.coords.scrCoords[1], r.top + p.el.coords.scrCoords[2]];
+            const r = p.el.rendNode.getBoundingClientRect();
+            return [r.left + r.width / 2, r.top + r.height / 2];
         },
         /** Perform a manifest step through the core and resolve when its state has reached the renderers. */
         async act(step) {

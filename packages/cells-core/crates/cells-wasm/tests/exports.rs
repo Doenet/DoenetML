@@ -44,6 +44,8 @@ fn core() -> Core {
         None,
         None,
         None,
+        None,
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"))
 }
@@ -60,6 +62,8 @@ fn words_reach_the_load_and_a_refused_one_is_reported() {
         None,
         None,
         Some(words.into()),
+        None,
+        None,
         None,
     )
     .unwrap_or_else(|_| panic!("loads"));
@@ -203,7 +207,7 @@ fn the_exports_without_an_index_answer() {
     let _ = (core.cells_ptr(), core.cells_len(), core.n_essential());
     let _ = (core.load_trace_json(), core.load_timings_json());
     let _ = (core.root(), core.n_components(), core.comp_type_ptr());
-    let _ = (core.type_tags(), core.type_props());
+    let _ = (core.type_tags(), core.type_props(), core.type_echoes());
     let _ = (core.comp_name_ptr(), core.comp_parent_ptr());
     let _ = (core.comp_prop_base_ptr(), core.prop_cells_ptr());
     let _ = core.prop_cells_len();
@@ -251,6 +255,8 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
 </repeatForSequence>"#;
     let mut core = Core::new(
         dast_json(src).into_bytes(),
+        None,
+        None,
         None,
         None,
         None,

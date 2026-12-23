@@ -1,0 +1,7 @@
+<!-- from cypress/tagSpecific/mathinput.cy.js:232 -->
+
+    <p><mathInput name="n" /></p>
+
+    <p name="pv">value: $n</p>
+    <p name="piv">immediate value: $n.immediateValue</p>
+    

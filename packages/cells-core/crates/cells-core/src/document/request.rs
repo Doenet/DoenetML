@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use super::{CellIdx, Document};
+use super::{CellIdx, CompIdx, Document};
 use crate::program::SymRun;
 use crate::tick::eval::{DirtyClosure, Recompute};
 use crate::tick::invert::{PointRequest, invert_requests};
@@ -31,6 +31,21 @@ impl Document {
     /// request on a cell that is not interactive is refused, in `dropped`.
     pub fn request(&mut self, requests: &[Request]) -> TickOutcome {
         self.request_with_groups(requests, &[])
+    }
+
+    /// Requests a reader made of component `comp`, an input: refused, all
+    /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122),
+    /// else applied as [`Self::request`] applies them. Two inputs may show
+    /// one cell (`$n` bound to both), so the cell alone does not say whose
+    /// entry it is.
+    pub fn request_from(&mut self, comp: CompIdx, requests: &[Request]) -> TickOutcome {
+        if comp.index() < self.n_components() && self.comp_disabled(comp) {
+            return TickOutcome {
+                dropped: requests.to_vec(),
+                ..TickOutcome::default()
+            };
+        }
+        self.request(requests)
     }
 
     /// Apply a point group: points dragged together, which keep their shape
@@ -54,12 +69,8 @@ impl Document {
 
     /// A tick on any cell, without the check that it is an input's.
     #[cfg_attr(not(feature = "testing"), allow(dead_code))]
-    pub(crate) fn tick_unchecked(
-        &mut self,
-        requests: &[Request],
-        groups: &[Vec<PointRequest>],
-    ) -> TickOutcome {
-        self.tick_and_follow(requests, groups, false, &[])
+    pub(crate) fn tick_unchecked(&mut self, requests: &[Request]) -> TickOutcome {
+        self.tick_and_follow(requests, &[], false, &[])
     }
 
     /// Choose how ticks recompute: "full" or "dirty-closure" (the
@@ -114,8 +125,38 @@ impl Document {
         groups: &[Vec<PointRequest>],
         checked: bool,
     ) -> TickOutcome {
+        let mut out = self.tick_once(requests, groups, checked);
+        // A submission's credit is recorded once its tick has settled what
+        // the submitted responses earn (#3009): a tick of its own.
+        let stores = self.credit_stores(&out.changed, out.rebuilt);
+        if !stores.is_empty() {
+            let more = self.tick_once(&stores, &[], false);
+            if more.rebuilt {
+                out.rebuilt = true;
+                out.changed.clear();
+            } else if !out.rebuilt {
+                for c in more.changed {
+                    if !out.changed.contains(&c) {
+                        out.changed.push(c);
+                    }
+                }
+            }
+            out.dropped.extend(more.dropped);
+        }
+        out
+    }
+
+    /// One tick: the requests inverted and applied, and what they change
+    /// recomputed.
+    fn tick_once(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+    ) -> TickOutcome {
         let mut tick = TickOutcome::default();
         // A request on a cell that is not an input's is refused (ADR 0018),
+        // as is a reader's on a disabled input's (ADR 0122),
         // and one whose inverse would write a value reaching its cell along
         // more than one path, where it cannot land (ADR 0026).
         // An infinite ask is never meaningful state (NaN is: an emptied
@@ -123,7 +164,7 @@ impl Document {
         // with any value the cell cannot hold (a number asked of a math cell).
         let (mut accepted, refused): (Vec<Request>, Vec<Request>) =
             requests.iter().partition(|r| {
-                (!checked || self.is_interactive(r.cell))
+                (!checked || (self.is_interactive(r.cell) && !self.is_disabled(r.cell)))
                     && !self.is_refused(r.cell)
                     && (!r.value.is_infinite() || self.accepts_infinity(r.cell))
                     && self.can_hold(r.cell, r.value)
@@ -136,7 +177,11 @@ impl Document {
             // which a later read would take for an expression's handle).
             let refused = |p: &PointRequest| {
                 p.values.iter().any(|v| v.is_infinite())
-                    || (checked && !p.cells.iter().all(|&c| self.is_interactive(c)))
+                    || (checked
+                        && !p
+                            .cells
+                            .iter()
+                            .all(|&c| self.is_interactive(c) && !self.is_disabled(c)))
                     || p.cells.iter().any(|&c| self.is_refused(c))
                     || p.cells
                         .iter()

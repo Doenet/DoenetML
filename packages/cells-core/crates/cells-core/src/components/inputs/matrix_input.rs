@@ -21,7 +21,7 @@ component! {
     /// With `bindValueTo` it is a bound matrix input ([`bound`]). An
     /// answer's input (its `expr`).
     tags: ["matrixInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Math,
     structure: Repeat { count: numRows },
     item: MatrixInputRow(row),
@@ -41,7 +41,15 @@ component! {
         defaultEntry: by_planner { expr_of: defaultEntry },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelPosition: echo_choice(&["start", "end"]),
+        labelIsName: echo("false"),
+        showSizeControls: echo("true"),
+        format: echo_choice(&["text", "latex"]),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        unionFromU: echo("false"),
     }
     combined_props {
         matrixSize: [numRows, numColumns],
@@ -78,7 +86,7 @@ pub(crate) mod bound {
         /// and `defaultEntry` are read and ignored, as in the current
         /// core.
         tags: ["matrixInput"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, worked],
         reads_as: Math,
         structure: Repeat { count: numRows },
         item: BoundMatrixInputRow(super::bound_row),
@@ -94,7 +102,15 @@ pub(crate) mod bound {
             bound: by_planner { expr_of: bound },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
-            valueChanged: by_planner { interactive },
+            valueChanged: by_planner { interactive, boolean },
+            // Attributes read back as the current core shows them (ADR 0124).
+            labelPosition: echo_choice(&["start", "end"]),
+            labelIsName: echo("false"),
+            showSizeControls: echo("true"),
+            format: echo_choice(&["text", "latex"]),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            unionFromU: echo("false"),
         }
         combined_props {
             matrixSize: [numRows, numColumns],
@@ -203,7 +219,7 @@ pub(crate) mod cell {
         /// `_matrixComponentInput`: a math input whose `expr` a student
         /// types into, `value` evaluating it.
         tags: ["_matrixComponentInput"],
-        flags: [internal],
+        flags: [internal, worked],
         default_prop: value,
         props {
             value: by_planner { interactive, rendered, expr_of: expr },

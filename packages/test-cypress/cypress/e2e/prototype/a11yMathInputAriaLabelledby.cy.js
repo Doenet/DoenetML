@@ -5,7 +5,6 @@
  * `.doenet-document`, where `DoenetViewer`'s is `.doenet-viewer`. A case
  * that fails for a recorded reason is a known failure naming its issue.
  */
-import { knownFailure } from "./prototype";
 /**
  * Regression tests for mathInput aria-labelledby accessibility fix.
  *
@@ -25,18 +24,17 @@ import { knownFailure } from "./prototype";
  * - Works with internal labels, external labels, and shortDescriptions
  */
 
-describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
-    beforeEach(() => {
-        cy.clearIndexedDB();
-        cy.visit("");
-        cy.injectAxe();
-    });
+describe(
+    "Prototype accessibility mathInputAriaLabelledby Tests",
+    { tags: ["@group3"] },
+    () => {
+        beforeEach(() => {
+            cy.clearIndexedDB();
+            cy.visit("");
+            cy.injectAxe();
+        });
 
-    knownFailure(
-        "#2927",
-        "the MathQuill textarea is labelled by its own label only",
-        "textarea aria-labelledby includes internal label without duplicates",
-        () => {
+        it("textarea aria-labelledby includes internal label without duplicates", () => {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
@@ -96,22 +94,17 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
                         });
                     });
             });
-        },
-    );
+        });
 
-    knownFailure(
-        "#2927",
-        "the MathQuill textarea is labelled by its own label only",
-        "textarea aria-labelledby includes external label without duplicates",
-        () => {
+        it("textarea aria-labelledby includes external label without duplicates", () => {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
                         usePrototype: true,
                         doenetML: `
-        <p name="p2a"><label for="$mi2">External label for math:</label></p>
-        <p name="p2b"><mathInput name="mi2" prefill="y^3" /></p>
-    `,
+    <p name="p2a"><label for="$mi2">External label for math:</label></p>
+    <p name="p2b"><mathInput name="mi2" prefill="y^3" /></p>
+`,
                     },
                     "*",
                 );
@@ -148,14 +141,9 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
                         });
                     });
             });
-        },
-    );
+        });
 
-    knownFailure(
-        "#2927",
-        "the MathQuill textarea is labelled by its own label only",
-        "textarea aria-labelledby includes shortDescription without duplicates",
-        () => {
+        it("textarea aria-labelledby includes shortDescription without duplicates", () => {
             cy.window().then(async (win) => {
                 win.postMessage(
                     {
@@ -220,42 +208,37 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
                         });
                     });
             });
-        },
-    );
+        });
 
-    it("mathInput passes accessibility checks with combined aria-labelledby", () => {
-        cy.window().then(async (win) => {
-            win.postMessage(
-                {
-                    usePrototype: true,
-                    doenetML: `
+        it("mathInput passes accessibility checks with combined aria-labelledby", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
         <p name="p4a"><mathInput name="a1"><label>Internal label:</label></mathInput></p>
         <p name="p4b"><label for="$a2">External label:</label></p>
         <p name="p4c"><mathInput name="a2" /></p>
         <p name="p4d"><mathInput name="a3"><shortDescription>Implicit label via description</shortDescription></mathInput></p>
     `,
-                },
-                "*",
-            );
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#p4d").should("be.visible");
+
+            // Run automated accessibility checks to ensure no violations
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
         });
 
-        cy.get("#p4d").should("be.visible");
-
-        // Run automated accessibility checks to ensure no violations
-        cy.checkAccessibility([".doenet-document"], {
-            onlyWarnImpacts: ["moderate", "minor"],
-        });
-    });
-
-    // TODO: if remove the label by toggling it off,
-    // it still shows up in the aria-labelledby.
-    // This is because we are not checking for isInactiveCompositeReplacement
-    // If we address that issue, we should change this test to toggle the label off
-    knownFailure(
-        "#2927",
-        "a label in a paragraph isn't drawn",
-        "textarea aria-labelledby updates when external label appears dynamically",
-        () => {
+        // TODO: if remove the label by toggling it off,
+        // it still shows up in the aria-labelledby.
+        // This is because we are not checking for isInactiveCompositeReplacement
+        // If we address that issue, we should change this test to toggle the label off
+        it("textarea aria-labelledby updates when external label appears dynamically", () => {
             let dynamicLabelId;
 
             cy.window().then(async (win) => {
@@ -296,6 +279,6 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
                 .should((ariaLabelledByAfterShow) => {
                     expect(ariaLabelledByAfterShow).to.include(dynamicLabelId);
                 });
-        },
-    );
-});
+        });
+    },
+);

@@ -1,0 +1,22 @@
+{
+    "name": "sample-quadratic-inputs",
+    "tier": "sample",
+    "mechanism": "three coefficient inputs feeding a quadratic's solutions",
+    "source": {
+        "file": "sample-quadratic-inputs.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "a",
+            "value": "2x"
+        }
+    ],
+    "keys": [
+        {
+            "target": "a",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
+    "notes": "From packages/docs-nextra/content/tutorials/introdTutorial/iT1-6-user-input.mdx, the example at line 116. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

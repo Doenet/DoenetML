@@ -16,6 +16,14 @@ spec! {
         expect { "n.value" = 3 }
     }
 
+    case "with no type, a text target takes its new value as text (ACTIONS-1.3)" {
+        doenet r#"<text name="t">a</text><updateValue name="uv" target="$t" newValue="hi there"><label>u</label></updateValue>
+                  <textInput name="ti" prefill="a"><label>i</label></textInput><updateValue name="uw" target="$ti" newValue="x+1"><label>w</label></updateValue>"#;
+        act("uv", "trigger")
+        act("uw", "trigger")
+        expect { "t.value" = "hi there", "ti.value" = "x+1" }
+    }
+
     case "its new value may be math, or a condition" {
         doenet r#"<number name="n">1</number><boolean name="b"/>
                   <updateValue name="a" target="$n" newValue="2$n + 1"><label>a</label></updateValue>
@@ -142,6 +150,27 @@ spec! {
         expect { "n.value" = 1, "f.value" = 1 }
         act("P", "pointFocused")
         expect { "n.value" = 1, "f.value" = 2 }
+    }
+
+    // Every graph object's click is the core's (#3346): a triangle's, a
+    // rectangle's and a regular polygon's are a polygon's.
+    case "a click on a line or a shape presses what waits on it" {
+        doenet r#"<graph><line name="l" through="(0,0) (1,1)"/><circle name="c"/>
+                    <triangle name="t"/><vector name="v"/></graph>
+                  <number name="n">0</number><number name="np">$n + 1</number>
+                  <updateValue name="uv" target="$n" newValue="$np" triggerWhenObjectsClicked="$l $t"/>
+                  <number name="f">0</number><number name="fp">$f + 1</number>
+                  <updateValue name="fv" target="$f" newValue="$fp" triggerWhenObjectsFocused="$v"/>"#;
+        act("l", "lineClicked")
+        expect { "n.value" = 1, "f.value" = 0 }
+        act("c", "circleClicked")
+        expect { "n.value" = 1 }
+        act("t", "polygonClicked")
+        expect { "n.value" = 2 }
+        act("v", "vectorClicked")
+        expect { "n.value" = 2, "f.value" = 0 }
+        act("v", "vectorFocused")
+        expect { "f.value" = 1 }
     }
 
     case "two waiting on each other stop after the cap on follow-ups" {

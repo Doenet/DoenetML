@@ -648,14 +648,6 @@ expect:
         - { ref: "$x.endpoints[2]", value: "(4,3)" }
         - { ref: "$x.endpoints[2][2]", value: 3 }
         - { ref: "$x.endpoints[2].x", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3447, #2989"
-        reason: "endpoints as a whole is an unknown property, and numDimensions has no value"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $x.numDimensions is"
-            - 'after the load: unexpected error cells-unknown-prop at "$x.endpoints"'
 ```
 
 ```yaml case
@@ -1022,17 +1014,6 @@ expect:
         - { ref: $b.endpointsDraggable, value: false }
         - { ref: $c.draggable, value: true }
         - { ref: $c.endpointsDraggable, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and endpointsDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $a.draggable is"
-            - "after the load: $a.endpointsDraggable is"
-            - "after the load: $b.draggable is"
-            - "after the load: $b.endpointsDraggable is"
-            - "after the load: $c.draggable is"
-            - "after the load: $c.endpointsDraggable is"
 ```
 
 ```yaml case
@@ -1051,8 +1032,6 @@ expectedFailures:
         ref: "#2985"
         reason: "showCoordsWhenDragging is an unsupported attribute, an error at the whole tag, and no property"
         fails:
-            - "after the load: $a.showCoordsWhenDragging is"
-            - "after the load: $b.showCoordsWhenDragging is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"b\"'
 ```
 

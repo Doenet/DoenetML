@@ -291,13 +291,6 @@ expect:
         - { ref: $r.perimeter, value: 12 }
         - { ref: "$r.vertices[3]", value: "(3,2)" }
         - { ref: "$r.vertices[3][1]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "vertices gives one coordinate, not points"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $r.vertices[3] is"
 ```
 
 ```yaml case
@@ -6218,11 +6211,4 @@ expect:
         r:
             filled: true
             style: { fillColor: "#1f5dff", fillColorDarkMode: "#648FFF", fillOpacity: 0.3 }
-expectedFailures:
-    cells:
-        ref: "#3616"
-        reason: "filled is an unsupported attribute on a rectangle: an error box, though it is drawn filled"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" filled/>"'
 ```

@@ -132,11 +132,12 @@ fn the_rest_of_a_path_after_a_component_is_left_unresolved() {
             ],
         }
     );
-    // An index below 1, or not an integer, never names anything.
+    // An index below 1 never names anything; one that is no integer is
+    // rounded (NAMES-1.3), so `0.4` is below 1.
     assert_eq!(resolve(&a, "g[0]", q), AnalysisResolution::NotFound);
     let half = [FlatPathPart {
         name: "g".into(),
-        index: vec!["1.5".into()],
+        index: vec!["0.4".into()],
     }];
     assert_eq!(
         a.resolve_path(&half, q, false),
@@ -224,9 +225,9 @@ fn a_name_a_chosen_branch_holds_stops_at_the_choice() {
         AnalysisResolution::Resolved { node, ref unresolved }
             if node == named(&a, "s") && !unresolved.is_empty()
     ));
-    // A branch's name is reached through its choice, never bare, as a
-    // document's references reach it.
-    assert_eq!(resolve(&a, "x", q), AnalysisResolution::NotFound);
+    // A name every branch declares is visible outside the choice
+    // (CHOICES-1.5): bare, it stops at the choice as `cc.x` does.
+    assert_eq!(resolve(&a, "x", q), resolved(named(&a, "cc"), "x"));
     assert_eq!(resolve(&a, "cc.w", q), AnalysisResolution::NotFound);
     // With one branch, its element.
     assert_eq!(resolve(&a, "one.y", q), resolved(named(&a, "y"), ""));

@@ -30,6 +30,15 @@ export type MessageKey =
     | "footnote-show"
     | "footnote-hide"
     | "description-more-information"
+    | "image-attribution-image"
+    | "image-attribution-title"
+    | "image-attribution-by"
+    | "image-attribution-author-only"
+    | "image-attribution-public-domain"
+    | "image-attribution-licensed"
+    | "image-attribution-cc-license"
+    | "image-attribution-named-license"
+    | "image-attribution-or"
     | "slider-previous"
     | "slider-next"
     | "keyboard-open"
@@ -140,6 +149,77 @@ export type MessageKey =
     | "parsons-reset-done"
     | "parsons-remove-empty-row"
     | "parsons-empty-row-removed"
+    | "video-not-supported"
+    | "pretzel-response-label"
+    | "graph-controls"
+    | "graph-controls-points"
+    | "graph-controls-line-segments"
+    | "graph-controls-vectors"
+    | "graph-controls-triangles"
+    | "graph-controls-polygons"
+    | "graph-controls-rectangles"
+    | "graph-controls-regular-polygons"
+    | "graph-controls-circles"
+    | "graph-controls-point"
+    | "graph-controls-line-segment"
+    | "graph-controls-vector"
+    | "graph-controls-triangle"
+    | "graph-controls-polygon"
+    | "graph-controls-rectangle"
+    | "graph-controls-regular-polygon"
+    | "graph-controls-circle"
+    | "graph-controls-expand"
+    | "graph-controls-collapse"
+    | "graph-controls-expand-for"
+    | "graph-controls-collapse-for"
+    | "graph-controls-invalid-number"
+    | "graph-controls-invalid-pair"
+    | "graph-controls-coordinates"
+    | "graph-controls-center"
+    | "graph-controls-dimensions"
+    | "graph-controls-head"
+    | "graph-controls-tail"
+    | "graph-controls-endpoint"
+    | "graph-controls-radius"
+    | "graph-controls-width-label"
+    | "graph-controls-height-label"
+    | "graph-controls-radius-label"
+    | "graph-controls-coordinates-for"
+    | "graph-controls-x-coordinate-for"
+    | "graph-controls-y-coordinate-for"
+    | "graph-controls-x-input-for"
+    | "graph-controls-y-input-for"
+    | "graph-controls-x-value-input-for"
+    | "graph-controls-y-value-input-for"
+    | "graph-controls-center-of"
+    | "graph-controls-center-coordinates-for"
+    | "graph-controls-center-x-coordinate-for"
+    | "graph-controls-center-y-coordinate-for"
+    | "graph-controls-center-x-input-for"
+    | "graph-controls-center-y-input-for"
+    | "graph-controls-width-for"
+    | "graph-controls-height-for"
+    | "graph-controls-radius-for"
+    | "graph-controls-width-input-for"
+    | "graph-controls-height-input-for"
+    | "graph-controls-radius-input-for"
+    | "graph-controls-endpoint-for"
+    | "graph-controls-endpoint-coordinates-for"
+    | "graph-controls-endpoint-x-coordinate-for"
+    | "graph-controls-endpoint-y-coordinate-for"
+    | "graph-controls-endpoint-x-input-for"
+    | "graph-controls-endpoint-y-input-for"
+    | "graph-controls-vector-head"
+    | "graph-controls-vector-tail"
+    | "graph-controls-vector-displacement"
+    | "graph-controls-part-x"
+    | "graph-controls-part-y"
+    | "graph-controls-part-for"
+    | "graph-controls-part-coordinates-for"
+    | "graph-controls-part-x-for"
+    | "graph-controls-part-y-for"
+    | "graph-controls-part-x-input-for"
+    | "graph-controls-part-y-input-for"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -673,6 +753,7 @@ export type MessageKey =
     | "deprecated-attribute-value-renamed"
     | "deprecated-attribute-modify-indirectly"
     | "deprecated-typed-list-tag"
+    | "operator-no-items"
     | "deprecated-index-selects-child"
     | "pluralize-english-only"
     | "schema-element-unrecognized"
@@ -816,6 +897,21 @@ export type MessageKey =
     | "editor-options"
     | "editor-format-as-doenetml"
     | "editor-format-as-xml"
+    | "editor-pretty-print"
+    | "editor-as-doenetml"
+    | "editor-as-xml"
+    | "editor-version"
+    | "editor-errors-heading"
+    | "editor-diagnostics"
+    | "editor-export"
+    | "editor-export-title"
+    | "editor-export-out-of-sync"
+    | "editor-convert-failed"
+    | "editor-exported"
+    | "editor-copy-to-clipboard"
+    | "editor-close"
+    | "editor-download"
+    | "editor-download-all"
     | "editor-diagnostic-line"
     | "editor-no-errors"
     | "editor-no-warnings"
@@ -891,6 +987,15 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "footnote-show",
     "footnote-hide",
     "description-more-information",
+    "image-attribution-image",
+    "image-attribution-title",
+    "image-attribution-by",
+    "image-attribution-author-only",
+    "image-attribution-public-domain",
+    "image-attribution-licensed",
+    "image-attribution-cc-license",
+    "image-attribution-named-license",
+    "image-attribution-or",
     "slider-previous",
     "slider-next",
     "keyboard-open",
@@ -1001,6 +1106,77 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-reset-done",
     "parsons-remove-empty-row",
     "parsons-empty-row-removed",
+    "video-not-supported",
+    "pretzel-response-label",
+    "graph-controls",
+    "graph-controls-points",
+    "graph-controls-line-segments",
+    "graph-controls-vectors",
+    "graph-controls-triangles",
+    "graph-controls-polygons",
+    "graph-controls-rectangles",
+    "graph-controls-regular-polygons",
+    "graph-controls-circles",
+    "graph-controls-point",
+    "graph-controls-line-segment",
+    "graph-controls-vector",
+    "graph-controls-triangle",
+    "graph-controls-polygon",
+    "graph-controls-rectangle",
+    "graph-controls-regular-polygon",
+    "graph-controls-circle",
+    "graph-controls-expand",
+    "graph-controls-collapse",
+    "graph-controls-expand-for",
+    "graph-controls-collapse-for",
+    "graph-controls-invalid-number",
+    "graph-controls-invalid-pair",
+    "graph-controls-coordinates",
+    "graph-controls-center",
+    "graph-controls-dimensions",
+    "graph-controls-head",
+    "graph-controls-tail",
+    "graph-controls-endpoint",
+    "graph-controls-radius",
+    "graph-controls-width-label",
+    "graph-controls-height-label",
+    "graph-controls-radius-label",
+    "graph-controls-coordinates-for",
+    "graph-controls-x-coordinate-for",
+    "graph-controls-y-coordinate-for",
+    "graph-controls-x-input-for",
+    "graph-controls-y-input-for",
+    "graph-controls-x-value-input-for",
+    "graph-controls-y-value-input-for",
+    "graph-controls-center-of",
+    "graph-controls-center-coordinates-for",
+    "graph-controls-center-x-coordinate-for",
+    "graph-controls-center-y-coordinate-for",
+    "graph-controls-center-x-input-for",
+    "graph-controls-center-y-input-for",
+    "graph-controls-width-for",
+    "graph-controls-height-for",
+    "graph-controls-radius-for",
+    "graph-controls-width-input-for",
+    "graph-controls-height-input-for",
+    "graph-controls-radius-input-for",
+    "graph-controls-endpoint-for",
+    "graph-controls-endpoint-coordinates-for",
+    "graph-controls-endpoint-x-coordinate-for",
+    "graph-controls-endpoint-y-coordinate-for",
+    "graph-controls-endpoint-x-input-for",
+    "graph-controls-endpoint-y-input-for",
+    "graph-controls-vector-head",
+    "graph-controls-vector-tail",
+    "graph-controls-vector-displacement",
+    "graph-controls-part-x",
+    "graph-controls-part-y",
+    "graph-controls-part-for",
+    "graph-controls-part-coordinates-for",
+    "graph-controls-part-x-for",
+    "graph-controls-part-y-for",
+    "graph-controls-part-x-input-for",
+    "graph-controls-part-y-input-for",
     "color.black",
     "color.white",
     "color.gray",
@@ -1534,6 +1710,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "deprecated-attribute-value-renamed",
     "deprecated-attribute-modify-indirectly",
     "deprecated-typed-list-tag",
+    "operator-no-items",
     "deprecated-index-selects-child",
     "pluralize-english-only",
     "schema-element-unrecognized",
@@ -1677,6 +1854,21 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "editor-options",
     "editor-format-as-doenetml",
     "editor-format-as-xml",
+    "editor-pretty-print",
+    "editor-as-doenetml",
+    "editor-as-xml",
+    "editor-version",
+    "editor-errors-heading",
+    "editor-diagnostics",
+    "editor-export",
+    "editor-export-title",
+    "editor-export-out-of-sync",
+    "editor-convert-failed",
+    "editor-exported",
+    "editor-copy-to-clipboard",
+    "editor-close",
+    "editor-download",
+    "editor-download-all",
     "editor-diagnostic-line",
     "editor-no-errors",
     "editor-no-warnings",

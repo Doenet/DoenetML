@@ -128,6 +128,26 @@ describe("the words of the document's language", () => {
         expect(labels(root)).toContain(es.proof);
     });
 
+    it("translate a feedback's heading", async () => {
+        const source = `<feedback condition="true"><p>x</p></feedback>`;
+        // The heading is a chrome message; a host sends every catalog.
+        const es: LocaleData = {
+            locale: "es",
+            resources: {
+                es: fs.readFileSync(
+                    path.join(LOCALES, "es", "chrome.ftl"),
+                    "utf-8",
+                ),
+            },
+        };
+        const { root } = await load(source, es);
+        const feedback = root.elements.find((e: any) => e?.name === "feedback");
+        expect(feedback?.data.props?.heading).toBe("Comentarios");
+        const { root: en } = await load(source, localeData("en"));
+        const english = en.elements.find((e: any) => e?.name === "feedback");
+        expect(english?.data.props?.heading).toBe("Feedback");
+    });
+
     it("leave a word holding a placeholder character out", () => {
         const data: LocaleData = {
             locale: "eo",

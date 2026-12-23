@@ -19,5 +19,11 @@
             "y": 4
         }
     ],
+    "keys": [
+        {
+            "target": "mi1",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
     "notes": "Written for the suite. Stands in for the PreTeXt sample article, which is PreTeXt XML, not DoenetML."
 }

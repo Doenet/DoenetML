@@ -23,6 +23,9 @@ component! {
         // The entry type, a literal tag name (TYPES-2.5).
         r#type: Text,
         maxNumber: Literal(f64::INFINITY),
+        // Its own property, as the typed list it settles as reads it
+        // (LISTS-2.3).
+        unordered: On,
     }
     children: List,
     planner: Plan(plan),
@@ -57,10 +60,15 @@ const RETIRED: [(&str, &str); 7] = [
     ("intervalList", "<list type=\"interval\">"),
 ];
 
-/// What an author writes for `tag`, a typed list's tag that `<list>`
-/// replaced.
+/// What an author writes for `tag`, a tag this core retired: a typed
+/// list's, which `<list>` replaced (LISTS-1.8), or `<asList>`, which
+/// `<group displayWithCommas>` replaced (LISTS-1.1).
 pub(crate) fn retired(tag: &str) -> Option<&'static str> {
-    RETIRED.iter().find(|(t, _)| *t == tag).map(|&(_, w)| w)
+    RETIRED
+        .iter()
+        .chain([&crate::components::containers::group::RETIRED])
+        .find(|(t, _)| *t == tag)
+        .map(|&(_, w)| w)
 }
 
 /// Whether a child of tag `tag` written directly in a `<list>` is left
@@ -387,14 +395,18 @@ pub(crate) fn hint(text: &str) -> Option<Hint> {
 
 /// `text` split as a list's text is: at the commas outside brackets where
 /// there is one, else at the white space outside them.
+/// Text whose brackets don't balance (`(1, 2`, `a) apple`) has them
+/// ignored when it is split: its separators split it wherever they are
+/// (LISTS-1.6, `doenet-i0058`).
 pub(crate) fn split_pieces(text: &str) -> Vec<String> {
+    let balanced = brackets_balance(text.chars());
     let at_top = |sep: &dyn Fn(char) -> bool| {
         let (mut out, mut piece, mut depth) = (Vec::new(), String::new(), 0i32);
         let mut any = false;
         for c in text.chars() {
             match c {
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' | '}' => depth -= 1,
+                '(' | '[' | '{' if balanced => depth += 1,
+                ')' | ']' | '}' if balanced => depth -= 1,
                 _ => {}
             }
             if depth <= 0 && sep(c) {
@@ -418,6 +430,26 @@ pub(crate) fn split_pieces(text: &str) -> Vec<String> {
         .map(|p| p.trim().to_string())
         .filter(|p| !p.is_empty())
         .collect()
+}
+
+/// Whether the brackets among `chars` balance: each closes one opened
+/// before it, and none is left open. Which bracket closes which is not
+/// asked: an interval's need not match (`[1, 2)`).
+pub(crate) fn brackets_balance(chars: impl Iterator<Item = char>) -> bool {
+    let mut depth = 0i32;
+    for c in chars {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth < 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    depth == 0
 }
 
 #[cfg(test)]

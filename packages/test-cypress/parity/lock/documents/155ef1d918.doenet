@@ -1,0 +1,7 @@
+<!-- from cypress/tagSpecific/image.cy.js:598 -->
+
+    <image name="image" source="./Doenet_Logo_Frontpage.png"
+        authorName="Jane Doe" licenseCodes="CC0">
+        <shortDescription>An image</shortDescription>
+    </image>
+    

@@ -100,15 +100,6 @@ steps:
           shows: "[a b] 9"
           references:
               - { ref: $ti, value: "  a   b  " }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text input has no numCharacters property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.numCharacters"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numCharacters"'
 ```
 
 ```yaml case
@@ -217,11 +208,8 @@ expectedFailures:
         reason: "isLatex is unsupported on a <text>: an error box, and the math is ＿"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
             - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
             - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
 ```
 
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type
@@ -478,15 +466,6 @@ steps:
               - { ref: $p, value: apple }
               - { ref: $p.immediateValue, value: cherry }
               - { ref: $q, value: cherry }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans"
-        fails:
-            - "after step 1 (editText): $q.valueChanged is"
-            - "after step 1 (editText): $q.immediateValueChanged is"
-            - "after step 2 (typeText): $c.valueChanged is"
-            - "after step 2 (typeText): $c.immediateValueChanged is"
 ```
 
 ### textInput.characters: `numCharacters` and `characters` count what a reader sees as characters
@@ -523,18 +502,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text input has no numCharacters or characters property"
+        reason: "a text input has no characters property"
         fails:
             - "after the load: shows"
-            - "after the load: $ti.numCharacters is"
             - "after the load: $ti.characters[3] is"
             - "after the load: $ti.characters[4] is"
             - 'after the load: unexpected error cells-unknown-prop at "$ti.characters"'
             - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $ti.numCharacters is"
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
             - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $ti.numCharacters is"
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
 ```
 
@@ -582,24 +558,15 @@ expectedFailures:
             - "after step 2 (typeText): shows"
     cells:
         ref: "#2988"
-        reason: "a text input has no numWords or words property"
+        reason: "a text input has no words property"
         fails:
-            - "after the load: shows"
             - "after the load: $ti.words[1] is"
             - "after the load: $ti.words[2] is"
             - "after the load: $ti.words[3] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.numWords"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.numWords"'
-            - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $ti.words[1] is"
             - "after step 1 (typeText): $ti.words[2] is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numWords"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$e.numWords"'
-            - "after step 2 (typeText): shows"
             - "after step 2 (typeText): $ti.words[3] is"
             - "after step 2 (typeText): $ti.words[4] is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.numWords"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.numWords"'
 ```
 
 ### textInput.list: `numListItems` and `list` are the items commas outside brackets separate
@@ -669,35 +636,27 @@ expectedFailures:
             - "after step 3 (typeText): shows"
     cells:
         ref: "#2988"
-        reason: "a text input has no numListItems or list property"
+        reason: "a text input has no list property"
         fails:
             - "after the load: shows"
             - "after the load: $ti.list[1] is"
             - "after the load: $ti.list[2] is"
             - "after the load: $ti.list[3] is"
             - "after the load: $l.numItems is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after the load: unexpected error cells-unknown-prop at "$ti.list"'
             - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $ti.list[1] is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
             - "after step 2 (typeText): shows"
             - "after step 2 (typeText): $ti.list[1] is"
             - "after step 2 (typeText): $ti.list[2] is"
             - "after step 2 (typeText): $l.numItems is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
             - "after step 3 (typeText): shows"
             - "after step 3 (typeText): $ti.list[1] is"
             - "after step 3 (typeText): $ti.list[2] is"
             - "after step 3 (typeText): $ti.list[3] is"
             - "after step 3 (typeText): $l.numItems is"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
 ```
 
@@ -743,16 +702,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "expanded is cells-unsupported-attribute, and not a property; an extend is a one-line input"
+        reason: "an extend that writes an attribute holds a value of its own: what is typed in its source doesn't reach it"
         fails:
-            - "after the load: shows"
-            - "after the load: renders x: expanded"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" expanded/>"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"y\" extend=\"$ti\" expanded=\"false\"/>"'
-            - 'unexpected error cells-unknown-prop at "$ti.expanded"'
-            - 'unexpected error cells-unknown-prop at "$e.expanded"'
-            - 'unexpected error cells-unknown-prop at "$x.expanded"'
-            - 'unexpected error cells-unknown-prop at "$y.expanded"'
             - "after step 1 (typeText): shows"
 ```
 
@@ -771,20 +722,6 @@ expect:
         - { ref: $a.expanded, value: true }
         - { ref: $t.expanded, value: true }
         - { ref: $u.expanded, value: false }
-expectedFailures:
-    cells:
-        ref: "#2991, #2995"
-        reason: "expanded is cells-unsupported-attribute on an answer (#2991) and a text input (#2995), and not a property: the answer's input is one line"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders t: expanded"
-            - "after the load: $a.expanded is"
-            - "after the load: $t.expanded is"
-            - "after the load: $u.expanded is"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" type=\"text\" expanded>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expanded>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"c\" expanded>'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"u\" expanded=\"false\"/>"'
 ```
 
 ### textInput.size: `width` sets how wide the box is, and `height` how tall an expanded one is
@@ -825,20 +762,6 @@ expect:
         a: { expanded: true, width: "600px", height: "200px" }
         b: { expanded: true, width: "50%", height: "300px" }
         c: { expanded: false, width: "250px" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders a: width is not sent"
-            - "after the load: renders a: height is not sent"
-            - "after the load: renders b: width is not sent"
-            - "after the load: renders b: height is not sent"
-            - "after the load: renders c: width is not sent"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"c\"'
 ```
 
 ```yaml case
@@ -854,23 +777,6 @@ expect:
         x: { expanded: true, width: "400px", height: "200px" }
         y: { expanded: true, width: "400px", height: "200px" }
         z: { expanded: true, width: "60%", height: "80px" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent, and an extend or a copy is a one-line input"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders x: expanded"
-            - "after the load: renders x: width is not sent"
-            - "after the load: renders x: it isn't expanded"
-            - "after the load: renders y: expanded"
-            - "after the load: renders y: width is not sent"
-            - "after the load: renders y: it isn't expanded"
-            - "after the load: renders z: expanded"
-            - "after the load: renders z: width is not sent"
-            - "after the load: renders z: it isn't expanded"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"z\"'
 ```
 
 ```yaml case
@@ -888,14 +794,6 @@ expectedFailures:
         reason: "height on a one-line input is read by nothing, with no warning"
         fails:
             - 'after the load: no warning at "height=\"200px\""'
-    cells:
-        ref: "#2995"
-        reason: "width and height are cells-unsupported-attribute: no width is sent, and an error, not a warning, at the tag"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders a: width is not sent"
-            - 'after the load: no warning at "height=\"200px\""'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
 ```
 
 ```yaml case
@@ -906,16 +804,6 @@ expect:
     renders:
         a: { expanded: false, width: "100px" }
         b: { expanded: true, width: "100%", height: "120px" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "expanded is cells-unsupported-attribute, and no size is sent"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders a: width is not sent"
-            - "after the load: renders b: width is not sent"
-            - "after the load: renders b: height is not sent"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
 ```
 
 ```yaml case
@@ -927,18 +815,6 @@ expect:
         a: { width: "300px" }
         b: { width: "192px" }
         c: { height: "144px" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "width and height are cells-unsupported-attribute: no size is sent"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders a: width is not sent"
-            - "after the load: renders b: width is not sent"
-            - "after the load: renders c: height is not sent"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"c\"'
 ```
 
 ```yaml case
@@ -959,16 +835,6 @@ expectedFailures:
             - "after the load: renders a: width"
             - "after the load: renders a: height"
             - "after the load: renders b: width"
-    cells:
-        ref: "#2995"
-        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders a: width is not sent"
-            - "after the load: renders a: height is not sent"
-            - "after the load: renders b: width is not sent"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
 ```
 
 ```yaml case
@@ -989,12 +855,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0220 at "height=\"3em\""'
     cells:
         ref: "#2995"
-        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent"
+        reason: "a size in em is not sent: the renderer draws pixels or a percentage"
         fails:
-            - "after the load: shows"
             - "after the load: renders t: width is not sent"
             - "after the load: renders t: height is not sent"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"t\"'
 ```
 
 ```yaml case
@@ -1023,19 +887,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
     cells:
         ref: "#2995"
-        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent, and an error at the tag, not the attribute"
+        reason: "an error at a size is shown as an error box beside the input"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: width is not sent"
-            - "after the load: renders u: width is not sent"
-            - "after the load: renders v: width is not sent"
-            - "after the load: renders v: height is not sent"
-            - 'after the load: no error at "width=\"-20px\""'
-            - 'after the load: no error at "width=\"abc\""'
-            - 'after the load: no error at "height=\"abc\""'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"t\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"u\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"v\"'
 ```
 
 ```yaml case
@@ -1047,15 +901,6 @@ expect:
         a: { expanded: true, width: "100%" }
     diagnostics:
         - { level: warning, marks: width="150%" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "expanded and width are cells-unsupported-attribute: no width is sent, and an error, not a warning, at the tag"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders a: width is not sent"
-            - 'after the load: no warning at "width=\"150%\""'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
 ```
 
 ```yaml case
@@ -1075,11 +920,9 @@ expectedFailures:
             - 'after the load: no warning at "height=\"50%\""'
     cells:
         ref: "#2995"
-        reason: "expanded and height are cells-unsupported-attribute: an error, not a warning, at the tag"
+        reason: "a percentage height is sent with no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "height=\"50%\""'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
 ```
 
 ```yaml case
@@ -1099,11 +942,9 @@ expectedFailures:
             - 'after the load: no warning at "width=\"50%\""'
     cells:
         ref: "#2995"
-        reason: "width is cells-unsupported-attribute: an error, not a warning, at the tag"
+        reason: "a percentage width on a one-line input is sent with no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "width=\"50%\""'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
 ```
 
 ```yaml case
@@ -1129,18 +970,11 @@ expectedFailures:
             - "after the load: $t.height is"
     cells:
         ref: "#2995"
-        reason: "expanded, width and height are cells-unsupported-attribute, and not properties: no size is sent"
+        reason: "a size written with a reference is doenet-e0090: sizes are read at load"
         fails:
             - "after the load: shows"
-            - "after the load: renders u: width is not sent"
-            - "after the load: renders u: height is not sent"
-            - "after the load: $t.width is"
-            - "after the load: $t.height is"
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"t\"'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"u\"'
-            - 'unexpected error cells-unknown-prop at "$t.width"'
-            - 'unexpected error cells-unknown-prop at "$t.height"'
-            - 'unexpected error cells-unknown-prop at "$u.width"'
+            - "after the load: renders u: it is"
+            - 'after the load: unexpected error doenet-e0090 at "width=\"$t.width\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default

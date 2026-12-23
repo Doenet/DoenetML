@@ -1,0 +1,265 @@
+//! An object's label as text (INHERITANCE-1.9), for every type that has a
+//! `label` prop, whatever its planner: what a reference to it reads where
+//! it has no `<label>` child (a reference reads that child first, ADR
+//! 0075, which keeps its markup).
+
+use super::Planning;
+use crate::compile::*;
+
+impl Planning<'_> {
+    /// Plan the `label` prop of element `e`, as the current core's label
+    /// is found: its last `<label>` child's text; else its `label`
+    /// attribute; else an extend's or a copy's referent's label; else, with
+    /// `labelIsName`, its name made a label, a value a reader may change
+    /// (`<textInput>$P.label</textInput>`); else empty.
+    pub(super) fn plan_label(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Elem {
+            node,
+            component_type,
+            ..
+        } = *self.rd.own_row(t, e);
+        // Only a label declared as one (`label: display`): a section's
+        // `label` is a code of its own.
+        let Some(pi) = component_type
+            .prop_index("label")
+            .filter(|&i| component_type.prop_defs()[i].from == PropFrom::Display)
+        else {
+            return Ok(());
+        };
+        let d = self.rd.dast;
+        // An element the author did not write: a clone aliases its
+        // original's label; a list's item (a polygon's vertex as a point)
+        // has none.
+        if node == NodeId::NONE {
+            if self.rd.own_row(t, e).cloned {
+                return Ok(());
+            }
+            let id = self.ar.intern_literal(d, "");
+            self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(id.to_value());
+            return Ok(());
+        }
+        let child = self
+            .rd
+            .own_row(t, e)
+            .children
+            .iter()
+            .rev()
+            .find_map(|ch| match *ch {
+                Child::Elem(k) => {
+                    let n = self.rd.own_row(t, k).node;
+                    (n != NodeId::NONE && d.kind(n) == NodeKind::Element && d.str(n) == "label")
+                        .then_some(k)
+                }
+                _ => None,
+            });
+        let written = (node != NodeId::NONE)
+            .then(|| d.attr(node, "label"))
+            .flatten()
+            .and_then(|a| self.rd.attr_text(a));
+        let answer = match (child, &written) {
+            (None, None) => self.answer_label(t, e),
+            _ => None,
+        };
+        let literal = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| d.attr(node, name))
+                .flatten()
+                .and_then(|a| self.rd.attr_text(a))
+        };
+        let source = if let Some(k) = child {
+            let p = self.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(k)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled("(a label)".into()),
+                node: NodeId::NONE,
+            });
+            Source::reference(p)
+        } else if let Some(text) = written {
+            let id = self.ar.intern_literal(d, &text);
+            Source::constant(id.to_value())
+        } else if let Some(source) = answer {
+            // The one input written in an answer: the answer's label as
+            // written, not one from its `labelIsName`.
+            source
+        } else if let Some(p) = self.label_referent(t, e) {
+            // An extend's or a copy's: its referent's label, whatever it
+            // writes of `labelIsName` (INHERITANCE-1.9). An extend has the
+            // port the copy gave; a copy reads it.
+            let planned = &self.tables[t.index()].plans[e.index()].props;
+            if planned
+                .get(pi)
+                .is_some_and(|s| !matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
+            {
+                return Ok(());
+            }
+            match self.rd.plan_with_prop(&mut self.ar, t, p, "label") {
+                Ok(named) => Source::reference(named),
+                Err(_) => {
+                    let id = self.ar.intern_literal(d, "");
+                    Source::constant(id.to_value())
+                }
+            }
+        } else if let Some(flag) = literal("labelIsName")
+            && !flag.trim().eq_ignore_ascii_case("false")
+        {
+            let el = self.rd.own_row(t, e);
+            let name = if el.name == crate::dast::StrId::NONE {
+                String::new()
+            } else {
+                d.strings.get(el.name).to_string()
+            };
+            let id = self.ar.intern_literal(d, &name_as_label(&name));
+            Source::Leaf(Leaf::GivenText(Some(id)))
+        } else {
+            let id = self.ar.intern_literal(d, "");
+            Source::constant(id.to_value())
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+        Ok(())
+    }
+}
+
+impl Planning<'_> {
+    /// The label of the answer input `e` is the one input written in, as
+    /// the answer writes it: its last `<label>` child, read as a reference
+    /// to it, or its `label` attribute. None for an element that is no
+    /// input, in no answer, beside another input, or in an answer that
+    /// writes no label.
+    fn answer_label(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
+        if !self.rd.own_row(t, e).component_type.is_input() {
+            return None;
+        }
+        let (at, ae, row) = self.rd.enclosing_row(t, e)?;
+        // An answer: the scored item an input is written in.
+        let answer = matches!(
+            row.component_type.scored(),
+            Some(crate::components::Scored::Item { .. })
+        );
+        if at != t || !answer {
+            return None;
+        }
+        let d = self.rd.dast;
+        let children = row.children.clone();
+        let answer_node = row.node;
+        let inputs = children
+            .iter()
+            .filter(|ch| {
+                matches!(**ch, Child::Elem(k) if self.rd.own_row(t, k).component_type.is_input())
+            })
+            .count();
+        if inputs != 1 {
+            return None;
+        }
+        let child = children.iter().rev().find_map(|ch| match *ch {
+            Child::Elem(k) => {
+                let n = self.rd.own_row(t, k).node;
+                (n != NodeId::NONE && d.kind(n) == NodeKind::Element && d.str(n) == "label")
+                    .then_some(k)
+            }
+            _ => None,
+        });
+        if let Some(k) = child {
+            let p = self.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(k)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled("(a label)".into()),
+                node: NodeId::NONE,
+            });
+            return Some(Source::reference(p));
+        }
+        let _ = ae;
+        let text = (answer_node != NodeId::NONE)
+            .then(|| d.attr(answer_node, "label"))
+            .flatten()
+            .and_then(|a| self.rd.attr_text(a))?;
+        let id = self.ar.intern_literal(d, &text);
+        Some(Source::constant(id.to_value()))
+    }
+
+    /// The reference to element `e`'s referent when its label is one to
+    /// follow: an element of this template (not a prop or an entry, as
+    /// `$c.nextControls[1]` or `$pg.vertices` names) whose type has a label,
+    /// in no cycle of extends. None otherwise: it has no label from it.
+    fn label_referent(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        let p = self.rd.own_row(t, e).extend?;
+        let r = self.rd.plan_elem_target(&self.ar, t, p)?;
+        let ty = self.rd.own_row(t, r).component_type;
+        let has_label = ty
+            .prop_index("label")
+            .is_some_and(|i| ty.prop_defs()[i].from == PropFrom::Display);
+        (has_label && !self.extends_back(t, e, p)).then_some(p)
+    }
+
+    /// Whether the chain of extends from reference `p` (element `e`'s)
+    /// comes back to `e`, or names nothing this template can follow: a
+    /// cycle of extends, which the load reports, has no label to follow.
+    fn extends_back(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let mut at = p;
+        for _ in 0..64 {
+            let Some(r) = self.rd.plan_elem_target(&self.ar, t, at) else {
+                return false;
+            };
+            if r == e {
+                return true;
+            }
+            match self.rd.own_row(t, r).extend {
+                Some(next) => at = next,
+                None => return false,
+            }
+        }
+        true
+    }
+}
+
+/// A name made a label, as the current core's `labelIsName` makes it:
+/// words split at `_` and `-`, or at the capitals of a camel-case or
+/// Pascal-case name; a name the normalizer made (`_…`) is no label.
+pub(super) fn name_as_label(name: &str) -> String {
+    let name = name.trim();
+    if name.is_empty() || name.starts_with('_') {
+        return String::new();
+    }
+    if name.contains(['_', '-']) {
+        return name.replace(['_', '-'], " ");
+    }
+    let lower = name.starts_with(|c: char| c.is_ascii_lowercase());
+    let upper = name.starts_with(|c: char| c.is_ascii_uppercase());
+    let has_upper = name.chars().any(|c| c.is_ascii_uppercase());
+    let has_lower = name.chars().any(|c| c.is_ascii_lowercase());
+    let spaced = || {
+        let mut out = String::new();
+        for c in name.chars() {
+            if c.is_ascii_uppercase() {
+                out.push(' ');
+            }
+            out.push(c);
+        }
+        out
+    };
+    if lower && has_upper {
+        spaced().to_lowercase()
+    } else if upper && has_lower {
+        spaced()[1..].to_string()
+    } else {
+        name.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::name_as_label;
+
+    #[test]
+    fn a_name_is_made_a_label_as_the_current_core_makes_it() {
+        assert_eq!(name_as_label("Pt"), "Pt");
+        assert_eq!(name_as_label("my_point"), "my point");
+        assert_eq!(name_as_label("myPoint"), "my point");
+        assert_eq!(name_as_label("MyPoint"), "My Point");
+        assert_eq!(name_as_label("_p1"), "");
+        assert_eq!(name_as_label("A"), "A");
+    }
+}

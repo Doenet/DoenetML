@@ -44,7 +44,85 @@ impl Planning<'_> {
             return None;
         }
         crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+        // A group holding one repeat stands for it (LISTS-2.4): the repeat
+        // is over that repeat's iterations.
+        if let Some(x) = self.group_of_one_repeat(rt, g) {
+            let mut inner = self.ar.refs[fp.index()].clone();
+            inner.steps.pop();
+            inner.steps.push(Step::Elem(x));
+            let inner = self.ar.push_ref(inner);
+            let (sub, _) = self.rd.body_rows(t, e)?;
+            return Some(self.plan_repeat_for_sequence(t, e, sub, inner).ok_or_else(|| {
+                Error::Unsupported(
+                    "<repeat for> over a <group> holding a repeat whose iterations hold several components"
+                        .into(),
+                )
+            }));
+        }
         Some(self.plan_repeat_over_group(t, e, fp, rt, g))
+    }
+
+    /// The one repeat-like element with a body of its own that `<group>`
+    /// `g` of template `t` holds, beside blank text and a `<setup>`.
+    fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
+        let mut one = None;
+        for c in &self.rd.referent_row(t, g).children {
+            match *c {
+                Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) if self.rd.referent_row(t, x).component_type.tag() == "setup" => {}
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let ty = self.rd.referent_row(t, x).component_type;
+        let has_body = self
+            .rd
+            .body_rows(t, x)
+            .is_some_and(|(_, rows)| rows.iter().any(|r| r.node != NodeId::NONE));
+        (matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. })) && has_body).then_some(x)
+    }
+
+    /// The references to the items of the group `fp` names, planned from
+    /// repeat `e` of template `t`, its read recorded; None when `fp` names
+    /// no group.
+    pub(super) fn group_items_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        fp: RefId,
+    ) -> Result<Option<Vec<RefId>>> {
+        let plan = &self.ar.refs[fp.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return Ok(None);
+        }
+        let Some((rt, g)) = self.rd.static_target(&self.ar, t, fp) else {
+            return Ok(None);
+        };
+        if !is_plain_group(self.rd.referent_row(rt, g)) {
+            return Ok(None);
+        }
+        crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+        let mut refs = Vec::new();
+        self.group_item_refs(t, e, fp, rt, g, &mut refs)?;
+        Ok(Some(refs))
+    }
+
+    /// The kind of value the item outlining settled for repeat `e` of
+    /// template `t` holds; a number when it has none.
+    pub(super) fn item_kind(&self, t: TemplateId, e: ElemId) -> Result<EntryKind> {
+        let item = self
+            .rd
+            .body_rows(t, e)
+            .and_then(|(_, body)| body.first())
+            .filter(|x| x.node == NodeId::NONE && self.has_item(t, e))
+            .map(|x| x.component_type);
+        match item {
+            Some(ty) => kind_of_item(ty).ok_or_else(|| {
+                Error::Unsupported("<repeat for> whose items are no values of one type".into())
+            }),
+            None => Ok(EntryKind::Number),
+        }
     }
 
     fn plan_repeat_over_group(
@@ -119,14 +197,12 @@ impl Planning<'_> {
                         "(item of {})",
                         display_of(self.rd.dast, &self.ar.refs[fp.index()])
                     );
-                    let q = self.ar.push_ref(RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(x)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled(display.into()),
-                        node: NodeId::NONE,
-                    });
+                    let q = self.ar.push_ref(RefPlan::made(
+                        0,
+                        vec![Step::Elem(x)],
+                        None,
+                        RefDisplay::Spelled(display.into()),
+                    ));
                     (q, true)
                 }
                 Child::Macro(id) => {

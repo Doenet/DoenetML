@@ -35,6 +35,11 @@ pub(crate) struct CompiledRef<'a> {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// The echoes elements write, by DAST node and echo row, as the hidden
+    /// ports holding them; and each read row's default (ADR 0124, 0127):
+    /// see [`crate::compile::ir::planned::Planned::echoes`].
+    pub(crate) echoes: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
+    pub(crate) echo_defaults: HashMap<u8, f64>,
     pub(crate) refs: Vec<RefPlan>,
     /// Expression templates: cell leaves hold plan ids.
     pub(crate) arena: Arena<RefId>,
@@ -47,6 +52,12 @@ pub(crate) struct Plans {
     /// sits in its expression (ADR 0089), as the type pass settled it. A
     /// reference not here names one cell.
     pub(crate) leaf_shapes: HashMap<RefId, LeafShape>,
+    /// The references inside math whose text is read as LaTeX
+    /// (VALUES-2.7), as the reader found them.
+    pub(crate) latex_texts: std::collections::HashSet<RefId>,
+    /// The references an evaluation inlined into math text reads (ADR
+    /// 0088), as the reader found them.
+    pub(crate) inlined_refs: std::collections::HashSet<RefId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,
@@ -68,6 +79,9 @@ pub(crate) struct Plans {
     pub(crate) expr_class: Vec<ExprId>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The answers whose implicit input takes a list (ANSWERS-1.8), by
+    /// node.
+    pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
 }
 
 impl Compiled {

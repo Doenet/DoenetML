@@ -68,14 +68,12 @@ impl<'a> Remap<'a> {
 
     /// [`Self::elem_ref_pub`].
     fn elem_ref(&mut self, ar: &mut Arenas, x: ElemId) -> RefId {
-        let p = ar.push_ref(RefPlan {
-            hops: 0,
-            steps: vec![Step::Elem(x)],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Spelled("(an element of the original)".into()),
-            node: NodeId::NONE,
-        });
+        let p = ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            None,
+            RefDisplay::Spelled("(an element of the original)".into()),
+        ));
         self.reference(ar, p)
     }
 
@@ -181,7 +179,10 @@ impl<'a> Remap<'a> {
         }
         let e = ar.arena.get(id).clone();
         let out = match e.clone() {
-            Expr::Num(_) | Expr::Sym(_) => None,
+            // An operand the engine parses from its spelling, each reference
+            // in it a `cellN<plan>` leaf (a condition's, a when's).
+            Expr::Sym(text) => self.spelled(ar, &text).map(Expr::Sym),
+            Expr::Num(_) => None,
             Expr::Cell(p) => {
                 let q = self.reference(ar, p);
                 (q != p).then_some(Expr::Cell(q))
@@ -217,7 +218,7 @@ impl<'a> Remap<'a> {
                 let q = self.reference(ar, p);
                 (q != p).then_some(SymText::Leaf(q))
             }
-            SymText::Spelled(_) => None,
+            SymText::Spelled(text) => self.spelled(ar, &text).map(SymText::Spelled),
         });
         let q = match (out, text) {
             (None, None) => id,
@@ -231,6 +232,31 @@ impl<'a> Remap<'a> {
         };
         self.exprs.insert(id, q);
         q
+    }
+
+    /// Text `text` spelled for the engine, each `cellN<plan>` leaf naming
+    /// the plan rewritten; None when none changes.
+    fn spelled(&mut self, ar: &mut Arenas, text: &str) -> Option<String> {
+        let mut out = String::with_capacity(text.len());
+        let mut changed = false;
+        let mut rest = text;
+        while let Some(i) = rest.find("cellN") {
+            let (before, after) = rest.split_at(i + "cellN".len());
+            out.push_str(before);
+            let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+            let (n, tail) = after.split_at(digits);
+            match n.parse::<usize>() {
+                Ok(k) if k < ar.refs.len() => {
+                    let q = self.reference(ar, RefId::from_index(k));
+                    changed |= q.index() != k;
+                    out.push_str(&q.index().to_string());
+                }
+                _ => out.push_str(n),
+            }
+            rest = tail;
+        }
+        out.push_str(rest);
+        changed.then_some(out)
     }
 
     /// Expressions `args` rewritten, when one changes.
@@ -256,7 +282,7 @@ impl<'a> Remap<'a> {
                 let plan = &ar.refs[p.index()];
                 *a = match plan.steps[..] {
                     [Step::Elem(y)] if plan.hops == 0 => Arg::Elem(y, port),
-                    _ => Arg::Ref(p, Sel::Port(port.index() as u8)),
+                    _ => Arg::Ref(p, Sel::Port(port.index() as u16)),
                 };
             }
             Arg::Own(_) | Arg::Const(_) => {}
@@ -288,7 +314,8 @@ impl<'a> Remap<'a> {
                 | Flow::MathHandle(id, _)
                 | Flow::MathEntry(id)
                 | Flow::MathValue(id)
-                | Flow::SymExpr(id, _) => *id = self.expr(ar, *id),
+                | Flow::SymExpr(id, _)
+                | Flow::MathWritten(id, _) => *id = self.expr(ar, *id),
                 Flow::VecOut(..)
                 | Flow::ValueOf(..)
                 | Flow::HeldOf(..)
@@ -351,7 +378,7 @@ impl Planning<'_> {
         for (k, source) in plan.props.iter_mut().enumerate() {
             let arg = match path {
                 _ if ft == t => Arg::Elem(from, Port::table(k)),
-                Some(p) => Arg::Ref(p, Sel::Port(k as u8)),
+                Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
                 None => continue,
             };
             if super::attrs::is_seeded_leaf(source) {

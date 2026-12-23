@@ -253,8 +253,11 @@ fn census() {
     // (ANSWERS-1.5, amended): 2 more. A polygon's and a triangle's perimeter and
     // area are one `PolygonMeasures` each (ADR 0107): `polygons.doenet`'s
     // two and `sticky.doenet`'s two have 4 more, the sticky group's live
-    // since it reads its members whole. A value list's `maxNumber` and a
-    // repeat's `numItems` are props (#2866): 1 more, dead.
+    // since it reads its members whole. `disabled` (ADR 0122), which a
+    // choice's interface stand-in of a type that has it chooses among the
+    // cases' as it does `fixed`: `choices.doenet`'s one has 1 more, dead.
+    // A value list's `maxNumber` and a repeat's `numItems` are props
+    // (#2866): 1 more, dead.
     // An input's `hide`, a display setting (ADR 0071), which a choice's
     // interface stand-in chooses among the cases' too: 1 more, dead. A
     // text input and a math input keep the edit being typed apart from
@@ -264,8 +267,31 @@ fn census() {
     // `immediateValue` is computed too in a document that renders, so a
     // typed edit through the core API is accepted there (ADR 0120): its
     // operators and the cells they read, 26 more live, a raise of the cap
-    // from 200 the user approved.
-    assert!(golden[0] <= 226 && golden[1] == 375, "{golden:?}");
+    // from 200 the user approved. An answer's `numSubmittedResponses`,
+    // its count of responses once it was submitted: 6 more, dead. An
+    // answer's credit is 0 until it is submitted (ANSWERS-1.9, #3009):
+    // its credit times whether it was, 6 more, live, with the cells they
+    // read. `disabled` is a hold prop the renderer draws (#3305): 1 more
+    // live, and 1 more cell. A raise of the live cap to 239.
+    // A math input's entries `x`, `y` and `z`, and `numItems`, its
+    // list's count, none when blank (#2996): seven a math input,
+    // `scoring.doenet`'s nine have 63 more, all dead. A text's counts of
+    // characters, words and list items, its math and its number (#2988):
+    // 12 more, all dead.
+    // A section that does not aggregate holds its items' credit all the
+    // same (ANSWERS-1.5, #3656): 1 more live; #3653's props, 1 more live
+    // and 1 more instruction. The
+    // live cap to 241. A math's `text` and `latex` (#2987) are derived
+    // props, planned only where the document reads them (ADR 0127): none.
+    // A conditional content's `hidden`, whether its case is not the chosen
+    // one or its `hide` is true (#2982), with the cells it reads through:
+    // 10 more, dead. An attribute echoed as a prop (ADR 0124) that a
+    // choice's interface stand-in chooses among its cases' (#3500): 3
+    // more, dead. A point's and a number's echoes are read where a
+    // reference names them, no ports (ADR 0127): 2 fewer. A math lowered
+    // to numbers shows its text as written (`written`, #3471): 1 more
+    // instruction, live, and the live cap to 242.
+    assert!(golden[0] <= 242 && golden[1] == 476, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -1,0 +1,6 @@
+<!-- from tags/vector.md:296 -->
+<math name="m" fixed>(6,3)</math>
+<graph>
+  <vector name="v">(3,4) + 2(1,-1)</vector>
+  <vector name="w">2$m - 3$v</vector>
+</graph>

@@ -23,9 +23,14 @@ impl Outlining<'_> {
             {
                 continue;
             }
-            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            match self.with_clones(|cp| cp.plan_extend(t, e)) {
+                Ok(_) => {}
+                // A response of a value is made with the answer's children.
+                Err(crate::error::Error::NoResponse(_)) => self.response_extends.push((t, e)),
+                Err(error) => {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
             }
         }
     }
@@ -171,7 +176,23 @@ impl Outlining<'_> {
                     let derived = component_type.def().flags.derived_items
                         && matches!(el.body, Body::Repeat { .. });
                     let repeat = matches!(el.body, Body::Repeat { .. }) && !derived;
-                    if repeat || component_type.def().machinery == Some(Machinery::Collect) {
+                    // A repeat rebuilt on a copy is rebuilt here too, from
+                    // its DoenetML, where its clone stands (COPIES-1.10).
+                    let rebuilt = repeat
+                        && super::repeat_copies::rebuilt_on_copy(component_type)
+                        && el.extend.is_none();
+                    // A choice's cases are its body, not its children: a
+                    // conditional is rebuilt where its clone stands, as a
+                    // repeat is (#3839); a select would draw again.
+                    let choice = match el.body {
+                        Body::Choice(cid) => Some(self.settled.choices[cid.index()].reactive),
+                        _ => None,
+                    };
+                    // A collect is made again where its clone stands,
+                    // gathering from what its `from` names there (#3868).
+                    let collect = component_type.def().machinery == Some(Machinery::Collect);
+                    let collect_body = el.body.clone();
+                    if (repeat && !rebuilt) || choice == Some(false) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -194,16 +215,14 @@ impl Outlining<'_> {
                         stop,
                     )?;
                     self.clone_stops.insert((t, ne), stop);
-                    let plan = RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(c)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled(
+                    let plan = RefPlan::made(
+                        0,
+                        vec![Step::Elem(c)],
+                        None,
+                        RefDisplay::Spelled(
                             format!("(copy of {})", self.rd().elem_label(ft, c)).into(),
                         ),
-                        node: NodeId::NONE,
-                    };
+                    );
                     let ep = self.ar.push_ref(plan);
                     // An original in another template is named through the
                     // copy's path.
@@ -243,6 +262,48 @@ impl Outlining<'_> {
                             .rd()
                             .own_math_text(self.dast.attr_children(a), MathRead::default());
                         self.work.math_texts.push(((t, ne), mt));
+                    }
+                    if rebuilt {
+                        self.outlined_mut(t).elems[ne.index()].cloned = false;
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
+                        self.rebuild_repeat(t, ne)?;
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    if collect {
+                        let source = self.source_node(ft, c);
+                        {
+                            let el = &mut self.outlined_mut(t).elems[ne.index()];
+                            el.cloned = false;
+                            el.source = source;
+                            el.body = collect_body;
+                        }
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    if choice == Some(true) {
+                        // Its cases outlined again from its DoenetML, their
+                        // conditions read where the clone stands: a copy's
+                        // own conditional (COPIES-1.1), and an extend's
+                        // the same as its original's, unless a case holds
+                        // what a reader changes (`refuse_stateful_extends`).
+                        let source = self.source_node(ft, c);
+                        {
+                            let el = &mut self.outlined_mut(t).elems[ne.index()];
+                            el.cloned = false;
+                            el.source = source;
+                        }
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
+                        self.add_choice(t, ne, source)?;
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
                     }
                     let child_scope = if name != StrId::NONE { ne } else { scope };
                     let copied = [copied, &[(c, ne)]].concat();
@@ -345,7 +406,17 @@ impl Outlining<'_> {
         // from the types outlining settled: the extend of the prop it
         // reads, an error where no chain connects them, or a pair left to
         // the build (a copy). A container copy names its referent itself.
-        let component_type = self.outlined(t).elems[e.index()].component_type;
+        let mut component_type = self.outlined(t).elems[e.index()].component_type;
+        // What extends a referent may be of its type (slider.items).
+        if self.ar.refs[p.index()].prop.is_none()
+            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && component_type.extending(rt) != component_type
+        {
+            component_type = component_type.extending(rt);
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = component_type;
+            el.planned_as = component_type;
+        }
         // A group of one stands in as its one component (§5): the extend
         // is of it.
         if !component_type.container()
@@ -453,16 +524,10 @@ impl Outlining<'_> {
         Ok(Some(p))
     }
 
-    /// Whether choice `cid` is a reactive one whose every case, an else
-    /// among them, holds one element, the elements' types joining.
+    /// Whether choice `cid` stands in as the component of its case chosen
+    /// ([`SourceReader::one_component_cases`]).
     fn one_component_cases(&self, cid: ChoiceId) -> bool {
-        let rd = self.rd();
-        let def = rd.choice(cid);
-        def.reactive
-            && !def.branches.is_empty()
-            && def.conditions.last().is_some_and(|c| c.is_none())
-            && def.branches.iter().all(|&b| rd.one_elem(b).is_some())
-            && rd.branches_type(&def.branches).is_some()
+        self.rd().one_component_cases(cid)
     }
 
     /// Make each bare `$ref` child that names a container element of its
@@ -510,16 +575,42 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
-        let p = Reader::new(self.dast, &self.settled)
-            .plan_ref(&mut self.ar, t, scope, m)
-            .ok();
+        // Planned to find what it names, recording no error: one that
+        // names nothing is planned again once the repeats' items are
+        // typed, and reported then if it still names nothing.
+        let p = match Reader::new(self.dast, &self.settled).plan_ref_naming(
+            &mut self.ar,
+            t,
+            scope,
+            m,
+        ) {
+            Ok(p) => Some(p),
+            Err(_) => {
+                self.unnamed_refs.push((t, scope, m));
+                None
+            }
+        };
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
-            let r = self.rd().plan_elem_target(&self.ar, t, p)?;
-            let el = &self.outlined(t).elems[r.index()];
+            // One outside the branches it is written in (a `$g` in a
+            // case) is reached through its path, as a written container
+            // copy's is.
+            if plan.prop.is_some() {
+                return None;
+            }
+            let mut b = t;
+            for _ in 0..plan.hops {
+                let (pt, pe) = self.outlined(b).parent?;
+                if !matches!(self.outlined(pt).elems[pe.index()].body, Body::Choice(_)) {
+                    return None;
+                }
+                b = pt;
+            }
+            let (rt, r) = self.rd().static_target(&self.ar, t, p)?;
+            let el = &self.outlined(rt).elems[r.index()];
             let ty = el.component_type;
             // A `<group>` written where its owner shows its children is
             // copied as a container is, its body being its children
@@ -527,14 +618,17 @@ impl Outlining<'_> {
             // value is read, it stays a `$ref` child, a group of one
             // standing in as its component (ADR 0076 §5).
             let group_shown = matches!(el.body, Body::Plain)
-                && owner
-                    .is_none_or(|o| self.outlined(t).elems[o.index()].component_type.container());
+                && owner.is_none_or(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    // The document shows its children too (REFERENCES-1.2).
+                    ty.container() || ty.plays(Role::Root)
+                });
             (el.node != NodeId::NONE
                 && ty.container()
                 && !ty.copyable()
                 && (ty.structure_kind().is_none() || group_shown)
                 && ty.def().machinery.is_none()
-                && !self.tables[t.index()].is_box(r))
+                && !self.tables[rt.index()].is_box(r))
             .then_some((p, ty))
         });
         let Some((p, component_type)) = target else {
@@ -559,7 +653,7 @@ impl Outlining<'_> {
 
     /// Put element `e` where `$ref` child `id` stands among its owner's
     /// children.
-    fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
+    pub(super) fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
         let owner = self.outlined(t).ref_children[id.index()].owner;
         let children = match owner {
             Some(o) => &mut self.outlined_mut(t).elems[o.index()].children,

@@ -41,12 +41,6 @@ principle: VALUES-2.3
 name: a blank item makes it a blank
 doenetML: <p><median><math/> 1 3</median></p>
 expect: { shows: "＿" }
-expectedFailures:
-    cells:
-        ref: "#4234"
-        reason: "a blank item gives NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -74,18 +68,6 @@ expect:
     shows: "a＿b"
     diagnostics:
         - { level: warning, marks: <median/> }
-expectedFailures:
-    js:
-        ref: "#4235"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<median/>"'
-    cells:
-        ref: "#4235"
-        reason: "NaN, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<median/>"'
 ```
 
 ```yaml case

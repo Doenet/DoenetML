@@ -1,0 +1,14 @@
+{
+    "reference/binCounts.mdx#0a0193e36f": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'h' has no prop 'binEdges'"
+    },
+    "reference/binCounts.mdx#a33901a953": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together"
+    },
+    "reference/binCounts.mdx#bfefccd8a1": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together"
+    }
+}

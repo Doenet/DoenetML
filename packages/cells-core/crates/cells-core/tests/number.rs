@@ -43,3 +43,28 @@ fn a_written_literal_number_is_saved_and_restored() {
     assert_eq!(v(&fresh, "n", "value"), 5.0);
     assert_eq!(v(&fresh, "mi", "value"), 5.0);
 }
+
+/// `parseScientificNotation` reads `1E3` as one number; without it,
+/// `1E3` is no number (VALUES-2.8).
+#[test]
+fn a_number_reads_scientific_notation_only_when_asked() {
+    let doc = load(
+        r#"<p name="p"><number parseScientificNotation>1E3</number> <number parseScientificNotation>2 + 1E-1</number> <number>1E3</number> <number parseScientificNotation="false">1E3</number></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1000 2.1 NaN NaN");
+}
+
+/// An extend written without `parseScientificNotation` takes the
+/// referent's value, not its reading of text. (An extend with content of
+/// its own is `doenet-e0057`, REFERENCES-1.9.)
+#[test]
+fn an_extend_takes_its_referents_value() {
+    let doc = load(
+        r#"<p name="p"><number name="m" parseScientificNotation>1E3</number> <number extend="$m"/></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1000 1000");
+}

@@ -1,0 +1,7 @@
+{
+    "reference/sort.mdx#0feaa19247": {
+        "ref": "#3210",
+        "reason": "the blank entry of a number list is NaN, not a blank: the list and the sort show NaN",
+        "fails": ["after the load: shows"]
+    }
+}

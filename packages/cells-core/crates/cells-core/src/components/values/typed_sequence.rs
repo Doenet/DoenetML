@@ -71,6 +71,17 @@ impl crate::components::ComponentType {
     /// `kind` (ADR 0074): a structural sequence of letters is one whose
     /// items are texts; a `<repeatForSequence>` of letters or math repeats
     /// over values counted when compiled.
+    /// The type a `<repeatForSequence>` of numbers is when it writes a
+    /// literal `exclude` (#3003): one whose values are counted when
+    /// compiled, as a typed one's are; any other type as it is.
+    pub(crate) fn excluding(self) -> crate::components::ComponentType {
+        use crate::components::ComponentType as T;
+        match self {
+            T::RepeatForSequence => T::RepeatForTypedSequence,
+            other => other,
+        }
+    }
+
     pub(crate) fn typed(self, kind: SeqKind) -> crate::components::ComponentType {
         use crate::components::ComponentType as T;
         match (self, kind) {
@@ -100,6 +111,10 @@ pub(crate) struct LetterRun {
     pub(crate) length: usize,
     pub(crate) exclude: Vec<f64>,
     pub(crate) lowercase: bool,
+    /// An attribute the run could not honor and was made without: a
+    /// written step that rounds to 0, a length no whole step reaches `to`
+    /// with (#3862).
+    pub(crate) ignored: Option<Error>,
 }
 
 impl LetterRun {
@@ -204,6 +219,9 @@ fn letter(attr: &str, s: &str) -> Result<f64> {
 pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
     let from = p.from.as_deref().map(|s| letter("from", s)).transpose()?;
     let to = p.to.as_deref().map(|s| letter("to", s)).transpose()?;
+    // A written step is a whole number, rounded as an integer attribute
+    // is (ATTRIBUTES-1.1); one that rounds to 0 is not written (#3862).
+    let mut ignored = None;
     let step = p
         .step
         .as_deref()
@@ -213,7 +231,21 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
                 text: s.trim().into(),
             })
         })
-        .transpose()?;
+        .transpose()?
+        .map(crate::program::js_round)
+        .filter(|&s| {
+            let zero = s == 0.0;
+            if zero {
+                ignored = Some(Error::AttributeIgnored {
+                    attr: "step".into(),
+                    message: format!(
+                        "step=\"{}\" rounds to 0, and a sequence of letters steps by a whole number other than 0, so it is made as if step were not written",
+                        p.step.as_deref().unwrap_or("").trim()
+                    ),
+                });
+            }
+            !zero
+        });
     let upper = |s: &Option<String>| {
         s.as_deref()
             .is_some_and(|s| s.trim().chars().all(|c| c.is_ascii_uppercase()))
@@ -239,11 +271,32 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
         (Some(from), None) => (from, step.unwrap_or(1.0), p.length.unwrap_or(10.0)),
         (Some(from), Some(to)) => match (step, p.length) {
             (None, None) => (from, 1.0, count(from, to, 1.0)),
-            // A whole step, as the current core takes it.
-            (None, Some(length)) => (from, ((to - from) / (length - 1.0)).floor(), length),
+            // A whole step, rounded toward 0 so the values never pass
+            // `to`; one of 0 between two letters cannot honor the length,
+            // which is then not written (#3862).
+            (None, Some(length)) => {
+                let step = ((to - from) / (length - 1.0)).trunc();
+                if step == 0.0 && from != to {
+                    ignored = Some(Error::AttributeIgnored {
+                        attr: "length".into(),
+                        message: format!(
+                            "no whole step makes {length} letters from the from to the to, so the sequence is made as if length were not written"
+                        ),
+                    });
+                    (from, 1.0, count(from, to, 1.0))
+                } else {
+                    (from, step, length)
+                }
+            }
             (Some(step), None) => (from, step, count(from, to, step)),
             (Some(_), Some(_)) => return Err(all_four()),
         },
+    };
+    // No letters below `a`: counted down, as many as reach it (#3862).
+    let length = if step < 0.0 && length.is_finite() && from >= 1.0 {
+        length.min(((from - 1.0) / -step).floor() + 1.0)
+    } else {
+        length
     };
     let exclude = p
         .exclude
@@ -256,6 +309,7 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
         length: whole_length(length)?,
         exclude,
         lowercase,
+        ignored,
     })
 }
 

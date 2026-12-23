@@ -4,8 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { data_format_version } from "@doenet/utils";
-import { setValue, submit } from "../src";
+import { loadDefaultCoreFactory, setValue, submit } from "../src";
+import { CORE, failsOnCells } from "./knownFailures";
 import { stateAfter } from "./helpers";
 
 // These run the built CLI (`npm run test` builds the package first) in a
@@ -13,9 +13,13 @@ import { stateAfter } from "./helpers";
 // that installed the package gets.
 const CLI = path.resolve(import.meta.dirname, "../dist/cli.js");
 
+/** The `data_format_version` the default core writes and reads. */
+const data_format_version = (await loadDefaultCoreFactory()).dataFormatVersion;
+
 function childEnv() {
     const env = { ...process.env };
     delete env.DOENET_HEADLESS_RESOLVER_WASM;
+    delete env.DOENET_HEADLESS_CELLS_WASM;
     return env;
 }
 
@@ -84,19 +88,22 @@ describe("doenet-headless CLI", () => {
         );
     });
 
-    it("says a pretzel among the answers is scored as a whole", async () => {
-        const pretzelFile = path.join(dir, "pretzel.doenet");
-        fs.writeFileSync(
-            pretzelFile,
-            `<pretzel name="pz">
+    failsOnCells("#3163", "a pretzel is not among the answers")(
+        "says a pretzel among the answers is scored as a whole",
+        async () => {
+            const pretzelFile = path.join(dir, "pretzel.doenet");
+            fs.writeFileSync(
+                pretzelFile,
+                `<pretzel name="pz">
                 <problem><statement><p>1+1?</p></statement><answer>2</answer></problem>
                 <problem><statement><p>1+2?</p></statement><answer>3</answer></problem>
             </pretzel>`,
-        );
-        const { code, stdout } = await runCli(["check", pretzelFile]);
-        expect(code).toBe(0);
-        expect(stdout).toContain("  pz: a <pretzel>, scored as a whole");
-    });
+            );
+            const { code, stdout } = await runCli(["check", pretzelFile]);
+            expect(code).toBe(0);
+            expect(stdout).toContain("  pz: a <pretzel>, scored as a whole");
+        },
+    );
 
     it("checks a file, as JSON, and exits 1 on an error", async () => {
         const badFile = path.join(dir, "bad.doenet");
@@ -243,17 +250,22 @@ describe("doenet-headless CLI", () => {
         expect(help.code).toBe(0);
         expect(help.stdout).toContain("Usage:");
 
-        // Any other failure: here, no resolver WASM where it is said to be
+        // Any other failure: here, no WASM where the core's is said to be
         const missingWasm = path.join(dir, "missing.wasm");
         const failed = await runCli(["check", docFile], {
-            DOENET_HEADLESS_RESOLVER_WASM: missingWasm,
+            [CORE === "cells"
+                ? "DOENET_HEADLESS_CELLS_WASM"
+                : "DOENET_HEADLESS_RESOLVER_WASM"]: missingWasm,
         });
         expect(failed.code).toBe(2);
         expect(failed.stdout).toBe("");
         expect(failed.stderr).toContain(missingWasm);
     });
 
-    it("keeps what the core logs off standard output", async () => {
+    failsOnCells(
+        "#3163",
+        "the cells core logs nothing for a text-format math that does not parse, so the line this test routes is not there",
+    )("keeps what the core logs off standard output", async () => {
         // The core logs a line with `console.log` for a text-format <math>
         // whose content does not parse. On standard output it would come
         // before the report and break --json.
