@@ -1352,6 +1352,9 @@ impl SymKind {
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
+            // A text read as math writes the text of the math asked: a
+            // spreadsheet's cell read as math (#3444, SAVING-2.1).
+            SymKind::TextAsMath => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
