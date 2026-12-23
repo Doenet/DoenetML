@@ -655,6 +655,22 @@ spec! {
         diagnostics []
     }
 
+    // An award's own splitSymbols and parseScientificNotation read its
+    // content, over its answer's (ADR 0098).
+    case "an award reads its content as it says" {
+        doenet r#"<answer name="a"><mathInput name="m1"/><award parseScientificNotation>2E3</award></answer>
+                  <answer name="b"><mathInput name="m2"/><award>2E3</award></answer>
+                  <answer name="c"><mathInput name="m3"/><award splitSymbols="false">xy</award></answer>
+                  <answer name="d" splitSymbols="false"><mathInput name="m4"/><award splitSymbols="true">xy</award></answer>"#;
+        request { "m1.expr" = "2000", "m2.expr" = "2000", "m3.expr" = "x y", "m4.expr" = "x y" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0, "c.credit" = 0, "d.credit" = 1 }
+        diagnostics []
+    }
+
     // Maths match without regard to case as the current core's do: each
     // side's symbols lower-cased (reference/award.mdx).
     case "caseInsensitiveMatch on a math answer" {

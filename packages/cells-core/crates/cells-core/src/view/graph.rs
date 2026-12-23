@@ -233,7 +233,11 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let doc = r.doc;
     let mut out = props([("x", math_object(x)), ("y", math_object(y))]);
-    if doc.attr_through(c, "labelPosition").is_some() {
+    // Written literally, or as a reference, which a tick may change
+    // (#3010): no constant cell.
+    let from_reference =
+        prop_cell(doc, c, "labelPosition").is_some_and(|cell| cell.index() >= doc.n_const);
+    if doc.attr_through(c, "labelPosition").is_some() || from_reference {
         out.insert("labelPosition".into(), point_label_position(r, c).into());
     }
     // Sent when a drag may not move it (ADR 0070).

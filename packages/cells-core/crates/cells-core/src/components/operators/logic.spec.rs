@@ -72,4 +72,12 @@ spec! {
         doenet r#"<and name="a">true x</and>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // Its value as the word it shows, as a `<boolean>`'s `text`.
+    case "its text is true or false" {
+        doenet r#"<and name="a"><boolean>true</boolean><boolean>false</boolean></and>
+                  <implies name="i"><boolean>false</boolean><boolean>false</boolean></implies>
+                  <text name="at">$a.text</text><text name="it">$i.text</text>"#;
+        expect { "at.value" = "false", "it.value" = "true" }
+    }
 }
