@@ -216,8 +216,8 @@ expect:
         - { ref: $f.xIntercept, value: -3 }
 expectedFailures:
     cells:
-        ref: "#3808, #4102, #2999"
-        reason: "the equation is shown rearranged and has no value, and the intercepts and the coefficients of the variables are unknown properties"
+        ref: "#3808, #2999"
+        reason: "the equation is shown rearranged, and the coefficients of the variables have no value"
         fails:
             - "after the load: shows"
             - "after the load: pa shows"
@@ -230,7 +230,6 @@ expectedFailures:
             - "after the load: $e.coeffVar2 is"
             - "after the load: $f.coeffVar1 is"
             - "after the load: $f.coeffVar2 is"
-            - "after the load: $f.xIntercept is"
 ```
 
 ```yaml case
@@ -1292,17 +1291,6 @@ steps:
       expect:
           renders:
               m: { label: l, labelPosition: upperright }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute: an error box, and nothing is chosen until a reader chooses"
-        fails:
-            - "after the load: renders m: labelPosition"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
 ```
 
 ```yaml case
@@ -1576,8 +1564,6 @@ expectedFailures:
             - "after step 1 (drag): $g2.l.yIntercept is"
             - "after step 2 (drag): $mu is"
             - "after step 2 (drag): $g3.k.yIntercept is"
-            - "after step 3 (typeMath): $g2.l.yIntercept is"
-            - "after step 4 (typeMath): $g1.k.equation is"
 ```
 
 ```yaml case

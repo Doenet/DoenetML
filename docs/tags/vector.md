@@ -188,14 +188,10 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#2989"
-        reason: "a vector has two coordinates: a tail of three is an error, cells-bad-math, and one from an input an arity error"
+        reason: "a tail from an input, of one coordinate, is an arity error, cells-arity-mismatch, not an info"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<vector name=\"e\" extend=\"$w\" tail=\"(1,2,3)\"/>"'
-            - 'after the load: no warning at "<vector name=\"c\" copy=\"$w\" tail=\"(1,2,3)\"/>"'
             - 'after the load: no info at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"e\" extend=\"$w\" tail=\"(1,2,3)\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"c\" copy=\"$w\" tail=\"(1,2,3)\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
 ```
 
@@ -220,15 +216,6 @@ expectedFailures:
         reason: "with x written, the vector shows (3, 0) and (3, 4), though the warning says it has no value"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: a head or tail of one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
-            - 'after the load: no warning at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
 ```
 
 ```yaml case
@@ -252,17 +239,12 @@ expect:
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
 expectedFailures:
     cells:
-        ref: "#3327, #2989"
-        reason: "an array is read as coordinates, with no warning, and three coordinates are an error, cells-bad-math"
+        ref: "#3327, #4661"
+        reason: "an array is read as coordinates, with no warning (doenet-i0053), and the warning that the tail and head differ in dimension is repeated at a copy"
         fails:
             - 'after the load: no warning at "tail=\"[1,2]\""'
             - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
-            - 'after the load: no warning at "<vector name=\"v2\"'
-            - 'after the load: no warning at "<vector copy=\"$w\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"v2\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$v2\"'
-            - 'after the load: unexpected error cells-bad-math at "<vector copy=\"$w\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<vector extend=\"$v2\"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector copy=\"$v2\"/>"'
 ```
 
 ```yaml case
@@ -2454,15 +2436,6 @@ steps:
       expect:
           renders:
               h: { tail: [-1, -8], head: [2, 8] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable, headDraggable and tailDraggable read as a number, 1 or 0"
-        fails:
-            - 'after the load: $d.draggable is'
-            - 'after the load: $d.headDraggable is'
-            - 'after the load: $e.headDraggable is'
-            - 'after the load: $f.tailDraggable is'
 ```
 
 ```yaml case

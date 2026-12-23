@@ -171,8 +171,9 @@ does when the tag still works.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an error in
-a hidden component or a case not shown.
+**Status.** Known violations: #2825, #4552 (the cells core draws the box of an index below 1 after
+the paragraph). Of the examples, the answer shows no error box; so does an error in a hidden
+component or a case not shown.
 
 **Cases.**
 
@@ -288,6 +289,8 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
 - A title color with too little contrast: the `<section>` spec (`section.title-contrast`).
+- A style's color with too little contrast: the `<styleDefinition>` spec
+  (`styleDefinition.contrast`).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
@@ -1866,6 +1869,26 @@ expectedFailures:
             - "after step 5 (click): Error: no click for a <_error>"
 ```
 
+```yaml case
+name: a type mix in a case not shown is a warning at load
+principle: VALUES-1.4
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="n">2</number></setup>
+    <conditionalContent><case condition="false"><math>$b + 1</math><boolean>$n</boolean></case></conditionalContent><p>end</p>
+expect:
+    shows: 'end'
+    diagnostics:
+        - { level: warning, marks: '$b' }
+        - { level: warning, marks: '$n' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole tag or attribute"
+        fails:
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
+```
+
 ---
 
 ## What a diagnostic says, and where
@@ -2785,7 +2808,7 @@ or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<sli
 `step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
-#4483 (`isResponse=" "` is read as false, with no warning).
+#4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`).
 
 **Cases.**
 
@@ -3242,6 +3265,32 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "isResponse=\" \""'
+```
+
+```yaml case
+principle: [ATTRIBUTES-1.1, VALUES-1.4]
+name: a convertBoolean written empty, on a number or on a copy, is read as not written, with a warning
+doenetML: |
+    <setup><boolean name="b">true</boolean><number name="k" convertBoolean/></setup>
+    <p name="p"><number convertBoolean="">$b</number>|<number copy="$k" convertBoolean="">$b</number>|<number convertBoolean>$b</number></p>
+expect:
+    showsOf: [{ name: p, shows: "＿|1|1" }]
+    diagnostics: [{ level: warning, marks: 'convertBoolean=""' }, { level: warning, marks: 'convertBoolean=""' }, { level: warning, marks: $b }]
+expectedFailures:
+    js:
+        ref: "#4615, #3210"
+        reason: 'convertBoolean="" is read as false, with no warning, and a number of a blank is NaN'
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "convertBoolean=\"\""'
+            - 'after the load: unexpected warning doenet-w0203 at "$b"'
+    cells:
+        ref: "#4615"
+        reason: 'convertBoolean="" is read as true, with no warning'
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "convertBoolean=\"\""'
+            - 'after the load: no warning at "$b"'
 ```
 
 ```yaml case
