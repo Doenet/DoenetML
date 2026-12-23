@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 96,
-            "computed": 644,
+            "computed": 633,
             "meta": 61,
             "style": 41
         },
-        "missing_properties": 842,
+        "missing_properties": 831,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
@@ -303,15 +303,7 @@
         "bestFitLine": {
             "attributes": 22,
             "missing": {
-                "computed": [
-                    "variables",
-                    "equation",
-                    "coeffVar1",
-                    "coeffVar2",
-                    "latex",
-                    "text",
-                    "data"
-                ],
+                "computed": ["variables", "equation", "latex", "text", "data"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -1155,13 +1147,7 @@
         "equilibriumLine": {
             "attributes": 26,
             "missing": {
-                "computed": [
-                    "variables",
-                    "coeffVar1",
-                    "coeffVar2",
-                    "latex",
-                    "text"
-                ],
+                "computed": ["variables", "latex", "text"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -1808,13 +1794,7 @@
         "line": {
             "attributes": 25,
             "missing": {
-                "computed": [
-                    "variables",
-                    "coeffVar1",
-                    "coeffVar2",
-                    "latex",
-                    "text"
-                ],
+                "computed": ["variables", "latex", "text"],
                 "meta": ["draggable"]
             },
             "properties": 36,
@@ -2513,9 +2493,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 38,
-            "missing": {
-                "computed": ["numSides"]
-            },
+            "missing": {},
             "properties": 40,
             "refused": [
                 "disabled",
@@ -2655,7 +2633,7 @@
             ],
             "attributes": 41,
             "missing": {
-                "computed": ["preserveSimilarity", "allowDilation", "numSides"]
+                "computed": ["preserveSimilarity", "allowDilation"]
             },
             "properties": 42,
             "refused": [
@@ -2717,12 +2695,7 @@
             ],
             "attributes": 47,
             "missing": {
-                "computed": [
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "circumRadius",
-                    "inRadius"
-                ]
+                "computed": ["preserveSimilarity", "allowDilation"]
             },
             "properties": 45,
             "refused": [
@@ -3388,9 +3361,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 38,
-            "missing": {
-                "computed": ["numSides"]
-            },
+            "missing": {},
             "properties": 40,
             "refused": [
                 "disabled",

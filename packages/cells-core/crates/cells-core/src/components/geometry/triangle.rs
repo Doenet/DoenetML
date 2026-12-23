@@ -69,6 +69,8 @@ component! {
     alternate_names {
         centerX1: cx,
         centerX2: cy,
+        // A side for each vertex, as the current core counts them.
+        numSides: numVertices,
     }
     // Its style overrides (ADR 0084), over its style's.
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }

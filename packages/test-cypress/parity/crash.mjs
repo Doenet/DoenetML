@@ -595,12 +595,14 @@ async function main() {
     docs = sampleCorpus(docs, opts.sample, opts.seed);
     if (opts.fixtures) docs.push(...FIXTURES);
     if (opts.recheck) {
-        const earlier = new Set(
-            JSON.parse(fs.readFileSync(opts.recheck, "utf8")).flagged.map(
-                (f) => f.origin,
-            ),
-        );
-        docs = docs.filter((d) => earlier.has(d.origin));
+        // By the document's key (a hash of its text), which outlasts an
+        // edit that moves its line, or else by its place.
+        const earlier = JSON.parse(
+            fs.readFileSync(opts.recheck, "utf8"),
+        ).flagged;
+        const keys = new Set(earlier.map((f) => f.key).filter(Boolean));
+        const origins = new Set(earlier.map((f) => f.origin));
+        docs = docs.filter((d) => keys.has(d.key) || origins.has(d.origin));
     }
     if (opts.shard) {
         const { k, n } = opts.shard;
