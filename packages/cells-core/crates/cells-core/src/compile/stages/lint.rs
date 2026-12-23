@@ -32,8 +32,49 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(parsed);
     list.extend(misplaced_messages(dast, &shown));
     list.extend(misplaced_graphics(dast, &shown));
+    list.extend(math_in_short_descriptions(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// A `<shortDescription>` holding math (`<math>`, `<m>`, ...), which
+/// assistive technology reads verbatim: an accessibility finding of level
+/// 2 at the short description (`doenet-a0005`, DIAGNOSTICS-1.3,
+/// CORE-REQUESTS row 82), naming the first math tag in it.
+fn math_in_short_descriptions(
+    d: &Dast,
+    shown: &std::collections::HashSet<NodeId>,
+) -> Vec<Diagnostic> {
+    const MATH: &[&str] = &["math", "m", "me", "md", "men", "mdn", "interval"];
+    NodeId::below(d.len())
+        .filter(|&n| {
+            d.kind(n) == NodeKind::Element && d.str(n) == "shortDescription" && !shown.contains(&n)
+        })
+        .filter_map(|n| {
+            let mut stack: Vec<NodeId> = d.children(n).to_vec();
+            while let Some(c) = stack.pop() {
+                if d.kind(c) != NodeKind::Element {
+                    continue;
+                }
+                let tag = d.str(c);
+                if let Some(&m) = MATH.iter().find(|&&m| m == tag) {
+                    return Some(Diagnostic::accessibility(
+                        2,
+                        "doenet-a0005",
+                        n,
+                        format!(
+                            "Short descriptions should not contain math components such as `<{m}>`. Spell out any math with words."
+                        ),
+                        BTreeMap::from([("component", m.to_string())]),
+                    ));
+                }
+                if LOOKED_THROUGH.contains(&tag) {
+                    stack.extend(d.children(c).iter().copied());
+                }
+            }
+            None
+        })
+        .collect()
 }
 
 /// The tags placement looks through: what they hold is placed where they

@@ -1607,9 +1607,7 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => {
-                VariantDecl::Repeat
-            }
+            RepeatFor | RepeatForTypedSequence | RepeatForStructuralSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,

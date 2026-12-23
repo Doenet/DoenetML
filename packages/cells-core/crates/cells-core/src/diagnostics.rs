@@ -252,6 +252,18 @@ impl Error {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
             Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::SelectTooFewValues { need, length } => BTreeMap::from([
+                ("numToSelect", need.to_string()),
+                ("length", length.to_string()),
+            ]),
+            Error::BadNumber { attr, text } => {
+                BTreeMap::from([("attribute", attr.clone()), ("value", text.clone())])
+            }
+            // The loop is named by a label, not a tag: the message without
+            // one (`composite-circular-dependency`, CORE-REQUESTS row 80).
+            Error::Cycle(_) | Error::CycleAt { .. } => {
+                BTreeMap::from([("componentType", "none".to_string())])
+            }
             Error::NoSuchAction {
                 action, reference, ..
             } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
@@ -382,6 +394,7 @@ impl Error {
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
             AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",
