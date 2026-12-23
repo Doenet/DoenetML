@@ -180,7 +180,7 @@ impl SourceReader<'_> {
                 .elem_children(t, e)
                 .into_iter()
                 .map(|k| &self.outlined(t).elems[k.index()])
-                .find(|k| k.node != NodeId::NONE && k.component_type.response().is_some())
+                .find(|k| k.written() != NodeId::NONE && k.component_type.response().is_some())
                 .map_or("input", |k| k.component_type.tag());
             out.push((
                 "doenet-e0092",
@@ -266,17 +266,16 @@ impl SourceReader<'_> {
         }
         let kids = self.elem_children(t, e);
         let row = |k: ElemId| &self.outlined(t).elems[k.index()];
-        if kids
-            .iter()
-            .any(|&k| row(k).node != NodeId::NONE && row(k).component_type.response().is_some())
-        {
+        if kids.iter().any(|&k| {
+            row(k).written() != NodeId::NONE && row(k).component_type.response().is_some()
+        }) {
             return false;
         }
         kids.iter().any(|&a| {
             row(a).component_type.plays(Role::Award)
                 && self.award_children(t, a).into_iter().any(|k| {
                     let kid = row(k);
-                    kid.node != NodeId::NONE
+                    kid.written() != NodeId::NONE
                         && (kid.component_type.plays(Role::TextValue)
                             || kid.component_type.list_entry()
                                 == Some(crate::components::EntryKind::Text))
@@ -308,7 +307,9 @@ impl SourceReader<'_> {
             .elem_children(t, e)
             .into_iter()
             .map(|k| (k, &self.outlined(t).elems[k.index()]))
-            .filter(|(_, k)| k.node != NodeId::NONE && !self.is_presentation_child(k.node))
+            .filter(|(_, k)| {
+                k.written() != NodeId::NONE && !self.is_presentation_child(k.written())
+            })
             .collect();
         // A typed component beside other content decides the type
         // (ANSWERS-1.3, #3666): `not <boolean>false</boolean>`.
@@ -323,7 +324,7 @@ impl SourceReader<'_> {
             [(_, k)] if k.component_type.plays(Role::BooleanValue) => true,
             [] => false,
             _ => kids.iter().all(|&(k, row)| {
-                row.component_type.plays(Role::Award) && lone_boolean(k, row.node)
+                row.component_type.plays(Role::Award) && lone_boolean(k, row.written())
             }),
         }
     }
@@ -501,14 +502,16 @@ impl SourceReader<'_> {
             .elem_children(t, e)
             .into_iter()
             .map(|k| &self.outlined(t).elems[k.index()])
-            .filter(|k| k.node != NodeId::NONE && !self.is_presentation_child(k.node))
+            .filter(|k| k.written() != NodeId::NONE && !self.is_presentation_child(k.written()))
             .collect();
         // A `<text>`, or a list of texts (answer.text-list).
         let texts = |ty: ComponentType| {
             ty.plays(Role::TextValue) || ty.list_entry() == Some(crate::components::EntryKind::Text)
         };
         match kids[..] {
-            [k] if texts(k.component_type) && self.content_nodes(el).is_empty() => Some(k.node),
+            [k] if texts(k.component_type) && self.content_nodes(el).is_empty() => {
+                Some(k.written())
+            }
             _ => None,
         }
     }
@@ -548,7 +551,7 @@ impl SourceReader<'_> {
         depth: usize,
     ) -> Result<AwardForm> {
         let d = self.dast;
-        let el = self.outlined(t).elems[a.index()].node;
+        let el = self.outlined(t).elems[a.index()].written();
         if d.attr(el, "feedback").is_some() {
             return Err(Error::Unsupported("<award feedback>".into()));
         }
@@ -624,7 +627,7 @@ impl SourceReader<'_> {
                     if self.superseded(t, k) {
                         superseded.push(k);
                     } else {
-                        when = Some((k, self.outlined(t).elems[k.index()].node));
+                        when = Some((k, self.outlined(t).elems[k.index()].written()));
                     }
                 }
                 _ if ty.plays(Role::BooleanValue)
@@ -635,10 +638,10 @@ impl SourceReader<'_> {
                     boolean = Some(k)
                 }
                 _ if math && math_child.is_none() && when.is_none() => {
-                    math_child = Some(self.outlined(t).elems[k.index()].node)
+                    math_child = Some(self.outlined(t).elems[k.index()].written())
                 }
                 _ if when.is_none() && boolean.is_none() && self.is_answer_value_child(t, k) => {
-                    values.push(self.outlined(t).elems[k.index()].node)
+                    values.push(self.outlined(t).elems[k.index()].written())
                 }
                 other => {
                     return Err(Error::Unsupported(format!(
@@ -661,7 +664,7 @@ impl SourceReader<'_> {
                 values.extend(
                     boolean
                         .take()
-                        .map(|k| self.outlined(t).elems[k.index()].node),
+                        .map(|k| self.outlined(t).elems[k.index()].written()),
                 );
             }
             let d = self.dast;
@@ -699,7 +702,7 @@ impl SourceReader<'_> {
         let from_text = math_child.is_some_and(|m| {
             self.elem_children(t, a).into_iter().any(|k| {
                 let kid = &self.outlined(t).elems[k.index()];
-                kid.node == m && kid.component_type.plays(Role::TextValue)
+                kid.written() == m && kid.component_type.plays(Role::TextValue)
             })
         });
         let nodes = match math_child {
@@ -887,7 +890,7 @@ impl SourceReader<'_> {
         let ty = el.component_type;
         // A `<repeat>`: its inputs are each iteration's, a response per
         // iteration (`iteration_responses`), none the answer's own.
-        if matches!(el.body, Body::Repeat { .. }) && el.node != NodeId::NONE {
+        if matches!(el.body, Body::Repeat { .. }) && el.written() != NodeId::NONE {
             return Some(Vec::new());
         }
         let content = ty.typing().is_some_and(|x| x.kind == TypeKind::Content);
@@ -903,7 +906,7 @@ impl SourceReader<'_> {
             if kid.component_type.plays(Role::Award) {
                 return None;
             }
-            if kid.node != NodeId::NONE && kid.component_type.response().is_some() {
+            if kid.written() != NodeId::NONE && kid.component_type.response().is_some() {
                 out.push(c);
             } else if let Some(more) = self.inputs_inside(t, c) {
                 out.extend(more);

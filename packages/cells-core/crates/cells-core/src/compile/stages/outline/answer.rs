@@ -19,7 +19,7 @@ impl Outlining<'_> {
                 let el = &self.outlined(t).elems[e.index()];
                 el.component_type.def().machinery == Some(Machinery::Answer)
                     && !el.cloned
-                    && el.node != NodeId::NONE
+                    && el.written() != NodeId::NONE
             })
             .collect();
         self.collect_for_answer();
@@ -144,7 +144,7 @@ impl Outlining<'_> {
             let xs: Vec<ElemId> = ElemId::below(self.outlined(tb).elems.len())
                 .filter(|&x| {
                     let el = &self.outlined(tb).elems[x.index()];
-                    el.node != NodeId::NONE
+                    el.written() != NodeId::NONE
                         && matches!(
                             el.component_type.response(),
                             Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
@@ -163,7 +163,7 @@ impl Outlining<'_> {
         let mut inputs: Vec<ElemId> = Vec::new();
         for k in self.rd().elem_children(t, e) {
             let el = &self.outlined(t).elems[k.index()];
-            if el.node != NodeId::NONE && el.component_type.response().is_some() {
+            if el.written() != NodeId::NONE && el.component_type.response().is_some() {
                 inputs.push(k);
             } else if let Some(inside) = self.rd().inputs_inside(t, k) {
                 // Inside content or a group in it (ANSWERS-1.2).
@@ -194,7 +194,7 @@ impl Outlining<'_> {
         let made = self.work.to_plan.clone();
         for (t, x) in made {
             let el = &self.outlined(t).elems[x.index()];
-            let node = el.node;
+            let node = el.written();
             // A choice input's `forAnswer` is read, and the answer reaches
             // it as its awards' whens read it: a reference to it is a
             // response of the answer as any value read there is (ADR 0098).
@@ -276,7 +276,7 @@ impl Outlining<'_> {
         // A lone math or text beside text or references is read as one
         // of its values too (`$x+<math>y</math>`, #3666).
         if values.is_empty() {
-            let node = self.outlined(t).elems[a.index()].node;
+            let node = self.outlined(t).elems[a.index()].written();
             let typed: Vec<ElemId> = self
                 .rd()
                 .elem_children(t, a)
@@ -379,7 +379,7 @@ impl Outlining<'_> {
     /// planner would refuse it.
     fn add_answer_children_of(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.dast;
-        let el = self.outlined(t).elems[e.index()].node;
+        let el = self.outlined(t).elems[e.index()].written();
         // Its content written as values (ADR 0113) is never drawn.
         let values: Vec<Child> = self
             .rd()
@@ -393,7 +393,7 @@ impl Outlining<'_> {
             self.outlined(t).elems[k.index()]
                 .component_type
                 .plays(Role::ImplicitChoiceInput)
-                && self.outlined(t).elems[k.index()].node == NodeId::NONE
+                && self.outlined(t).elems[k.index()].written() == NodeId::NONE
         }) {
             return Ok(());
         }
@@ -471,7 +471,7 @@ impl Outlining<'_> {
         for k in self.rd().elem_children(t, e) {
             if self
                 .rd()
-                .is_presentation_child(self.outlined(t).elems[k.index()].node)
+                .is_presentation_child(self.outlined(t).elems[k.index()].written())
             {
                 continue;
             }
@@ -487,7 +487,7 @@ impl Outlining<'_> {
                 // One made with `extend` or `copyWithState` is an error
                 // planning boxes in its place (ANSWERS-2.2): no award here.
                 ty if ty.plays(Role::Award) => {
-                    let node = self.outlined(t).elems[k.index()].node;
+                    let node = self.outlined(t).elems[k.index()].written();
                     let d = self.dast;
                     let by_reference = node != NodeId::NONE
                         && d.attrs(node).any(|a| {
@@ -646,7 +646,7 @@ impl Outlining<'_> {
         // are the responses its whens read, and no other (ANSWERS-2.1).
         let selects = !names.is_empty() || !list_responses.is_empty();
         for &k in &considered {
-            let node = self.outlined(t).elems[k.index()].node;
+            let node = self.outlined(t).elems[k.index()].written();
             names.extend(d.children(node).iter().map(|&n| (k, n)));
             // A component written in it (`<subsetOfReals>[2,3)</subsetOfReals>`)
             // is a response of its value, as a reference to it would be
@@ -657,7 +657,7 @@ impl Outlining<'_> {
                 // is a response of its own, a response per iteration
                 // (#3680), made once in the body template.
                 if let Body::Repeat { template: tb } = el.body
-                    && el.node != NodeId::NONE
+                    && el.written() != NodeId::NONE
                     && matches!(
                         el.component_type.structure_kind(),
                         Some(StructureKind::Repeat { .. })
@@ -672,7 +672,7 @@ impl Outlining<'_> {
                         continue;
                     }
                     let mut refs = Vec::new();
-                    for &n in d.children(el.node) {
+                    for &n in d.children(el.written()) {
                         if d.kind(n) != NodeKind::Macro {
                             continue;
                         }
@@ -701,13 +701,13 @@ impl Outlining<'_> {
                         .push((x, tb, refs));
                     continue;
                 }
-                if el.node == NodeId::NONE
+                if el.written() == NodeId::NONE
                     || el.component_type.structure_kind().is_some()
                     || el.component_type.default_prop().is_none()
                 {
                     continue;
                 }
-                let tag = d.str(el.node).to_string();
+                let tag = d.str(el.written()).to_string();
                 let p = self.ar.push_ref(RefPlan::made(
                     0,
                     vec![Step::Elem(x)],
@@ -911,10 +911,9 @@ impl Outlining<'_> {
         }
         let kids = self.rd().elem_children(t, e);
         let row = |k: ElemId| self.outlined(t).elems[k.index()].clone();
-        if kids
-            .iter()
-            .any(|&k| row(k).node != NodeId::NONE && row(k).component_type.response().is_some())
-        {
+        if kids.iter().any(|&k| {
+            row(k).written() != NodeId::NONE && row(k).component_type.response().is_some()
+        }) {
             return;
         }
         let d = self.dast;
@@ -927,14 +926,14 @@ impl Outlining<'_> {
             .collect();
         for &a in &kids {
             let a_row = row(a);
-            if a_row.node == NodeId::NONE
+            if a_row.written() == NodeId::NONE
                 || !a_row.component_type.plays(Role::Award)
                 || !self.rd().elem_children(t, a).is_empty()
             {
                 continue;
             }
             macros.extend(
-                d.children(a_row.node)
+                d.children(a_row.written())
                     .iter()
                     .filter(|&&n| d.kind(n) == NodeKind::Macro)
                     .map(|&n| (n, a_row.name_scope)),
