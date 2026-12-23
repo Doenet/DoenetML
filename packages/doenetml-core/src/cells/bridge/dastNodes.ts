@@ -8,7 +8,8 @@
 /** The DAST's nodes, by the id the cells core's loader gives each
  * (`cells-core/src/dast/json.rs`): the root is 0, and every other node is
  * numbered after its contents, in the order the JSON lists them (a macro's
- * index expressions, an element's attributes' children, its children). */
+ * index expressions, an element's attributes' children, its children),
+ * an element's attributes first, as the binary encoder writes them. */
 export function dastNodes(root: any): any[] {
     const out: any[] = [root];
     const field = (o: any, key: string, f: (v: any) => void) => {
@@ -18,7 +19,15 @@ export function dastNodes(root: any): any[] {
         if (Array.isArray(list)) for (const n of list) node(n);
     };
     const node = (n: any) => {
-        for (const [key, v] of Object.entries(n)) {
+        // An element's attributes before its children, whichever the
+        // object lists first, as the binary encoder writes them
+        // (`cdast-encode.mjs`): a `<case>` the normalizer makes lists its
+        // children first (#4346).
+        const entries = Object.entries(n).sort(
+            ([a], [b]) =>
+                Number(a !== "attributes") - Number(b !== "attributes"),
+        );
+        for (const [key, v] of entries) {
             if (v === undefined) continue;
             if (key === "path" && Array.isArray(v)) {
                 for (const part of v)

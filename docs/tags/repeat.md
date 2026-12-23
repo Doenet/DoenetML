@@ -593,18 +593,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding to a fixed value: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after the load: no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
 ```
 
 ```yaml case
@@ -762,14 +750,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "no error at load: the updateValue is a button whose click silently changes nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load: the updateValue is a button"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
@@ -1413,15 +1393,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"u2\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-    cells:
-        ref: "#4120, #3462"
-        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223); and the list entry written is lost at the save-and-reload round trip"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"u2\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
 ```

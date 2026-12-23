@@ -106,6 +106,14 @@ macro_rules! scalar_ops {
             /// missing input as it reads a NaN (ADR 0046).
             #[inline(always)]
             pub fn eval(&self, cells: &[f64]) -> f64 {
+                let v = self.eval_raw(cells);
+                // A symbolic number passes only through what gives an
+                // input back as it is (#3441).
+                if self.keeps_symbolic() { v } else { crate::program::unsymbolic(v) }
+            }
+
+            #[inline(always)]
+            fn eval_raw(&self, cells: &[f64]) -> f64 {
                 match *self {
                     $(Op::$name($($in),+) => {
                         $(let $in = cells[$in.index()];)+

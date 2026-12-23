@@ -115,10 +115,21 @@ impl Display {
     /// vector of two or more, as the current core's `coords`, else the
     /// one number.
     pub fn coords_latex(&self, values: &[f64]) -> String {
+        self.coords_latex_with(values, |_| None)
+    }
+
+    /// [`Self::coords_latex`], a coordinate that is a symbolic number
+    /// written as the expression `symbolic` gives for it (#3441).
+    pub(crate) fn coords_latex_with(
+        &self,
+        values: &[f64],
+        symbolic: impl Fn(f64) -> Option<Expr>,
+    ) -> String {
+        let entry = |v: f64| symbolic(v).unwrap_or_else(|| number(v));
         match values {
-            [v] => self.number_latex(*v),
+            [v] => self.latex(&entry(*v)),
             _ => {
-                let entries = values.iter().map(|&v| number(v)).collect();
+                let entries = values.iter().map(|&v| entry(v)).collect();
                 self.latex(&Expr::Seq(SeqKind::Vector, entries))
             }
         }

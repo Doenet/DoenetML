@@ -3154,14 +3154,6 @@ expect:
     diagnostics:
         - { level: error, marks: renameTo="L" }
         - { level: error, marks: renameTo="L" }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error is at the whole tag"
-        fails:
-            - 'after the load: no error at "renameTo=\"L\""'
-            - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
-            - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
 ```yaml case

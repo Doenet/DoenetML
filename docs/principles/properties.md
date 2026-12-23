@@ -307,16 +307,6 @@ steps:
           shows: "[graph: point] [3]"
           references:
               - { ref: $coords.text, value: "(3, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3444, #3367"
-        reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $coords.text is"
-            - "after step 1 (typeMath): $ss.cellA1.text is"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): $coords.text is"
 ```
 
 ```yaml case
@@ -794,7 +784,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0]"'
     cells:
         ref: "#3075, #4587"
-        reason: "a literal index past the end of a property is silent, and the whole paragraph is one arity error"
+        reason: "a literal index past the end of a line's points is silent, a blank point"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$l.points[3]"'

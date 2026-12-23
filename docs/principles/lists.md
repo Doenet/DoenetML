@@ -2208,12 +2208,6 @@ steps:
       name: mi
       value: "9"
       expect: { shows: "(1, 2), (9, 4) [9]" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no list property"
-        fails:
-            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case
@@ -2227,7 +2221,7 @@ expect: { shows: "2, 3, 4 true" }
 expectedFailures:
     cells:
         ref: "#2987"
-        reason: "a math has no list property"
+        reason: "a numbers attribute read from a math's list (`numInCategories=\"$g[1].list\"`) takes one blank, not its entries, so the sampler has no population"
         fails:
             - 'after the load: shows'
 ```
@@ -2261,7 +2255,7 @@ expectedFailures:
             - "after step 3 (typeMath): shows"
     cells:
         ref: "#2987"
-        reason: "a math has no matrix property: an error at each reference, and the inputs show error boxes"
+        reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath)'
@@ -3193,13 +3187,6 @@ expect:
           marks: <sort><number>3</number><text>a</text></sort>
           quotes: [<number>, <text>]
           code: doenet-e0076
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message names the types, `number, text`, not the tags written"
-        fails:
-            - 'after the load: no error at "<sort><number>3</number><text>a</text></sort>"'
-            - 'after the load: unexpected error doenet-e0076 at "<sort><number>3</number><text>a</text></sort>"'
 ```
 
 ```yaml case
