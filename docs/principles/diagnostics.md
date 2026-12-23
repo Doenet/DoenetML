@@ -277,6 +277,8 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
 - A title color with too little contrast: the `<section>` spec (`section.title-contrast`).
+- A style's color with too little contrast: the `<styleDefinition>` spec
+  (`styleDefinition.contrast`).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
