@@ -2009,7 +2009,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4234"
-        reason: "a number operator given a blank is NaN"
+        reason: "a sum with one item in error is a blank, not a sum that holds it"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"

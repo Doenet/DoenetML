@@ -299,7 +299,7 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
     cells:
-        ref: "#3838, #4455, #4592"
+        ref: "#3075, #4455, #4592"
         reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
         fails:
             - "after the load: r shows"

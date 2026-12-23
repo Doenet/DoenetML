@@ -654,8 +654,8 @@ expectedFailures:
         fails:
             - "after step 5 (submit): shows"
     cells:
-        ref: "#3680"
-        reason: "a point is not made from a response that is an entry of a point list, a missing text response shows empty, not a blank, and a number isResponse shows the blank, not NaN (#2982)"
+        ref: "#3444, #3722, #3743"
+        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank"
         fails:
             - 'unexpected error cells-arity-mismatch at "<point extend=\"$a4.submittedResponse\"/>'
             - "after step 5 (submit): shows"

@@ -3675,10 +3675,10 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Related.** ANSWERS-1.2, ANSWERS-1.3.
 
-**Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice is two
-responses), #4454 (and in a repeat's first iteration it counts one response, not two), #4338 (the
-cells core doesn't record a reference to something other than an input, such as a repeat's item or a
-property, as a response).
+**Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice, or
+`<considerAsResponses>` names twice, is two responses), #4454 (and in a repeat's first iteration it
+counts one response, not two), #4338 (the cells core doesn't record a reference to something other
+than an input, such as a repeat's item or a property, as a response).
 
 **Cases.**
 
@@ -4307,6 +4307,26 @@ expect: {}
 steps:
     - { do: submit, name: "r[1].a", expect: {} }
     - { do: submit, name: "r[2].a", expect: { showsOf: [{ name: p, shows: "1 1|2 0" }] } }
+```
+
+```yaml case
+name: a number `<considerAsResponses>` names twice is one response
+principle: ANSWERS-1.2
+doenetML: |
+    <number name="n">3</number><answer name="a"><considerAsResponses>$n $n</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <p name="p">$a.submittedResponse|$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "＿|0" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3|1" }] } }
+expectedFailures:
+    js:
+        ref: "#4383"
+        reason: "the number is two responses, so `submittedResponse` names nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - "after step 1 (submit): p shows"
+            - 'after step 1 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied
