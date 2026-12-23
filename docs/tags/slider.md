@@ -592,11 +592,8 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "step=\"$st\""'
     cells:
         ref: "#4270"
-        reason: "no value, or the first one, with no info"
+        reason: "no info: that the attribute is blank is known only as it runs"
         fails:
-            - "after the load: renders s: value"
-            - "after the load: renders t: value"
-            - "after the load: renders u: value"
             - 'after the load: no info at "from=\"$f\""'
             - 'after the load: no info at "to=\"$b\""'
             - 'after the load: no info at "step=\"$st\""'
