@@ -20,4 +20,12 @@ spec! {
         doenet r#"<section><aside name="b" includeParentNumber/></section>"#;
         expect { "b.includeParentNumber" = 1, "b.number" = 1 }
     }
+
+    // Its default title is its word and number, as the current core's
+    // (CORE-REQUESTS 106); a title child is its title.
+    case "an untitled aside's title is Aside and its number" {
+        doenet r#"<aside name="a1"><p>x</p></aside><aside name="a2"><title>Mine</title><p>y</p></aside>
+                  <text name="t">$a1.title|$a2.title</text>"#;
+        expect { "t.value" = "Aside 1|Mine" }
+    }
 }
