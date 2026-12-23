@@ -606,14 +606,6 @@ doenetML: |
     <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <p name="p">$M[1][2]|$mm[2][1]|$xm[2][1]|$mi[2][1]</p><p name="q">$M.value[1][2]|$xm.value[2][1]|$mi.value[2][1]|$xm.immediateValue[2][1]</p><p name="r">$M.matrix[2][1]|$mi.matrix[2][1]</p>
 expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }, { name: r, shows: '3|3' }] }
-expectedFailures:
-    cells:
-        ref: "#2965"
-        reason: "a matrix and a matrix input have no matrix property"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[2][1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.matrix[2][1]"'
 ```
 
 ```yaml case
@@ -631,12 +623,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#2965"
-        reason: "a matrix has no matrix property"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[1]"'
 ```
 
 ```yaml case
