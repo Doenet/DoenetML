@@ -6731,8 +6731,8 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "T 2 \\frac{1}{2}" }] } }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "a label in a paragraph is not drawn"
+        ref: "#4664"
+        reason: "the label's math read through $ti.label is shown as LaTeX text with its delimiters"
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
