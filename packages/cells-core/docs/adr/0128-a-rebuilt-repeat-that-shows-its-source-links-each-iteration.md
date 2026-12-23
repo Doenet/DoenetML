@@ -117,3 +117,16 @@ A bare `$s` of a repeat whose items follow its table (a structural
 own, as such a repeat in a copied container is. An action in a case or an
 iteration no longer counts as state an extend would make anew: it writes
 its target, and an extend's is its own (REFERENCES-2.3).
+
+## Addendum: a repeat in an iteration (#3015)
+
+Decision 1 now reaches one level down and further: a repeat written in an
+iteration of a linked rebuild links its own iterations to its counterpart's
+in the source's iteration of the same position
+(`link_rows`), the path to the source, then for each repeat on the way
+its iteration (`IndexTerm::Iter` of its depth) and its element, then the
+counterpart. An extend of a repeat of graphs of points shows the source's
+points, reached through the extend's own name (`$rc[2].s[2].P`), and a
+drag of either moves both. A select or a conditional in an iteration is
+still not linked, and stays refused when it draws or holds what a reader
+changes (decision 3).

@@ -519,7 +519,13 @@ export class CellsDocument implements DoenetDocument {
                     acts.push({
                         component: change.component,
                         action,
-                        args: () => (k === 0 ? [write.arg()] : []),
+                        args: () =>
+                            k !== 0
+                                ? []
+                                : action === "updateImmediateValue" &&
+                                    write.latex
+                                  ? [write.arg(), write.latex()]
+                                  : [write.arg()],
                     }),
                 );
                 continue;
@@ -1139,7 +1145,7 @@ export class CellsDocument implements DoenetDocument {
     ):
         | { pairs: [number, number][]; points: boolean }
         | { act: { action: string; args: () => number[] } }
-        | { actions: string[]; arg: () => number }
+        | { actions: string[]; arg: () => number; latex?: () => number }
         | { reason: RefusalReason } {
         const c = bridge._componentById.get(component);
         if (c === undefined || c === NONE) {
@@ -1232,10 +1238,15 @@ export class CellsDocument implements DoenetDocument {
             // Encoded when its action runs: a tick drops a typed text no
             // cell holds (ADR 0121), and other actions may run first.
             const arg = () => encodeValue(bridge, c, edit, value) ?? NaN;
+            // LaTeX typed is sent with the edit, as the field holds it, for
+            // the core to draw and keep as typed (#3627, row 92).
+            const latex = typed
+                ? () => core.typed_text(latexOf(value)!)
+                : undefined;
             return edit === undefined ||
                 encodeValue(bridge, c, edit, value) === undefined
                 ? { reason: "invalidValue" }
-                : { actions, arg };
+                : { actions, arg, ...(latex ? { latex } : {}) };
         }
         // Opening a solution asks the host first (`revealSolution`).
         if (SOLUTIONS.has(type) && prop === "open" && value !== false) {

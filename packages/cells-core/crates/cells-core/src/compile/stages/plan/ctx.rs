@@ -1800,6 +1800,20 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
+    /// The element's compare attributes ([`crate::components::COMPARE_ATTRS`])
+    /// read where its content compares nothing (a `<boolean>` that is a
+    /// literal or a reference): they change nothing there, as in the
+    /// current core.
+    pub(crate) fn compares_nothing(&self) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        for name in crate::components::COMPARE_ATTRS {
+            self.p.rd.dast.attr(node, name);
+        }
+    }
+
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
         let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
@@ -2069,6 +2083,81 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last))
     }
 
+    /// The texts of the `<choice>` children of the `<choiceInput>` that
+    /// reference `p` names by a path of names alone, white space collapsed,
+    /// when it writes one or more and each is text alone: None otherwise.
+    pub(crate) fn ref_written_choice_texts(&self, p: RefId) -> Option<Vec<String>> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let mut texts = Vec::new();
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Element if d.str(k) == "choice" => {
+                    let text: String = d
+                        .children(k)
+                        .iter()
+                        .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                        .collect::<Option<String>>()?;
+                    texts.push(text.split_whitespace().collect::<Vec<_>>().join(" "));
+                }
+                NodeKind::Text if d.str(k).trim().is_empty() => {}
+                NodeKind::Element if d.str(k) == "label" => {}
+                _ => return None,
+            }
+        }
+        (!texts.is_empty()).then_some(texts)
+    }
+
+    /// How many coordinates the point or vector reference `p` names (its
+    /// whole, its `coords`, `head`, `tail` or `displacement`) writes
+    /// literally as its content (`<point>(1,2)</point>`: 2), nothing else
+    /// giving them; None otherwise (#4120, INTERACTION-1.6).
+    pub(crate) fn ref_written_dims(&mut self, p: RefId) -> Option<usize> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        let whole = match &plan.prop {
+            None => true,
+            Some(rp) => matches!(
+                rp.name().as_ref(),
+                "coords" | "head" | "tail" | "displacement"
+            ),
+        };
+        if !whole {
+            return None;
+        }
+        plan.prop = None;
+        let q = self.p.ar.push_ref(plan);
+        let row = self.ref_written_row(q)?;
+        let ty = row.component_type;
+        // A point's, a vector's: a type that takes its coordinates as
+        // `coords` or `displacement`.
+        if !ty
+            .def()
+            .attributes
+            .iter()
+            .any(|a| matches!(a.name, "coords" | "displacement"))
+        {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        let node = row.node;
+        if node == NodeId::NONE
+            || ["coords", "xs", "x", "y", "z", "head", "displacement"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+            || !d
+                .children(node)
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text)
+        {
+            return None;
+        }
+        let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
+        crate::compile::tuple_dims(&text)
+    }
+
     /// The tag written for the element reference `p` names by a path of
     /// names alone (a `<subsection>` of the section type): None for any
     /// other reference, or an element written nowhere.
@@ -2216,27 +2305,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if planned.is_some() {
             return planned;
         }
-        let (d, node) = (rd.dast, row.node);
-        if node == NodeId::NONE
-            || ["coords", "xs", "x", "y", "z", "extend", "copy"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
-        {
-            return None;
-        }
-        let children = d.children(node);
-        if children.is_empty()
-            || children
-                .iter()
-                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
-        {
-            return None;
-        }
-        let mt = rd.math_text(children).ok()?;
-        if mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
-            return None;
-        }
-        crate::compile::expr::tuple_entries(mt.tokens()).map(|e| e.len())
+        rd.written_dims(rt, re)
     }
 
     /// The element of the element's own template that reference `p`
@@ -3110,6 +3179,20 @@ impl PlanCtx<'_, '_> {
     /// ([`Planning::submit_label`]).
     pub(crate) fn submit_label(&mut self) -> Source {
         self.p.submit_label(self.t, self.e, false)
+    }
+
+    /// Flag attribute `name` as it applies to the element: as written on
+    /// it, else on the nearest element around it that writes it, as
+    /// `showCorrectness` is inherited; false when none does, or the
+    /// nearest writes it with a reference.
+    pub(crate) fn inherited_flag(&self, name: &str) -> bool {
+        let rd = &self.p.rd;
+        match rd.nearest_attr(self.t, self.e, name, true) {
+            Some(giver) if rd.attr_text(giver.attr).is_some() => {
+                rd.attr_flag(giver.case.unwrap_or(giver.row.node), name)
+            }
+            _ => false,
+        }
     }
 
     /// The host's word for catalog message `id` in the document's language

@@ -861,6 +861,33 @@ impl SourceReader<'_> {
         Some((at, x, plan.prop))
     }
 
+    /// Value reference `p`, planned from template `t`, as a response
+    /// reads it (#3680): at a `<conditionalContent>` each of whose cases
+    /// holds one element, all of one type, the element its chosen case
+    /// holds, through its interface (ADR 0076 §5), so the response is of
+    /// that type; else `p` itself.
+    pub(in crate::compile) fn through_cases_of_ones(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return p;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return p;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let Some(cid) = self.reactive_choice_of_ones(rt, x) else {
+            return p;
+        };
+        let mut plan = plan.clone();
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        ar.push_ref(plan)
+    }
+
     /// How many references a `<considerAsResponses>` (at `el`) holds.
     pub(in crate::compile) fn considered_count(&self, el: NodeId) -> usize {
         self.dast

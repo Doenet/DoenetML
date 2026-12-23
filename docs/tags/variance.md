@@ -66,12 +66,8 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<variance><sequence length=\"$n\"/></variance>"'
     cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop, so the info can't be seen (#4235)"
+        ref: "#4235"
+        reason: "no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<variance><sequence length=\"$n\"/></variance>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<variance><sequence length=\"$n\"/></variance>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<variance><sequence length=\"$n\"/></variance>"'
 ```

@@ -27,14 +27,6 @@
         "reason": "the button's label is sent with labelHasLatex false, so its math shows as LaTeX source",
         "fails": ["after the load: shows"]
     },
-    "reference/label.mdx#69125c3e3e": {
-        "ref": "#3293, #3001",
-        "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and draggable is neither an attribute nor a property of a label (#3001)",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$label1.draggable\""
-        ]
-    },
     "reference/label.mdx#8c009cb2ba": {
         "ref": "#3347, #2995",
         "reason": "anchor (#3347) and width (#2995) are unsupported attributes on a <textInput> in a graph: error boxes",

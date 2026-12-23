@@ -199,6 +199,21 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // change the field didn't type (the core's own value set into it) is
     // not sent back as a keystroke.
     const typedKnown = React.useRef(fromCore);
+    // Set while the field is being given the core's LaTeX (on mount, from
+    // elsewhere, or as the core's answer), until the field has drawn it:
+    // MathQuill writes it back in its own form (`x + 1` as `x+1`), and that
+    // change is the core's value, not typing, so it is what the field and
+    // the core agree on and isn't sent. A blur then commits nothing, as
+    // `DoenetViewer`'s core ignores an entry that changes nothing (row 145).
+    const showingCore = React.useRef(true);
+    const fieldLatexNow = React.useRef(fieldLatex);
+    fieldLatexNow.current = fieldLatex;
+    // Gives the field the core's LaTeX. Marked only when the field's value
+    // changes: one the same draws nothing, so nothing would clear the mark.
+    const showCore = (core: string) => {
+        if (fieldLatexNow.current !== core) showingCore.current = true;
+        setFieldLatex(core);
+    };
     // What the field has sent as typed since its last entry was answered.
     // The core's view follows the typing (its LaTeX is the expression being
     // typed), and its `rawRendererValue` is then what was sent: such a
@@ -215,8 +230,15 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         agreed.current = fromCore;
         typedKnown.current = fromCore;
         sentTyped.current.clear();
-        setFieldLatex(fromCore);
+        showCore(fromCore);
+        // `showCore` reads only refs and a state setter.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fromCore, echoed]);
+    // The field has drawn what it was given by now: its own effects, which
+    // set MathQuill's LaTeX, run before this one.
+    React.useEffect(() => {
+        showingCore.current = false;
+    }, [fieldLatex]);
 
     // A keystroke, as `DoenetViewer`'s: the LaTeX as typed goes to the
     // core (`updateRawValue`, #3359), which parses it as the input's
@@ -274,11 +296,13 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         }
         agreed.current = fromCore;
         typedKnown.current = fromCore;
-        setFieldLatex(fromCore);
         const now = mathField.current;
         if (now && now.latex() === entered && entered !== fromCore) {
+            showingCore.current = true;
             now.latex(fromCore);
+            showingCore.current = false;
         }
+        showCore(fromCore);
         // Only an answer, not the props it reads, runs this.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answered]);
@@ -528,6 +552,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                         // The field has already been redrawn at its new size.
                         slotEditing.resized();
                         if (showPreview) setTypedLatex(field.latex());
+                        if (showingCore.current) {
+                            agreed.current = field.latex();
+                            typedKnown.current = field.latex();
+                            return;
+                        }
                         sendTyped(field.latex());
                     }}
                     mathquillDidMount={(field: MathField) => {

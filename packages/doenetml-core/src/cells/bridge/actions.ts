@@ -296,15 +296,13 @@ const DIVISION: Record<string, Resolver> = {
     }),
 };
 
-/** Whether math input `c` is bound to a number: its expression a
- * constant, and what is typed is requested on its value as a number. The
- * core API asks it too. */
+/** Whether math input `c` is bound to a number: its expression holds a
+ * number, and what is typed is requested on its value as a number. One
+ * bound to a math that is constant, a formula with nothing to change it,
+ * is not: its expression holds a math, and its edit is typed as any math
+ * input's (#3627). The core API asks it too. */
 export function boundToNumber(t: CellsTable, c: number): boolean {
-    const expr = cellOf(t, c, "expr");
-    return (
-        t.core.cell_holds(expr) !== "math" ||
-        t.core.cell_class(expr) === "constant"
-    );
+    return t.core.cell_holds(cellOf(t, c, "expr")) !== "math";
 }
 
 /**
