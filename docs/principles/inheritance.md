@@ -2399,8 +2399,8 @@ steps:
               - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
 expectedFailures:
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
             - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
@@ -2435,8 +2435,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$mi": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
@@ -2498,8 +2498,8 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#2983"
-        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
 ```
@@ -2545,8 +2545,8 @@ expectedFailures:
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
     cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber from a reference that reads 0"
+        ref: "ADR 0126"
+        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```

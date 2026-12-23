@@ -4643,10 +4643,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "an entry of a list of points reads no styleNumber: blank; and no info at a styleNumber on a point drawn as text"
+        reason: "an entry of a list of points reads no styleNumber: blank"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case
