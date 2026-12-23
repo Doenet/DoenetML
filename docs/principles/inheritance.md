@@ -1565,6 +1565,8 @@ expect:
         h2: { open: false }
         h3: { open: false }
         sol: { open: false }
+    references:
+        - { ref: $ti.disabled, value: true }
 steps:
     - do: open
       name: h1
@@ -1592,9 +1594,10 @@ steps:
               sol: { open: true }
 expectedFailures:
     cells:
-        ref: "#4367"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
+        ref: "#4367, #2982"
+        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws; a text input has no disabled property"
         fails:
+            - "after the load: $ti.disabled is"
             - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
             - "after step 1 (open): shows"

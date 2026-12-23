@@ -182,8 +182,9 @@ and the margins add up to the width or more, a panel with no width gets none, an
 scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or
 `bottom`; a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as `widths`
 would with that width once per panel. `margins="auto"` is as if no margins were written. A `width`,
-`margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`) is read as not
-written, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
+`margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`), or a `widths`,
+`margins` or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read as not
+written, whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
 and a box after the side by side; from a value that can change, such as an input's, an info while it
 can't be read.
 
@@ -373,6 +374,79 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a widths with one entry that can't be read is an error at it, and read whole as not written
+principle: [sideBySide.widths, DIAGNOSTICS-2.8]
+doenetML: <sideBySide name="s" widths="30% abc 40%"><p>a</p><p>b</p><p>c</p></sideBySide>
+expect:
+    shows: a b c ⟦⟧
+    renders:
+        s: { widths: [33.333333333333336, 33.333333333333336, 33.333333333333336], margins: [0, 0] }
+    diagnostics:
+        - { level: error, marks: widths="30% abc 40%" }
+expectedFailures:
+    js:
+        ref: "#3072, #2825"
+        reason: "only the entry is read as not given, with no error and no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: widths"
+            - 'after the load: no error at "widths=\"30% abc 40%\""'
+    cells:
+        ref: "#3072, #2825"
+        reason: "only the entry is read as not given, with no error and no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: widths"
+            - 'after the load: no error at "widths=\"30% abc 40%\""'
+```
+
+```yaml case
+name: a widths with one entry from an input that can't be read is read whole as not written, with an info while it can't
+principle: [sideBySide.widths, DIAGNOSTICS-2.8]
+doenetML: |
+    <mathInput name="w" prefill="40"/>
+    <sideBySide name="s" widths="30% $(w)%"><p>a</p><p>b</p></sideBySide>
+expect:
+    shows: "[40] a b"
+    renders:
+        s: { widths: [30, 40], margins: [7.5, 7.5] }
+steps:
+    - do: typeMath
+      name: w
+      value: hello
+      expect:
+          renders:
+              s: { widths: [50, 50], margins: [0, 0] }
+          diagnostics:
+              - { level: info, marks: widths="30% $(w)%" }
+    - do: typeMath
+      name: w
+      value: "20"
+      expect:
+          renders:
+              s: { widths: [30, 20], margins: [12.5, 12.5] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "only the entry is read as not given, with no info"
+        fails:
+            - "after step 1 (typeMath): renders s: widths"
+            - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
+    cells:
+        ref: "#3010"
+        reason: "a reference in widths is refused (cells-banned), and the side by side isn't drawn"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: it is not drawn"
+            - "after the load: unexpected error cells-banned"
+            - "after step 1 (typeMath): renders s: it is not drawn"
+            - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
+            - "after step 1 (typeMath): unexpected error cells-banned"
+            - "after step 2 (typeMath): renders s: it is not drawn"
+            - "after step 2 (typeMath): unexpected error cells-banned"
+```
+
+```yaml case
 name: an extend's widths, margins and vAligns replace the source's, and the rest come from the source
 principle: [sideBySide.widths, REFERENCES-1.5]
 doenetML: |
@@ -382,9 +456,9 @@ doenetML: |
 expect:
     shows: a b c d a b c d a b c d
     renders:
-        s: { widths: [5, 10, 15, 20], margins: [5, 2], valigns: [middle, top, top, top] }
+        s: { widths: [5, 10, 15, 20], margins: [5, 2], valigns: [middle, top, top, top], gapWidth: 7.333333333333333 }
         s2: { widths: [30, 10, 22, 22], margins: [1, 3], valigns: [bottom, middle, top, bottom], gapWidth: 0 }
-        s3: { widths: [7, 8, 11, 12], margins: [1, 3], valigns: [top, bottom, top, top] }
+        s3: { widths: [7, 8, 11, 12], margins: [1, 3], valigns: [top, bottom, top, top], gapWidth: 15.333333333333334 }
 ```
 
 ```yaml case
