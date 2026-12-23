@@ -2576,15 +2576,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
-            - 'after the load: unexpected error cells-bad-index at "$s[4]"'
-            - 'after the load: unexpected error cells-bad-index at "$t[4]"'
-            - 'after the load: unexpected error cells-bad-index at "$r[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$s[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$t[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$r[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$s[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$t[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$r[4]"'
 ```
 
 ```yaml case
@@ -2808,9 +2799,9 @@ expectedFailures:
             - 'after the load: no error at "$a[1]"'
             - 'after the load: no error at "$b[3]"'
             - 'after the load: no error at "$c"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sequence length=\"$a[1]\"/>": ''<sequence>#2'''
             - 'after the load: unexpected error cells-no-entry at "<sequence length=\"$b[3]\"/>": ''$b[3]'' can '
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"v\"><math>$v</'
+            - 'after the load: unexpected error doenet-e0005 at "<sequence length=\"$a[1]\"/>"'
 ```
 
 ```yaml case
@@ -2839,12 +2830,6 @@ expectedFailures:
             - 'after the load: p2 shows'
             - 'after the load: unexpected error doenet-e0005 at "$l.numItems"'
             - 'after the load: unexpected error doenet-e0005 at "$m.numItems"'
-    cells:
-        ref: "#4627"
-        reason: "two lists reading each other are boxes with no error"
-        fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
 ```
 
 ## Tier 3

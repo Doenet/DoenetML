@@ -741,12 +741,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "( x^{2} + 1, 1 )" }
-expectedFailures:
-    cells:
-        ref: "#4293"
-        reason: "the function is read as 0"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### function.piecewise-piece: a function in a `<piecewiseFunction>` is the piece on its domain

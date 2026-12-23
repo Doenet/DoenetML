@@ -2136,9 +2136,6 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$a[2]\"/>"'
 ```
 ```yaml case
 name: in a repeat, an operator over numbers one of which a list doesn't have is a blank, one over maths holds the blank, and a count counts it

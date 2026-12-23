@@ -2125,14 +2125,6 @@ expect:
         - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
         - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
         - { level: warning, marks: <mathList>$x.nothere 2</mathList>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message doesn't quote the reference as written: `component 'x' has no prop 'nothere'`"
-        fails:
-            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
-            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$x.nothere"'
 ```
 
 ```yaml case
@@ -2197,20 +2189,15 @@ expectedFailures:
         ref: "#4575, #4280, #4576"
         reason: "the input is shown with no error, the comma math's error marks the whole list, and a repeat over a list holding an input, a comma math or an error is refused"
         fails:
-            - 'after the load: l1p shows'
             - 'after the load: l3p shows'
             - 'after the load: l5p shows'
             - 'after the load: l6p shows'
             - 'after the load: l8p shows'
-            - 'after the load: r1 shows'
             - 'after the load: r3 shows'
-            - 'after the load: i1 shows'
             - 'after the load: r5 shows'
             - 'after the load: r8 shows'
-            - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<math>1, 2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l1\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l3\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l5\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
@@ -3440,10 +3427,6 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - 'after the load: no error at "displayDigits=\"3\""'
-            - 'after the load: no error at "splitSymbols=\"false\""'
-            - 'after the load: no error at "draggable"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l2\" type=\"number\" splitSymbols=\"false\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l3\" draggable>1 2</list>": attribute '''
 ```
 
 ```yaml case

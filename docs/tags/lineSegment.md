@@ -180,7 +180,6 @@ expectedFailures:
         ref: "#3441"
         reason: "the coordinate that isn't a number is NaN, and so are the length and the midpoint's first coordinate"
         fails:
-            - "after the load: $s.endpoints[1] is"
             - "after the load: $s.length is"
             - "after the load: $s.midpoint is"
 ```

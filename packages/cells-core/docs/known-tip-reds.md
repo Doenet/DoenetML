@@ -1,9 +1,9 @@
 # Known reds on the tip of `claude/cells-exit`
 
-The integrator (stream 14) keeps this list. There is one line for each test or case that is red on
-the current tip, and one for each regression that a cells marker currently hides. The integrator
-updates it every hourly pass, and when a stream reports a fix. Before you push, check your red
-against this list: a red listed here is not yours to chase.
+The integrator (stream 14) keeps this list. It has one line for each test or case that is red on
+the current tip, and one for each regression that a cells marker hides. The integrator updates it
+every hourly pass, and when a stream reports a fix. Before you push, check your red against this
+list. A red listed here is not yours to chase.
 
 **Status** is one of: _routed_ (sent to the owner, no reply yet), _owned_ (the owner has taken it),
 _fixing_ (a fix is in progress), _fixed in `sha`_ (fixed, to be confirmed on the next pass) or
@@ -11,42 +11,63 @@ _decided_ (an accepted divergence, with its reference).
 
 **Confirmed** is the time (UTC) and tip of the last integrator pass that saw the red.
 
+A red you see that isn't here may come from stale builds. For example, the select spec showing
+`doenet-w0145` where `doenet-e0099` is expected means a stale parser `dist`. Rebuild the wasm (pkg
+and pkg-test) and run `npm run test:before -w @doenet/doenetml-worker-javascript` first.
+
 ## Red on the tip
+
+The integrator no longer re-records a regression to keep the tip clean. These cases fail until
+their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| cargo `components::tests::the_core_names_no_type`: `compile/ir/record.rs:749` (`planned_as == ComponentType::Text`) | e3fe4e585 | stream 2 | fixed in the commit that adds this note (a contract query) | reported by stream 21, 2026-12-23 17:06, tip 254c9af36 |
-| `principles/screening.test.ts`: `propertyTypesAtLoad.md` lists every test it covers (`:38`, tagged TYPES-2.6, test is TYPES-2.5) | main merge 592d64ab9 | stream 6 | routed | 2026-12-23 16:50, d24e284c9 |
-| `principles/screening.test.ts`: `select.md` lists every test it covers (`:72`, the test now starts on line 2783) | main merge 592d64ab9 | stream 6 | routed | 2026-12-23 16:50, d24e284c9 |
-| `principles/runCase.test.ts` (cells): "an edit typed and not entered" (`mi shows "[x + 1]"`) | e69079684 (#3627) | prototype team | owned: the core is right, and the two-line expectation change is posted on #4042 | 2026-12-23 16:50, d24e284c9 |
-| `lists.md` "a point in a list of points keeps its properties" (`$l[1].styleNumber` shows ＿, expected 2) | unknown | unassigned | reported by stream 3, to bisect | not yet confirmed by the integrator |
+| `principles/copies.md` "a copy of a name in a case is made again from that case after a reload": the refusal is lifted, but after step 1 (typeMath) it shows `m: [7] m: [7]`, expected `m: [1] m: [7]` | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/visibility.test.ts` under exam flags, for `copies.md` "a copy of a name in a case…" and both "a copy made as its source's case changes…" cases: "2 branches of a `<conditionalContent>` at once (at most 1)" | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/diagnostics.md` "a collect from a case not made is an info that follows the case" and `tags/collect.md` "a graph in a case is collected while the case is shown": `cells-unsupported`, a `<section>` (a `<graph>`) in a branch interface, at the conditional | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/lists.md` "a collect of values is read as its entries by each kind of parent", "hidden content between an entry and its list…" and `principles/values.md` "a list of two repeats keeps each iteration's display settings": `cells-unsupported`, "a `<repeat>`, `<collect>` or `<sequence>` whose count a value gives beside other items of a typed `<list>`…" | 49ea8d781 (#4176) | stream 11 | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/references.md` "names in a list are reached through an extend of a group holding it…": `cells-arity-mismatch` at `<list name="ne" extend="$nl"/>` ("expects 1 cell(s) but the reference supplies 33") | 49ea8d781 (#4176) | stream 11 | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/actions.md` "what is chained to an action runs though the action hid its own case": the refusal is lifted, but each step has `doenet-w0223` ("this `<updateValue>` changes nothing…") with no node | 64be4adfb | stream 9 (stream 4 if stream 9 has retired) | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/properties.md` "a chain after a literal index past the end the DoenetML fixes, or below 1, is an error": no error at `$pg.vertices[4].x.latex`, `$pl[5].x.latex`, `$v.xs[3].text` | 2d1a5978b (#4417) | session …4aqzUcVxtVYfb5A2h | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/choices.md` "a case or option that copies one it is in is a cycle, an error, and the rest loads": does not load (wasm "memory access out of bounds"; natively a stack overflow) | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
+| `principles/choices.md` "a name after a tag made from a select is its property…": step 1 (load) is "the core planned an element it cannot build (a core bug): a `<math>` that was never parsed" | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
+| `principles/choices.md` "with large parameters, a count is rounded up only within their floating point…": `<sequence to="1000+0.3" step="0.1">` is refused ("more than 1000 numbers"), and `$f[1]` is blank | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
+| `principles/copies.md` "a copy of a math's value keeps how the math was simplified…": `<math copy="$m.value"/>` is now refused ("a prop that is not one value"), where only `$mc.simplify` was | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
+| `principles/inheritance.md` "a function drawn as text is in its paragraph's text color…": `e` renders in `#D4042D`, expected black | between d24e284c9 and 96b477036 (candidates 1d65cb7fb, 7a3e384d8) | stream 13 (styles) | routed | 2026-12-23 18:50, 28cae2274 |
+| `principles/runCase.test.ts` (cells) "a whole regular polygon dragged": the self-test expects the drag to throw a `TypeError`, and the drag now runs (`$s.center is [[0,0]], expected "(1,1)"`) | unknown | prototype team | routed | 2026-12-23 18:50, 28cae2274 |
+| `pretext/pretextParity.test.ts`: `guides/check-accessibility.mdx#c7c4ee333c`, `reference/abs.mdx#538eac7456`, `reference/choiceInput.mdx#bec8664973`, `reference/conditionalContent.mdx#7f6f16dcb7`: the graph placeholder's description renders its math as `x^2`, or a blank, or nothing, where the current core gives `x²` and `＿` | 1ac0ff163 (#2952) | session …4mB6Ty5r1jsQFLFz7 | routed | 2026-12-23 18:50, 28cae2274 |
 
 ## Regressions a cells marker hides
 
-The integrator re-recorded these cases' cells markers before this list existed, so that the tip
-would stay clean. Each is a regression routed to its owner. When the fix lands, the marker shows
-an unexpected pass, or the lines below drift, and the integrator clears them.
+The integrator re-recorded these markers before this list existed. Each is a regression routed to
+its owner. When the fix lands, the marker shows an unexpected pass, or its lines drift, and the
+integrator clears them.
 
 | Case | Since | Owner | Status |
 | --- | --- | --- | --- |
-| `tags/conditionalContent.md`: "a condition beside cases is ignored, with a warning at it" and "a condition that is one reference, ignored beside cases, is a warning at the condition" (`cells-unsupported-attribute` on `condition`) | e7bb441eb | stream 3 | fixing (in stream 3's next push) |
 | `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`) | fc9420adf | stream 11 | routed |
 | `lists.md` "a list operator's results are read as its entries by each kind of parent…" (`cells-arity-mismatch` at `<list type="number">$which</list>`) | 5477df1d0 | stream 11 | routed |
-| `lists.md` "hidden content between an entry and its list…" and "in a shuffle, a hidden repeat around an item…" (`cells-arity-mismatch` at a sort or shuffle of a hidden `repeatForSequence`) | likely 5477df1d0 | stream 11 | routed |
-| `answers.md` "each written list award compares with the list input entry by entry…" (`$q30.creditAchieved` is 0, for an unordered math list award) | older: a literal relation in a math list was blank, exposed once an award's list was read as its entries | stream 2 | fixed in bedb08078 (marker re-recorded to q17) |
-| `tags/repeat.md` "in an award, isResponse designates each iteration" (`$v` unknown, w0104; shows 0) | older than that range: a when read an iteration's names from outside it | stream 2 | fixed in the commit that adds this note (marker retired) |
-| `copies.md` "a copy made as its source's case changes…" (`cells-unsupported`: a `<p>` in a branch interface) | likely f9d36313e (#3840) | stream 21 | routed via stream 2 |
+| `lists.md` "in a shuffle, a hidden repeat around an item…" (`cells-arity-mismatch` at a shuffle of a hidden `repeatForSequence`) | likely 5477df1d0 | stream 11 | routed |
 | `tags/polygon.md`, `tags/lineSegment.md` "an index from an input reaches…" and `tags/conditionalContent.md` "what is entered in an extend's case…" (shows `( ＿, ＿ )` where ＿ is expected) | likely 7b3196d15 or f63ea24c3 (#3447, #2989) | unassigned | to bisect |
-| `lists.md` "what is typed in an entry of a reference to a group holding a collect of inputs…" (`cells-unsupported` at `$al1b`) | surfaced by 9d22872b3; cause is #3868 linking | stream 3 | owned (handed over by stream 9; stream 9's 7a3e384d8 records the marker) |
-| `values.md` "a reference past a repeat's end among a list's items…" (`cells-request-lands-nowhere` at `bindValueTo="$a[2]"`) | 24ba977fa or 30307ce53 (#3178) | stream 4 | routed |
+| `lists.md` "what is typed in an entry of a reference to a group holding a collect of inputs…" (`cells-unsupported` at `$al1b`) | surfaced by 9d22872b3; cause is #3868 linking | stream 3 | owned (the marker has no duplicate lines) |
 
-## Fixed, to clear on the next pass
+## Cleared in pass 13 (28cae2274)
 
-| Case | Fixed in | Note |
-| --- | --- | --- |
-| `types.md` "responses a select in an award makes are not typed…" and "a tag made from an answer whose responses aren't typed…" (`cells-uncopyable-type`) | bc78c5492 (stream 2) | stream 2 pruned the marker lines |
-| `inheritance.md` "a paragraph's style colors its own words…" (textColor `#2963FF`) | 2d6e90f52 (stream 13) | drop the cells marker if it passes |
-| `tags/choiceInput.md` "with selectMultiple, an entry of the lists replaces the choice it held" (lands-nowhere warning) | ba5585c85 (stream 1) | drop the warning lines; #3695 remains |
+- `tags/conditionalContent.md`, the two "a condition … beside cases" cases: fixed in db7d188af
+  (stream 3).
+- `copies.md` "a copy made as its source's case changes…" (both): the `<p>` in a branch interface
+  is no longer refused (fe6d97f42); see the visibility row above.
+- `values.md` "a reference past a repeat's end among a list's items…": the lands-nowhere lines no
+  longer happen.
+- `tags/choiceInput.md` "with selectMultiple…": the lands-nowhere lines are dropped (ba5585c85);
+  #3695 remains.
+- `answers.md` q30 (bedb08078, stream 2) and `tags/repeat.md` "in an award, isResponse…"
+  (stream 2): fixed, with the markers re-recorded by stream 2.
+- `lists.md` "a point in a list of points keeps its properties" (styleNumber): passes on the tip,
+  likely fixed by 1d65cb7fb.
+- The cargo `the_core_names_no_type` (c5bc2891b), the two screening records and the editMath
+  self-test (6ac681605): pass on the tip.
+- The lib fold spec "no operands…" (reported by stream 3): passes on the tip (lib 496/496).
 
 ## Decided, not regressions
 
@@ -54,3 +75,6 @@ an unexpected pass, or the lines below drift, and the integrator clears them.
   warning is deliberate until #3819 lands (stream 4).
 - `answers.md` "one value, a tuple, a set…": cells emits no run-time info for a list typed into a
   non-list answer, because its diagnostics are compile-stage (stream 2).
+- `properties.md` "a property after an entry of a list or a collect…" and "a chain through an index
+  from an input…": since 2d1a5978b, the `doenet-i0054` infos at an index a reader enters are the
+  #3949 divergence (ADR 0013), recorded in their markers.

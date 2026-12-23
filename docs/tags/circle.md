@@ -1007,7 +1007,6 @@ expectedFailures:
         ref: "#4062, #3441"
         reason: "the coordinate that isn't a number is NaN, and the circle moves"
         fails:
-            - "after the load: $c.center is"
             - "after step 1 (drag): $c.center is"
 ```
 

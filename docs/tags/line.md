@@ -1454,7 +1454,6 @@ expectedFailures:
         ref: "#4062, #3441"
         reason: "the coordinate that isn't a number is NaN, and the line moves"
         fails:
-            - "after the load: $l.points[1] is"
             - "after step 1 (drag): $l.points[1] is"
             - "after step 1 (drag): $l.points[2] is"
             - "after step 2 (drag): $m.points[1] is"

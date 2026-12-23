@@ -809,16 +809,12 @@ expectedFailures:
             - "after the load: hm2 shows"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - "after step 1 (typeMath): ht shows"
-            - "after step 1 (typeMath): renders t: text"
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 2 (typeMath): hm shows"
             - "after step 2 (typeMath): renders m: text"
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - "after step 3 (typeMath): ht2 shows"
-            - "after step 3 (typeMath): renders t2: text"
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
             - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 4 (typeMath): hm2 shows"
@@ -2370,8 +2366,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "styleNumber=\"$n\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$uv.styleNumber"'
 ```
 
 ```yaml case
@@ -2419,23 +2413,8 @@ expectedFailures:
         ref: "#2983, #4307, #4227"
         reason: "styleNumber isn't a property and there is no info (#2983); a styleNumber from a reference stays as it was loaded (#4307); no text color is sent for a text (#4227)"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"$n\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders c: style.lineColor"
-            - "after step 1 (typeMath): renders t: textColor"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$t.styleNumber"'
 ```
 
 ```yaml case
@@ -3617,16 +3596,8 @@ expectedFailures:
         ref: "#4227, #2983"
         reason: "no text color is sent for a <text>, or a <function> or a <point> drawn as text (#4227); no info at a styleNumber outside a graph (#2983)"
         fails:
-            - "after the load: renders t: textColor"
-            - "after the load: renders t: textColorDarkMode"
-            - "after the load: renders f: textColor"
             - "after the load: renders P: textColor"
-            - 'after the load: no info at "styleNumber=\"5\""'
-            - "after step 1 (typeMath): renders t: textColor"
-            - "after step 1 (typeMath): renders t: textColorDarkMode"
-            - "after step 1 (typeMath): renders f: textColor"
             - "after step 1 (typeMath): renders P: textColor"
-            - 'after step 1 (typeMath): no info at "styleNumber=\"5\""'
 ```
 
 ```yaml case
@@ -4988,7 +4959,6 @@ expectedFailures:
         reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
 ```yaml case
@@ -5001,15 +4971,6 @@ doenetML: |
     <p>[$nl] [$pl] [$cs] [$srt] [$shf] [$col] [$int] [$sub] [$spn]</p>
     <p>[<list extend="$nl"/>] [<sort extend="$srt"/>]</p>
 expect: { shows: "a 11 12 b [] [] [] [] [] [] [] [] [] [] []" }
-expectedFailures:
-    cells:
-        ref: "#2982, #3015"
-        reason: "hide isn't supported on a <substitute> or a <samplePrimeNumbers>, and a hidden <sort> and <shuffle> are drawn; each is drawn, and so is the reference to it; $col is refused (cells-uncopyable-type)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<substitute name=\"sub\" match=\"x\" replacement=\"y\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<samplePrimeNumbers name=\"spn\" hide/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
 ```
 
 ```yaml case
@@ -5041,12 +5002,6 @@ doenetML: |
     <p>[$sel.t1] [$sel.t2] [$rep[1]] [$rep[2].v] [$nl[1]] [$srt[1]]</p>
     <p>[$grp.P] [$P.x] [$nl.numItems]</p>
 expect: { shows: "[a] [b] [r1] [2] [1] [1] [( 1, 2 )] [1] [2]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a hidden <sort> is drawn, with no diagnostic"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5077,11 +5032,6 @@ expectedFailures:
         reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$x2.tin"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x2\" extend=\"$selh\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$x2.tin"'
 ```
 
 ```yaml case
@@ -5093,15 +5043,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[y]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <answer>: the answer is drawn, with an error box, and $a shows it again"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
-            - 'after step 1 (submit): shows'
-            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" hide><mathInput prefill=\"y\"/><award>'
 ```
 
 ```yaml case
