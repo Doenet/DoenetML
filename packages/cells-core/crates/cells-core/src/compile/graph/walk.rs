@@ -671,9 +671,17 @@ impl<'c> Stamp<'c> {
                 return (vec![Some(s)], Label::new());
             }
             if crate::components::derived::indexed_in_handle(op) {
+                // A derived prop that holds a math is one, as a build
+                // types its slot (`derived`): its first entry is inside
+                // that math (`$m.list[2]`, #2987).
+                let held_math = crate::components::derived::holds(op) == 1;
                 let (mut nodes, mut label) = (vec![Some(node)], label);
-                for entry in &entries {
-                    (nodes, label) = self.entry_of(&nodes, entry, label, t);
+                for (i, entry) in entries.iter().enumerate() {
+                    (nodes, label) = if i == 0 && held_math && entry.in_handle() {
+                        self.entry_in_math(node, entry, label, t)
+                    } else {
+                        self.entry_of(&nodes, entry, label, t)
+                    };
                     self.walking = p;
                 }
                 return (nodes, label);
@@ -844,17 +852,7 @@ impl<'c> Stamp<'c> {
             None
         };
         if let Some(expr) = self.math_target(node) {
-            let (index, index_label) = match cell {
-                Some(c) => c,
-                None => {
-                    let k = self.index_value(&entry.index, t);
-                    (self.constant(k as f64), Label::new())
-                }
-            };
-            let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, index]);
-            self.label(s, expr, &label);
-            self.label(s, index, &index_label);
-            return (vec![Some(s)], Label::new());
+            return self.entry_of_math(expr, cell, entry, label, t);
         }
         match cell {
             Some((index, index_label)) => (
@@ -872,6 +870,47 @@ impl<'c> Stamp<'c> {
                 _ => (vec![None], label),
             },
         }
+    }
+
+    /// Entry `entry.index` inside math `expr`: its projection, with the
+    /// index `cell` when the index is a cell's.
+    fn entry_of_math(
+        &mut self,
+        expr: GraphNode,
+        cell: Option<(GraphNode, Label)>,
+        entry: &EntryIndex,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        let (index, index_label) = match cell {
+            Some(c) => c,
+            None => {
+                let k = self.index_value(&entry.index, t);
+                (self.constant(k as f64), Label::new())
+            }
+        };
+        let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, index]);
+        self.label(s, expr, &label);
+        self.label(s, index, &index_label);
+        (vec![Some(s)], Label::new())
+    }
+
+    /// Entry `entry.index` inside `node`, a derived prop that holds a
+    /// math (`entry_in_handle` of a node known to be one).
+    fn entry_in_math(
+        &mut self,
+        node: GraphNode,
+        entry: &EntryIndex,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        let cell = if entry.index.is_dynamic() {
+            let (index, index_label) = self.dynamic_index(&entry.index, t);
+            Some((self.or_missing(index), index_label))
+        } else {
+            None
+        };
+        self.entry_of_math(node, cell, entry, label, t)
     }
 
     /// The nodes a walk labelled `label` names, by its port or the type's
