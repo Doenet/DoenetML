@@ -32,8 +32,6 @@
 *@allowedErrorIsAbsolute           #2866
 *@angleThreshold                   #2866
 *@caseInsensitiveMatch             #2866
-*@componentType                    #2866
-*@condition                        #2866
 *@controlOrder                     #2866
 *@controlsPosition                 #2866
 *@derivVariable                    #2866
@@ -71,7 +69,6 @@
 *@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
-*@renderAsMath                     #2866
 *@renderMode                       #2866
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
@@ -82,7 +79,6 @@
 *@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@updateWith                       #2866
-*@valueOnNaN                       #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@xTickScaleFactor                 #2866
@@ -481,7 +477,6 @@ indexOf@asList                     #2866
 indexOf.numItems                   #2866
 intComma.math                      #2866
 intComma.text                      #2866
-integer@convertBoolean             #2866
 integer.latex                      #2866
 integer.math                       #2866
 integer.text                       #2866

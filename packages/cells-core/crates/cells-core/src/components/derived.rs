@@ -815,6 +815,18 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::Number], "renderAsMath", "false"),
     echo_choice(&[ComponentType::Number], "positionFromAnchor", POSITIONS),
     echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
+    // How a value drawn as math is typeset, as written (inline by
+    // default), what its view reads (#2866), as a `<math>`'s.
+    echo_choice(
+        &[
+            ComponentType::Interval,
+            ComponentType::SubsetOfReals,
+            ComponentType::Matrix,
+            ComponentType::ElectronConfiguration,
+        ],
+        "renderMode",
+        &["inline", "display"],
+    ),
     // A text operator's characters, words and comma-separated items, as a
     // `<text>`'s (#2988).
     shape_row(

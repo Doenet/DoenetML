@@ -167,6 +167,10 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     // A conditional's one case written on itself (`condition`), its
     // feedback form's too (outline/choice.rs, #3765).
     ("conditionalContent", &["condition"]),
+    // A case's condition, which its conditional reads (outline/choice.rs).
+    ("case", &["condition"]),
+    // What a collect gathers, read where it settles (`CollectsByAttr`).
+    ("collect", &["componentType"]),
     (
         "aside",
         &[
