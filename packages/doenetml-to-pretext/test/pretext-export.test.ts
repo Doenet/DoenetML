@@ -1843,10 +1843,7 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"&#x3C;m>x+y&#x3C;/m>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "the cells core sends a derivative with no props, so it exports as missing (CORE-REQUESTS row 143)",
-    )("<derivative> renders as m", async () => {
+    it("<derivative> renders as m", async () => {
         source = `<function name="f" variable="x">x^2</function><derivative>$f</derivative>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
@@ -1908,10 +1905,7 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<m>\\text{Ca} \\text{F}_{2}</m>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "the cells core sends a function's LaTeX as missing (CORE-REQUESTS row 130, #3645)",
-    )("<function> renders as m", async () => {
+    it("<function> renders as m", async () => {
         source = `<function variable="x">x^2</function>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
