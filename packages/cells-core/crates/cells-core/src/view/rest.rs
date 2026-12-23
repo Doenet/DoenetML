@@ -58,6 +58,17 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     let text = match children_of_type(doc, c, "shortDescription").last() {
+        // Its value: its children as text, as the current core writes
+        // them (`x²`, CORE-REQUESTS row 181).
+        Some(&k)
+            if doc
+                .children(k)
+                .any(|ch| matches!(ch, crate::document::Child::Component(_)))
+                && doc.prop_cells(k, "value").is_some_and(|c| !c.is_empty()) =>
+        {
+            shown_text(r, k);
+            r.text(k, "value")
+        }
         Some(&k) => shown_text(r, k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
     };

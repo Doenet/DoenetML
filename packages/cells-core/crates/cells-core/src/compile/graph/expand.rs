@@ -351,7 +351,10 @@ impl<'c> Stamp<'c> {
                     self.set(
                         s,
                         Def::op(
-                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath { writes: false })),
+                            GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: false,
+                                symbolic: false,
+                            })),
                             vec![target],
                         ),
                     );
@@ -737,9 +740,14 @@ impl<'c> Stamp<'c> {
             .collect();
         // The flags that hold port `pi` of element `comp`.
         let flags_at = |comp: &(TemplateId, ElemId), pi: usize| -> Vec<(GraphNode, Option<u32>)> {
+            let n_table = self.c.plans.templates[comp.0.index()]
+                .row(comp.1)
+                .component_type
+                .prop_defs()
+                .len();
             held_by[comp]
                 .iter()
-                .filter(|(_, _, spares)| !spares.contains(&(pi as u16)))
+                .filter(|(_, _, spares)| !crate::compile::ir::spared(spares, n_table, pi))
                 .map(|&(f, need, _)| (f, need))
                 .collect()
         };
@@ -771,11 +779,15 @@ impl<'c> Stamp<'c> {
         {
             None => true,
             Some((Comp::Made(_), _)) => false,
-            Some((Comp::Elem(ot, oe), _)) => {
+            // Held alike only where the flags hold the port it names: a
+            // value drawn at its anchor that `fixLocation` holds spares its
+            // value (a point's `<label>`).
+            Some((Comp::Elem(ot, oe), tpi)) => {
                 (ot, oe) == comp
-                    || flags_of
+                    || (flags_of
                         .get(&(ot, oe))
                         .is_some_and(|f| Some(f) == flags_of.get(&comp))
+                        && !flags_at(&(ot, oe), tpi).is_empty())
             }
         };
         let copy = |target| Def::op(GraphOp::Spec(OpSpec::Copy), vec![target]);

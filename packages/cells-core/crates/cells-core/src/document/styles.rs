@@ -18,9 +18,14 @@ impl Document {
                 .map(|&k| self.cells[k.index()])
         };
         let set = |v: Option<f64>| v.is_some_and(|v| v != 0.0 && !v.is_nan());
-        value(ty.prop_index("draggable")) != Some(0.0)
-            && !set(value(ty.hold_prop(0)))
-            && !set(value(ty.hold_prop(1)))
+        // A value drawn at its anchor holds its flag as an echo (ADR 0124).
+        let draggable = match ty.prop_index("draggable") {
+            Some(pi) => value(Some(pi)),
+            None => self
+                .echo_cell(c, "draggable")
+                .map(|k| self.cells[k.index()]),
+        };
+        draggable != Some(0.0) && !set(value(ty.hold_prop(0))) && !set(value(ty.hold_prop(1)))
     }
 
     /// The style number of `c` (INHERITANCE-1.5): the nearest of it and its referents

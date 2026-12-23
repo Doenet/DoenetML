@@ -39,6 +39,11 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("label".into(), text.into());
     label_element(r, c, &mut out);
     description_element(r, c, &mut out);
+    // Its short description, which its one input shows too (#4249).
+    out.insert(
+        "shortDescription".into(),
+        super::rest::short_description(r, c).into(),
+    );
     // Written `inline`, it flows with the sentence whatever input it holds,
     // as the current core's answer does (answerChecksTag: an inline answer
     // holding a block choice input).
@@ -201,10 +206,24 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // or types (#2996).
     let untouched = prop_cell(r.doc, c, "valueChanged").is_none_or(|k| r.cell(k) != 1.0)
         && prop_cell(r.doc, c, "immediateValueChanged").is_none_or(|k| r.cell(k) != 1.0);
-    let prefill_latex = r
-        .doc
-        .attr_text(c, "prefillLatex")
-        .filter(|_| untouched && typing.is_none());
+    // A reference there shows the LaTeX the element it names writes: an
+    // `<m>`'s as written, a `<math>`'s (#2996).
+    let named_latex = |r: &mut Reader<'_>| {
+        let at = crate::components::inputs::math_input::PREFILL_LATEX;
+        let k = r.doc.components.linked(c, at).next()?;
+        if is_display_math(r.doc, k) {
+            Some(r.md_latex(k))
+        } else if is_tag(r.doc, k, "math") {
+            Some(r.math_latex(k))
+        } else {
+            None
+        }
+    };
+    let prefill_latex = match r.doc.attr_text(c, "prefillLatex") {
+        Some(text) => Some(text),
+        None => named_latex(r),
+    }
+    .filter(|_| untouched && typing.is_none());
     // Its value shows rounded by its display settings, 10 significant
     // digits and no small number as zero where it writes none, as the
     // current core's math input (#3630).
@@ -646,13 +665,13 @@ pub(crate) fn label_element(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 /// its own) has its answer's, as its label is (ADR 0077).
 pub(crate) fn description_element(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
-    let owner = match doc.parent(c) {
-        Some(parent)
-            if doc.components.dast_node[c.index()] == NodeId::NONE
-                && is_tag(doc, parent, "answer") =>
-        {
-            parent
-        }
+    // Its own, else, as an answer's one input, the answer's (#4249).
+    let made = (doc.components.dast_node[c.index()] == NodeId::NONE)
+        .then(|| doc.parent(c))
+        .flatten()
+        .filter(|&p| is_tag(doc, p, "answer"));
+    let owner = match made.or_else(|| sole_input_of(doc, c)) {
+        Some(parent) if kept_child(doc, c, "description").is_none() => parent,
         _ => c,
     };
     if let Some(own) = kept_child(doc, owner, "description")
@@ -734,7 +753,11 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(is_name) = doc.attr_text(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
     {
-        return written_label(r, c).unwrap_or_else(|| name_as_label(doc, c));
+        // The property, which a write changes; a clone's or a copy's
+        // that names nothing of its own reads its referent's name.
+        return written_label(r, c, true)
+            .filter(|l| !l.is_empty())
+            .unwrap_or_else(|| name_as_label(doc, c));
     }
     if let Some(referent) = doc.components.referent(c) {
         return label_of(r, referent);
@@ -752,15 +775,19 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     if let Some(answer) = sole_input_of(doc, c) {
         return label_of(r, answer);
     }
-    written_label(r, c).unwrap_or_default()
+    written_label(r, c, false).unwrap_or_default()
 }
 
-/// A button's or an input's `label` property, where its label is a value
-/// an `updateValue` may change (#2984): its name made a label, or empty
-/// where nothing else gives one (`plan_label`).
-fn written_label(r: &mut Reader<'_>, c: CompIdx) -> Option<String> {
+/// The `label` property, where the label is a value a reader or an
+/// `updateValue` may change (#2984): its name made a label (`named`), on
+/// any type with one, or a button's or an input's empty label where
+/// nothing else gives one (`plan_label`).
+fn written_label(r: &mut Reader<'_>, c: CompIdx, named: bool) -> Option<String> {
     let ty = r.doc.component_type(c);
-    if !(ty.is_button() || ty.is_input()) || ty.prop_index("label").is_none() {
+    let pi = ty.prop_index("label")?;
+    if ty.prop_defs()[pi].from != crate::components::PropFrom::Display
+        || !(named || ty.is_button() || ty.is_input())
+    {
         return None;
     }
     Some(r.text(c, "label"))
@@ -820,6 +847,16 @@ fn sole_input_of(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
 pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
+    // A label of one literal text holds it as a value a write through the
+    // label changes (`<textInput>$P.label</textInput>`, #3398): drawn as
+    // its value, which the view follows.
+    if is_tag(doc, c, "label")
+        && matches!(&doc.children(c).collect::<Vec<_>>()[..], [Child::Text(_)])
+        && let Some(cell) = prop_cell(doc, c, "value")
+        && !r.cell(cell).is_nan()
+    {
+        return r.text(c, "value");
+    }
     let mut out = String::new();
     for child in doc.children(c) {
         let piece = match child {
@@ -892,10 +929,12 @@ fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     if is_tag(doc, c, "_fractionInputComponent") {
         return doc.attr_text(c, "part").unwrap_or_default();
     }
-    if doc.components.dast_node[c.index()] == NodeId::NONE
-        && let Some(parent) = doc.parent(c)
-        && is_tag(doc, parent, "answer")
-    {
+    // The input an answer makes, or its one input (#4249): the answer's.
+    let made = (doc.components.dast_node[c.index()] == NodeId::NONE)
+        .then(|| doc.parent(c))
+        .flatten()
+        .filter(|&p| is_tag(doc, p, "answer"));
+    if let Some(parent) = made.or_else(|| sole_input_of(doc, c)) {
         return match kept_child(doc, parent, "shortDescription") {
             Some(k) => super::rest::shown_text(r, k),
             None => doc

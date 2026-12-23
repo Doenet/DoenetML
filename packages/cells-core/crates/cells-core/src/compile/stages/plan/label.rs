@@ -9,9 +9,9 @@ use crate::compile::*;
 impl Planning<'_> {
     /// Plan the `label` prop of element `e`, as the current core's label
     /// is found: its last `<label>` child's text; else its `label`
-    /// attribute; else an extend's or a copy's referent's label; else, with
-    /// `labelIsName`, its name made a label, a value a reader may change
-    /// (`<textInput>$P.label</textInput>`); else empty.
+    /// attribute; else, with `labelIsName`, its name made a label, a value
+    /// a reader may change (`<textInput>$P.label</textInput>`); else an
+    /// extend's or a copy's referent's label; else empty.
     pub(super) fn plan_label(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Elem {
             node,
@@ -84,10 +84,23 @@ impl Planning<'_> {
             // The one input written in an answer: the answer's label as
             // written, not one from its `labelIsName`.
             source
+        } else if let Some(flag) = literal("labelIsName")
+            && !flag.trim().eq_ignore_ascii_case("false")
+        {
+            let el = self.rd.own_row(t, e);
+            let name = if el.name == crate::dast::StrId::NONE {
+                String::new()
+            } else {
+                d.strings.get(el.name).to_string()
+            };
+            let id = self
+                .ar
+                .intern_literal(d, &crate::program::text_ops::name_as_label(&name));
+            Source::Leaf(Leaf::GivenText(Some(id)))
         } else if let Some(p) = self.label_referent(t, e) {
-            // An extend's or a copy's: its referent's label, whatever it
-            // writes of `labelIsName` (INHERITANCE-1.9). An extend has the
-            // port the copy gave; a copy reads it.
+            // An extend's or a copy's: its referent's label, unless it
+            // writes `labelIsName` (INHERITANCE-1.9), as the view draws
+            // it. An extend has the port the copy gave; a copy reads it.
             let planned = &self.tables[t.index()].plans[e.index()].props;
             if planned
                 .get(pi)
@@ -102,23 +115,13 @@ impl Planning<'_> {
                     Source::constant(id.to_value())
                 }
             }
-        } else if let Some(flag) = literal("labelIsName")
-            && !flag.trim().eq_ignore_ascii_case("false")
+        } else if (component_type.is_button() || component_type.is_input())
+            && crate::compile::name_read("label")
         {
-            let el = self.rd.own_row(t, e);
-            let name = if el.name == crate::dast::StrId::NONE {
-                String::new()
-            } else {
-                d.strings.get(el.name).to_string()
-            };
-            let id = self
-                .ar
-                .intern_literal(d, &crate::program::text_ops::name_as_label(&name));
-            Source::Leaf(Leaf::GivenText(Some(id)))
-        } else if component_type.is_button() || component_type.is_input() {
             // A button's or an input's label is a property an
             // `updateValue` may change, and a reload keeps (#2984): an
-            // empty one is a value too.
+            // empty one is a value too, where the document names a
+            // `label` (`$uv.label`); else a constant, which costs no state.
             let id = self.ar.intern_literal(d, "");
             Source::Leaf(Leaf::GivenText(Some(id)))
         } else {
