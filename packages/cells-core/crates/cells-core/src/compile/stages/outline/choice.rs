@@ -94,7 +94,7 @@ impl Outlining<'_> {
         // An extend or a copy of a reactive choice is its referent's
         // DoenetML outlined again, once names resolve (#3767); so is one
         // of a select, which an extend shows with its referent's picks
-        // (ADR 0139).
+        // (ADR 0140).
         if extends {
             self.choice_extends.push((t, e));
             return Ok(());
@@ -562,7 +562,7 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
-        // A select of several named bare is shown again whole (ADR 0139).
+        // A select of several named bare is shown again whole (ADR 0140).
         self.ar.whole_select = true;
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, scope, m)
@@ -579,7 +579,7 @@ impl Outlining<'_> {
                 return None;
             };
             // A `<group>` is looked through, never rebuilt. A select of
-            // several is shown again with its picks (ADR 0139); one of one
+            // several is shown again with its picks (ADR 0140); one of one
             // stands in as its pick.
             let def = &self.settled.choices[cid.index()];
             ((def.reactive || def.num_to_select != Some(1))
@@ -677,7 +677,7 @@ impl Outlining<'_> {
                 return self.add_prop_choice(t, e, p);
             }
             // An extend of a select that picks one reads as its pick; made
-            // again, it is of the select itself (ADR 0139).
+            // again, it is of the select itself (ADR 0140).
             let p = match self.ar.refs[p.index()].steps.last() {
                 Some(Step::Item(crate::components::Collection::Picks, _)) => {
                     let mut whole = self.ar.refs[p.index()].clone();
@@ -746,7 +746,7 @@ impl Outlining<'_> {
             self.no_branch_names = was;
             self.choice_own = was_own;
             // A select made again takes its referent's picks, as one in an
-            // extended container does (ADR 0139); a `copy` draws its own
+            // extended container does (ADR 0140); a `copy` draws its own
             // (COPIES-1.1).
             if r.is_ok()
                 && !reactive

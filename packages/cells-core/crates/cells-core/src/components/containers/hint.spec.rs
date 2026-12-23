@@ -23,4 +23,12 @@ spec! {
         request { "k.value" = 5 }
         expect { "d.value" = 10 }
     }
+
+    // Its title: its `<title>`'s, else the word for a hint (#4116).
+    case "a hint's title, else Hint" {
+        doenet r#"<hint name="h"><title>Try this</title><p>Look</p></hint><hint name="g"><p>Other</p></hint>
+                  <text name="t">[$h.title] [$g.title]</text>"#;
+        expect { "t.value" = "[Try this] [Hint]" }
+        diagnostics []
+    }
 }

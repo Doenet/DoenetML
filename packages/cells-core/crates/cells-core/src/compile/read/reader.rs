@@ -92,7 +92,7 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) whole_grid: bool,
     /// Whether a bare `$s` of a select names the whole select, not the one
     /// option it picks: only where the select is shown again, an extend
-    /// of it or a bare reference as content (ADR 0139). Elsewhere a select
+    /// of it or a bare reference as content (ADR 0140). Elsewhere a select
     /// of several needs an index.
     pub(in crate::compile) whole_select: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):

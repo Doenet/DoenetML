@@ -862,7 +862,7 @@ impl Outlining<'_> {
             let ty = self.outlined(t).elems[e.index()].component_type;
             self.ar.whole_grid = matches!(part_of(ty), Part::Block | Part::Row | Part::Column);
         }
-        // A select extended is shown again whole (ADR 0139).
+        // A select extended is shown again whole (ADR 0140).
         self.ar.whole_select = self.dast.str(node) == "select";
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
         self.ar.whole_grid = false;

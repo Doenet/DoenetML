@@ -34,13 +34,6 @@ expect:
     renders:
         h: { heading: Try this, open: false }
         g: { heading: Hint, open: false }
-expectedFailures:
-    cells:
-        ref: "#4116"
-        reason: "an untitled hint has no title property: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g.title"'
 ```
 
 ```yaml case

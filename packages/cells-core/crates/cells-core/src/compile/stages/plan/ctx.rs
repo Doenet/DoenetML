@@ -1936,6 +1936,7 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Port> {
         let kinds = self.p.ref_kinds(self.t, toks);
         self.p.plan_condition_tokens(
+            self.t,
             wiring,
             toks,
             MathSrc(&[]),
