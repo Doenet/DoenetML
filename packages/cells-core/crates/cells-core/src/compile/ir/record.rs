@@ -656,6 +656,11 @@ fn rebase_point(p: &mut GivenPoint, rw: &mut Rebaser<'_, '_>) {
                 rebase_source(s, rw);
             }
         }
+        GivenPoint::Tuple3(xyz) => {
+            for s in xyz {
+                rebase_source(s, rw);
+            }
+        }
     }
 }
 
@@ -1768,8 +1773,16 @@ impl Reader<'_> {
                 }
                 Err(e) => return Err(e),
             }),
-            AttrKind::Points { planar, .. } => {
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, planar)?)
+            AttrKind::Points {
+                planar, spatial, ..
+            } => {
+                use crate::compile::read::PointDims;
+                let dims = match (planar, spatial) {
+                    (_, true) => PointDims::Spatial,
+                    (true, false) => PointDims::Planar,
+                    (false, false) => PointDims::Any,
+                };
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {

@@ -29,6 +29,7 @@ mod maths;
 // structure-pages group
 mod module_attrs;
 mod points;
+pub(in crate::compile) use points::PointDims;
 mod reader;
 mod rebase;
 mod refs;
