@@ -504,6 +504,49 @@ fn an_answer_holding_a_copied_award_gets_its_input() {
     }
 }
 
+/// An input `referencesAreResponses` names that no reference in the
+/// `<when>` names is no response: the answer records none, so its empty
+/// value takes no credit away, and the when reads its input live
+/// (ANSWERS-2.1, #3705).
+#[test]
+fn an_input_named_as_a_response_that_no_when_reads_is_none() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/><mathInput name="mi2"/>
+        <answer name="b"><award referencesAreResponses="$mi2"><when>$mi = 2</when></award></answer>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi", "2");
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(doc.value("b", "creditAchieved"), Some(1.0));
+}
+
+/// An answer holding an input and no award draws its input and earns
+/// nothing, whatever the input's type (#2928, CORE-REQUESTS 131).
+#[test]
+fn an_answer_holding_an_input_and_nothing_to_check_earns_nothing() {
+    let mut doc = load(
+        r#"<answer name="m" showPreview><mathInput name="mi"/></answer>
+        <answer name="t"><textInput name="ti"/></answer>
+        <answer name="b"><booleanInput name="bi"/></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "mi", "2");
+    for a in ["m", "t", "b"] {
+        assert_eq!(inputs(&doc, a).len(), 1, "{a}");
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+        assert_eq!(doc.value(a, "creditAchieved"), Some(0.0), "{a}");
+    }
+}
+
 /// An entry of a list that `<considerAsResponses>` names is a response,
 /// whether its index is written or read from a number, and one past the
 /// list's end is a missing one (#3680).

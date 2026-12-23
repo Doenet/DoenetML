@@ -488,7 +488,8 @@ impl ComponentType {
             | SelectPrimeNumbers
             | SamplePrimeNumbers
             | SampleMultivariateRandomNumber
-            | CappedNumberList => ListOf(Number),
+            | CappedNumberList
+            | IndexOfList => ListOf(Number),
             MathList | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax
             | Differences | MatrixRow | MatrixColumn | CappedMathList => ListOf(Math),
             TextList | CappedTextList => ListOf(Text),
@@ -530,7 +531,7 @@ impl ComponentType {
                 prop: "value",
                 ty: Text,
             })),
-            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0133).
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134).
             SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "text",
                 ty: Text,

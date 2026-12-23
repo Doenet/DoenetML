@@ -42,6 +42,11 @@ struct Outlining<'a> {
     /// The container copies (`<graph extend="$g"/>`) the walk found, which
     /// get their clones once every name is in the table.
     container_copies: Vec<(TemplateId, ElemId)>,
+    /// The container copies of a spreadsheet's cell by its address
+    /// (`<cell extend="$s.cells[2][1]"/>`), expanded once the
+    /// spreadsheets' grids are made; and whether they are.
+    grid_copies: Vec<(TemplateId, ElemId)>,
+    grids_made: bool,
     /// By (template, element), the container copies expanding now and
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
@@ -152,6 +157,8 @@ impl<'a> Outlining<'a> {
             boxes,
             work: Outline::default(),
             container_copies: Vec::new(),
+            grid_copies: Vec::new(),
+            grids_made: false,
             expanding: HashSet::new(),
             expanded: HashSet::new(),
             repeat_copies: Vec::new(),
@@ -214,6 +221,9 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         crate::trace::span("lists").run(|| self.settle_lists());
+        // Once lists are settled, an `<indexOf>` of a list target is a list
+        // too (#3984), before any reference reads its props.
+        self.settle_index_of_lists();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
@@ -231,6 +241,12 @@ impl<'a> Outlining<'a> {
             self.ar.truncate_refs(n);
         }
         crate::trace::span("sheet grids").run(|| self.add_sheet_grids());
+        self.grids_made = true;
+        for (t, e) in std::mem::take(&mut self.grid_copies) {
+            // A failure is boxed in place: only a cycle is returned, which
+            // is reported where it is read.
+            let _ = self.expand_container_copy(t, e);
+        }
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());

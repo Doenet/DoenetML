@@ -84,6 +84,7 @@ impl<'c> Builder<'c> {
             return Ok(self.op_source(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), &leaves));
         }
         let template = SymTemplateId::from_index(self.sym_templates.len());
+        let lone = matches!(tree, Tree::Cell { .. });
         self.sym_templates.push(tree);
         if leaves.len() > crate::limits::MAX_REFERENCES {
             return Err(Error::BadMath {
@@ -96,6 +97,7 @@ impl<'c> Builder<'c> {
                 template,
                 post,
                 blank: false,
+                lone,
             },
             &leaves,
         ))
@@ -183,6 +185,7 @@ impl<'c> Builder<'c> {
                 template,
                 post,
                 blank: value.is_some(),
+                lone: false,
             },
             &leaves,
         ))

@@ -2395,13 +2395,7 @@ expectedFailures:
         ref: "#3045, #3854"
         reason: "the error (cells-unknown-prop) doesn't quote $r.n, and a click of uv adds a warning (w0223)"
         fails:
-            - 'after the load: no error at "$r.n" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.n"'
-            - 'after step 1 (click): no error at "$r.n" quoting'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.n"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): no error at "$r.n" quoting'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.n"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
@@ -2582,11 +2576,10 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uv\"'
     cells:
         ref: "#4120"
-        reason: "a warning at load, not an error, and no error box"
+        reason: "no error at load, and no error box"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case

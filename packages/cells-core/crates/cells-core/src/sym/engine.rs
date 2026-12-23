@@ -653,6 +653,73 @@ impl Engine {
         }
     }
 
+    /// What each cell leaf of `template` is in `desired`, as (cell, is
+    /// math, expression): the part of `desired` where the template has the
+    /// leaf, when the template with each leaf so replaced is `desired`
+    /// syntactically, and each number leaf's part a number. None for a
+    /// template of another shape, a leaf at two places given two values,
+    /// a number leaf given what is no number, a template of no leaf, or
+    /// one that is a leaf alone (a reference standing for its referent,
+    /// which a box bound to it splits as its own: a `<fractionInput>`'s). What a `<math>`
+    /// holding maths or references is set to writes through to them, as
+    /// the current core's does (CORE-REQUESTS row 77): `x + y`, its `y` a
+    /// `<math>`, set to `x + 2` writes `2` to it.
+    pub fn template_binds(
+        &mut self,
+        template: Handle,
+        desired: Handle,
+    ) -> Option<Vec<(u32, bool, Handle)>> {
+        fn walk<'a>(t: &'a Expr, d: &'a Expr, out: &mut Vec<(String, &'a Expr)>) -> bool {
+            if let Expr::Sym(s) = t {
+                let name = s.name().to_string();
+                if leaf_of(&name).is_some() {
+                    out.push((name, d));
+                    return true;
+                }
+            }
+            if std::mem::discriminant(t) != std::mem::discriminant(d) {
+                return false;
+            }
+            let (tc, dc) = (t.children(), d.children());
+            tc.len() == dc.len() && tc.iter().zip(&dc).all(|(a, b)| walk(a, b, out))
+        }
+        let t = self.exprs[template.index()].clone();
+        if matches!(&t, Expr::Sym(s) if leaf_of(&s.name()).is_some()) {
+            return None;
+        }
+        // A value that names no expression (a number asked of a math
+        // cell) matches nothing.
+        let d = self.exprs.get(desired.index())?.clone();
+        let mut found = Vec::new();
+        if !walk(&t, &d, &mut found) {
+            return None;
+        }
+        let mut subs: HashMap<String, Expr> = HashMap::new();
+        for (name, e) in found {
+            match subs.get(&name) {
+                Some(prev) if prev != e => return None,
+                _ => {
+                    subs.insert(name, e.clone());
+                }
+            }
+        }
+        if subs.is_empty() {
+            return None;
+        }
+        let back = me::substitute(&t, &subs);
+        let back = self.push(back);
+        if !self.equals_syntax(back, desired) {
+            return None;
+        }
+        subs.into_iter()
+            .map(|(name, e)| {
+                let (cell, math) = leaf_of(&name)?;
+                let h = self.push(e);
+                (math || self.evaluate(h, None).is_finite()).then_some((cell, math, h))
+            })
+            .collect()
+    }
+
     /// The entries of `h`, by row, when it is a `rows` by `cols` matrix.
     pub fn matrix_entries(&mut self, h: Handle, rows: u32, cols: u32) -> Option<Vec<Handle>> {
         let Expr::Matrix(m) = &self.exprs[h.index()] else {

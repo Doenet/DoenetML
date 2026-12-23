@@ -41,6 +41,9 @@ component! {
         // from.
         seed: by_planner,
         count: by_planner,
+        // Its items' texts separated by a space, as it shows in text:
+        // what a `<choice>` of it is (CORE-REQUESTS row 79).
+        text: aggregate(Texts, Iterations),
     }
     attributes {
         minSentencesPerParagraph: Scalar,

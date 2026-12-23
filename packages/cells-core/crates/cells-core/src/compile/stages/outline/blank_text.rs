@@ -202,10 +202,22 @@ pub(super) fn parse_holders(dast: &Dast) -> HashSet<NodeId> {
     out
 }
 
+/// Whether an element with tag `tag` keeps its children as the text it
+/// edits, never as components: one whose content is another document's
+/// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
+fn keeps_children_as_text(tag: &str) -> bool {
+    crate::components::ComponentType::from_tag(tag).is_some_and(|t| t.def().flags.source_content)
+}
+
 /// Whether node `n` is or holds, as [`parse_holders`] counts, an error node
 /// of severity error, adding each element that holds one to `out`.
 fn collect_holders(dast: &Dast, n: NodeId, out: &mut HashSet<NodeId>) -> bool {
     match dast.kind(n) {
+        // One whose children are the text it edits (a `<codeEditor>`, the
+        // current core's `keepChildrenSerialized`) holds no error of
+        // theirs: they are never components, and it shows them as text
+        // (CORE-REQUESTS row 84).
+        NodeKind::Element if keeps_children_as_text(dast.str(n)) => false,
         NodeKind::Element => {
             let mut holds = false;
             for &c in dast.children(n) {
