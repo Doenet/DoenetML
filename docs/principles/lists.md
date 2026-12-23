@@ -5432,8 +5432,9 @@ name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always
   `<list>`, a `<sort>`), and at the outer list for a list written as another's item. A list a
   property makes (`$ci.choiceTexts`) has no tag written: the info is at the reference, naming no
   tag. A list in a `<setup>` has none there, and one where it is shown: at a reference that shows
-  it, or, in a copy of what holds it, at the list as written. Text split at its commas, an entry
-  with none, and a list shown without commas (`displayWithCommas="false"`) give none.
+  it, or, in a copy of what holds it, at the list as written. `hide` doesn't take the info away:
+  content hidden with `hide` still counts as shown (DIAGNOSTICS-2.9). Text split at its commas, an
+  entry with none, and a list shown without commas (`displayWithCommas="false"`) give none.
 
 **Examples.**
 
@@ -5458,7 +5459,7 @@ so authors had no tag for a list of components.
 **Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
 
 **Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
-comma).
+comma), B2C-1 (the JavaScript core gives no info for a list hidden with `hide` until it is shown).
 
 **Cases.**
 
@@ -5653,6 +5654,48 @@ expectedFailures:
             - 'after the load: no info at "<list type=\"text\"><text>f, g</text></list>" quoting ["f, g","<list>"]'
             - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>" quoting ["a, b","<list>"]'
             - 'after step 1 (load): no info at "<list><list type=\"text\"><text>e, f</text></list> g</list>" quoting ["e, f","<list>"]'
+```
+
+```yaml case
+name: a text entry holding a comma in a list hidden with hide is an info, before and after the list is shown
+principle: [DIAGNOSTICS-2.3, DIAGNOSTICS-2.9]
+doenetML: |
+    <textInput name="ti" prefill="a, b"/>
+    <list type="text" hide>$ti d</list>
+    <booleanInput name="b"/>
+    <textList hide="!$b"><text>c, d</text></textList>
+expect:
+    shows: "[a, b] [false]"
+    diagnostics:
+        - { level: info, marks: '<list type="text" hide>$ti d</list>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+        - { level: info, marks: '<textList hide="!$b"><text>c, d</text></textList>', quotes: ["c, d"], code: doenet-i0065 }
+        - { level: warning, marks: '<textList hide="!$b"><text>c, d</text></textList>', code: doenet-w0267 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[a, b] [true] c, d"
+          diagnostics:
+              - { level: info, marks: '<list type="text" hide>$ti d</list>', quotes: ["a, b", "<list>"], code: doenet-i0065 }
+              - { level: info, marks: '<textList hide="!$b"><text>c, d</text></textList>', quotes: ["c, d"], code: doenet-i0065 }
+              - { level: warning, marks: '<textList hide="!$b"><text>c, d</text></textList>', code: doenet-w0267 }
+expectedFailures:
+    js:
+        ref: "B2C-1"
+        reason: "no info for a list hidden with `hide` until it is shown, and none for one never shown"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+            - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
+            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+    cells:
+        ref: "#4653"
+        reason: "no info for a text entry holding a comma"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+            - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
+            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
+            - 'after step 1 (setBoolean): no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
 ```
 
 ```yaml case
