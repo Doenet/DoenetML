@@ -147,4 +147,18 @@ spec! {
         doenet r#"<document name="doc"><p name="loc">$doc.locale</p></document>"#;
         expect { "doc.locale" = "en" }
     }
+
+    // A document inside another is a container looked through, in the
+    // language around it (CORE-REQUESTS 54).
+    case "a nested document in its parent's language is a container" {
+        doenet r#"<document lang="es"><p>a</p><document name="inner"><text name="t">x</text></document><document lang="ES"><text name="u">y</text></document></document>"#;
+        expect { "t.value" = "x", "u.value" = "y" }
+    }
+
+    // Another language would be content the core's words are not in: an
+    // error, not English prose under `lang="es"`.
+    case "a nested document in another language is refused" {
+        doenet r#"<document lang="en"><document name="inner" lang="es"><text name="t">x</text></document><section><document lang="fr"><text name="u">y</text></document></section></document>"#;
+        diagnostics["cells-unsupported", "cells-unsupported"]
+    }
 }

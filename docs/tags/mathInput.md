@@ -2309,13 +2309,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case

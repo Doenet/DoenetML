@@ -2086,6 +2086,27 @@ impl<'a> SourceReader<'a> {
         Ok(Some((s, indices)))
     }
 
+    /// The nodes of an index, each `$$k` (an evaluation with no input) the
+    /// `$k` it evaluates, as the current core reads it there
+    /// (`$hex[$$hex2number]`).
+    fn index_nodes(&self, expr: &[NodeId]) -> Vec<NodeId> {
+        let d = self.dast;
+        expr.iter()
+            .map(|&n| {
+                if d.kind(n) == NodeKind::Element
+                    && d.str(n) == "evaluate"
+                    && d.attr_peek(n, "input").is_none()
+                    && let Some(f) = d.attr(n, "function")
+                    && let Some(m) = self.single_macro(f)
+                {
+                    m
+                } else {
+                    n
+                }
+            })
+            .collect()
+    }
+
     /// The index of an entry of a port's sequence (`$P[k]`,
     /// `$l.points[k]`, ADR 0041): a literal, or one reference to a cell
     /// (`$P[$k]`), an iteration's index name among them. A literal that is
@@ -2098,6 +2119,7 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
+        let expr = &self.index_nodes(expr)[..];
         let d = self.dast;
         // References, with literals: their sum, which the build reads when
         // the document runs (`$P[$k]`, `$s[$i+$j]`, `$s[$i-1+1]`,
@@ -2170,7 +2192,8 @@ impl<'a> SourceReader<'a> {
         let mut terms = Vec::new();
         let mut nothing = false;
         let mut neg = false;
-        for &n in expr {
+        let expr = self.index_nodes(expr);
+        for &n in &expr {
             match d.kind(n) {
                 NodeKind::Text => {
                     let s = d.str(n);

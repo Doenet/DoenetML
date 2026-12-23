@@ -460,7 +460,7 @@ fn a_cycle_of_extends_is_reported() {
         r#"<graph><point name="A" extend="$A" x="1"/></graph>"#,
     ] {
         let err = cells_core::testing::test_utils::load_cycle(source);
-        assert!(err.contains("dependency cycle"), "{source}: {err}");
+        assert!(err.contains("Circular dependency"), "{source}: {err}");
     }
     let source = r#"<graph name="g" extend="$h"/><graph name="h" extend="$g"/>"#;
     let doc = load(source).unwrap_or_else(|e| panic!("{source}: {e}"));
@@ -469,7 +469,7 @@ fn a_cycle_of_extends_is_reported() {
             .iter()
             .any(|d| d.kind == DiagnosticKind::Error
                 && d.node.is_some()
-                && d.message.contains("dependency cycle")),
+                && d.message.contains("Circular dependency")),
         "{source}: {:?}",
         doc.diagnostics()
     );
@@ -508,7 +508,7 @@ fn a_cycle_of_values_is_the_builds() {
         r#"<math name="a">$b + 1</math><math name="b">$a + 1</math>"#,
     ] {
         let err = cells_core::testing::test_utils::load_cycle(source);
-        assert!(err.contains("dependency cycle"), "{source}: {err}");
+        assert!(err.contains("Circular dependency"), "{source}: {err}");
     }
 }
 
@@ -553,7 +553,7 @@ fn a_container_copy_inside_its_referent_is_a_cycle() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.kind == DiagnosticKind::Error && d.message.contains("dependency cycle")),
+            .any(|d| d.kind == DiagnosticKind::Error && d.message.contains("Circular dependency")),
         "{:?}",
         doc.diagnostics()
     );

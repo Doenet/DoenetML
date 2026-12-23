@@ -6,9 +6,9 @@
             "after the load: renders lg2: position",
             "after the load: renders lg3: position",
             "after the load: renders lg4: position",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg2\\\" position",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg3\\\" position",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg4\\\" position"
+            "unexpected error cells-unsupported-attribute at \"position=\\\"upperleft\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"position=\\\"lowerright\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"position=\\\"lowerleft\\\"\""
         ]
     },
     "reference/legend.mdx#6cca3d19c9": {
@@ -19,7 +19,7 @@
             "after the load: renders lg: entry 1: its swatch is a line, whose style has no filled",
             "after the load: renders lg: entry 2: swatch",
             "after the load: renders lg: entry 2: its swatch is a line, whose style has no filled",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" displayClosedSwatches"
+            "unexpected error cells-unsupported-attribute at \"displayClosedSwatches\""
         ]
     },
     "reference/legend.mdx#c2e560d771": {
@@ -27,7 +27,7 @@
         "reason": "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
         "fails": [
             "after the load: renders lg: boxed",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed styleNumber"
+            "unexpected error cells-unsupported-attribute at \"boxed\""
         ]
     },
     "reference/legend.mdx#cc4bcadc9f": {
@@ -35,7 +35,7 @@
         "reason": "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
         "fails": [
             "after the load: renders lg: boxed",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed>"
+            "unexpected error cells-unsupported-attribute at \"boxed\""
         ]
     }
 }

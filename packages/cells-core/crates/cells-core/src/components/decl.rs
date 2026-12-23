@@ -277,7 +277,7 @@ pub enum AttrKind {
         default: bool,
     },
     /// A literal number, `default` when absent; text that is no number is
-    /// `default` too, with a warning (`cells-invalid-attribute-value`).
+    /// `default` too, with an error at the attribute (`cells-bad-number`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
@@ -304,13 +304,13 @@ pub enum AttrKind {
     /// Literal text, none when it holds a reference.
     Text,
     /// Literal text among `choices`, trimmed and lower-cased; text that
-    /// is none of them is the first, with a warning
-    /// (`cells-invalid-attribute-value`). None when absent.
+    /// is none of them is none, as if the attribute were not written, with
+    /// an error at the attribute (`cells-bad-keyword`). None when absent.
     Choice(&'static [&'static str]),
     /// A literal length as the current core's `<componentSize>` reads it:
     /// a number and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]).
-    /// Text that is no length is none, with a warning
-    /// (`cells-invalid-attribute-value`).
+    /// Text that is no length is none, with an error at the attribute
+    /// (`cells-bad-size`).
     Length,
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
@@ -540,6 +540,11 @@ pub enum Role {
     /// list of its entries, its live length the referent's (ADR 0041
     /// decision 2). Of numbers, maths, texts and booleans.
     CappedNumberValues,
+    /// A list of texts written as a whole (#4107): what it holds a text a
+    /// write replaces, its items that text's.
+    WrittenTexts,
+    /// As [`Role::WrittenTexts`], of booleans.
+    WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
     CappedMathValues,
     /// As [`Role::CappedNumberValues`], of texts.
@@ -633,6 +638,8 @@ impl Role {
         Role::TextValues,
         Role::BooleanValues,
         Role::CappedNumberValues,
+        Role::WrittenTexts,
+        Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
         Role::CappedBooleanValues,
@@ -1584,6 +1591,13 @@ pub enum PropFrom {
     /// container's, else the referent's of a copy, else a value of its own,
     /// 0 to start; the element's hold reads it.
     Hold,
+    /// Its style number (`styleNumber`, ADR 0126), which every type has,
+    /// before the flags that hold it: planned by the compile for every
+    /// element after the planner runs, in INHERITANCE-1.5's order: what
+    /// it writes, a literal or a reference, then what its referent
+    /// writes, then the nearest container's, else its type's default, 1
+    /// for a graphical object and for what is inside one, else 0.
+    Style,
 }
 
 /// The flags every type has, last in its table, in this order

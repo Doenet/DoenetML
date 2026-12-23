@@ -36,3 +36,4 @@ refused: four coordinates: cells 19 · essential 4 · constant 15 · instrs 0 ·
 attracted to a line: projected onto it only when near it: cells 41 · essential 12 · constant 23 · instrs 2 · components 5
 attracted to a point: lands on it only when near it: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
 one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 · components 8
+a graphical object's layer reads back: cells 60 · essential 26 · constant 27 · instrs 7 · components 18

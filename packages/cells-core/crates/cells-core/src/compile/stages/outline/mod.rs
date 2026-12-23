@@ -148,6 +148,16 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
+            // A label in a text is its content (CORE-REQUESTS row 122).
+            if ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
+                ty.def().flags.joins_elements && ty.prop_index("label").is_none()
+            }) {
+                for &c in dast.children(n) {
+                    if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
+                        settled.content_labels.insert(c);
+                    }
+                }
+            }
         }
         Outlining {
             dast,
@@ -717,6 +727,15 @@ impl<'a> Outlining<'a> {
             },
             None => Error::UnsupportedTag(tag.to_string()),
         })?;
+        // A `<document>` inside another is a transparent container, the
+        // outer one the root (CORE-REQUESTS 54); refused when it writes a
+        // language other than the one around it.
+        let component_type = if component_type.plays(Role::Root) && parent.is_some() {
+            nested_document_lang(d, el)?;
+            Role::Group.ty()
+        } else {
+            component_type
+        };
         // `<group rendered="c">` is a conditional content with one case.
         let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
         // A sequence whose count follows a value is a structural one (ADR
@@ -1180,16 +1199,19 @@ impl<'a> Outlining<'a> {
             }
             Some(Settle::CollectsByAttr(attr, _)) => {
                 // Written with a reference, it is the attribute's error.
-                let text = match d.attr(el, attr) {
-                    Some(a) => self
-                        .rd()
-                        .attr_text(a)
-                        .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                let (text, written) = match d.attr(el, attr) {
+                    Some(a) => (
+                        self.rd()
+                            .attr_text(a)
+                            .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                        d.attr_name(a).to_string(),
+                    ),
                     None => return Err(Error::BadCollect),
                 };
+                // At the attribute (DIAGNOSTICS-2.4).
                 ComponentType::from_tag(text.trim())
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
-                    .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
+                    .ok_or_else(|| Error::BadCollectType(text.trim().into()).at_attr(&written))?
             }
             Some(Settle::ListByEntry(settle)) => {
                 self.lists.push((t, e, settle));
@@ -1481,6 +1503,58 @@ impl<'a> Outlining<'a> {
             &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
         );
     }
+}
+
+/// Check nested `<document>` `n`'s `lang`: none, or the language of the
+/// nearest `<document>` around it, which it then reads as its own. Another
+/// would be content in a language the core's words are not in (it has one
+/// set, the host's or the root's): refused rather than shown in the wrong
+/// language. Written around nothing (the host's language, unknown at
+/// compile), a language of its own is refused as well.
+fn nested_document_lang(d: &Dast, n: NodeId) -> Result<()> {
+    let lang_of = |k: NodeId| -> Option<String> {
+        let a = d.attr(k, "lang")?;
+        let text: String = d
+            .attr_children(a)
+            .iter()
+            .filter(|&&c| d.kind(c) == NodeKind::Text)
+            .map(|&c| d.str(c))
+            .collect();
+        let text = text.trim().to_ascii_lowercase();
+        (!text.is_empty()).then_some(text)
+    };
+    let Some(own) = lang_of(n) else {
+        return Ok(());
+    };
+    // The documents around `n`, outermost first, found from the root.
+    fn path_to(d: &Dast, at: NodeId, n: NodeId, docs: &mut Vec<NodeId>) -> bool {
+        if at == n {
+            return true;
+        }
+        let is_doc = at != Dast::ROOT && d.kind(at) == NodeKind::Element && d.str(at) == "document";
+        if is_doc {
+            docs.push(at);
+        }
+        for &k in d.children(at) {
+            if path_to(d, k, n, docs) {
+                return true;
+            }
+        }
+        if is_doc {
+            docs.pop();
+        }
+        false
+    }
+    let mut docs = Vec::new();
+    path_to(d, Dast::ROOT, n, &mut docs);
+    let around = docs.iter().rev().find_map(|&k| lang_of(k));
+    if around.as_deref() == Some(own.as_str()) {
+        return Ok(());
+    }
+    Err(Error::Unsupported(
+        "a nested document's lang must match its parent's; per-section languages are not supported yet"
+            .into(),
+    ))
 }
 
 /// Mark every attribute of element `n` and of the elements inside it read:
