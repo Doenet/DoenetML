@@ -99,12 +99,29 @@ export type CellsVariant = {
  * hosts shares its one instance. The worker takes a DAST, so its documents
  * have no parser (`CellsDocument._parse`). */
 let handlePromise: Promise<CellsCoreHandle> | undefined;
+/** The compiled module a host handed this worker (`provideCellsWasmModule`),
+ * which saves each worker compiling the wasm on its own. */
+let providedModule: WebAssembly.Module | undefined;
 export function theCore(): Promise<CellsCoreHandle> {
-    // The wasm beside the worker's script, found as the Rust core's is
+    // The module the host compiled, when it gave one; else the wasm beside
+    // the worker's script, found as the Rust core's is
     // (`../wasmLoading.ts`), when nothing loaded it first.
-    return (handlePromise ??= cellsCoreHandle(() =>
-        resolveWasmInput(CELLS_WASM_FILE_NAME),
+    return (handlePromise ??= cellsCoreHandle(
+        async () => providedModule ?? resolveWasmInput(CELLS_WASM_FILE_NAME),
     ));
+}
+
+/**
+ * Instantiate the cells core from `module`, compiled once by the host for
+ * all its workers (`compileCellsWasm`), instead of fetching and compiling
+ * the wasm in this worker. Taken only before the core is first
+ * instantiated; false when it came too late, and the worker goes on with
+ * its own.
+ */
+export function provideCellsWasmModule(module: WebAssembly.Module): boolean {
+    if (handlePromise) return false;
+    providedModule = module;
+    return true;
 }
 
 /** A call's flat-DAST diff as a renderer action's updates. */

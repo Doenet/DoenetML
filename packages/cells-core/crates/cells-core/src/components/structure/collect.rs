@@ -11,6 +11,8 @@ component! {
     /// shown.
     tags: ["collect"],
     structure: Transparent,
+    // What its copies hold is scored where it is written, once.
+    scored: Skip,
     settle: CollectsByAttr(componentType, from),
     props {
         count: aggregate(Count, Gathered),

@@ -104,6 +104,16 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    // #3003: an exclude that follows a value counts the iterations where
+    // it runs, each value the place's number left.
+    case "an exclude that follows a value is followed" {
+        doenet r#"<mathInput name="ex" prefill="2"><label>e</label></mathInput>
+                  <repeatForSequence name="r" from="1" to="3" exclude="$ex" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        expect { "r.numItems" = 2, "r[1].m.value" = 1, "r[2].m.value" = 3 }
+        request { "ex.value" = 3 }
+        expect { "r.numItems" = 2, "r[2].m.value" = 2 }
+    }
+
     case "type number, or one it does not allow, is numbers" {
         doenet r#"<repeatForSequence type="number" to="2" valueName="v" name="r"><number name="m">$v</number></repeatForSequence>
                   <repeatForSequence type="bogus" to="2" valueName="v" name="q"><number name="m">$v</number></repeatForSequence>"#;

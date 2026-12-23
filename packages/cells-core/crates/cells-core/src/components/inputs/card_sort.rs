@@ -1,0 +1,537 @@
+//! `<cardSort>`: an open card sort (CORE-REQUESTS row 101, #3349). A
+//! student sorts a shuffled pool of `<card>`s into unlabeled piles of
+//! their own making, so that the cards in each pile belong together. The
+//! author writes the correct sorting with `<pile>`s; a card outside any
+//! pile belongs alone. Graded as the current core's `calculateCardSortCredit`
+//! ([`Reduction::CardSort`]): the student's piles are paired with the
+//! key's to keep as many cards in place as can be.
+//!
+//! What a student sorted is the card sort's own state: per card, in the
+//! order written, the number of its pile (0 for the pool), `matchState`,
+//! which `setMatch`, `setMatchWith` and `clearMatches` write. A new pile
+//! takes the smallest number no card uses, a pile keeps its number while
+//! it has a card, and nothing is renumbered. Drawn by `<matching>`'s
+//! renderer in its open mode (`view/matching.rs`).
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::document::ActionView;
+use crate::error::{Error, Result};
+use crate::limits::byte;
+use crate::program::card_sort::CardSortOut;
+use crate::program::{Reduction, VecOp};
+use crate::tick::Request;
+
+use super::matching::{ItemFeedbackOf, item_feedback};
+
+/// The most cards of a `<cardSort>`: its grading reads two cells a card,
+/// of at most [`crate::limits::MAX_VEC_IN`].
+pub(crate) const MAX_CARDS: usize = crate::limits::MAX_VEC_IN / 2;
+
+component! {
+    /// `<cardSort>`: cards a student sorts into piles (see the module).
+    /// `premiseOrder` is, for each place shown, the card shown there (from
+    /// 1, in the order written); `matchState` each card's pile (0 for
+    /// none); `currentResponses` the same of the cards taking part (0 for
+    /// a hidden one), and `submittedResponses` those last submitted.
+    tags: ["cardSort"],
+    flags: [container, worked, hides_authored_order],
+    needs: Label,
+    scored: Item(credit, weight, justSubmitted, handGraded, responded),
+    submit: Copies(creditAchievedIfSubmit, credit),
+    sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
+        written [matchState, submittedResponses],
+    props {
+        numPremises: by_planner { read_by_action },
+        // The cards taking part (not hidden): bit `k` for card `k + 1`,
+        // in the order written.
+        activeCards: by_planner { read_by_action },
+        numResponses: by_planner,
+        shuffleOrder: by_planner { boolean },
+        matchPartial: by_planner { boolean },
+        showItemFeedback: by_planner { boolean },
+        showNumPiles: by_planner { boolean, rendered },
+        // The piles of the correct sorting, and those the student made.
+        numKeyPiles: by_planner { rendered },
+        numPilesMade: by_planner,
+        itemFeedback: by_planner { rendered },
+        numItemFeedback: by_planner { rendered },
+        premisesLabel: by_planner { text, rendered },
+        responsesLabel: by_planner { text, rendered },
+        creditAchievedIfSubmit: by_planner { read_by_action },
+        credit: by_planner { written_by_action, rendered, score },
+        weight: by_planner,
+        numSubmissions: by_planner { written_by_action, rendered, read_by_action },
+        numIncorrectSubmissions: by_planner { written_by_action, read_by_action },
+        justSubmitted: by_planner { written_by_action, rendered, read_by_action, boolean },
+        responseHasBeenSubmitted: by_planner { written_by_action, boolean },
+        maxNumAttempts: by_planner { infinite },
+        numAttemptsLeft: by_planner { rendered, infinite },
+        disabled: by_planner { rendered, read_by_action, boolean },
+        handGraded: by_planner { boolean, read_by_action },
+        responded: by_planner { boolean },
+    }
+    alternate_names {
+        // The current core's names.
+        creditAchieved: credit,
+        numCards: numPremises,
+        poolLabel: premisesLabel,
+        pilesLabel: responsesLabel,
+    }
+    attributes {
+        // Random piles of the right sizes would earn half credit or more
+        // on average: all or nothing unless told otherwise.
+        matchPartial: Bool(false),
+        shuffleOrder: Bool(true),
+        showItemFeedback: Bool(false),
+        showNumPiles: Bool(false),
+        poolLabel: Text,
+        pilesLabel: Text,
+        weight: Value,
+        maxNumAttempts: Value,
+        disabled: Flag(false),
+        handGraded: Flag(false),
+    }
+    actions {
+        submitAnswer: submit,
+        setMatch: set_match,
+        setMatchWith: set_match_with,
+        clearMatches: clear_matches,
+    }
+    params {
+        CREDIT,
+        NUM_SUBMISSIONS,
+        NUM_INCORRECT_SUBMISSIONS,
+        JUST_SUBMITTED,
+        RESPONSE_HAS_BEEN_SUBMITTED,
+    }
+    planner: Plan(plan),
+}
+
+/// `<card>`: a card of a `<cardSort>`, its content shown.
+pub(crate) mod card {
+    use crate::components::define::*;
+
+    component! {
+        /// A card of a `<cardSort>`: content. Planned with its card sort;
+        /// `hide` takes it out of the sort.
+        tags: ["card"],
+        flags: [container],
+        props {
+            hide: display,
+        }
+    }
+}
+
+/// `<pile>`: cards that belong together, in a `<cardSort>`'s key.
+pub(crate) mod pile {
+    use crate::components::define::*;
+
+    component! {
+        /// The cards that belong together in the correct sorting of a
+        /// `<cardSort>`: looked through, its cards the card sort's. Never
+        /// shown as a pile: a student makes their own.
+        tags: ["pile"],
+        flags: [container],
+        structure: Transparent,
+        props {
+            hide: display,
+        }
+    }
+}
+
+/// Its cards, read through the `<pile>`s; their key; the order they are
+/// shown in, drawn at load; the student's piles; and their credit.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let through = |ty| ty == ComponentType::Pile;
+    let reached = ctx.children_through(through);
+    // Each card, and its key group: its innermost `<pile>`'s place, or
+    // one of its own.
+    let mut cards: Vec<(Inner, f64)> = Vec::new();
+    for r in &reached {
+        if r.ty != ComponentType::Card {
+            continue;
+        }
+        let key = match r.within.filter(|_| r.depth > 0) {
+            Some(g) => g as f64 + 1.0,
+            None => -(cards.len() as f64) - 1.0,
+        };
+        cards.push((r.inner, key));
+    }
+    let n = cards.len();
+    if n > MAX_CARDS {
+        return Err(Error::Unsupported(format!(
+            "<cardSort> of more than {MAX_CARDS} cards"
+        )));
+    }
+    if n == 0 {
+        ctx.warn("doenet-w0243", "A `<cardSort>` has no `<card>`.");
+    } else if cards
+        .iter()
+        .all(|(_, k)| cards.iter().filter(|(_, j)| j == k).count() == 1)
+    {
+        ctx.warn(
+            "doenet-w0244",
+            "Every card of a `<cardSort>` belongs alone: no `<pile>` has two cards.",
+        );
+    }
+
+    let mut wiring = ElemWiring::with_list(ComponentType::CardSort, n);
+
+    // The order shown, shuffled when `shuffleOrder` says, by the
+    // element's one draw.
+    let places: Vec<Port> = (1..=n)
+        .map(|k| wiring.hidden(Source::constant(k as f64)))
+        .collect();
+    let shuffled = attrs.shuffleOrder && n > 1;
+    let order: Vec<Port> = if shuffled {
+        let draw = wiring.draw(DrawOn {
+            attrs: &[attr::shuffleOrder],
+            children: true,
+            resample: None,
+        });
+        let mut args = vec![draw];
+        args.extend(places.iter().copied());
+        wiring.hidden_vector(VecOp::Shuffle { n: byte(n) }, args)
+    } else {
+        places
+    };
+
+    // Whether each card takes part: not hidden.
+    let active: Vec<Port> = cards
+        .iter()
+        .map(|(inner, _)| {
+            let hide = wiring.hidden(inner.port(card::Props::PORTS.hide));
+            let hidden = wiring.hidden(Source::computed_k(OpSpec::NanTo, hide, 0.0));
+            wiring.hidden(Source::op(
+                OpSpec::Sub,
+                vec![Arg::Const(1.0), Arg::Own(hidden)],
+            ))
+        })
+        .collect();
+
+    let mut active_mask: Option<Port> = None;
+    for (k, &a) in active.iter().enumerate() {
+        let bit = wiring.hidden(Source::computed_k(OpSpec::Mul, a, (1u64 << k) as f64));
+        active_mask = Some(match active_mask {
+            None => bit,
+            Some(m) => wiring.hidden(Source::computed(OpSpec::Add, vec![m, bit])),
+        });
+    }
+    let active_mask = active_mask.map_or(Wire::constant(0.0), Wire::own);
+
+    // The student's piles, and what the grading reads: a pair per card,
+    // its pile (-1 for a card taking no part) and its key group.
+    let at = Props::PORTS;
+    let piles: Vec<Wire> = (0..n).map(|_| Source::given(0.0).into()).collect();
+    wiring.set_sequence("matchState", piles);
+    let pile_ports = wiring.sequence_ports("matchState");
+    let mut graded = Vec::with_capacity(2 * n);
+    for k in 0..n {
+        let plus = wiring.hidden(Source::computed_k(OpSpec::Add, pile_ports[k], 1.0));
+        let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![plus, active[k]]));
+        graded.push(wiring.hidden(Source::computed_k(OpSpec::Add, kept, -1.0)));
+        graded.push(wiring.hidden(Source::constant(cards[k].1)));
+    }
+    let reduce = |out: CardSortOut| -> Wire {
+        if n == 0 {
+            Wire::constant(0.0)
+        } else {
+            Source::vector(
+                VecOp::Reduce {
+                    op: Reduction::CardSort { out },
+                    n: byte(2 * n),
+                },
+                graded.clone(),
+            )
+            .into()
+        }
+    };
+    let current: Vec<Wire> = (0..n)
+        .map(|k| Source::computed(OpSpec::Mul, vec![pile_ports[k], active[k]]).into())
+        .collect();
+    let submitted: Vec<Wire> = (0..n).map(|_| Source::given(0.0).into()).collect();
+    wiring.set_sequence(
+        "premiseOrder",
+        order.iter().copied().map(Wire::own).collect(),
+    );
+    wiring.set_sequence("currentResponses", current);
+    wiring.set_sequence("submittedResponses", submitted);
+
+    // Its attempts left: its own, or, under a section-wide check work,
+    // the container's (ADR 0097).
+    let less = wiring.hidden(Source::computed(
+        OpSpec::Sub,
+        vec![at.maxNumAttempts, at.numSubmissions],
+    ));
+    let own_left = Source::computed_k(OpSpec::Max, less, 0.0);
+    let under = ctx.check_work_ancestor("suppressAnswerSubmitButtons");
+    let left = ctx.check_work_ancestor("numAttemptsLeft");
+    let num_attempts_left = match (under, left) {
+        (Some(under), Some(left)) => {
+            let own = wiring.hidden(own_left);
+            let left = wiring.hidden(left);
+            let under = wiring.hidden(under);
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, under, 1.0));
+            Source::vector(VecOp::Choose { n: 2 }, vec![pick, own, left])
+        }
+        _ => own_left,
+    };
+    let out_of_attempts = wiring.hidden(Source::computed_k(OpSpec::Lt, at.numAttemptsLeft, 1.0));
+    let disabled_attr = wiring.hidden_wire(Wire::scalar(
+        attrs.disabled,
+        GivenId::Attr(attr::disabled, 0),
+    ));
+    let hand_graded = match attrs.handGraded {
+        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => v != 0.0,
+        _ => {
+            return Err(Error::Unsupported(
+                "<cardSort handGraded> must be a literal: it decides how the card sort is scored"
+                    .into(),
+            ));
+        }
+    };
+    let text = |ctx: &mut PlanCtx<'_, '_>, t: &str| -> Wire {
+        let id = ctx.intern(t);
+        Source::Leaf(Leaf::GivenText(Some(id))).into()
+    };
+    // The cards to check after a Check Work: in a pile, and would have
+    // to move.
+    let show = attrs.showItemFeedback && !hand_graded;
+    let check: Vec<Port> = if show {
+        (0..n)
+            .map(|k| {
+                let flag = reduce(CardSortOut::ToMove { card: byte(k) });
+                wiring.hidden_wire(flag)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let empty = wiring.hidden(Source::constant(0.0));
+    let (item_feedback, num_item_feedback) = item_feedback(
+        ctx,
+        &mut wiring,
+        ItemFeedbackOf {
+            show,
+            check,
+            order: shuffled.then_some(order.as_slice()),
+            empty,
+            num_submissions: at.numSubmissions,
+            just_submitted: at.justSubmitted,
+        },
+    );
+    let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
+    wiring.set_planned(Planned {
+        numPremises: Wire::constant(n as f64),
+        numResponses: Wire::constant(0.0),
+        activeCards: active_mask,
+        shuffleOrder: bool_wire(attrs.shuffleOrder),
+        matchPartial: bool_wire(attrs.matchPartial),
+        showItemFeedback: bool_wire(attrs.showItemFeedback),
+        showNumPiles: bool_wire(attrs.showNumPiles),
+        numKeyPiles: reduce(CardSortOut::KeyPiles),
+        numPilesMade: reduce(CardSortOut::PilesMade),
+        itemFeedback: item_feedback,
+        numItemFeedback: num_item_feedback,
+        premisesLabel: text(ctx, attrs.poolLabel.as_deref().unwrap_or("Cards")),
+        responsesLabel: text(ctx, attrs.pilesLabel.as_deref().unwrap_or("Piles")),
+        creditAchievedIfSubmit: reduce(CardSortOut::Credit {
+            partial: attrs.matchPartial,
+        }),
+        weight: attrs.weight.unwrap_or(Source::given(1.0)).into(),
+        maxNumAttempts: attrs
+            .maxNumAttempts
+            .unwrap_or(Source::constant(f64::INFINITY))
+            .into(),
+        credit: Wire::param(param::CREDIT, 0.0),
+        numSubmissions: Wire::param(param::NUM_SUBMISSIONS, 0.0),
+        numIncorrectSubmissions: Wire::param(param::NUM_INCORRECT_SUBMISSIONS, 0.0),
+        justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
+        responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
+        numAttemptsLeft: num_attempts_left.into(),
+        disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
+        handGraded: bool_wire(hand_graded),
+        responded: Wire::own(at.responseHasBeenSubmitted),
+    });
+    Ok(wiring)
+}
+
+/// The named sequences, by place.
+const MATCH_STATE: usize = 1;
+const CURRENT_RESPONSES: usize = 2;
+const SUBMITTED_RESPONSES: usize = 3;
+
+/// Each card's pile, 0 for one that is no pile number (from 1 to the
+/// number of cards).
+fn piles(view: &ActionView<'_>) -> Vec<usize> {
+    let state = view.sequence(MATCH_STATE);
+    let n = state.len();
+    state
+        .iter()
+        .map(|&x| {
+            if x.fract() == 0.0 && x >= 1.0 && x <= n as f64 {
+                x as usize
+            } else {
+                0
+            }
+        })
+        .collect()
+}
+
+/// Whether each card takes part.
+fn active(view: &ActionView<'_>) -> Vec<bool> {
+    let n = view.value(Props::AT.numPremises) as usize;
+    let mask = view.value(Props::AT.activeCards);
+    let mask = if mask.is_finite() && mask >= 0.0 {
+        mask as u64
+    } else {
+        0
+    };
+    (0..n).map(|k| k < 64 && mask & (1 << k) != 0).collect()
+}
+
+/// Card `x` (from 1, in the order written), from 0, when it takes part.
+fn active_card(view: &ActionView<'_>, x: Option<&f64>) -> Option<usize> {
+    let active = active(view);
+    let x = *x?;
+    (x.fract() == 0.0 && x >= 1.0 && x <= active.len() as f64)
+        .then(|| x as usize - 1)
+        .filter(|&k| active[k])
+}
+
+/// The smallest pile number no card uses, hidden or not, leaving out the
+/// cards `ignore`.
+fn smallest_free_pile(piles: &[usize], ignore: &[usize]) -> usize {
+    (1..)
+        .find(|p| {
+            !piles
+                .iter()
+                .enumerate()
+                .any(|(k, q)| q == p && !ignore.contains(&k))
+        })
+        .unwrap_or(1)
+}
+
+/// `setMatch(card, pile, matched)`: put card `card` (by its place
+/// written, from 1) in pile `pile` (`matched` 1, the default), a pile
+/// some other card taking part is in, or a new one (`pile` 0, which takes
+/// the smallest number no card uses; nothing for a card already alone in
+/// its pile); or back in the pool (`matched` 0). A renderer names a card
+/// by its place shown, which the bridge reads back through
+/// `premiseOrder`. Nothing for a card out of range or hidden, a disabled
+/// card sort, or a request that changes nothing.
+fn set_match(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    if view.value(Props::AT.disabled) == 1.0 {
+        return Vec::new();
+    }
+    let Some(card) = active_card(view, args.first()) else {
+        return Vec::new();
+    };
+    let piles = piles(view);
+    let active = active(view);
+    let shared = |pile: usize| {
+        piles
+            .iter()
+            .enumerate()
+            .any(|(k, &q)| q == pile && k != card && active[k])
+    };
+    let current = piles[card];
+    let matched = args.get(2).is_none_or(|&x| x != 0.0);
+    let Some(&pile) = args.get(1) else {
+        return Vec::new();
+    };
+    let next = if !matched {
+        0
+    } else if pile == 0.0 {
+        if current > 0 && !shared(current) {
+            return Vec::new();
+        }
+        smallest_free_pile(&piles, &[card])
+    } else if pile.fract() == 0.0 && pile >= 1.0 && shared(pile as usize) {
+        pile as usize
+    } else {
+        return Vec::new();
+    };
+    if next == current {
+        return Vec::new();
+    }
+    vec![view.request_sequence(MATCH_STATE, card, next as f64)]
+}
+
+/// `setMatchWith(card, onto)`: card `card` dropped on card `onto` (each
+/// by its place written, from 1): into `onto`'s pile, or, when `onto` is
+/// in the pool, a new pile of the two, in one step.
+fn set_match_with(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    if view.value(Props::AT.disabled) == 1.0 {
+        return Vec::new();
+    }
+    let (Some(card), Some(onto)) = (
+        active_card(view, args.first()),
+        active_card(view, args.get(1)),
+    ) else {
+        return Vec::new();
+    };
+    if card == onto {
+        return Vec::new();
+    }
+    let piles = piles(view);
+    let mut requests = Vec::new();
+    let mut pile = piles[onto];
+    if pile == 0 {
+        pile = smallest_free_pile(&piles, &[card, onto]);
+        requests.push(view.request_sequence(MATCH_STATE, onto, pile as f64));
+    } else if piles[card] == pile {
+        return Vec::new();
+    }
+    requests.push(view.request_sequence(MATCH_STATE, card, pile as f64));
+    requests
+}
+
+/// `clearMatches`: every card back in the pool.
+fn clear_matches(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    if view.value(Props::AT.disabled) == 1.0 {
+        return Vec::new();
+    }
+    view.sequence(MATCH_STATE)
+        .iter()
+        .enumerate()
+        .filter(|&(_, &m)| m != 0.0)
+        .map(|(k, _)| view.request_sequence(MATCH_STATE, k, 0.0))
+        .collect()
+}
+
+/// `submitAnswer`: with an attempt left and not disabled, takes the
+/// credit the piles earn (0 when hand graded) and records them, counting
+/// the submission, and the incorrect ones, as the current core.
+fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    if view.value(at.disabled) == 1.0 {
+        return Vec::new();
+    }
+    let credit = if view.value(at.handGraded) == 1.0 {
+        0.0
+    } else {
+        view.value(at.creditAchievedIfSubmit)
+    };
+    let mut requests = vec![
+        view.request(at.credit, credit),
+        view.request(at.responseHasBeenSubmitted, 1.0),
+    ];
+    requests.extend(view.copy_sequence(CURRENT_RESPONSES, SUBMITTED_RESPONSES));
+    requests.push(view.request(at.justSubmitted, 1.0));
+    requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
+    if credit < 1.0 {
+        requests.push(view.request(
+            at.numIncorrectSubmissions,
+            view.value(at.numIncorrectSubmissions) + 1.0,
+        ));
+    }
+    requests
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "card_sort.spec.rs"]
+mod spec;
