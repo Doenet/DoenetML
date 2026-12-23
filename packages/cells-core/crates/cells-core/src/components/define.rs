@@ -851,6 +851,12 @@ impl ComponentDef {
         self.flags.source_content = true;
         self
     }
+    /// It and its descendants would tell the order they were written in
+    /// ([`super::Flags::hides_authored_order`]).
+    pub(super) const fn hides_authored_order(mut self) -> Self {
+        self.flags.hides_authored_order = true;
+        self
+    }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
