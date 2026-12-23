@@ -2467,6 +2467,25 @@ impl<'a> SourceReader<'a> {
                             base,
                         ));
                     }
+                    // A solveEquations' solutions are indexed through
+                    // `solutions` (LISTS-1.3).
+                    _ if let Some(prop) =
+                        crate::components::operators::solve_equations::entries_through(
+                            self.outlined(cur_t).elems[e.index()].component_type,
+                        ) =>
+                    {
+                        let written = display.to_string();
+                        let base = written.split('[').next().unwrap_or(&written).to_string();
+                        return Err(Error::IndexThroughProp(
+                            written,
+                            self.outlined(cur_t).elems[e.index()]
+                                .component_type
+                                .tag()
+                                .to_string(),
+                            prop.into(),
+                            base,
+                        ));
+                    }
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
             }
@@ -3465,7 +3484,38 @@ impl<'a> SourceReader<'a> {
         if path.is_empty() {
             return self.one_elem(b).map_or(NameHit::None, NameHit::One);
         }
-        self.names().at_path(b, path)
+        match self.names().at_path(b, path) {
+            NameHit::One(x) => NameHit::One(x),
+            other => self
+                .through_unnamed_choice(b, path)
+                .map_or(other, NameHit::One),
+        }
+    }
+
+    /// The unnamed choice branch `b` holds as its one element, when the one
+    /// element of each of its branches is named `path` (#3840): the outer
+    /// interface name is the one component it shows (CHOICES-1.5), as the
+    /// inner choice is a member that stands for its cases' components.
+    fn through_unnamed_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
+        let [_] = path else {
+            return None;
+        };
+        let y = self.one_elem(b)?;
+        let el = &self.outlined(b).elems[y.index()];
+        let Body::Choice(icid) = el.body else {
+            return None;
+        };
+        if el.name != StrId::NONE {
+            return None;
+        }
+        let def = self.choice(icid);
+        let every = !def.branches.is_empty()
+            && def.branches.iter().all(|&ib| {
+                self.one_elem(ib).is_some_and(
+                    |z| matches!(self.names().at_path(ib, path), NameHit::One(w) if w == z),
+                )
+            });
+        every.then_some(y)
     }
 
     /// The one element template `t` holds at its top, when it holds

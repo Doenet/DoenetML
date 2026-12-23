@@ -433,9 +433,11 @@ impl Outlining<'_> {
                     let repeat = matches!(el.body, Body::Repeat { .. }) && !derived;
                     // A repeat rebuilt on a copy is rebuilt here too, from
                     // its DoenetML, where its clone stands (COPIES-1.10).
+                    // One rebuilt itself (in a copy that is copied again,
+                    // #3868) is rebuilt again from the same DoenetML.
                     let rebuilt = repeat
                         && super::repeat_copies::rebuilt_on_copy(component_type)
-                        && el.extend.is_none();
+                        && (el.extend.is_none() || el.source != NodeId::NONE);
                     // A choice's cases are its body, not its children: a
                     // conditional is rebuilt where its clone stands, as a
                     // repeat is (#3839); a select would draw again.
@@ -805,6 +807,27 @@ impl Outlining<'_> {
                 .ref_mut(p)
                 .steps
                 .push(Step::Iface(cid, Box::new([])));
+        }
+        // A `<group>` extending a `<group rendered>`, which is a
+        // conditional (PLACEMENT-1.2, #3868): that conditional rebuilt
+        // where the extend stands, as an extend of one is (#3767).
+        if component_type.plays(Role::Group)
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Ok((Some(rt), Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
+            && rt.choice_prop().is_some()
+            && {
+                let source = self.source_node(rt_t, re);
+                source != NodeId::NONE && self.dast.str(source) == "group"
+            }
+        {
+            {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = rt;
+                el.planned_as = rt;
+            }
+            let mut done = HashSet::default();
+            self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            return Ok(Some(p));
         }
         // What extends a repeat's points as a type over them settles once
         // names resolve (ADR 0075, ADR 0091), not by type.

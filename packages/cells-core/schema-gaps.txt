@@ -462,11 +462,6 @@ electronConfiguration@positionFromAnchor #2866
 electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
 electronConfiguration.draggable    #2866
-electronConfiguration.matrixSize   #2866
-electronConfiguration.numColumns   #2866
-electronConfiguration.numDimensions #2866
-electronConfiguration.numRows      #2866
-electronConfiguration.rows         #2866
 electronConfiguration.unordered    #2866
 electronConfiguration.x            #2866
 electronConfiguration.y            #2866
@@ -574,10 +569,6 @@ ionicCompound@symbol               #2866
 label.latex                        #2866
 label.text                         #2866
 latex.draggable                    #2866
-latex.latex                        #2866
-latex.math                         #2866
-latex.text                         #2866
-latex.value                        #2866
 lcm@assumptions                    #2866
 lcm@createIntervals                #2866
 lcm@createVectors                  #2866
@@ -619,9 +610,6 @@ matrix@parseScientificNotation     #2866
 matrix@splitSymbols                #2866
 matrix@unordered                   #2866
 matrix.draggable                   #2866
-matrix.latex                       #2866
-matrix.numDimensions               #2866
-matrix.text                        #2866
 matrix.unordered                   #2866
 matrix.x                           #2866
 matrix.y                           #2866

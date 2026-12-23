@@ -319,6 +319,15 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         if !v.is_nan() {
             return v != 0.0;
         }
+        // Not given, but written on it as a literal: an answer's extend,
+        // whose props alias its referent's, is shown as it says (#4590).
+        if let Some(text) = doc.attr_text(at, "hide") {
+            match text.trim().to_ascii_lowercase().as_str() {
+                "" | "true" => return true,
+                "false" => return false,
+                _ => {}
+            }
+        }
         // Made from its referent's value or a prop of it (`$mi` of an
         // input), not an extend of it: shown wherever it is
         // (INHERITANCE-1.5), as the core's `hidden_value` has it.

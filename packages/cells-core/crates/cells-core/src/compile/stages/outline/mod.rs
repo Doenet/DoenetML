@@ -942,11 +942,14 @@ impl<'a> Outlining<'a> {
                     || component_type.def().presentation.contains(&n)
                     // Appearance settings planned as props
                     // (answer.show-correctness, answer.submit-label).
-                    || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel"))
+                    || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel")
+                    // Whether it is shown, which grades nothing
+                    // (REFERENCES-1.9, #4590).
+                    || n.eq_ignore_ascii_case("hide"))
             });
             // Those it reads as the source's: the clone's are the
             // source's settings (marked read, so not refused as unread).
-            for name in ["showCorrectness", "colorCorrectness", "submitLabel"] {
+            for name in ["showCorrectness", "colorCorrectness", "submitLabel", "hide"] {
                 let _ = d.attr(el, name);
             }
             let child = d.children(el).iter().any(|&n| match d.kind(n) {
