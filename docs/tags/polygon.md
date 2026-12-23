@@ -521,6 +521,16 @@ expectedFailures:
         ref: "#3447"
         reason: "an index into vertices gives that vertex's first coordinate, not the vertex"
         fails:
+            - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"

@@ -2779,20 +2779,6 @@ steps:
                 marks: <vector name="xh" x="3" head="5"/>
                 quotes: ["`x`", "`head`"]
                 code: doenet-w0008
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates and no numDimensions property: one or three are an error, cells-bad-math, and z is refused"
-        fails:
-            - "p shows"
-            - "after the load: $vx.numDimensions is"
-            - "after the load: $c1.numDimensions is"
-            - "after the load: $d1.numDimensions is"
-            - 'no warning at "<vector name=\"xh\"'
-            - 'unexpected error cells-bad-math at "<vector name=\"c1\"'
-            - 'unexpected error cells-bad-math at "<vector name=\"d1\"'
-            - 'unexpected error cells-bad-math at "<vector name=\"xh\"'
-            - 'unexpected error cells-unsupported-attribute at "<vector name=\"vz\"'
 ```
 
 ```yaml case
@@ -3061,21 +3047,6 @@ steps:
           references:
               - { ref: $h.displacement, value: "(10,-11)" }
           diagnostics: *warnings
-expectedFailures:
-    cells:
-        ref: "#3432, #2989"
-        reason: "the content comes before xs, x and y, and xs before x and y, with no warning, and z is refused"
-        fails:
-            - 'after the load: $b.displacement is'
-            - 'after the load: $d.displacement is'
-            - 'after the load: $e.displacement is'
-            - 'after the load: $f.displacement is'
-            - 'after the load: $g.displacement is'
-            - 'after the load: $b2.displacement is'
-            - 'after the load: $b3.displacement is'
-            - 'after the load: $h.displacement is'
-            - 'no warning at'
-            - 'unexpected error cells-unsupported-attribute at'
 ```
 
 ## Values of different types

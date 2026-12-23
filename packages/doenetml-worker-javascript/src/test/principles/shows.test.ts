@@ -237,6 +237,74 @@ describe("shows", () => {
         expect(shows(flat({ name: "p", props: { label: "x" } }))).toBe("");
     });
 
+    it("shows a slider's label: its label child, or, with no children, its label prop, math in \\( \\) read as math", () => {
+        // The JavaScript core's form: a `<label>` child, with the same
+        // label in props, shown once.
+        expect(
+            shows(
+                flat({
+                    name: "slider",
+                    props: { label: "Speed", labelHasLatex: false },
+                    children: [{ name: "label", children: ["Speed"] }],
+                }),
+            ),
+        ).toBe("Speed");
+        expect(
+            shows(
+                flat({
+                    name: "slider",
+                    props: { label: "Rate \\(x^2\\)", labelHasLatex: true },
+                    children: [
+                        {
+                            name: "label",
+                            children: [
+                                "Rate ",
+                                { name: "m", props: { latex: "x^2" } },
+                            ],
+                        },
+                    ],
+                }),
+            ),
+        ).toBe("Rate x^2");
+        // The cells core's form: no children, the label in props (and the
+        // label element named by `labelElementId`, drawn by the page).
+        expect(
+            shows(
+                flat({
+                    name: "slider",
+                    props: {
+                        label: "Speed",
+                        labelHasLatex: false,
+                        labelElementId: 2,
+                    },
+                }),
+            ),
+        ).toBe("Speed");
+        expect(
+            shows(
+                flat({
+                    name: "slider",
+                    props: {
+                        label: "Rate \\(x^2\\)",
+                        labelHasLatex: true,
+                        labelElementId: 2,
+                    },
+                }),
+            ),
+        ).toBe("Rate x^2");
+        // Drawn as written when it isn't said to hold math; no label.
+        expect(
+            shows(
+                flat({
+                    name: "slider",
+                    props: { label: "Rate \\(x^2\\)", labelHasLatex: false },
+                }),
+            ),
+        ).toBe("Rate \\(x^2\\)");
+        expect(shows(flat({ name: "slider", props: { label: "" } }))).toBe("");
+        expect(shows(flat({ name: "slider" }))).toBe("");
+    });
+
     it("shows a label with nothing in its children by its value, math in \\( \\) read as math", () => {
         // The JavaScript core's `$l.value` in a `<p>`: a new label with no
         // children, which its renderer draws from its value.
