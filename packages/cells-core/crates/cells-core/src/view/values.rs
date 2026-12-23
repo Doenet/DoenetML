@@ -9,7 +9,7 @@ use crate::program::ValueType;
 use crate::sym::Display;
 
 use super::kinds::{LIST_LIKE, is};
-use super::read::{BLANK, Reader, children_of_type, is_tag, prop_cell, string};
+use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
 /// The key a prop's infinite number is sent under: JSON has no
@@ -67,6 +67,8 @@ pub(crate) fn js_number(v: f64) -> String {
     };
     format!("{sign}{body}")
 }
+
+pub(crate) use crate::sym::MATH_BLANK_LATEX;
 
 /// A number as LaTeX where it is not math: `\infty`, `\mathrm{NaN}`, or
 /// as JavaScript writes it (the bridge's `numberLatex`).
@@ -243,6 +245,12 @@ impl Reader<'_> {
         if missing || (value.is_nan() && expr.is_some()) {
             return BLANK.into();
         }
+        // A math lowered to numbers shows its text as written (#3471).
+        if let Some(cell) = prop_cell(self.doc, c, "written")
+            && !self.cell(cell).is_nan()
+        {
+            return self.doc.display_latex(cell, &display);
+        }
         if value.is_finite() {
             display.number_latex(value)
         } else {
@@ -274,6 +282,9 @@ impl Reader<'_> {
                     self.doc.math_latex(cell)
                 }
             }
+            // A number that is missing is a blank (VALUES-2.3), a type mix
+            // in a list's entry among them (VALUES-1.4).
+            _ if self.missing_cell(cell) => BLANK.into(),
             _ => number_latex(v),
         }
     }
@@ -309,6 +320,18 @@ impl Reader<'_> {
         if tag == "intComma" {
             return group_digits(&self.num_text(c, "value"));
         }
+        // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
+        // a math, a number or a text.
+        if tag == "mathValue"
+            && let Some(cell) = prop_cell(doc, c, "value")
+        {
+            if doc.value_types.get(cell.index()) == Some(&ValueType::Text)
+                && !self.missing_cell(cell)
+            {
+                return self.text(c, "value");
+            }
+            return self.held_latex(cell);
+        }
         if matches!(tag, "function" | "piecewiseFunction") {
             let Some(cell) = prop_cell(doc, c, "expr") else {
                 return BLANK.into();
@@ -319,8 +342,16 @@ impl Reader<'_> {
             let display = self.display(c);
             return doc.display_latex(cell, &display);
         }
+        // A text goes into the LaTeX raw, as if its characters were
+        // written there, nothing escaped (VALUES-2.7, #4048).
         if matches!(tag, "pluralize" | "text" | "textInput") {
-            return format!("\\text{{{}}}", self.text(c, "value"));
+            return self.text(c, "value");
+        }
+        // An answer written in math notation adds nothing to it, as in
+        // the current core, which has no LaTeX for one: not its inputs'
+        // blanks (#3960).
+        if tag == "answer" {
+            return String::new();
         }
         let is_list = match doc.attr_through(c, "asList") {
             Some(a) => !a.trim().eq_ignore_ascii_case("false"),
@@ -330,18 +361,138 @@ impl Reader<'_> {
     }
 
     /// The LaTeX of `c`'s children, each trimmed, the empty left out,
-    /// joined by `separator` (the bridge's `childrenLatex`).
+    /// joined by `separator` (the bridge's `childrenLatex`). Joined by a
+    /// space, as an `<m>`'s are, the text written around each value is
+    /// kept as written (`\text{$t}` is `\text{two words}`, VALUES-2.7),
+    /// two values side by side a space apart.
     pub(crate) fn children_latex(&mut self, c: CompIdx, separator: &str) -> String {
         let doc = self.doc;
+        if separator == " " {
+            let mut out = String::new();
+            let mut after_value = false;
+            for child in doc.children(c) {
+                match child {
+                    Child::Text(t) => {
+                        out.push_str(t);
+                        after_value = false;
+                    }
+                    Child::Component(k) => {
+                        let latex = self.child_latex(k);
+                        let latex = latex.trim();
+                        if latex.is_empty() {
+                            continue;
+                        }
+                        if after_value {
+                            out.push(' ');
+                        }
+                        out.push_str(latex);
+                        after_value = true;
+                    }
+                }
+            }
+            return out.trim().to_string();
+        }
         let pieces: Vec<String> = doc
             .children(c)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),
-                Child::Component(k) => self.value_latex(k).trim().to_string(),
+                Child::Component(k) => self.child_latex(k).trim().to_string(),
             })
             .filter(|p| !p.is_empty())
             .collect();
         pieces.join(separator)
+    }
+
+    /// An `<m>`'s LaTeX with a slot, `\doenetInputSlot{id}`, where each
+    /// input written in it is (`embedded_input`), `id` the input's element,
+    /// and those ids in order, as the current core's `latexTemplate` and
+    /// `embeddedInputComponentIndices` say where its renderer draws them;
+    /// none when it holds no input to draw.
+    pub(crate) fn children_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
+        let doc = self.doc;
+        let mut out = String::new();
+        let mut ids = Vec::new();
+        let mut after_value = false;
+        for child in doc.children(c) {
+            match child {
+                Child::Text(t) => {
+                    out.push_str(t);
+                    after_value = false;
+                }
+                Child::Component(k) => {
+                    let slot = if embedded_input(doc, k) && !hidden_by_hide(self, k) {
+                        self.id_of(k)
+                    } else {
+                        None
+                    };
+                    let latex = match slot {
+                        Some(id) => {
+                            ids.push(id);
+                            format!("\\doenetInputSlot{{{id}}}")
+                        }
+                        None => self.child_latex(k).trim().to_string(),
+                    };
+                    if latex.is_empty() {
+                        continue;
+                    }
+                    if after_value {
+                        out.push(' ');
+                    }
+                    out.push_str(&latex);
+                    after_value = true;
+                }
+            }
+        }
+        (!ids.is_empty()).then(|| (out.trim().to_string(), ids))
+    }
+
+    /// LaTeX of `k`, a component written inside math notation: its value,
+    /// except that an input written there and left empty is a blank to
+    /// write on (`MATH_BLANK_LATEX`), as the current core's math notation
+    /// writes one, so the expression keeps the term the author wrote. A
+    /// reference to an input (`$mi`) shows its value, blank or not.
+    fn child_latex(&mut self, k: CompIdx) -> String {
+        let latex = self.value_latex(k);
+        let doc = self.doc;
+        let embedded = matches!(doc.component_type(k).tag(), "mathInput" | "textInput")
+            && doc.components.referent(k).is_none();
+        if embedded && (latex.trim().is_empty() || latex == BLANK) {
+            return MATH_BLANK_LATEX.into();
+        }
+        latex
+    }
+
+    /// An `<md>`'s LaTeX with a slot where each input written in its rows
+    /// is (`children_template` row by row, tagged as `md_latex` tags them),
+    /// and those inputs' ids in order, as the current core's
+    /// `latexTemplate` and `embeddedInputComponentIndices` for a display;
+    /// none when no row holds an input to draw. One with no rows (an
+    /// `<me>`) is its children's.
+    pub(crate) fn md_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
+        let rows = children_of_type(self.doc, c, "mrow");
+        if rows.is_empty() {
+            return self.children_template(c);
+        }
+        let mut ids = Vec::new();
+        let parts: Vec<String> = rows
+            .into_iter()
+            .map(|row| {
+                let tag = if self.num(row, "numbered") == 1.0 {
+                    format!("\\tag{{{}}}", self.text(row, "equationTag"))
+                } else {
+                    "\\notag ".into()
+                };
+                let body = match self.children_template(row) {
+                    Some((template, row_ids)) => {
+                        ids.extend(row_ids);
+                        template
+                    }
+                    None => self.children_latex(row, " "),
+                };
+                format!("{tag}{body}")
+            })
+            .collect();
+        (!ids.is_empty()).then(|| (parts.join("\\\\"), ids))
     }
 
     /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or
@@ -386,6 +537,16 @@ pub(crate) fn is_display_math(doc: &Document, c: CompIdx) -> bool {
     ["m", "me", "md", "men", "mdn"]
         .iter()
         .any(|t| is_tag(doc, c, t))
+}
+
+/// An input written inside math notation, not a reference to one: the
+/// current core draws a math input, text input or choice input there over
+/// a slot of the expression (`embeddedInputComponentIndices`).
+pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
+    matches!(
+        doc.component_type(k).tag(),
+        "mathInput" | "textInput" | "choiceInput"
+    ) && doc.components.referent(k).is_none()
 }
 
 #[cfg(test)]

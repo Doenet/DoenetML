@@ -27,6 +27,17 @@ component! {
         value: children { rendered, expr_of: expr },
         latex: computed(chem(Chem::ConfigLatex), [expr]) { text, rendered },
         text: computed(chem(Chem::ConfigText), [expr]) { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        format: echo_choice(&["text", "latex"]),
+        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        expand: echo("false"),
+        renderMode: echo_choice(&["inline", "display"]),
+        createVectors: echo("false"),
+        createIntervals: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        displayBlanks: echo("true"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     children: Math,
     planner: Plan(plan),

@@ -188,6 +188,64 @@ impl Engine {
         self.push(e)
     }
 
+    /// The text of math notation's LaTeX (an `<m>`'s, or with `rows` an
+    /// `<md>`'s), as the current core writes it (#4266): a blank to write
+    /// on (`\underline{\hspace{2em}}`) read as the blank; with `rows`,
+    /// each row (`\\` apart) read alone, its `\notag` and alignment marks
+    /// dropped and its `\tag{n}` written after it as ` (n)`, the rows'
+    /// texts joined by `\\` and a line break; each read as math and
+    /// written as a math's text is, numbers' subscripts and superscripts in
+    /// Unicode. LaTeX that is no math is itself, as the current core hands
+    /// it back.
+    pub fn notation_text(&self, latex: &str, rows: bool) -> String {
+        let display = super::Display::default();
+        let text_of = |latex: &str| -> Option<String> {
+            let mut p = me::LatexToAst::new(latex_options());
+            let e = p.convert(latex).ok().map(me::expr::flatten)?;
+            Some(display.text(&e))
+        };
+        let blanked = latex.replace(super::MATH_BLANK_LATEX, "\u{ff3f}");
+        let text = if rows {
+            let stripped = strip_alignment_markers(&blanked.replace("\\notag", ""));
+            let texts: Option<Vec<String>> = stripped
+                .split("\\\\")
+                .map(|row| {
+                    let (tag, row) = row_tag(row);
+                    let mut text = text_of(row)?;
+                    if let Some(tag) = tag {
+                        text.push_str(&format!(" ({tag})"));
+                    }
+                    Some(text)
+                })
+                .collect();
+            match texts {
+                Some(texts) => texts.join("\\\\\n"),
+                None => return latex.to_string(),
+            }
+        } else {
+            match text_of(&blanked) {
+                Some(text) => text,
+                None => return blanked,
+            }
+        };
+        super::display::super_subscripts_to_unicode(&text)
+    }
+
+    /// The expression `latex` is, read as LaTeX, stored once: a `<text
+    /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
+    /// expression, as [`Engine::math_of_text`]'s text is.
+    pub fn math_of_latex(&mut self, latex: &str) -> Handle {
+        let e = if latex.trim().is_empty() {
+            Expr::Blank
+        } else {
+            let mut p = me::LatexToAst::new(latex_options());
+            p.convert(latex)
+                .map(me::expr::flatten)
+                .unwrap_or(Expr::Blank)
+        };
+        self.push(e)
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
@@ -633,13 +691,15 @@ impl Engine {
     /// The position (0-based) entry `k` (1-based) of `n` names: none for
     /// an index that is no integer from 1 to `n` (ADR 0041, decision 3).
     fn entry_at(k: f64, n: usize) -> Option<usize> {
-        (k.fract() == 0.0 && k >= 1.0 && k <= n as f64).then(|| k as usize - 1)
+        // An index is rounded to an integer (NAMES-1.3).
+        let k = k.round();
+        (k >= 1.0 && k <= n as f64).then(|| k as usize - 1)
     }
 
     /// Entry `k` (1-based) of the value `h` holds, a projection inside
     /// the handle (ADR 0041, decision 2): a scalar's first entry is
-    /// itself; none past the count or for an index that is no integer. A
-    /// matrix is read by rows, row `k` a tuple of its entries, and a
+    /// itself; none past the count. The index is rounded (NAMES-1.3). A
+    /// matrix is read by rows, row `k` a vector of its entries (NAMES-1.3), and a
     /// vector transposed (`(a, b)^T`, `(a, b)'`) as its one row, so `[i][j]`
     /// is entry (i, j) of a matrix, as a matrix input reads a value (ADR
     /// 0060).
@@ -1286,6 +1346,41 @@ impl Engine {
         self.push(me::round_numbers_to_decimals(&e, decimals))
     }
 
+    /// The value of `h` as a number, as math (`$m.number`, #3646): a real
+    /// number, `a + b i` for a complex one, and the number NaN where it
+    /// has none.
+    pub fn number_math(&mut self, h: Handle) -> Handle {
+        let e = &self.exprs[h.index()];
+        let z = if has_blank(e) {
+            None
+        } else {
+            me::evaluate_to_constant(e)
+        };
+        match z {
+            Some(z) if z.im.abs() <= 1e-12 * z.re.abs().max(1.0) => self.num(z.re),
+            Some(z) => {
+                let re = if z.re.abs() <= 1e-12 * z.im.abs() {
+                    String::new()
+                } else {
+                    format!("{} + ", z.re)
+                };
+                self.parse(&format!("{re}{} i", z.im))
+                    .unwrap_or_else(|_| self.num(f64::NAN))
+            }
+            None => self.num(f64::NAN),
+        }
+    }
+
+    /// Whether `h` is a number as it stands, not evaluated (`$m.isNumber`):
+    /// `5` and `-5`, not `3+4`.
+    pub fn is_number(&self, h: Handle) -> bool {
+        match &self.exprs[h.index()] {
+            Expr::Num(_) => true,
+            Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+            _ => false,
+        }
+    }
+
     /// `h` with every number in it rounded to `digits` significant digits,
     /// after floating them as [`Engine::round_decimals`] does.
     pub fn round_digits(&mut self, h: Handle, digits: i32) -> Handle {
@@ -1427,6 +1522,14 @@ impl Engine {
     /// How equal `a` and `b` are, from 0 to 1, as `opts` compares them
     /// (ADR 0041, decision 8).
     pub fn compare(&mut self, a: Handle, b: Handle, opts: CompareOpts) -> f64 {
+        // Each side simplified and expanded first, when `opts` asks
+        // (`simplifyOnCompare`, ADR 0095), as `compare_pair` does.
+        let post = crate::program::Post::of_level(opts.simplify, opts.expand);
+        let (a, b) = if post == crate::program::Post::None {
+            (a, b)
+        } else {
+            (post.apply(self, a), post.apply(self, b))
+        };
         super::compare::check_equality(
             &self.exprs[a.index()],
             &self.exprs[b.index()],
@@ -1441,11 +1544,27 @@ impl Engine {
         matches!(&self.exprs[h.index()], Expr::Blank)
     }
 
-    /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6).
-    pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel) -> bool {
+    /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6), each
+    /// side whose bit of `lists` is set a list's entries, as a set.
+    pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel, lists: u8) -> bool {
+        use me::expr::SeqKind;
+        let as_set = |e: &Expr, list: bool| match e {
+            _ if !list => e.clone(),
+            Expr::Seq(SeqKind::List | SeqKind::Tuple, xs) => Expr::Seq(SeqKind::Set, xs.clone()),
+            Expr::Seq(SeqKind::Set, _) => e.clone(),
+            one => Expr::Seq(SeqKind::Set, vec![one.clone()]),
+        };
+        // Only a side that must be a set is read as one: the element of a
+        // membership is a list's one entry, or the list itself.
+        let lists = lists
+            & match rel {
+                super::SetRel::ElementOf => 2,
+                super::SetRel::Contains => 1,
+                super::SetRel::Subset | super::SetRel::Superset => 3,
+            };
         super::compare::set_relation(
-            &self.exprs[a.index()],
-            &self.exprs[b.index()],
+            &as_set(&self.exprs[a.index()], lists & 1 != 0),
+            &as_set(&self.exprs[b.index()], lists & 2 != 0),
             rel,
             &self.eq,
         )
@@ -1494,6 +1613,30 @@ impl Engine {
         me::to_text(&self.exprs[h.index()], &TextOpts::default())
     }
 
+    /// `h` as a saved state keeps it: its text, where reading the text
+    /// gives `h` again; else `{"tree": …}`, its JavaScript math tree, where
+    /// text can't tell it apart (a matrix from a list of lists, CORE-REQUESTS
+    /// row 1; an open interval from a tuple).
+    /// `scratch` reads the text back.
+    pub fn saved_form(&self, h: Handle, scratch: &mut Engine) -> serde_json::Value {
+        let e = self.exprs[h.index()].clone();
+        let text = self.text(h);
+        let same = scratch
+            .convert_text(&text)
+            .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
+        if same {
+            serde_json::Value::String(text)
+        } else {
+            serde_json::json!({ "tree": me::expr::serde::to_js(&e) })
+        }
+    }
+
+    /// The expression a saved `{"tree": …}` ([`Self::saved_form`]) holds.
+    pub fn from_saved_tree(&mut self, tree: &serde_json::Value) -> Result<Handle, String> {
+        let e = me::expr::serde::try_from_js(tree)?;
+        Ok(self.push(e))
+    }
+
     /// `h` as the JavaScript math tree, in JSON.
     pub fn ast_json(&self, h: Handle) -> String {
         me::expr::serde::to_js(&self.exprs[h.index()]).to_string()
@@ -1514,6 +1657,13 @@ impl Engine {
     /// the current core writes a math's `text` (ADR 0095).
     pub fn display_text(&self, h: Handle, display: &super::Display) -> String {
         super::display::super_subscripts_to_unicode(&display.text(&self.exprs[h.index()]))
+    }
+
+    /// `h` as text, rounded and written as `display` asks, its scripts
+    /// written with `_` and `^`: what a math input's box shows of a value
+    /// (#3630).
+    pub fn display_plain_text(&self, h: Handle, display: &super::Display) -> String {
+        display.text(&self.exprs[h.index()])
     }
 
     /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.
@@ -1650,6 +1800,16 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             Box::new(convert(b, leaves, parser)),
         ),
         Tree::Apply(f, x) => Expr::Apply(Box::new(Expr::sym(f)), vec![convert(x, leaves, parser)]),
+        Tree::ApplyCell { cell, math, args } => {
+            let cell = cell.raw();
+            if !leaves.contains(&(cell, *math)) {
+                leaves.push((cell, *math));
+            }
+            Expr::Apply(
+                Box::new(Expr::sym(&leaf_name(cell, *math))),
+                args.iter().map(|x| convert(x, leaves, parser)).collect(),
+            )
+        }
         Tree::Call(f, xs) => Expr::Apply(
             Box::new(Expr::sym(f)),
             xs.iter().map(|x| convert(x, leaves, parser)).collect(),
@@ -1782,7 +1942,9 @@ fn rows_of(e: &Expr) -> Option<Vec<Expr>> {
                 .map(|r| {
                     let c = m.cols() as usize;
                     let row = m.entries()[r as usize * c..(r as usize + 1) * c].to_vec();
-                    Expr::Seq(SeqKind::Tuple, row)
+                    // A row is a vector (NAMES-1.3), so it equals `⟨1, 2⟩`
+                    // and not the interval `(1, 2)` (#3241).
+                    Expr::Seq(SeqKind::Vector, row)
                 })
                 .collect(),
         ),
@@ -1920,7 +2082,14 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         Expr::Pow(a, b) => Tree::Pow(one(a)?, one(b)?),
         Expr::Neg(a) => Tree::Neg(one(a)?),
         Expr::Apply(head, args) if args.len() == 1 => match &**head {
-            Expr::Sym(f) => Tree::Apply(f.name(), one(&args[0])?),
+            Expr::Sym(f) => match leaf_of(&f.name()) {
+                Some((cell, math)) => Tree::ApplyCell {
+                    cell: L::from_raw(cell),
+                    math,
+                    args: vec![to_tree(&args[0])?],
+                },
+                None => Tree::Apply(f.name(), one(&args[0])?),
+            },
             _ => return None,
         },
         Expr::Seq(kind, xs) => Tree::Shape(
@@ -1955,11 +2124,67 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(m.entries())?,
         ),
         Expr::Apply(head, args) => match &**head {
-            Expr::Sym(f) => Tree::Call(f.name(), all(args)?),
+            Expr::Sym(f) => match leaf_of(&f.name()) {
+                Some((cell, math)) => Tree::ApplyCell {
+                    cell: L::from_raw(cell),
+                    math,
+                    args: all(args)?,
+                },
+                None => Tree::Call(f.name(), all(args)?),
+            },
             _ => return None,
         },
         _ => return None,
     })
+}
+
+/// `latex` with its alignment marks (`&`, `\amp`) dropped, a row break
+/// (`\\`) and an escaped ampersand (`\&`) kept, as the current core's
+/// `stripAlignmentMarkers`.
+fn strip_alignment_markers(latex: &str) -> String {
+    let mut out = String::with_capacity(latex.len());
+    let mut rest = latex;
+    while let Some(c) = rest.chars().next() {
+        if let Some(after) = rest.strip_prefix("\\\\") {
+            out.push_str("\\\\");
+            rest = after;
+        } else if let Some(after) = rest.strip_prefix("\\&") {
+            out.push_str("\\&");
+            rest = after;
+        } else if let Some(after) = rest
+            .strip_prefix("\\amp")
+            .filter(|a| !a.starts_with(|c: char| c.is_ascii_alphabetic()))
+        {
+            rest = after;
+        } else if let Some(after) = rest.strip_prefix('&') {
+            rest = after;
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// A row's `\tag{n}`, as the current core finds it (`\tag\{(\w+)\}(.*)`:
+/// the first, its number of word characters), and the row after it; the
+/// row whole with none.
+fn row_tag(row: &str) -> (Option<&str>, &str) {
+    let mut from = 0;
+    while let Some(at) = row[from..].find("\\tag{") {
+        let start = from + at + "\\tag{".len();
+        let len = row[start..]
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(row.len() - start);
+        if len > 0 && row[start + len..].starts_with('}') {
+            let rest = &row[start + len + 1..];
+            // `.` stops at a line break.
+            let rest = rest.split('\n').next().unwrap_or("");
+            return (Some(&row[start..start + len]), rest);
+        }
+        from = start;
+    }
+    (None, row)
 }
 
 #[cfg(test)]

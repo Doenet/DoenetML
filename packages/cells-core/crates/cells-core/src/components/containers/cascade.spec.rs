@@ -90,12 +90,13 @@ spec! {
         expect { "outer.creditAchieved" = 0 }
         // s2 is held back: s1's answers and the answer after the cascade
         // are scored, each as itself: a step does not aggregate (ANSWERS-1.5,
-        // amended), though its progress gates the cascade.
+        // amended), though its progress gates the cascade, and its
+        // creditAchieved is its answers' all the same.
         request { "m1.expr" = "1" }
         act("a1", "submitAnswer")
         expect {
             "outer.creditAchieved" = 1.0 / 3.0,
-            "s1.creditAchieved" = 0,
+            "s1.creditAchieved" = 0.5,
             "s1.creditAchievedForProgress" = 0.5,
         }
         request { "m2.expr" = "2" }

@@ -105,3 +105,7 @@ accessibility-heading-level-2 = ⴰⵍⵖⵓ ⵏ ⵡⴰⵏⴽⵛⵓⵎ
 something-went-wrong = ⵉⵍⵍⴰ ⵎⴰ ⵓⵔ ⵉⴷⴷⵉⵏ ⵙ ⵓⵣⴳⴰⵍ.
 renderer-load-failed = ⴰⵎⵙⴽⵏ ⵓⵔ ⵉⵣⴹⴰⵕ ⴰⴷ ⵢⴰⵍⵉ. ⵎⴽ ⵜⵔⵉⴷ ⵙⵎⴰⵢⵏⵓ ⴰⵙⴰⵜⵓ.
 core-start-failed = ⴰⵎⵙⴽⵏ ⵏ ⵓⵙⵎⵍⵉ ⵓⵔ ⵉⵣⴹⴰⵕ ⴰⴷ ⵉⴱⴷⵓ. ⵎⴽ ⵜⵔⵉⴷ ⵙⵎⴰⵢⵏⵓ ⴰⵙⴰⵜⵓ.
+
+## The prototype viewer's controls (`packages/doenetml-prototype`) that the
+## main viewer draws differently or not at all.
+

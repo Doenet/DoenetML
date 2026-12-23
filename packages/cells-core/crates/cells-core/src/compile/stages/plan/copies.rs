@@ -16,6 +16,21 @@ impl<'a> Planning<'a> {
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        // A text can't be made from a point (TYPES-2.1): a point-valued
+        // prop (`$c.center`) is no text.
+        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
+            && component_type
+                .prop_defs()
+                .get(value)
+                .is_some_and(|d| d.text)
+            && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
+        {
+            return Err(Error::ExtendTypeMismatch {
+                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
+                referent_type: "point".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
         // A text made from a value that is no text (REFERENCES-2.2), by an
         // extend or a copy (COPIES-1.8): planned as one with the value
         // written in it, which shows it.
@@ -35,7 +50,18 @@ impl<'a> Planning<'a> {
         // A copy of a prop holds the value the prop has when the copy is
         // made (COPIES-1.5, ADR 0056): a seed of its value.
         if self.rd.own_row(t, e).copy.unlinked() {
-            let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value else {
+            // A math of a number (`<math copy="$P.x"/>`) holds it as a
+            // numeric math does: in its value (COPIES-1.5).
+            let as_number = matches!(
+                component_type.def().extend_value,
+                Some(ExtendValue::Expr(_))
+            ) && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number);
+            let scalar = match component_type.def().extend_value {
+                Some(ExtendValue::Scalar(value)) => Some(value),
+                _ if as_number => component_type.prop_index("value"),
+                _ => None,
+            };
+            let Some(value) = scalar else {
                 return Err(Error::Unsupported(format!(
                     "a copy of '${}', a prop that is not one value, as a <{}>",
                     self.ar.ref_display(self.rd.dast, p),
@@ -194,13 +220,7 @@ impl<'a> Planning<'a> {
             unreachable!("a type that reads an extended value as given plans by a function")
         };
         let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.props = props;
-        plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 
@@ -213,6 +233,40 @@ impl<'a> Planning<'a> {
         match Self::planner(component_type) {
             Planner::Plan(plan) => self.plan_with_extend(t, e, Some(p), plan),
             _ => self.plan_attrs(t, e, Some(p)),
+        }
+    }
+
+    /// The type whose echoes an extend of element `e` aliases (ADR 0124):
+    /// its referent's, which may be another's (a choice that stands in for
+    /// its cases, ADR 0076), where the referent has an echo of the same
+    /// name at the same port; one whose referent has none there is the
+    /// copy's own default, planned with the display settings. None in a
+    /// chain of extends that comes back to `e`, which holds no value of
+    /// the echo to alias: the cycle is reported where the graph is built,
+    /// and the echo is its default meanwhile.
+    fn echo_referent_type(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        referent: Option<Referent>,
+    ) -> Option<ComponentType> {
+        if let Some(Referent::Here(mut r)) = referent {
+            for _ in 0..self.tables[t.index()].plans.len() {
+                let Some(next) = self.tables[t.index()].plans[r.index()]
+                    .extend
+                    .and_then(|p| self.rd.plan_elem_target(&self.ar, t, p))
+                else {
+                    break;
+                };
+                if next == e {
+                    return None;
+                }
+                r = next;
+            }
+        }
+        match referent? {
+            Referent::Here(r) => Some(self.rd.referent_row(t, r).component_type),
+            Referent::Path(_, rt, re) => Some(self.rd.referent_row(rt, re).component_type),
         }
     }
 
@@ -229,13 +283,20 @@ impl<'a> Planning<'a> {
         // A copy of a prop (`$p.vertex2`), no element, holds no
         // presentation setting written as a text: its own is its default
         // (ADR 0089).
+        let referent = self.extend_referent(t, extend);
         let of_prop = self.ar.refs[extend.index()].prop.is_some()
-            || match self.extend_referent(t, extend) {
+            || match referent {
                 None => true,
                 // An extend of itself, which holds nothing either.
                 Some(Referent::Here(r)) => r == e,
                 Some(_) => false,
             };
+        // An extend of an action is a new button: what presses its referent
+        // does not press it (ACTIONS-1.1).
+        let when = self.own_trigger(t, e);
+        let echo_type = self.echo_referent_type(t, e, referent);
+        let echoes_referent =
+            |i: usize, name: &str| echo_type.is_some_and(|ty| ty.prop_index(name) == Some(i));
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -243,7 +304,13 @@ impl<'a> Planning<'a> {
             .enumerate()
             .map(|(i, d)| match d.from {
                 PropFrom::Hold => Source::absent(),
-                PropFrom::Display if d.choices.is_some() && of_prop => Source::absent(),
+                PropFrom::Display if (d.choices.is_some() || d.echo.is_some()) && of_prop => {
+                    Source::absent()
+                }
+                PropFrom::Display if d.echo.is_some() && !echoes_referent(i, d.name) => {
+                    Source::absent()
+                }
+                _ if when == Some(i) => Source::constant(0.0),
                 _ => Source::port_of(extend, i),
             })
             .collect();
@@ -253,6 +320,17 @@ impl<'a> Planning<'a> {
         if component_type.given_coords().is_some() {
             plan.list = ListLen::AsReferent;
         }
+    }
+
+    /// The prop whose rise presses element `e` of template `t`, an extend
+    /// written in the source (not a clone in a copied container), when its
+    /// type is pressed by one (`triggerWhen`, ADR 0042).
+    fn own_trigger(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let row = self.rd.own_row(t, e);
+        if row.cloned || row.node == NodeId::NONE {
+            return None;
+        }
+        row.component_type.def().triggers.map(|tr| tr.when)
     }
 
     /// The referent of `extend` `p` of an element of template `t`, when
@@ -321,6 +399,34 @@ impl<'a> Planning<'a> {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
+        // An extend of what names no one element (a name in a pick, read
+        // through the choice's interface) that writes display settings
+        // alone (`hide`): a bare copy, those settings its own, which
+        // display planning reads from its attributes (INHERITANCE-2.4,
+        // #3894).
+        if let Some(p) = extend
+            && !has_children
+            && bare
+            && self.extend_referent(t, p).is_none()
+            && !self.ar.refs[p.index()].names_nothing()
+        {
+            let ty = self.rd.own_row(t, e).component_type;
+            let display: Vec<usize> = own_attrs
+                .iter()
+                .filter_map(|o| {
+                    ty.prop_defs()
+                        .iter()
+                        .position(|d| d.from == PropFrom::Display && d.name.eq_ignore_ascii_case(o))
+                })
+                .collect();
+            if display.len() == own_attrs.len() {
+                self.plan_bare_copy(t, e);
+                for pi in display {
+                    self.tables[t.index()].plans[e.index()].props[pi] = Source::absent();
+                }
+                return Ok(());
+            }
+        }
         let record = self.parsed.record(t, e)?;
         let (record, referent, inherited) = match extend {
             Some(p) => {
@@ -330,7 +436,16 @@ impl<'a> Planning<'a> {
                         self.ar.ref_display(self.rd.dast, p)
                     ))
                 })?;
-                let (record, inherited) = self.inherit(t, e, p, r, record)?;
+                let (mut record, inherited) = self.inherit(t, e, p, r, record)?;
+                // An extend of an action is a new button: the referent's
+                // `triggerWhen` is not its own (ACTIONS-1.1).
+                if let Some(when) = self.own_trigger(t, e) {
+                    let ty = self.rd.own_row(t, e).component_type;
+                    let name = ty.prop_defs()[when].name;
+                    if !own_attrs.iter().any(|o| o.eq_ignore_ascii_case(name)) {
+                        record = record.without(ty, &[name]);
+                    }
+                }
                 (record, Some(r), inherited)
             }
             None => (record, None, Inherited::default()),
@@ -414,13 +529,28 @@ impl<'a> Planning<'a> {
                 }
             }
         }
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
+        self.store_wiring(t, e, wiring);
+        // An echo the extend does not write is its referent's (ADR 0124),
+        // as the merged record the planner read makes the attribute, so
+        // `$f.splitSymbols` says what `f` does.
+        if let (Some(p), Some(_)) = (extend, referent)
+            && let Some(ty) = self.echo_referent_type(t, e, referent)
+        {
+            let component_type = self.rd.own_row(t, e).component_type;
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            for (i, def) in component_type.prop_defs().iter().enumerate() {
+                let unwritten = !own_attrs.iter().any(|o| o.eq_ignore_ascii_case(def.name));
+                if def.echo.is_some()
+                    && unwritten
+                    && ty.prop_index(def.name) == Some(i)
+                    && props
+                        .get(i)
+                        .is_some_and(|s| matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
+                {
+                    props[i] = Source::port_of(p, i);
+                }
+            }
         }
-        let (props, list) = wiring.finish();
-        let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.props = props;
-        plan.list = list;
         Ok(())
     }
 
@@ -453,6 +583,7 @@ impl<'a> Planning<'a> {
             && self.rd.module_attr(&self.ar, t, e).is_none()
             && !self.writes_content(self.rd.own_row(t, e).node);
         let copy = self.rd.own_row(t, e).copy;
+        let module_given = self.rd.module_attr(&self.ar, t, e).is_some();
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
@@ -475,7 +606,14 @@ impl<'a> Planning<'a> {
             for &path in paths.iter().rev() {
                 theirs = self.rd.rebase_record(&mut self.ar, path, theirs);
             }
-            record = record.merged_over(&theirs);
+            // A module's attribute gives the whole value (ADR 0117): a
+            // list's entries replace the default's, not follow them
+            // (#4206).
+            record = if module_given {
+                record.replacing_over(&theirs)
+            } else {
+                record.merged_over(&theirs)
+            };
             if paths.is_empty() {
                 out.bases.push(re);
             }
@@ -656,7 +794,7 @@ impl Planning<'_> {
     pub(super) fn referent_port_arg(&self, site: &AttrSite, port: Port) -> Arg {
         match site.paths.as_slice() {
             [] => Arg::Elem(site.e, port),
-            [path, ..] => Arg::Ref(*path, Sel::Port(port.index() as u8)),
+            [path, ..] => Arg::Ref(*path, Sel::Port(port.index() as u16)),
         }
     }
 

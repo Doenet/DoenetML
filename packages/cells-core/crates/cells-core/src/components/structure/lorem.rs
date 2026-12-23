@@ -72,6 +72,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draw = wiring.draw(DrawOn {
         attrs: &[],
         children: false,
+        resample: None,
     });
     // A reference is read as a number, as a `<number>`'s content is: a
     // text the number it writes (`SymKind::TextAsNumber`, a section's
@@ -179,9 +180,7 @@ fn item(ctx: &mut ItemCtx<'_>) -> prop::text::Planned {
         args.push(ctx.owner(port));
     }
     let value = ctx.computed(OpSpec::Sym(SymKind::Lorem), args);
-    prop::text::Planned {
-        value: Wire::own(value),
-    }
+    crate::components::values::text::planned(Wire::own(value), false)
 }
 
 #[cfg(all(test, feature = "testing"))]

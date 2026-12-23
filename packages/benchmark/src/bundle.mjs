@@ -17,6 +17,10 @@ const standalone = resolve(repoRoot, "packages/standalone/dist");
 const rustViewer = resolve(packageRoot, "browser/rust-viewer/dist");
 const coreWorker = resolve(repoRoot, "packages/doenetml-worker/dist");
 const cellsWorker = resolve(repoRoot, "packages/doenetml-worker/dist-cells");
+const prototypeStandalone = resolve(
+    repoRoot,
+    "packages/doenetml-prototype/dist-standalone",
+);
 
 /** Files matched under a dist root; a `*` matches one hashed segment. */
 function files(root, patterns) {
@@ -37,15 +41,33 @@ function files(root, patterns) {
 }
 
 /**
+ * What the prototype's page loads before a document renders: the files its
+ * built `index.html` names (the entry script, the chunks it preloads, the
+ * stylesheet), served under `/rust/`. The chunks it imports on demand (the
+ * code editor, the PreTeXt renderers) are left out, as the JS core's
+ * renderer chunks are.
+ */
+function eagerPage(root) {
+    const html = resolve(root, "index.html");
+    if (!existsSync(html)) return [];
+    const named = [
+        ...readFileSync(html, "utf8").matchAll(
+            /(?:src|href)="\/rust\/([^"]+)"/g,
+        ),
+    ].map(([, path]) => resolve(root, path));
+    return [html, ...named];
+}
+
+/**
  * The sets. The JS core's eager set is what every embed loads before a
  * document renders: the facade, the eagerly parsed chunk, the stylesheet,
  * the worker and the Rust wasm the worker fetches for DAST normalization.
  * Renderer chunks loaded on demand are left out; the whole dist (without
  * source maps) is given for context. The Rust core is that wasm alone, as
  * it ships inside the JS core's worker, and, separately, the page that runs
- * it: the prototype viewer (browser/rust-viewer) with the core worker it
- * loads, which carries the JS core too since one worker serves both. The
- * cells core is its viewer build.
+ * it: the prototype viewer (browser/rust-viewer, its eager files) with the
+ * core worker it loads, which carries the JS core too since one worker
+ * serves both. The cells core is the same page with the cells worker.
  */
 const SETS = {
     // [dist roots the set reads, the files]
@@ -72,14 +94,26 @@ const SETS = {
     "rust (prototype viewer page)": () => [
         [rustViewer, coreWorker],
         [
-            ...files(rustViewer, ["index.html", "assets/*.js", "assets/*.css"]),
+            ...eagerPage(rustViewer),
             ...files(coreWorker, ["index.js", "lib_doenetml_worker_bg.wasm"]),
         ],
+    ],
+    // The prototype's single-file build for embedding (`npm run
+    // build:standalone -w @doenet/doenetml-prototype`), as an embed loads
+    // it: the script, its stylesheet and the cells worker it starts.
+    "cells (prototype standalone)": () => [
+        [prototypeStandalone],
+        files(prototypeStandalone, [
+            "doenet-standalone.js",
+            "style.css",
+            "doenetml-worker/cells-worker.js",
+            "doenetml-worker/cells_wasm_bg.wasm",
+        ]),
     ],
     "cells (prototype viewer page)": () => [
         [rustViewer, cellsWorker],
         [
-            ...files(rustViewer, ["index.html", "assets/*.js", "assets/*.css"]),
+            ...eagerPage(rustViewer),
             ...files(cellsWorker, ["cells-worker.js", "cells_wasm_bg.wasm"]),
         ],
     ],

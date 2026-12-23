@@ -140,3 +140,13 @@ One step, landed 2026-11-23 with the suite green:
 2026-12-02 (ADR 0097): a container's `submitAllAnswers` carries out every
 answer's submit in its own tick, one tick in all; each answer's submit is
 an action that acted, for what waits on it.
+
+2026-12-21 (ACTIONS-2.1, #3014): a press of a `<triggerSet>` presses its
+children in turn, each a tick of its own with its follow-ups
+(`Flags::presses_in_turn`), so each reads what the one before it wrote
+(`$n+10` then `$n+100` from 3 is 113); what waits on the set is pressed
+after the last. A set an action calls (`<callAction>` naming it) still
+gathers its children's requests into the caller's tick. Typing into an
+input, its `updateImmediateValue`, is an `Edit`, which nothing waits on:
+`triggerWith` naming an input follows each value entered, not each
+keystroke.

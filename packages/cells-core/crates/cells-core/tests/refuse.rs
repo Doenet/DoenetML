@@ -94,13 +94,26 @@ fn a_point_is_refused_whole_when_one_coordinate_is() {
 
 #[test]
 fn an_operator_with_no_inverse_is_listed() {
-    // ADR 0016's listing: a request reaching `pow` is dropped, and the
-    // build says so.
-    let mut doc =
-        load(r#"<numberInput name="n" value="2"/><graph><point name="p" x="$n^2" y="0"/></graph>"#)
-            .unwrap();
+    // ADR 0016's listing: a request reaching `pow` is dropped. A drag
+    // through such a value is ordinary, so the load says nothing of the
+    // point; an input bound to it can never write, a warning (#3178).
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"/><graph><point name="p" x="$n^2" y="0"/></graph>
+           <number name="sq">$n^2</number><mathInput name="mi">$sq</mathInput>"#,
+    )
+    .unwrap();
+    let codes = codes(&doc);
     assert!(
-        codes(&doc).contains(&"cells-request-meets-no-inverse"),
+        !codes.contains(&"cells-request-meets-no-inverse"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        codes
+            .iter()
+            .filter(|&&c| c == "cells-request-lands-nowhere")
+            .count(),
+        1,
         "{:?}",
         doc.diagnostics()
     );

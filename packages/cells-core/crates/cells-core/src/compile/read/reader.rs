@@ -68,12 +68,27 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// The references inside math whose text is read as LaTeX (VALUES-2.7):
+    /// a `.latex` property, a `<text isLatex>`, or a text a `<math
+    /// format="latex">` reads in its own notation.
+    pub(in crate::compile) latex_texts: std::collections::HashSet<RefId>,
+    /// The references an evaluation inlined into math text reads (ADR
+    /// 0088): a math reading one shows its value, not the formula
+    /// inlined (#3471).
+    pub(in crate::compile) inlined_refs: std::collections::HashSet<RefId>,
     /// The names the math text being planned binds (ADR 0088): a
     /// `<function>`'s formula binds its variables, which a free symbol of
     /// a formula an evaluation inlines there must not be. `None` where the
     /// text binds nothing, `Some(None)` where it binds names the compile
     /// does not know (variables given by reference).
     pub(in crate::compile) formula_binds: Option<Option<Vec<String>>>,
+    /// Where each reference written in math text sits among brackets,
+    /// when directly inside a pair (LISTS-2.9): read where the reference
+    /// names a list.
+    pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
+    /// The answers whose implicit input takes a list, as their content
+    /// is one (ANSWERS-1.8), by node.
+    pub(in crate::compile) list_answers: Vec<NodeId>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,
@@ -152,13 +167,13 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The answer's `response` a `$mi` in a `<when>` stands for.
-    pub(in crate::compile) fn submitted(&self, m: NodeId) -> Option<ElemId> {
-        self.settled.submitted.get(&m).copied()
+    pub(in crate::compile) fn submitted(&self, at: WhenRef) -> Option<ElemId> {
+        self.settled.submitted.get(&at).copied()
     }
 
     /// The reference outlining planned for `$ref` `m` in an answer's when.
-    pub(in crate::compile) fn when_ref(&self, m: NodeId) -> Option<RefId> {
-        self.settled.when_refs.get(&m).copied()
+    pub(in crate::compile) fn when_ref(&self, at: WhenRef) -> Option<RefId> {
+        self.settled.when_refs.get(&at).copied()
     }
 
     /// Every `response` outlining made in answer `e` of template `t` for a
@@ -300,6 +315,17 @@ impl Arenas {
         &mut self.refs[p.index()]
     }
 
+    /// Forgets every walk: what outlining settled since changed a type a
+    /// path was walked through (a repeat's item typed as the component
+    /// it stands for), so each reference is walked again.
+    pub(in crate::compile) fn forget_walks(&mut self) {
+        if let Some(w) = &mut self.walks {
+            w.clear();
+            self.walk_source.clear();
+            self.walked_before.clear();
+        }
+    }
+
     /// Drops the plans made since the arena held `n`: what an attempt
     /// planned before it found a copy's clones unmade (`with_clones`).
     pub(in crate::compile) fn truncate_refs(&mut self, n: usize) {
@@ -370,6 +396,46 @@ impl Arenas {
         self.warn_with(node, code, message, BTreeMap::new())
     }
 
+    /// A warning about the element at `node`, reported as a warning
+    /// whatever its code: one the current core reports as an info in one
+    /// place and as a warning in another (`doenet-i0058`).
+    pub(in crate::compile) fn warn_as_warning(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+    ) {
+        let d = Diagnostic::warning(code, Some(node), message.into());
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
+    }
+
+    /// A diagnostic at attribute `attr` of the element at `node`, which a
+    /// viewer marks (DIAGNOSTICS-2.3): a warning, or an error for a code of
+    /// the current core's errors (`doenet-e…`), as [`Self::warn`].
+    pub(in crate::compile) fn warn_at_attr(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+    ) {
+        self.warn(node, code, message);
+        if let Some(d) = self
+            .warnings
+            .iter_mut()
+            .rev()
+            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+        {
+            d.attribute = Some(attr.to_string());
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks.
     pub(in crate::compile) fn warn_with(
@@ -403,6 +469,30 @@ impl Arenas {
             .iter()
             .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
         {
+            self.warnings.push(d);
+        }
+        Warned::raised()
+    }
+
+    /// [`Self::warn_with`], about attribute `attr` of the element at
+    /// `node`: a viewer marks the attribute, not the element.
+    pub(in crate::compile) fn warn_at_attribute(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: BTreeMap<&'static str, String>,
+    ) -> Warned {
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.args = args;
+        d.attribute = Some(attr.to_string());
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node
+                && w.code == d.code
+                && w.message == d.message
+                && w.attribute == d.attribute
+        }) {
             self.warnings.push(d);
         }
         Warned::raised()

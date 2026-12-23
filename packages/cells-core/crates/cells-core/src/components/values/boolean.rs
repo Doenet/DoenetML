@@ -21,13 +21,26 @@ component! {
         value: children { rendered },
         // Shown neither drawn nor in its parent's text, as a `<text>`'s.
         hide: display,
+        // The word it is shown with, `true` or `false` (boolean.text,
+        // #3535).
+        text: computed(OpSpec::Sym(crate::program::SymKind::Join { n: 1, kinds: 0, booleans: true }), [value]) { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        symbolicEquality: echo("false"),
+        expandOnCompare: echo("false"),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        unorderedCompare: echo("false"),
+        matchByExactPositions: echo("false"),
+        allowedErrorInNumbers: echo("0"),
+        includeErrorInNumberExponents: echo("false"),
+        allowedErrorIsAbsolute: echo("false"),
+        numSignErrorsMatched: echo("0"),
+        numPeriodicSetMatchesRequired: echo("3"),
+        caseInsensitiveMatch: echo("false"),
+        matchBlanks: echo("false"),
     }
     children: Value,
     planner: Plan(plan),
 }
-
-/// The position of `value`: 1 for true, 0 for false.
-pub const VALUE: usize = Props::AT.value;
 
 /// Its content: a literal, one reference, or a condition.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {

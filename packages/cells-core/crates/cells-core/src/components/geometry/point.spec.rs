@@ -11,6 +11,97 @@ use crate::spec;
 spec! {
     point;
 
+    // A point in a repeat is attracted to one outside it, named up the
+    // template nesting.
+    case "a point in a repeat attracted to a point outside it" {
+        doenet r#"<graph><point name="g">(5,5)</point>
+                  <repeatForSequence name="r" from="1" to="2" valueName="i"><point name="P" x="1" y="1"><attractTo>$g</attractTo></point></repeatForSequence></graph>"#;
+        expect { "r[1].P.x" = 1, "r[2].P.x" = 1 }
+        request { "r[2].P.x" = 4.8, "r[2].P.y" = 5.1 }
+        expect { "r[2].P.x" = 5, "r[2].P.y" = 5, "r[1].P.x" = 1 }
+    }
+
+    // #2962: angles are of a point in the plane; a point of three isn't
+    // constrained by them. A piece of their text that is no number is
+    // dropped with a warning at the constraint.
+    case "angles leave a point of three alone, and warn at the constraint" {
+        doenet r#"<point name="T" x="3" y="4" z="2"><constrainToAngles>0</constrainToAngles></point>
+                  <graph><point name="P">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point></graph>"#;
+        diagnostics["doenet-w0222"]
+        expect { "T.x" = 3, "T.y" = 4, "T.z" = 2, "P.x" = -5, "P.y" = 0 }
+    }
+
+    // #4241: the point written whole, as an input bound to it writes it,
+    // is constrained: its coordinates invert together, once.
+    case "a constrained point written whole is constrained" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainToGrid dx="2" dy="2"/></point></graph>
+                  <mathInput name="mi" bindValueTo="$P"/>"#;
+        expect { "P.x" = 2, "P.y" = 2 }
+        request { "P.coords" = (3.4, 4.8) }
+        expect { "P.x" = 4, "P.y" = 4 }
+    }
+
+    // DIAGNOSTICS-2.5 (#4240): a constraint with no object it can use is
+    // an error at it, and the point is made, and dragged, without it.
+    case "a constraint with no object is an error at it, and the point is drawn without it" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo/></point>
+                  <point name="Q">(3,4)<constrainToGrid/><attractTo/></point></graph>"#;
+        diagnostics["cells-no-constraint-object", "cells-no-constraint-object"]
+        expect { "P.x" = 1.2, "P.y" = 2.9, "Q.x" = 3, "Q.y" = 4 }
+        request { "P.x" = -2.5, "P.y" = 7, "Q.x" = 1.4, "Q.y" = 2.6 }
+        expect { "P.x" = -2.5, "P.y" = 7, "Q.x" = 1, "Q.y" = 3 }
+    }
+
+    // PLACEMENT-1.2: an object of a constraint in a group is one of its
+    // objects.
+    case "an object in a group in the constraint" {
+        doenet r#"<graph><line name="l" through="(0,0) (1,0)"/><line name="k" through="(0,5) (1,5)"/>
+                  <point name="P">(1.2,2.9)<constrainTo><group>$l</group></constrainTo></point>
+                  <point name="Q">(1.2,2.9)<constrainTo><group>$l <group>$k</group></group></constrainTo></point></graph>"#;
+        expect { "P.x" = 1.2, "P.y" = 0, "Q.x" = 1.2, "Q.y" = 5 }
+    }
+
+    // PLACEMENT-1.2: a group puts its children in its parent's, a
+    // constraint among them.
+    case "a constraint in a group applies" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<group><constrainToGrid/></group></point></graph>"#;
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "P.x" = -2.4, "P.y" = 7.1 }
+        expect { "P.x" = -2, "P.y" = 7 }
+    }
+
+    // A target that stands for points (a repeat of them) constrains the
+    // point to the nearest of its points.
+    case "constrained to the points of a repeat, the nearest of them" {
+        doenet r#"<graph><repeatForSequence name="pts" from="1" to="3" valueName="k"><point>($k, 0)</point></repeatForSequence>
+                  <point name="P"><constrainTo>$pts</constrainTo>(2.2,0.4)</point></graph>"#;
+        expect { "P.x" = 2, "P.y" = 0 }
+        request { "P.x" = 2.9, "P.y" = 0.3 }
+        expect { "P.x" = 3, "P.y" = 0 }
+    }
+
+    // A repeat over a sequence counted literally splices its points too.
+    case "constrained to a line or the points of a repeat over a sequence" {
+        doenet r#"<graph><line name="l" hide>y = x + 7</line>
+                  <setup><sequence name="s" from="-3" to="3"/></setup>
+                  <repeat name="r" for="$s" valueName="n"><point hide>($n,$n+2)</point></repeat>
+                  <point name="P" xs="3 2"><constrainTo>$l $r</constrainTo></point></graph>"#;
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "P.x" = -2.5, "P.y" = 4.9 }
+        expect { "P.x" = -2.3, "P.y" = 4.7 }
+    }
+
+    // Constraints to many points read more than most operators do: a
+    // circle, then thirty points to attract to.
+    case "on a circle, attracted to the points of a long repeat" {
+        doenet r#"<graph><circle name="c" center="(0,0)" radius="10"/>
+                  <repeatForSequence name="pts" from="1" to="30" valueName="k"><point>($k, 0)</point></repeatForSequence>
+                  <point name="P"><constrainTo>$c</constrainTo><attractTo>$pts</attractTo>(9.8,0.3)</point></graph>"#;
+        expect { "P.x" = 10, "P.y" = 0 }
+        request { "P.x" = 0, "P.y" = 9 }
+        expect { "P.x" = 0, "P.y" = 10 }
+    }
+
     case "no attributes: the origin, free to drag" {
         doenet r#"<graph><point name="P"/></graph>"#;
         expect { "P.coords" = (0, 0), "P.constraintUsed" = 0, "P.draggable" = 1, "P.hide" = 0 }
@@ -222,8 +313,8 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: three coordinates" {
-        doenet r#"<graph><point name="P" xs="1 2 3"/></graph>"#;
+    case "refused: four coordinates" {
+        doenet r#"<graph><point name="P" xs="1 2 3 4"/></graph>"#;
         diagnostics["cells-unsupported"]
     }
 
@@ -253,5 +344,28 @@ spec! {
         expect { "a.coords" = (-4.1, 7.4) }
         request { "a.x" = -3.7, "a.y" = 7 }
         expect { "a.coords" = (-3.7, 7) }
+    }
+
+    // #2989: a point of one or three coordinates, from its content, `xs`,
+    // `coords`, or `z`; `numDimensions` counts them; a drag keeps the
+    // third.
+    case "one and three coordinates" {
+        doenet r#"<graph>
+                    <point name="A">(1, 2, 3)</point>
+                    <point name="B" xs="1"/>
+                    <point name="C" z="7" xs="1"/>
+                    <point name="D">4</point>
+                    <point name="E" coords="(5, 6, 7)"/>
+                    <point name="F" x="1"/>
+                  </graph>"#;
+        expect { "A.coords" = (1, 2, 3), "A.z" = 3, "A.numDimensions" = 3,
+                 "B.x" = 1, "B.numDimensions" = 1,
+                 "C.coords" = (1, 0, 7), "C.numDimensions" = 3,
+                 "D.x" = 4, "D.numDimensions" = 1,
+                 "E.coords" = (5, 6, 7), "F.numDimensions" = 2 }
+        request { "A.x" = -1, "A.y" = -2 }
+        expect { "A.coords" = (-1, -2, 3) }
+        request { "C.x" = 3, "C.y" = 4 }
+        expect { "C.coords" = (3, 4, 7) }
     }
 }

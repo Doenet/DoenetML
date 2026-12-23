@@ -14,6 +14,7 @@ mod ids;
 mod inputs;
 mod kinds;
 mod layout;
+mod matching;
 mod math;
 mod permission;
 mod read;
@@ -164,6 +165,12 @@ impl View {
     /// The element id of component `c`, if a walk from the root reaches it.
     pub fn id_of(&self, c: CompIdx) -> Option<u32> {
         self.ids.get(c.index()).copied().filter(|&id| id != NO_ID)
+    }
+
+    /// The html id of component `c` in this build (its element's
+    /// `htmlId`), if it has one.
+    pub fn html_id(&self, c: CompIdx) -> Option<&str> {
+        self.html_id_of.get(c.index())?.as_deref()
     }
 
     /// The component of element `id`, in this build.

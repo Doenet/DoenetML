@@ -23,14 +23,17 @@
 //! | `INTERIOR`     | sx, sy, n, then n targets                             | unchanged inside a target, else onto the nearest one's edge    |
 //! | `ATTRACT_CONSTRAINT` | threshold, len, then a program of len values    | that program's result, when it applied within `threshold`      |
 //! | `UNION`        | n, then n times: len, then a program of len values    | the result nearest the point among those that applied          |
+//! | `ANGLES`       | cx, cy, threshold, n, then n angles                   | onto the nearest angle about the center, its distance kept,    |
+//! |                |                                                       | when that moves it less than `threshold`                       |
 //!
 //! A target is a code and its points: `LINE`, `SEGMENT` and `RAY` (two
 //! points, a ray from the first through the second), `POINT` (one),
 //! `CIRCLE` (its center and radius), `PARABOLA` (its coefficients `a`,
 //! `b`, `c`, ADR 0100), `HALF_PLANE` (whether its boundary is vertical,
 //! the boundary's value, whether it is the greater side; no nearest point
-//! from inside it), and `POLYGON` and `POLYLINE` (`n`, then `n`
-//! points). `sx`, `sy` are the graph's scales when the constraint
+//! from inside it), `POLYGON` and `POLYLINE` (`n`, then `n`
+//! points), and `POINTS` (`n`, then `n` points, each a target of its own:
+//! a repeat of points, `<constrainTo>$points</constrainTo>`). `sx`, `sy` are the graph's scales when the constraint
 //! is `relativeToGraphScales`, else 1: a line, a segment and a ray are
 //! projected in them, and an attraction's distance is measured in them,
 //! as in the current core.
@@ -58,6 +61,9 @@ pub mod code {
     /// `<constraintUnion>`: how many constraints, then each one's program,
     /// its length first.
     pub const UNION: f64 = 8.0;
+    /// `<constrainToAngles>` and `<attractToAngles>`: a center, a
+    /// threshold (infinite for a constraint), how many angles, then each.
+    pub const ANGLES: f64 = 9.0;
 
     /// A line through two points.
     pub const LINE: f64 = 16.0;
@@ -79,6 +85,9 @@ pub mod code {
     /// vertical line `x = value` (1) or the horizontal one `y = value`
     /// (0), the value, and whether it is the side greater than it (1).
     pub const HALF_PLANE: f64 = 24.0;
+    /// Points, each a target of its own: how many, then each. One code
+    /// for them all, so many points fit a program (a repeat of points).
+    pub const POINTS: f64 = 25.0;
 
     /// How many operands a target of `code` reads after its code, given
     /// the count that follows a polygon's; None for no target's code.
@@ -87,7 +96,7 @@ pub mod code {
             LINE | SEGMENT | RAY => 4,
             POINT => 2,
             CIRCLE | PARABOLA | HALF_PLANE => 3,
-            POLYGON | POLYLINE => 1 + 2 * count as usize,
+            POLYGON | POLYLINE | POINTS => 1 + 2 * count as usize,
             _ => return None,
         })
     }
@@ -147,6 +156,31 @@ impl<'a> Reader<'a> {
         self.at += n;
         Some(s)
     }
+}
+
+/// `p` moved to the nearest of `angles` (radians, a NaN skipped) about
+/// `center`, its distance from the center kept, as the current core's
+/// `constrainToNearestAngle`: none when the center or the point is no
+/// number, or no angle is one. The first of equally near angles.
+fn nearest_angle(p: [f64; 2], center: [f64; 2], angles: &[f64]) -> Option<[f64; 2]> {
+    if !(p.iter().chain(&center).all(|v| v.is_finite())) {
+        return None;
+    }
+    let (dx, dy) = (p[0] - center[0], p[1] - center[1]);
+    let found = fmath::atan2(dy, dx);
+    let tau = 2.0 * std::f64::consts::PI;
+    let mut best: Option<(f64, f64)> = None;
+    for &a in angles.iter().filter(|a| a.is_finite()) {
+        let difference = (a - found).abs() % tau;
+        let d = difference.min(tau - difference);
+        if best.is_none_or(|(_, b)| d < b) {
+            best = Some((a, d));
+        }
+    }
+    let (a, _) = best?;
+    let r = (dx * dx + dy * dy).sqrt();
+    let (sin, cos) = fmath::sin_cos(a);
+    Some([center[0] + r * cos, center[1] + r * sin])
 }
 
 /// The point `(x, y)` with the constraints of `program` applied in order,
@@ -246,19 +280,25 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
                 if c == code::INTERIOR && contains(t, ops, p) {
                     inside = true;
                 }
-                let Some(q) = nearest(t, ops, p, scales) else {
-                    continue;
+                // The nearest is the nearest in the scales, which are 1
+                // unless the constraint is `relativeToGraphScales` (#4251:
+                // the current core compares a constraint's objects in the
+                // graph's coordinates).
+                let [wx, wy] = scales;
+                let mut consider = |q: [f64; 2]| {
+                    let d2 = ((p[0] - q[0]) / wx).powi(2) + ((p[1] - q[1]) / wy).powi(2);
+                    if best.is_none_or(|(_, b)| d2 < b) {
+                        best = Some((q, d2));
+                    }
                 };
-                // An attraction measures in the scales; a constraint
-                // does not, as in the current core.
-                let (wx, wy) = if c == code::ATTRACT {
-                    (scales[0], scales[1])
-                } else {
-                    (1.0, 1.0)
-                };
-                let d2 = ((p[0] - q[0]) / wx).powi(2) + ((p[1] - q[1]) / wy).powi(2);
-                if best.is_none_or(|(_, b)| d2 < b) {
-                    best = Some((q, d2));
+                if t == code::POINTS {
+                    for q in ops[1..].chunks_exact(2) {
+                        if let Some(q) = nearest(code::POINT, q, p, scales) {
+                            consider(q);
+                        }
+                    }
+                } else if let Some(q) = nearest(t, ops, p, scales) {
+                    consider(q);
                 }
             }
             if inside {
@@ -285,6 +325,18 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
             let q = [x, y];
             match distance2(p, q) {
                 Some(d2) if used && d2 <= threshold * threshold => {
+                    p = q;
+                    true
+                }
+                _ => false,
+            }
+        }
+        code::ANGLES => {
+            let &[cx, cy, threshold] = <&[f64; 3]>::try_from(r.take(3)?).ok()?;
+            let n = r.next()?.max(0.0) as usize;
+            let angles = r.take(n)?;
+            match nearest_angle(p, [cx, cy], angles) {
+                Some(q) if distance2(p, q).is_some_and(|d2| d2.sqrt() < threshold) => {
                     p = q;
                     true
                 }
@@ -636,6 +688,27 @@ mod tests {
     }
 
     #[test]
+    fn the_nearest_in_the_scales_wins() {
+        // y = 30 and x = 5, in a graph 20 wide and 200 tall.
+        let lines = [LINE, 0.0, 30.0, 1.0, 30.0, LINE, 5.0, 0.0, 5.0, 1.0];
+        let mut program = vec![NEAREST, 20.0, 200.0, 2.0];
+        program.extend(lines);
+        assert_eq!(apply(0.0, 0.0, &program), (0.0, 30.0, true));
+        let mut program = vec![NEAREST, 1.0, 1.0, 2.0];
+        program.extend(lines);
+        assert_eq!(apply(0.0, 0.0, &program), (5.0, 0.0, true));
+    }
+
+    #[test]
+    fn the_nearest_of_points_wins() {
+        let program = [
+            NEAREST, 1.0, 1.0, 1.0, POINTS, 3.0, 1.0, 0.0, 2.0, 0.0, 3.0, 0.0,
+        ];
+        assert_eq!(apply(2.2, 0.4, &program), (2.0, 0.0, true));
+        assert_eq!(apply(2.9, 0.3, &program), (3.0, 0.0, true));
+    }
+
+    #[test]
     fn an_interior_holds_inside_and_projects_outside() {
         let square = [
             INTERIOR, 1.0, 1.0, 1.0, POLYGON, 4.0, 0.0, 0.0, 2.0, 0.0, 2.0, 2.0, 0.0, 2.0,
@@ -662,6 +735,40 @@ mod tests {
         attract.extend(program);
         assert_eq!(apply(1.1, 0.4, &attract), (1.1, 0.0, true));
         assert_eq!(apply(1.0, 0.9, &attract), (1.0, 0.9, false));
+    }
+
+    #[test]
+    fn angles_take_the_nearest_keeping_the_distance() {
+        use std::f64::consts::{FRAC_PI_2, PI};
+        // Up or left about (1, 1): (1, 4) is straight up, 3 from it.
+        let program = [ANGLES, 1.0, 1.0, f64::INFINITY, 2.0, FRAC_PI_2, PI];
+        let (x, y, used) = apply(1.5, 4.0, &program);
+        assert!(used && (x - 1.0).abs() < 1e-12, "{x} {y}");
+        assert!((y - 1.0 - (0.25f64 + 9.0).sqrt()).abs() < 1e-12, "{x} {y}");
+        // Across -pi = pi: just below the negative x-axis is nearest pi.
+        let (x, y, _) = apply(
+            -2.0,
+            -0.01,
+            &[ANGLES, 0.0, 0.0, f64::INFINITY, 2.0, PI, 0.5],
+        );
+        assert!(y.abs() < 1e-12 && x < 0.0, "{x} {y}");
+        // A NaN angle is skipped; none left, or a NaN center, holds nothing.
+        assert_eq!(
+            apply(2.0, 3.0, &[ANGLES, 0.0, 0.0, f64::INFINITY, 1.0, f64::NAN]),
+            (2.0, 3.0, false)
+        );
+        assert_eq!(
+            apply(2.0, 3.0, &[ANGLES, f64::NAN, 0.0, f64::INFINITY, 1.0, 0.0]),
+            (2.0, 3.0, false)
+        );
+        // An attraction: only a move shorter than its threshold.
+        let attract = [ANGLES, 0.0, 0.0, 0.3, 1.0, 0.0];
+        assert_eq!(apply(3.0, 2.0, &attract), (3.0, 2.0, false));
+        let (x, y, used) = apply(3.0, 0.1, &attract);
+        assert!(
+            used && y == 0.0 && (x - (9.01f64).sqrt()).abs() < 1e-12,
+            "{x} {y}"
+        );
     }
 
     #[test]

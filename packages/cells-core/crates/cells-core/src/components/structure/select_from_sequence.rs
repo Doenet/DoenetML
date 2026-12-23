@@ -2,7 +2,7 @@
 
 use super::combinations::{self, ComboEntry};
 use super::select_prime_numbers::order;
-use super::select_random_numbers::{draw_count, plan_draws_avoiding};
+use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::typed_sequence::{
@@ -24,8 +24,9 @@ component! {
     /// (`values`, `number1`, ...), each its own row (ADR 0041), and `value`
     /// is the first, so a select of one reads as a number. The parameters
     /// may read any value no student can change (ADR 0037), which the
-    /// check makes sure of, with every draw possible; `numToSelect` is a
-    /// literal. A copy draws what its referent drew unless it gives a
+    /// check makes sure of, with every draw possible; a `numToSelect` that
+    /// is no literal makes it a capped list whose live length is the count
+    /// (ADR 0129). A copy draws what its referent drew unless it gives a
     /// parameter of its own (ADR 0059). `type="letters"` and `type="math"`
     /// draw among the values a `<sequence>` of that type lists, counted
     /// when the document is compiled, which a draw of their places picks
@@ -47,6 +48,7 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
+        live: numItems,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -69,8 +71,8 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the first number drawn.
-pub const VALUE: usize = Props::AT.value;
+/// `coprime` beside one number drawn (#3933).
+const COPRIME_ONE: &str = "cells-coprime-one";
 
 /// What decides its draw: every parameter of the sequence, how many it
 /// draws and whether one may come twice. Not the order it shows them in,
@@ -90,6 +92,7 @@ const DRAW_ON: DrawOn = DrawOn {
         attr::coprime,
     ],
     children: false,
+    resample: None,
 };
 
 /// `from`, `step` and `to` as the planner wires them: the attributes
@@ -156,11 +159,14 @@ fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
-    let n = draw_count(
-        "numToSelect",
-        std::mem::replace(&mut attrs.numToSelect, Ok(1.0)),
-    )?;
+    let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
+    let (n, live) = picks(ctx, "numToSelect", n)?;
     let written = std::mem::take(&mut attrs.excludeCombinations);
+    if live.is_some() && (!written.is_empty() || kind != SeqKind::Number) {
+        return Err(Error::Unsupported(
+            "<selectFromSequence> of letters or math, or with excludeCombinations, and a numToSelect that is no literal".into(),
+        ));
+    }
     let has_combos = !written.is_empty();
     let combos = combinations::parse(ctx, written, n)?;
     // `coprime` is the current core's warning, and ignored, beside
@@ -187,8 +193,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let order = order(attrs.sort)?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let replace = attrs.withReplacement;
-    let avoid = avoid_numbers(&combos, coprime, n, replace, (&from, &step, &to), &exclude)?;
-    let mut wiring = if n == 1 && avoid == Avoid::Nothing {
+    // One number drawn has no factor in common with another: `coprime`
+    // does nothing, a warning at it (#3933).
+    if coprime && live.is_none() && n <= 1 {
+        ctx.warn_at_attribute(
+            "coprime",
+            COPRIME_ONE,
+            "coprime ignored since selecting only one number",
+            &[],
+        );
+        coprime = false;
+    }
+    // With a count read from elsewhere, whether its values can be
+    // coprime is the check's, by every count it can take (ADR 0129).
+    let avoid = if coprime && live.is_some() {
+        Avoid::Factor
+    } else {
+        avoid_numbers(&combos, coprime, n, replace, (&from, &step, &to), &exclude)?
+    };
+    let mut wiring = if n == 1 && avoid == Avoid::Nothing && live.is_none() {
         one_pick(ctx, from, step, to, exclude)?
     } else {
         let dist = Dist::Sequence {
@@ -198,7 +221,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         let combos = combinations::sources(&combos, |t| t.parse().ok())?;
         let params = vec![from, step, to];
-        plan_draws_avoiding(ctx, dist, n, params, exclude, combos, DRAW_ON)?.0
+        plan_draws_avoiding(ctx, dist, n, params, exclude, combos, DRAW_ON, live)?.0
     };
     let value = if n == 0 {
         Wire::absent()
@@ -231,10 +254,7 @@ fn avoid_numbers(
     (from, step, to): (&Source, &Source, &Source),
     exclude: &[Source],
 ) -> Result<Avoid> {
-    let lit = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
-        _ => None,
-    };
+    let lit = Source::literal;
     let domain = |reason: &str| Error::ChoiceDomain {
         tag: "selectFromSequence".into(),
         reason: reason.into(),
@@ -397,6 +417,9 @@ fn plan_typed(
     let entries: Vec<Wire> = match kind {
         SeqKind::Letters => {
             let run = letter_run(&params)?;
+            if let Some(e) = &run.ignored {
+                ctx.error_not_boxing(e);
+            }
             run.interned(ctx)?;
             if 4 + run.exclude.len() > MAX_VEC_IN {
                 return Err(Error::Unsupported(format!(
@@ -529,6 +552,7 @@ fn draws(
         },
         n: byte(n),
         n_exclude: byte(params.len() - 3),
+        counted: false,
     };
     let mut args = vec![draw];
     args.extend(params);

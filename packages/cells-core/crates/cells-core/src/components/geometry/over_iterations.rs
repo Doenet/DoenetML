@@ -22,6 +22,9 @@ fn vertex(_: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
         // Unconstrained and draggable (ADR 0080, ADR 0070).
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
+        // A point of two coordinates (#2989).
+        z: Wire::missing(),
+        numDimensions: Wire::constant(2.0),
     }
 }
 
@@ -48,8 +51,10 @@ macro_rules! over_iterations {
                     numVertices: by_planner { rendered },
                     // Whether a whole drag, and a vertex's, may move it
                     // (ADR 0070): the source's, where it has them.
-                    draggable: by_planner { rendered },
-                    verticesDraggable: by_planner { rendered },
+                    draggable: by_planner { rendered, boolean },
+                    verticesDraggable: by_planner { rendered, boolean },
+                    // Shown or not, a display setting (ADR 0071, #2982).
+                    hide: display,
                 }
                 children: None,
                 machinery: OverIterations,
@@ -102,6 +107,8 @@ pub(crate) mod point_list {
         props {
             // How many points: the source's count.
             numPoints: by_planner { rendered },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
         }
         alternate_names {
             numComponents: numPoints,

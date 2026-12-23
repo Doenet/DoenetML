@@ -6,12 +6,14 @@ use super::define::*;
 pub(crate) mod call_action;
 pub mod choice_input;
 pub(crate) mod fraction_input;
+pub(crate) mod item_slider;
 pub mod math_input;
 pub(crate) mod matrix_input;
 pub mod text_input;
 pub(crate) mod trigger_set;
 pub mod update_value;
 // parsons group
+pub(crate) mod matching;
 pub(crate) mod parsons;
 pub(crate) mod pretzel;
 // structure-pages group
@@ -85,7 +87,7 @@ pub(crate) mod number_input {
     component! {
         /// `<numberInput>`.
         tags: ["numberInput"],
-        flags: [copyable],
+        flags: [copyable, worked],
         reads_as: Number,
         text: Number(value),
         needs: Label,
@@ -110,7 +112,7 @@ pub mod boolean_input {
         /// (a `<boolean>`'s; a child wins), and checked at first when
         /// `prefill` is true.
         tags: ["booleanInput"],
-        flags: [copyable],
+        flags: [copyable, worked],
         reads_as: Boolean,
         roles: [ImplicitBooleanInput],
         response: Boolean(value),
@@ -125,9 +127,16 @@ pub mod boolean_input {
             value: children { attribute: prefill, bind: bindValueTo, interactive, rendered },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
-            valueChanged: by_planner { interactive },
+            valueChanged: by_planner { interactive, boolean },
             // Where its label sits (ADR 0089).
             labelPosition: choice(crate::components::BOOLEAN_INPUT_LABEL_POSITIONS) { rendered },
+            // Its label as text (INHERITANCE-1.9): planned after its planner
+            // (`plan_label`), a reference reading a `<label>` child first.
+            label: display { text },
+            // Attributes read back as the current core shows them (ADR 0124).
+            labelIsName: echo("false"),
+            asToggleButton: echo("false"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         }
         alternate_names {
             immediateValueChanged: valueChanged,
@@ -140,9 +149,6 @@ pub mod boolean_input {
         children: Value,
         planner: Plan(plan),
     }
-
-    /// The position of `value`: 1 when checked, else 0.
-    pub const VALUE: usize = Props::AT.value;
 
     /// `value` aliases what a lone `$ref` child names, else what
     /// `bindValueTo` names, as the current core reads them; otherwise it
@@ -192,36 +198,87 @@ pub mod choice {
         /// `selected` whether its input has it chosen (ADR 0077).
         tags: ["choice"],
         flags: [container],
+        // A bare reference is whether it was submitted (#3979).
+        reads_as: Boolean,
         roles: [Choice],
+        default_prop: submitted,
         props {
-            credit: attr(0.0),
+            credit: attr(0.0) { read_by_action },
             text: by_planner { text, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
-            selected: by_planner { boolean },
+            selected: by_planner { boolean, read_by_action },
+            // Whether its answer's last submission chose it (#3755): of
+            // an input that selects one, whether the input's
+            // `submittedChoice` is it; false outside an answer.
+            submitted: by_planner { boolean },
             // Of a choice of a `selectMultiple` input, where it was chosen
             // among those chosen, from 1 (the order the student's
             // selection gave), 0 for not chosen: essential state its
             // input's `updateSelectedIndices` writes (ADR 0077, amended);
             // else 0.
             selectedRank: by_planner { written_by_action },
+            // Its feedback (`feedback.choice-feedback`, #2993): its
+            // `feedbackText` as written; the texts its `feedbackCodes`
+            // name (`feedback.codes`), then its `feedbackText`, joined by
+            // spaces while it is submitted, else empty; and how many.
+            feedbackText: by_planner { text },
+            feedbacks: by_planner { text },
+            numFeedbacks: by_planner,
+            // Whether it was submitted for less than full credit in an
+            // answer with `disableWrongChoices` (answer.disable-wrong-choices,
+            // #3760): essential state its `disableIfWrong` sets, from that
+            // submission on. Its own, not the flag every table ends with.
+            disabled: by_planner { written_by_action, read_by_action, boolean },
+            // Of a choice of a `selectMultiple` input in an answer, its
+            // `selectedRank` as the answer last submitted it, which the
+            // answer's submit copies (`submitChoice`, #3755); else 0.
+            submittedRank: by_planner { written_by_action, read_by_action },
+            // Attributes read back as the current core shows them (ADR 0124).
         }
         attributes {
             credit: Value,
+            // Whether its choice input starts with it chosen (#2995), read
+            // by the input.
+            preSelect: Bool(false),
+            feedbackText: Text,
+            feedbackCodes: Text,
         }
-        params { SELECTED_RANK }
+        actions { disableIfWrong: disable_if_wrong, submitChoice: submit_choice }
+        params { SELECTED_RANK, DISABLED, SUBMITTED_RANK }
         planner: Plan(plan),
     }
 
-    /// The position of `credit`: what choosing it earns.
-    pub const CREDIT: usize = Props::AT.credit;
-    /// The position of `text`: its children's text.
-    pub const TEXT: usize = Props::AT.text;
-    /// The position of `selectedRank`: where it was chosen among those
-    /// chosen, 0 for none, what a choice input's `updateSelectedIndices`
-    /// writes of one that selects several.
-    pub const SELECTED_RANK: usize = Props::AT.selectedRank;
+    /// `submitChoice`, which its answer's submit calls: records where it is
+    /// chosen now as where it was submitted (#3755).
+    fn submit_choice(
+        view: &crate::document::ActionView<'_>,
+        _args: &[f64],
+    ) -> Vec<crate::tick::Request> {
+        let at = Props::AT;
+        let rank = view.value(at.selectedRank);
+        // One that selects one holds no rank, and writes none.
+        if rank == view.value(at.submittedRank) {
+            return Vec::new();
+        }
+        vec![view.request(at.submittedRank, rank)]
+    }
+
+    /// `disableIfWrong`, which its answer's submit calls with
+    /// `disableWrongChoices`: disables it while it is chosen for less than
+    /// full credit (#3760).
+    fn disable_if_wrong(
+        view: &crate::document::ActionView<'_>,
+        _args: &[f64],
+    ) -> Vec<crate::tick::Request> {
+        let at = Props::AT;
+        if view.value(at.selected) == 1.0 && view.value(at.credit) < 1.0 {
+            vec![view.request(at.disabled, 1.0)]
+        } else {
+            Vec::new()
+        }
+    }
 
     /// Its credit as given; its text, its children's joined
     /// ([`PlanCtx::children_joined`]); selected while the input it is a
@@ -259,6 +316,25 @@ pub mod choice {
             }
             _ => Wire::from(Source::constant(0.0)),
         };
+        let submitted_choice = ctx.ancestor_prop(
+            |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
+            "submittedChoice",
+        );
+        // Of an input that selects several, inside an answer: chosen at
+        // the answer's last submission, its `submittedRank` set (#3755).
+        let in_answer = submitted_choice.as_ref().is_some_and(Option::is_some);
+        let submitted = match (submitted_choice, ctx.place_among(Role::Choice)) {
+            (Some(Some(sub)), Some(k)) if !multiple => {
+                let sub = wiring.hidden(sub);
+                let place = wiring.hidden(Source::constant(k as f64));
+                Wire::from(Source::computed(OpSpec::Eq, vec![sub, place]))
+            }
+            _ if multiple && in_answer => Wire::from(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(Props::PORTS.submittedRank)],
+            )),
+            _ => Wire::from(Source::constant(0.0)),
+        };
         // Held from 0 to 1, as the current core caps a choice's credit.
         let given = wiring.hidden(attrs.credit.unwrap_or(Source::given(0.0)));
         let lo = wiring.hidden(Source::constant(0.0));
@@ -267,11 +343,64 @@ pub mod choice {
             OpSpec::Vec(crate::program::VecOp::Clamp),
             vec![given, lo, hi],
         );
+        // Its feedback, read when compiled: literal text (a reference
+        // gives none, with a warning).
+        for (name, given) in [
+            ("feedbackText", &attrs.feedbackText),
+            ("feedbackCodes", &attrs.feedbackCodes),
+        ] {
+            if given.is_none() && ctx.written_attr_nodes(name).is_some() {
+                ctx.warn(
+                    "cells-unsupported-attribute",
+                    &format!(
+                        "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
+                    ),
+                );
+            }
+        }
+        let texts = ctx.feedback_texts(
+            attrs.feedbackCodes.as_deref(),
+            attrs.feedbackText.as_deref(),
+        );
+        let feedback_text = ctx.intern(attrs.feedbackText.as_deref().unwrap_or(""));
+        let (feedbacks, num_feedbacks) = if texts.is_empty() {
+            (
+                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+                Wire::constant(0.0),
+            )
+        } else {
+            let at = Props::PORTS;
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
+            let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+            let all = ctx.intern(&texts.join(" "));
+            let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
+            (
+                Wire::from(Source::computed(
+                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                    vec![pick, none, all],
+                )),
+                Wire::from(Source::computed_k(
+                    OpSpec::Mul,
+                    at.submitted,
+                    texts.len() as f64,
+                )),
+            )
+        };
         wiring.set_planned(Planned {
             credit: credit.into(),
             text,
             selected,
+            submitted,
             selectedRank: rank,
+            disabled: Wire::param(param::DISABLED, 0.0),
+            submittedRank: if multiple {
+                Wire::param(param::SUBMITTED_RANK, 0.0)
+            } else {
+                Wire::constant(0.0)
+            },
+            feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
+            feedbacks,
+            numFeedbacks: num_feedbacks,
         });
         Ok(wiring)
     }
@@ -294,7 +423,7 @@ pub(crate) mod slider {
         /// `bindValueTo` names another component, in which case it aliases that
         /// component's value.
         tags: ["slider"],
-        flags: [copyable],
+        flags: [copyable, worked],
         reads_as: Number,
         text: Number(value),
         needs: Label,
@@ -312,6 +441,8 @@ pub(crate) mod slider {
             spanSteps: computed(OpSpec::Div, [span, step]),
             spanStepsEps: computed(OpSpec::Add, [spanSteps, (1e-10)]),
             maxIndex: computed(OpSpec::Floor, [spanStepsEps]),
+            // How many values it takes (slider.items).
+            numItems: computed(OpSpec::Add, [maxIndex, (1.0)]),
             offset: computed(OpSpec::Sub, [preliminaryValue, from]),
             rawIndex: computed(OpSpec::Div, [offset, step]),
             roundedIndex: computed(OpSpec::Round, [rawIndex]),
@@ -323,7 +454,28 @@ pub(crate) mod slider {
             scaled: computed(OpSpec::Mul, [index, step]),
             // A request on the value inverts onto `preliminaryValue`.
             value: computed(OpSpec::Add, [scaled, from]) { interactive, rendered },
+            // How the value beside it shows (ADR 0058), as a number's
+            // (slider.drawn).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            showControls: echo("false"),
+            showTicks: echo("true"),
+            rotateTickLabels: echo("false"),
+            showValue: echo("true"),
+            labelIsName: echo("false"),
+            // Its display sizes, as written (slider.drawn): the view sends
+            // the width as its renderer draws it.
+            width: echo("300px"),
+            height: echo("100px"),
         }
+        // How the renderer draws it (#3348): its ticks, its previous and
+        // next buttons, and its value beside it.
+        presentation { showTicks, showControls, showValue, width, height }
         planner: Props,
     }
 }

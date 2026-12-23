@@ -30,7 +30,7 @@ on:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-    cancel-in-progress: true
+    cancel-in-progress: ${{ github.head_ref != 'claude/cells-exit-ci' }}
 
 jobs:
     test:
@@ -84,7 +84,7 @@ jobs:
     # The performance gate (Doenet/DoenetML#3020), scripts/perf-gate.sh:
     # - exact counts (cells, instructions, cells a tick changes, and a
     #   counting allocator's bytes, allocations and peak heap) against
-    #   crates/cells-gate/perf-gate-counts.json: they are the same on
+    #   crates/cells-gate/perf-gate-counts/ (one file per case): the same on
     #   every run, so any difference, up or down, fails until the file is
     #   updated in the same PR;
     # - time against the merge base: both built here with the change's

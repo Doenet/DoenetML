@@ -21,14 +21,6 @@ number. `$e.latex` is its LaTeX.
 name: an me draws its LaTeX, with no number
 doenetML: <p>a</p><me name="e">x^2 + \frac{1}{2}</me><men name="f">y</men><p>{$e.latex} {$e.text} {$f.equationTag}</p>
 expect: { shows: "a x^2 + \\frac{1}{2} y {x^2 + \\frac{1}{2}} {x² + 1/2} {1}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an me has no latex or text property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.text"'
 ```
 
 ```yaml case
@@ -54,12 +46,6 @@ number (INHERITANCE-1.12). `$e.equationTag` is its number, and a `<ref>` to it w
 name: a men is numbered, and a ref to it shows its number
 doenetML: <p>See <ref to="$e"/>.</p><men name="e">E = mc^2</men><p>{$e.equationTag}</p>
 expect: { shows: "See (1). E = mc^2 {1}" }
-expectedFailures:
-    cells:
-        ref: "#4150"
-        reason: "a ref with no content shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

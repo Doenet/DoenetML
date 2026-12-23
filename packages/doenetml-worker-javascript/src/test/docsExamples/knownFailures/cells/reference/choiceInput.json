@@ -1,0 +1,6 @@
+{
+    "reference/choiceInput.mdx#ba2d7289b9": {
+        "ref": "#2995",
+        "reason": "cells-unknown-prop: component 'question1' has no prop 'choiceMaths'"
+    }
+}

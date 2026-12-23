@@ -1,4 +1,5 @@
 import {
+    expandExternalReferences,
     extractDastErrors,
     lezerToDast,
     normalizeDocumentDast,
@@ -11,6 +12,7 @@ import { DoenetMLFlags } from "../../../DoenetML";
 import { selfSelector as coreSelector } from "../core";
 import { isStaleLoad } from "../../instance";
 import { initMathWasm } from "math-expressions";
+import { loadGraphRenderers } from "../../../renderers/load-graph-renderers";
 
 export const dastThunks = {
     setSource: createLoggingAsyncThunk(
@@ -42,10 +44,27 @@ export const dastThunks = {
             // `.catch` returns a *new* promise, and the `await` below still sees the
             // original reject. (AGENTS.md: no fire-and-forget promises.)
             mathWasmReady.catch(() => {});
+            // The graph renderers and JSXGraph are a chunk of their own: a
+            // source with a graph fetches it now, during the parse and the
+            // worker boot, so its graph need not wait on it. A failure is
+            // the graph's to show, when it loads them again.
+            if (/<graph\b/.test(source)) {
+                loadGraphRenderers().catch(() => {});
+            }
 
             // We parse the source string to get the DAST tree.
             // This will get sent to the webworker
-            const newDast = normalizeDocumentDast(lezerToDast(source));
+            // With the host's `fetchExternalDoenetML`, what a `doenet:`
+            // reference names is fetched and put in first, as `DoenetViewer`'s
+            // core does (`expandExternalReferences`); the cells core reads
+            // it as content from another source (`source_doc`).
+            const fetchExternal = instance.host.fetchExternalDoenetML;
+            const parsed = lezerToDast(source);
+            const expanded = fetchExternal
+                ? await expandExternalReferences(parsed, fetchExternal)
+                : parsed;
+            if (isStaleLoad(instance, generation)) return;
+            const newDast = normalizeDocumentDast(expanded);
             dispatch(_dastReducerActions._setDastFromSource(newDast));
 
             // Only an error stops the document: a warning or a note from
@@ -73,7 +92,7 @@ export const dastThunks = {
                 await worker.setSource({ source, dast: newDast });
             } catch (e) {
                 console.error("Error when setting source in Core.", e);
-                failLoad(dispatch, instance, generation);
+                failLoad(dispatch, instance, generation, e);
             }
         },
     ),
@@ -95,6 +114,7 @@ export const dastThunks = {
             // the worker no more, and what it gets back is dropped
             // (`DoenetInstance.loadGeneration`).
             const generation = ++instance.loadGeneration;
+            instance.loadSource = source;
             instance.diagnosticsSent = undefined;
             leaveErrorState(dispatch, getState(), instance);
             // Each step stops the load when it fails, or when another load

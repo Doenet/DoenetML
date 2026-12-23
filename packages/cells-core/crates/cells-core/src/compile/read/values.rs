@@ -42,7 +42,35 @@ impl<'a> SourceReader<'a> {
         {
             return prop_is_text(self.outlined(bt).elems[be.index()].component_type, None);
         }
+        // A whole `<select type="text">`: the text it picks.
+        if let (Body::Choice(_), [_]) = (&elem.body, names)
+            && elem.node != NodeId::NONE
+            && d.attr_peek(elem.node, "type")
+                .and_then(|a| self.attr_text(a))
+                .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("text"))
+        {
+            return true;
+        }
         let prop = names.get(1).map(|&p| d.strings.get(p).trim());
+        // An entry of a list of texts (`$l[1]`), or of a named sequence of
+        // texts (`$ci.choiceTexts[1]`, #2995), is a text.
+        if d.macro_has_index(m) {
+            let ty = elem.component_type;
+            return match prop {
+                None => ty.list_entry() == Some(crate::components::EntryKind::Text),
+                Some(name) => {
+                    let name = ty.canonical_prop(name);
+                    matches!(
+                        ty.resolve_prop(name),
+                        Some(PropSel::At(PropAt::Sequence(_)))
+                    ) && matches!(
+                        ty.prop_type(name),
+                        Some(crate::components::PropType::ListOf(of))
+                            if crate::components::PropType::Is(of).value_kind() == Some(ValueKind::Text)
+                    )
+                }
+            };
+        }
         prop_is_text(elem.component_type, prop)
     }
 
@@ -89,6 +117,8 @@ impl<'a> SourceReader<'a> {
                 // Several cells are read as a point's are, whatever they are
                 // to an author: a math the core holds as a tuple (ADR 0064
                 // §1, a fact about its shape, ADR 0105).
+                // A point's `xs` is a list of its coordinates (#2989).
+                Some(PropSel::Parts { list: true, .. }) => return Some(ValueKind::List),
                 Some(PropSel::Parts { .. }) => return Some(ValueKind::Point),
                 // An object with no value of its own to a reference (a
                 // vector, which its reader reads by its displacement).
@@ -426,6 +456,57 @@ impl<'a> SourceReader<'a> {
             self.parse_tokens(ar, y, src)?,
         );
         Ok([self.plan_from_expr(ar, x), self.plan_from_expr(ar, y)])
+    }
+
+    /// Math text that is a point of other than two dimensions (#2989): a
+    /// tuple of one or three entries, `(1)`, `(1, 2, 3)`, or a single
+    /// value, `1`, as its coordinates. `None` for anything else, a pair
+    /// or arithmetic over pairs included, which [`Self::plan_tuple`] reads.
+    pub(in crate::compile) fn plan_other_dims(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Result<Option<Vec<Source>>> {
+        let d = self.dast;
+        if nodes.iter().any(|&n| d.kind(n) == NodeKind::Element) {
+            return Ok(None);
+        }
+        let Ok((toks, src)) = self.math_tokens(ar, t, scope, nodes) else {
+            return Ok(None);
+        };
+        if toks.is_empty() {
+            return Ok(None);
+        }
+        match expr::tuple_entries(&toks) {
+            Some(entries)
+                if entries.len() == 1 || entries.len() == crate::limits::MAX_POINT_DIMS =>
+            {
+                let mut out = Vec::with_capacity(entries.len());
+                for entry in &entries {
+                    let id = self.parse_tokens(ar, entry, src)?;
+                    out.push(self.plan_from_expr(ar, id));
+                }
+                Ok(Some(out))
+            }
+            Some(entries) if entries.len() > crate::limits::MAX_POINT_DIMS => Err(
+                Error::Unsupported(format!("a point of {} coordinates", entries.len())),
+            ),
+            Some(_) => Ok(None),
+            None => {
+                // A single value, not a pair, a point or arithmetic over them.
+                if self.vector_point(ar, t, &toks)?.is_some()
+                    || toks.iter().any(|t| matches!(t, Token::Cell(_)))
+                {
+                    return Ok(None);
+                }
+                match self.plan_scalar(ar, t, scope, nodes) {
+                    Ok(s) => Ok(Some(vec![s])),
+                    Err(_) => Ok(None),
+                }
+            }
+        }
     }
 
     /// A point-valued attribute: a reference (`center="$p"`) or a tuple.

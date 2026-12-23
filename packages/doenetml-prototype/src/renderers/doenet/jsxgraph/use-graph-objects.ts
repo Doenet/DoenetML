@@ -14,8 +14,51 @@ import {
     type StyleProps,
     type StyleTargets,
 } from "./style";
+import { recordBoardObjectsSource } from "../../../source-navigation";
 import { useAppSelector } from "../../../state/hooks";
 import { darkModeSelector } from "../../../state/redux-slices/global";
+
+/** The boards whose redraws are held until the end of the current task,
+ * each with whether the hold suspended its updates. */
+const held = new Map<JSG.Board, boolean>();
+
+/**
+ * Hold `board`'s redraws until the end of the current task, so every
+ * element a render or a core update changes costs one redraw of the board
+ * between them, not one each: call it before an element makes or changes
+ * its objects. A redraw draws every object on the board, and JSXGraph
+ * redraws the board as each object is made, so a board of n objects cost
+ * n² object redraws to load (#2862, criterion 6: the SIR document's board,
+ * 1,235 objects, took 6 s). The board's updates are suspended meanwhile,
+ * and its one full update at the end brings every object up to date; a
+ * board in the middle of its own update is only redrawn. A board removed
+ * in the meantime is not drawn.
+ */
+export function holdRedraws(board: JSG.Board) {
+    if (held.has(board)) {
+        return;
+    }
+    const b = board as JSG.Board & {
+        isSuspendedUpdate?: boolean;
+        inUpdate?: boolean;
+    };
+    const suspends = !b.isSuspendedUpdate && !b.inUpdate;
+    if (suspends) {
+        board.suspendUpdate();
+    }
+    held.set(board, suspends);
+    queueMicrotask(() => {
+        held.delete(board);
+        if (board.containerObj?.isConnected === false) {
+            return;
+        }
+        if (suspends && b.isSuspendedUpdate) {
+            board.unsuspendUpdate();
+        } else {
+            board.updateRenderer();
+        }
+    });
+}
 
 /** What a graph element made on its board. */
 export type GraphObjects = {
@@ -28,7 +71,8 @@ export type GraphObjects = {
  * Keep a graph element's JSXGraph objects for the life of the component.
  * `create` makes them once the board exists and the props can be drawn;
  * `update` brings them in step with the props on every render, after which
- * the board is redrawn; they are removed when the element is, and made anew
+ * the board is redrawn (once for all the elements that changed,
+ * `holdRedraws`); they are removed when the element is, and made anew
  * when `remake` changes (a polygon's number of vertices).
  *
  * `ready` says whether the props can be drawn: an element that arrives
@@ -58,6 +102,7 @@ export function useGraphObjects<T extends GraphObjects, P>(
         remake,
         label,
         style,
+        source,
     }: {
         ready: (props: P) => boolean;
         create: (board: JSG.Board, props: P, resync: () => void) => T;
@@ -69,6 +114,9 @@ export function useGraphObjects<T extends GraphObjects, P>(
             color: string;
         };
         style?: (made: T, props: P) => StyleTargets;
+        /** The element, whose source node (`data.node`) the editor's
+         * click-to-navigate reports for the objects it draws. */
+        source?: unknown;
     },
 ): void {
     const made = React.useRef<T | null>(null);
@@ -102,6 +150,9 @@ export function useGraphObjects<T extends GraphObjects, P>(
     };
     const latest = React.useRef(props);
     latest.current = props;
+    const latestSource = React.useRef<unknown>(undefined);
+    latestSource.current = (source as { data?: { node?: unknown } } | undefined)
+        ?.data?.node;
     const isReady = ready(props);
 
     React.useEffect(() => {
@@ -110,15 +161,22 @@ export function useGraphObjects<T extends GraphObjects, P>(
         }
         const draw = () => {
             if (made.current && ready(latest.current)) {
+                holdRedraws(board);
                 updateWithLabel(made.current, latest.current);
-                board.updateRenderer();
             }
         };
+        holdRedraws(board);
         const objects = create(board, latest.current, draw);
         made.current = objects;
         drawnLabel.current = { key: null };
         draw();
+        const forgetSource = recordBoardObjectsSource(
+            (board as any).containerObj,
+            objects.objects,
+            latestSource.current,
+        );
         return () => {
+            forgetSource();
             made.current = null;
             for (const o of objects.objects) {
                 board.removeObject(o);
@@ -127,8 +185,8 @@ export function useGraphObjects<T extends GraphObjects, P>(
     }, [board, isReady, remake]);
 
     if (board && made.current && isReady) {
+        holdRedraws(board);
         updateWithLabel(made.current, props);
-        board.updateRenderer();
     }
 }
 
@@ -174,12 +232,16 @@ export function refresh(o: JSG.GeometryElement) {
     o.update();
 }
 
-/** Shade an object's inside (`filled`), or leave it at `otherwise`. */
+/** Shade an object's inside (`filled`), or leave it at `otherwise`. A
+ * filled object whose style gives its fill's opacity (`styled`) is shaded
+ * by its style (`applyStyle`), and left to it here. */
 export function setFilled(
     o: JSG.GeometryElement,
     filled: boolean,
     otherwise = 0,
+    styled = false,
 ) {
+    if (filled && styled) return;
     const fillOpacity = filled ? 0.3 : otherwise;
     if (o.getAttribute("fillOpacity") !== fillOpacity) {
         o.setAttribute({ fillOpacity, highlightFillOpacity: fillOpacity });
@@ -215,4 +277,15 @@ export function onClick(o: JSG.GeometryElement, handler: () => void) {
             handler();
         }
     });
+}
+
+/** Send the core `actionName` (`pointClicked`, `lineClicked`, …) when `o`
+ * is clicked (#3346): what waits on a click of the object
+ * (`triggerWhenObjectsClicked`) acts. */
+export function sendClicked(
+    o: JSG.GeometryElement,
+    send: (actionName: string) => unknown,
+    actionName: string,
+) {
+    onClick(o, () => send(actionName));
 }

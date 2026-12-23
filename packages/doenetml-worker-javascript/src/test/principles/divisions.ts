@@ -8,12 +8,12 @@
  * - A division (a `<section>`, a `<problem>`, a `<part>`, …; the cells
  *   core sends each as a `division`, the JavaScript core a `<section>` as a
  *   `division` and the others under their own names) draws a heading: the
- *   words of its label and number, then its title (`heading`, as `shows`
+ *   words of its label and number, or its title (`heading`, as `shows`
  *   reads text). Both cores send what the prototype's `division.tsx`
- *   reads: `xrefLabel.label`, `codeNumber`, and `title`, the id of its
- *   title element, which the renderer draws as
- *   `{label} {codeNumber}. {title}`, with no number when `codeNumber` is
- *   empty (the JavaScript core puts the whole prefix in the label:
+ *   reads: `xrefLabel.label`, `codeNumber`, `titlePrefix` and `title`, the
+ *   id of its title element, which the renderer draws as
+ *   `{titlePrefix}{title}` when it has one, else as `{label} {codeNumber}`
+ *   (the JavaScript core puts the whole heading in the label:
  *   `flatDast/jsRustConversions/section.ts`). What isn't sent is read as
  *   the renderer draws it without it: no label, no number, no title. A
  *   list item the JavaScript core draws (a `<part>`, a `<task>`, a
@@ -150,16 +150,22 @@ export function describeDivision(
                 : "";
         heading = `${marker}${title === "" ? "" : (props.titlePrefix ?? "")}${title}`;
     } else if (props.xrefLabel !== undefined) {
+        // As the prototype's `division.tsx` draws it: a titled division
+        // its `titlePrefix` and its title child, an untitled one its label
+        // and its number.
         const label =
             typeof props.xrefLabel?.label === "string"
                 ? props.xrefLabel.label
                 : "";
         const number =
-            typeof props.codeNumber === "string" && props.codeNumber !== ""
-                ? ` ${props.codeNumber}.`
-                : "";
-        const title = typeof props.title === "number" ? props.title : null;
-        heading = `${label}${number} ${titleText(flatDast, title, textOf)}`;
+            typeof props.codeNumber === "string" ? props.codeNumber : "";
+        if (typeof props.title === "number") {
+            const prefix =
+                typeof props.titlePrefix === "string" ? props.titlePrefix : "";
+            heading = `${prefix}${titleText(flatDast, props.title, textOf)}`;
+        } else {
+            heading = `${label} ${number}`;
+        }
     } else if (typeof props.titleChildName === "number") {
         // A division the JavaScript core sends as its own renderer reads it
         // (`section.tsx`), not in the prototype's form: a `<definition>`, a

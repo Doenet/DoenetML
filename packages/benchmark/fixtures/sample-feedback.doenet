@@ -1,0 +1,29 @@
+<setup>
+  <feedbackDefinition code="rounded" text="Don't round your answer." />
+</setup>
+
+<problem>
+  <p>What is <m>\sqrt{2}</m>?
+    <answer name="a1">
+      <mathInput name="mi1"><label>your answer</label></mathInput>
+      <award><math>sqrt(2)</math></award>
+      <award credit="0.5" feedbackCodes="rounded"><math>1.41</math></award>
+    </answer>
+  </p>
+  $a1.feedbacks
+</problem>
+
+<problem>
+  <setup>
+    <feedbackDefinition code="rounded"
+      text="Almost — give an exact answer this time." />
+  </setup>
+  <p>What is <m>\sqrt{3}</m>?
+    <answer name="a2">
+      <mathInput name="mi2"><label>your answer</label></mathInput>
+      <award><math>sqrt(3)</math></award>
+      <award credit="0.5" feedbackCodes="rounded"><math>1.73</math></award>
+    </answer>
+  </p>
+  $a2.feedbacks
+</problem>

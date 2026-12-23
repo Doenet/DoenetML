@@ -32,6 +32,24 @@ component! {
         centerX: by_planner,
         centerY: by_planner,
         numThroughPoints: by_planner,
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        flipFunction: echo("false"),
+        numDiscretizationPoints: echo("1000"),
+        periodic: echo("false"),
+        splineTension: echo("0.8"),
+        extrapolateBackward: echo("false"),
+        extrapolateForward: echo("false"),
+        splineForm: echo_choice(&["centripetal", "uniform"]),
+        showCoordsWhenDragging: echo("true"),
+        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
+        filled: echo("false"),
+        controlOrder: echo("0"),
     }
     combined_props {
         center: [centerX, centerY],
@@ -53,7 +71,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, draggable }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).
@@ -63,6 +81,9 @@ component! {
         radius: Scalar,
         through: Points(3),
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { circleClicked: super::point::nothing [Click], circleFocused: super::point::nothing [Focus] }
     children: None,
     planner: Plan(plan),
 }
@@ -97,7 +118,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let center = match attrs.center {
         // Not a point (`center="A"`): no center.
-        Some(PointAttr::NotAPoint(Error::BadMath { .. })) => {
+        Some(
+            PointAttr::NotAPoint(Error::BadMath { .. })
+            | PointAttr::OtherDims(_, Error::BadMath { .. }),
+        ) => {
             let w = ctx.warn(INVALID_CENTER.0, INVALID_CENTER.1);
             Some(GivenPoint::Tuple([
                 Source::undefined(w),

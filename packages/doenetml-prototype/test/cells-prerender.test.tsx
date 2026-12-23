@@ -20,8 +20,9 @@ import { Provider } from "react-redux";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
+import { IdPrefixContext } from "../src/renderers/utils";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadGraphRenderers } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
@@ -62,6 +63,8 @@ const NOT_PLACED = new Set([
     "attractToGrid",
     "constrainToGraph",
     "constrainToInterior",
+    "constrainToAngles",
+    "attractToAngles",
     "attractToConstraint",
     "constraintUnion",
     "bezierControls",
@@ -69,6 +72,9 @@ const NOT_PLACED = new Set([
     // A `<list>` settles at load as the typed list of its entries (the
     // vocabulary writes some): the core never places one as itself.
     "list",
+    // Retired (`<group displayWithCommas>` in its place): a document that
+    // writes one is refused at it, so the core never places one.
+    "asList",
 ]);
 
 /** The elements no prototype renderer draws, by name and constraint, from
@@ -100,6 +106,9 @@ async function renderSource(source: string) {
 }
 
 beforeAll(async () => {
+    // The graph renderers load when a graph is first drawn; this test
+    // draws at once, so it loads them first.
+    await loadGraphRenderers();
     vi.spyOn(console, "warn").mockImplementation((message: unknown) => {
         const m = String(message).match(
             /^No component for element <(.+?)>(?: satisfying constraint "(\w+)")?/,
@@ -118,7 +127,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(path);
         // React may hoist a resource hint (an image's preload) before it.
         expect(html).toMatch(
-            /^(<link [^>]*>)*<article class="doenet-document" id="[^"]+">/,
+            /^(<link [^>]*>)*<div data-theme="(light|dark)" lang="en" dir="ltr"><div class="doenet-viewer" lang="en" dir="ltr"><div role="status"><\/div><div class="doenet-document" id="[^"]+">/,
         );
     });
 
@@ -126,10 +135,10 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(
             resolve(packages, "cells-core/fixtures/sir.doenet"),
         );
-        expect(html).toMatch(
-            /<div class="jsxgraph-container" id="jsxgraph-board-\d+">/,
-        );
-        expect(html).toContain('class="graph-legend"');
+        expect(html).toMatch(/<div class="jxgbox" id="[^"]+"/);
+        // The legend is drawn on the board, in the browser; here it is
+        // its anchor, after the board.
+        expect(html).toMatch(/class="jxgbox"[^]*<span id="[^"]+"><\/span>/);
     });
 
     test("the vocabulary uses every component type of the core", async () => {
@@ -139,14 +148,14 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
             used.add(table.componentType(c));
         }
         const unused = table.typeTags.filter(
-            (type) => !used.has(type) && !NOT_PLACED.has(type),
+            (type: string) => !used.has(type) && !NOT_PLACED.has(type),
         );
         expect(unused).toEqual([]);
     });
 
     test("the vocabulary loads without an error", async () => {
         const html = await renderDocument(VOCABULARY);
-        expect(html).not.toContain("dast-error");
+        expect(html).not.toContain("data-doenet-error");
     });
 
     test("every error shows as a box, a reference's in its place (DIAGNOSTICS-1.2)", async () => {
@@ -158,7 +167,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         );
         const boxes = [
             ...html.matchAll(
-                /<span class="dast-error" role="alert">(.*?)<\/span>/g,
+                /<div data-doenet-error="" style="[^"]*"><b>Error<\/b>: (?:<!-- -->)?(.*?)(?:<br\/>|<\/div>)/g,
             ),
         ].map((m) => m[1]);
         expect(boxes).toEqual([
@@ -169,7 +178,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         ]);
         // The reference's box stands in its place in the paragraph.
         expect(html).toMatch(
-            /<div class="para" id="[^"]+">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
+            /<div class="para" id="[^"]+" role="paragraph">a <div id="[^"]+"><div data-doenet-error=""[^>]*>.*?<\/div><\/div> b<\/div>/,
         );
     });
 
@@ -183,15 +192,77 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
                 `<module><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>`,
         );
         expect(html).toMatch(
-            /<div class="paginator"[^>]*><div class="para" id="[^"]+">page one<\/div><\/div>/,
+            /<div id="[^"]+"><div class="para" id="[^"]+" role="paragraph">page one<\/div><\/div>/,
         );
         expect(html).not.toContain("page two");
         expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Back<\/button>/);
         expect(html).toContain("Page 1 of 2");
         expect(html).toMatch(/<button[^>]*>Next<\/button>/);
-        expect(html).toMatch(/<div class="para" id="[^"]+">Hi .*you.*<\/div>/);
+        expect(html).toMatch(
+            /<div class="para" id="[^"]+" role="paragraph">Hi .*you.*<\/div>/,
+        );
         // The module's attribute is shown only where it is referenced.
         expect(html.match(/you/g)).toHaveLength(1);
+    });
+
+    test("paginator controls are the current viewer's buttons, the status between them", async () => {
+        const html = await renderSource(
+            `<paginatorControls name="pc" paginator="$pgn"/>` +
+                `<paginator name="pgn"><p>one</p><p>two</p></paginator>`,
+        );
+        expect(html).toMatch(
+            /<div id="pc"><div style="display:inline-block;margin:12px 0"><button[^>]*id="pc_previous"[^>]*class="doenet-button"[^>]*>Previous<\/button><\/div> Page 1 of 2 <div style="display:inline-block;margin:12px 0"><button[^>]*id="pc_next"[^>]*>Next<\/button><\/div><\/div>/,
+        );
+        expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous/);
+    });
+
+    test("a video is the current viewer's focusable box around its player", async () => {
+        const html = await renderSource(
+            `<video name="v" youtube="tJ4ypc5L6uU" width="400px"><shortDescription>A talk</shortDescription></video>` +
+                `<video name="f" source="https://example.com/clip.mp4" displayMode="inline"><shortDescription>A clip</shortDescription></video>`,
+        );
+        expect(html).toMatch(
+            /<div tabindex="0" class="video" id="v-container" style="display:flex;justify-content:center;margin:12px 0"><div style="width:100%"><div style="display:flex;justify-content:center;width:100%"><iframe id="v" style="max-width:100%;width:\d+px;aspect-ratio:[\d.]+" src="https:\/\/www.youtube.com\/embed\/tJ4ypc5L6uU\?enablejsapi=1&amp;rel=0" allow="autoplay; fullscreen" title="A talk"><\/iframe><\/div><\/div><\/div>/,
+        );
+        expect(html).toMatch(
+            /<div tabindex="0" class="video" id="f-container" style="display:inline-block;vertical-align:middle;margin:12px 0"><div style="display:inline-flex;align-items:start"><video class="video" id="f" controls="" style="[^"]*" title="A clip"><source src="https:\/\/example.com\/clip.mp4" type="video\/mp4"\/>/,
+        );
+    });
+
+    test("insert and delete mark their text", async () => {
+        const html = await renderSource(
+            `<p><delete name="d">gone</delete> <insert name="i">added</insert></p>`,
+        );
+        expect(html).toContain('<del id="d">gone</del>');
+        expect(html).toContain('<ins id="i">added</ins>');
+    });
+
+    test("a ref to another activity links to the activity viewer (#3996)", async () => {
+        const html = await renderSource(
+            `<p><ref name="r" to="doenet:abc?cid=def">there</ref></p>`,
+        );
+        expect(html).toMatch(
+            /<a[^>]*href="https:\/\/doenet.org\/activityViewer\/abc\?cid=def"[^>]*>there<\/a>/,
+        );
+    });
+
+    test("prefixForIds goes before every element's id, and a ref's link to one (#3996)", async () => {
+        const bridge = await loadSource(
+            `<p name="p1">x</p><p><ref name="r" to="$p1">go</ref></p>`,
+        );
+        const root = bridge.flatDast();
+        store.dispatch(_dastReducerActions._setFlatDastRoot(root as any));
+        const rootId = (root.children[0] as { id: number }).id;
+        const html = renderToString(
+            <Provider store={store}>
+                <IdPrefixContext.Provider value="d1::">
+                    <Element id={rootId} ancestors="" annotation="original" />
+                </IdPrefixContext.Provider>
+            </Provider>,
+        );
+        expect(html).toContain('id="d1::p1"');
+        expect(html).toMatch(/<a[^>]*href="#d1::p1"/);
+        expect(html).not.toMatch(/id="(?!d1::)[^"]*"/);
     });
 
     // Last: every document above has been rendered.

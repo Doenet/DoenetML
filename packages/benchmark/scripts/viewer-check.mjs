@@ -1,0 +1,111 @@
+// The viewers' comparison as a check (criterion 6 of
+// packages/cells-core/docs/exit-criteria.md): the cells viewer against the
+// JS viewer in one run of the browser layer, on one machine, so the check
+// compares two viewers measured together and needs no stored times.
+//
+//   node scripts/viewer-check.mjs [--run <id or dir>] [--budgets <file>]
+//
+// Prints the comparison (scripts/render-viewers.mjs), and appends it to
+// `$GITHUB_STEP_SUMMARY` when that is set. The run is `--run`, else the
+// newest whose browser layer measured both viewers (of `BENCH_MACHINE`'s
+// runs when that is set).
+//
+// With a budgets file (`--budgets`, default `viewer-budgets.json` beside
+// this package's README, when it exists) it fails when a measure is over
+// its budget: for each kind (`first render`, `drag`, `action`, `key`,
+// `Enter`), a document fails when the cells viewer's time is over the JS
+// viewer's times `max_ratio` plus `tolerance_ms` (default 0), and over
+// `min_ms` (default 0: below it a time is noise at these sizes);
+// `bundle_brotli_bytes` is the most
+// the cells page may fetch before a document renders. A budget is a
+// decision, not an observation: no run writes the file. Without one the
+// check reports and passes.
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { packageRoot } from "../src/fixtures.mjs";
+import { listRuns, readRecords, runsDir } from "../src/results.mjs";
+import { NEW, OLD, compareViewers } from "../src/viewers.mjs";
+import { viewerTables } from "./render-viewers.mjs";
+
+function arg(name) {
+    const i = process.argv.indexOf(name);
+    return i > 0 ? process.argv[i + 1] : undefined;
+}
+
+function pickRun() {
+    const named = arg("--run");
+    if (named) {
+        const dir = existsSync(named)
+            ? resolve(named)
+            : resolve(runsDir, named);
+        const manifest = JSON.parse(
+            readFileSync(resolve(dir, "manifest.json"), "utf8"),
+        );
+        return {
+            dir,
+            manifest,
+            layers: {
+                browser: readRecords(resolve(dir, "browser.json")),
+                bundle: readRecords(resolve(dir, "bundle.json")),
+            },
+        };
+    }
+    const machine = process.env.BENCH_MACHINE;
+    const run = listRuns().find((r) => {
+        if (machine && r.manifest.machine !== machine) return false;
+        const cores = new Set((r.layers.browser ?? []).map((x) => x.core));
+        return cores.has(OLD) && cores.has(NEW);
+    });
+    if (!run)
+        throw new Error(
+            "no run whose browser layer measured both viewers: run `npm run browser` with BENCH_CORES=javascript,cells-prototype first",
+        );
+    return run;
+}
+
+const run = pickRun();
+const browser = run.layers.browser ?? [];
+const bundle = run.layers.bundle ?? [];
+const budgetsFile =
+    arg("--budgets") ?? resolve(packageRoot, "viewer-budgets.json");
+const budgets = existsSync(budgetsFile)
+    ? JSON.parse(readFileSync(budgetsFile, "utf8"))
+    : null;
+
+const over = [];
+if (budgets) {
+    const { rows } = compareViewers(browser);
+    for (const r of rows) {
+        const b = budgets.kinds?.[r.kind];
+        if (!b || r.ratio == null) continue;
+        const tolerance = b.tolerance_ms ?? 0;
+        if (r.new > r.old * b.max_ratio + tolerance && r.new > (b.min_ms ?? 0))
+            over.push(
+                `${r.fixture} ${r.name}: cells ${r.new.toFixed(1)} ms, JS ${r.old.toFixed(1)} ms, ${r.ratio.toFixed(2)}× (budget ${b.max_ratio}× + ${tolerance} ms, above ${b.min_ms ?? 0} ms)`,
+            );
+    }
+    const cells = bundle.find((b) => b.set === "cells (prototype viewer page)");
+    if (
+        budgets.bundle_brotli_bytes != null &&
+        cells &&
+        cells.brotli_bytes > budgets.bundle_brotli_bytes
+    )
+        over.push(
+            `bundle: the cells page fetches ${cells.brotli_bytes} bytes (brotli), budget ${budgets.bundle_brotli_bytes}`,
+        );
+}
+
+const report = [
+    `## Viewers: cells against JS (${run.manifest.id})`,
+    "",
+    viewerTables(browser, bundle),
+    budgets
+        ? over.length
+            ? `**Over budget** (${budgetsFile.replace(packageRoot + "/", "")}):\n\n${over.map((o) => `- ${o}`).join("\n")}\n`
+            : `Within the budgets in ${budgetsFile.replace(packageRoot + "/", "")}.\n`
+        : "No budgets file: this check reports and does not fail.\n",
+].join("\n");
+console.log(report);
+if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + "\n");
+if (over.length) process.exit(1);

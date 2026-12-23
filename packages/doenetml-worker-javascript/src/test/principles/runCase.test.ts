@@ -1097,33 +1097,15 @@ for (const core of ["js", "cells"] as CoreName[]) {
             });
 
             it("a shape clicked: a polygon, a rectangle, a triangle, a regular polygon, a segment, a polyline, a line, a circle", async () => {
-                const shapes: [string, string][] = [
-                    [
-                        '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
-                        "polygon.polygonClicked",
-                    ],
-                    ['<rectangle name="s"/>', "rectangle.polygonClicked"],
-                    ['<triangle name="s"/>', "triangle.polygonClicked"],
-                    [
-                        '<regularPolygon name="s" numVertices="4"/>',
-                        "regularPolygon.polygonClicked",
-                    ],
-                    [
-                        '<lineSegment name="s"/>',
-                        "lineSegment.lineSegmentClicked",
-                    ],
-                    [
-                        '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
-                        "polyline.polylineClicked",
-                    ],
-                    [
-                        '<line name="s" through="(0,0) (1,1)"/>',
-                        "line.lineClicked",
-                    ],
-                    [
-                        '<circle name="s" center="(0,0)" radius="1"/>',
-                        "circle.circleClicked",
-                    ],
+                const shapes = [
+                    '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                    '<rectangle name="s"/>',
+                    '<triangle name="s"/>',
+                    '<regularPolygon name="s" numVertices="4"/>',
+                    '<lineSegment name="s"/>',
+                    '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                    '<line name="s" through="(0,0) (1,1)"/>',
+                    '<circle name="s" center="(0,0)" radius="1"/>',
                 ];
                 // `s` clicked, which counts in `n`, and its count claimed;
                 // the point `P`, which nothing waits on, beside it.
@@ -1142,17 +1124,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         },
                         core,
                     );
-                for (const [shape, action] of shapes) {
-                    if (core === "cells") {
-                        // The step sends the JavaScript renderer's click,
-                        // which the core API's adapter has no translation
-                        // for: a shape's click isn't an action of the cells
-                        // core (#3346). The message names the action sent.
-                        expect(await run(shape, "1")).eq(
-                            `after step 1 (click): Error: the cells bridge has no renderer action ${action} that the core API's adapter translates`,
-                        );
-                        continue;
-                    }
+                for (const shape of shapes) {
                     expect(await run(shape, "1")).eq("");
                     // A false claim fails: the click counted once.
                     expect(await run(shape, "0")).toMatch(
@@ -1180,12 +1152,6 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         },
                         core,
                     );
-                if (core === "cells") {
-                    expect(await run("0")).toMatch(
-                        /^after step 1 \(click\): Error: the cells bridge has no renderer action lineSegment\.lineSegmentClicked/,
-                    );
-                    return;
-                }
                 expect(await run("0")).eq("");
                 expect(await run("1")).toMatch(
                     /^after step 1 \(click\): shows "\[graph: [^\]]*\]0", expected "\[graph\] 1"$/,

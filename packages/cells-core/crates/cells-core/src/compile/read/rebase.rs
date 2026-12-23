@@ -25,6 +25,13 @@ impl Rebaser<'_, '_> {
     pub(in crate::compile) fn expr(&mut self, id: &mut ExprId) {
         *id = self.rd.rebase_expr(self.ar, self.path, self.down, *id);
     }
+
+    /// Whether `nodes` are text alone, no reference or element among
+    /// them: content that reads the same from any template.
+    pub(in crate::compile) fn text_only(&self, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+    }
 }
 
 /// Reading the source, a record from another template: the referent's

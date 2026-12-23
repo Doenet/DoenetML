@@ -54,6 +54,10 @@ fn element<'a>(
     &root.elements[&view.id_of(c).unwrap()]
 }
 
+fn element_id(_root: &FlatDastRoot, view: &View, doc: &Document, name: &str) -> u32 {
+    view.id_of(doc.resolve_path(name).unwrap()).unwrap()
+}
+
 fn props(e: &FlatDastElement) -> &std::collections::BTreeMap<String, Value> {
     match e {
         FlatDastElement::Element { data, .. } => &data.props,
@@ -82,6 +86,46 @@ fn the_flags_withhold_hints_and_solutions() {
 /// A reference into withheld content is withheld with it (#3307): a
 /// hint's title read as `$h.title`, a copy of the hint, and a reference to
 /// what a solution holds are sent only when what they refer into is.
+#[test]
+fn a_document_names_its_title_as_its_heading_and_does_not_show_it_as_a_child() {
+    let doc = load(
+        r#"<document name="doc"><title name="t1">Draft</title><title name="t">Games of chance</title><p>Text</p></document>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = element(&root, &v, &doc, "doc");
+    // Of two titles, the last one written (REFERENCES-1.7).
+    let t = v.id_of(doc.resolve_path("t").unwrap()).unwrap();
+    assert_eq!(props(d)["title"], Value::from(t));
+    // Neither title is drawn in the body.
+    assert_eq!(shown(&root), ["document", "p"]);
+    assert!(root.elements.contains_key(&t));
+
+    let untitled = load(r#"<p name="p">Text</p>"#).unwrap();
+    let (_, root) = view(&untitled, DisplayFlags::default());
+    let FlatDastContent::Element(top) = &root.children[0] else {
+        panic!("the document");
+    };
+    assert_eq!(props(&root.elements[&top.id])["title"], Value::Null);
+}
+
+#[test]
+fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
+    let doc = load(
+        r#"<feedback name="yes" condition="true"><p>Shown</p></feedback>
+           <feedback name="no" condition="false"><p>Not shown</p></feedback>
+           <conditionalContent condition="true"><p>Plain</p></conditionalContent>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    // A feedback that holds is its own element; one that does not is
+    // nothing; a conditional content no author named stands as what it
+    // shows (#4042).
+    assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
+    let yes = element(&root, &v, &doc, "yes");
+    assert_eq!(props(yes)["heading"], Value::from("Feedback"));
+}
+
 #[test]
 fn a_reference_into_withheld_content_is_withheld() {
     let doc = load(
@@ -172,6 +216,408 @@ fn a_division_names_its_title_and_does_not_show_it_as_a_child() {
     );
     // The title is sent all the same: the division names it.
     assert!(root.elements.contains_key(&t));
+}
+
+#[test]
+fn a_division_names_the_element_doenetviewer_draws_it_in() {
+    let doc = load(
+        r#"<section name="s"><p>a</p></section><section name="t"><title>Hi</title><p>b</p></section><problem name="pr"><p>c</p></problem><part name="pt"><p>d</p></part><aside name="as"><p>e</p></aside>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // As `DoenetViewer` draws each.
+    assert_eq!(p("s")["containerTag"], "section");
+    assert_eq!(p("pr")["containerTag"], "article");
+    assert_eq!(p("pt")["containerTag"], "div");
+    assert_eq!(p("as")["containerTag"], "aside");
+}
+
+#[test]
+fn a_division_sends_the_heading_level_doenetviewer_draws_its_title_at() {
+    let doc = load(
+        r#"<section name="s"><section name="ss"><p>a</p></section><problem name="pr"><p>b</p></problem><aside name="inner"><p>c</p></aside></section><aside name="as"><p>d</p></aside><paragraphs name="ps"><p>e</p></paragraphs><problem name="top"><p>f</p></problem>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // The current core's `level`; DoenetViewer draws `h{level + 1}`.
+    assert_eq!(p("s")["divisionDepth"], 1);
+    assert_eq!(p("ss")["divisionDepth"], 2);
+    // Any sectioning ancestor counts, not only a section.
+    assert_eq!(p("pr")["divisionDepth"], 2);
+    assert_eq!(p("top")["divisionDepth"], 1);
+    // Fixed by tag, wherever it is.
+    // An aside or a paragraphs is one level below the division it is in,
+    // as a section is (aside.depth, paragraphs.depth).
+    assert_eq!(p("as")["divisionDepth"], 1);
+    assert_eq!(p("inner")["divisionDepth"], 2);
+    assert_eq!(p("ps")["divisionDepth"], 1);
+}
+
+#[test]
+fn a_division_says_its_heading_level() {
+    let doc = load(
+        r#"<section name="s"><problem name="p"><aside name="a"><subsection name="u"/></aside></problem><proof name="pf"/><paragraphs name="ps"/></section><section name="w" level="5"><example name="e"/></section>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // An aside, a proof or a paragraphs is one below the division it is
+    // in, as a section is (aside.depth, #4149).
+    // A written `level` sets it, and its children count from it
+    // (section.depth).
+    for (name, level) in [
+        ("s", 1),
+        ("p", 2),
+        ("a", 3),
+        ("u", 4),
+        ("pf", 2),
+        ("ps", 2),
+        ("w", 5),
+        ("e", 6),
+    ] {
+        assert_eq!(p(name)["divisionDepth"], level, "{name}");
+    }
+}
+
+#[test]
+fn a_division_sends_the_words_of_its_heading() {
+    let doc = load(
+        r#"<section name="a" includeAutoNumber><title>A</title></section><section name="b" includeAutoName includeAutoNumber><title>B</title></section><section name="c" includeAutoName><title>C</title></section><section name="d"><title>D</title></section><section name="e" includeAutoName includeAutoNumber/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // As section.heading draws a titled section's heading.
+    assert_eq!(p("a")["titlePrefix"], "1. ");
+    assert_eq!(p("b")["titlePrefix"], "Section 2: ");
+    assert_eq!(p("c")["titlePrefix"], "Section: ");
+    assert_eq!(p("d")["titlePrefix"], "");
+    // An untitled one is headed by its automatic title alone.
+    assert_eq!(p("e")["titlePrefix"], "");
+}
+
+#[test]
+fn a_division_shown_as_a_list_item_says_so() {
+    let doc = load(
+        r#"<problems><problem name="a"><p>x</p></problem><problem name="b">Text</problem><problem name="c"><title>T</title><p>y</p></problem><problem name="d"><graph/></problem></problems><section name="s"><p>z</p></section>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    assert_eq!(p("a")["isListItem"], true);
+    assert_eq!(p("a")["useListItemGridLayout"], true);
+    assert_eq!(p("a")["firstVisibleChildAdjustedForListItem"], true);
+    assert_eq!(p("a")["firstChildListItemAlignment"], "baseline");
+    // Text leads it: a grid, but no component's margin to drop.
+    assert_eq!(p("b")["useListItemGridLayout"], true);
+    assert_eq!(p("b")["firstVisibleChildAdjustedForListItem"], false);
+    // A titled item hangs its number beside its heading instead.
+    assert_eq!(p("c")["isListItem"], true);
+    assert_eq!(p("c")["useListItemGridLayout"], false);
+    assert_eq!(p("d")["firstChildListItemAlignment"], "flex-start");
+    assert_eq!(p("s")["isListItem"], false);
+}
+
+#[test]
+fn a_paragraph_div_graph_or_choice_input_that_leads_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol><li><p name="p1">a</p><p name="p2">b</p></li><li><choiceInput name="ci"><choice>x</choice></choiceInput></li><li><div name="d"><graph name="g"/></div></li></ol><p name="out">c</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    for (name, leads, alignment) in [
+        ("p1", true, "baseline"),
+        ("p2", false, "none"),
+        ("ci", true, "flex-start"),
+        // A wrapper leads, and passes the lead to its first child.
+        ("d", true, "flex-start"),
+        ("g", true, "flex-start"),
+        ("out", false, "none"),
+    ] {
+        assert_eq!(p(name)["renderInlineForListItem"], leads, "{name}");
+        assert_eq!(p(name)["listItemInlineAlignment"], alignment, "{name}");
+    }
+}
+
+/// Which child leads a list item turns on which of them hide: hiding the
+/// lead hands the lead to the next, and its element says so again.
+#[test]
+fn hiding_a_list_items_lead_hands_the_lead_to_the_next() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><ol><li><p name="lead" hide="$b">x</p><choiceInput name="ci"><choice>A</choice></choiceInput></li></ol>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let ci = doc.resolve_path("ci").unwrap();
+    let id = v.id_of(ci).unwrap();
+    assert_eq!(props(&root.elements[&id])["renderInlineForListItem"], false);
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let leads = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["renderInlineForListItem"].clone(),
+        (None, Some(whole)) => props(whole)["renderInlineForListItem"].clone(),
+        _ => panic!("the choice input changes"),
+    };
+    assert_eq!(leads, Value::Bool(true));
+}
+
+/// Check work turned off takes the section's button away: the view sends
+/// no removal, so it sends `false` over the `true` it sent while check
+/// work was on (#3973).
+#[test]
+fn check_work_turned_off_takes_the_sections_button_away() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><problem name="s" sectionWideCheckWork="$b"><answer name="a">x</answer></problem>"#,
+    )
+    .unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let s = doc.resolve_path("s").unwrap();
+    let id = v.id_of(s).unwrap();
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let button_after = |doc: &mut Document, v: &mut View, on: f64| {
+        let tick = doc.request(&[Request {
+            cell: value,
+            value: on,
+        }]);
+        let diff = v.after_tick(doc, &tick);
+        let changed = &diff.elements[&id];
+        match (&changed.changed_state, &changed.new_flat_dast_element) {
+            (Some(state), _) => state["createSubmitAllButton"].clone(),
+            (None, Some(whole)) => props(whole)["createSubmitAllButton"].clone(),
+            _ => panic!("the section changes"),
+        }
+    };
+    assert_eq!(button_after(&mut doc, &mut v, 1.0), Value::Bool(true));
+    assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
+}
+
+/// A spreadsheet's row written `fixed` fixes its cells (INHERITANCE-1.1).
+#[test]
+fn a_spreadsheets_fixed_row_fixes_its_cells() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row fixed><cell>a</cell><cell>b</cell></row>
+  <row><cell>c</cell><cell fixed="false">d</cell></row>
+</spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["cellsFixed"],
+        serde_json::json!([[true, true], [false, false]])
+    );
+}
+
+/// A label outside a graph is a click target when an action waits on a
+/// click on it, as the current core's label is (#4019).
+#[test]
+fn a_label_an_action_waits_on_is_a_click_target() {
+    let doc = load(
+        r#"<p><label name="lab">a label</label> <label name="other">other</label></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$lab" hide />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "lab"))["clickTarget"], true);
+    assert_eq!(
+        props(element(&root, &v, &doc, "other"))["clickTarget"],
+        false
+    );
+}
+
+/// An image sends where it came from as written, as the current core
+/// sends it to its renderer (#2920): text, null when not written; the
+/// license codes it names, lower-cased; the license version, `4.0` unless
+/// written.
+#[test]
+fn an_image_sends_its_author_and_license() {
+    let doc = load(
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["authorName"], "Ann");
+    assert_eq!(a["authorUrl"], "https://a.example");
+    assert_eq!(a["imageName"], "Sun");
+    assert_eq!(a["originalUrl"], "https://o.example");
+    assert_eq!(a["licenseCodes"], serde_json::json!(["cc-by-sa", "mit"]));
+    assert_eq!(a["licenseVersion"], "3.0");
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["authorName"], Value::Null);
+    assert_eq!(b["licenseCodes"], Value::Null);
+    assert_eq!(b["licenseVersion"], "4.0");
+}
+
+/// A fraction input's boxes are described by the part each is, with no
+/// credit appended (their fraction input says it), as the current core's
+/// `_fractionInputComponent` is.
+#[test]
+fn a_fraction_inputs_boxes_say_which_part_they_are() {
+    let doc = load(r#"<fractionInput name="f"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let boxes: Vec<_> = root
+        .elements
+        .values()
+        .map(|e| serde_json::to_value(e).unwrap())
+        .filter(|e| e["name"] == "mathInput")
+        .map(|e| {
+            let p = &e["data"]["props"];
+            assert_eq!(p["includeValidationStateInShortDescription"], false);
+            p["shortDescription"].clone()
+        })
+        .collect();
+    let _ = &v;
+    assert_eq!(boxes, vec!["numerator", "denominator"]);
+}
+
+/// An answer written `inline` says so, as the current core's does, so
+/// it flows with the sentence whatever input it holds.
+#[test]
+fn an_inline_answer_says_it_is_inline() {
+    let doc = load(
+        r#"<answer name="a" inline><choiceInput inline="false"><choice>m</choice><choice>n</choice></choiceInput></answer><answer name="b">x</answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "a"))["inline"], true);
+    assert_eq!(props(element(&root, &v, &doc, "b"))["inline"], false);
+}
+
+/// The html ids and text of an element's content, an element as
+/// `<name#htmlId>`, the way DoenetViewer's markup reads.
+fn markup(root: &FlatDastRoot, id: u32) -> String {
+    let FlatDastElement::Element {
+        name,
+        children,
+        data,
+    } = &root.elements[&id]
+    else {
+        return "error".into();
+    };
+    let inner: String = children
+        .iter()
+        .map(|c| match c {
+            FlatDastContent::Text(t) => t.clone(),
+            FlatDastContent::Element(e) => markup(root, e.id),
+        })
+        .collect();
+    format!(
+        "<{name}#{}>{inner}</>",
+        data.html_id.clone().unwrap_or_default()
+    )
+}
+
+/// A list or a composite an author named is, in text, a span of its own
+/// carrying its id, its items and their commas inside it, as DoenetViewer
+/// draws it (`<span id="nl"><span id="nl:1">…</span>, …</span>`, #4042),
+/// in a paragraph, an item and a cell alike; one no author named stands
+/// as its items.
+#[test]
+fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
+    let doc = load(
+        r#"<p name="p1"><numberList name="nl">1 2</numberList></p>
+           <p name="p2"><group name="g">a <text name="t">b</text></group></p>
+           <p name="p3"><sequence length="2"/></p>
+           <ul><li name="li"><textList name="tl">x y</textList></li></ul>
+           <tabular><row><cell name="c"><group name="gc">a <text name="t2">b</text></group></cell></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let of = |name: &str| markup(&root, element_id(&root, &v, &doc, name));
+    assert_eq!(
+        of("p1"),
+        "<p#p1><span#nl><number#nl:1></>, <number#nl:2></></></>"
+    );
+    assert_eq!(of("p2"), "<p#p2><span#g>a <text#t></></></>");
+    // It says what it wraps, which an author's own `<span>` does not.
+    assert_eq!(props(element(&root, &v, &doc, "nl"))["wraps"], "numberList");
+    assert_eq!(props(element(&root, &v, &doc, "g"))["wraps"], "group");
+    // One no author named stands as its items (the user's decision).
+    assert_eq!(of("p3"), "<p#p3><number#p3:1:1></>, <number#p3:1:2></></>");
+    assert_eq!(
+        of("li"),
+        "<li#li><span#tl><text#tl:1></>, <text#tl:2></></></>"
+    );
+    assert_eq!(of("c"), "<cell#c><span#gc>a <text#t2></></></>");
+}
+
+/// A label written apart in a composite, which labels nothing, is a label
+/// element of its own, as it is where the composite stands (#4042).
+#[test]
+fn a_label_in_a_composite_is_drawn_where_it_is_written() {
+    let doc = load(
+        r#"<conditionalContent condition="true"><label name="l" for="$mi">L</label></conditionalContent><mathInput name="mi"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "l") else {
+        panic!("the label");
+    };
+    assert_eq!(name, "label");
+    assert!(shown(&root).contains(&"label".to_string()));
+}
+
+/// A list that shows nothing is no item of the list it is in: its span
+/// stays, with no comma of its own (LISTS-1.1), as DoenetViewer draws it.
+#[test]
+fn an_empty_list_in_a_list_takes_no_comma() {
+    let doc = load(
+        r#"<p name="m"><group asList><number>1</number><sequence length="0"/><number>2</number></group></p>
+           <p name="s"><group asList><sequence length="0"/><number>1</number><number>2</number></group></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let commas = |name: &str| {
+        markup(&root, element_id(&root, &v, &doc, name))
+            .matches(", ")
+            .count()
+    };
+    assert_eq!(commas("m"), 1);
+    assert_eq!(commas("s"), 1);
+}
+
+/// In a graph a list is drawn as its items, each at its place; a table's
+/// rows made by a repeat are its rows, with no span between: as
+/// DoenetViewer draws them.
+#[test]
+fn a_list_in_a_graph_or_a_tables_rows_has_no_span() {
+    let doc = load(
+        r#"<graph name="gr"><group name="g"><point name="P">(1,2)</point></group></graph>
+           <tabular name="tb"><repeat for="1 2" valueName="v"><row><cell>$v</cell></row></repeat></tabular>"#,
+    )
+    .unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    assert!(!names.iter().any(|n| n == "span"), "{names:?}");
+}
+
+/// A problem its cascade holds back shows none of its children, so in a
+/// `<problems>` it is a list item led by nothing, drawn without the
+/// grid that hangs a number beside a lead, as the current core draws it.
+#[test]
+fn a_held_step_in_problems_is_led_by_nothing() {
+    let doc = load(
+        r#"<problems><cascade><problem name="p1"><p><answer>1</answer></p></problem><problem name="p2"><p>Second</p></problem></cascade></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p1 = props(element(&root, &v, &doc, "p1"));
+    assert_eq!(p1["useListItemGridLayout"], true);
+    let p2 = props(element(&root, &v, &doc, "p2"));
+    assert_eq!(p2["isListItem"], true);
+    assert_eq!(p2["useListItemGridLayout"], false);
+    assert_eq!(p2["firstVisibleChildAdjustedForListItem"], false);
+    assert_eq!(p2["firstChildListItemAlignment"], "none");
 }
 
 #[test]
@@ -397,6 +843,43 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph leading a list item says so, through a `<sideBySide>` too, as
+/// DoenetViewer's graph drops its top margin there (#3345).
+#[test]
+fn a_graph_leading_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol><li><sideBySide><graph name="g1"/><graph name="g2"/></sideBySide></li></ol>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("renderInlineForListItem")
+            .cloned()
+    };
+    assert_eq!(prop("g1"), Some(true.into()));
+    assert_eq!(prop("h"), Some(false.into()));
+}
+
+/// A graph sends its short description, its accessible name (#3345).
+#[test]
+fn a_graph_sends_its_short_description() {
+    let doc = load(
+        r#"<graph name="g"><shortDescription>Two labels</shortDescription></graph>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("shortDescription")
+            .cloned()
+    };
+    assert_eq!(prop("g"), Some("Two labels".into()));
+    assert_eq!(prop("h"), Some("".into()));
+}
+
 /// What is drawn in a graph sends its style and what holds it in place
 /// (#3292): a vector, a line, a circle and a polygon as a point does.
 #[test]
@@ -432,6 +915,359 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
         "its own override over its style"
     );
     assert_eq!(prop("P", "movable"), Some(false.into()));
+}
+
+/// An input whose answer doesn't show or color its correctness is drawn
+/// uncolored (`colorCorrectness` false), as DoenetViewer draws it; one
+/// whose answer does, or that is in none, sends no such flag.
+#[test]
+fn an_input_sends_whether_it_colors_its_correctness() {
+    let doc = load(
+        r#"<answer handGraded><textInput name="hg" /></answer>
+<answer colorCorrectness="false"><textInput name="nc" /><award><when>$nc = "a"</when></award></answer>
+<answer><textInput name="ok" /><award><when>$ok = "a"</when></award></answer>
+<textInput name="free" />"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(
+        prop("hg", "colorCorrectness"),
+        Some(false.into()),
+        "hand graded"
+    );
+    assert_eq!(prop("nc", "colorCorrectness"), Some(false.into()));
+    assert_eq!(prop("nc", "creditAchieved"), None);
+    assert_eq!(prop("ok", "colorCorrectness"), None);
+    assert!(prop("ok", "creditAchieved").is_some());
+    assert_eq!(prop("free", "colorCorrectness"), None);
+}
+
+/// An image's or a video's description is drawn under it (#2920); an
+/// input's is its accessible description, not drawn.
+#[test]
+fn an_image_or_a_video_sends_its_description() {
+    let doc = load(
+        r#"<image name="i" source="a.png"><description><p>A palm.</p></description></image>
+<video name="v" youtube="x"><description><p>A talk.</p></description></video>
+<mathInput name="m"><description>Type x.</description></mathInput>"#,
+    )
+    .unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    assert_eq!(
+        names.iter().filter(|n| *n == "description").count(),
+        2,
+        "{names:?}"
+    );
+}
+
+/// An equilibrium curve and line are named for their own types in a graph,
+/// as DoenetViewer's renderers are; out of one, the line is a line's
+/// equation.
+#[test]
+fn equilibrium_curves_and_lines_are_named_for_their_types() {
+    let doc = load(
+        r#"<graph>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" />
+<equilibriumLine name="el">y=1</equilibriumLine>
+<curve name="c" through="(0,0) (1,1)" />
+</graph>
+<p><equilibriumLine name="out">y=2</equilibriumLine></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let name = |n: &str| {
+        let FlatDastElement::Element { name, .. } = element(&root, &view, &doc, n) else {
+            panic!("an error box");
+        };
+        name.clone()
+    };
+    assert_eq!(name("ec"), "equilibriumCurve");
+    assert_eq!(name("el"), "equilibriumLine");
+    assert_eq!(name("c"), "polyline", "a curve is drawn as a polyline");
+    assert_eq!(name("out"), "line");
+}
+
+/// A code editor sends the tab it opens on (#2923), as the core reads it:
+/// lowercased, `first` when unwritten.
+#[test]
+fn a_code_editor_sends_the_tab_it_opens_on() {
+    let doc = load(
+        r#"<codeEditor name="a" initialOpenTab="Warnings"/>
+<codeEditor name="c"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("initialOpenTab")
+            .cloned()
+    };
+    assert_eq!(prop("a"), Some("warnings".into()));
+    assert_eq!(prop("c"), Some("first".into()));
+}
+
+/// A button sends the style `DoenetViewer` fills it with (#3348): its
+/// `highContrastColor`, its style number's.
+#[test]
+fn a_button_sends_its_style() {
+    let doc = load(
+        r#"<number name="n">1</number>
+<updateValue name="u" target="$n" newValue="2" styleNumber="2" />
+<callAction name="a" target="$u" actionName="updateValue" />
+<triggerSet name="t"><updateValue target="$n" newValue="3" /></triggerSet>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+            .unwrap_or_else(|| panic!("{name} sends no style"))
+    };
+    for name in ["u", "a", "t"] {
+        assert!(
+            style(name)["highContrastColor"].is_string(),
+            "{name}'s fill color"
+        );
+    }
+    assert_ne!(
+        style("u")["highContrastColor"],
+        style("a")["highContrastColor"],
+        "its style number's"
+    );
+}
+
+/// The lines and curves that other tags make send their label and style in
+/// a graph as a line and a curve do (#2921, #3344).
+#[test]
+fn derived_lines_and_curves_send_their_label_and_style() {
+    let doc = load(
+        r#"<graph>
+<bestFitLine name="b" data="(0,0) (1,1) (2,1)" styleNumber="2"><label>b</label></bestFitLine>
+<equilibriumLine name="el" fixed><label>e</label>y=1</equilibriumLine>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" lineStyle="dashed"><label>c</label></equilibriumCurve>
+<function name="f">x^2</function>
+<derivative name="d" styleNumber="3"><label>f'</label>$f</derivative>
+<clampFunction name="cl" lineWidth="5">$f</clampFunction>
+<wrapFunctionPeriodic name="w" styleNumber="2">$f</wrapFunctionPeriodic>
+<parabola name="pa" styleNumber="4"><label>p</label></parabola>
+<piecewiseFunction name="pw" styleNumber="2"><function domain="(-1,1)">x</function></piecewiseFunction>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    for (name, label) in [
+        ("b", "b"),
+        ("el", "e"),
+        ("ec", "c"),
+        ("d", "f'"),
+        ("pa", "p"),
+    ] {
+        assert_eq!(
+            prop(name, "labelForGraph"),
+            Some(label.into()),
+            "{name}'s label"
+        );
+        assert!(
+            prop(name, "labelTextStyle").is_some(),
+            "{name}'s label text"
+        );
+    }
+    for name in ["cl", "w", "pw"] {
+        assert_eq!(
+            prop(name, "labelForGraph"),
+            Some("".into()),
+            "{name} is unlabeled"
+        );
+    }
+    let style = |name: &str| prop(name, "selectedStyle").unwrap();
+    let second = style("b");
+    assert_eq!(style("w")["lineColor"], second["lineColor"]);
+    assert_eq!(style("pw")["lineColor"], second["lineColor"]);
+    assert_ne!(style("d")["lineColor"], second["lineColor"]);
+    assert_ne!(style("pa")["lineColor"], second["lineColor"]);
+    assert_eq!(style("ec")["lineStyle"], "dashed");
+    assert_eq!(style("cl")["lineWidth"], 5.0);
+    assert_eq!(prop("el", "movable"), Some(false.into()));
+}
+
+/// What a list, a slider, a ref and a boxed section send of how they are
+/// drawn (#3348, #3350).
+#[test]
+fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
+    let doc = load(
+        r#"<ol name="o" marker="a"><li><ul name="u"><li>x</li></ul></li></ol>
+<ol name="o2" level="3"><li>y</li></ol>
+<slider name="s" showTicks="false" showControls />
+<slider name="s2" />
+<ref name="r" to="https://doenet.org" createButton>go</ref>
+<ref name="ra" to="doenet:abc?cid=def">there</ref>
+<section name="sec" boxed><answer>1</answer></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("o", "marker"), Some("a".into()));
+    assert_eq!(prop("o", "level"), Some(1.into()));
+    assert_eq!(prop("u", "level"), Some(2.into()), "nested, one level down");
+    assert_eq!(prop("u", "marker"), Some("".into()));
+    assert_eq!(prop("o2", "level"), Some(3.into()), "as written");
+    assert_eq!(prop("s", "showTicks"), Some(false.into()));
+    assert_eq!(prop("s", "showControls"), Some(true.into()));
+    assert_eq!(prop("s2", "showTicks"), Some(true.into()), "by default");
+    assert_eq!(prop("s2", "showValue"), Some(true.into()));
+    assert_eq!(prop("s2", "showControls"), Some(false.into()));
+    assert_eq!(prop("r", "createButton"), Some(true.into()));
+    assert_eq!(prop("r", "activityId"), None, "a web address");
+    assert_eq!(prop("ra", "activityId"), Some("abc".into()));
+    assert_eq!(prop("ra", "activityUrlPostfix"), Some("?cid=def".into()));
+    assert_eq!(
+        prop("sec", "titleColor"),
+        Some("var(--mainGray)".into()),
+        "not started"
+    );
+    assert_eq!(prop("sec", "titleColorDarkMode"), Some("#3a3a3a".into()));
+}
+
+/// A `<label for>` written apart from its input names it (#2927): the
+/// input, or the one an answer makes, sends its text as its accessible
+/// name.
+#[test]
+fn a_label_written_apart_names_its_input() {
+    let doc = load(
+        r#"<p><label for="$t">Your name:</label></p><textInput name="t"/>
+<p><label for="$a">1+1=</label></p><answer name="a">2</answer>
+<textInput name="u"/>
+<textInput name="d"><shortDescription>hello</shortDescription></textInput>"#,
+    )
+    .unwrap();
+    // `for` is accepted, and counts as labeling `t`: only `u`, which
+    // nothing labels, asks for a label.
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-a0003"], "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("t", "externalLabel"), Some("Your name:".into()));
+    assert_eq!(prop("u", "externalLabel"), None);
+    // And the element the label is drawn as, which a control's markup can
+    // name in its `aria-labelledby`.
+    let label_id = |text: &str| {
+        root.elements
+            .iter()
+            .find(|(_, e)| {
+                matches!(e, FlatDastElement::Element { name, children, .. }
+                    if name == "label"
+                        && matches!(children.first(), Some(FlatDastContent::Text(t)) if t == text))
+            })
+            .map(|(id, _)| *id)
+            .expect("the label is drawn")
+    };
+    assert_eq!(
+        prop("t", "externalLabelElementId"),
+        Some(label_id("Your name:").into())
+    );
+    assert_eq!(prop("u", "externalLabelElementId"), None);
+    // A `<shortDescription>` child describes it, as the attribute does.
+    assert_eq!(prop("d", "shortDescription"), Some("hello".into()));
+    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "a") else {
+        panic!("an error box");
+    };
+    let input = children
+        .iter()
+        .find_map(|c| match c {
+            FlatDastContent::Element(e) => Some(e.id),
+            FlatDastContent::Text(_) => None,
+        })
+        .unwrap();
+    assert_eq!(
+        props(&root.elements[&input]).get("externalLabel"),
+        Some(&"1+1=".into())
+    );
+    assert_eq!(
+        props(&root.elements[&input]).get("externalLabelElementId"),
+        Some(&label_id("1+1=").into())
+    );
+    // The label is drawn where it is written, an element of its own that
+    // names, for its `htmlFor`, the input, or the one the answer makes.
+    let for_target = |text: &str| {
+        props(&root.elements[&label_id(text)])
+            .get("forTargetElementId")
+            .cloned()
+    };
+    let t = element_id(&root, &view, &doc, "t");
+    assert_eq!(for_target("Your name:"), Some(t.into()));
+    assert_eq!(for_target("1+1="), Some(input.into()));
+    assert_eq!(
+        props(&root.elements[&label_id("Your name:")]).get("forTargetIsGroup"),
+        Some(&false.into())
+    );
+    // A choice input drawn as a list of choices is a group: no one field.
+    let doc2 = load(
+        r#"<p><label for="$c">Pick:</label></p><choiceInput name="c"><choice>x</choice><choice>y</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (view2, root2) = self::view(&doc2, DisplayFlags::default());
+    let label = root2
+        .elements
+        .iter()
+        .find(|(_, e)| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .map(|(_, e)| e)
+        .expect("the label is drawn");
+    assert_eq!(
+        props(label).get("forTargetElementId"),
+        Some(&element_id(&root2, &view2, &doc2, "c").into())
+    );
+    assert_eq!(props(label).get("forTargetIsGroup"), Some(&true.into()));
+}
+
+/// A `<label>` that labels nothing where it is written is drawn as an
+/// element of its own, with its text and markup (#4019), as DoenetViewer
+/// draws it, not as its text alone.
+#[test]
+fn a_label_that_labels_nothing_is_an_element() {
+    let doc = load(r#"<p name="p1"><label name="l">  Hi <m>x</m> there </label></p>"#).unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "p1") else {
+        panic!("an error box")
+    };
+    let l = element_id(&root, &view, &doc, "l");
+    assert!(
+        matches!(children.as_slice(), [FlatDastContent::Element(e)] if e.id == l),
+        "{children:?}"
+    );
+    let FlatDastElement::Element { name, children, .. } = &root.elements[&l] else {
+        panic!("an error box")
+    };
+    assert_eq!(name, "label");
+    // Its text trimmed at either end, as its value is, around its math.
+    assert!(matches!(children.first(), Some(FlatDastContent::Text(t)) if t == "Hi "));
+    assert!(matches!(children.get(1), Some(FlatDastContent::Element(_))));
+    assert!(matches!(children.last(), Some(FlatDastContent::Text(t)) if t == " there"));
+    assert_eq!(props(&root.elements[&l]).get("forTargetElementId"), None);
+}
+
+/// A graph sends its axis labels, each by the tag it is written with, and
+/// where they sit (#3294).
+#[test]
+fn a_graph_sends_its_axis_labels() {
+    let doc = load(
+        r#"<graph name="g" xLabelPosition="left" yLabelAlignment="right">
+<xLabel>time</xLabel><yLabel>height <m>h</m></yLabel></graph>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("g", "xLabel"), Some("time".into()));
+    assert_eq!(prop("g", "xLabelHasLatex"), Some(false.into()));
+    assert_eq!(prop("g", "yLabel"), Some("height \\(h\\)".into()));
+    assert_eq!(prop("g", "yLabelHasLatex"), Some(true.into()));
+    assert_eq!(prop("g", "xLabelPosition"), Some("left".into()));
+    assert_eq!(prop("g", "yLabelAlignment"), Some("right".into()));
+    assert_eq!(prop("h", "xLabel"), None, "no label, none sent");
 }
 
 /// A list of problems shows its items alone, as the current core renders
@@ -510,6 +1346,75 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
 /// changes, the worker's `submitAllAnswers`): an element only one tick
 /// changed keeps its change, and one both changed is sent whole, as it
 /// now is.
+#[test]
+fn a_label_that_changes_describes_its_element_again() {
+    let mut doc =
+        load(r#"<booleanInput name="b"/><textInput name="t"><label>Value: $b</label></textInput>"#)
+            .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let t = doc.resolve_path("t").unwrap();
+    let id = v.id_of(t).unwrap();
+    assert_eq!(
+        props(&root.elements[&id])["label"],
+        Value::from("Value: false")
+    );
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let label = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["label"].clone(),
+        (None, Some(whole)) => props(whole)["label"].clone(),
+        _ => panic!("the text input changes"),
+    };
+    assert_eq!(label, Value::from("Value: true"));
+}
+
+#[test]
+fn a_referenced_function_prop_and_a_copied_module_are_shown() {
+    // Once a failed check of what the bridge read (#3527).
+    for source in [
+        r#"<function name="f">x^2</function><p>$f.numInputs</p>"#,
+        r#"<derivative name="f">x^2</derivative><p>$f.numInputs</p>"#,
+        r#"<setup><module name="g"><moduleAttributes><number name="a">1</number></moduleAttributes><p>$a</p></module></setup><module copy="$g" />"#,
+    ] {
+        let doc = load(source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        assert!(
+            shown(&root).ends_with(&["p".into(), "number".into()]),
+            "{source}"
+        );
+        let numbers: Vec<_> = root
+            .elements
+            .values()
+            .filter(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "number"))
+            .collect();
+        assert_eq!(numbers.len(), 1, "{source}");
+        assert_eq!(props(numbers[0])["text"], Value::from("1"), "{source}");
+    }
+}
+
+#[test]
+fn an_image_names_its_doenet_media_id() {
+    let doc = load(
+        r#"<image name="a" source="doenet:abc123"><shortDescription>A</shortDescription></image>
+           <image name="b" source=" DOENET:Xy9 "><shortDescription>B</shortDescription></image>
+           <image name="c" source="doenet:cid=abc"><shortDescription>C</shortDescription></image>
+           <image name="d" source="https://example.com/x.png"><shortDescription>D</shortDescription></image>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |name| props(element(&root, &v, &doc, name))["imageId"].clone();
+    assert_eq!(id("a"), Value::from("abc123"));
+    assert_eq!(id("b"), Value::from("Xy9"));
+    assert_eq!(id("c"), Value::Null);
+    assert_eq!(id("d"), Value::Null);
+}
+
 #[test]
 fn two_ticks_taken_at_once_lose_nothing() {
     let mut doc = load(r#"<hint name="n"><p>N</p></hint><hint name="m"><p>M</p></hint>"#).unwrap();
@@ -643,4 +1548,1473 @@ fn a_math_and_a_text_substitute_load_together() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let t = props(element(&root, &v, &doc, "t"));
     assert_eq!(t["value"], "a dog", "{t:?}");
+}
+
+#[test]
+fn a_cell_sends_the_column_it_starts_in() {
+    let doc = load(
+        r#"<tabular><row><cell name="a" colSpan="2">a</cell><cell name="b">b</cell></row></tabular>
+<cell name="c">c</cell>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let column = |name: &str| props(element(&root, &view, &doc, name))["columnIndex"].clone();
+    assert_eq!(column("a"), Value::from(0));
+    assert_eq!(column("b"), Value::from(2));
+    assert_eq!(column("c"), Value::Null);
+}
+
+#[test]
+fn a_block_that_leads_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol>
+  <li><sideBySide name="sbs"><p>a</p><p>b</p></sideBySide></li>
+  <li><tabular name="t"><row><cell>1</cell></row></tabular></li>
+  <li><figure name="f"><image source="x.png" /></figure></li>
+  <li><blockQuote name="q"><p>q</p></blockQuote></li>
+  <li><p>first</p><tabular name="later"><row><cell>2</cell></row></tabular></li>
+</ol>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lead = |name: &str| {
+        let p = props(element(&root, &view, &doc, name));
+        (
+            p["renderInlineForListItem"].clone(),
+            p["listItemInlineAlignment"].clone(),
+        )
+    };
+    assert_eq!(lead("sbs"), (Value::from(true), Value::from("baseline")));
+    assert_eq!(lead("t"), (Value::from(true), Value::from("flex-start")));
+    assert_eq!(lead("f"), (Value::from(true), Value::from("flex-start")));
+    assert_eq!(lead("q"), (Value::from(true), Value::from("baseline")));
+    assert_eq!(lead("later"), (Value::from(false), Value::from("none")));
+}
+
+/// A list in an `<m>` shows its items, comma-separated (LISTS-2.1).
+#[test]
+fn a_list_in_an_m_shows_its_items() {
+    let doc = load(r#"<list name="l">1 2 3</list><p><m name="m">$l + 1</m></p>"#).unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "m"))["latex"],
+        "1, 2, 3 + 1"
+    );
+}
+
+/// The props of the only element named `name` the view sends.
+fn only_element<'a>(
+    root: &'a FlatDastRoot,
+    name: &str,
+) -> &'a std::collections::BTreeMap<String, Value> {
+    let found: Vec<_> = root
+        .elements
+        .values()
+        .filter(|e| matches!(e, FlatDastElement::Element { name: n, .. } if n == name))
+        .collect();
+    assert_eq!(found.len(), 1, "one <{name}>");
+    props(found[0])
+}
+
+#[test]
+fn the_input_an_expanded_answer_makes_is_expanded() {
+    // A hand-graded text answer written with no input: the input it makes
+    // takes several lines when the answer says so (`expanded`, which the
+    // answer accepts for it).
+    let doc = load(r#"<answer type="text" handGraded expanded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(true)
+    );
+
+    let doc = load(r#"<answer type="text" handGraded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(false)
+    );
+
+    // An input written in the answer is expanded too, unless it says
+    // otherwise (textInput.expanded).
+    let doc = load(
+        r#"<answer expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>
+           <answer expanded><textInput name="u" expanded="false"/><award><when>$u = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "t"))["expanded"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "u"))["expanded"],
+        Value::Bool(false)
+    );
+}
+
+#[test]
+fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
+    let doc = load(
+        r#"<ref name="a" to="doenet:abc123">A</ref><ref name="b" to="doenet:abc?x=1#sec">B</ref><ref name="w" to="https://example.com">W</ref>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["activityId"], Value::from("abc123"));
+    assert_eq!(a["activityUrlPostfix"], Value::from(""));
+    assert_eq!(a["url"], Value::Null);
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["activityId"], Value::from("abc"));
+    assert_eq!(b["activityUrlPostfix"], Value::from("?x=1#sec"));
+    let w = props(element(&root, &v, &doc, "w"));
+    assert!(!w.contains_key("activityId"));
+    assert_eq!(w["url"], Value::from("https://example.com"));
+}
+
+/// A ref to a fragment of the page (`to="#n"`) sends it as its address,
+/// as the current core does (a label holding a control, clickTarget).
+#[test]
+fn a_ref_to_a_fragment_sends_it_as_its_url() {
+    let doc = load(r##"<ref name="f" to="#n">F</ref><p name="n">here</p>"##).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "f"))["url"],
+        Value::from("#n")
+    );
+}
+
+#[test]
+fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
+    let doc = load(
+        r#"<tabular name="t" hAlign="end" topBorder="major" bottomBorder="medium" endBorder="minor">
+  <row name="h" header vAlign="top" bottomBorder="major"><cell>Name</cell></row>
+  <row name="r" startBorder="major"><cell>x</cell></row>
+</tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["hAlign"], Value::from("end"));
+    assert_eq!(t["vAlign"], Value::from("middle"));
+    assert_eq!(t["bottomBorder"], Value::from("medium"));
+    assert_eq!(t["endBorder"], Value::from("minor"));
+    assert_eq!(t["startBorder"], Value::from("none"));
+    let h = props(element(&root, &v, &doc, "h"));
+    assert_eq!(h["header"], Value::Bool(true));
+    assert_eq!(h["bottomBorder"], Value::from("major"));
+    assert_eq!(h["hAlign"], Value::from("end"));
+    let r = props(element(&root, &v, &doc, "r"));
+    assert_eq!(r["header"], Value::Bool(false));
+    // Not written on the row: its tabular's.
+    assert_eq!(r["bottomBorder"], Value::from("medium"));
+}
+
+#[test]
+fn an_item_says_how_its_number_lines_up_with_its_lead() {
+    let doc = load(
+        r#"<ol>
+  <li name="g"><graph size="small" /></li>
+  <li name="p"><p>first</p></li>
+  <li name="t">text</li>
+  <li name="d"><div><image source="x.png" /></div></li>
+</ol>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let align = |name: &str| {
+        props(element(&root, &view, &doc, name))["firstChildListItemAlignment"].clone()
+    };
+    assert_eq!(align("g"), Value::from("flex-start"));
+    assert_eq!(align("p"), Value::from("baseline"));
+    assert_eq!(align("t"), Value::from("none"));
+    assert_eq!(align("d"), Value::from("flex-start"));
+}
+
+#[test]
+fn a_list_in_a_division_shown_as_a_list_is_a_level_down() {
+    let doc = load(
+        r#"<ol name="top"><li>a</li></ol>
+<section asList><problem><ol name="inner"><li>b</li></ol></problem></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let level = |name: &str| props(element(&root, &view, &doc, name))["level"].clone();
+    assert_eq!(level("top"), Value::from(1));
+    assert_eq!(level("inner"), Value::from(2));
+}
+
+/// A text in typeset math goes into its LaTeX raw, nothing escaped, and
+/// `\text{$t}` gives upright words (VALUES-2.7, #4048).
+#[test]
+fn a_text_in_an_m_goes_into_its_latex_raw() {
+    let doc = load(
+        r#"<setup><text name="t">x^2</text><text name="w">two words</text></setup>
+<p><m name="a">$t + 1</m><m name="b">\text{$w}</m></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &view, &doc, "a"))["latex"], "x^2 + 1");
+    assert_eq!(
+        props(element(&root, &view, &doc, "b"))["latex"],
+        "\\text{two words}"
+    );
+}
+
+#[test]
+fn a_legend_pairs_its_labels_with_what_the_graph_draws() {
+    let doc = load(
+        r#"<graph>
+<point name="p" styleNumber="2">(1,2)</point>
+<point name="q" styleNumber="2">(2,2)</point>
+<repeat hide for="1"><line through="(0,0) (1,3)" styleNumber="4"/></repeat>
+<line name="l1" through="(0,0) (1,1)" />
+<line name="l2" through="(0,1) (1,2)" styleNumber="3" />
+<circle name="c" styleNumber="3"/>
+<legend name="lg"><label>A</label><label>B \(x^2\)</label><label>C</label><label>D</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &view, &doc, "lg"));
+    let elements = lg["legendElements"].as_array().expect("legend elements");
+    let style = |name: &str| props(element(&root, &view, &doc, name))["selectedStyle"].clone();
+    // A, the first point; B and C, the lines of styles 1 and 3 (the
+    // second point and the circle share a style already taken, the hidden
+    // line is not drawn); D, nothing left.
+    assert_eq!(elements.len(), 3, "{elements:?}");
+    assert_eq!(elements[0]["swatchType"], "marker");
+    assert_eq!(elements[0]["markerColor"], style("p")["markerColor"]);
+    assert_eq!(elements[0]["markerStyle"], style("p")["markerStyle"]);
+    assert_eq!(
+        elements[0]["label"],
+        serde_json::json!({ "value": "A", "hasLatex": false })
+    );
+    assert_eq!(elements[1]["swatchType"], "line");
+    assert_eq!(elements[1]["lineColor"], style("l1")["lineColor"]);
+    assert_eq!(elements[1]["lineWidth"], style("l1")["lineWidth"]);
+    assert_eq!(
+        elements[1]["label"],
+        serde_json::json!({ "value": "B \\(x^2\\)", "hasLatex": true })
+    );
+    assert_eq!(elements[2]["lineColor"], style("l2")["lineColor"]);
+    assert_eq!(
+        elements[2]["lineColorDarkMode"],
+        style("l2")["lineColorDarkMode"]
+    );
+}
+
+#[test]
+fn a_legend_takes_the_labels_a_repeat_makes() {
+    let doc = load(
+        r#"<graph>
+<function styleNumber="1">x</function>
+<function styleNumber="2">x^2</function>
+<legend name="lg"><repeatForSequence length="2" indexName="i"><label>curve $i</label></repeatForSequence></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &view, &doc, "lg"));
+    let labels: Vec<&Value> = lg["legendElements"]
+        .as_array()
+        .expect("legend elements")
+        .iter()
+        .map(|e| &e["label"]["value"])
+        .collect();
+    assert_eq!(labels, ["curve 1", "curve 2"]);
+}
+
+#[test]
+fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
+    let text_at_top = |source: &str| {
+        let doc = load(source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let mut text = String::new();
+        for c in &root.children {
+            match c {
+                FlatDastContent::Text(t) => text.push_str(t),
+                FlatDastContent::Element(e) => text.push_str(&text_of(&root, e.id)),
+            }
+        }
+        text
+    };
+    assert!(text_at_top("<label>My label text</label>").contains("My label text"));
+    assert!(text_at_top("<p><label>In a <em>p</em></label></p>").contains("In a p"));
+    // Its text is trimmed at either end, as its value is.
+    assert_eq!(
+        text_at_top("<p>[<label> Before <em>gone</em> </label>]</p>"),
+        "[Before gone]"
+    );
+    // An input reads its label: it is not drawn again where it is written.
+    assert!(!text_at_top("<p><mathInput><label>Mine</label></mathInput></p>").contains("Mine"));
+}
+
+#[test]
+fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
+    let doc = load(
+        r#"<p><mathInput name="mi"><label>Enter <em>y</em>:</label></mathInput></p>
+<p><answer name="a"><label>Say <m>x</m></label>x</answer></p>
+<p><mathInput name="plain" label="plain" /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, text) in [("mi", "Enter y:"), ("a", "Say ")] {
+        let p = props(element(&root, &v, &doc, name));
+        let id = p["labelElementId"].as_u64().expect("a label element") as u32;
+        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+            panic!("not an element");
+        };
+        assert_eq!(tag, "label");
+        assert!(
+            text_of(&root, id).starts_with(text),
+            "{name}: {}",
+            text_of(&root, id)
+        );
+        // It is no element's child: nothing draws it twice.
+        assert!(
+            !shown(&root).iter().any(|n| n == "label"),
+            "{:?}",
+            shown(&root)
+        );
+    }
+    assert_eq!(
+        props(element(&root, &v, &doc, "a"))["label"],
+        Value::from("Say \\(x\\)")
+    );
+    assert!(!props(element(&root, &v, &doc, "plain")).contains_key("labelElementId"));
+}
+
+/// An input's, an answer's and a graph's own `<description>` is sent as an
+/// element of its own, named by `descriptionElementId`, which no element
+/// shows as a child: DoenetViewer draws it behind an info button and names
+/// it in `aria-details` (#2927).
+#[test]
+fn an_inputs_an_answers_and_a_graphs_description_is_sent_as_an_element() {
+    let doc = load(
+        r#"<mathInput name="mi"><shortDescription>Enter</shortDescription><description><p>Type <m>x</m>.</p></description></mathInput>
+<answer name="a"><shortDescription>Answer</shortDescription><description><p>Say it.</p></description>x</answer>
+<graph name="g"><shortDescription>A graph</shortDescription><description><p>A blank graph.</p></description></graph>
+<textInput name="plain"><shortDescription>Plain</shortDescription></textInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, text) in [("mi", "Type "), ("a", "Say it."), ("g", "A blank graph.")] {
+        let p = props(element(&root, &v, &doc, name));
+        let id = p["descriptionElementId"]
+            .as_u64()
+            .expect("a description element") as u32;
+        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+            panic!("not an element");
+        };
+        assert_eq!(tag, "description");
+        assert!(
+            text_of(&root, id).starts_with(text),
+            "{name}: {}",
+            text_of(&root, id)
+        );
+        // It is no element's child: nothing draws it twice.
+        assert!(!shown(&root).iter().any(|n| n == "description"));
+    }
+    assert!(!props(element(&root, &v, &doc, "plain")).contains_key("descriptionElementId"));
+    // The input the answer makes has the answer's, as its label is.
+    let answer = props(element(&root, &v, &doc, "a"))["descriptionElementId"].clone();
+    let made: Vec<_> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Element { name, data, .. } if name == "mathInput" => {
+                data.props.get("descriptionElementId").cloned()
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(made.contains(&answer), "{made:?}");
+}
+
+#[test]
+fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
+    let doc = load(
+        r#"<tabular><row><cell name="p" prefill="hi" /><cell name="e" /><cell name="c" prefill="no">own</cell></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "p"))["text"],
+        Value::from("hi")
+    );
+    assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
+    assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
+}
+
+#[test]
+fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="3" minNumColumns="2" hiddenRows="1 2" hiddenColumns="2" rowHeaders="false">
+  <column width="30%" />
+  <column colNum="C" width="80px" />
+  <cellBlock rowNum="2" colNum="B">
+    <row header><cell>x</cell><cell>y</cell></row>
+    <row><cell>1</cell><cell colNum="3">2</cell></row>
+  </cellBlock>
+  <row rowNum="1"><cell prefill="p" /></row>
+</spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    // Drawn as a table, as before.
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "s") else {
+        panic!("not an element");
+    };
+    assert_eq!(name, "tabular");
+    assert_eq!(
+        s["cells"],
+        serde_json::json!([["p", "", "", ""], ["", "x", "y", ""], ["", "1", "", "2"],])
+    );
+    assert_eq!(
+        s["cellsInHeader"][1],
+        serde_json::json!([false, true, true, false])
+    );
+    assert_eq!(
+        s["cellsInHeader"][2],
+        serde_json::json!([false, false, false, false])
+    );
+    assert_eq!(s["columnHeaders"], Value::Bool(true));
+    assert_eq!(s["rowHeaders"], Value::Bool(false));
+    assert_eq!(s["hiddenRows"], serde_json::json!([1.0, 2.0]));
+    assert_eq!(s["hiddenColumns"], serde_json::json!([2.0]));
+    assert_eq!(
+        s["columnWidths"],
+        serde_json::json!([
+            { "size": 30.0, "isAbsolute": false },
+            null,
+            { "size": 80.0, "isAbsolute": true },
+        ])
+    );
+}
+
+/// A spreadsheet sends how tall it is (40px and 23px a row unless a height
+/// is written), how many rows and columns stay put as it scrolls, and which
+/// cells are fixed, as the current core's `Spreadsheet.js` does.
+#[test]
+fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="3" minNumColumns="2" fixedRowsTop="1.6" fixedColumnsLeft="-2">
+  <row><cell fixed>a</cell><cell>b</cell></row>
+</spreadsheet>
+<spreadsheet name="t" height="200px" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["height"],
+        serde_json::json!({ "size": 40.0 + 23.0 * 3.0, "isAbsolute": true })
+    );
+    assert_eq!(s["fixedRowsTop"], serde_json::json!(2));
+    assert_eq!(s["fixedColumnsLeft"], serde_json::json!(0));
+    assert_eq!(
+        s["cellsFixed"],
+        serde_json::json!([[true, false], [false, false], [false, false],])
+    );
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(
+        t["height"],
+        serde_json::json!({ "size": 200.0, "isAbsolute": true })
+    );
+    assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
+}
+
+/// A cascade's message is drawn as a paragraph, as the current core's
+/// `cascadeMessage` is a `<p>`.
+#[test]
+fn a_cascade_message_is_a_paragraph() {
+    let doc = load(
+        r#"<cascade><section><title>One</title><answer name="a">1</answer></section><cascadeMessage name="m">Finish the first part.</cascadeMessage><section><title>Two</title></section></cascade>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "m") else {
+        panic!("not an element");
+    };
+    assert_eq!(name, "p");
+}
+
+/// Each error box names the diagnostic it shows, by its place in the
+/// document's diagnostics, so the core API can give it that diagnostic's
+/// position: two boxes that say the same name different diagnostics.
+#[test]
+fn an_error_box_names_the_diagnostic_it_shows() {
+    let doc =
+        load(r#"<text name="s">a</text><graph><point name="P" extend="$s"/><point name="Q" extend="$s"/></graph>"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let boxes: Vec<(String, Option<u32>)> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Error { message, data, .. } => {
+                Some((message.clone(), data.diagnostic))
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(boxes.len() >= 2, "two boxes: {boxes:?}");
+    let diagnostics = doc.diagnostics();
+    let mut named = Vec::new();
+    for (message, i) in &boxes {
+        let i = i.expect("a box of the source names its diagnostic") as usize;
+        assert_eq!(&diagnostics[i].message, message);
+        named.push(i);
+    }
+    named.sort();
+    named.dedup();
+    assert_eq!(named.len(), boxes.len(), "each box its own: {boxes:?}");
+}
+
+/// A value drawn in text with a `styleNumber` written on it or around it
+/// sends its text colors (`selectedStyle`: `textColor`, `backgroundColor`
+/// and their dark-mode colors, as `textRendererStyle` reads them), so a
+/// renderer colors it as `DoenetViewer` does (#2862). With none written it
+/// sends none and keeps the page's text color, inside a list too, where
+/// the core would resolve style 1 (#4042, comment 7939327234).
+#[test]
+fn values_with_a_style_number_send_their_text_colors() {
+    let doc = load(
+        r#"<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
+<p><text name="t">hi</text> <number name="n">3</number> <math name="x">x</math> <m name="m">y</m></p>
+<p><text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math> <intComma name="ic7" styleNumber="7">12345</intComma></p>
+<p styleNumber="7"><text name="inP">around</text></p>
+<ol><li><text name="inLi">listed</text> <text name="inLi7" styleNumber="7">listed styled</text></li></ol>
+<choiceInput name="ci" inline><choice><text name="ch" styleNumber="7">apple</text></choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+    };
+    for name in ["t", "n", "x", "m", "inLi"] {
+        assert_eq!(style(name), None, "{name} has no style number written");
+    }
+    for name in ["t7", "n7", "x7", "ic7", "inP", "inLi7", "ch"] {
+        let s = style(name).unwrap_or_else(|| panic!("{name} sends its colors"));
+        let mut keys: Vec<&String> = s.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            [
+                "backgroundColor",
+                "backgroundColorDarkMode",
+                "textColor",
+                "textColorDarkMode"
+            ],
+            "{name} sends only text colors"
+        );
+        assert_eq!(s["textColor"], "green", "{name}'s style");
+        assert_eq!(s["backgroundColor"], "yellow", "{name}'s style");
+    }
+}
+
+#[test]
+fn a_graph_object_sends_the_layer_it_is_drawn_on() {
+    let doc = load(
+        r#"<graph>
+<point name="p" layer="2">(1,2)</point>
+<line name="l" through="(0,0) (1,1)" />
+<point name="q" extend="$p" />
+<legend name="lg" layer="3"><label>A</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let layer = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("layer")
+            .cloned()
+    };
+    assert_eq!(layer("p"), Some(Value::from(2.0)));
+    assert_eq!(
+        layer("q"),
+        Some(Value::from(2.0)),
+        "a copy's, its referent's"
+    );
+    assert_eq!(layer("l"), None, "none written");
+    assert_eq!(layer("lg"), Some(Value::from(3.0)));
+}
+
+#[test]
+fn an_me_is_sent_by_its_own_name() {
+    let doc =
+        load(r#"<me name="e">x \\ y</me><md name="d"><mrow>x</mrow><mrow>y</mrow></md>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let name = |n: &str| match element(&root, &v, &doc, n) {
+        FlatDastElement::Element { name, .. } => name.clone(),
+        FlatDastElement::Error { .. } => "error".into(),
+    };
+    assert_eq!(name("e"), "me");
+    assert_eq!(name("d"), "md");
+}
+
+#[test]
+fn an_empty_input_written_in_math_notation_is_a_blank_to_write_on() {
+    let doc = load(
+        r#"<p><m name="t">x = <textInput /> + 3</m></p>
+<p><m name="a">x = <mathInput name="mi" /> + 3</m></p>
+<p><m name="v">x = <textInput prefill="y^2" /> + 3</m></p>
+<p><m name="r">x = $mi</m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let latex = |n: &str| props(element(&root, &v, &doc, n))["latex"].clone();
+    let blank = "\\underline{\\hspace{2em}}";
+    assert_eq!(latex("t"), Value::from(format!("x = {blank} + 3")));
+    assert_eq!(latex("a"), Value::from(format!("x = {blank} + 3")));
+    assert_eq!(latex("v"), Value::from("x = y^2 + 3"));
+    // A reference to an input shows its value.
+    assert_ne!(latex("r"), Value::from(format!("x = {blank}")));
+}
+
+#[test]
+fn the_input_an_answer_makes_puts_its_label_where_its_tag_does() {
+    let doc = load(
+        r#"<p><answer name="a1"><label>1+1=</label>2</answer></p>
+<p><answer name="a2" type="text"><label>Say hi:</label>hi</answer></p>
+<p><answer name="a3"><label>Pick:</label><choice credit="1">yes</choice><choice>no</choice></answer></p>
+<p><answer name="a4" type="boolean"><label>True?</label>true</answer></p>
+<p><mathInput name="w"><label>W</label></mathInput></p>
+<p><textInput name="e" labelPosition="end"><label>E</label></textInput></p>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut sent: Vec<(String, String, String)> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Element { name, data, .. } => {
+                let position = data.props.get("labelPosition")?.as_str()?.to_string();
+                let label = data.props.get("label")?.as_str()?.to_string();
+                Some((label, name.clone(), position))
+            }
+            FlatDastElement::Error { .. } => None,
+        })
+        .collect();
+    sent.sort();
+    let want = |l: &str, n: &str, p: &str| (l.to_string(), n.to_string(), p.to_string());
+    assert_eq!(
+        sent,
+        vec![
+            want("1+1=", "mathInput", "start"),
+            want("E", "textInput", "end"),
+            want("Pick:", "choiceInput", "start"),
+            want("Say hi:", "textInput", "start"),
+            want("True?", "booleanInput", "end"),
+            want("W", "mathInput", "start"),
+        ]
+    );
+}
+
+#[test]
+fn a_button_names_its_label_element() {
+    let doc = load(
+        r#"<number name="n">1</number>
+<updateValue name="u" target="$n" newValue="2"><label name="ul">Add <m>x</m></label></updateValue>
+<callAction name="a" target="$u" actionName="updateValue"><label name="al">Go</label></callAction>
+<updateValue name="plain" target="$n" newValue="3" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| Value::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let sent = |name: &str| {
+        props(element(&root, &v, &doc, name))
+            .get("labelElementId")
+            .cloned()
+    };
+    assert_eq!(sent("u"), Some(id_of("ul")));
+    assert_eq!(sent("a"), Some(id_of("al")));
+    assert_eq!(sent("plain"), None);
+    assert!(
+        root.elements
+            .contains_key(&v.id_of(doc.resolve_path("ul").unwrap()).unwrap())
+    );
+}
+
+#[test]
+fn the_one_input_in_an_answer_takes_its_label() {
+    let doc = load(
+        r#"<p><answer name="ans"><label>Simplify <m>\frac{-8}{-16}</m></label><mathInput name="mi" /><award>1/2</award></answer></p>
+<p><answer name="two"><label>Both</label><mathInput name="m1" /><mathInput name="m2" /><award>$m1 + $m2 = 2</award></answer></p>
+<p><answer name="own"><label>A</label><mathInput name="mo"><label>B</label></mathInput><award>1</award></answer></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let label = |name: &str| props(element(&root, &v, &doc, name))["label"].clone();
+    assert_eq!(label("mi"), Value::from("Simplify \\(\\frac{-8}{-16}\\)"));
+    assert_eq!(
+        props(element(&root, &v, &doc, "mi"))["labelHasLatex"],
+        Value::from(true)
+    );
+    assert_eq!(label("m1"), Value::from(""), "one of two inputs");
+    assert_eq!(label("mo"), Value::from("B"), "its own");
+}
+
+/// A matching's premises and responses as its own children, in the order
+/// shown, each named by its slot (#3349): a slot's child, text and
+/// matches are the item's shown there, so the order written is not told.
+#[test]
+fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
+    fn text_of(root: &FlatDastRoot, id: u32) -> String {
+        match &root.elements[&id] {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .filter_map(|c| match c {
+                    FlatDastContent::Text(t) => Some(t.as_str()),
+                    FlatDastContent::Element(_) => None,
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    }
+    let ints = |v: &Value| -> Vec<i64> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_i64().unwrap())
+            .collect()
+    };
+    let strings = |v: &Value| -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap().to_string())
+            .collect()
+    };
+
+    // As written: the label is a prop, a `<match>` no element, and a
+    // response in none a distractor.
+    let mut doc = load(
+        r#"<matching name="m" shuffleOrder="false"><label>L</label>
+          <match><premise>A</premise><response>1</response></match>
+          <match><premise>B</premise><response>2</response></match>
+          <response>3</response></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let e = element(&root, &v, &doc, "m");
+    let p = props(e);
+    assert_eq!(p["label"], "L");
+    assert_eq!(ints(&p["premiseSlotChildIndices"]), [0, 1]);
+    assert_eq!(ints(&p["responseSlotChildIndices"]), [2, 3, 4]);
+    assert_eq!(ints(&p["activePremiseSlots"]), [1, 2]);
+    assert_eq!(ints(&p["activeResponseSlots"]), [1, 2, 3]);
+    assert_eq!(strings(&p["premiseSlotTexts"]), ["A", "B"]);
+    assert_eq!(strings(&p["responseSlotTexts"]), ["1", "2", "3"]);
+    assert_eq!(p["matchedResponseSlots"], serde_json::json!([[2], []]));
+    assert_eq!(p["premisesLabel"], "Items");
+    assert_eq!(p["responsesLabel"], "Matches");
+    let FlatDastElement::Element { children, .. } = e else {
+        panic!("an error box")
+    };
+    let names: Vec<String> = children
+        .iter()
+        .map(|c| match c {
+            FlatDastContent::Element(x) => match &root.elements[&x.id] {
+                FlatDastElement::Element { name, .. } => name.clone(),
+                FlatDastElement::Error { .. } => "error".into(),
+            },
+            FlatDastContent::Text(t) => format!("text {t:?}"),
+        })
+        .collect();
+    assert_eq!(
+        names,
+        ["premise", "premise", "response", "response", "response"]
+    );
+
+    // Shuffled, with a hidden premise: whatever the order drawn, a slot's
+    // child shows its text, the hidden one is no active slot and names no
+    // child, and a match names the response's slot shown.
+    let mut doc = load(
+        r#"<matching name="m">
+          <match><premise>A</premise><response>1</response></match>
+          <match><premise hide>B</premise><response>2</response></match>
+          <match><premise>C</premise><response>3</response></match></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let e = element(&root, &v, &doc, "m");
+    let p = props(e);
+    let FlatDastElement::Element { children, .. } = e else {
+        panic!("an error box")
+    };
+    let child_id = |index: i64| match &children[index as usize] {
+        FlatDastContent::Element(x) => x.id,
+        FlatDastContent::Text(_) => panic!("a text child"),
+    };
+    let premise_texts = strings(&p["premiseSlotTexts"]);
+    let response_texts = strings(&p["responseSlotTexts"]);
+    let premise_indices = ints(&p["premiseSlotChildIndices"]);
+    let active = ints(&p["activePremiseSlots"]);
+    assert_eq!(children.len(), 5);
+    for (slot, &index) in premise_indices.iter().enumerate() {
+        if premise_texts[slot] == "B" {
+            assert_eq!(index, -1);
+            assert!(!active.contains(&(slot as i64 + 1)));
+        } else {
+            assert_eq!(text_of(&root, child_id(index)), premise_texts[slot]);
+            assert!(active.contains(&(slot as i64 + 1)));
+        }
+    }
+    for (slot, &index) in ints(&p["responseSlotChildIndices"]).iter().enumerate() {
+        assert_eq!(text_of(&root, child_id(index)), response_texts[slot]);
+    }
+    let a = premise_texts.iter().position(|t| t == "A").unwrap();
+    let matched = &p["matchedResponseSlots"][a];
+    assert_eq!(matched.as_array().unwrap().len(), 1);
+    let slot = matched[0].as_u64().unwrap() as usize;
+    assert_eq!(response_texts[slot - 1], "2");
+}
+
+#[test]
+fn a_label_written_apart_is_an_element_with_its_style_and_target() {
+    let doc = load(
+        r#"<p name="p1"><label name="l"> Hi <m>x</m> there </label></p>
+<p name="p2"><label name="f" for="$a">Another question</label></p>
+<answer name="a" type="text">x</answer>
+<p name="p3"><label name="g" for="$c">Pick</label></p>
+<choiceInput name="c"><choice>yes</choice><choice>no</choice></choiceInput>
+<p><textInput name="t"><label name="own">Name <em>y</em></label></textInput></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| v.id_of(doc.resolve_path(name).unwrap()).unwrap();
+    let children = |name: &str| match element(&root, &v, &doc, name) {
+        FlatDastElement::Element { children, .. } => children.clone(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    // Each paragraph shows its label as an element, not as its text.
+    for (p, l) in [("p1", "l"), ("p2", "f"), ("p3", "g")] {
+        let shown: Vec<Option<u32>> = children(p)
+            .iter()
+            .map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect();
+        assert_eq!(shown, vec![Some(id_of(l))], "{p}");
+    }
+    let l = element(&root, &v, &doc, "l");
+    let FlatDastElement::Element { name, .. } = l else {
+        panic!()
+    };
+    assert_eq!(name, "label");
+    assert_eq!(
+        children("l").first(),
+        Some(&FlatDastContent::Text("Hi ".into()))
+    );
+    assert_eq!(
+        children("l").last(),
+        Some(&FlatDastContent::Text(" there".into()))
+    );
+    assert!(props(l)["selectedStyle"].is_object());
+    assert!(props(l).get("forTargetElementId").is_none());
+    // A `<label for>` an answer names the input the answer makes.
+    let answer_input = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => match &children[0] {
+            FlatDastContent::Element(e) => e.id,
+            _ => panic!(),
+        },
+        _ => panic!(),
+    };
+    let f = props(element(&root, &v, &doc, "f"));
+    assert_eq!(f["forTargetElementId"], Value::from(answer_input));
+    assert_eq!(f["forTargetIsGroup"], Value::from(false));
+    let g = props(element(&root, &v, &doc, "g"));
+    assert_eq!(g["forTargetElementId"], Value::from(id_of("c")));
+    assert_eq!(g["forTargetIsGroup"], Value::from(true));
+    // An input's own label has no style of its own: the input styles it.
+    assert!(
+        props(element(&root, &v, &doc, "own"))
+            .get("selectedStyle")
+            .is_none()
+    );
+}
+
+/// A math value, such as an entry of a `<cumulativeProduct>`, writes its
+/// number by the number-display settings it is under, as `DoenetViewer`
+/// does: `displayDigits="4"` makes `1.0815` show as `1.082`, and with none
+/// written a math's default three digits make it `1.08`, not the float
+/// `1.0815000000000001` (#3960).
+#[test]
+fn a_math_value_is_written_by_its_display_settings() {
+    let doc = load(
+        r#"<list type="number" name="growth">1.05 1.03 1.08 0.97</list>
+<cumulativeProduct name="total" displayDigits="4">$growth</cumulativeProduct>
+<cumulativeProduct name="plain">$growth</cumulativeProduct>
+<p name="p1">$total</p>
+<p name="p2">$plain</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let latexes = |name: &str| -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![element(&root, &v, &doc, name)];
+        while let Some(e) = stack.pop() {
+            let FlatDastElement::Element { data, children, .. } = e else {
+                continue;
+            };
+            if let Some(Value::String(l)) = data.props.get("latex") {
+                out.push(l.clone());
+            }
+            for c in children.iter().rev() {
+                if let FlatDastContent::Element(ch) = c {
+                    stack.push(&root.elements[&ch.id]);
+                }
+            }
+        }
+        out
+    };
+    assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
+    assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
+}
+
+/// A label written in a graph, labeling nothing, is drawn there as a text
+/// is: its text, math in it as `\(…\)`, at its anchor, where it sits
+/// against it, and hidden while `hide` holds (the benchmark's unit circle).
+#[test]
+fn a_label_in_a_graph_is_drawn_at_its_anchor() {
+    let doc = load(
+        r#"<booleanInput name="h"/>
+           <graph><label name="L" fixLocation anchor="(1.07,0.55)" positionFromAnchor="left"><m>\pi</m></label>
+           <label name="M" anchor="(1,2)" hide="$h">b</label></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let l = props(element(&root, &v, &doc, "L"));
+    assert_eq!(l["value"], Value::String("\\(\\pi\\)".into()));
+    assert_eq!(l["hasLatex"], Value::Bool(true));
+    assert_eq!(l["numericalAnchor"], serde_json::json!([1.07, 0.55]));
+    assert_eq!(l["positionFromAnchor"], Value::String("left".into()));
+    assert!(shown(&root).iter().filter(|n| *n == "label").count() == 2);
+    let mut doc = doc;
+    let cell = doc.cell("h", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert!(shown(&root).iter().filter(|n| *n == "label").count() == 1);
+}
+
+/// What the benchmark documents write on graphical objects and inputs is
+/// read and sent: a circle not draggable, a point that hides its
+/// coordinates while dragged, a polyline through a repeat's points not
+/// draggable, and a math input's least width.
+#[test]
+fn drag_settings_and_a_least_width_are_sent() {
+    let doc = load(
+        r#"<graph><circle name="c" center="(0,0)" radius="1" draggable="false"/>
+           <point name="P" showCoordsWhenDragging="false">(1,2)</point>
+           <repeatForSequence name="S" length="3" valueName="x" indexName="i"><point>($i,$x)</point></repeatForSequence>
+           <polyline name="pl" vertices="$S" draggable="false"/></graph>
+           <mathInput name="mi" minWidth="2in"/><mathInput name="m0"/>"#,
+    )
+    .unwrap();
+    let unsupported = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .count();
+    assert_eq!(unsupported, 0);
+    assert_eq!(doc.value("pl", "draggable"), Some(0.0));
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["draggable"],
+        Value::Bool(false)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "P"))["showCoordsWhenDragging"],
+        Value::Bool(false)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "mi"))["minWidth"],
+        serde_json::json!(192.0)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "m0"))["minWidth"],
+        serde_json::json!(50.0)
+    );
+}
+
+/// A math input's `minWidth` goes to its editor as a number of pixels, 50
+/// where none is written (mathInput.min-width).
+#[test]
+fn a_math_inputs_min_width_is_sent() {
+    let doc = load(r#"<p><mathInput name="a" minWidth="15"/><mathInput name="b"/></p>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &view, &doc, "a"))["minWidth"], 15.0);
+    assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
+}
+
+/// `inline` on an answer of choices draws the choice input it makes
+/// inline, as a dropdown, as written on a `<choiceInput>`.
+#[test]
+fn an_inline_choice_answer_draws_its_choice_input_inline() {
+    for (src, inline) in [
+        (
+            r#"<answer inline><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            true,
+        ),
+        (
+            r#"<answer><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            false,
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let json = serde_json::to_value(&root).unwrap();
+        let found = serde_json::to_string(&json).unwrap();
+        assert!(
+            found.contains(&format!("\"inline\":{inline}")),
+            "{src}: {found}"
+        );
+    }
+}
+
+/// An answer's button label where the host hides correctness
+/// (answer.submit-label): `Submit Response` with none written, and a
+/// written one, in either spelling, either way.
+#[test]
+fn an_answer_sends_its_label_without_correctness() {
+    let doc = load(
+        r#"<answer name="a1">x</answer>
+<answer name="a2" submitLabel="Hit it!">x</answer>
+<answer name="a3" submitLabelNoCorrectness="Guess">x</answer>
+<answer name="a4" showCorrectness="false">x</answer>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("a1", "submitLabel"), "Check Work");
+    assert_eq!(prop("a1", "submitLabelNoCorrectness"), "Submit Response");
+    assert_eq!(prop("a2", "submitLabel"), "Hit it!");
+    assert_eq!(prop("a2", "submitLabelNoCorrectness"), "Hit it!");
+    assert_eq!(prop("a3", "submitLabel"), "Guess");
+    assert_eq!(prop("a3", "submitLabelNoCorrectness"), "Guess");
+    assert_eq!(prop("a4", "submitLabel"), "Submit Response");
+    assert_eq!(prop("a4", "submitLabelNoCorrectness"), "Submit Response");
+}
+
+/// A matching draws its own Check Work button (#3349), as the current
+/// core's `Matching` sends it: unless a section's check work submits it,
+/// with its labels and size as written.
+#[test]
+fn a_matching_sends_its_check_work_button() {
+    let doc = load(
+        r#"<matching name="m"><match><premise>A</premise><response>1</response></match></matching>
+<matching name="n" submitLabel="Go" forceFullCheckWorkButton><match><premise>A</premise><response>1</response></match></matching>
+<section sectionWideCheckWork><matching name="s"><match><premise>A</premise><response>1</response></match></matching></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("m", "showCheckWork"), true);
+    assert_eq!(prop("m", "submitLabel"), "Check Work");
+    assert_eq!(prop("m", "submitLabelNoCorrectness"), "Submit Response");
+    assert_eq!(prop("m", "forceFullCheckWorkButton"), false);
+    assert_eq!(prop("n", "submitLabel"), "Go");
+    assert_eq!(prop("n", "forceFullCheckWorkButton"), true);
+    assert_eq!(prop("n", "forceSmallCheckWorkButton"), false);
+    assert_eq!(prop("s", "showCheckWork"), false);
+}
+
+/// An input written in an `<m>` is drawn over a slot of the expression, as
+/// `DoenetViewer` draws it: the `<m>` sends a `latexTemplate` with
+/// `\doenetInputSlot{id}` where each input is, its `embeddedInputs` (those
+/// ids, in order) and the inputs as its only children. A reference to an
+/// input is its value, no slot; an `<m>` with no input sends neither and
+/// no children. `latex` stays the expression with a blank in each empty
+/// input (#3960).
+#[test]
+fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
+    let doc = load(
+        r#"<p><m name="a">x = <mathInput name="mi" /> + <textInput name="ti" prefill="y" /></m></p>
+<p><m name="r">x = $mi</m></p>
+<p><m name="c">y = <choiceInput name="ci" inline><choice>1</choice><choice>2</choice></choiceInput></m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
+    let children = |n: &str| -> Vec<u32> {
+        match element(&root, &v, &doc, n) {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .map(|c| match c {
+                    FlatDastContent::Element(e) => e.id,
+                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    };
+    let a = props(element(&root, &v, &doc, "a"));
+    let (mi, ti) = (id("mi"), id("ti"));
+    assert_eq!(
+        a["latexTemplate"],
+        Value::from(format!(
+            "x = \\doenetInputSlot{{{mi}}} + \\doenetInputSlot{{{ti}}}"
+        ))
+    );
+    assert_eq!(a["embeddedInputs"], serde_json::json!([mi, ti]));
+    assert_eq!(
+        a["latex"],
+        Value::from("x = \\underline{\\hspace{2em}} + y")
+    );
+    assert_eq!(children("a"), [mi, ti]);
+
+    let r = props(element(&root, &v, &doc, "r"));
+    assert!(!r.contains_key("latexTemplate"), "a reference is no slot");
+    assert!(!r.contains_key("embeddedInputs"));
+    assert_eq!(children("r"), Vec::<u32>::new());
+
+    let c = props(element(&root, &v, &doc, "c"));
+    let ci = id("ci");
+    assert_eq!(
+        c["latexTemplate"],
+        Value::from(format!("y = \\doenetInputSlot{{{ci}}}"))
+    );
+    assert_eq!(children("c"), [ci]);
+}
+
+/// An input written in a display is drawn over a slot of it, as in an
+/// `<m>` (#3960): an `<me>` sends a `latexTemplate` and its inputs as its
+/// only children; an `<md>` sends one template of its rows, tagged as its
+/// `latex` is, and the rows that hold an input as its children, each with
+/// its inputs alone and `typesetByParent`. A display with no input sends
+/// neither, and no children.
+#[test]
+fn an_input_in_a_display_is_drawn_over_a_slot_of_it() {
+    let doc = load(
+        r#"<me name="e">x = <mathInput name="a" /></me>
+<md name="d"><mrow name="r1">x = <mathInput name="b" /></mrow><mrow name="r2">y = 2</mrow></md>
+<md name="plain"><mrow>z = 1</mrow></md>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
+    let children = |n: &str| -> Vec<u32> {
+        match element(&root, &v, &doc, n) {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .map(|c| match c {
+                    FlatDastContent::Element(e) => e.id,
+                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    };
+    let (a, b) = (id("a"), id("b"));
+    let e = props(element(&root, &v, &doc, "e"));
+    assert_eq!(
+        e["latexTemplate"],
+        Value::from(format!("x = \\doenetInputSlot{{{a}}}"))
+    );
+    assert_eq!(e["embeddedInputs"], serde_json::json!([a]));
+    assert_eq!(children("e"), [a]);
+
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(
+        d["latexTemplate"],
+        Value::from(format!(
+            "\\notag x = \\doenetInputSlot{{{b}}}\\\\\\notag y = 2"
+        ))
+    );
+    assert_eq!(d["embeddedInputs"], serde_json::json!([b]));
+    assert_eq!(children("d"), [id("r1")]);
+    assert_eq!(
+        props(element(&root, &v, &doc, "r1"))["typesetByParent"],
+        Value::Bool(true)
+    );
+    assert_eq!(children("r1"), [b]);
+
+    let plain = props(element(&root, &v, &doc, "plain"));
+    assert!(!plain.contains_key("latexTemplate"));
+    assert_eq!(children("plain"), Vec::<u32>::new());
+
+    // An answer written in a display adds nothing to it, its input's blank
+    // included, as in the current core.
+    let doc =
+        load(r#"<me name="q">x = <answer><mathInput /><award>1</award></answer></me>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let q = props(element(&root, &v, &doc, "q"));
+    assert_eq!(q["latex"], Value::from("x ="));
+    assert!(!q.contains_key("latexTemplate"));
+}
+
+#[test]
+fn an_input_labelled_by_its_answer_names_the_answers_label_element() {
+    let doc = load(
+        r#"<p><answer name="a1"><label name="l1">Why <em>so</em>?</label><textInput name="t1" /><award><when>$t1 = "x"</when></award></answer></p>
+<p><answer name="a2" type="text"><label name="l2">Say hi:</label>hi</answer></p>
+<p><answer name="a3"><label name="l3">Own</label><mathInput name="m3" label="mine" /><award>1</award></answer></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| Value::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let sent = |name: &str| {
+        props(element(&root, &v, &doc, name))
+            .get("labelElementId")
+            .cloned()
+    };
+    assert_eq!(sent("t1"), Some(id_of("l1")), "the one input written in it");
+    let made = match element(&root, &v, &doc, "a2") {
+        FlatDastElement::Element { children, .. } => match &children[0] {
+            FlatDastContent::Element(e) => e.id,
+            _ => panic!(),
+        },
+        _ => panic!(),
+    };
+    let made = props(&root.elements[&made]).get("labelElementId").cloned();
+    assert_eq!(made, Some(id_of("l2")), "the input it makes");
+    assert_eq!(sent("m3"), None, "a label attribute of its own");
+}
+
+/// A `<label for>` in a group, such as a shown `<conditionalContent>`, is
+/// written where the group stands, so it names its input there too (#2927).
+#[test]
+fn a_label_for_in_a_conditional_content_names_its_input() {
+    let doc = load(
+        r#"<booleanInput name="show" prefill="true"/>
+<conditionalContent condition="$show"><label name="l" for="$mi">Dynamic</label></conditionalContent>
+<p><mathInput name="mi"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let label = root
+        .elements
+        .values()
+        .find(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .expect("the label is drawn");
+    assert_eq!(
+        props(label).get("forTargetElementId"),
+        Some(&element_id(&root, &view, &doc, "mi").into())
+    );
+}
+
+#[test]
+fn a_matrix_input_shows_its_size_controls_unless_written_false() {
+    let doc = load(
+        r#"<p><matrixInput name="a" /><matrixInput name="b" showSizeControls="false" /><matrixInput name="c" showSizeControls /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let shown = |name: &str| props(element(&root, &v, &doc, name))["showSizeControls"].clone();
+    assert_eq!(shown("a"), Value::from(true));
+    assert_eq!(shown("b"), Value::from(false));
+    assert_eq!(shown("c"), Value::from(true));
+}
+
+#[test]
+fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
+    let doc = load(r#"<p><matrixInput name="m" numRows="2" numColumns="3" /></p>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let rows: Vec<u32> = match element(&root, &v, &doc, "m") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .filter_map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    let mut names = Vec::new();
+    for row in rows {
+        let FlatDastElement::Element { children, .. } = &root.elements[&row] else {
+            panic!()
+        };
+        for b in children {
+            if let FlatDastContent::Element(b) = b {
+                names.push(props(&root.elements[&b.id])["shortDescription"].clone());
+            }
+        }
+    }
+    let want: Vec<Value> = [
+        "row 1, column 1",
+        "row 1, column 2",
+        "row 1, column 3",
+        "row 2, column 1",
+        "row 2, column 2",
+        "row 2, column 3",
+    ]
+    .into_iter()
+    .map(Value::from)
+    .collect();
+    assert_eq!(names, want);
+}
+
+/// An input written in a cell beside other content is drawn there, with no
+/// error: the cell's content is then no math (REFERENCES-1.11; the
+/// benchmark's hardware-assignment-2).
+#[test]
+fn an_input_in_a_cell_beside_math_is_drawn() {
+    let doc = load(
+        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row>
+           <row><cell>
+             <mathInput name="w"/>
+           </cell></row></tabular>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0100"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert!(shown(&root).contains(&"mathInput".to_string()));
+}
+
+/// A definition's value written as a reference to a `<text>` of literal
+/// text, the one element of its name, is that text, known at load
+/// (styleDefinition.reference).
+#[test]
+fn a_style_value_from_a_literal_text_is_its_text() {
+    let doc = load(
+        r#"<setup><text name="c">green</text><styleDefinition styleNumber="7" textColor="$c" /></setup>
+<p><text name="t7" styleNumber="7">styled</text></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &view, &doc, "t7"))["selectedStyle"].clone();
+    assert_eq!(s["textColor"], "green");
+}
+
+#[test]
+fn an_element_names_the_dast_node_it_was_built_from() {
+    // An attribute nothing reads gives a diagnostic on the element's node.
+    let doc = load(
+        r#"<p name="p" bogusP="1">one <math name="m" bogusM="1">x</math></p>
+<p><answer name="a"><label>A</label>x</answer></p>"#,
+    )
+    .unwrap();
+    let node_of = |attr: &str| {
+        doc.diagnostics()
+            .iter()
+            .find(|d| d.message.contains(attr))
+            .and_then(|d| serde_json::to_value(d.node).ok())
+            .unwrap_or_else(|| panic!("no diagnostic for {attr}"))
+    };
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let node = |e: &FlatDastElement| match e {
+        FlatDastElement::Element { data, .. } => data.node,
+        FlatDastElement::Error { data, .. } => data.node,
+    };
+    let p = node(element(&root, &v, &doc, "p"));
+    let m = node(element(&root, &v, &doc, "m"));
+    assert!(p.is_some() && m.is_some() && p != m);
+    assert_eq!(Value::from(p.unwrap()), node_of("bogusP"));
+    assert_eq!(Value::from(m.unwrap()), node_of("bogusM"));
+    // The input the answer makes is built from no node of its own.
+    let made = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .find_map(|c| match c {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    assert_eq!(node(&root.elements[&made]), None);
+}
+
+/// A `<label forObject>` written in a graph is the object's label, drawn
+/// with it, not on its own (CORE-REQUESTS row 4).
+#[test]
+fn a_label_for_an_object_is_its_label() {
+    let doc = load(
+        r#"<graph><point name="A">(1,2)</point><label forObject="$A">the <m>A</m></label></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "A"))["labelForGraph"],
+        Value::String("the \\(A\\)".into())
+    );
+    assert!(
+        !shown(&root).iter().any(|n| n == "label"),
+        "{:?}",
+        shown(&root)
+    );
+}
+
+/// An answer draws no check-work button when the document submits by
+/// itself (`autoSubmit`), as the current core's `suppressCheckWork`: its
+/// `showCheckWork` is false, and true otherwise.
+#[test]
+fn an_answer_draws_no_check_work_button_under_auto_submit() {
+    let mut doc = load(r#"<answer name="x">x</answer>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(true));
+    doc.set_auto_submit(true);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(false));
+}
+
+/// A matrix's named row or column shown in text is its entries,
+/// comma-separated, as a `<mathList>`'s are, and as DoenetViewer draws a
+/// `$col3` (`0, 0, 1`); the matrix itself is unchanged.
+#[test]
+fn a_matrix_row_or_column_in_text_is_its_entries() {
+    let doc = load(
+        r#"<matrix name="I3"><column>1 0 0</column><column>0 1 0</column><column name="col3">0 0 1</column></matrix>
+<matrix name="B"><row name="r1">1 2</row><row>3 4</row></matrix>
+<p name="pc">$col3</p><p name="pr">$r1</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let of = |name: &str| markup(&root, element_id(&root, &v, &doc, name));
+    for p in ["pc", "pr"] {
+        let shown = of(p);
+        assert!(!shown.contains("matrix"), "{p}: {shown}");
+        assert!(shown.contains("<math"), "{p}: {shown}");
+    }
+    assert_eq!(of("pc").matches(", ").count(), 2, "{}", of("pc"));
+    assert_eq!(of("pr").matches(", ").count(), 1, "{}", of("pr"));
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "I3") else {
+        panic!("the matrix");
+    };
+    assert_eq!(name, "math");
 }
