@@ -45,6 +45,9 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
     }
+    // How it is typeset, inline or display: its view's, as a `<math>`'s
+    // (#2866).
+    presentation { renderMode }
     children: Math,
     planner: Plan(plan),
 }

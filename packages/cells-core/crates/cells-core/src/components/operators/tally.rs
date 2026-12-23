@@ -21,7 +21,8 @@
 //! rows hidden, and `categories` the distinct values themselves.
 
 use super::sort::{
-    Mode, Operand, mode_of, one_type, operand_ports, operands_of, pieces_of, real_number,
+    Mode, Operand, live_operands, mode_of, one_type, operand_ports, operands_of, pieces_of,
+    real_number,
 };
 use crate::compile::api::*;
 use crate::components::define::*;
@@ -103,6 +104,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
     let entries = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    // A collection whose count only the run knows: its items past the
+    // count are the missing value, which equals no category and is no
+    // distinct value (ADR 0129, amended).
+    let (entries, _, _) = live_operands(ctx, entries);
     let n = entries.len();
     if attrs.categories.is_empty() && n == 0 {
         // No operands: nothing to count, and no category.

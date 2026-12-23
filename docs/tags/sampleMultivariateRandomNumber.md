@@ -319,11 +319,11 @@ expectedFailures:
         ref: "#3914, #3074, #3011"
         reason: "each category shows NaN, not a blank, with no error box; and a callAction's label is not in the text"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no error at "numDraws=\"11\""'
-            - 'after step 1 (click): shows'
+            - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "numDraws=\"11\""'
-            - 'after step 2 (reload): shows'
+            - "after step 2 (reload): shows"
             - 'after step 2 (reload): no error at "numDraws=\"11\""'
 ```
 

@@ -31,10 +31,7 @@
 *@allowedErrorInNumbers            #2866
 *@allowedErrorIsAbsolute           #2866
 *@angleThreshold                   #2866
-*@asFileName                       #2866
 *@caseInsensitiveMatch             #2866
-*@componentType                    #2866
-*@condition                        #2866
 *@controlOrder                     #2866
 *@controlsPosition                 #2866
 *@derivVariable                    #2866
@@ -63,7 +60,6 @@
 *@matchByExactPositions            #2866
 *@matchCase                        #2866
 *@matchWholeWord                   #2866
-*@mimeType                         #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
 *@numbers                          #2866
@@ -73,7 +69,6 @@
 *@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
-*@renderAsMath                     #2866
 *@renderMode                       #2866
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
@@ -84,7 +79,6 @@
 *@unionFromU                       #2866
 *@unorderedCompare                 #2866
 *@updateWith                       #2866
-*@valueOnNaN                       #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@xTickScaleFactor                 #2866
@@ -99,8 +93,8 @@
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.assumptions                      #2866
-*.binCounts                        #2866
-*.binEdges                         #2866
+*.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
+*.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.buffer                           #2866
 *.characters                       #2866
 *.colorCorrectness                 #2866
@@ -114,7 +108,6 @@
 *.curvatureChangePoints            #2866
 *.data                             #2866
 *.derivVariables                   #2866
-*.disabledDirectly                 #2866
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
@@ -141,9 +134,6 @@
 *.isNumeric                        #2866
 *.items                            #2866
 *.label                            #2866
-*.licenseNames                     #2866
-*.licenseUrls                      #2866
-*.limits                           #2866
 *.list                             #2866
 *.margins                          #2866
 *.matrix                           #2866
@@ -152,7 +142,6 @@
 *.maxNumber                        #2866
 *.minimumLocations                 #2866
 *.minimumValues                    #2866
-*.nextLabel                        #2866
 *.number                           #2866
 *.numCharacters                    #2866
 *.numComponents                    #2866
@@ -168,19 +157,17 @@
 *.numXCriticalPoints               #2866
 *.numYCriticalPoints               #2866
 *.outliers                         #2866
-*.pageLabel                        #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
 *.prefillDenominator               #2866
 *.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
-*.previousLabel                    #2866
 *.removedFunctionNames             #2866
 *.rendered                         #2866
 *.resetFunctionNames               #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
-*.showLegend                       #2866
+*.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
 *.standardDeviations               #2866
 *.statisticsToDisplay              #2866
@@ -224,13 +211,8 @@ argMax@parseScientificNotation     #2866
 argMax@simplify                    #2866
 argMax@splitSymbols                #2866
 argMax@unordered                   #2866
-argMax.latex                       #2866
 argMax.matrixSize                  #2866
-argMax.numColumns                  #2866
-argMax.numDimensions               #2866
-argMax.numRows                     #2866
 argMax.rows                        #2866
-argMax.text                        #2866
 argMax.x                           #2866
 argMax.y                           #2866
 argMin@assumptions                 #2866
@@ -243,13 +225,8 @@ argMin@parseScientificNotation     #2866
 argMin@simplify                    #2866
 argMin@splitSymbols                #2866
 argMin@unordered                   #2866
-argMin.latex                       #2866
 argMin.matrixSize                  #2866
-argMin.numColumns                  #2866
-argMin.numDimensions               #2866
-argMin.numRows                     #2866
 argMin.rows                        #2866
-argMin.text                        #2866
 argMin.x                           #2866
 argMin.y                           #2866
 attractTo.relativeToGraphScales    #2866
@@ -267,10 +244,6 @@ bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
 bestFitLine.text                   #2866
 bestFitLine.variables              #2866
-booleanInput@anchor                #2866
-booleanInput@draggable             #2866
-booleanInput@positionFromAnchor    #2866
-booleanInput.draggable             #2866
 callAction@anchor                  #2866
 callAction@draggable               #2866
 callAction@positionFromAnchor      #2866
@@ -287,7 +260,7 @@ ceil@createIntervals               #2866
 ceil@createVectors                 #2866
 ceil@unordered                     #2866
 ceil.unordered                     #2866
-chart@bins                         #2866
+chart@bins                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart@closed                       #2866
 chart@decorative                   #2866
 chart@displayMode                  #2866
@@ -296,17 +269,17 @@ chart@layout                       #2866
 chart@showBorder                   #2866
 chart@size                         #2866
 chart@width                        #2866
-chart@xMax                         #2866
-chart@xMin                         #2866
-chart@yMax                         #2866
-chart@yMin                         #2866
-chart.categories                   #2866
+chart@xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart@xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart@yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart@yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.categories                   #2866  parked: chart geometry, with the PreFigure drawing port
 chart.size                         #2866
 chart.width                        #2866
-chart.xMax                         #2866
-chart.xMin                         #2866
-chart.yMax                         #2866
-chart.yMin                         #2866
+chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
+chart.yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866
@@ -341,11 +314,8 @@ clampFunction.latex                #2866
 clampFunction.maxima               #2866
 clampFunction.minima               #2866
 clampFunction.numExtrema           #2866
-clampFunction.numInputs            #2866
 clampFunction.numMaxima            #2866
 clampFunction.numMinima            #2866
-clampFunction.numOutputs           #2866
-clampFunction.symbolic             #2866
 clampFunction.text                 #2866
 clampFunction.variables            #2866
 clampNumber@assumptions            #2866
@@ -359,9 +329,6 @@ clampNumber@simplify               #2866
 clampNumber@splitSymbols           #2866
 clampNumber@unordered              #2866
 clampNumber.matrixSize             #2866
-clampNumber.numColumns             #2866
-clampNumber.numDimensions          #2866
-clampNumber.numRows                #2866
 clampNumber.rows                   #2866
 clampNumber.unordered              #2866
 clampNumber.x                      #2866
@@ -460,13 +427,6 @@ evaluate@parseScientificNotation   #2866
 evaluate@splitSymbols              #2866
 evaluate@unordered                 #2866
 evaluate.formula                   #2866
-evaluate.latex                     #2866
-evaluate.matrixSize                #2866
-evaluate.numColumns                #2866
-evaluate.numDimensions             #2866
-evaluate.numRows                   #2866
-evaluate.rows                      #2866
-evaluate.text                      #2866
 extractMath@assumptions            #2866
 extractMath@createIntervals        #2866
 extractMath@createVectors          #2866
@@ -478,7 +438,6 @@ extractMath@simplify               #2866
 extractMath@splitSymbols           #2866
 extractMath@unordered              #2866
 extractMath.unordered              #2866
-extractMathOperator.math           #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
@@ -513,7 +472,6 @@ indexOf@asList                     #2866
 indexOf.numItems                   #2866
 intComma.math                      #2866
 intComma.text                      #2866
-integer@convertBoolean             #2866
 integer.latex                      #2866
 integer.math                       #2866
 integer.text                       #2866
@@ -542,10 +500,6 @@ list@splitSymbols                  #2866
 list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
-mathInput@anchor                   #2866
-mathInput@draggable                #2866
-mathInput@positionFromAnchor       #2866
-mathInput.draggable                #2866
 mathInput.prefill                  #2866
 matrix@assumptions                 #2866
 matrix@createIntervals             #2866
@@ -657,7 +611,6 @@ piecewiseFunction.numOutputs       #2866
 piecewiseFunction.symbolic         #2866
 piecewiseFunction.text             #2866
 piecewiseFunction.variables        #2866
-pluralize.math                     #2866
 point.latex                        #2866
 point.value                        #2866
 pretzel@colorCorrectness           #2866
@@ -759,10 +712,6 @@ sum@splitSymbols                   #2866
 sum@unordered                      #2866
 sum.unordered                      #2866
 tally.numItems                     #2866
-textInput@anchor                   #2866
-textInput@draggable                #2866
-textInput@positionFromAnchor       #2866
-textInput.draggable                #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
 triggerSet@positionFromAnchor      #2866
@@ -811,11 +760,8 @@ wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.maxima        #2866
 wrapFunctionPeriodic.minima        #2866
 wrapFunctionPeriodic.numExtrema    #2866
-wrapFunctionPeriodic.numInputs     #2866
 wrapFunctionPeriodic.numMaxima     #2866
 wrapFunctionPeriodic.numMinima     #2866
-wrapFunctionPeriodic.numOutputs    #2866
-wrapFunctionPeriodic.symbolic      #2866
 wrapFunctionPeriodic.text          #2866
 wrapFunctionPeriodic.variables     #2866
 wrapNumberPeriodic@assumptions     #2866
@@ -829,9 +775,6 @@ wrapNumberPeriodic@simplify        #2866
 wrapNumberPeriodic@splitSymbols    #2866
 wrapNumberPeriodic@unordered       #2866
 wrapNumberPeriodic.matrixSize      #2866
-wrapNumberPeriodic.numColumns      #2866
-wrapNumberPeriodic.numDimensions   #2866
-wrapNumberPeriodic.numRows         #2866
 wrapNumberPeriodic.rows            #2866
 wrapNumberPeriodic.unordered       #2866
 wrapNumberPeriodic.x               #2866

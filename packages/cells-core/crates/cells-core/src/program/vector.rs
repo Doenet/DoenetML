@@ -2634,9 +2634,14 @@ impl VecOp {
     /// from a missing value is missing. A choice, a selection, a reorder
     /// and a comparison read a missing input as the NaN it is, so it
     /// passes through as a value (a sort puts it last) or compares false.
+    /// A scan reads one as NaN too, so each output is missing from the
+    /// first missing input in its prefix on, as the current core's are,
+    /// and a capped list's missing entries past its live length leave its
+    /// live ones (ADR 0129, amended).
     pub fn strict_in_missing(&self) -> bool {
         match *self {
             VecOp::Shape { .. }
+            | VecOp::Scan { .. }
             | VecOp::First { .. }
             | VecOp::Choose { .. }
             | VecOp::WeightedMean { .. }

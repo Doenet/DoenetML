@@ -1778,8 +1778,9 @@ impl OpSpec {
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::SampleTape { .. },
             ) => true,
-            // A math's written text last, where it has one (#3471).
-            OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
+            // A math's written text last, where it has one (#3471); no
+            // `displayBlanks` where its value is never blank (`<argMax>`).
+            OpSpec::Sym(SymKind::MathText { .. }) => n >= 7 && n <= 9,
             // A math, then, where it may be lowered to one, its number.
             OpSpec::Sym(
                 SymKind::EntriesList
@@ -2327,14 +2328,14 @@ mod arity {
                     SymKind::SheetEvaluated => 115,
                     SymKind::ListAsTuple => 114,
                     SymKind::ListOfProducts { .. } => 117,
-                    SymKind::Normalize { .. } => 118,
+                    SymKind::Normalize { .. } => 119,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 147;
+    const N_TAGS: usize = 148;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

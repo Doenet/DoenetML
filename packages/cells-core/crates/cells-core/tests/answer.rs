@@ -1286,3 +1286,67 @@ fn a_reference_to_an_answer_in_a_copied_section_is_typed_as_its_original() {
     doc.act(a, "submitAnswer", &[]);
     assert_eq!(common::v(&doc, "ny", "value"), 4.0);
 }
+
+/// A select picking several, named whole or written in an answer, is the
+/// list of its picks, in order; the input the answer makes takes a list
+/// (#3668).
+#[test]
+fn a_select_of_several_picks_is_their_list() {
+    for content in [
+        r#"<setup><select name="sel" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></setup><answer name="a">$sel</answer>"#,
+        r#"<answer name="a"><select name="sel" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></answer>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{content}<p name="c">$a.creditAchieved</p><math name="m">($sel)</math>"#
+        ))
+        .unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let order = doc.rendered_text(doc.resolve_path("m").unwrap());
+        let typed = order
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .to_string();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, &typed).unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("c").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}
+
+/// A select of text options, a group of a list, a conditional of a list
+/// and a named group of a collect, each named whole as an answer's
+/// content, are lists: the input the answer makes takes one (#3668).
+#[test]
+fn composites_holding_a_list_are_lists_as_answer_content() {
+    let setup = r#"<setup><select name="s2"><option>1, 2</option><option>1, 2</option></select><group name="g1"><list>1 2</list></group><boolean name="b">true</boolean><conditionalContent name="c"><case condition="$b"><list>1 2</list></case></conditionalContent><p name="p"><math>1</math><math>2</math></p><group name="g3"><collect componentType="math" from="$p"/></group></setup>"#;
+    for content in ["$s2", "$g1", "$c", "$g3"] {
+        let mut doc = load(&format!(
+            r#"{setup}<answer name="a">{content}</answer><p name="cr">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let input = inputs(&doc, "a")[0];
+        let h = doc.parse_math_for(input, "1, 2").unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("cr").unwrap()),
+            "1",
+            "{content}"
+        );
+    }
+}

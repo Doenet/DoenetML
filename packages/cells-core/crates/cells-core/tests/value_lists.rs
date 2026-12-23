@@ -208,3 +208,18 @@ fn a_group_of_text_in_math_is_its_text() {
         "(1, 2) 2 x + 1"
     );
 }
+
+/// A conditional with no else, its cases each holding one element, read
+/// in math is the shown case's value (ADR 0076, amended 2026-12-23).
+#[test]
+fn a_conditional_with_no_else_in_math_is_the_shown_case() {
+    let doc = load(
+        r#"<setup><boolean name="b">true</boolean><conditionalContent name="c"><case condition="$b"><list>1 2</list></case></conditionalContent><conditionalContent name="d"><case condition="$b"><math>x</math></case></conditionalContent></setup><p name="p"><math>($c)</math> <math>$d+1</math></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(1, 2) x + 1"
+    );
+}
