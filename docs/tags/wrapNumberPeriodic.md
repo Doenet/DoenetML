@@ -120,7 +120,7 @@ expect:
         - { level: error, marks: <wrapNumberPeriodic upperValue="-1">5</wrapNumberPeriodic> }
 expectedFailures:
     js:
-        ref: "#NEW-wrapimp-js"
+        ref: "#4750"
         reason: "no error, and a number (5, 5, -1) in place of the box"
         fails:
             - "after the load: shows"
@@ -128,7 +128,7 @@ expectedFailures:
             - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\">5</wrapNumberPeriodic>"'
             - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"-1\">5</wrapNumberPeriodic>"'
     cells:
-        ref: "#NEW-wrapimp-cells"
+        ref: "#4751"
         reason: "no error, and a number (5, 5, -1) in place of the box"
         fails:
             - "after the load: shows"
@@ -149,7 +149,7 @@ expect:
         - { level: error, marks: <wrapNumberPeriodic upperValue="0">5</wrapNumberPeriodic> }
 expectedFailures:
     js:
-        ref: "#NEW-wrapimp-js"
+        ref: "#4750"
         reason: "no error, and the bound (3, 1, 0) in place of the box"
         fails:
             - "after the load: shows"
@@ -157,7 +157,7 @@ expectedFailures:
             - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"1\">5</wrapNumberPeriodic>"'
             - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"0\">5</wrapNumberPeriodic>"'
     cells:
-        ref: "#NEW-wrapimp-cells"
+        ref: "#4751"
         reason: "no error, and the bound (3, 1, 0) in place of the box"
         fails:
             - "after the load: shows"
