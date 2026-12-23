@@ -2074,6 +2074,24 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The row of the element reference `p` names by a path of names
     /// alone, reading no prop: None for any other reference.
+    /// The content of the element reference `p` names by a path of names
+    /// alone, where it is text alone, as written: its text and its text
+    /// nodes (`<m name="h">\frac{a}{b}</m>`'s LaTeX). None for content
+    /// holding a reference or an element, for none, or `p` naming no
+    /// element so.
+    pub(crate) fn ref_written_content(&self, p: RefId) -> Option<(String, Box<[NodeId]>)> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let kids = d.children(node);
+        if kids.is_empty() || !kids.iter().all(|&k| d.kind(k) == NodeKind::Text) {
+            return None;
+        }
+        Some((kids.iter().map(|&k| d.str(k)).collect(), kids.into()))
+    }
+
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
