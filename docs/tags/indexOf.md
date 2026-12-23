@@ -72,12 +72,6 @@ principle: LISTS-2.5
 name: the values a repeat makes are items
 doenetML: <p><indexOf target="2"><repeatForSequence length="3" valueName="v"><number>$v</number></repeatForSequence></indexOf></p>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a repeat among the items is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

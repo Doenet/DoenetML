@@ -281,6 +281,14 @@ impl View {
             }
             Child::Component(k) => k,
         };
+        // An error component whose box goes elsewhere is drawn there.
+        if r.doc.component_type(k).tag() == "_error"
+            && self
+                .boxed_elsewhere
+                .contains(&r.doc.components.dast_node[k.index()])
+        {
+            return;
+        }
         if let Some(slot) = self.shown_in.get_mut(k.index()) {
             *slot = Some(owner);
         }
@@ -565,6 +573,12 @@ impl View {
         let mut items = Vec::new();
         flat(doc, children.clone(), &mut items);
         let cells = list_cells(doc, k);
+        // A capped list's hide sequence comes after its named sequences
+        // (ADR 0086): the order is before it.
+        let hides = crate::components::ListShape::new(doc.component_type(k), None)
+            .hide_slots(doc.comp_cells(k).len())
+            .len();
+        let cells = &cells[..cells.len().saturating_sub(hides)];
         let n = items.len();
         // As JavaScript's `slice(cells.length - n)`.
         let len = cells.len();

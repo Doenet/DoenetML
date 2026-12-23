@@ -115,7 +115,10 @@ impl Seal<'_> {
                     // The empty path: each case's one element, of the type
                     // theirs join at (an extend of the choice, ADR 0076 §5).
                     if path.is_empty() {
-                        if empty_branch {
+                        // With no else, no one component an extend of it
+                        // could be; a value read of it is the shown case's,
+                        // the missing value while none is (#3668).
+                        if empty_branch && self.choice_seals[cid].read_whole.contains("") {
                             continue;
                         }
                         let per_branch: Option<Vec<ElemId>> = def
@@ -220,7 +223,9 @@ impl Seal<'_> {
                         let error = self.not_in_interface(
                             ChoiceId::from_index(cid),
                             name,
-                            empty_branch && name.is_empty(),
+                            empty_branch
+                                && name.is_empty()
+                                && self.choice_seals[cid].read_whole.contains(name),
                         );
                         // At a reference that uses the name, when one is
                         // written: the error is the reference's, and the

@@ -2295,13 +2295,18 @@ impl<'a> SourceReader<'a> {
                 }
                 // `$l[k].hide`: a property of an entry the author wrote as
                 // a component, at a literal place among the list's
-                // children, is that component's (LISTS-1.5).
+                // children, is that component's (LISTS-1.5); and `$l[k]`
+                // alone, of one that writes its `hide`, a reference to it,
+                // hidden while it is (#2982).
                 if prop.is_none()
-                    && i + 1 < parts.len()
                     && let Some(kids) = self.authored_entries(cur_t, e)
                     && let Some(k) = self
                         .plan_index(ar, t, scope, expr, display)?
                         .entry_in(kids.len())
+                    && (i + 1 < parts.len() || {
+                        let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
+                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
+                    })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
                     at = At::Elem(kids[k - 1]);
@@ -3784,9 +3789,36 @@ impl SourceReader<'_> {
                 .collect();
             Error::NoResponse(format!("{display}.{}", path.join(".")))
         };
+        // A value it records whose reference is written as the field
+        // (`$m2` for `.m2`), with no index: one the path from the answer
+        // can't reach, or whose target only the run knows, an input in a
+        // case (#3680).
+        let by_path = || {
+            let d = self.dast;
+            self.settled
+                .value_responses
+                .get(&(t, e))
+                .into_iter()
+                .flatten()
+                .find(|&&(p, _)| {
+                    let node = ar.refs[p.index()].node;
+                    let path = d.macro_path(node);
+                    node != NodeId::NONE
+                        && path.len() == field.len()
+                        && path
+                            .iter()
+                            .zip(field)
+                            .all(|(&a, &b)| d.strings.get(a).trim() == d.strings.get(b).trim())
+                        && d.macro_parts(node)
+                            .all(|part| d.part_indices(part).next().is_none())
+                })
+                .map(|&(_, r)| r)
+        };
         // The path from the answer, as a reference resolves it: its first
         // name from the answer, each after it a name inside the last.
-        let (hops, mut x) = self.lookup(t, e, first)?.ok_or_else(none)?;
+        let Some((hops, mut x)) = self.lookup(t, e, first)? else {
+            return by_path().map_or_else(|| Err(none()), prop_of);
+        };
         let xt = self.template_up(t, hops);
         for &name in rest {
             x = self.child_named(xt, x, name)?.ok_or_else(none)?;
@@ -3833,7 +3865,7 @@ impl SourceReader<'_> {
                 .own_choice_text(t, e, submitted)
                 .map_or_else(|| prop_of(e), Ok);
         }
-        Err(none())
+        by_path().map_or_else(|| Err(none()), prop_of)
     }
 
     /// The text answer `e` of template `t` records of a choice input of

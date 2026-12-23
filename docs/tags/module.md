@@ -85,7 +85,7 @@ expectedFailures:
         ref: "#4226"
         reason: "no warning, and the copy sets the declared component"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
 ```
 
@@ -101,7 +101,7 @@ expectedFailures:
         ref: "#4226"
         reason: "no warning, and the copy sets the declared component"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<text name=\"isResponse\">d</text>"'
 ```
 
@@ -453,13 +453,13 @@ expectedFailures:
         ref: "#3072"
         reason: "the number is NaN, with no error"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no error at "n=\"abc\""'
     cells:
         ref: "#4208"
         reason: "the number is NaN, with no error"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no error at "n=\"abc\""'
 ```
 
@@ -524,5 +524,5 @@ expectedFailures:
         ref: "#2825"
         reason: "no error box"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```

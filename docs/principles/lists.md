@@ -1077,23 +1077,6 @@ steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] Sums: . A B [graph: point] [], [] 2, 3, 1" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] Sums: 1. 1 A B [graph: math, point] 1 [], [] 2, 3, 1" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] Sums: 1, 3, 6. 1, 3, 6 A B [graph: math, math, math, point] 1, 2, 3 [], [] 2, 3, 1" } }
-expectedFailures:
-    cells:
-        ref: "#4176, #4134"
-        reason: "a sequence whose length a value gives among the items is an error, and a graph is sent no description"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum>$sq</cumulativeSum>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sortIndices>$sq</sortIndices>"'
 ```
 
 ### LISTS-2.2: how a list is built never shows
@@ -4120,11 +4103,10 @@ expectedFailures:
             - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#4235, #4192, #4563"
-        reason: "a sum and a count of an empty list are NaN, and the sum has no warning; a text holding the empty list of texts is a blank, ＿ (#4563)"
+        ref: "#4563"
+        reason: "a text holding the empty list of texts is a blank, ＿"
         fails:
             - "after the load: t shows"
-            - "after the load: c shows"
 ```
 
 ```yaml case
@@ -6079,12 +6061,6 @@ through a reference in another list, and an extend of a list shows its hidden en
 name: a hidden entry isn't drawn but counts as a value
 doenetML: <list name="l"><number hide>1</number><number>2</number></list><text>$l</text><p>$l[1]</p>
 expect: { shows: "2 1, 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$l[1] of a hidden entry is placed as a value, which shows"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

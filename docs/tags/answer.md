@@ -110,12 +110,12 @@ expectedFailures:
         ref: "#3666"
         reason: "an <m> or <me> in an answer, or a bare reference to an <m>, is refused"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"d\"><m>x+y</m></answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"e\">$mxy</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"f\"><me>x+y</me></answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"g\">$mexy</answer>'
-            - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -667,7 +667,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list type=\"text\" isResponse> is recorded as one response per text, not one response holding the list"
+        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
         fails:
             - "after step 7 (submit): $a.numSubmittedResponses is"
             - "after step 7 (submit): $a.submittedResponse[2] is"
@@ -2006,19 +2006,8 @@ expectedFailures:
         ref: "#3753"
         reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
         fails:
-            - "after the load: shows"
             - 'no warning at "simplifyOnCompare'
             - 'no warning at "expandOnCompare'
-            - "after step 8 (submit): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
-            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
 ```
 
 ```yaml case
@@ -4288,7 +4277,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -4333,7 +4322,7 @@ expectedFailures:
             - "after step 11 (submit): shows"
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -4375,7 +4364,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
@@ -4613,7 +4602,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3740"
-        reason: "a <mathInput> and a <math> written in the answer don't take its splitSymbols, and a <math splitSymbols=\"false\"> in an award is compared split (#3704)"
+        reason: 'a <mathInput> and a <math> written in the answer don''t take its splitSymbols, and a <math splitSymbols="false"> in an award is compared split (#3704)'
         fails:
             - "after step 8 (submit): shows"
             - "after step 16 (submit): shows"
@@ -4943,7 +4932,7 @@ expectedFailures:
             - 'no warning at "credit=\"y\"'
     cells:
         ref: "#3734"
-        reason: "the answer with credit=\"y\" is refused"
+        reason: 'the answer with credit="y" is refused'
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"y\"'
@@ -5290,7 +5279,7 @@ expectedFailures:
         ref: "#3668"
         reason: "a collect inside a when is refused, as one in an answer is"
         fails:
-            - "after step 1 (submit): p shows \"1 1\", expected \"2 1\""
+            - 'after step 1 (submit): p shows "1 1", expected "2 1"'
 ```
 
 ```yaml case
@@ -5311,10 +5300,10 @@ expectedFailures:
         reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
         fails:
             - "after the load: shows"
-            - "after the load: unexpected error doenet-w0104 at \"$v\""
-            - "after step 1 (typeMath): unexpected error doenet-w0104 at \"$v\""
+            - 'after the load: unexpected error doenet-w0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
             - "after step 2 (submit): shows"
-            - "after step 2 (submit): unexpected error doenet-w0104 at \"$v\""
+            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
@@ -5600,16 +5589,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [] [answer] ＿" } }
     - { do: typeMath, name: m2, value: "3", expect: { shows: "[true] [3] [answer] 3" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [answer] ＿" } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -6565,7 +6544,7 @@ expectedFailures:
             - 'no warning at "credit=\"abc\"'
     cells:
         ref: "#3734"
-        reason: "the answer with credit=\"abc\" is refused, so its award's credit is a blank, with no warning"
+        reason: 'the answer with credit="abc" is refused, so its award''s credit is a blank, with no warning'
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
@@ -7406,7 +7385,7 @@ expectedFailures:
             - 'no warning at "credit=\"abc\"'
     cells:
         ref: "#3760"
-        reason: "the answer with credit=\"abc\" is refused (#3734); disableWrongChoices is cells-unsupported-attribute"
+        reason: 'the answer with credit="abc" is refused (#3734); disableWrongChoices is cells-unsupported-attribute'
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
@@ -7576,7 +7555,7 @@ expectedFailures:
             - 'after step 3 (submit): no warning at "credit=\"abc\"'
     cells:
         ref: "#3734"
-        reason: "the answer with credit=\"abc\" is refused, so there is no input to type in"
+        reason: 'the answer with credit="abc" is refused, so there is no input to type in'
         fails:
             - 'after the load: no warning at "credit=\"abc\"'
             - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"ans\"'
@@ -8447,7 +8426,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3676"
-        reason: "an author's showCorrectness=\"true\" undoes the host's false flag"
+        reason: 'an author''s showCorrectness="true" undoes the host''s false flag'
         fails:
             - "after the load: $a1.showCorrectness is"
             - "after the load: $a2.showCorrectness is"
