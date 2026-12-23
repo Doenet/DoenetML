@@ -590,12 +590,6 @@ steps:
       value: "u"
       expect: { references: [{ ref: "$r[1].mi", value: "u" }] }
     - { do: typeMath, name: "gc[2]", value: "w", expect: { shows: "[2] [u], [w] [u], [w] [u], [w] v: u, w" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3847"
-        reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
-        fails:
-            - "after step 1 (typeMath): Error"
 ```
 
 ```yaml case
