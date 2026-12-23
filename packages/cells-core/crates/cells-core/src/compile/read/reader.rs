@@ -84,6 +84,10 @@ pub(in crate::compile) struct Arenas {
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
     pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The references to the elements of a group of several read as its
+    /// content in math text (PLACEMENT-1.1): that text is spelled from
+    /// its tokens, not as written.
+    pub(in crate::compile) group_refs: crate::fx::HashSet<RefId>,
     /// The names the math text being planned binds (ADR 0088): a
     /// `<function>`'s formula binds its variables, which a free symbol of
     /// a formula an evaluation inlines there must not be. `None` where the

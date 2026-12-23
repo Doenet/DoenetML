@@ -607,6 +607,54 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The component `name` names in what element `e` of template `t`
+    /// extends, where `e` is a copy of a value that holds no components of
+    /// its own (not a container copy, whose children are clones) and the
+    /// original is in the same template.
+    fn extended_child_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+    ) -> Result<Option<ElemId>> {
+        let el = self.elem(t, e);
+        if el.cloned || !el.children.is_empty() {
+            return Ok(None);
+        }
+        let original = match el.extend {
+            Some(p) => self
+                .static_target(ar, t, p)
+                .filter(|&(ot, _)| ot == t)
+                .map(|(_, oe)| oe),
+            // Not wired yet (outlining plans references before it wires
+            // extends): the name the attribute is written with.
+            None => {
+                let d = self.dast;
+                let Some(m) = (el.node != NodeId::NONE)
+                    .then(|| d.attr_peek(el.node, "extend"))
+                    .flatten()
+                    .and_then(|a| self.single_macro(a))
+                    .filter(|&m| d.macro_path(m).len() == 1 && !d.macro_has_index(m))
+                else {
+                    return Ok(None);
+                };
+                let doc = if d.has_source_docs() {
+                    d.source_doc(m)
+                } else {
+                    0
+                };
+                self.lookup_in_doc(t, el.name_scope, d.macro_path(m)[0], doc)?
+                    .filter(|&(hops, _)| hops == 0)
+                    .map(|(_, oe)| oe)
+            }
+        };
+        match original {
+            Some(oe) if oe != e => self.child_named(t, oe, name),
+            _ => Ok(None),
+        }
+    }
+
     /// What `name` names of element `e` of template `t` when it names its
     /// iterations' items ([`crate::components::ComponentDef::items_named`], ADR 0091): all of
     /// them (`vertices`, None), or the one numbered (`vertex2`, Some(2));
@@ -1447,6 +1495,20 @@ impl<'a> SourceReader<'a> {
                                 at = At::Elem(x);
                                 after_iface = true;
                             }
+                        }
+                        // `$e.h` of a value copy (`<list name="e" extend="$l"/>`),
+                        // which makes no components of its own: the
+                        // component of that name in what it extends, in
+                        // the same template, whose value the copy shows
+                        // (#3163).
+                        At::Elem(e)
+                            if let Some(child) = (!after_iface)
+                                .then(|| self.extended_child_named(ar, cur_t, e, names[i]))
+                                .transpose()?
+                                .flatten() =>
+                        {
+                            steps.push(Step::Elem(child));
+                            at = At::Elem(child);
                         }
                         // `$P.label` of a type with no `label` prop: its
                         // `<label>` child, the last, a component of it (ADR

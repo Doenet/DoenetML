@@ -213,17 +213,6 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] [20] 23, 23, 23, 23 4 true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a sampler's parameters may not read an input: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<samplePrimeNumbers name=\"s\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<samplePrimeNumbers name=\"s\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<samplePrimeNumbers name=\"s\"'
 ```
 
 ```yaml case
