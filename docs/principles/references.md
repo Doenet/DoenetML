@@ -2847,8 +2847,8 @@ doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" 
 expect: { shows: "1 x 1 x 1" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <list> from a <group> is refused"
+        ref: "#4057"
+        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'

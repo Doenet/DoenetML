@@ -785,8 +785,8 @@ doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" 
 expect: { shows: "ab item: ab" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a group of several in for is iterated child by child"
+        ref: "#4057"
+        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
         fails:
             - "after the load: shows"
 ```
