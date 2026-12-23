@@ -2864,10 +2864,18 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [true] ＿ 1: ＿ \\text{C}, \\text{O} \\text{C}, \\text{O} 2: \\text{C}, \\text{O}" } }
     - { do: setBoolean, name: c, value: false, expect: { shows: "[false] [false] ＿ 1: ＿ ＿ 1: ＿" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [false] \\text{H}, \\text{He} \\text{H}, \\text{He} 2: \\text{H}, \\text{He} ＿ 1: ＿" } }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc">
+            <case condition="true"><repeat name="r" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat></case>
+          </conditionalContent>
+          <list name="l" extend="$cc.r"/>
+          <p>$l.numItems: $l[2].name</p>
+      expect: { shows: "\\text{H}, \\text{He} \\text{H}, \\text{He} 2: Helium" }
 expectedFailures:
     cells:
-        ref: "#3840"
-        reason: "a name in a conditional with no else is refused (cells-not-in-interface)"
+        ref: "#3840, #4378"
+        reason: "a name in a conditional with no else is refused (cells-not-in-interface), and a property after an index into the list is refused as too deep"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
@@ -2884,6 +2892,9 @@ expectedFailures:
             - "after step 4 (setBoolean): shows"
             - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
             - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
+            - "after step 5 (load): shows"
+            - 'after step 5 (load): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'after step 5 (load): unexpected error cells-path-too-deep at "$l[2].name"'
 ```
 
 ```yaml case

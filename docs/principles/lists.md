@@ -426,15 +426,17 @@ expectedFailures:
 principle: LISTS-1.8
 name: asList on a list is still read, with a deprecation warning, on a list of values, of objects and of content
 doenetML: |
-    <p><list asList="false">1 2 3</list>|<list type="text" asList="false">a b</list>|<list asList="false"><number>1</number><number>2</number></list>|<list asList="false"><point>(1,2)</point><point>(3,4)</point></list>|<list>1 2 3</list>|<list asList><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></list></p>
+    <p><list asList="false">1 2 3</list>|<list type="text" asList="false">a b</list>|<list asList="false"><number>1</number><number>2</number></list>|<list asList="false"><point>(1,2)</point><point>(3,4)</point></list>|<list>1 2 3</list>|<list asList><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></list>|<mathList asList="false">x y</mathList></p>
 expect:
-    shows: "123|ab|12|(1, 2)(3, 4)|1, 2, 3|1 2, 3 4"
+    shows: "123|ab|12|(1, 2)(3, 4)|1, 2, 3|1 2, 3 4|xy"
     diagnostics:
         - { level: warning, marks: asList="false", code: doenet-w0108 }
         - { level: warning, marks: asList="false", code: doenet-w0108 }
         - { level: warning, marks: asList="false", code: doenet-w0108 }
         - { level: warning, marks: asList="false", code: doenet-w0108 }
         - { level: warning, marks: asList, code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: <mathList asList="false">x y</mathList>, code: doenet-w0267 }
 expectedFailures:
     js:
         ref: "#2845"
@@ -453,6 +455,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\"><number>1</number><'
             - 'after the load: unexpected warning doenet-w0108 at "<list asList=\"false\"><point>(1,2)</point><'
             - 'after the load: unexpected warning doenet-w0108 at "<list asList><group><math>1</math><math>2</'
+            - 'after the load: unexpected warning doenet-w0267 at "<mathList asList=\"false\">x y</mathList>"'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -5464,6 +5467,13 @@ expect:
     shows: ""
     diagnostics:
         - { level: warning, marks: <li>a</li>, code: doenet-w0212 }
+steps:
+    - do: load
+      doenetML: <p><list>1 <li>a</li> 2</list></p>
+      expect:
+          shows: "1, 2"
+          diagnostics:
+              - { level: warning, marks: <li>a</li>, code: doenet-w0212 }
 ```
 
 ```yaml case
@@ -5820,6 +5830,29 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "type=\"p\""'
+```
+
+```yaml case
+name: a type that names no type is an error at it, and the list's type is decided from what it holds
+doenetML: |
+    <p name="p1"><list name="l1" type="banana">a b</list></p>
+    <p name="p2"><list name="l2" type="banana"><point>(1,2)</point><point>(3,4)</point></list></p>
+    <p name="r">$l1 | $l2 | $l2[2].x</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "a, b ⟦e0099⟧" }
+        - { name: p2, shows: "(1, 2), (3, 4) ⟦e0099⟧" }
+        - { name: r, shows: "a, b | (1, 2), (3, 4) | 3" }
+    diagnostics:
+        - { level: error, marks: type="banana", code: doenet-e0099 }
+        - { level: error, marks: type="banana", code: doenet-e0099 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the attribute's error shows no box"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
 ```
 
 ```yaml case

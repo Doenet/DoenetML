@@ -3284,16 +3284,18 @@ expectedFailures:
 principle: LISTS-2.8
 name: an attribute a list's type doesn't take is an error at it, and the list is made without it, a box after it
 doenetML: |
-    <p name="p1"><list type="text" displayDigits="3">a b</list></p>
-    <p name="p2"><list type="number" splitSymbols="false">1 2</list></p>
-    <p name="p3"><list draggable>1 2</list></p>
+    <p name="p1"><list name="l1" type="text" displayDigits="3">red green</list></p>
+    <p name="p2"><list name="l2" type="number" splitSymbols="false">1/4 2</list></p>
+    <p name="p3"><list name="l3" draggable>1 2</list></p>
     <p name="p4"><list displayDigits="3">1 2</list></p>
+    <p name="r">$l1 | $l2 | $l3</p>
 expect:
     showsOf:
-        - { name: p1, shows: "a, b ⟦e0004⟧" }
-        - { name: p2, shows: "1, 2 ⟦e0004⟧" }
+        - { name: p1, shows: "red, green ⟦e0004⟧" }
+        - { name: p2, shows: "0.25, 2 ⟦e0004⟧" }
         - { name: p3, shows: "1, 2 ⟦e0004⟧" }
         - { name: p4, shows: "1, 2" }
+        - { name: r, shows: "red, green | 0.25, 2 | 1, 2" }
     diagnostics:
         - { level: error, marks: displayDigits="3", code: doenet-e0004 }
         - { level: error, marks: splitSymbols="false", code: doenet-e0004 }
@@ -3314,8 +3316,8 @@ expectedFailures:
             - 'after the load: no error at "displayDigits=\"3\""'
             - 'after the load: no error at "splitSymbols=\"false\""'
             - 'after the load: no error at "draggable"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list type=\"number\" splitSymbols=\"false\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list draggable>1 2</list>": attribute '''
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l2\" type=\"number\" splitSymbols=\"false\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l3\" draggable>1 2</list>": attribute '''
 ```
 
 ```yaml case

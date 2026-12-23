@@ -3413,10 +3413,28 @@ expect:
         - { level: error, marks: <text extend="$sel"/>, quotes: [$sel, <text>], code: doenet-e0064 }
         - { level: error, marks: <text extend="$lp"/>, quotes: [$lp, <text>], code: doenet-e0064 }
         - { level: error, marks: <point extend="$m"/>, quotes: [$m, <point>, <list>], code: doenet-e0064 }
+steps:
+    - do: load
+      doenetML: |
+          <setup><point name="A">(1,2)</point></setup>
+          <list name="as"><atom symbol="H"/><atom symbol="C"/></list>
+          <shuffle name="sd"><p>a</p><div>a</div></shuffle>
+          <shuffle name="sg"><group><p>a</p><p>b</p></group><group><p>a</p><p>b</p></group></shuffle>
+          <list name="pl" type="point">(1,2) (3,4)</list>
+          <list name="pr" type="point">$A (3,4)</list>
+          <p name="q"><math extend="$as"/>|<p extend="$sd"/>|<p extend="$sg"/>|<text extend="$pl"/>|<text extend="$pr"/></p>
+      expect:
+          showsOf: [{ name: q, shows: "⟦e0064⟧|⟦e0064⟧|⟦e0064⟧|⟦e0064⟧|⟦e0064⟧" }]
+          diagnostics:
+              - { level: error, marks: <math extend="$as"/>, quotes: [$as, <math>, <list>], code: doenet-e0064 }
+              - { level: error, marks: <p extend="$sd"/>, quotes: [$sd, <p>, <shuffle>], code: doenet-e0064 }
+              - { level: error, marks: <p extend="$sg"/>, quotes: [$sg, <p>, <shuffle>], code: doenet-e0064 }
+              - { level: error, marks: <text extend="$pl"/>, quotes: [$pl, <text>], code: doenet-e0064 }
+              - { level: error, marks: <text extend="$pr"/>, quotes: [$pr, <text>], code: doenet-e0064 }
 expectedFailures:
     cells:
-        ref: "#3846, #4583"
-        reason: "a collect of paragraphs is refused, a tag made from a sort or a select of several is refused (cells-boxed-referent, cells-banned), and the other errors name the list a `<group>`, a `<mathList>` or a `<pointList>`, not the `<list>` written"
+        ref: "#3846, #4583, #4176"
+        reason: "a collect of paragraphs is refused, a tag made from a sort or a select of several is refused (cells-boxed-referent, cells-banned), a shuffle of groups of several is refused, and the other errors name the list a `<group>`, a `<mathList>` or a `<pointList>`, not the `<list>` written"
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<atom extend=\"$l\"/>" quoting ["$l","<atom>","<list>"]'
@@ -3436,6 +3454,11 @@ expectedFailures:
             - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$c\"/>"'
             - 'after the load: unexpected error cells-banned at "<text extend=\"$sel\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$m\"/>"'
+            - 'after step 1 (load): no error at "<math extend=\"$as\"/>" quoting ["$as","<math>","<list>"]'
+            - 'after step 1 (load): no error at "<p extend=\"$sg\"/>" quoting ["$sg","<p>","<shuffle>"]'
+            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sg\"><group>'
+            - 'after step 1 (load): unexpected error doenet-e0065 at "<math extend=\"$as\"/>"'
+            - 'after step 1 (load): unexpected error cells-boxed-referent at "<p extend=\"$sg\"/>"'
 ```
 
 ```yaml case

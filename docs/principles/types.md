@@ -1564,7 +1564,7 @@ expect:
         - { name: c3, shows: "0, 0" }
         - { name: c4, shows: "0, 0" }
         - { name: c5, shows: "0" }
-        - { name: s1, shows: "2" }
+        - { name: s1, shows: "0" }
         - { name: s2, shows: "3" }
         - { name: o1, shows: "1, a, ＿, ＿" }
         - { name: o2, shows: "2, 4, 1, 3" }
@@ -1579,6 +1579,7 @@ expect:
         - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
         - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
         - { level: warning, marks: '<searchSorted target="x²">1 ＿ ＿</searchSorted>' }
+        - { level: warning, marks: 'target="x²"' }
         - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
         - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
         - { level: warning, marks: '<sortIndices>x² 1 ＿ a</sortIndices>' }
@@ -1602,7 +1603,7 @@ steps:
               - { name: c3, shows: "0, 0" }
               - { name: c4, shows: "0, 0" }
               - { name: c5, shows: "0" }
-              - { name: s1, shows: "2" }
+              - { name: s1, shows: "0" }
               - { name: s2, shows: "3" }
               - { name: o1, shows: "1, a, ＿, ＿" }
               - { name: o2, shows: "2, 4, 1, 3" }
@@ -1617,6 +1618,7 @@ steps:
               - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
               - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
               - { level: warning, marks: '<searchSorted target="x²">1 ＿ ＿</searchSorted>' }
+              - { level: warning, marks: 'target="x²"' }
               - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
               - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
               - { level: warning, marks: '<sortIndices>x² 1 ＿ a</sortIndices>' }
@@ -1628,9 +1630,13 @@ steps:
               - { level: info, marks: '<tally categories="x²">＿ $e</tally>', code: doenet-i0050 }
 expectedFailures:
     js:
-        ref: "#2581"
-        reason: "no warning for a piece that doesn't parse"
+        ref: "#2581, #1965"
+        reason: "no warning for a piece that doesn't parse; a blank target is placed, 2, with no warning at target"
         fails:
+            - "after the load: s1 shows"
+            - 'after the load: no warning at "target=\"x²\""'
+            - "after step 1 (reload): s1 shows"
+            - 'after step 1 (reload): no warning at "target=\"x²\""'
             - 'after the load: no warning at "<indexOf target=\"x²\">＿ y</indexOf>"'
             - 'after the load: no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
             - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
@@ -1656,9 +1662,13 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
-        ref: "#4180, #4535, #4616, #4624"
-        reason: "a blank equals a blank in an indexOf and is not put after every other value; a tally counts a blank, gives no info for an unmatched item and takes two blanks as one category; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿"
+        ref: "#4180, #4535, #4616, #4624, #1965"
+        reason: "a blank equals a blank in an indexOf and is not put after every other value; a tally counts a blank, gives no info for an unmatched item and takes two blanks as one category; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿; a blank target is placed, 2, with no warning at target"
         fails:
+            - "after the load: s1 shows"
+            - 'after the load: no warning at "target=\"x²\""'
+            - "after step 1 (reload): s1 shows"
+            - 'after step 1 (reload): no warning at "target=\"x²\""'
             - 'after the load: i1 shows'
             - 'after the load: i2 shows'
             - 'after the load: i3 shows'
