@@ -478,14 +478,6 @@ expectedFailures:
             - "after step 3 (submit): s shows"
             - "after step 4 (submit): n shows"
             - "after step 4 (submit): s shows"
-    cells:
-        ref: "#2991"
-        reason: "numResponses is unknown"
-        fails:
-            - "after the load: n shows"
-            - 'unexpected error cells-unknown-prop at "$r.numResponses"'
-            - 'unexpected error cells-unknown-prop at "$a.numResponses"'
-            - "after step 4 (submit): n shows"
 ```
 
 ```yaml case
@@ -2791,17 +2783,6 @@ steps:
           references:
               - { ref: $a.numSubmittedResponses, value: 1 }
               - { ref: $c.numSubmittedResponses, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list in an answer or an award is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\" matchPartial><list>'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\" matchPartial><award><list>'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\" matchPartial><list type'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\" matchPartial><award><list type'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -3616,17 +3597,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[x] [3 - x] [answer] 2 0.5" } }
     - { do: typeMath, name: mi1, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[y] [3 - x] [answer] 2 0" } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "an award outside an answer, and a copy of one with a <when>, are refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<award name=\"aw1\"'
-            - 'unexpected error cells-unsupported at "<award name=\"aw2\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$aw1\"'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -3647,17 +3617,6 @@ steps:
     - { do: typeMath, name: mi1, value: w, expect: {} }
     - { do: typeMath, name: mi2, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[w] [y] [answer] 1 w 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "an award outside an answer, and a copy of one with a <when>, are refused, and numSubmittedResponses is unknown (#2991)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<award name=\"s1\" referencesAreResponses=\"$mi1\"><when>'
-            - 'unexpected error cells-unsupported at "<award name=\"s2\" credit=\"0.5\"><when>$mi2 = y</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$s1\"/><award copy=\"$s2\"/'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 ```yaml case
 name: referencesAreResponses naming an input, a number or a point, alone or inside a math, holds written out, copied and in an extend of its answer or section
