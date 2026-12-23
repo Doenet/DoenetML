@@ -1,6 +1,0 @@
-{
-    "reference/tabular.mdx#9315eb150b": {
-        "ref": "#4023",
-        "reason": "cells-unknown-prop: component 'tabular1' has no prop 'width': presentation read as a prop waits on the attribute echo"
-    }
-}

@@ -805,7 +805,6 @@ math.x                             #2866
 math.y                             #2866
 mathInput@anchor                   #2866
 mathInput@draggable                #2866
-mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
 mathInput.prefill                  #2866

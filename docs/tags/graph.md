@@ -1562,10 +1562,10 @@ expectedFailures:
         reason: "a grid with a comma is not read"
         fails:
             - "after the load: renders k: grid"
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
-            - 'after step 2 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
-            - 'after step 3 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - "after the load: unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
+            - "after step 1 (setBoolean): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
+            - "after step 2 (typeText): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
+            - "after step 3 (typeText): unexpected error cells-bad-keyword at \"grid=\\\"pi / 2, 1\\\"\""
 ```
 
 ```yaml case
@@ -2806,12 +2806,10 @@ expectedFailures:
             - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 8 (setBoolean): renders t: movable is"
             - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
             - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 10 (setBoolean): renders t: movable is"
             - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
             - "after step 11 (drag): renders t: anchor is"
@@ -2911,7 +2909,6 @@ expectedFailures:
         ref: "#3579, #3488, #4237"
         reason: "a text's anchor and positionFromAnchor have no value, a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - "after the load: renders u: movable"
             - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
@@ -2922,7 +2919,6 @@ expectedFailures:
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 7 (typeMath): renders u: anchor"
             - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 8 (setBoolean): renders u: movable"
             - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 9 (typeMath): renders u: anchor"
             - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
@@ -2930,7 +2926,6 @@ expectedFailures:
             - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after the load: renders t: positionFromAnchor is"
-            - "after the load: renders t: movable is"
             - "after step 3 (typeText): renders t: positionFromAnchor is"
 ```
 
@@ -2980,8 +2975,6 @@ expectedFailures:
         ref: "#4237"
         reason: "a drag moves the text with draggable=false and the number with fixLocation, and fixed and fixLocation aren't sent"
         fails:
-            - "after the load: renders b: movable"
-            - "after the load: renders c: movable"
             - "after step 1 (drag): renders a: anchor"
             - "after step 3 (drag): renders c: anchor"
 ```
