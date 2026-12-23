@@ -311,6 +311,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             .plays(Role::Group)
                             && {
                                 let p = self.p.ar.push_ref(RefPlan {
+                                    then: None,
                                     hops: 0,
                                     steps: vec![Step::Elem(k)],
                                     prop: None,
@@ -3499,6 +3500,7 @@ impl Planning<'_> {
                 return Some(None);
             };
             let plan = RefPlan {
+                then: None,
                 hops,
                 steps: vec![Step::Elem(ae)],
                 prop: Some(prop),

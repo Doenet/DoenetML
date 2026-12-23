@@ -440,6 +440,7 @@ impl SourceReader<'_> {
             ));
         }
         ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps,
             prop,
@@ -469,6 +470,7 @@ impl SourceReader<'_> {
             // An input stands for no value: an error at the input, and
             // what is read there is missing (REFERENCES-1.11, DIAGNOSTICS-2.5).
             None if self.report_input_in_value(ar, n) => Ok(ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Nothing],
                 prop: None,

@@ -1941,6 +1941,8 @@ impl<'c> Stamp<'c> {
             None => match &self.g.defs[n.index()] {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
+                    // A math's text or LaTeX (#4417).
+                    GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
                     GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {

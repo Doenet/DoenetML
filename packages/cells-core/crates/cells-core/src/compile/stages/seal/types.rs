@@ -978,6 +978,17 @@ impl<'s, 'a> Types<'s, 'a> {
         check: bool,
     ) -> std::result::Result<Cells, Failure> {
         let mut cells = self.port_cells(t, e, p, check)?;
+        // A math's text or LaTeX after its prop (#4417): one text, no port
+        // of the table.
+        if self.seal.ar.refs[p.index()].then.is_some() {
+            if !cells.types.is_empty() {
+                cells.types = vec![PortType::Text];
+            }
+            cells.at.clear();
+            cells.shape = None;
+            cells.mixed = false;
+            return Ok(cells);
+        }
         let entries = &self.seal.ar.refs[p.index()].entries;
         // An entry is one value: a tuple when it is several cells.
         if let Some(last) = entries.last() {
