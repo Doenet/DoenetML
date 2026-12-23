@@ -1703,7 +1703,7 @@ impl<'a> SourceReader<'a> {
                             let in_handle = |s: PropSel| match s {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
-                                    crate::components::derived::matrix_line(op).is_some()
+                                    crate::components::derived::indexed_in_handle(op)
                                 }
                                 _ => false,
                             };

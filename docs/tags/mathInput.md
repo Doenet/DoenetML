@@ -634,8 +634,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\"$10\"'
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mj\" prefill=\"10%\"'
 ```
 
 ```yaml case
@@ -891,13 +889,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input's matrix can't be indexed: $mi.matrix[$i] is cells-path-too-deep, a blank"
+        reason: "an entry of a math input's matrix is its row as a tuple, ( 2 ), where the case shows a 1 by 1 matrix; and an index read from an input is an info"
         fails:
             - "after the load: p shows"
-            - 'unexpected error cells-path-too-deep at "$mi.matrix[$i]"'
             - "after step 1 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$mi.matrix[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.matrix[$i]"'
 ```
 
 ```yaml case
@@ -1489,9 +1488,7 @@ expectedFailures:
         reason: "a prefill naming a computed math is unsupported; format and prefillLatex are unsupported (#2996)"
         fails:
             - "after the load: $u1 is"
-            - "after the load: $u4 is"
             - 'unexpected error cells-unsupported at "<mathInput name=\"u1\" prefill=\"$u\"/>"'
-            - 'unexpected error cells-bad-math at "<mathInput name=\"u4\"'
 ```
 
 ```yaml case
@@ -1529,12 +1526,6 @@ doenetML: <mathInput name="mi" prefill=" / "/><p name="p">$mi</p>
 expect:
     showsOf:
         - { name: p, shows: '\frac{＿}{＿}' }
-expectedFailures:
-    cells:
-        ref: "#3557"
-        reason: "a blank in a prefill is a warning"
-        fails:
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\" / \"/>"'
 ```
 
 ```yaml case

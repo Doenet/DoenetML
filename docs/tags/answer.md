@@ -6565,11 +6565,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; a type that disagrees boxes the <updateValue> rather than being an error at its attribute"
         fails:
-            - 'no error at "type=\"boolean\"'
-            - 'no error at "type=\"text\"'
             - "after step 3 (click): shows"
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
 ```
 
 ```yaml case
