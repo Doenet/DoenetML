@@ -2983,7 +2983,8 @@ impl<'a> Planning<'a> {
             // text (ANSWERS-2.1).
             Some(ValueKind::Text) => response::Props {
                 response: Source::reference(p),
-                submitted: Source::Leaf(Leaf::GivenText(None)),
+                // Nothing submitted yet: the missing value, shown blank.
+                submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
             },
@@ -3036,8 +3037,10 @@ impl<'a> Planning<'a> {
             )
         } else if matches!(response, ResponseKind::Text(_)) || choice_text.is_some() {
             // A `<textInput>`'s submitted text (VALUES-1.4).
+            // Nothing submitted yet: the missing value, shown blank, as an
+            // unsubmitted math is.
             (
-                Source::Leaf(Leaf::GivenText(None)),
+                Source::Leaf(Leaf::missing_text()),
                 Source::own(submitted_port),
             )
         } else {

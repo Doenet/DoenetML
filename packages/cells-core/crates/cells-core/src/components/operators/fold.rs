@@ -132,7 +132,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     let post = over_math::simplify_post(attrs.simplify, attrs.expand);
     // One reference to a math value: its entries are the operands,
     // reduced inside the value (ADR 0063).
-    let one_value = over_math::one_value(ctx, &pieces, false);
+    let mut one_value = over_math::one_value(ctx, &pieces, false);
+    // One reference to a capped list whose count is read from elsewhere
+    // (ADR 0129), not spliced into entries: reduced inside its value of
+    // its live entries, as a math value's are.
+    let capped = match pieces[..] {
+        [ListEntry::Ref(p)] => ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(|ty| ty.live_len().is_some())
+            .then_some(p),
+        _ => None,
+    };
+    one_value = one_value.or(capped);
     // A count or a median of one math value, read from the value itself.
     if let Some(p) = over_math::one_value(ctx, &pieces, true)
         && kind != Kind::Numeric
@@ -170,7 +183,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Some(_) => !matches!(spelled, Spelled::Never),
         None => spelled.of(&vec![String::new(); pieces.len()]).is_some(),
     };
-    let expr = if pieces.is_empty() || kind == Kind::Numeric || !over_math {
+    let has_expr = !(pieces.is_empty() || kind == Kind::Numeric || !over_math);
+    let expr = if !has_expr {
         Wire::absent()
     } else {
         let args = over_math::operand_exprs(ctx, &pieces)?;
@@ -222,6 +236,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 reduce(ctx, &mut wiring, Reduction::Sum, None, counts)?.into()
             }
         }
+        // Its value is the reduction inside the live value alone.
+        Fold::Reduce(..) if capped.is_some() && has_expr => Wire::absent(),
         Fold::Reduce(op, _) => {
             let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
             let max = match op {

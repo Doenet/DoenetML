@@ -2390,6 +2390,8 @@ mod tests {
         // `literal_not_a_number` refuses a literal number attribute at the
         // attribute (DIAGNOSTICS-2.8), and `literal_text` tells an attribute
         // written wrong, an error, from one written blank or as a reference.
+        // `info_at_attribute` and `input_read_by`: a bound read from an
+        // input keeps its default, with an info at compile (#3072).
         // `draggable` is an object's own `draggable`, else the nearest
         // container's (INHERITANCE-1.5, #3214).
         // `repeat_objects` reads a repeat of objects written in a
@@ -2407,6 +2409,8 @@ mod tests {
         // `reads_as`: what a bare reference to the element reads as, where
         // its type says nothing (a letters `<selectFromSequence>` that picks
         // one, a text: CORE-REQUESTS row 71).
+        // `info_at_attribute` and `input_read_by`: a bound read from an
+        // input keeps its default, with an info at compile (#3072).
         // `only_child_math`: a `<choice>`'s `math`, its one child's value
         // read as math where it is a math or a number.
         // `as_number`: one reference read as a number, a text as the math
@@ -2415,11 +2419,16 @@ mod tests {
         // exclude's and combination entry's (#3892).
         // `through_one`: a bare reference to a wrapper of one as one to the
         // component it stands for, an action's target (#4096).
+        // `warn_listing_at_attribute`: a warning at an attribute whose
+        // catalog message takes a list (CORE-REQUESTS row 153).
         // `written_as_value` and `notation_math`: an `<m>` written in a
         // math or a list of maths is read as its math (#3163).
         // `names_group_of_several`: a shuffle keeps a group of several
         // whole, one operand (#3163).
-        const PLAN_CTX_METHODS: usize = 135;
+        // `read_as_operand`: a one-input operator over math read as its
+        // operand's text is, by the `format`, `splitSymbols` and the like
+        // the operator writes, as a `<math>`'s are (#2986).
+        const PLAN_CTX_METHODS: usize = 139;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

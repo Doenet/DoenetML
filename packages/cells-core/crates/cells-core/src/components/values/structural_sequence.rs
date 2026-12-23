@@ -240,6 +240,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+impl ComponentType {
+    /// Whether an iteration of this type that a rebuild drops forgets
+    /// what was written to it, so one brought back is the type's own: a
+    /// structural sequence's entry, as the current core makes its
+    /// replacements anew (#3799). A repeat's iteration keeps its state.
+    pub(crate) fn forgets_dropped_iterations(self) -> bool {
+        self == ComponentType::StructuralSequence
+    }
+}
+
 /// The most letters a sequence of letters whose parameters follow a value
 /// shows (ADR 0104): the numbers 1 to 702, `a` to `zz`, whose letters the
 /// compile interns; an entry past them is missing.
@@ -453,12 +463,28 @@ fn item(ctx: &mut ItemCtx<'_>) -> prop::number::Planned {
     for x in excludes() {
         args.push(ctx.owner(x));
     }
+    let entry = OpSpec::Vec(VecOp::SequenceEntry {
+        n_exclude: MAX_EXCLUDE as u8,
+    });
+    if !ctx.owner_writes_fixed() {
+        return prop::number::Planned {
+            value: Wire::computed(entry, args),
+        };
+    }
+    // With `fixed` written (`fixed="false"`), the entry takes a write,
+    // which its hold decides, kept while the sequence's `from` and `step`
+    // are those it was written at (#3799): a value written, missing while
+    // none is, and the `from` and `step` it was written at.
+    let computed = ctx.computed(entry, args);
+    let written = ctx.given(GivenId::Children(0), NO_VALUE);
+    let written_from = ctx.given(GivenId::Children(1), NO_VALUE);
+    let written_step = ctx.given(GivenId::Children(2), NO_VALUE);
+    let from = ctx.owner(at.from);
+    let step = ctx.owner(at.step);
     prop::number::Planned {
         value: Wire::computed(
-            OpSpec::Vec(VecOp::SequenceEntry {
-                n_exclude: MAX_EXCLUDE as u8,
-            }),
-            args,
+            OpSpec::Vec(VecOp::SequenceWritten),
+            vec![computed, written, written_from, written_step, from, step],
         ),
     }
 }

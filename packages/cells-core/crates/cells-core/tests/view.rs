@@ -4233,4 +4233,20 @@ fn label_and_drag_settings_are_sent_on_more_graphical_types() {
             .get("showCoordsWhenDragging")
             .is_none()
     );
+
+/// A math's `list` among a list's pieces contributes its entries, one
+/// item each, when the math holds them (#3163).
+#[test]
+fn a_maths_list_among_pieces_is_its_entries() {
+    let doc = load(
+        r#"<list name="g"><math>(1,2)</math><math>(3,4)</math></list><list name="p" type="number">$g[1].list $g[2].list</list>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1, 2, 3, 4"
+    );
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(shown(&root).iter().filter(|n| *n == "number").count(), 4);
 }

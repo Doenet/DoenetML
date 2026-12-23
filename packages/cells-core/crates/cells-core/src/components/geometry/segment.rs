@@ -119,44 +119,49 @@ fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     let (n_ends, midpoint) = (attrs.endpoints.len(), attrs.midpoint.is_some());
     let (slope, length) = (attrs.slope.is_some(), attrs.length.is_some());
     let offset = attrs.midpointOffset.is_some();
-    let (ignored, when): (Vec<&'static str>, &str) = if (slope || length || midpoint) && n_ends >= 2
-    {
-        (
-            [
-                ("slope", slope),
-                ("length", length),
-                ("midpoint", midpoint),
-                ("midpointOffset", offset),
-            ]
-            .iter()
-            .filter(|(_, on)| *on)
-            .map(|(n, _)| *n)
-            .collect(),
-            "two endpoints place the segment",
-        )
-    } else if !midpoint && offset {
-        (
-            vec!["midpointOffset"],
-            "there is no midpoint for it to place",
-        )
-    } else if n_ends == 1 && midpoint && (slope || length) {
-        (
-            [("slope", slope), ("length", length)]
+    // The current core's codes: its message names the attributes as a
+    // list, here each one at its own attribute (CORE-REQUESTS row 153).
+    let (ignored, code, when): (Vec<&'static str>, &'static str, &str) =
+        if (slope || length || midpoint) && n_ends >= 2 {
+            (
+                [
+                    ("slope", slope),
+                    ("length", length),
+                    ("midpoint", midpoint),
+                    ("midpointOffset", offset),
+                ]
                 .iter()
                 .filter(|(_, on)| *on)
                 .map(|(n, _)| *n)
                 .collect(),
-            "an endpoint and a midpoint place the segment",
-        )
-    } else {
-        (Vec::new(), "")
-    };
+                "doenet-i0001",
+                "is ignored when two endpoints are specified",
+            )
+        } else if !midpoint && offset {
+            (
+                vec!["midpointOffset"],
+                "doenet-i0002",
+                "has no effect without a midpoint",
+            )
+        } else if n_ends == 1 && midpoint && (slope || length) {
+            (
+                [("slope", slope), ("length", length)]
+                    .iter()
+                    .filter(|(_, on)| *on)
+                    .map(|(n, _)| *n)
+                    .collect(),
+                "doenet-i0003",
+                "is ignored when an endpoint and a midpoint are both specified",
+            )
+        } else {
+            (Vec::new(), "", "")
+        };
     for name in ignored {
-        ctx.warn_at_attribute(
+        ctx.warn_listing_at_attribute(
             name,
-            "cells-ignored-attribute",
-            &format!("{name} is ignored: {when}"),
-            &[("attribute", name.to_string())],
+            code,
+            &format!("{name} {when}"),
+            vec![("attributes", vec![name.to_string()])],
         );
     }
     if n_ends > 2 {

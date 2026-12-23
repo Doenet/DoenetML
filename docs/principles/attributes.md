@@ -108,12 +108,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "displayDigits=\"bad\""'
-    cells:
-        ref: "#3163"
-        reason: "silent; shows the default digits with no box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "displayDigits=\"bad\""'
 ```
 
 ```yaml case
