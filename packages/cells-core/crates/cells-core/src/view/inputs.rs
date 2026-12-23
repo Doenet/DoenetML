@@ -642,7 +642,9 @@ pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     }
 }
 
-/// The last `<label>` whose `forObject` names `c`.
+/// The last `<label>` whose `forObject` names `c`, outside a legend: one
+/// in a `<legend>` labels its entry there, not the object (as the current
+/// core's legend alone reads `forObject`).
 pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     let at = crate::components::containers::label::FOR_OBJECT;
     // The links are few: read them, not every component.
@@ -651,7 +653,20 @@ pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         .iter()
         .filter(|&&(k, a, t)| t == c && a == at && is_tag(doc, k, "label"))
         .map(|&(k, _, _)| k)
+        .filter(|&k| !in_legend(doc, k))
         .last()
+}
+
+/// Whether `c` is written in a `<legend>`.
+fn in_legend(doc: &Document, c: CompIdx) -> bool {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if is_tag(doc, at, "legend") {
+            return true;
+        }
+        p = doc.parent(at);
+    }
+    false
 }
 
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
