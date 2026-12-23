@@ -802,6 +802,60 @@ expectedFailures:
             - "after step 6 (reload): shows"
 ```
 
+```yaml case
+principle: COPIES-2.1
+name: a copyWithState of an extend of a list, or of a property, made after the reader changed it starts from its values, through a reload
+doenetML: |
+    <mathInput name="m" prefill="a"/>
+    <list name="l" type="math">$m <math>y</math> z</list>
+    <mathInput name="ml2" bindValueTo="$l[2]"/><mathInput name="ml3" bindValueTo="$l[3]"/>
+    <list name="e" extend="$l"/>
+    <list name="ee" extend="$e"/>
+    <graph><point name="P">(1,2)</point><polygon name="poly" vertices="(0,0) (3,0) (0,4)"/></graph>
+    <list name="ex" extend="$P.xs"/>
+    <list name="ev" extend="$poly.vertices"/>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc" condition="$b">
+      <p><list name="ce" copyWithState="$e"/> | <list copyWithState="$ee"/> | <list copyWithState="$ce"/> | <list copyWithState="$ex"/> | <list copyWithState="$ev"/></p>
+    </conditionalContent>
+expect: { shows: "[a] a, y, z [y][z] a, y, z a, y, z [graph: point, polygon] 1, 2 (0, 0), (3, 0), (0, 4) [false]" }
+steps:
+    - { do: typeMath, name: ml2, value: "q", expect: { shows: "[a] a, q, z [q][z] a, q, z a, q, z [graph: point, polygon] 1, 2 (0, 0), (3, 0), (0, 4) [false]" } }
+    - { do: typeMath, name: ml3, value: "s", expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 1, 2 (0, 0), (3, 0), (0, 4) [false]" } }
+    - { do: drag, name: P, to: [5, 6], expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (0, 0), (3, 0), (0, 4) [false]" } }
+    - { do: drag, name: poly, part: 1, to: [1, 1], expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [false]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] a, q, s | a, q, s | a, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: typeMath, name: m, value: "b", expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: drag, name: P, to: [7, 8], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: drag, name: poly, part: 2, to: [2, 2], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+    - { do: reload, expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
+expectedFailures:
+    cells:
+        ref: "#4439, #2989, #3462, #4467"
+        reason: "the copyWithState of the lists of maths shows nothing; a point has no xs property; a copyWithState of an extend of a polygon's vertices follows a later drag; the piece typed into is lost on reload"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 3 (drag): shows"
+            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 4 (drag): shows"
+            - 'after step 4 (drag): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 5 (setBoolean): shows"
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 6 (typeMath): shows"
+            - 'after step 6 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 7 (drag): shows"
+            - 'after step 7 (drag): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 8 (drag): shows"
+            - 'after step 8 (drag): unexpected error cells-unknown-prop at "$P.xs"'
+            - "after step 9 (reload): shows"
+            - 'after step 9 (reload): unexpected error cells-unknown-prop at "$P.xs"'
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
@@ -1310,6 +1364,21 @@ expectedFailures:
             - "after step 1 (typeText): p shows"
 ```
 
+```yaml case
+name: a copy or an extend of a property that is a list takes the display settings it writes, and one writing none the component's
+doenetML: |
+    <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
+    <p><list type="math" copy="$P.xs" displayDigits="3"/> | <list extend="$P.xs" displayDigits="3"/> | <list type="math" copy="$P.xs" displayDecimals="3"/> | <list type="number" copy="$P.xs" displayDigits="3"/> | <list type="math" copy="$P.xs"/></p>
+expect: { shows: "(1.2, 2.3) 1.23, 2.35 | 1.23, 2.35 | 1.235, 2.346 | 1.23, 2.35 | 1.2, 2.3" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: each list is an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an
@@ -1709,6 +1778,72 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$g3.B.styleNumber"'
+```
+
+```yaml case
+principle: [COPIES-1.1, COPIES-1.5]
+name: a copy of an extend of a list pastes the list, and one of an extend of a property its values, neither linked to its source, through a reload
+doenetML: |
+    <mathInput name="m" prefill="a"/>
+    <list name="l" type="math">$m <math>y</math></list>
+    <mathInput name="ml2" bindValueTo="$l[2]"/>
+    <list name="e" extend="$l"/>
+    <list name="e2" extend="$e"/>
+    <list name="ce" copy="$e2"/>
+    <mathInput name="mce2" bindValueTo="$ce[2]"/>
+    <graph><point name="P">(1,2)</point></graph>
+    <list name="ex" extend="$P.xs"/>
+    <list name="cex" copy="$ex"/>
+    <mathInput name="mcex1" bindValueTo="$cex[1]"/>
+expect: { shows: "[a] a, y [y] a, y a, y a, y [y] [graph: point] 1, 2 1, 2 [1]" }
+steps:
+    - { do: typeMath, name: m, value: "b", expect: { shows: "[b] b, y [y] b, y b, y b, y [y] [graph: point] 1, 2 1, 2 [1]" } }
+    - { do: typeMath, name: ml2, value: "q", expect: { shows: "[b] b, q [q] b, q b, q b, y [y] [graph: point] 1, 2 1, 2 [1]" } }
+    - { do: typeMath, name: mce2, value: "w", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 1, 2 [1]" } }
+    - { do: typeMath, name: mcex1, value: "9", expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
+    - { do: reload, expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
+expectedFailures:
+    cells:
+        ref: "#4438, #2989"
+        reason: "a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so the input bound to the copy's entry is refused and typing into it throws"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
+            - "after step 4 (typeMath): Error"
+```
+
+```yaml case
+principle: COPIES-1.2
+name: a copyWithState of an extend of a repeat as a list pastes the repeat, not linked to the repeat's values, through a reload
+doenetML: |
+    <setup><repeat name="r" for="1 2" valueName="v"><math>2$v</math></repeat></setup>
+    <p><list name="e" extend="$r"/></p>
+    <p><list name="c" copyWithState="$e"/></p>
+    <mathInput name="ic" bindValueTo="$c[1]"/><mathInput name="ie" bindValueTo="$e[2]"/>
+expect: { shows: "2 1, 2 2 2 1, 2 2 [2 1][2 2]" }
+steps:
+    - { do: typeMath, name: ic, value: "50", expect: { shows: "2 1, 2 2 2 25, 2 2 [2 25][2 2]" } }
+    - { do: typeMath, name: ie, value: "60", expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
+    - { do: reload, expect: { shows: "2 1, 2 30 2 25, 2 2 [2 25][2 30]" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a repeat as a list is refused (e0065), an error box in its place, and typing into the input bound to the copy throws"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$r\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 1 (typeMath): Error"
 ```
 
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend

@@ -649,6 +649,49 @@ expect:
         - { level: warning, marks: <mathList maxNumber="3" name="ml">$m x y z</mathList> }
 ```
 
+```yaml case
+principle: count.items
+name: a count of a typed list counts a nested list's entries, and a math whose value is a list once
+doenetML: |
+    <convertSetToList name="lm">{1, 2, 3}</convertSetToList>
+    <setup><mathList name="outer">a <mathList>b c</mathList> d</mathList><mathList name="alone">$lm</mathList><mathList name="with">$lm 4</mathList><numberList name="aloneN">$lm</numberList></setup>
+    <p><count>$outer</count> <count>$alone</count> <count>$with</count> <count>$aloneN</count></p>
+expect:
+    shows: "1, 2, 3 4 1 2 1"
+    diagnostics:
+        - { level: warning, marks: <mathList name="outer">a <mathList>b c</mathList> d</mathList> }
+        - { level: warning, marks: <mathList>b c</mathList> }
+        - { level: warning, marks: <mathList name="alone">$lm</mathList> }
+        - { level: warning, marks: <mathList name="with">$lm 4</mathList> }
+        - { level: warning, marks: <numberList name="aloneN">$lm</numberList> }
+expectedFailures:
+    cells:
+        ref: "#4441"
+        reason: "a count of a list holding only the math counts the math's values: 3"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: [LISTS-1.5, INHERITANCE-1.8]
+name: a mathList's displayDigits and a numberList's displayDecimals reach its pieces, a component written in it, and an entry read by index
+doenetML: |
+    <mathList name="ml" displayDigits="5">3.14159265 2.718281828 <math>1.41421356</math></mathList>
+    <numberList name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></numberList>
+    <p>$ml[1] $nl[3]</p>
+expect:
+    shows: "3.1416, 2.7183, 1.4142 3.1, 2.7, 1.4 3.1416 1.4"
+    diagnostics:
+        - { level: warning, marks: <mathList name="ml" displayDigits="5">3.14159265 2.718281828 <math>1.41421356</math></mathList> }
+        - { level: warning, marks: <numberList name="nl" displayDecimals="1">3.14159265 2.718281828 <number>1.41421356</number></numberList> }
+expectedFailures:
+    cells:
+        ref: "#4277"
+        reason: "the list of maths' pieces, and its first entry by index, are shown unrounded"
+        fails:
+            - "after the load: shows"
+```
+
 ## How many entries
 
 ### list.max-number: `maxNumber` keeps the first that many entries, and may follow a value that changes

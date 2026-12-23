@@ -2334,6 +2334,122 @@ expectedFailures:
             - "after step 1 (typeMath)"
 ```
 
+```yaml case
+principle: NAMES-1.4
+name: names in a list are reached through an extend of a group holding it, an extend with maxNumber, an extend of an extend as its entries change, and extends in a repeat's iterations
+doenetML: |
+    <mathInput name="mi" prefill="x"/><mathInput name="k" prefill="2"/>
+    <group name="g"><list name="gl" type="math"><math name="h">$mi</math> 3</list></group>
+    <group name="g2" extend="$g"/>
+    <list name="l" type="math"><math name="h">$mi</math> 2</list>
+    <list name="m" extend="$l" maxNumber="1"/>
+    <list name="nl" type="number"><number name="n">1</number><sequence from="5" length="$k"/></list>
+    <list name="ne" extend="$nl"/>
+    <list name="ne2" extend="$ne"/>
+    <setup><list name="nums" type="number">1 2</list></setup>
+    <repeat name="rp" for="$nums" valueName="v">
+      <list name="rl" type="math"><math name="h">$v$mi</math> 5</list>
+      <list name="re" extend="$rl"/>
+      <p name="q">$re.h</p>
+    </repeat>
+    <p>$g2.gl.h | $g2.gl | $m.h | $m | $ne2.n | $ne2 | $rp[2].re.h</p>
+expect: { shows: "[x][2] x, 3 x, 3 x, 2 x 1, 5, 6 1, 5, 6 1, 5, 6 1 x, 5 1 x, 5 1 x2 x, 5 2 x, 5 2 x x | x, 3 | x | x | 1 | 1, 5, 6 | 2 x" }
+steps:
+    - { do: typeMath, name: k, value: "4", expect: { shows: "[x][4] x, 3 x, 3 x, 2 x 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1 x, 5 1 x, 5 1 x2 x, 5 2 x, 5 2 x x | x, 3 | x | x | 1 | 1, 5, 6, 7, 8 | 2 x" } }
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[y][4] y, 3 y, 3 y, 2 y 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1 y, 5 1 y, 5 1 y2 y, 5 2 y, 5 2 y y | y, 3 | y | y | 1 | 1, 5, 6, 7, 8 | 2 y" } }
+    - { do: typeMath, name: k, value: "0", expect: { shows: "[y][0] y, 3 y, 3 y, 2 y 1 1 1 1 y, 5 1 y, 5 1 y2 y, 5 2 y, 5 2 y y | y, 3 | y | y | 1 | 1 | 2 y" } }
+expectedFailures:
+    cells:
+        ref: "#4176, #4437"
+        reason: "the sequence whose length an input gives is refused among the list's items, and a name inside an extend of a list is an unknown property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after the load: unexpected error cells-unknown-prop at "$re.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after the load: unexpected error cells-unknown-prop at "$rp[2].re.h"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
+```
+
+```yaml case
+principle: NAMES-1.4
+name: a math written with extend or copy in a list is reached through the list's extend, and one in a list in a p through the p's extend
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <math name="m">$mi</math>
+    <p>$e.h $e.k $E.pl.h</p>
+    <list name="l" type="math"><math name="h" extend="$m"/><math name="k" copy="$m"/> 2</list>
+    <list name="e" extend="$l"/>
+    <p name="P"><list name="pl" type="math"><math name="h" extend="$m"/></list></p>
+    <p name="E" extend="$P"/>
+    <p>$e.h $e.k $E.pl.h</p>
+    <p>$e | $E.pl</p>
+expect: { shows: "[x] x x x x x, x, 2 x, x, 2 x x x x x x, x, 2 | x" }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y y y y y, y, 2 y, y, 2 y y y y y y, y, 2 | y" } }
+expectedFailures:
+    cells:
+        ref: "#4437"
+        reason: "a name inside an extend of a list is an unknown property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.k"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.k"'
+```
+
+```yaml case
+principle: [NAMES-1.4, NAMES-1.3]
+name: names beneath a group, a repeat and a nested list in a list are reached through the list's extend
+doenetML: |
+    <mathInput name="mi" prefill="x"/>
+    <list name="l" type="math">
+      <group><math name="h">$mi</math></group>
+      <repeat name="r" for="1 2" valueName="v"><math name="k">$v$mi</math></repeat>
+      <list name="inner" type="math"><math name="j">2$mi</math> 3</list>
+    </list>
+    <list name="e" extend="$l"/>
+    <p>$e.h | $e.r[2].k | $e.inner.j | $e</p>
+expect: { shows: "[x] x, 1 x, 2 x, 2 x, 3 x, 1 x, 2 x, 2 x, 3 x | 2 x | 2 x | x, 1 x, 2 x, 2 x, 3" }
+steps:
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y, 1 y, 2 y, 2 y, 3 y, 1 y, 2 y, 2 y, 3 y | 2 y | 2 y | y, 1 y, 2 y, 2 y, 3" } }
+expectedFailures:
+    cells:
+        ref: "#3822, #4437"
+        reason: "the repeat in the list is refused (cells-no-default-prop), and a name inside an extend of a list is an unknown property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.r[2].k"'
+            - 'after the load: unexpected error cells-path-too-deep at "$e.inner.j"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.r[2].k"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$e.inner.j"'
+```
+
 ## Making another tag
 
 ### REFERENCES-2.2: a different tag is allowed only between related types; any other pair is an error

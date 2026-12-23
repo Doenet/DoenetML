@@ -1045,6 +1045,20 @@ expectedFailures:
             - "after step 7 (reload): shows"
 ```
 
+```yaml case
+principle: LISTS-1.8
+name: pieces, components written in it and references are a list's entries, in lists of each value type, and follow their sources
+doenetML: |
+    <math name="a">q</math><number name="n">5</number><text name="t">hi</text><boolean name="bo">false</boolean>
+    <p><list name="ml" type="math">x <math>y</math> $a $n z</list> | <list name="nl" type="number">1 <number>2</number> $n <math>3+1</math> 6</list> | <list name="tl" type="text">a <text>b</text> $t c</list> | <list name="bl" type="boolean">true <boolean>false</boolean> $bo</list></p>
+    <p>$ml[2] $ml[3] $nl[3] $tl[3] $bl[3]</p>
+    <mathInput name="ma" bindValueTo="$a"/><mathInput name="mn" bindValueTo="$n"/>
+expect: { shows: "q 5 hi false x, y, q, 5, z | 1, 2, 5, 4, 6 | a, b, hi, c | true, false, false y q 5 hi false [q][5]" }
+steps:
+    - { do: typeMath, name: ma, value: "r", expect: { shows: "r 5 hi false x, y, r, 5, z | 1, 2, 5, 4, 6 | a, b, hi, c | true, false, false y r 5 hi false [r][5]" } }
+    - { do: typeMath, name: mn, value: "9", expect: { shows: "r 9 hi false x, y, r, 9, z | 1, 2, 9, 4, 6 | a, b, hi, c | true, false, false y r 9 hi false [r][9]" } }
+```
+
 ### LISTS-2.2: how a list is built never shows
 
 **Rule.** A repeat, a collect, a sort or a shuffle may be built as one list or as its items, and
@@ -3878,6 +3892,34 @@ expectedFailures:
             - "after the load: no warning"
 ```
 
+```yaml case
+principle: [VALUES-1.2, LISTS-2.11, sum.value, count.items]
+name: an empty list shows nothing, is a blank in a math, sums to 0 with a warning, counts 0, and adds nothing to a list
+doenetML: |
+    <list name="empty" type="number"/><list name="emptyM" type="math"/><list name="emptyT" type="text"/>
+    <p>a $empty b</p>
+    <p><math>$empty</math> <math>$emptyM + 1</math> <sum>$empty</sum> <sum>$empty 2</sum> [<text>$emptyT</text>] <count>$empty</count> <list type="number">$empty 1</list></p>
+expect:
+    shows: "a  b ＿ ＿ + 1 0 2 [] 0 1"
+    diagnostics:
+        - { level: warning, marks: $empty, code: doenet-w0203 }
+        - { level: warning, marks: $emptyM, code: doenet-w0203 }
+        - { level: warning, marks: <sum>$empty</sum> }
+expectedFailures:
+    js:
+        ref: "#4235, #4192"
+        reason: "a sum and a count of an empty list are blanks, and the sum has no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<sum>$empty</sum>"'
+    cells:
+        ref: "#4235, #4192"
+        reason: "a sum and a count of an empty list are NaN, and the sum has no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<sum>$empty</sum>"'
+```
+
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
 
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
@@ -5790,6 +5832,29 @@ expectedFailures:
             - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
+```yaml case
+principle: [INHERITANCE-1.8, COPIES-1.5]
+name: an entry whose own displayDigits follow an input is shown with them in the list and by index, and a copy of it holds its value with them
+doenetML: |
+    <mathInput name="dd" prefill="6"/>
+    <p name="pl"><list name="l" type="math"><math displayDigits="$dd">2.7182818</math> 3.14159265</list></p>
+    <p name="pi">$l[1] $l[2]</p>
+    <p name="pc"><math name="m" copy="$l[1]"/></p>
+expect: { shows: "[6] 2.71828, 3.14 2.71828 3.14 2.71828" }
+steps:
+    - { do: typeMath, name: dd, value: "2", expect: { showsOf: [ { name: pl, shows: "2.7, 3.14" }, { name: pi, shows: "2.7 3.14" } ] } }
+expectedFailures:
+    cells:
+        ref: "#4277, #4444"
+        reason: "the piece and the entries by index are shown unrounded, and the copy of the entry as a <math> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
+            - "after step 1 (typeMath): pl shows"
+            - "after step 1 (typeMath): pi shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
+```
+
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
 **Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
@@ -6079,6 +6144,52 @@ expectedFailures:
         reason: "the entry read by index shows with the list's displayDigits, 3.1"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: a list's display settings fill in what an entry written in it, or a referenced entry's source, doesn't set
+doenetML: |
+    <math name="a" displayDigits="5">1.41421356</math>
+    <p><list type="math" displayDigits="2">3.14159265 <math displayDigits="6">2.718281828</math> <math padZeros>1</math></list> | <list type="math" displayDigits="2">$a</list> | <list type="math">$a</list></p>
+expect: { shows: "1.4142 3.1, 2.71828, 1.0 | 1.4142 | 1.4142" }
+expectedFailures:
+    js:
+        ref: "#4442"
+        reason: "the list's displayDigits override those the referenced math writes: 1.4"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4277"
+        reason: "the list's pieces and both references are shown unrounded"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: [COPIES-1.9, COPIES-1.5]
+name: a copy or an extend of a list writing displayDigits fills in what an entry doesn't set, and copies keep the source's settings and the entry's own
+doenetML: |
+    <setup><list name="l" type="math"><math displayDigits="2">2.7182818</math> 3.14159265</list>
+    <list name="n" type="number">3.14159265</list>
+    <list name="l4" type="math" displayDigits="5"><math displayDigits="2">2.7182818</math> 3.14159265</list>
+    <list name="nd" type="number" displayDecimals="3"><number displayDigits="2">2.7182818</number> 3.14159265</list></setup>
+    <p><list copy="$l" displayDigits="4"/> | <list extend="$l" displayDigits="4"/> | <math copy="$l[2]" displayDecimals="1"/> | <list type="math" displayDigits="5"><math copy="$l[2]"/></list> | <number copy="$n[1]" displayDecimals="1"/></p>
+    <p><list copy="$l4"/> | <list extend="$l4"/> | <list copy="$nd"/> | <list extend="$nd"/></p>
+expect: { shows: "2.7, 3.142 | 2.7, 3.142 | 3.1 | 3.1416 | 3.1 2.7, 3.1416 | 2.7, 3.1416 | 2.7, 3.142 | 2.7, 3.142" }
+expectedFailures:
+    js:
+        ref: "#4283"
+        reason: "the display settings written on a copy and an extend of the list replace the entry's own displayDigits"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4277, #4444"
+        reason: "the lists of maths are shown unrounded, and the copies of an entry as a <math> are refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\" displayDecimals=\"1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\"/>"'
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry

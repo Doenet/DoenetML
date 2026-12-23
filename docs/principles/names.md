@@ -616,6 +616,64 @@ expectedFailures:
 
 ---
 
+```yaml case
+principle: [DIAGNOSTICS-2.7, LISTS-1.2]
+name: a second index reads a coordinate of a tuple entry and takes a value typed through it, and one into a scalar entry is an error
+doenetML: |
+    <list name="tl" type="math">(1, 2, 3) (4, 5, 6)</list>
+    <list name="ml" type="math">(a, b) c</list>
+    <mathInput name="k" prefill="1"/>
+    <p>$tl[1][2] $tl[2][3] $ml[1][1] $ml[2][1]</p>
+    <p><math>$ml[1][2]+1</math> <number>$tl[2][3]</number> $tl[2][$k]</p>
+    <p><list type="number">$tl[1][3] $tl[2][3]</list> <math extend="$tl[1][2]"/></p>
+    <p><mathInput name="mi" bindValueTo="$tl[2][2]"/> $tl</p>
+expect:
+    shows: "(1, 2, 3), (4, 5, 6) (a, b), c [1] 2 6 a ⟦⟧ b + 1 6 4 3, 6 2 [5] (1, 2, 3), (4, 5, 6)"
+    diagnostics:
+        - { level: error, marks: "$ml[2][1]" }
+steps:
+    - do: typeMath
+      name: k
+      value: "3"
+      expect:
+          shows: "(1, 2, 3), (4, 5, 6) (a, b), c [3] 2 6 a ⟦⟧ b + 1 6 6 3, 6 2 [5] (1, 2, 3), (4, 5, 6)"
+          diagnostics:
+              - { level: error, marks: "$ml[2][1]" }
+    - do: typeMath
+      name: mi
+      value: "9"
+      expect:
+          shows: "(1, 2, 3), (4, 9, 6) (a, b), c [3] 2 6 a ⟦⟧ b + 1 6 6 3, 6 2 [9] (1, 2, 3), (4, 9, 6)"
+          diagnostics:
+              - { level: error, marks: "$ml[2][1]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an index into the scalar entry is a warning with no box: ＿ in its place"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$ml[2][1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$ml[2][1]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$ml[2][1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$ml[2][1]"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "$ml[2][1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$ml[2][1]"'
+    cells:
+        ref: "#3816, #3462"
+        reason: "an index into a scalar entry gives the scalar, c, with no error, and the coordinate typed in is lost on reload"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$ml[2][1]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$ml[2][1]"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "$ml[2][1]"'
+            - "after a save and reload: <document>"
+            - "after a save and reload: it saves"
+```
+
 ## Names in copies and other documents
 
 ### NAMES-1.4: names inside a copy, an extend or an iteration are reached through its name
@@ -771,6 +829,148 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: a name in a copy of a list or of a p in a conditionalContent's case is reached through the conditionalContent while the case shows
+doenetML: |
+    <booleanInput name="b"/>
+    <list name="l" type="math"><math name="h">x</math> 2</list>
+    <p name="P"><math name="h">x</math></p>
+    <conditionalContent name="cc" condition="$b">
+      <list name="d" copy="$l"/>
+      <p name="e" copy="$P"/>
+    </conditionalContent>
+    <p>$cc.d.h | $cc.e.h</p>
+expect: { shows: "[false] x, 2 x ＿ | ＿" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] x, 2 x x, 2 x x | x" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
+expectedFailures:
+    cells:
+        ref: "#3838"
+        reason: "a name in a conditionalContent with no else is an error at the conditional, which shows a box, and the references stay blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\" condition=\"$b\">'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\" condition=\"$b\">'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\" condition=\"$b\">'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: names in copies of copies in iterations a repeat makes after the load are reached from outside it, through a reload
+doenetML: |
+    <mathInput name="n" prefill="2"/><mathInput name="mi" prefill="x"/>
+    <list name="l" type="math"><math name="h">$mi</math> 2</list>
+    <list name="c1" copy="$l"/>
+    <repeatForSequence name="r" length="$n">
+      <list name="d" copy="$c1"/><math name="m">$d.h</math>
+      <list name="dd" copy="$d"/><math name="m2">$dd.h</math>
+    </repeatForSequence>
+    <p>$r[3].d.h $r[3].dd.h</p>
+    <p name="L"><math name="h">$mi</math> 2</p>
+    <p name="c2" copy="$L"/>
+    <repeatForSequence name="s" length="$n">
+      <p name="d" copy="$c2"/><math name="m">$d.h</math>
+      <p name="dd" copy="$d"/><math name="m2">$dd.h</math>
+    </repeatForSequence>
+    <p>$s[3].d.h $s[3].dd.h</p>
+expect:
+    shows: "[2][x] x, 2 x, 2 x, 2x x, 2x, x, 2x x, 2x ＿ ＿ x 2 x 2 x 2x x 2xx 2x x 2x ＿ ＿"
+    diagnostics:
+        - { level: info, marks: "$r[3].d.h", code: doenet-w0181 }
+        - { level: info, marks: "$r[3].dd.h", code: doenet-w0181 }
+        - { level: info, marks: "$s[3].d.h", code: doenet-w0181 }
+        - { level: info, marks: "$s[3].dd.h", code: doenet-w0181 }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0][x] x, 2 x, 2 ＿ ＿ x 2 x 2 ＿ ＿"
+          diagnostics:
+              - { level: info, marks: "$r[3].d.h", code: doenet-w0181 }
+              - { level: info, marks: "$r[3].dd.h", code: doenet-w0181 }
+              - { level: info, marks: "$s[3].d.h", code: doenet-w0181 }
+              - { level: info, marks: "$s[3].dd.h", code: doenet-w0181 }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3][x] x, 2 x, 2 x, 2x x, 2x, x, 2x x, 2x, x, 2x x, 2x x x x 2 x 2 x 2x x 2xx 2x x 2xx 2x x 2x x x" } }
+    - { do: typeMath, name: mi, value: "y", expect: { shows: "[3][y] y, 2 y, 2 y, 2y y, 2y, y, 2y y, 2y, y, 2y y, 2y y y y 2 y 2 y 2y y 2yy 2y y 2yy 2y y 2y y y" } }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1][y] y, 2 y, 2 y, 2y y, 2y ＿ ＿ y 2 y 2 y 2y y 2y ＿ ＿"
+          diagnostics:
+              - { level: info, marks: "$r[3].d.h", code: doenet-w0181 }
+              - { level: info, marks: "$r[3].dd.h", code: doenet-w0181 }
+              - { level: info, marks: "$s[3].d.h", code: doenet-w0181 }
+              - { level: info, marks: "$s[3].dd.h", code: doenet-w0181 }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3][y] y, 2 y, 2 y, 2y y, 2y, y, 2y y, 2y, y, 2y y, 2y y y y 2 y 2 y 2y y 2yy 2y y 2yy 2y y 2y y y" } }
+    - { do: reload, expect: { shows: "[3][y] y, 2 y, 2 y, 2y y, 2y, y, 2y y, 2y, y, 2y y, 2y y y y 2 y 2 y 2y y 2yy 2y y 2yy 2y y 2y y y" } }
+expectedFailures:
+    js:
+        ref: "#3395"
+        reason: "after the repeat shrinks to one iteration, a reference past it reports no info"
+        fails:
+            - 'after step 4 (typeMath): no info at "$r[3].d.h"'
+            - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
+            - 'after step 4 (typeMath): no info at "$s[3].d.h"'
+            - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
+    cells:
+        ref: "#4437, principles-alignment.md §4.3"
+        reason: "a name inside a copy of a list is an unknown property, and no value-driven diagnostic: an index past a repeat's end from an input reports nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$r[3].d.h"'
+            - 'after the load: no info at "$r[3].dd.h"'
+            - 'after the load: no info at "$s[3].d.h"'
+            - 'after the load: no info at "$s[3].dd.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$dd.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r[3].d.h"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "$r[3].d.h"'
+            - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
+            - 'after step 1 (typeMath): no info at "$s[3].d.h"'
+            - 'after step 1 (typeMath): no info at "$s[3].dd.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): no info at "$r[3].d.h"'
+            - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
+            - 'after step 4 (typeMath): no info at "$s[3].d.h"'
+            - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
+            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - "after step 6 (reload): shows"
+            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$d.h"'
+            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$dd.h"'
+            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].d.h"'
+            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].dd.h"'
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written

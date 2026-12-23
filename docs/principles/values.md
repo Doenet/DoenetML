@@ -1245,6 +1245,181 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
 ```
 
+```yaml case
+principle: [DIAGNOSTICS-2.7, DIAGNOSTICS-2.9]
+name: a reference past a list's end among a list's items is a blank entry, counted, which becomes the entry as the list grows or the index changes
+doenetML: |
+    <list name="l" type="number" maxNumber="$max">1 2 3</list>
+    <mathInput name="max" prefill="2"/><mathInput name="k" prefill="3"/>
+    <list name="m" type="math"/>
+    <list name="t" type="text">a b</list>
+    <sequence name="s" length="2"/>
+    <p name="p1"><list name="r" type="number">7 $l[$k] 9</list> $r.numItems</p>
+    <p name="p2"><list name="r2" type="math">$m[1] x $m[2]</list> <list name="r2t" type="text">$t[3] c</list></p>
+    <p name="p3"><list name="r3" type="number">$s[4] 5 $s[2]</list></p>
+expect:
+    showsOf: [ { name: p1, shows: "7, ＿, 9 3" } ]
+    diagnostics:
+        - { level: error, marks: "$m[1]" }
+        - { level: error, marks: "$m[2]" }
+        - { level: error, marks: "$t[3]" }
+        - { level: error, marks: "$s[4]" }
+        - { level: info, marks: "$l[$k]" }
+    references:
+        - { ref: $r.numItems, value: 3 }
+        - { ref: $r2.numItems, value: 3 }
+        - { ref: "$r2[2]", value: x }
+        - { ref: $r2t.numItems, value: 2 }
+        - { ref: "$r2t[2]", value: c }
+        - { ref: $r3.numItems, value: 3 }
+        - { ref: "$r3[2]", value: 5 }
+        - { ref: "$r3[3]", value: 2 }
+steps:
+    - do: typeMath
+      name: max
+      value: "3"
+      expect:
+          showsOf: [ { name: p1, shows: "7, 3, 9 3" } ]
+          diagnostics:
+              - { level: error, marks: "$m[1]" }
+              - { level: error, marks: "$m[2]" }
+              - { level: error, marks: "$t[3]" }
+              - { level: error, marks: "$s[4]" }
+    - do: typeMath
+      name: k
+      value: "4"
+      expect:
+          showsOf: [ { name: p1, shows: "7, ＿, 9 3" } ]
+          diagnostics:
+              - { level: error, marks: "$m[1]" }
+              - { level: error, marks: "$m[2]" }
+              - { level: error, marks: "$t[3]" }
+              - { level: error, marks: "$s[4]" }
+              - { level: info, marks: "$l[$k]" }
+    - do: typeMath
+      name: k
+      value: "1"
+      expect:
+          showsOf: [ { name: p1, shows: "7, 1, 9 3" } ]
+          diagnostics:
+              - { level: error, marks: "$m[1]" }
+              - { level: error, marks: "$m[2]" }
+              - { level: error, marks: "$t[3]" }
+              - { level: error, marks: "$s[4]" }
+expectedFailures:
+    js:
+        ref: "#2674, #4466"
+        reason: "an index past an end the DoenetML fixes is a silent ＿, and an index from an input past the end a maxNumber leaves reports no info"
+        fails:
+            - 'after the load: no error at "$m[1]"'
+            - 'after the load: no error at "$m[2]"'
+            - 'after the load: no error at "$t[3]"'
+            - 'after the load: no error at "$s[4]"'
+            - 'after the load: no info at "$l[$k]"'
+            - 'after step 1 (typeMath): no error at "$m[1]"'
+            - 'after step 1 (typeMath): no error at "$m[2]"'
+            - 'after step 1 (typeMath): no error at "$t[3]"'
+            - 'after step 1 (typeMath): no error at "$s[4]"'
+            - 'after step 2 (typeMath): no error at "$m[1]"'
+            - 'after step 2 (typeMath): no error at "$m[2]"'
+            - 'after step 2 (typeMath): no error at "$t[3]"'
+            - 'after step 2 (typeMath): no error at "$s[4]"'
+            - 'after step 2 (typeMath): no info at "$l[$k]"'
+            - 'after step 3 (typeMath): no error at "$m[1]"'
+            - 'after step 3 (typeMath): no error at "$m[2]"'
+            - 'after step 3 (typeMath): no error at "$t[3]"'
+            - 'after step 3 (typeMath): no error at "$s[4]"'
+    cells:
+        ref: "#4284, #2674, #4466"
+        reason: "the maxNumber from an input is refused, so the list keeps every entry; the list holding $m[1] is refused (cells-bad-math); no error at $m[1] and $m[2], and no info at $l[$k]"
+        fails:
+            - "after the load: $r2.numItems is"
+            - "after the load: $r2[2] is"
+            - 'after the load: no error at "$m[1]"'
+            - 'after the load: no error at "$m[2]"'
+            - 'after the load: no info at "$l[$k]"'
+            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
+            - "after step 1 (typeMath): p1 shows"
+            - 'after step 1 (typeMath): no error at "$m[1]"'
+            - 'after step 1 (typeMath): no error at "$m[2]"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
+            - 'after step 2 (typeMath): no error at "$m[1]"'
+            - 'after step 2 (typeMath): no error at "$m[2]"'
+            - 'after step 2 (typeMath): no info at "$l[$k]"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
+            - "after step 3 (typeMath): p1 shows"
+            - 'after step 3 (typeMath): no error at "$m[1]"'
+            - 'after step 3 (typeMath): no error at "$m[2]"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after step 3 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a reference past a repeat's end among a list's items is a blank entry, counted, which keeps no value typed into it
+doenetML: |
+    <repeatForSequence name="r" length="2" valueName="v"><number name="x">10$v</number></repeatForSequence>
+    <p name="p1"><list name="a" type="number">0 $r[3].x 9</list> $a.numItems</p>
+    <p name="p2"><list name="b" type="math">0 $r[3].x <math>y</math></list> <list name="c" type="text">a $r[3].x b</list></p>
+    <p name="pi"><mathInput name="mi" bindValueTo="$a[2]"/><mathInput name="m1" bindValueTo="$a[1]"/></p>
+expect:
+    showsOf: [ { name: pi, shows: "[][0]" } ]
+    diagnostics:
+        - { level: error, marks: "$r[3].x" }
+        - { level: error, marks: "$r[3].x" }
+        - { level: error, marks: "$r[3].x" }
+    references:
+        - { ref: $a.numItems, value: 3 }
+        - { ref: "$a[3]", value: 9 }
+        - { ref: $b.numItems, value: 3 }
+        - { ref: $c.numItems, value: 3 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "8"
+      expect:
+          showsOf: [ { name: pi, shows: "[][0]" } ]
+          diagnostics:
+              - { level: error, marks: "$r[3].x" }
+              - { level: error, marks: "$r[3].x" }
+              - { level: error, marks: "$r[3].x" }
+          references:
+              - { ref: "$a[1]", value: 0 }
+              - { ref: $a.numItems, value: 3 }
+    - do: typeMath
+      name: m1
+      value: "4"
+      expect:
+          showsOf: [ { name: pi, shows: "[][4]" } ]
+          diagnostics:
+              - { level: error, marks: "$r[3].x" }
+              - { level: error, marks: "$r[3].x" }
+              - { level: error, marks: "$r[3].x" }
+          references:
+              - { ref: "$a[1]", value: 4 }
+              - { ref: $a.numItems, value: 3 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a reference past a repeat's fixed end is a silent ＿"
+        fails:
+            - 'after the load: no error at "$r[3].x"'
+            - 'after step 1 (typeMath): no error at "$r[3].x"'
+            - 'after step 2 (typeMath): no error at "$r[3].x"'
+    cells:
+        ref: "#2674, #3462"
+        reason: "a reference past a repeat's fixed end is a silent ＿, and the value typed into the piece is lost on reload"
+        fails:
+            - 'after the load: no error at "$r[3].x"'
+            - 'after step 1 (typeMath): no error at "$r[3].x"'
+            - 'after step 2 (typeMath): no error at "$r[3].x"'
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
+```
+
 ### VALUES-2.4: an empty text is the empty string, not a blank
 
 **Rule.** A math has no empty value: nothing written is no expression, so it is `＿`. A text has

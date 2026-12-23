@@ -5667,6 +5667,53 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
 ```
 
+```yaml case
+principle: LISTS-2.3
+name: a property of a list entry is shown with the entry's display settings, which follow an input
+doenetML: |
+    <mathInput name="dd" prefill="6"/>
+    <setup><list name="ml" type="math"><math displayDigits="$dd">2.7182818</math> 3.14159</list>
+    <list name="nl" type="number"><number displayDigits="$dd">2.7182818</number> 3.14159</list></setup>
+    <p>$ml[1].number $ml[2].number $ml[1].displayDigits</p>
+    <p>$nl[1].math $nl[2].math</p>
+    <p><repeat for="$ml" valueName="ev">$ev.number</repeat></p>
+    <p>$ml.number</p>
+expect:
+    shows: "[6] 2.71828 3.14 6 2.71828 3.14 2.71828, 3.14 ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $ml.number, code: doenet-w0200 }
+steps:
+    - do: typeMath
+      name: dd
+      value: "2"
+      expect:
+          shows: "[2] 2.7 3.14 2 2.7 3.14 2.7, 3.14 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $ml.number, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error shows no box: ＿ in its place"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#2987, #4378"
+        reason: "a math has no number property and a number no math property, a property after an index is refused as too deep, and $ev.number is an unknown property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$ml[1].number"'
+            - 'after the load: unexpected error cells-path-too-deep at "$ml[2].number"'
+            - 'after the load: unexpected error cells-unknown-prop at "$nl[1].math"'
+            - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ml[1].number"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].number"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$nl[1].math"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
+```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
