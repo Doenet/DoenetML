@@ -1310,13 +1310,6 @@ steps:
               l: { endpoints: [[4, 3], [-4, -4]] }
               P: { coords: [4, 3] }
               Q: { coords: [-4, -4] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "the whole drag writes each endpoint, and the one from the free point goes where it was asked"
-        fails:
-            - "after step 1 (drag): renders l: endpoints"
-            - "after step 1 (drag): renders Q: coords"
 ```
 
 ```yaml case
