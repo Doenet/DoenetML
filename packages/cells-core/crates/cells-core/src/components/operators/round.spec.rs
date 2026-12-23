@@ -6,6 +6,15 @@ use crate::spec;
 spec! {
     round;
 
+    // Its text and LaTeX show 14 digits where no setting says, as it does.
+    case "its text and latex show as it does" {
+        doenet r#"<round name="r" numDecimals="5">3.14159265</round>
+                  <round name="v" numDigits="20">1.123456789123456789</round>
+                  <round name="t" displayDecimals="1" numDecimals="5">3.14159265</round>
+                  <p name="p">$r.text|$r.latex|$v.text|$t.text</p>"#;
+        expect { "p.text" = "3.14159|3.14159|1.1234567891235|3.1" }
+    }
+
     case "to an integer by default, halves away from zero" {
         doenet r#"<round name="a">55.3252326</round>
                   <round name="b">0.5</round>

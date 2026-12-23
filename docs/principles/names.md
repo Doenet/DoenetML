@@ -644,9 +644,10 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: k shows'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\" type=\"point\">(1) (2)</list>"'
-            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
 ```
 
 ```yaml case

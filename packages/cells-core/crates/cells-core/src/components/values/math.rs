@@ -68,12 +68,12 @@ component! {
         // Its text and its LaTeX, rounded and written as its display
         // settings ask (#2987).
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks, written]
         ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks, written]
         ) { text, derived },

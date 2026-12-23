@@ -1,14 +1,6 @@
 {
-    "reference/select.mdx#4598856c95": {
-        "ref": "#3163",
-        "reason": "cells-banned: not allowed: '$groupSelect' needs an index: the select picks 2 options"
-    },
     "reference/select.mdx#62d04124cb": {
         "ref": "#3163",
         "reason": "doenet-w0104: unknown reference '$f.formula'"
-    },
-    "reference/select.mdx#fa7e630101": {
-        "ref": "#3163",
-        "reason": "cells-banned: not allowed: '$s' needs an index: the select picks 3 options"
     }
 }
