@@ -1591,8 +1591,12 @@ impl<'c> Builder<'c> {
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
+        // A count (`numItems`), a whole number, shows as one, by none of
+        // its owner's (#4562).
         if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
-            self.components.settings_from.insert(idx, *owner);
+            if !rp.of.prop_is_integer(&rp.name()) {
+                self.components.settings_from.insert(idx, *owner);
+            }
             self.note_response_copy(idx, *owner, rp.sel);
         }
         match (target, prop) {
@@ -1760,7 +1764,10 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
                 let source = if as_math && component_type == Role::MathValue.ty() {
-                    self.op_source(OpSpec::Sym(SymKind::NumberAsMath), &[targets[0]])
+                    self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        &[targets[0]],
+                    )
                 } else {
                     BuiltSource::Alias(targets[0])
                 };

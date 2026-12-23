@@ -37,6 +37,16 @@
         "reason": "the points are missing from their <m>, and no label is sent",
         "fails": ["after the load: shows"]
     },
+    "reference/point.mdx#61d7f73106": {
+        "ref": "#2985",
+        "reason": "maskLabel on B is an unsupported attribute",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported-attribute at \"<point ",
+            "after step 1 (setBoolean): shows",
+            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<point "
+        ]
+    },
     "reference/point.mdx#7bfc9eb9ef": {
         "ref": "#3320",
         "reason": "the point is missing from <m>p = $p</m>",

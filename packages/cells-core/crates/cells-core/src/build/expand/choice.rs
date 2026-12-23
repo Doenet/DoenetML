@@ -277,7 +277,11 @@ impl<'c> Builder<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
-                                self.op_slot(OpSpec::Sym(SymKind::NumberAsMath), &[value], scope)
+                                self.op_slot(
+                                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                                    &[value],
+                                    scope,
+                                )
                             }
                             None => self.missing_slot(),
                         };

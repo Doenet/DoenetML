@@ -232,6 +232,9 @@ pub mod choice {
             // is not drawn among its input's (CORE-REQUESTS row 15).
             hide: display,
             credit: attr(0.0) { read_by_action },
+            // Its credit as given or written, before it is held from 0 to
+            // 1: named, so a write saves and reloads (#3758).
+            writtenCredit: by_planner { private },
             text: by_planner { text, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
@@ -330,8 +333,13 @@ pub mod choice {
         );
         let mut rank = Wire::constant(0.0);
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
-            (Some(Some(_)), Some(_)) if multiple => {
-                rank = Wire::param(param::SELECTED_RANK, 0.0);
+            (Some(Some(_)), Some(k)) if multiple => {
+                // A `preSelect` choice starts chosen (choiceInput.preselect,
+                // #3693), ranked by its place among those written so.
+                let start = ctx
+                    .parent_record()
+                    .map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
+                rank = Wire::param(param::SELECTED_RANK, start);
                 Wire::from(Source::op(
                     OpSpec::Lt,
                     vec![Arg::Const(0.0), Arg::Own(Props::PORTS.selectedRank)],
@@ -364,12 +372,12 @@ pub mod choice {
             _ => Wire::from(Source::constant(0.0)),
         };
         // Held from 0 to 1, as the current core caps a choice's credit.
-        let given = wiring.hidden(attrs.credit.unwrap_or(Source::given(0.0)));
+        let written = attrs.credit.unwrap_or(Source::given(0.0));
         let lo = wiring.hidden(Source::constant(0.0));
         let hi = wiring.hidden(Source::constant(1.0));
         let credit = Source::computed(
             OpSpec::Vec(crate::program::VecOp::Clamp),
-            vec![given, lo, hi],
+            vec![Props::PORTS.writtenCredit, lo, hi],
         );
         // Its feedback, read when compiled: literal text (a reference
         // gives none, with a warning).
@@ -416,6 +424,7 @@ pub mod choice {
         };
         wiring.set_planned(Planned {
             credit: credit.into(),
+            writtenCredit: written.into(),
             text,
             selected,
             submitted,

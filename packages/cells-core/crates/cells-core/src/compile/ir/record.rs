@@ -1737,8 +1737,8 @@ impl SourceReader<'_> {
         let balanced = crate::components::values::list::brackets_balance(text());
         let bracket = |c: char| -> i32 {
             match c {
-                '(' | '[' | '{' if balanced => 1,
-                ')' | ']' | '}' if balanced => -1,
+                '(' | '[' | '{' | '⟨' if balanced => 1,
+                ')' | ']' | '}' | '⟩' if balanced => -1,
                 _ => 0,
             }
         };

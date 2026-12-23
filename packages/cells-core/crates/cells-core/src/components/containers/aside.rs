@@ -45,6 +45,13 @@ component! {
     presentation { postponeRendering }
     attributes {
         includeParentNumber: LiteralFlag,
+        // Which words its untitled heading shows (ADR 0058), as a
+        // section's: the view composes the heading from them too.
+        includeAutoName: LiteralFlag,
+        includeAutoNumber: LiteralFlag,
+        includeAutoNameIfNoTitle: LiteralFlag,
+        includeAutoNumberIfNoTitle: LiteralFlag,
+        noAutoTitle: LiteralFlag,
         collapsible: Flag(true),
         startOpen: Flag(false),
     }
@@ -74,7 +81,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(boxed) = super::section::unwritten_boxed(ctx, "aside", false)? {
         wiring.replace(Props::PORTS.boxed, Source::constant(boxed));
     }
-    let title = title(ctx, &mut wiring, include != 0.0);
+    let words = [
+        attrs.includeAutoName,
+        attrs.includeAutoNumber,
+        attrs.includeAutoNameIfNoTitle,
+        attrs.includeAutoNumberIfNoTitle,
+        attrs.noAutoTitle,
+    ];
+    let title = title(ctx, &mut wiring, include != 0.0, words);
     wiring.set_planned(Planned {
         title: title.into(),
         includeParentNumber: Wire::constant(include),
@@ -90,7 +104,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// host's order, "Aside 2" in English. Under a parent's number
 /// (`includeParentNumber`) the number is one this core does not compose:
 /// none, not a wrong one.
-fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, include: bool) -> Source {
+fn title(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    include: bool,
+    words: [Option<Option<bool>>; 5],
+) -> Source {
     // Not read: not made (ADR 0127).
     if !ctx.reads_prop("title") {
         return Source::absent();
@@ -108,18 +127,38 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, include: bool) -> S
         }
         None => {}
     }
-    if include {
+    // A flag written with a reference decides nothing here: no title.
+    if include || words.contains(&Some(None)) {
         return Source::absent();
     }
+    // Its name and its number unless its flags say otherwise, as a
+    // section's untitled heading (`includeAutoNameIfNoTitle`, ...).
+    let [name, number_on, name_if, number_if, no_auto] = words;
+    let flag = |f: Option<Option<bool>>, default: bool| f.flatten().unwrap_or(default);
+    let no_auto = flag(no_auto, false);
+    let with_name = flag(name, false) || (flag(name_if, true) && !no_auto);
+    let with_number = flag(number_on, false) || (flag(number_if, true) && !no_auto);
     let number = wiring.hidden(Source::computed(join_with(1, Sep::Dot), vec![at.number]));
     let word = ctx
         .host_word("section-name.aside")
         .unwrap_or_else(|| "Aside".to_string());
-    if let Some(template) = ctx.host_word("section-title-prefix[name-number]") {
+    let parts = match (with_name, with_number) {
+        (false, false) => return text(ctx, ""),
+        (true, false) => "section-title-prefix[name]",
+        (false, true) => "section-title-prefix[number]",
+        (true, true) => "section-title-prefix[name-number]",
+    };
+    if let Some(template) = ctx.host_word(parts) {
         return super::section::from_template(ctx, wiring, &template, &word, number);
     }
-    let word = wiring.hidden(text(ctx, &word));
-    Source::computed(join_with(2, Sep::Space), vec![word, number])
+    match (with_name, with_number) {
+        (true, false) => text(ctx, &word),
+        (false, true) => Source::own(number),
+        _ => {
+            let word = wiring.hidden(text(ctx, &word));
+            Source::computed(join_with(2, Sep::Space), vec![word, number])
+        }
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

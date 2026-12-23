@@ -59,6 +59,8 @@ component! {
         labelIsName: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
+    // Its value as a text, as the current core's `text` (no port of its own).
+    alternate_names { text: value }
     attributes {
         prefill: Text,
         bindValueTo: Ref,
