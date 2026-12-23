@@ -55,11 +55,15 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Whether its value is compared in any order, as a `<math>`'s: as
+        // written, else a sole reference child's (ADR 0104).
+        unordered: display,
         ..anchor
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
         renderMode: Choice(&["inline", "display"]),
+        unordered: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,
         // Done to its value after the operator, as a `<math>`'s: a
