@@ -281,6 +281,15 @@ fn a_value_typed_into_an_item_of_a_maths_list_goes_to_the_math() {
             r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[3]"><label>i</label></mathInput>"#,
             "(3, 4)",
         ),
+        // An item past the first, as the template graph takes it.
+        (
+            r#"<math name="g">(3,4)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[2]"><label>i</label></mathInput>"#,
+            "(3, 9)",
+        ),
+        (
+            r#"<math name="g">(a,b)</math><p name="p">$g</p><mathInput name="mi" bindValueTo="$g.list[2]"><label>i</label></mathInput>"#,
+            "(a, 9)",
+        ),
     ] {
         let mut doc = load(src).unwrap();
         type_into(&mut doc, "mi", "9");
