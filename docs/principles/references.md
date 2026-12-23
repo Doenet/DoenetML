@@ -3082,19 +3082,6 @@ steps:
     - { do: typeMath, name: k, value: "4", expect: { shows: "[x][4] x, 3 x, 3 x, 2 x 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1 x, 5 1 x, 5 1 x2 x, 5 2 x, 5 2 x x | x, 3 | x | x | 1 | 1, 5, 6, 7, 8 | 2 x" } }
     - { do: typeMath, name: mi, value: "y", expect: { shows: "[y][4] y, 3 y, 3 y, 2 y 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1, 5, 6, 7, 8 1 y, 5 1 y, 5 1 y2 y, 5 2 y, 5 2 y y | y, 3 | y | y | 1 | 1, 5, 6, 7, 8 | 2 y" } }
     - { do: typeMath, name: k, value: "0", expect: { shows: "[y][0] y, 3 y, 3 y, 2 y 1 1 1 1 y, 5 1 y, 5 1 y2 y, 5 2 y, 5 2 y y | y, 3 | y | y | 1 | 1 | 2 y" } }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "an extend of a list whose sequence's length an input gives is refused (cells-arity-mismatch)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<list name=\"ne\" extend=\"$nl\"/>"'
 ```
 
 ```yaml case
