@@ -153,9 +153,11 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 | Before (9bcc903f) | 341 / 433 / 607 | 343 / 409 / 543 |
 | After (ee43106a0) | 340 / 426 / 598 | 340 / 408 / 537 |
 | Cache on the top window (local experiment, not committed) | 339 / 418 / 568 | 340 / 406 / 537 |
+| Top window, finished modules only (64dd8373) | 340 / 428 / 599 | 342 / 408 / 538 |
+| Top window, pending compiles shared too (37f53701, at 5fd10ebb) | 342 / 419 / 573 | 341 / 409 / 539 |
 
 - As committed, the module is compiled once per realm, and each iframe is a realm of its own. So the marginal barely moves (89 → 86 MB per viewer); it helps several viewers in one realm.
-- Kept on the topmost same-origin window instead, the cache is shared by the iframes. The marginal falls to about 76 MB, the ~10 MB expected.
+- Kept on the topmost same-origin window instead, the cache is shared by the iframes. Storing only finished modules shares nothing when the iframes start together (each looks before any compile has finished). Sharing the pending compile as well brings the marginal to about 77 MB, the ~10 MB expected.
 - With one core worker, there is only one module to share, so compiling once adds nothing.
 
 **One MathJax speech worker, probed; future work** (a page of 12 expressions per iframe, MathJax only, no viewer). Parked: the 20 MB budget is a goal for later, not a switch gate (2026-12-23), and the context menu below would need MathJax patched.
