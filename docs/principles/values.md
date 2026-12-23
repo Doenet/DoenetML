@@ -931,9 +931,8 @@ two-valued boolean keeps every "not answered yet" condition simple.
 
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
-**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #4476 (the
-cells core refuses a boolean comparing two lists), #3509 (the JavaScript core gives no warning at a
-math that doesn't parse).
+**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #3509 (the
+JavaScript core gives no warning at a math that doesn't parse).
 
 **Cases.**
 
@@ -1097,7 +1096,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3759"
-        reason: "a comparison in credit is NaN"
+        reason: "a comparison in credit isn't counted as 1 or 0, and the answer gets no credit"
         fails:
             - "after step 1 (submit): shows"
             - "after step 2 (typeMath): shows"
@@ -1322,7 +1321,7 @@ expectedFailures:
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
     cells:
-        ref: "#3838, #4455, #3645"
+        ref: "#3075, #4455, #3645"
         reason: "a name in a conditionalContent with no else gives a tag no info, a missing boolean is a blank, not false, and a label types a blank as LaTeX"
         fails:
             - "after the load: renders P1: label"
@@ -1569,8 +1568,8 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "true|true|false" }] } }
 expectedFailures:
     cells:
-        ref: "#3838, #4455, #4475"
-        reason: "a boolean made from a name in a conditionalContent with no else is a blank, and a function that holds a blank is a blank"
+        ref: "#4455, #4475"
+        reason: "a boolean that holds a missing one is a blank, and a function that holds a blank is a blank"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -1620,6 +1619,8 @@ doenetML: |
     <graph><vector name="A" tail="$M" head="(5,5)"/><vector name="B" head="$M"/><vector name="C" tail="$M" displacement="(1,1)"/><vector name="D" head="$M" tail="(0,0)" displacement="(1,1)"/><point name="E" coords="$M"/><vector name="F" displacement="$M"/><circle name="c" center="$M"/><circle name="d" center="$c.center"/></graph>
     <p name="p">$A|$B|$C|$E|$F</p><p name="q">$D</p>
 expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "(1,1)" }], renders: { c: { center: [null, null] }, d: { center: [null, null] } }, diagnostics: [{ level: warning, marks: 'head="$M"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "(2,1)|(3,4)|(1,1)|(3,4)|(3,4)" }, { name: q, shows: "(1,1)" }], renders: { c: { center: [3, 4] }, d: { center: [3, 4] } }, diagnostics: [{ level: warning, marks: 'head="$M"' }] } }
 expectedFailures:
     js:
         ref: "#3210"
@@ -1636,6 +1637,12 @@ expectedFailures:
             - 'after the load: no warning at "head=\"$M\""'
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
             - 'after the load: unexpected warning doenet-w0007 at "<vector name=\"D\"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders c: center"
+            - "after step 1 (typeMath): renders d: center"
+            - 'after step 1 (typeMath): no warning at "head=\"$M\""'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0007 at "<vector name=\"D\"'
 ```
 
 ```yaml case
@@ -1674,8 +1681,8 @@ steps:
     - { do: setBoolean, name: "r[1].bi", value: false, expect: { showsOf: [{ name: "r[1].p", shows: "false|true" }] } }
 expectedFailures:
     cells:
-        ref: "#4455"
-        reason: "a boolean of a missing one is a blank, and a change to the input bound to it is kept in what is saved"
+        ref: "#4455, #3462"
+        reason: "a boolean of a missing one is a blank, and the list entry the other input wrote is lost at a reload"
         fails:
             - "after the load: r[2].p shows"
             - "after step 1 (setBoolean): r[2].p shows"
@@ -1755,16 +1762,18 @@ name: a missing point, and a vector and shapes placed by one, aren't drawn, and 
 principle: VALUES-1.2
 doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><point name="P">(5,1)</point></case></conditionalContent></setup>
-    <graph><point name="Q" extend="$cc.P"/><vector name="v" displacement="$cc.P"/><polygon name="pg" vertices="(1,0) (0,0) $cc.P"/><lineSegment name="s" endpoints="(0,0) $cc.P"/><line name="l" through="(0,0) $cc.P"/><ray name="E" endpoint="(0,0)" through="$cc.P"/><ray name="F" direction="$cc.P" through="(1,1)"/><circle name="c" center="$cc.P"/><circle name="d" center="$c.center"/></graph>
+    <graph><point name="Q" extend="$cc.P"/><vector name="v" displacement="$cc.P"/><polygon name="pg" vertices="(1,0) (0,0) $cc.P"/><lineSegment name="s" endpoints="(0,0) $cc.P"/><line name="l" through="(0,0) $cc.P"/><ray name="E" endpoint="(0,0)" through="$cc.P"/><ray name="F" direction="$cc.P" through="(1,1)"/><circle name="c" center="$cc.P"/><circle name="d" center="$c.center"/><circle name="e" through="(1,0) $cc.P (0,1)"/><angle name="A" through="(1,0) (0,0) $cc.P"/></graph><p name="p">$A.degrees</p>
 expect:
-    renders: { Q: { coords: [null, null] }, v: { head: [null, null] }, pg: { vertices: [[1, 0], [0, 0], [null, null]] }, s: { endpoints: [[0, 0], [null, null]] }, l: { points: [[0, 0], [null, null]] }, E: { through: [null, null] }, F: { endpoint: [null, null] }, c: { center: [null, null] }, d: { center: [null, null] } }
+    showsOf: [{ name: p, shows: "＿" }]
+    renders: { Q: { coords: [null, null] }, v: { head: [null, null] }, pg: { vertices: [[1, 0], [0, 0], [null, null]] }, s: { endpoints: [[0, 0], [null, null]] }, l: { points: [[0, 0], [null, null]] }, E: { through: [null, null] }, F: { endpoint: [null, null] }, c: { center: [null, null] }, d: { center: [null, null] }, e: { center: [null, null] } }
     diagnostics: [{ level: info, marks: '<point name="Q" extend="$cc.P"/>' }]
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
-          renders: { Q: { coords: [5, 1] }, v: { head: [5, 1] }, pg: { vertices: [[1, 0], [0, 0], [5, 1]] }, s: { endpoints: [[0, 0], [5, 1]] }, l: { points: [[0, 0], [5, 1]] }, E: { through: [5, 1] }, F: { endpoint: [-4, 0] }, c: { center: [5, 1] }, d: { center: [5, 1] } }
+          showsOf: [{ name: p, shows: "11.31" }]
+          renders: { Q: { coords: [5, 1] }, v: { head: [5, 1] }, pg: { vertices: [[1, 0], [0, 0], [5, 1]] }, s: { endpoints: [[0, 0], [5, 1]] }, l: { points: [[0, 0], [5, 1]] }, E: { through: [5, 1] }, F: { endpoint: [-4, 0] }, c: { center: [5, 1] }, d: { center: [5, 1] }, e: { center: [2.5, 2.5] } }
 expectedFailures:
     js:
         ref: "#3235"
@@ -1777,9 +1786,10 @@ expectedFailures:
             - "after the load: renders l: points"
             - "after the load: renders E: through"
             - "after the load: renders F: endpoint"
+            - "after the load: renders e: center"
             - 'after the load: no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
     cells:
-        ref: "#3838"
+        ref: "#3075"
         reason: "a name in a conditionalContent with no else gives a tag no info"
         fails:
             - 'after the load: no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
@@ -2053,8 +2063,8 @@ steps:
               - { name: t, shows: "hi|3|none|3|x 3 y" }
 expectedFailures:
     cells:
-        ref: "#4486, #4491"
-        reason: "valueOnBlank isn't used by a text of a blank math, or by a math or an integer of a response"
+        ref: "#4491"
+        reason: "valueOnBlank isn't used by a math or an integer of a response"
         fails:
             - "after the load: m shows"
             - "after the load: g shows"
@@ -2383,7 +2393,7 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"H\"'
     cells:
         ref: "#3444"
-        reason: "a vector whose number of components is known only as the document runs is an error, content a value decides is a warning, not an info, and coordinates that differ in number beside a head have no warning"
+        reason: "a vector whose number of components is known only as the document runs is an error, so the head beside one isn't reported as ignored, and content a value decides is a warning, not an info"
         fails:
             - 'after the load: no info at "<vector name=\"A\" x=\"3\" y=\"4\">$l[1]</vector>"'
             - 'after the load: no info at "<vector name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</vector>"'
@@ -2434,7 +2444,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point of one coordinate whose x comes before its content is an error"
+        reason: "a point whose content is a math of one coordinate, beside an x, is an error"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "<point name=\"g\" x=\"1\"><math>5</math></point>"'
@@ -3347,8 +3357,8 @@ steps:
               - { level: warning, marks: <when>not 1</when> }
 expectedFailures:
     cells:
-        ref: "#4485, #3009"
-        reason: "in an attribute a number is read as true or false with no warning, a warning in a boolean marks its text alone, and credit shows before a submission"
+        ref: "#4485"
+        reason: "in a hide a number is read as true or false with no warning, and a warning in a boolean, a when or a condition marks its text alone"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<boolean>not 1</boolean>"'
