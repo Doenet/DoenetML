@@ -1086,7 +1086,9 @@ impl<'a> SourceReader<'a> {
 
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         match self.walk_ref_upto(ar, t, scope, m, None) {
-            Err(e @ Error::PathTooDeep(_)) => self.walk_value_text(ar, t, scope, m).ok_or(e),
+            Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => {
+                self.walk_value_text(ar, t, scope, m).ok_or(e)
+            }
             other => other,
         }
     }
@@ -1094,8 +1096,9 @@ impl<'a> SourceReader<'a> {
     /// A path too deep that ends on names of a math's or a number's
     /// own (`$Q.x.latex`, `$Q.x.latex.text`, `$Q.x.value`): the path
     /// before them, then its value's text or LaTeX (PROPERTIES-1.3,
-    /// #4417). None where the path before them is no math, number or
-    /// text, or a name after a text is no text's.
+    /// #4417). A point has no `latex` or `text` prop of its own: `$Q.latex`
+    /// is its coordinates' (#2987). None where the path before them is no
+    /// math, number or text, or a name after a text is no text's.
     fn walk_value_text(
         &self,
         ar: &mut Arenas,
@@ -1115,13 +1118,33 @@ impl<'a> SourceReader<'a> {
                     && matches!(d.strings.get(n).trim(), "latex" | "text" | "value")
             })
             .count();
-        // The path before them names a prop.
-        for k in 1..=trailing.min(names.len().saturating_sub(2)) {
+        for k in 1..=trailing.min(names.len().saturating_sub(1)) {
             let Ok(r) = self.walk_ref_upto(ar, t, scope, m, Some(names.len() - k)) else {
                 continue;
             };
-            ar.refs[r.index()].prop?;
-            let of_text = match self.ref_value_kind(ar, t, r)? {
+            // The path before them names a prop, or is a point.
+            let bare = ar.refs[r.index()].prop.is_none();
+            if bare && k != names.len() - 1 {
+                return None;
+            }
+            let kind = self.ref_value_kind(ar, t, r)?;
+            if bare {
+                // A point named directly: its default prop, its coordinates.
+                if kind != ValueKind::Point {
+                    return None;
+                }
+                let plan = &ar.refs[r.index()];
+                let Some(Step::Elem(e)) = plan.steps.last() else {
+                    return None;
+                };
+                if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+                    return None;
+                }
+                let ty = self.elem(self.template_up(t, plan.hops), *e).component_type;
+                let prop = RefProp::named(ty, ty.def().default_prop?)?;
+                ar.refs[r.index()].prop = Some(prop);
+            }
+            let of_text = match kind {
                 // A point's coordinates are the tuple of them.
                 ValueKind::Math | ValueKind::Number | ValueKind::Point => false,
                 ValueKind::Text => true,

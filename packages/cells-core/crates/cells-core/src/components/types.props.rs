@@ -1121,9 +1121,18 @@ impl ComponentType {
                 ("throughPoints", ListOf(Point)),
             ],
             BestFitLine => &[("points", ListOf(Point))],
-            Line | EquilibriumLine => &[
+            Line => &[
                 ("basedOnDirection", Is(Boolean)),
                 // Its equation (REFERENCES-2.2).
+                ("equation", Is(Math)),
+                ("points", ListOf(Point)),
+                ("endpoints", ListOf(Point)),
+                // Its equation's variables, `x` and `y` unless written: one
+                // math list, as a spreadsheet's hidden rows are (#2999).
+                ("variables", Is(Math)),
+            ],
+            EquilibriumLine => &[
+                ("basedOnDirection", Is(Boolean)),
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
