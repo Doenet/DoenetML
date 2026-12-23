@@ -8,22 +8,12 @@
  * `.doenet-document`, so the assertions below target that subtree.
  */
 
+import { loadPrototype } from "./prototype";
+
 // The prototype renderers do not emit name-based html ids the way the
 // `@doenet/doenetml` viewer does, so target the input/echoes structurally
 // within the prototype's `.doenet-document` wrapper.
 const inputSelector = ".doenet-document input.text-input";
-
-function loadPrototype(doenetML) {
-    cy.window().then((win) => {
-        win.postMessage(
-            {
-                doenetML,
-                usePrototype: true,
-            },
-            "*",
-        );
-    });
-}
 
 describe("Prototype textInput Tests", { tags: ["@group1"] }, function () {
     beforeEach(() => {

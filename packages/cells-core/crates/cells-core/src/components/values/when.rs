@@ -19,7 +19,7 @@ component! {
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),
         allowedErrorInNumbers: echo("0"),

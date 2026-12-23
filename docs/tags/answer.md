@@ -5828,13 +5828,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning, and a choice's credit written through a bound input is lost at a reload"
+        reason: "a choice's credit written through a bound input is lost at a reload"
         fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
-            - "after step 3 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
-            - "after step 9 (click): shows"
-            - "after step 11 (submit): $ans2.creditAchieved is"
             - "after a save and reload"
 ```
 
@@ -5862,13 +5857,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning; the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
         fails:
             - 'no error at "type=\"boolean\"'
             - 'no error at "type=\"text\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue='
-            - "after step 1 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue='
             - "after step 3 (click): shows"
             - "after a save and reload"
 ```

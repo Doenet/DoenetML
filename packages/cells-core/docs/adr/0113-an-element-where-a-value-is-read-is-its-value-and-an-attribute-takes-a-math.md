@@ -121,6 +121,28 @@ Decided refusals that stay: no element-wise operation on lists (a
   `text` and `fraction_input` specs, and the record's unit test
   (`an_element_no_group_takes_is_content`).
 
+## Amendment: a choice that is a value's whole content (2026-12-22)
+
+`<integer name="numP"><conditionalContent><case condition="$P.y < 0">$num2a</case><else>$num1a</else></conditionalContent></integer>`
+(unit-circle, venn) was refused: a choice is a composite, with no value of
+its own, and the math text refused it ("a `<conditionalContent>` inside
+math"). Now a reactive choice that is the whole content of an element
+reading a value or math text (`is_value_choice`) is built as a component
+of that element, never drawn, as a value element is. Its `choice` cell is
+a real one, planned as any conditional's.
+
+The element's value is the value of the case shown. Each case's content
+is read as the element's own children would be, and a choose by
+`choice + 1` picks among them, the missing value while no case holds
+(`Planning::plan_choice_value`). This is the same model as a choice shown
+as text (`PlanCtx::choice_shown`, CHOICES-1.3): one choice, its cell, and
+the holder picking among its cases' values.
+
+A case that names an element of its own is not read so: from the holder,
+a reference can't reach what a case holds. Such a choice, and a choice
+among other content (`<math>1 + <conditionalContent>…</conditionalContent></math>`),
+are refused as before.
+
 ## Open questions
 
 - **A composite inside a typed container.** Upstream PLACEMENT-1.1 shows its

@@ -303,10 +303,12 @@ function noAttemptsLeft(numAttemptsLeft: unknown): boolean {
 }
 
 /** Whether a core is the cells core, by what it sends: the cells core sends
- * an answer's and a container's `numSubmissions`, and no
- * `showCheckWork`. */
+ * a container's without `showCheckWork`, and an answer's with
+ * `delegateCheckWork`, which the JavaScript core's answer doesn't send (the
+ * cells core sends an answer's `showCheckWork` too, false under
+ * `autoSubmit`). */
 function isCells(props: Record<string, any>): boolean {
-    return !("showCheckWork" in props);
+    return !("showCheckWork" in props) || "delegateCheckWork" in props;
 }
 
 /** What a credit shows, as each core's renderer reads it: the JavaScript

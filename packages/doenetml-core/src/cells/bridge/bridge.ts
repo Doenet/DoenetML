@@ -83,6 +83,13 @@ export type ForceFlags = {
 };
 
 /** The names of `ForceFlags`. */
+/**
+ * The components scored as one block (the current core's
+ * `_blockScoredComponent`s): each submits and is numbered as an answer
+ * is (CORE-REQUESTS row 102).
+ */
+export const SCORED_BLOCKS = new Set(["matching", "pretzel", "cardSort"]);
+
 export const FORCE_FLAGS = [
     "forceDisable",
     "forceShowCorrectness",
@@ -271,7 +278,26 @@ export class CellsBridge {
     /** `answers`, found by a walk of the tree; cached until a rebuild. */
     _answers: number[] | null = null;
 
-    _findAnswers(): number[] {
+    /**
+     * What submits as an answer does, in document order: the answers and
+     * the components scored as one block (`SCORED_BLOCKS`, a `<matching>`),
+     * as the current core numbers and submits them (`numberAnswers`,
+     * `submitScoredComponentResponses`).
+     */
+    scored(): number[] {
+        if (this._scored) return this._scored;
+        this._scored = this._findAnswers(
+            (type) => type === "answer" || SCORED_BLOCKS.has(type),
+        );
+        return this._scored;
+    }
+
+    /** `scored`, cached until a rebuild. */
+    _scored: number[] | null = null;
+
+    _findAnswers(
+        which: (type: string) => boolean = (type) => type === "answer",
+    ): number[] {
         const t = this.table;
         t.sync();
         const out: number[] = [];
@@ -281,7 +307,13 @@ export class CellsBridge {
             const c = stack.pop()!;
             if (seen.has(c)) continue;
             seen.add(c);
-            if (t.componentType(c) === "answer") out.push(c);
+            const type = t.componentType(c);
+            if (which(type)) {
+                out.push(c);
+                // An answer or a block is a leaf: what is inside it is
+                // its own (`numberAnswers`).
+                if (type !== "answer") continue;
+            }
             const children = t.children(c);
             for (let i = children.length - 1; i >= 0; i--) {
                 const child = children[i];
@@ -289,7 +321,7 @@ export class CellsBridge {
             }
         }
         for (let c = 0; c < t.length; c++) {
-            if (!seen.has(c) && t.componentType(c) === "answer") out.push(c);
+            if (!seen.has(c) && which(t.componentType(c))) out.push(c);
         }
         return out;
     }
@@ -328,6 +360,7 @@ export class CellsBridge {
             this._readDiagnostics();
             this._interactive = null;
             this._answers = null;
+            this._scored = null;
             this._componentById.clear();
             this._idByComponent.clear();
             this._assignIds();
