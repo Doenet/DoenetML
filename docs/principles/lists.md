@@ -7300,9 +7300,9 @@ expectedFailures:
 `<indexOf>` the place of the target among the items, both counted from 1. A target that has no
 place gives `0`: for `<indexOf>`, one that isn't among the items; for `<searchSorted>`, one that
 takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>` target written in
-the DoenetML that can never have a place is a warning at load, at `target`. A `<searchSorted>`
-target that doesn't parse (TYPES-2.6) has only that warning, at `target`: having no place follows
-from the one cause (DIAGNOSTICS-2.4).
+the DoenetML that can never have a place is a warning at load, at `target`. A target of either tag
+that doesn't parse (TYPES-2.6) has one warning, at `target`, the text that causes it: having no
+place follows from that one cause (DIAGNOSTICS-2.4).
 
 **Examples.**
 

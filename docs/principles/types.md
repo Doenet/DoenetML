@@ -1361,7 +1361,9 @@ is never such a mix.
 - In an `<answer>`'s awards, plain text is read as the answer's type: ANSWERS-1.3.
 - A `<sort>` or `<shuffle>` of components of more than one type, and a `type` written on one: LISTS-2.5.
 - How text is cut into pieces: LISTS-1.6.
-- A `<searchSorted>` target that doesn't parse has its one warning at `target`: LISTS-2.12.
+- A `target` of `<searchSorted>` or `<indexOf>` that doesn't parse has its one warning at `target`,
+  the text that causes it (DIAGNOSTICS-2.4), not at the tag: LISTS-2.12. "At the tag" is for a
+  piece of the tag's content, which has nothing smaller to mark.
 
 **Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, LISTS-2.12, REPEATS-2.1, ANSWERS-1.3.
 
@@ -1572,7 +1574,7 @@ expect:
         - { name: o3, shows: "b, a + ＿" }
         - { name: o4, shows: "4, 1, 2, 3" }
     diagnostics:
-        - { level: warning, marks: '<indexOf target="x²">＿ y</indexOf>' }
+        - { level: warning, marks: 'target="x²"' }
         - { level: warning, marks: '<indexOf target="y ＿">x² y</indexOf>' }
         - { level: warning, marks: '<tally>x² ＿ x</tally>' }
         - { level: warning, marks: '<tally categories="＿">x² ＿ $e</tally>' }
@@ -1610,7 +1612,7 @@ steps:
               - { name: o3, shows: "b, a + ＿" }
               - { name: o4, shows: "4, 1, 2, 3" }
           diagnostics:
-              - { level: warning, marks: '<indexOf target="x²">＿ y</indexOf>' }
+              - { level: warning, marks: 'target="x²"' }
               - { level: warning, marks: '<indexOf target="y ＿">x² y</indexOf>' }
               - { level: warning, marks: '<tally>x² ＿ x</tally>' }
               - { level: warning, marks: '<tally categories="＿">x² ＿ $e</tally>' }
@@ -1636,7 +1638,6 @@ expectedFailures:
             - 'after the load: no warning at "target=\"x²\""'
             - "after step 1 (reload): s1 shows"
             - 'after step 1 (reload): no warning at "target=\"x²\""'
-            - 'after the load: no warning at "<indexOf target=\"x²\">＿ y</indexOf>"'
             - 'after the load: no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
             - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
             - 'after the load: no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
@@ -1647,7 +1648,6 @@ expectedFailures:
             - 'after the load: no warning at "<sort>x² 1 ＿ a</sort>"'
             - 'after the load: no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'after the load: no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
-            - 'after step 1 (reload): no warning at "<indexOf target=\"x²\">＿ y</indexOf>"'
             - 'after step 1 (reload): no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
             - 'after step 1 (reload): no warning at "<tally>x² ＿ x</tally>"'
             - 'after step 1 (reload): no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
@@ -1726,6 +1726,8 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
             - 'after the load: unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
+            - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
+            - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
 ```
 
 ---
