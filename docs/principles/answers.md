@@ -419,8 +419,8 @@ expectedFailures:
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
     cells:
-        ref: "#2991"
-        reason: "numResponses is unknown; no warning at a forAnswer naming what isn't an answer (#3686)"
+        ref: "#3686"
+        reason: "no warning at a forAnswer naming what isn't an answer"
         fails:
             - 'after the load: no warning at "forAnswer=\"$m\"'
             - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
@@ -947,17 +947,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$t.currentResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-    cells:
-        ref: "#4551"
-        reason: "an index after the one response is refused"
-        fails:
-            - 'after the load: t1 shows'
-            - 'after the load: no error at "$t.submittedResponse[1]'
-            - 'after the load: no error at "$t.currentResponse[1]'
-            - 'after step 1 (typeMath): no error at "$t.submittedResponse[1]'
-            - 'after step 1 (typeMath): no error at "$t.currentResponse[1]'
-            - 'after step 2 (submit): no error at "$t.submittedResponse[1]'
-            - 'after step 2 (submit): no error at "$t.currentResponse[1]'
 ```
 
 ```yaml case
@@ -993,18 +982,13 @@ expectedFailures:
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
     cells:
         ref: "#4551"
-        reason: "an index after the one response is refused"
+        reason: "the index is read now, but after a choice or a submit the entry it gives isn't the one the choices selected give"
         fails:
             - 'after step 1 (choose): c shows'
             - 'after step 2 (submit): c shows'
             - 'after step 2 (submit): s shows'
             - 'after step 3 (reload): c shows'
             - 'after step 3 (reload): s shows'
-            - 'after the load: e shows'
-            - 'after the load: no error at "$a.submittedResponse[2][1]'
-            - 'after step 1 (choose): no error at "$a.submittedResponse[2][1]'
-            - 'after step 2 (submit): no error at "$a.submittedResponse[2][1]'
-            - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]'
 ```
 
 ```yaml case
@@ -3291,13 +3275,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
+        reason: "a point's xs as an answer's content (q17) isn't compared as the list it is"
         fails:
-            - 'after step 70 (submit): $q13.creditAchieved is'
-            - 'after step 74 (submit): $q14.creditAchieved is'
             - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
-            - 'after step 144 (submit): $q30.creditAchieved is'
-            - 'after step 146 (submit): $q30.creditAchieved is'
 ```
 
 ```yaml case
@@ -5201,8 +5181,8 @@ expect:
         - { level: error, marks: <Award name="aw4" copyWithState="$aw"/>, code: doenet-e0002 }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "the answer, which has nothing to check, draws as an answer with its button, where an empty box is expected"
+        ref: "ADR 0130"
+        reason: "an answer whose awards are all unknown tags draws as an answer with its button, where the JavaScript core draws only its input"
         fails:
             - "after the load: shows"
 ```

@@ -603,6 +603,7 @@ impl Outlining<'_> {
         // its extend's reference, else the references it holds (ADR 0098,
         // #2982); a `<list>` is one response, its list of values (#3668).
         let mut list_responses: Vec<(ElemId, NodeId)> = Vec::new();
+        let mut entry_lists: Vec<(ElemId, NodeId, ElemId)> = Vec::new();
         for form in &forms {
             let Some((_, w_el)) = form.when else {
                 continue;
@@ -636,22 +637,33 @@ impl Outlining<'_> {
                 if written.trim().eq_ignore_ascii_case("false") {
                     continue;
                 }
-                // Of maths or numbers: one math holding the list. A list
-                // of texts or booleans names its references, as before.
+                // Of maths or numbers: one math holding the list. Of texts
+                // written as references: one response of its entries
+                // (#3668). Otherwise (a list of booleans, whose entries a
+                // response's cells don't type) it names its references.
                 if d.str(n) == "list"
                     && let Some(x) = self.rd().value_elem(t, n)
-                    && matches!(
-                        self.outlined(t).elems[x.index()]
-                            .component_type
-                            .list_entry(),
-                        Some(
-                            crate::components::EntryKind::Math
-                                | crate::components::EntryKind::Number
-                        )
-                    )
                 {
-                    list_responses.push((x, n));
-                    continue;
+                    use crate::components::EntryKind;
+                    match self.outlined(t).elems[x.index()]
+                        .component_type
+                        .list_entry()
+                    {
+                        Some(EntryKind::Math | EntryKind::Number) => {
+                            list_responses.push((x, n));
+                            continue;
+                        }
+                        Some(EntryKind::Text)
+                            if d.children(n).iter().any(|&c| d.kind(c) == NodeKind::Macro)
+                                && d.children(n).iter().all(|&c| {
+                                    d.kind(c) == NodeKind::Macro || self.rd().is_blank(c)
+                                }) =>
+                        {
+                            entry_lists.push((x, n, form.e));
+                            continue;
+                        }
+                        _ => {}
+                    }
                 }
                 let from = match d.attr_peek(n, "extend") {
                     Some(e) => d.attr_children(e).to_vec(),
@@ -666,7 +678,7 @@ impl Outlining<'_> {
         }
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
-        let selects = !names.is_empty() || !list_responses.is_empty();
+        let selects = !names.is_empty() || !list_responses.is_empty() || !entry_lists.is_empty();
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].written();
             names.extend(d.children(node).iter().map(|&n| (k, n)));
@@ -904,6 +916,24 @@ impl Outlining<'_> {
         for (x, n) in list_responses {
             let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
             self.add_value_response(t, e, p);
+        }
+        // Each `<list isResponse>` of texts written as references, one
+        // response of its entries, one reference each.
+        for (x, n, scope) in entry_lists {
+            let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
+            let mut items = Vec::new();
+            for &c in d.children(n) {
+                if d.kind(c) == NodeKind::Macro {
+                    items.push(Reader::new(self.dast, &self.settled).plan_ref(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        c,
+                    )?);
+                }
+            }
+            let r = self.add_value_response(t, e, p);
+            self.settled.entry_responses.insert((t, r), items);
         }
         // A reference through an index that no when reads is no response
         // (ANSWERS-2.1, #3679), but where `<considerAsResponses>` names it:

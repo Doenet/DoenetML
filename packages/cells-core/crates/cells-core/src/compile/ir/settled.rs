@@ -143,6 +143,10 @@ pub(in crate::compile) struct Settled {
     /// each reference its body makes with the `response` made for it in
     /// that template, a response per iteration.
     pub(in crate::compile) considered_repeats: HashMap<(TemplateId, ElemId), Vec<ConsideredRepeat>>,
+    /// By (template, response), the references to the entries of a list
+    /// of texts marked isResponse that the response records, one entry
+    /// each (#3668).
+    pub(in crate::compile) entry_responses: HashMap<(TemplateId, ElemId), Vec<RefId>>,
     /// By (template, answer), the inputs outside it that name it with
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.

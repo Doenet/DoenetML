@@ -257,6 +257,10 @@ pub enum AttrKind {
         /// Points in the plane: one of three coordinates loses its third,
         /// with a warning at the attribute (a rectangle's corners, #2989).
         planar: bool,
+        /// Points in space: one of three coordinates keeps its third, and
+        /// one of two beside it is given a third of 0, with a warning at
+        /// the attribute (ADR 0137, #4072).
+        spatial: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source

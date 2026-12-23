@@ -17,7 +17,7 @@ impl Op {
     /// Whether the operator gives an input back as it is, so a symbolic
     /// number it passes on stays one (#3441).
     #[inline(always)]
-    fn keeps_symbolic(&self) -> bool {
+    pub fn keeps_symbolic(&self) -> bool {
         matches!(
             self,
             Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..)

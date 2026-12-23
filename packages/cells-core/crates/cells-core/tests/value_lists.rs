@@ -223,3 +223,26 @@ fn a_conditional_with_no_else_in_math_is_the_shown_case() {
         "(1, 2) x + 1"
     );
 }
+
+/// A relation written as an entry of a math list is that equation, as a
+/// `<math>` holding it is, not the blank (ANSWERS-1.8): an award of a
+/// list of equations grades a list of them entered, in any order when
+/// unordered.
+#[test]
+fn an_equation_written_in_a_math_list_is_that_equation() {
+    let doc = load(r#"<p name="p"><list type="math">x=1 y=2</list></p>"#).unwrap();
+    assert_eq!(common::text(&doc, "p"), "x = 1, y = 2");
+    let mut doc = load(
+        r#"<answer name="a"><award><list type="math" unordered>x=1 y=2</list></award></answer>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    let input = doc.answer_inputs(a)[0];
+    for (typed, credit) in [("x=1,y=2", 1.0), ("y=2,x=1", 1.0), ("x=1", 0.0)] {
+        let h = doc.parse_math_for(input, typed).unwrap();
+        doc.act(input, "updateImmediateValue", &[h]);
+        doc.act(input, "updateValue", &[]);
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{typed}");
+    }
+}
