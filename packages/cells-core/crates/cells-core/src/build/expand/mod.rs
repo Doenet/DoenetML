@@ -218,6 +218,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The slots of the operators derived props are, made where a
     /// reference is resolved, by what they hold (ADR 0127).
     pub(in crate::build) derived: HashMap<SlotId, ValueType>,
+    /// The words the `StyleText` operators made where a reference to a
+    /// style's text prop is resolved pick among (ADR 0126), by `list`.
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -321,6 +324,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) consts: HashMap<u64, SlotId>,
     /// The slots a `fixed` holds, each with a flag slot.
     pub(in crate::build) holds: Vec<(SlotId, SlotId)>,
+    /// The words `StyleText` operators pick among (ADR 0126).
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// Essential math slots seeded from another slot's value when first
     /// built: (slot, source slot).
     pub(in crate::build) seeds: Vec<(SlotId, SlotId)>,
@@ -412,6 +417,7 @@ impl<'c> Builder<'c> {
             slot_scope,
             counted_slots,
             author_ops,
+            style_texts,
             ..
         } = self;
         Expanded {
@@ -437,6 +443,7 @@ impl<'c> Builder<'c> {
             missing,
             consts,
             holds,
+            style_texts,
             seeds,
             seed_entries,
             copied_seeds,
@@ -710,6 +717,7 @@ impl<'c> Builder<'c> {
             shown_stand_ins: HashMap::default(),
             missing: None,
             derived: HashMap::default(),
+            style_texts: Vec::new(),
             consts: HashMap::default(),
             holds: Vec::new(),
             seeds: Vec::new(),
