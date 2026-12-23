@@ -8270,13 +8270,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015, #4278"
-        reason: "a reference to a collect is refused, and a choice counts the hidden entry"
+        reason: "a reference to a collect has no value a text can show, and a list's text keeps an entry hidden by a hide that is a reference"
         fails:
-            - 'after the load: $c2.text is'
-            - 'after step 1 (setBoolean): $c1.text is'
-            - 'after step 1 (setBoolean): $c2.text is'
-            - 'after step 1 (setBoolean): $c4.text is'
+            - 'after the load: $c2.text is ["＿"], expected "y"'
             - 'after the load: unexpected warning doenet-w0203 at "$cr"'
+            - 'after step 1 (setBoolean): $c1.text is ["a, b"], expected "b"'
+            - 'after step 1 (setBoolean): $c2.text is ["＿"], expected "y"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$cr"'
             - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "$cr"'
 ```
