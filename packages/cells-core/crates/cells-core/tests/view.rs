@@ -4813,3 +4813,23 @@ fn a_label_changed_through_an_input_is_redrawn() {
         assert_eq!(state["labelForGraph"], "N", "{name}");
     }
 }
+
+/// A `prefillLatex` naming a `<math>` or an `<m>` shows, in the box, the
+/// LaTeX the element writes, as a literal one shows as written; an `<m>`
+/// that can't be read still shows its LaTeX, though the value is blank
+/// (#2996).
+#[test]
+fn a_prefill_latex_naming_an_element_shows_its_latex() {
+    let doc = load(
+        r#"<math name="u" format="latex" hide>A \cup B</math><m name="um" hide>A \cup B</m><setup><m name="h">\frac{a}{b} \hat{f}(x)</m></setup>
+           <mathInput name="a" prefillLatex="$u"/><mathInput name="b" prefillLatex="$um"/><mathInput name="c" prefillLatex="$h"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "a"))["latex"], r"A \cup B");
+    assert_eq!(props(element(&root, &v, &doc, "b"))["latex"], r"A \cup B");
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["latex"],
+        r"\frac{a}{b} \hat{f}(x)"
+    );
+}
