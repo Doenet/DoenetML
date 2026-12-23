@@ -2095,7 +2095,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a warning or silent, and a blank, not an error"
+        reason: "each is an error, but shows a blank, not an error box"
         fails:
             - "after the load: p1 shows"
 ```
@@ -3759,8 +3759,8 @@ expectedFailures:
             - 'after the load: no warning at "$s"'
             - 'after the load: no warning at "$q"'
     cells:
-        ref: "#3796, #4315"
-        reason: "each is an error, with an error box"
+        ref: "#3015, #3796"
+        reason: "a reference to a repeat or a selection of several in a number is an error, with an error box"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$r"'

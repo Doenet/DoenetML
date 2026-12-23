@@ -610,7 +610,7 @@ expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }
 expectedFailures:
     cells:
         ref: "#2965"
-        reason: "a matrix and a math input have no matrix property"
+        reason: "a matrix and a matrix input have no matrix property"
         fails:
             - "after the load: r shows"
             - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[2][1]"'
@@ -1437,8 +1437,8 @@ expectedFailures:
             - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
             - 'after step 2 (reload): unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
     cells:
-        ref: "#3731"
-        reason: "the value of a choice input of maths is a text"
+        ref: "#3731, #4547"
+        reason: "the value of a choice input of maths is a text, and an index into a text gives it, with no error"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"

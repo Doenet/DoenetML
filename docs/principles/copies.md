@@ -1667,7 +1667,7 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"plg\"'
     cells:
         ref: "#4255"
-        reason: "a constraint in a copy of a list of points is an invalid child"
+        reason: "the points are constrained, but a warning says the constraint is an invalid child"
         fails:
             - 'after the load: unexpected warning doenet-w0107 at "<list name=\"plg\"'
 ```

@@ -860,7 +860,7 @@ expect: { shows: "2|2 + 1|3 (1, 2)1" }
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a bare reference to a group or a conditionalContent in a number or a math is an error"
+        reason: "a bare reference to a group or a conditionalContent in a number is an error"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'

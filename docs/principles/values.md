@@ -3842,7 +3842,7 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#4317"
-        reason: "a sum with a boolean is NaN and an isInteger of one is true, with no warning"
+        reason: "a sum with a boolean is a blank, not one that holds a blank, and an isInteger of one is true, with no warning"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "$b"'

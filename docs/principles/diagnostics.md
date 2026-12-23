@@ -2603,7 +2603,7 @@ or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<sli
 `step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
-#4483 (`isResponse=" "` is read as false, with no warning).
+#4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`).
 
 **Cases.**
 
