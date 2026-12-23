@@ -310,12 +310,13 @@ impl SourceReader<'_> {
             return !self.evaluation_inlines(n);
         }
         // A select that picks one is its pick, read as a value
-        // (PLACEMENT-1.1): `1 + <select>…</select>`.
+        // (PLACEMENT-1.1): `1 + <select>…</select>`; one that picks a
+        // literal number of several, the list of its picks (#3668).
         if tag == "select"
-            && self
-                .dast
-                .attr_peek(n, "numToSelect")
-                .is_none_or(|a| self.attr_text(a).is_some_and(|s| s.trim() == "1"))
+            && self.dast.attr_peek(n, "numToSelect").is_none_or(|a| {
+                self.attr_text(a)
+                    .is_some_and(|s| s.trim().parse::<u32>().is_ok_and(|k| k >= 1))
+            })
         {
             return true;
         }

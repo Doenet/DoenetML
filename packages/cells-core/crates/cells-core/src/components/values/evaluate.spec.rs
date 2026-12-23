@@ -126,4 +126,18 @@ spec! {
                   <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // Its text, LaTeX and shape, as a `<math>`'s: the current core's
+    // `<evaluate>` is one (#2866).
+    case "its text and shape read back as a math's" {
+        doenet r#"<function name="f">x^2</function><evaluate name="e" function="$f" input="2"/>
+                  <function name="g">(x,2x)</function><evaluate name="v" function="$g" input="2"/>
+                  <text name="et">$e.text</text><text name="vt">$v.text</text><text name="vl">$v.latex</text>
+                  <number name="r" extend="$v.numRows"/><number name="c" extend="$v.numColumns"/>
+                  <number name="d" extend="$v.numDimensions"/><number name="er" extend="$e.numRows"/>"#;
+        expect {
+            "et.value" = "4", "vt.value" = "(2, 4)", "vl.value" = "\\left( 2, 4 \\right)",
+            "r.value" = 2, "c.value" = 1, "d.value" = 2, "er.value" = 1,
+        }
+    }
 }

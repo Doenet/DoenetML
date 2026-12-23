@@ -279,6 +279,15 @@ describe("The screening check (fixtures)", () => {
         ).toMatch(/line 11/);
     });
 
+    it("lists a test whose name is written with a type by the name inside it", () => {
+        const withType = `${source}\nfor (const what of names) it(what as string, async () => {});`;
+        expect(testsInSource(withType, testFile).tests.at(-1)).eqls({
+            line: 11,
+            name: "what",
+            tags: [],
+        });
+    });
+
     describe("a test named by a template or by it.each, and tags written as an expression", () => {
         const more = [
             source,

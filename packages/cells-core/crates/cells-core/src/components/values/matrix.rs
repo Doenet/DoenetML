@@ -55,6 +55,9 @@ component! {
     alternate_names {
         matrix: value,
     }
+    // How it is typeset, inline or display: its view's, as a `<math>`'s
+    // (#2866).
+    presentation { renderMode }
     // Of several `<math>` children, the last (REFERENCES-1.7).
     read_once { Label, ShortDescription, Math }
     attributes {

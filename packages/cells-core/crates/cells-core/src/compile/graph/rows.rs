@@ -4,7 +4,6 @@
 //! decision 4); an entry that is the list's element child as it stands is
 //! that child.
 
-use super::walk::At;
 use super::*;
 
 /// Stamping, rows: the entries of a list as components.
@@ -24,40 +23,13 @@ impl<'c> Stamp<'c> {
                 continue;
             }
             self.context = self.c.plans.templates[t.index()].row(e).node;
-            let entries = &self.c.plans.templates[t.index()].plan(e).entry_elems;
-            let elems: Vec<(u32, Comp)> = entries
+            let elems: Vec<(u32, Comp)> = self.c.plans.templates[t.index()]
+                .plan(e)
+                .entry_elems
                 .iter()
-                .filter_map(|&(k, x)| match x {
-                    EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
-                    EntryOf::StyleOf(_) => None,
-                })
-                .collect();
-            let styles: Vec<(u32, RefId)> = entries
-                .iter()
-                .filter_map(|&(k, x)| match x {
-                    EntryOf::StyleOf(p) => Some((k, p)),
-                    EntryOf::Elem(_) => None,
-                })
+                .map(|&(k, x)| (k, Comp::Elem(t, x)))
                 .collect();
             let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
-            // A row a reference gives takes the style of what it names
-            // (`EntryOf::StyleOf`), as the build gives it.
-            for (k, p) in styles {
-                let Some(&row) = kids.get(k as usize) else {
-                    continue;
-                };
-                let (At::Comp(of), None, _) = self.resolve(p, t) else {
-                    continue;
-                };
-                let ty = self.component_type(row);
-                if self.component_type(of) != ty {
-                    continue;
-                }
-                if let Some(pi) = ty.style_prop() {
-                    let (s, from) = (self.slot(row, pi), self.slot(of, pi));
-                    self.set(s, Def::Alias(from));
-                }
-            }
             self.elem_children.insert((t, e), kids);
         }
     }

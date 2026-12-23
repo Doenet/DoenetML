@@ -32,6 +32,10 @@ component! {
     props {
         value: by_planner { text, rendered },
         basedOnNumber: by_planner,
+        // Its text read as math, and that math's number, as a `<text>`'s
+        // (#2866); made only where read (ADR 0127).
+        math: by_planner { derived, expr_of: math },
+        number: by_planner { derived },
         // Attributes read back as the current core shows them (ADR 0124).
         isLatex: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
@@ -90,9 +94,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             )
         }
     };
+    let (math, number) = super::text::math_of_text(ctx, &mut wiring, at.value);
     wiring.set_planned(Planned {
         value,
         basedOnNumber: based_on_number,
+        math,
+        number,
     });
     Ok(wiring)
 }

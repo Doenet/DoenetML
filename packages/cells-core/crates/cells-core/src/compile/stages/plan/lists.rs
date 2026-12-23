@@ -252,6 +252,28 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether reference `q` of template `t` names, by a path of names
+    /// alone and read whole, a repeat (a structural sequence among them) or
+    /// a collect: a collection whose count is a cell, which an operator
+    /// listing its operands lists as the live entries of a capped list.
+    fn live_collection(&self, t: TemplateId, q: RefId) -> bool {
+        let plan = &self.ar.refs[q.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        matches!(
+            self.rd.referent_row(rt, x).body,
+            Body::Repeat { .. } | Body::Collect { .. }
+        )
+    }
+
     /// How many entries value list `x` of template `t` has, when its
     /// record tells: one per piece of text, the entries each reference and
     /// element child among its children contributes, less as many as its
@@ -289,6 +311,23 @@ impl<'a> Planning<'a> {
         // referent's, merged into its record).
         if let Some(count) = el.component_type.def().static_count {
             return count(record);
+        }
+        // A list that lists the items of a collection among its operands
+        // as entries of a capped list (ADR 0129, amended): no count the
+        // record tells, so a reference to it is one value of its live
+        // entries, as a selection's of a computed count is.
+        if el.component_type.live_len().is_some() {
+            let pieces = match el.component_type.def().counted_entries {
+                Some(counted) => (counted.pieces)(record),
+                None => record.list_pieces().to_vec(),
+            };
+            let live = pieces.iter().any(|piece| match piece {
+                ListPiece::Reference(q) | ListPiece::Element(q) => self.live_collection(t, *q),
+                _ => false,
+            });
+            if live {
+                return None;
+            }
         }
         visiting.push((t, x));
         // A sequence counted from an attribute's entries (ADR 0078).
@@ -769,12 +808,7 @@ impl<'a> Planning<'a> {
                                 && stands_as_row(self.rd.owned_row(t, e, *x).component_type, row)
                                 && k < n
                             {
-                                rows.push((k as u32, EntryOf::Elem(*x)));
-                            } else if let (ListPiece::Reference(_), None, true) =
-                                (piece, plan.prop, plan.entries.is_empty())
-                                && k < n
-                            {
-                                rows.push((k as u32, EntryOf::StyleOf(*q)));
+                                rows.push((k as u32, *x));
                             }
                             1
                         }
