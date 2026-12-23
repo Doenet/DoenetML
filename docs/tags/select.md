@@ -108,7 +108,7 @@ expect: { shows: "«a» «b» «a» «b»" }
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: 'a bare $s of a select of several is refused (cells-banned: it needs an index)'
+        reason: "a bare $s of a select of several is refused (cells-banned: it needs an index)"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -426,7 +426,7 @@ expect: { shows: "«a», «p», «q», «r», «s» «p», «q», «r», «s» |
 expectedFailures:
     cells:
         ref: "#3901"
-        reason: "a <repeat> named in an option is refused (\"a <repeat> in a branch interface\"), so the select is an error box and every path through it a blank"
+        reason: 'a <repeat> named in an option is refused ("a <repeat> in a branch interface"), so the select is an error box and every path through it a blank'
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -462,7 +462,7 @@ expect: { shows: "«a» true" }
 expectedFailures:
     cells:
         ref: "#3899"
-        reason: "the select is refused: \"the children of <select> must be <option> elements\""
+        reason: 'the select is refused: "the children of <select> must be <option> elements"'
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"s\"><setup>'

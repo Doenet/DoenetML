@@ -784,17 +784,9 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
     ) {
         let plan = &ar.refs[r.index()];
-        // An entry of an input's value or of a derived prop's (a math
-        // input's `vector[$i]`, its `matrix[$i]`) is no list's: its length
-        // is the value's, which the current core reports nothing for
-        // (#2996).
-        let derived = plan.prop.is_some_and(|rp| {
-            rp.of.is_input() || matches!(rp.sel, crate::components::PropSel::Derived { .. })
-        });
         let indices = plan
             .entries
             .iter()
-            .filter(|e| !(derived && e.in_handle()))
             .map(|e| &e.index)
             .chain(plan.steps.iter().filter_map(|s| match s {
                 Step::Iter(ip) | Step::Item(_, ip) => Some(ip),
@@ -2371,13 +2363,18 @@ impl<'a> SourceReader<'a> {
                 }
                 // `$l[k].hide`: a property of an entry the author wrote as
                 // a component, at a literal place among the list's
-                // children, is that component's (LISTS-1.5).
+                // children, is that component's (LISTS-1.5); and `$l[k]`
+                // alone, of one that writes its `hide`, a reference to it,
+                // hidden while it is (#2982).
                 if prop.is_none()
-                    && i + 1 < parts.len()
                     && let Some(kids) = self.authored_entries(cur_t, e)
                     && let Some(k) = self
                         .plan_index(ar, t, scope, expr, display)?
                         .entry_in(kids.len())
+                    && (i + 1 < parts.len() || {
+                        let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
+                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
+                    })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
                     at = At::Elem(kids[k - 1]);
@@ -3264,6 +3261,12 @@ impl<'a> SourceReader<'a> {
             }
         }
         (kinds.len() > 1).then(|| kinds.join(", "))
+    }
+
+    /// The reference adder `e` of template `t` has to the count of the
+    /// children it adds, when its target is static (ADR 0138).
+    pub(in crate::compile) fn added_count_ref(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.added.get(&(t, e)).copied()
     }
 
     /// The one element wrapper `e` of template `t` holds and stands for

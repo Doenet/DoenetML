@@ -165,7 +165,14 @@ impl Outlining<'_> {
                 };
                 let rt = self.rd().template_up(t, plan.hops);
                 let ty = self.outlined(rt).elems[x.index()].component_type;
-                if ty.list_entry().is_none() || ty.lists_items() {
+                // A list of values, or a repeat (a structural sequence
+                // among them) or a collect, whose items are a capped list
+                // of targets (ADR 0129, amended).
+                let collection = matches!(
+                    self.outlined(rt).elems[x.index()].body,
+                    Body::Repeat { .. } | Body::Collect { .. }
+                );
+                if !collection && (ty.list_entry().is_none() || ty.lists_items()) {
                     continue;
                 }
                 crate::compile::read::record_read(&mut self.work.reads, t, e, p);

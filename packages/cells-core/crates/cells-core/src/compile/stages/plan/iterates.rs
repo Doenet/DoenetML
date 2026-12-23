@@ -69,6 +69,46 @@ impl<'a> Planning<'a> {
         let Body::Repeat { template: sub } = self.rd.own_row(t, e).body else {
             unreachable!("a functionIterates has a body template")
         };
+        // No `numIterates`: an error at the tag, and no iterates (its
+        // default 0). One below 0, written, an error at it, and none
+        // either; the clamp makes it 0 (#4299).
+        match d.attr(el, "numIterates") {
+            None => self.ar.error_at(
+                el,
+                &Error::IteratesCannot(
+                    "<functionIterates> needs `numIterates`, how many iterates it makes: it has none"
+                        .into(),
+                ),
+            ),
+            Some(a) => {
+                if let Some(text) = self.rd.attr_text(a)
+                    && text.trim().parse::<f64>().is_ok_and(|v| v < 0.0)
+                {
+                    self.ar.error_at(
+                        el,
+                        &Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        },
+                    );
+                }
+            }
+        }
+        // No `function`: an error at the tag, and no iterates (#4299).
+        if d.attr(el, "function").is_none() {
+            self.ar.error_at(
+                el,
+                &Error::IteratesCannot(
+                    "<functionIterates> needs `function`, the function it iterates: it has no iterates"
+                        .into(),
+                ),
+            );
+            // Its initial value is read all the same, so it is no
+            // attribute nothing reads.
+            let _ = self.plan_initial_value(t, scope, el, 1);
+            self.plan_blank_iterates(t, e, sub, true);
+            return Ok(());
+        }
         let fm = self.attr_macro(el, "functionIterates", "function")?;
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, fm)?;
         self.rd.referent_type(
@@ -99,12 +139,39 @@ impl<'a> Planning<'a> {
             Some(entries) if entries.len() > 1 => entries.len(),
             _ => 1,
         };
-        if n != vars.len() || n > MAX_TUPLE {
+        if n > MAX_TUPLE || vars.len() > MAX_TUPLE {
             return Err(Error::Unsupported(format!(
-                "iterating a function of {} variables with {} values (they must match, at most {MAX_TUPLE})",
+                "iterating a function of {} variables with {} values (at most {MAX_TUPLE})",
                 vars.len(),
                 n
             )));
+        }
+        // As many outputs as inputs, and an initial value written with as
+        // many entries: else an error at `function`, and each iterate a
+        // blank (#4299).
+        let written_initial = self.written_initial_entries(t, scope, el)?;
+        if n != vars.len() || written_initial.is_some_and(|m| m != n) {
+            let why = if n != vars.len() {
+                format!(
+                    "the function has {} inputs and {} outputs, so it can't be iterated: each iterate is a blank",
+                    vars.len(),
+                    n
+                )
+            } else {
+                format!(
+                    "the function has {n} inputs, and the initial value {} entries: each iterate is a blank",
+                    written_initial.unwrap_or(0)
+                )
+            };
+            self.ar.error_at(
+                el,
+                &Error::AtAttr {
+                    attr: "function".into(),
+                    error: Box::new(Error::IteratesCannot(why)),
+                },
+            );
+            self.plan_blank_iterates(t, e, sub, false);
+            return Ok(());
         }
         // The initial value's entries, in its table.
         let firsts = self.plan_initial_value(t, scope, el, n)?;
@@ -222,6 +289,70 @@ impl<'a> Planning<'a> {
         }
         self.tables[sub.index()].plans[0].props = prop::tuple::props_of(entries);
         Ok(())
+    }
+
+    /// `<functionIterates>` `e` of template `t` with blank iterates, its
+    /// body `sub`: none at all with `none` (its count 0), else as many as
+    /// its count, each a blank (#4299).
+    fn plan_blank_iterates(&mut self, t: TemplateId, e: ElemId, sub: TemplateId, none: bool) {
+        let ports = function_iterates::Props::PORTS;
+        let blank = Source::constant(crate::program::MISSING);
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        for port in [
+            ports.initialEntry1,
+            ports.initialEntry2,
+            ports.initialEntry3,
+            ports.initialEntry4,
+            ports.initialEntry5,
+            ports.initialEntry6,
+            ports.initialEntry7,
+            ports.initialEntry8,
+        ] {
+            props[port.index()] = blank.clone();
+        }
+        props[ports.numDimensions.index()] = Source::constant(1.0);
+        props[ports.initialValue.index()] = Source::computed(
+            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            vec![ports.initialEntry1],
+        );
+        if none {
+            props[ports.count.index()] = Source::constant(0.0);
+        }
+        props[ports.iterates.index()] = Source::aggregate(Aggregate {
+            op: AggOp::Values { first: None },
+            over: Collection::Iterations,
+        });
+        props[ports.allIteratesWithInitial.index()] = Source::aggregate(Aggregate {
+            op: AggOp::Values {
+                first: Some(crate::limits::byte(ports.initialValue.index())),
+            },
+            over: Collection::Iterations,
+        });
+        self.tables[sub.index()].plans[0].props = prop::tuple::props_of(vec![blank]);
+    }
+
+    /// How many entries a `<functionIterates>`' `initialValue` is written
+    /// with, when it is math text (`1`, `(1, 2)`); None for a reference,
+    /// whose size the run may decide.
+    fn written_initial_entries(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        el: NodeId,
+    ) -> Result<Option<usize>> {
+        let d = self.rd.dast;
+        let Some(a) = d.attr(el, "initialValue") else {
+            return Ok(None);
+        };
+        if self.rd.single_macro(a).is_some() {
+            return Ok(None);
+        }
+        let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
+        let (toks, _) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
+        Ok(Some(match expr::tuple_entries(&toks) {
+            Some(entries) if entries.len() > 1 => entries.len(),
+            _ => 1,
+        }))
     }
 
     /// The entries of `f`'s text `toks`, each variable replaced by the

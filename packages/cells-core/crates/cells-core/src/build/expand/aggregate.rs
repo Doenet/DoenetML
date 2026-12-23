@@ -393,15 +393,8 @@ impl<'c> Builder<'c> {
         ) else {
             return;
         };
-        let slot = self.slot(collect, at);
-        let around = if Some(slot) == self.elided {
-            let tpl = &self.compiled.plans.templates[inst.template.index()];
-            match tpl.plan(inst.elem).props.get(at) {
-                Some(Source::Leaf(Leaf::Const(v))) => self.const_slot(*v),
-                _ => return,
-            }
-        } else {
-            slot
+        let Some(around) = self.slot_or_const(collect, at) else {
+            return;
         };
         let s = self.slot(copy, pi);
         self.set_source(s, BuiltSource::Alias(around));
