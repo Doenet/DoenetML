@@ -149,9 +149,17 @@ impl<'a> Outlining<'a> {
                     }
                 }
             }
-            // A label in a text is its content (CORE-REQUESTS row 122).
-            if ComponentType::from_tag(dast.str(n))
-                .is_some_and(|ty| ty.def().flags.joins_elements && ty.prop_index("label").is_none())
+            // A label in a text is its content (CORE-REQUESTS row 122), and
+            // so is one in a list of texts, an entry of its text (#3163).
+            let list_of_texts = dast.str(n) == "list"
+                && dast.attr_peek(n, "type").is_some_and(|a| {
+                    matches!(dast.attr_children(a), [t] if dast.kind(*t) == NodeKind::Text
+                        && dast.str(*t).trim().eq_ignore_ascii_case("text"))
+                });
+            if list_of_texts
+                || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
+                    ty.def().flags.joins_elements && ty.prop_index("label").is_none()
+                })
             {
                 for &c in dast.children(n) {
                     if dast.kind(c) == NodeKind::Element && dast.str(c) == "label" {
