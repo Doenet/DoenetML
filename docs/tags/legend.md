@@ -469,9 +469,8 @@ expectedFailures:
             - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
     cells:
         ref: "#4707, #3292"
-        reason: "the label is drawn, with no warning"
+        reason: "the label isn't drawn, with no warning"
         fails:
-            - "after the load: renders lg: entries"
             - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
 ```
 

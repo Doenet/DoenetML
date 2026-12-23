@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   246 | 6164 |    4% |
+| properties missing                                  |   242 | 6164 |    4% |
 | … attribute echo                                    |    39 |      |       |
-| … computed                                          |   192 |      |       |
-| … meta                                              |     6 |      |       |
+| … computed                                          |   189 |      |       |
+| … meta                                              |     5 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   489 | 4863 |   10% |
+| attributes refused                                  |   486 | 4863 |   10% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -101,14 +101,14 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `div`                            |          0/19 |    0 |     0 |    0 |        0 |          0/15 |
 | `document`                       |          0/16 |    0 |     0 |    0 |        0 |          0/11 |
 | `eigenDecomposition`             |          0/15 |    0 |     0 |    0 |        0 |          1/11 |
-| `electronConfiguration`          |          4/50 |    1 |     0 |    1 |        2 |         10/28 |
+| `electronConfiguration`          |          2/50 |    0 |     0 |    1 |        1 |          7/28 |
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `endpoint`                       |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
 | `equilibriumCurve`               |         11/49 |    0 |     0 |    0 |       11 |          6/35 |
 | `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
 | `equilibriumPoint`               |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
-| `evaluate`                       |          2/53 |    0 |     0 |    1 |        1 |          9/32 |
+| `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `exercises`                      |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
@@ -148,7 +148,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `label`                          |          0/19 |    0 |     0 |    0 |        0 |          0/13 |
 | `latex`                          |          0/26 |    0 |     0 |    0 |        0 |          0/11 |
 | `lcm`                            |          1/52 |    0 |     0 |    1 |        0 |          4/30 |
-| `legend`                         |          1/15 |    0 |     0 |    0 |        1 |          1/13 |
+| `legend`                         |          0/15 |    0 |     0 |    0 |        0 |          1/13 |
 | `li`                             |          0/20 |    0 |     0 |    0 |        0 |          0/15 |
 | `line`                           |          0/36 |    0 |     0 |    0 |        0 |          1/25 |
 | `lineSegment`                    |          0/30 |    0 |     0 |    0 |        0 |          3/28 |
