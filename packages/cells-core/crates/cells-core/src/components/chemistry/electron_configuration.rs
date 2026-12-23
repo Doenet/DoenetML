@@ -44,6 +44,11 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Where it is drawn in a graph, as a `<math>` is (#2866).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     // How it is typeset, inline or display: its view's, as a `<math>`'s
     // (#2866).
