@@ -1243,7 +1243,7 @@ impl ComponentType {
                 ("hidden", Is(Boolean)),
             ],
             Collect => &[("values", Is(Math))],
-            RepeatFor => &[("values", Is(Math))],
+            RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -1257,6 +1257,7 @@ impl ComponentType {
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
                 ("values", Is(Math)),
+                ("products", Is(Math)),
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),
