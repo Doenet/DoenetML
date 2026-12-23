@@ -2563,12 +2563,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P.xs[x]"'
             - 'after the load: unexpected info doenet-i0018 at "$P.xs[x]"'
-    cells:
-        ref: "#4464"
-        reason: "a letter as an index, after a property or into a list, is no error: cells-bad-index was given until 785cfa1e0 (row 134's index expressions)"
-        fails:
-            - 'after the load: no error at "$l[x]"'
-            - "after the load: unexpected error cells-bad-index at \"<p>$l[x]</p>\""
 ```
 
 ```yaml case
@@ -3113,14 +3107,6 @@ expect:
     diagnostics:
         - { level: error, marks: renameTo="L" }
         - { level: error, marks: renameTo="L" }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error is at the whole tag"
-        fails:
-            - 'after the load: no error at "renameTo=\"L\""'
-            - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
-            - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
 ```yaml case

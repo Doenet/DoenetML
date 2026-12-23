@@ -3140,13 +3140,6 @@ expect:
           marks: <sort><number>3</number><text>a</text></sort>
           quotes: [<number>, <text>]
           code: doenet-e0076
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message names the types, `number, text`, not the tags written"
-        fails:
-            - 'after the load: no error at "<sort><number>3</number><text>a</text></sort>"'
-            - 'after the load: unexpected error doenet-e0076 at "<sort><number>3</number><text>a</text></sort>"'
 ```
 
 ```yaml case

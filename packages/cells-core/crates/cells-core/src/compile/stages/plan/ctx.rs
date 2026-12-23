@@ -2494,24 +2494,29 @@ impl<'a> PlanCtx<'_, 'a> {
     /// what a dropdown extend can't show as text (REFERENCES-1.11).
     pub(crate) fn extend_input_in(&self, child: &str) -> Option<String> {
         let node = self.extend_node()?;
-        let d = self.p.rd.dast;
-        let element = |n: NodeId| d.kind(n) == crate::dast::NodeKind::Element;
-        fn input_under(d: &crate::dast::Dast, n: NodeId) -> Option<String> {
-            d.children(n).iter().find_map(|&k| {
-                if d.kind(k) != crate::dast::NodeKind::Element {
-                    return None;
-                }
-                let tag = d.str(k);
-                if tag.ends_with("Input") {
-                    return Some(tag.to_string());
-                }
-                input_under(d, k)
-            })
+        input_in(self.p.rd.dast, node, child).map(|(_, tag)| tag)
+    }
+
+    /// An input written in a `<{child}>` of the element itself
+    /// (`<choice><textInput/></choice>` of an inline choice input), which
+    /// the `<{tag}>` shows as text and can't show: an error at the input,
+    /// boxing nothing (REFERENCES-1.11). Whether there was one.
+    pub(crate) fn error_at_input_in(&mut self, child: &str, tag: &str) -> bool {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return false;
         }
-        d.children(node)
-            .iter()
-            .filter(|&&k| element(k) && d.str(k) == child)
-            .find_map(|&k| input_under(d, k))
+        let Some((input, written)) = input_in(self.p.rd.dast, node, child) else {
+            return false;
+        };
+        self.p.ar.error_at(
+            input,
+            &Error::InputNotShown {
+                input: written,
+                tag: tag.into(),
+            },
+        );
+        true
     }
 
     pub(crate) fn writes_child(&self, tag: &str) -> bool {
@@ -3672,4 +3677,25 @@ pub(crate) struct ChoiceRun {
     pub(crate) end: usize,
     /// Each choice's literal text.
     pub(crate) texts: Vec<Option<String>>,
+}
+
+/// The first input written, at any depth, in a `<{child}>` child of
+/// `node`, with its tag.
+fn input_in(d: &crate::dast::Dast, node: NodeId, child: &str) -> Option<(NodeId, String)> {
+    fn input_under(d: &crate::dast::Dast, n: NodeId) -> Option<(NodeId, String)> {
+        d.children(n).iter().find_map(|&k| {
+            if d.kind(k) != crate::dast::NodeKind::Element {
+                return None;
+            }
+            let tag = d.str(k);
+            if tag.ends_with("Input") {
+                return Some((k, tag.to_string()));
+            }
+            input_under(d, k)
+        })
+    }
+    d.children(node)
+        .iter()
+        .filter(|&&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == child)
+        .find_map(|&k| input_under(d, k))
 }

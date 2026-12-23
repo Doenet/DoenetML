@@ -869,19 +869,12 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0]"'
     cells:
         ref: "#3075, #4587"
-        reason: "a literal index past the end of a property is silent, and the whole paragraph is one arity error"
+        reason: "a literal index past the end of a line's points is silent, a blank point"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$l.points[3]"'
             - 'after the load: no error at "$l.points[3].x"'
             - 'after the load: no error at "$l.points[3].coords"'
-            - 'after the load: no error at "$pg.vertices[4].x.latex"'
-            - 'after the load: no error at "$Q.xs[0]"'
-            - 'after the load: no error at "$Q.xs[0].latex"'
-            - 'after the load: no error at "$pl[5].x.latex"'
-            - 'after the load: no error at "$s[7].value.latex"'
-            - 'after the load: no error at "$v.xs[3].text"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p>'
 ```
 
 ```yaml case

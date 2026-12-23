@@ -382,7 +382,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if attrs.renameTo.is_some() && !section_tag.as_list {
         return Err(Error::Unsupported(format!(
             "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
-        )));
+        ))
+        .at_attr("renameTo"));
     }
     let section_number = section_number(
         ctx,

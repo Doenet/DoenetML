@@ -2497,7 +2497,9 @@ mod tests {
         // is written to it, shown simplified (#4325).
         // `ref_written_content`: a math input's prefillLatex naming an
         // element is that element's literal LaTeX (#2996).
-        const PLAN_CTX_METHODS: usize = 150;
+        // `error_at_input_in`: an input in an inline choice input's own
+        // choice is an error at it (REFERENCES-1.11, #3075).
+        const PLAN_CTX_METHODS: usize = 151;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

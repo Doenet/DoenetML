@@ -480,7 +480,7 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
             tag: ty.tag().into(),
             kinds: types
                 .iter()
-                .map(|t| t.named())
+                .map(|t| format!("<{}>", t.named()))
                 .collect::<Vec<_>>()
                 .join(", "),
         }),

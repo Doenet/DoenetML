@@ -137,7 +137,7 @@ pub enum Error {
     #[error("unknown reference '${0}'")]
     UnknownName(String),
     /// A reference `$name.prop` names a prop the component's type does not have.
-    #[error("component '{name}' has no prop '{prop}'")]
+    #[error("component '{name}' has no prop '{prop}'{}", names_nothing(name, prop))]
     UnknownProp {
         /// The component the reference names.
         name: String,
@@ -149,7 +149,8 @@ pub enum Error {
     /// after a collection is the collection's own (LISTS-2.3), so it names
     /// nothing, and the message suggests an item or the count.
     #[error(
-        "'{name}' is a collection, which has no prop '{prop}': a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`."
+        "'{name}' is a collection, which has no prop '{prop}'{}: a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`.",
+        names_nothing(name, prop)
     )]
     CollectionHasNoProp {
         /// The collection the reference names.
@@ -413,6 +414,11 @@ pub enum Error {
     /// component children, without naming which.
     #[error("'${0}' names an iteration with {1} component children, so it needs a child name")]
     AmbiguousIteration(String, usize),
+    /// Several errors about one element, each at its own attribute, the
+    /// element boxed once (DIAGNOSTICS-2.3: each is reported where it is
+    /// written). Never empty; it reads as its first.
+    #[error("{}", .0[0])]
+    Several(Vec<Error>),
     /// `error`, about attribute `attr` of the element it is reported at:
     /// a viewer marks that attribute (DIAGNOSTICS-1.1). Its code and its
     /// message are `error`'s.
@@ -806,5 +812,20 @@ fn choice_not_constant(c: &ChoiceNotConstant) -> String {
         None => format!(
             "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
         ),
+    }
+}
+
+/// `, so `$name.prop` names nothing`, quoting the reference as written,
+/// for a name an author wrote (DIAGNOSTICS-2.3); nothing for a component
+/// with none (`<collect>#14`).
+fn names_nothing(name: &str, prop: &str) -> String {
+    let written = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.');
+    if written {
+        format!(", so `${name}.{prop}` names nothing")
+    } else {
+        String::new()
     }
 }

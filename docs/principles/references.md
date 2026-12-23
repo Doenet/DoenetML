@@ -935,12 +935,6 @@ doenetML: <choiceInput inline><choice><textInput prefill="alpha"/></choice><choi
 expect:
     diagnostics:
         - { level: error, marks: <textInput prefill="alpha"/>, code: doenet-e0100 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<textInput prefill=\"alpha\"/>"'
 ```
 
 ```yaml case

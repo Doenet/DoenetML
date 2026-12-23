@@ -357,6 +357,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             tag: "choiceInput".into(),
         });
     }
+    // An inline choice input written with an input in a choice: the
+    // dropdown shows the choice as text, so the input is an error at it.
+    if inline {
+        ctx.error_at_input_in("choice", "choiceInput");
+    }
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {
         return Err(Error::Unsupported(

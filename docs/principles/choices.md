@@ -587,13 +587,6 @@ expectedFailures:
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole <selectRandomNumbers>, not the parameter"
-        fails:
-            - 'after the load: no error at "standardDeviations=\"0 $m\""'
-            - 'after the load: no error at "weights=\"1 $m\""'
-            - 'after the load: no error at "logStandardDeviation=\"$sd\""'
 ```
 
 ```yaml case
