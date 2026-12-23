@@ -1911,7 +1911,7 @@ Branches need not agree on anything else: only a reference that needs one type i
 |---|---|
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x $cc.x</p>` | shows `[false] 2 2 2`. Check `b`: `[true] 1 1 1` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$x</p>` | shows `[false] no` and an error box; an error at `$x` (today `e0093`: "the `<else>` … has no `x`") |
-| `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>` | shows `[false] a` and two error boxes; an error at `$x` and at `<math extend="$x"/>` (today `e0094`) |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>` | shows `[false] a`, an error box for `$x`, then `＿` and an error box for `<math extend="$x"/>`; an error at `$x` for each (today `e0094`) |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x]</p>` | shows `[false] [＿]`. Check `b`: `[true] 1 [1]` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><number name="x">1</number></case><else><math name="x">y</math></else></conditionalContent><p>$x</p>` | shows `[false] y y`. Check `b`: `[true] 1 1` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><group name="x"><math>1</math></group></case><else><math name="x">2</math></else></conditionalContent><p>\|$x\|</p>` | shows `[false] 2 \|2\|`. Check `b`: `[true] 1 \|1\|` |
@@ -5152,7 +5152,7 @@ steps:
       expect:
           shows: "[] a: The elephant trumpets. b1: ＿ ⟦e0095⟧"
           references:
-              - { ref: $pb1.text, value: "b1: " }
+              - { ref: $pb1.text, value: "b1: ＿" }
           diagnostics:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
     - do: typeMath
@@ -5161,7 +5161,7 @@ steps:
       expect:
           shows: "[1] a: The fox jumps. b1: ＿ ⟦e0095⟧"
           references:
-              - { ref: $pb1.text, value: "b1: " }
+              - { ref: $pb1.text, value: "b1: ＿" }
           diagnostics:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
     - do: typeMath
@@ -5170,26 +5170,29 @@ steps:
       expect:
           shows: "[0] a: The elephant trumpets. b1: ＿ ⟦e0095⟧"
           references:
-              - { ref: $pb1.text, value: "b1: " }
+              - { ref: $pb1.text, value: "b1: ＿" }
           diagnostics:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
-        reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
+        reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it, so the text of the <p> holding it lacks the ＿"
         fails:
             - 'after step 3 (load): shows'
+            - "after step 3 (load): $pb1.text is"
             - 'after step 3 (load): no error at "$cc[1]"'
             - 'after step 3 (load): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
             - 'after step 4 (typeMath): shows'
+            - "after step 4 (typeMath): $pb1.text is"
             - 'after step 4 (typeMath): no error at "$cc[1]"'
             - 'after step 4 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
             - 'after step 5 (typeMath): shows'
+            - "after step 5 (typeMath): $pb1.text is"
             - 'after step 5 (typeMath): no error at "$cc[1]"'
             - 'after step 5 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\" />"'
     cells:
         ref: "#3015, #3837"
-        reason: "a bare reference to a <conditionalContent> is refused, and the text of a <p> holding one is not known; the text of the <p> holding the tag made from $cc[1] includes the ＿ the tag shows"
+        reason: "a bare reference to a <conditionalContent> is refused, and the text of a <p> holding one is not known"
         fails:
             - "after the load: shows"
             - "after the load: $pa.text is"
@@ -5206,11 +5209,8 @@ expectedFailures:
             - "after step 2 (typeMath): $pa1.text is"
             - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
-            - "after step 3 (load): $pb1.text is"
             - 'after step 3 (load): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
-            - "after step 4 (typeMath): $pb1.text is"
             - 'after step 4 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
-            - "after step 5 (typeMath): $pb1.text is"
             - 'after step 5 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
 ```
 
