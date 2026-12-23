@@ -380,7 +380,7 @@ impl Emit<'_> {
         let compile = !self.x.session.sample_with_engine;
         #[cfg(not(feature = "testing"))]
         let compile = true;
-        let mut constant_shape: HashMap<SlotId, Option<Handle>> = HashMap::new();
+        let mut constant_shape: HashMap<SlotId, Option<Handle>> = HashMap::default();
         // The folded instructions, bound as any other and run once below.
         let mut folded = Vec::with_capacity(fold_defs.len());
         for &s in derived_defs.iter().chain(&fold_defs) {
@@ -401,6 +401,7 @@ impl Emit<'_> {
                     template,
                     post,
                     blank,
+                    ..
                 } => {
                     let tree = rebind(&self.x.sym_templates[template.index()], &slot_to_cell);
                     let template = self.x.engine.import(&tree);
@@ -519,6 +520,7 @@ impl Emit<'_> {
                     }
                 })?;
             once.tapes = tapes.clone();
+            once.style_texts = self.x.style_texts.clone();
             let mut state = crate::program::SymState::new(&once);
             // The table the document will have: the build's own strings,
             // then those added since load.
@@ -698,6 +700,7 @@ impl Emit<'_> {
             operands,
             value_types,
             tapes,
+            style_texts: std::mem::take(&mut self.x.style_texts),
             holds,
             owners,
             live,
@@ -912,6 +915,13 @@ impl Emit<'_> {
             .filter(|&s| {
                 slot_cells.defines(s)
                     && matches!(self.x.sources[s.index()], BuiltSource::Op(..))
+                    // A style's words follow a reader's styles, given after
+                    // the build (ADR 0126): never a constant.
+                    && !matches!(
+                        &self.x.sources[s.index()],
+                        BuiltSource::Op(op, ..)
+                            if matches!(**op, PlannedOp::Spec(OpSpec::Sym(SymKind::StyleText { .. })))
+                    )
                     && !pruned(s.index())
                     && !counted(s)
             })

@@ -175,17 +175,6 @@ steps:
       name: A
       to: [4, 5]
       expect: { shows: "[graph: point, point, point] «x»[(4, 5)]«y»" }
-expectedFailures:
-    cells:
-        ref: "#4357"
-        reason: "an index into a shuffle of points is one of their coordinates"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (drag) (variant 1): shows"
-            - "after step 2 (drag) (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after step 1 (drag) (variant 2): shows"
-            - "after step 2 (drag) (variant 2): shows"
 ```
 
 ```yaml case
@@ -258,15 +247,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
+        reason: "the shuffle follows its count, but a sort of it, a capped list among a list operator's items, is refused for its arity (ADR 0129, amended: not done)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<sort>$sh</sort>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<sort>$sh</sort>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<sort>$sh</sort>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
 ```

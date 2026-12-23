@@ -1,9 +1,13 @@
 import React from "react";
 import PointControlsFamily from "./families/PointControlsFamily";
-import CircleControlsFamily from "./families/CircleControlsFamily";
-import PolygonControlsFamily from "./families/PolygonControlsFamily";
-import TriangleControlsFamily from "./families/TriangleControlsFamily";
-import RegularPolygonControlsFamily from "./families/RegularPolygonControlsFamily";
+import {
+    CircleControlsFamily,
+    RegularPolygonControlsFamily,
+} from "./families/RoundShapeControlsFamily";
+import {
+    PolygonControlsFamily,
+    TriangleControlsFamily,
+} from "./families/CenterShapeControlsFamily";
 import RectangleControlsFamily from "./families/RectangleControlsFamily";
 import LineSegmentControlsFamily from "./families/LineSegmentControlsFamily";
 import VectorControlsFamily from "./families/VectorControlsFamily";

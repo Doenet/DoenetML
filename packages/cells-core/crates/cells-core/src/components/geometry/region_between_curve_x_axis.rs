@@ -34,6 +34,9 @@ component! {
         samples1: by_planner { rendered, sampled: curve },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -43,7 +46,7 @@ component! {
         boundaryValues: [boundaryValue1, boundaryValue2],
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
     constrain_target { by_element: constrain_target }
     attributes {
         boundaryValues: Scalars,

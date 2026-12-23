@@ -4,3 +4,4 @@ bindValueTo writes the boolean it names: cells 10 · essential 2 · constant 8 �
 a reference child binds it, and wins over bindValueTo and prefill: cells 12 · essential 3 · constant 9 · instrs 0 · components 6
 an element child binds nothing: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
 valueChanged is the input's own: cells 11 · essential 3 · constant 8 · instrs 0 · components 5
+its text is true or false: cells 11 · essential 2 · constant 8 · instrs 1 · components 3

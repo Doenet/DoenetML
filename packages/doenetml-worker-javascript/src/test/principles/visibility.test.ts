@@ -64,6 +64,10 @@ const EXAM: DisplayFlags = {
 };
 
 /** The tags whose text is answer information. */
+/** The tags whose content is a template, written again for each
+ * iteration. */
+const REPEATS = new Set(["repeat", "repeatForSequence"]);
+
 const ANSWER_ONLY = new Set([
     "solution",
     "givenAnswer",
@@ -83,6 +87,11 @@ const FIRST_MARKER = 71930001;
 type Marks = {
     /** Markers that must never be sent, with what they mark. */
     never: Map<string, string>;
+    /** Markers of the components written in a `<considerAsResponses>`:
+     * they are the responses themselves, so a document that shows its
+     * submitted responses may show them once a submit has happened, and
+     * never before. */
+    responses: Map<string, string>;
     /** Each select's or conditionalContent's branches, by group: the most
      * that may show at once, and each branch's markers. */
     groups: { what: string; max: number; branches: string[][] }[];
@@ -103,7 +112,7 @@ function attrText(el: DastElement, name: string): string | undefined {
 /** Rewrite `root`'s text under answer-only tags into markers, in place. */
 export function mark(root: DastRoot): Marks {
     let next = FIRST_MARKER;
-    const marks: Marks = { never: new Map(), groups: [] };
+    const marks: Marks = { never: new Map(), responses: new Map(), groups: [] };
     // Every word or number of the text below `node` becomes a marker,
     // collected in `into`.
     const markAll = (node: DastNodes, into: string[]) => {
@@ -149,16 +158,36 @@ export function mark(root: DastRoot): Marks {
     const visit = (node: DastNodes, inPretzel: boolean, inCopied = false) => {
         if (!isElement(node)) return;
         const pretzel = inPretzel || node.name === "pretzel";
+        // Under a copy, or in a repeat's template, whose every iteration
+        // decides its own branch (REPEATS-1.1): no group of branches that
+        // may show one at a time.
         const underCopy =
-            inCopied || rewritten.has(attrText(node, "name")?.trim() ?? "");
+            inCopied ||
+            rewritten.has(attrText(node, "name")?.trim() ?? "") ||
+            REPEATS.has(node.name);
         const answerOnly =
             ANSWER_ONLY.has(node.name) &&
             !(node.name === "givenAnswer" && pretzel);
         if (answerOnly) {
             const into: string[] = [];
-            markAll(node, into);
+            const responses: string[] = [];
+            if (node.name === "considerAsResponses") {
+                // A component written here (not a reference) is a
+                // response of its own value (ANSWERS-2.1).
+                for (const c of node.children) {
+                    markAll(
+                        c as DastNodes,
+                        isElement(c as DastNodes) ? responses : into,
+                    );
+                }
+            } else {
+                markAll(node, into);
+            }
             for (const m of into) {
                 marks.never.set(m, `<${node.name}>`);
+            }
+            for (const m of responses) {
+                marks.responses.set(m, `<${node.name}>'s written response`);
             }
             return;
         }
@@ -248,11 +277,18 @@ function shownText(root: any): string {
 
 /** What of `marks` `sent` breaks: a never-sent marker in it, or more of a
  * group's branches than may show at once in `tree`. */
-function broken(marks: Marks, sent: string, tree?: string): string[] {
+function broken(
+    marks: Marks,
+    sent: string,
+    tree?: string,
+    submitted = false,
+): string[] {
     const found = new Set(sent.match(MARKER) ?? []);
     const out: string[] = [];
     for (const m of found) {
-        const what = marks.never.get(m);
+        const what =
+            marks.never.get(m) ??
+            (submitted ? undefined : marks.responses.get(m));
         if (what) out.push(`the text of a ${what} (${m})`);
     }
     if (tree !== undefined) {
@@ -333,6 +369,7 @@ async function leaks(source: Source): Promise<string[]> {
                 (b) => `at load: ${b}`,
             ),
         );
+        let submitted = false;
         for (const [i, step] of (source.steps ?? []).entries()) {
             // This check doesn't move the document's clock or take a
             // reader's style overrides, and a load makes a new bridge.
@@ -376,11 +413,13 @@ async function leaks(source: Source): Promise<string[]> {
                 break;
             }
             root = bridge.flatDast();
+            if (step.do === "submit") submitted = true;
             out.push(
                 ...broken(
                     marks,
                     sent + sentText(root.elements),
                     shownText(root),
+                    submitted,
                 ).map((b) => `after step ${i + 1} (${step.do}): ${b}`),
             );
         }

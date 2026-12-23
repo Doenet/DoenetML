@@ -5,7 +5,7 @@
 //! a [`MathStore`], which the document owns beside it and lends to each
 //! build.
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::build::{ScopeId, ScopeTable, TemplateSlot};
@@ -106,6 +106,14 @@ impl Session {
                 row.resize(slot.index() + 1, None);
             }
             row[slot.index()] = Some(v);
+        }
+    }
+
+    /// Forget every value carried for `scope`: an iteration a rebuild
+    /// dropped that is made anew when brought back (#3799).
+    pub(crate) fn forget(&mut self, scope: ScopeId) {
+        if let Some(row) = Arc::make_mut(&mut self.values).get_mut(scope.index()) {
+            row.clear();
         }
     }
 

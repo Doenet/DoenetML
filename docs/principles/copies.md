@@ -217,17 +217,14 @@ expectedFailures:
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>; an extend of a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.p"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.p"'
             - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$e.p"'
             - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
 ```
 
 ```yaml case
@@ -734,8 +731,8 @@ steps:
     - { do: typeMath, name: "r[2].mi", value: "8", expect: { shows: "[true] [], [8] [], [7]" } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a repeat is cells-banned: an error box in place of the copy"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
@@ -770,8 +767,8 @@ steps:
               - { ref: "$outer[1].r2[1].Q", value: "(5,5)" }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a <repeatForSequence> is refused (cells-banned): an error box"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
@@ -1114,8 +1111,8 @@ expectedFailures:
         fails:
             - "after step 4 (setBoolean): renders $cc.rc[1].g: xMin"
     cells:
-        ref: "#3015"
-        reason: "a copyWithState of a repeat is refused"
+        ref: "ADR 0128"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
             - 'after the load: unexpected error cells-banned at ""'
             - 'after step 1 (setBoolean): unexpected error cells-banned at ""'
@@ -1350,12 +1347,8 @@ expectedFailures:
         ref: "#4437, #4438"
         reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c.h"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$c.h"'
 ```
 
 ```yaml case
@@ -1368,17 +1361,6 @@ expect: { shows: "[1][false] false, true | (1, 5), [2, 3] | (1, 2), (3, 4) | (1,
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { shows: "[7][false] false, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[7][true] true, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)" } }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: 'unsupported: a <list type="vector">, an error box in its place and its copy shows nothing'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">($mi, 2)</list>"'
 ```
 
 ```yaml case
@@ -1602,9 +1584,9 @@ expectedFailures:
         reason: "no `initialValue`: an unsupported attribute, and `x` is NaN"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
             - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ```yaml case
@@ -1627,6 +1609,8 @@ expectedFailures:
         reason: "no `initialValue`: an unsupported-attribute error, and the number shows its content and a box"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<number initialValue=\"$x0\">5</number>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ## What a copy makes
@@ -1842,14 +1826,14 @@ expectedFailures:
         fails:
             - 'after the load: unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 1 (click): q shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 1 (click): unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 2 (setBoolean): p shows"
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$mc.simplify"'
             - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 3 (click): unexpected error cells-unsupported at "$mc.simplify"'
+            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - "after step 2 (setBoolean): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -1917,14 +1901,6 @@ expect:
     shows: "(1, 2) (5, 2) 2"
     diagnostics:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property on a point"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ```yaml case
@@ -2278,13 +2254,6 @@ expect: { shows: "1, 2 1, 2, 3" }
 name: a condition written on a copy of a conditionalContent applies
 doenetML: <conditionalContent name="cc" condition="true"><p>shown</p></conditionalContent><conditionalContent copy="$cc" condition="false"/>
 expect: { shows: shown }
-expectedFailures:
-    cells:
-        ref: "#4752"
-        reason: "a copy of a conditionalContent is banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$cc\"'
 ```
 
 ```yaml case
@@ -2509,13 +2478,6 @@ expectedFailures:
 name: an attribute on a copy of an extend reaches the copy's content
 doenetML: <graph name="g"><point name="B">(3,4)</point></graph><graph extend="$g" name="g2"/><graph copy="$g2" name="g3" styleNumber="4"/><p>$g3.B.styleNumber</p>
 expect: { shows: "[graph] [graph] [graph] 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property on a point"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g3.B.styleNumber"'
 ```
 
 ```yaml case
@@ -2572,12 +2534,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of a repeat as a list is refused (e0065), an error box in its place, and typing into the input bound to the copy throws"
+        reason: "the extend holds the repeat's values, but simplified (2, 4), and an index into it or its copy reads the whole list or a blank, so neither input writes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$r\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 1 (typeMath): Error"
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - "after step 3 (reload): shows"
+            - 'after step 3 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
 ```
 
 ```yaml case

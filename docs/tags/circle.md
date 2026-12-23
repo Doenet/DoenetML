@@ -513,22 +513,6 @@ steps:
           renders:
               c: { center: [5, 4], radius: 2 }
               e: { center: [5, 4], radius: 2 }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a center from a math input is an arity error: the circle and its extend aren't drawn, and a drag of it throws"
-        fails:
-            - "after the load: renders c: it is not drawn"
-            - "after the load: renders e: it is not drawn"
-            - 'after the load: unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<circle name=\"e\"'
-            - "after step 1 (typeMath): renders c: it is not drawn"
-            - "after step 1 (typeMath): renders e: it is not drawn"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<circle name=\"e\"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<circle name=\"e\"'
-            - "after step 3 (drag): Error: no drag for a <_error>"
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
@@ -566,15 +550,6 @@ expectedFailures:
             - "after the load: renders c: center"
             - 'after the load: no error at "center=\"3\""'
             - 'after the load: no error at "through=\"(1,2) 3\""'
-    cells:
-        ref: "#4070"
-        reason: "the center is NaN with a warning at the whole tag, and the through point is an error at the whole tag, and that circle isn't made"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "center=\"3\""'
-            - 'after the load: no error at "through=\"(1,2) 3\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
-            - 'after the load: unexpected error cells-bad-math at "<circle name=\"d\" through=\"(1,2) 3\"/>"'
 ```
 
 ```yaml case
@@ -658,14 +633,6 @@ expectedFailures:
         reason: "dropped with no warning"
         fails:
             - 'after the load: no warning at "center=\"(1,2,3)\""'
-    cells:
-        ref: "#2989, #4072"
-        reason: "a third coordinate is refused: the center is NaN, with a warning at the whole tag"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: $c.center is"
-            - 'after the load: no warning at "center=\"(1,2,3)\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
 ```
 
 ## Properties
@@ -809,13 +776,6 @@ expect:
         - { ref: $a.draggable, value: true }
         - { ref: $b.filled, value: true }
         - { ref: $b.draggable, value: false }
-expectedFailures:
-    cells:
-        ref: "#4059, #4162"
-        reason: "filled is an unknown property, and draggable an unsupported attribute: an error at the whole tag, and no property"
-        fails:
-            - "after the load: $a.draggable is"
-            - "after the load: $b.draggable is"
 ```
 
 ### circle.style-description: its style in words
@@ -837,21 +797,6 @@ expect:
     showsOf:
         - { name: pa, shows: "thick blue | thick blue circle | thick blue | unfilled" }
         - { name: pb, shows: "filled red | filled red circle | red | red" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.borderStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.fillStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.borderStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.fillStyleDescription"'
 ```
 
 ## Drawing

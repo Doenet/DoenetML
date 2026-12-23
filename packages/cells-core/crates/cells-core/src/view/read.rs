@@ -3,7 +3,7 @@
 //! as an element (a division's title), which the viewer needs whether or
 //! not it is a child. The bridge's `Reads` (`contracts.ts`), in Rust.
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::HashSet;
 use std::rc::Rc;
 
 use crate::document::{CellIdx, Child, CompIdx, Document, Revealed};
@@ -23,7 +23,7 @@ pub(crate) struct Reader<'d> {
     /// Each component's element id, by component index.
     ids: Rc<[u32]>,
     /// The host's words in the document's language, by tag.
-    words: Rc<HashMap<String, String>>,
+    words: Rc<std::collections::HashMap<String, String>>,
     /// The cells read, in the order first read.
     pub(crate) deps: Vec<CellIdx>,
     seen: HashSet<CellIdx>,
@@ -46,20 +46,22 @@ pub(crate) struct TypedLatex {
     pub(crate) latex: String,
     pub(crate) handle: f64,
     pub(crate) base: f64,
+    /// Why the LaTeX did not parse, when it did not (CORE-REQUESTS row 37).
+    pub(crate) error: Option<String>,
 }
 
 impl<'d> Reader<'d> {
     pub(crate) fn new(
         doc: &'d Document,
         ids: Rc<[u32]>,
-        words: Rc<HashMap<String, String>>,
+        words: Rc<std::collections::HashMap<String, String>>,
     ) -> Self {
         Reader {
             doc,
             ids,
             words,
             deps: Vec::new(),
-            seen: HashSet::new(),
+            seen: HashSet::default(),
             refs: Vec::new(),
             in_graph: false,
             typed: None,
@@ -300,8 +302,13 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     }
     // A row a copy of a list made, with no `hide` of its own, is hidden as
     // the copied list's row at its place is (LISTS-1.5): a reference to
-    // the list keeps a hidden entry hidden.
-    if r.prop_cell(c, "hide").is_none()
+    // the list keeps a hidden entry hidden. A made row writes nothing, so
+    // its `hide` of 0 is a constant, none of its own (ADR 0133). One whose
+    // `hide` is computed (a module copy's element, its source's `hide`
+    // read where the copy is) says for itself: its source's, read with
+    // the source's attributes, is not its (CORE-REQUESTS row 166).
+    let own = r.prop_cell(c, "hide").map(|cell| (cell, r.cell(cell)));
+    if own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const))
         && let Some(source) = copied_row(doc, c)
     {
         return hidden_by_hide(r, source);
@@ -314,6 +321,15 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         let v = r.cell(cell);
         if !v.is_nan() {
             return v != 0.0;
+        }
+        // Not given, but written on it as a literal: an answer's extend,
+        // whose props alias its referent's, is shown as it says (#4590).
+        if let Some(text) = doc.attr_text(at, "hide") {
+            match text.trim().to_ascii_lowercase().as_str() {
+                "" | "true" => return true,
+                "false" => return false,
+                _ => {}
+            }
         }
         // Made from its referent's value or a prop of it (`$mi` of an
         // input), not an extend of it: shown wherever it is

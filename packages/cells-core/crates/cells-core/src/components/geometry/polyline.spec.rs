@@ -63,7 +63,10 @@ spec! {
                     <repeat name="r" for="1 2" valueName="v"><point>($v, 0)</point><point>(0, $v)</point></repeat>
                     <polyline name="p" vertices="$r"/>
                   </graph>"#;
-        diagnostics["cells-no-default-prop"]
+        // Read as a value, a repeat is the list of its iterations' values
+        // (#3822), which holds no point's coordinates: the seal's arity
+        // error (f9fc78d45, #3444).
+        diagnostics["cells-arity-mismatch"]
     }
 
     case "vertices of vector arithmetic; a whole drag one shift cannot make is dropped" {

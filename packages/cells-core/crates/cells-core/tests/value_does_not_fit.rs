@@ -71,13 +71,13 @@ fn a_text_input_bound_to_a_component_or_a_list_is_refused() {
     ]);
 }
 
-/// A math answer's response is not a text.
+/// A math answer's response is not a text: a text input bound to it is
+/// refused. A `<text>` holding it shows its text, as one holding a math
+/// does (VALUES, values.md).
 #[test]
 fn a_math_answer_in_a_text_place_is_refused() {
-    refused(&[
-        r#"<answer name="g">x</answer><textInput bindValueTo="$g"/>"#,
-        r#"<answer name="g">x</answer><p><text>$g</text></p>"#,
-    ]);
+    refused(&[r#"<answer name="g">x</answer><textInput bindValueTo="$g"/>"#]);
+    accepted(&[r#"<answer name="g">x</answer><p><text>$g</text></p>"#]);
 }
 
 /// A math input bound to a text: a choice input's choice, a text input.

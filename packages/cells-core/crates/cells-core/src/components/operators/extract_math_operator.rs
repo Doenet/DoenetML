@@ -17,10 +17,18 @@ component! {
     value: Text,
     props {
         value: by_planner { text, rendered },
+        // Its text read as math, and that math's number, as a `<text>`'s
+        // (#2866); made only where read (ADR 0127).
+        math: by_planner { derived, expr_of: math },
+        number: by_planner { derived },
         // Attributes read back as the current core shows them (ADR 0124).
         isLatex: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
+    }
+    alternate_names {
+        // `$t.text` is its value, as a `<text>`'s.
+        text: value,
     }
     children: Value,
     planner: Plan(plan),
@@ -38,7 +46,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(held) => Wire::computed(OpSpec::Sym(SymKind::MathOperator), vec![held]),
         None => Wire::absent(),
     };
-    wiring.set_planned(Planned { value });
+    let (math, number) =
+        crate::components::values::text::math_of_text(ctx, &mut wiring, Props::PORTS.value);
+    wiring.set_planned(Planned {
+        value,
+        math,
+        number,
+    });
     Ok(wiring)
 }
 

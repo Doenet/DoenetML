@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::EntryKind;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::{MAX_SEQUENCE, sequence_parameters, sequence_values};
+use crate::program::{MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values_to};
 
 component! {
     /// `<sequence from to step length exclude type>`: the numbers `from,
@@ -29,6 +29,12 @@ component! {
     props {
         numComponents: list_len { rendered },
         hide: by_planner { rendered },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [numbers, values],
@@ -94,10 +100,17 @@ fn written(name: &str, pieces: &[ListPiece]) -> Result<Option<String>> {
     Ok(Some(texts.join(" ")))
 }
 
-/// A written parameter as a number.
+/// A written parameter as a number: a numeral, or constant math
+/// (`1000+0.3`, `pi`), its value, as the current core evaluates one.
 fn number(name: &str, text: Option<String>) -> Result<Option<f64>> {
     text.map(|t| {
-        t.trim().parse::<f64>().map_err(|_| {
+        let t = t.trim();
+        t.parse::<f64>().or_else(|_| {
+            crate::compile::constant_math(t)
+                .filter(|v| !v.is_nan())
+                .ok_or(())
+        })
+        .map_err(|_| {
             Error::Unsupported(format!(
                 "<sequence {name}> that is no number: a count that follows a value is a structural sequence"
             ))
@@ -136,15 +149,16 @@ fn values(attrs: Attrs) -> Result<Values> {
         SeqKind::Math => return Ok(Values::Math(math_values(&typed(from, to, step, exclude))?)),
         SeqKind::Number => {}
     }
-    let (from, step, length) = sequence_parameters(
+    let given = (
         number("from", from)?,
         number("to", to)?,
         number("step", step)?,
         length,
-    )
-    .ok_or_else(|| {
-        Error::Unsupported("<sequence> with from, to, step and length all given".into())
-    })?;
+    );
+    let (from, step, length) =
+        sequence_parameters(given.0, given.1, given.2, given.3).ok_or_else(|| {
+            Error::Unsupported("<sequence> with from, to, step and length all given".into())
+        })?;
     let exclude = exclude
         .into_iter()
         .map(|x| number("exclude", Some(x)).map(Option::unwrap))
@@ -155,7 +169,14 @@ fn values(attrs: Attrs) -> Result<Values> {
         )));
     }
     Ok(Values::Numbers(
-        sequence_values(from, step, length, &exclude).collect(),
+        sequence_values_to(
+            from,
+            step,
+            length,
+            sequence_last(given, (from, step, length)),
+            &exclude,
+        )
+        .collect(),
     ))
 }
 
@@ -166,25 +187,35 @@ fn count(record: &Record) -> Option<usize> {
 }
 
 /// Its entries: constants the planner counts from its literal parameters,
-/// numbers, or strings or expressions shown, which no request passes.
+/// numbers, or strings or expressions shown, which no request passes;
+/// numbers given, which a request writes, with `fixed="false"`.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let hide = Wire::scalar(attrs.hide.clone(), GivenId::Attr(attr::hide, 0));
+    // With `fixed="false"` written on it, its numbers take a write, as
+    // the current core's do (#3799): each a value given, kept through a
+    // reload, which a generated sequence otherwise holds.
+    let writable = ctx
+        .written_attr_text("fixed")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
     let mut wiring = match values(attrs)? {
         Values::Numbers(values) => {
             let mut wiring = ElemWiring::with_list(ctx.component_type(), values.len());
-            wiring.set_entries(
-                values
-                    .into_iter()
-                    .map(|v| {
-                        if v.is_nan() {
-                            Wire::absent()
-                        } else {
-                            Wire::constant(v)
-                        }
-                    })
-                    .collect(),
-            );
+            let entries = values
+                .into_iter()
+                .enumerate()
+                .map(|(k, v)| {
+                    if v.is_nan() {
+                        Wire::absent()
+                    } else if writable {
+                        let given = Wire::given(GivenId::Children(k as u32), v);
+                        Wire::own(wiring.hidden_wire(given))
+                    } else {
+                        Wire::constant(v)
+                    }
+                })
+                .collect();
+            wiring.set_entries(entries);
             wiring
         }
         Values::Letters(run) => {

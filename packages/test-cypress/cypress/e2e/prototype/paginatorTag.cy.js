@@ -17,9 +17,8 @@
  * copies").
  */
 import me from "math-expressions";
-import { cesc } from "@doenet/utils";
 
-import { knownFailure, loadPrototype, setRunnerFlag } from "./prototype";
+import { loadPrototype, setRunnerFlag } from "./prototype";
 
 /** The check-work button `selector` shows `kind`: `correct`,
  * `incorrect`, `partialcorrect` or `unvalidated` ("Check Work"). */
@@ -33,12 +32,8 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2934",
-        "with sections in a paginator, the document's credit counts each section as one item (1/3 where the JS core gives 1/4; CORE-REQUESTS row 52)",
-        "Multiple sections in paginator",
-        () => {
-            let doenetML = `<document name="doc">
+    it("Multiple sections in paginator", () => {
+        let doenetML = `<document name="doc">
     <text name="a">a</text>
   
     <paginatorControls paginator="$pgn" name="pcontrols" />
@@ -76,66 +71,269 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
     <p name="p6">Credit achieved: <number extend="$doc.creditAchieved" name="ca" /></p>
     </document>`;
 
-            cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_allowLocalState").click();
-            cy.wait(100);
-            cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_allowLocalState").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        cy.window().then(async (win) => {
+            let mathInput1Anchor = "#answer1 textarea";
+            let mathInput1DisplayAnchor = "#answer1 .mq-editable-field";
+            let answer1Button = "#answer1 button.check-work";
+            let mathInput4Anchor = "#answer4 textarea";
+            let mathInput4DisplayAnchor = "#answer4 .mq-editable-field";
+            let answer4Button = "#answer4 button.check-work";
+
+            cy.get("#ca").should("have.text", "0");
+            cy.get("#title1").should("have.text", "Page 1");
+            cy.get("#section2_title").should("not.exist");
+            cy.get("#title2").should("not.exist");
+
+            cy.get(mathInput4Anchor).type("4{enter}", { force: true });
+
+            shows(answer4Button, "correct");
+            cy.get("#ca").should("have.text", "0.25");
+
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+            cy.get(mathInput1Anchor).type("2{enter}", { force: true });
+
+            shows(answer1Button, "correct");
+            cy.get("#ca").should("have.text", "0.5");
+            cy.get(mathInput1DisplayAnchor).should("contain.text", "2");
+
+            cy.log("move to page 2");
+            cy.get("#pcontrols_next").click();
+            cy.get("#title1").should("not.exist");
+            cy.get("#section2_title").should("have.text", "Section 2");
+            cy.get("#title2").should("not.exist");
+
+            shows(answer4Button, "correct");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+            cy.get("#ca").should("have.text", "0.5");
+
+            cy.get("#name_input").type("Me{enter}");
+            cy.get("#p3").should("have.text", "Hello, Me!");
+            cy.get("#ca").should("have.text", "0.5");
+            cy.get("#name_input").should("have.value", "Me");
+
+            cy.get(mathInput1Anchor).should("not.exist");
+
+            cy.get(mathInput4Anchor).type("{end}{backspace}3", {
+                force: true,
             });
+            shows(answer4Button, "unvalidated");
+            cy.get(mathInput4Anchor).type("{enter}", { force: true });
+            shows(answer4Button, "incorrect");
+            cy.get("#ca").should("have.text", "0.25");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
 
-            cy.get("#a").should("have.text", "a"); //wait for page to load
+            cy.log("back to page 1");
+            cy.get("#pcontrols_previous").click();
+            cy.get("#title1").should("have.text", "Page 1");
+            cy.get("#section2_title").should("not.exist");
+            cy.get("#title2").should("not.exist");
+
+            shows(answer1Button, "correct");
+            cy.get("#ca").should("have.text", "0.25");
+            cy.get(mathInput1DisplayAnchor).should("contain.text", "2");
+
+            cy.get("#name").should("not.exist");
+
+            cy.log("back to second page");
+            cy.get("#nextPage_button").click();
+            cy.get("#title1").should("not.exist");
+            cy.get("#section2_title").should("have.text", "Section 2");
+            cy.get("#title2").should("not.exist");
+
+            cy.get("#name_input").should("have.value", "Me");
+            cy.get("#p3").should("have.text", "Hello, Me!");
+
+            shows(answer4Button, "incorrect");
+            cy.get("#ca").should("have.text", "0.25");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
+
+            cy.get(mathInput4Anchor).type("{end}{backspace}4", {
+                force: true,
+            });
+            shows(answer4Button, "unvalidated");
+            cy.get(mathInput4Anchor).type("{enter}", { force: true });
+
+            shows(answer4Button, "correct");
+            cy.get("#ca").should("have.text", "0.5");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+            cy.log("on to third page");
+            cy.get("#pcontrols_next").click();
+            cy.get("#title1").should("not.exist");
+            cy.get("#section2_title").should("not.exist");
+            cy.get("#title2").should("have.text", "Page 3");
+
+            shows(answer4Button, "correct");
+            cy.get("#ca").should("have.text", "0.5");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+            // cy.get('#mxx' + ' .mjx-mrow').should('contain.text', 'x+x')
+            // cy.get('#myy' + ' .mjx-mrow').should('contain.text', 'y+y')
 
             cy.window().then(async (win) => {
-                let mathInput1Anchor = "#answer1 textarea";
-                let mathInput1DisplayAnchor = "#answer1 .mq-editable-field";
-                let answer1Button = "#answer1 button.check-work";
-                let mathInput4Anchor = "#answer4 textarea";
-                let mathInput4DisplayAnchor = "#answer4 .mq-editable-field";
-                let answer4Button = "#answer4 button.check-work";
+                let mathInput2Anchor = "#answer2 textarea";
+                let mathInput2DisplayAnchor = "#answer2 .mq-editable-field";
+                let answer2Button = "#answer2 button.check-work";
+                let mathInput3Anchor = "#answer3 textarea";
+                let mathInput3DisplayAnchor = "#answer3 .mq-editable-field";
+                let answer3Button = "#answer3 button.check-work";
 
-                cy.get("#ca").should("have.text", "0");
-                cy.get("#title1").should("have.text", "Page 1");
-                cy.get("#section2_title").should("not.exist");
-                cy.get("#title2").should("not.exist");
+                cy.get(mathInput2Anchor).type("2x{enter}", { force: true });
+                shows(answer2Button, "correct");
+                cy.get("#ca").should("have.text", "0.75");
+                cy.get(mathInput2DisplayAnchor).should("contain.text", "2x");
 
-                cy.get(mathInput4Anchor).type("4{enter}", { force: true });
+                cy.get(mathInput3Anchor).type("2y{enter}", { force: true });
+                shows(answer3Button, "correct");
+                cy.get("#ca").should("have.text", "1");
+                cy.get(mathInput3DisplayAnchor).should("contain.text", "2y");
 
-                shows(answer4Button, "correct");
-                cy.get("#ca").should("have.text", "0.25");
+                cy.get(mathInput2Anchor).type("{end}{backspace}z", {
+                    force: true,
+                });
+                shows(answer2Button, "unvalidated");
+                cy.get(mathInput2Anchor).type("{enter}", { force: true });
+                shows(answer2Button, "incorrect");
+                cy.get("#ca").should("have.text", "0.75");
+                cy.get(mathInput2DisplayAnchor).should("contain.text", "2z");
 
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                cy.get(mathInput1Anchor).type("2{enter}", { force: true });
-
-                shows(answer1Button, "correct");
-                cy.get("#ca").should("have.text", "0.5");
-                cy.get(mathInput1DisplayAnchor).should("contain.text", "2");
-
-                cy.log("move to page 2");
-                cy.get("#pcontrols_next").click();
+                cy.log("back to second page");
+                cy.get("#prevPage_button").click();
                 cy.get("#title1").should("not.exist");
                 cy.get("#section2_title").should("have.text", "Section 2");
                 cy.get("#title2").should("not.exist");
 
+                cy.get("#name_input").should("have.value", "Me");
+                cy.get("#p3").should("have.text", "Hello, Me!");
+
                 shows(answer4Button, "correct");
+                cy.get("#ca").should("have.text", "0.75");
                 cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
 
-                cy.get("#ca").should("have.text", "0.5");
+                cy.log("back to third page");
+                cy.get("#pcontrols_next").click();
+                cy.get("#title1").should("not.exist");
+                cy.get("#section2_title").should("not.exist");
+                cy.get("#title2").should("have.text", "Page 3");
 
-                cy.get("#name_input").type("Me{enter}");
-                cy.get("#p3").should("have.text", "Hello, Me!");
-                cy.get("#ca").should("have.text", "0.5");
+                shows(answer4Button, "correct");
+                cy.get("#ca").should("have.text", "0.75");
+                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+                shows(answer2Button, "incorrect");
+                cy.get(mathInput2DisplayAnchor).should("contain.text", "2z");
+
+                shows(answer3Button, "correct");
+                cy.get(mathInput3DisplayAnchor).should("contain.text", "2y");
+
+                cy.get("#ca").should("have.text", "0.75");
+
+                cy.log("back to second page");
+                cy.get("#prevPage_button").click();
+                cy.get("#title1").should("not.exist");
+                cy.get("#section2_title").should("have.text", "Section 2");
+                cy.get("#title2").should("not.exist");
+
                 cy.get("#name_input").should("have.value", "Me");
+                cy.get("#p3").should("have.text", "Hello, Me!");
 
-                cy.get(mathInput1Anchor).should("not.exist");
+                shows(answer4Button, "correct");
+                cy.get("#ca").should("have.text", "0.75");
+                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+            });
+        });
+
+        cy.wait(2000); // make sure 1 second debounce is satisfied
+        cy.reload();
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        cy.log("on page two");
+
+        cy.get("#title1").should("not.exist");
+        cy.get("#section2_title").should("have.text", "Section 2");
+        cy.get("#title2").should("not.exist");
+
+        cy.window().then(async (win) => {
+            let mathInput4Anchor = "#answer4 textarea";
+            let mathInput4DisplayAnchor = "#answer4 .mq-editable-field";
+            let answer4Button = "#answer4 button.check-work";
+
+            cy.get("#name_input").should("have.value", "Me");
+            cy.get("#p3").should("have.text", "Hello, Me!");
+
+            shows(answer4Button, "correct");
+            cy.get("#ca").should("have.text", "0.75");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+            cy.get("#name_input").clear().type("You{enter}");
+            cy.get("#name_input").should("have.value", "You");
+            cy.get("#p3").should("have.text", "Hello, You!");
+
+            shows(answer4Button, "correct");
+            cy.get("#ca").should("have.text", "0.75");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+            cy.log("to third page");
+            cy.get("#pcontrols_next").click();
+            cy.get("#title1").should("not.exist");
+            cy.get("#section2_title").should("not.exist");
+            cy.get("#title2").should("have.text", "Page 3");
+
+            shows(answer4Button, "correct");
+            cy.get("#ca").should("have.text", "0.75");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
+
+            cy.window().then(async (win) => {
+                let mathInput2Anchor = "#answer2 textarea";
+                let mathInput2DisplayAnchor = "#answer2 .mq-editable-field";
+                let answer2Button = "#answer2 button.check-work";
+                let mathInput3Anchor = "#answer3 textarea";
+                let mathInput3DisplayAnchor = "#answer3 .mq-editable-field";
+                let answer3Button = "#answer3 button.check-work";
+
+                shows(answer2Button, "incorrect");
+                cy.get(mathInput2DisplayAnchor).should("contain.text", "2z");
+                shows(answer3Button, "correct");
+                cy.get(mathInput3DisplayAnchor).should("contain.text", "2y");
+
+                cy.get(mathInput3Anchor).type("{end}{backspace}q", {
+                    force: true,
+                });
+                shows(answer3Button, "unvalidated");
+                cy.get(mathInput3Anchor).type("{enter}", { force: true });
+                shows(answer3Button, "incorrect");
+                cy.get("#ca").should("have.text", "0.5");
+                cy.get(mathInput3DisplayAnchor).should("contain.text", "2q");
 
                 cy.get(mathInput4Anchor).type("{end}{backspace}3", {
                     force: true,
@@ -146,434 +344,16 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
                 cy.get("#ca").should("have.text", "0.25");
                 cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
 
-                cy.log("back to page 1");
-                cy.get("#pcontrols_previous").click();
-                cy.get("#title1").should("have.text", "Page 1");
-                cy.get("#section2_title").should("not.exist");
-                cy.get("#title2").should("not.exist");
-
-                shows(answer1Button, "correct");
-                cy.get("#ca").should("have.text", "0.25");
-                cy.get(mathInput1DisplayAnchor).should("contain.text", "2");
-
-                cy.get("#name").should("not.exist");
-
-                cy.log("back to second page");
-                cy.get("#nextPage_button").click();
-                cy.get("#title1").should("not.exist");
-                cy.get("#section2_title").should("have.text", "Section 2");
-                cy.get("#title2").should("not.exist");
-
-                cy.get("#name_input").should("have.value", "Me");
-                cy.get("#p3").should("have.text", "Hello, Me!");
-
-                shows(answer4Button, "incorrect");
-                cy.get("#ca").should("have.text", "0.25");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
-
-                cy.get(mathInput4Anchor).type("{end}{backspace}4", {
+                cy.get(mathInput2Anchor).type("{end}{backspace}x", {
                     force: true,
                 });
-                shows(answer4Button, "unvalidated");
-                cy.get(mathInput4Anchor).type("{enter}", { force: true });
-
-                shows(answer4Button, "correct");
-                cy.get("#ca").should("have.text", "0.5");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                cy.log("on to third page");
-                cy.get("#pcontrols_next").click();
-                cy.get("#title1").should("not.exist");
-                cy.get("#section2_title").should("not.exist");
-                cy.get("#title2").should("have.text", "Page 3");
-
-                shows(answer4Button, "correct");
-                cy.get("#ca").should("have.text", "0.5");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                // cy.get('#mxx' + ' .mjx-mrow').should('contain.text', 'x+x')
-                // cy.get('#myy' + ' .mjx-mrow').should('contain.text', 'y+y')
-
-                cy.window().then(async (win) => {
-                    let mathInput2Anchor = "#answer2 textarea";
-                    let mathInput2DisplayAnchor = "#answer2 .mq-editable-field";
-                    let answer2Button = "#answer2 button.check-work";
-                    let mathInput3Anchor = "#answer3 textarea";
-                    let mathInput3DisplayAnchor = "#answer3 .mq-editable-field";
-                    let answer3Button = "#answer3 button.check-work";
-
-                    cy.get(mathInput2Anchor).type("2x{enter}", { force: true });
-                    shows(answer2Button, "correct");
-                    cy.get("#ca").should("have.text", "0.75");
-                    cy.get(mathInput2DisplayAnchor).should(
-                        "contain.text",
-                        "2x",
-                    );
-
-                    cy.get(mathInput3Anchor).type("2y{enter}", { force: true });
-                    shows(answer3Button, "correct");
-                    cy.get("#ca").should("have.text", "1");
-                    cy.get(mathInput3DisplayAnchor).should(
-                        "contain.text",
-                        "2y",
-                    );
-
-                    cy.get(mathInput2Anchor).type("{end}{backspace}z", {
-                        force: true,
-                    });
-                    shows(answer2Button, "unvalidated");
-                    cy.get(mathInput2Anchor).type("{enter}", { force: true });
-                    shows(answer2Button, "incorrect");
-                    cy.get("#ca").should("have.text", "0.75");
-                    cy.get(mathInput2DisplayAnchor).should(
-                        "contain.text",
-                        "2z",
-                    );
-
-                    cy.log("back to second page");
-                    cy.get("#prevPage_button").click();
-                    cy.get("#title1").should("not.exist");
-                    cy.get("#section2_title").should("have.text", "Section 2");
-                    cy.get("#title2").should("not.exist");
-
-                    cy.get("#name_input").should("have.value", "Me");
-                    cy.get("#p3").should("have.text", "Hello, Me!");
-
-                    shows(answer4Button, "correct");
-                    cy.get("#ca").should("have.text", "0.75");
-                    cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                    cy.log("back to third page");
-                    cy.get("#pcontrols_next").click();
-                    cy.get("#title1").should("not.exist");
-                    cy.get("#section2_title").should("not.exist");
-                    cy.get("#title2").should("have.text", "Page 3");
-
-                    shows(answer4Button, "correct");
-                    cy.get("#ca").should("have.text", "0.75");
-                    cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                    shows(answer2Button, "incorrect");
-                    cy.get(mathInput2DisplayAnchor).should(
-                        "contain.text",
-                        "2z",
-                    );
-
-                    shows(answer3Button, "correct");
-                    cy.get(mathInput3DisplayAnchor).should(
-                        "contain.text",
-                        "2y",
-                    );
-
-                    cy.get("#ca").should("have.text", "0.75");
-
-                    cy.log("back to second page");
-                    cy.get("#prevPage_button").click();
-                    cy.get("#title1").should("not.exist");
-                    cy.get("#section2_title").should("have.text", "Section 2");
-                    cy.get("#title2").should("not.exist");
-
-                    cy.get("#name_input").should("have.value", "Me");
-                    cy.get("#p3").should("have.text", "Hello, Me!");
-
-                    shows(answer4Button, "correct");
-                    cy.get("#ca").should("have.text", "0.75");
-                    cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-                });
-            });
-
-            cy.wait(2000); // make sure 1 second debounce is satisfied
-            cy.reload();
-
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#a").should("have.text", "a"); //wait for page to load
-
-            cy.log("on page two");
-
-            cy.get("#title1").should("not.exist");
-            cy.get("#section2_title").should("have.text", "Section 2");
-            cy.get("#title2").should("not.exist");
-
-            cy.window().then(async (win) => {
-                let mathInput4Anchor = "#answer4 textarea";
-                let mathInput4DisplayAnchor = "#answer4 .mq-editable-field";
-                let answer4Button = "#answer4 button.check-work";
-
-                cy.get("#name_input").should("have.value", "Me");
-                cy.get("#p3").should("have.text", "Hello, Me!");
-
-                shows(answer4Button, "correct");
-                cy.get("#ca").should("have.text", "0.75");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                cy.get("#name_input").clear().type("You{enter}");
-                cy.get("#name_input").should("have.value", "You");
-                cy.get("#p3").should("have.text", "Hello, You!");
-
-                shows(answer4Button, "correct");
-                cy.get("#ca").should("have.text", "0.75");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                cy.log("to third page");
-                cy.get("#pcontrols_next").click();
-                cy.get("#title1").should("not.exist");
-                cy.get("#section2_title").should("not.exist");
-                cy.get("#title2").should("have.text", "Page 3");
-
-                shows(answer4Button, "correct");
-                cy.get("#ca").should("have.text", "0.75");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "4");
-
-                cy.window().then(async (win) => {
-                    let mathInput2Anchor = "#answer2 textarea";
-                    let mathInput2DisplayAnchor = "#answer2 .mq-editable-field";
-                    let answer2Button = "#answer2 button.check-work";
-                    let mathInput3Anchor = "#answer3 textarea";
-                    let mathInput3DisplayAnchor = "#answer3 .mq-editable-field";
-                    let answer3Button = "#answer3 button.check-work";
-
-                    shows(answer2Button, "incorrect");
-                    cy.get(mathInput2DisplayAnchor).should(
-                        "contain.text",
-                        "2z",
-                    );
-                    shows(answer3Button, "correct");
-                    cy.get(mathInput3DisplayAnchor).should(
-                        "contain.text",
-                        "2y",
-                    );
-
-                    cy.get(mathInput3Anchor).type("{end}{backspace}q", {
-                        force: true,
-                    });
-                    shows(answer3Button, "unvalidated");
-                    cy.get(mathInput3Anchor).type("{enter}", { force: true });
-                    shows(answer3Button, "incorrect");
-                    cy.get("#ca").should("have.text", "0.5");
-                    cy.get(mathInput3DisplayAnchor).should(
-                        "contain.text",
-                        "2q",
-                    );
-
-                    cy.get(mathInput4Anchor).type("{end}{backspace}3", {
-                        force: true,
-                    });
-                    shows(answer4Button, "unvalidated");
-                    cy.get(mathInput4Anchor).type("{enter}", { force: true });
-                    shows(answer4Button, "incorrect");
-                    cy.get("#ca").should("have.text", "0.25");
-                    cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
-
-                    cy.get(mathInput2Anchor).type("{end}{backspace}x", {
-                        force: true,
-                    });
-                    shows(answer2Button, "unvalidated");
-                    cy.get(mathInput2Anchor).type("{enter}", { force: true });
-                    shows(answer2Button, "correct");
-                    cy.get("#ca").should("have.text", "0.5");
-                    cy.get(mathInput2DisplayAnchor).should(
-                        "contain.text",
-                        "2x",
-                    );
-
-                    cy.log("back to second page");
-                    cy.get("#pcontrols_previous").click();
-                    cy.get("#title1").should("not.exist");
-                    cy.get("#section2_title").should("have.text", "Section 2");
-                    cy.get("#title2").should("not.exist");
-
-                    cy.get("#name_input").should("have.value", "You");
-                    cy.get("#p3").should("have.text", "Hello, You!");
-
-                    shows(answer4Button, "incorrect");
-                    cy.get("#ca").should("have.text", "0.5");
-                    cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
-
-                    cy.log("to first page");
-                    cy.get("#pcontrols_previous").click();
-                    cy.get("#title1").should("have.text", "Page 1");
-                    cy.get("#section2_title").should("not.exist");
-                    cy.get("#title2").should("not.exist");
-
-                    shows(answer4Button, "incorrect");
-                    cy.get("#ca").should("have.text", "0.5");
-                    cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
-
-                    cy.window().then(async (win) => {
-                        let mathInput1Anchor = "#answer1 textarea";
-                        let mathInput1DisplayAnchor =
-                            "#answer1 .mq-editable-field";
-                        let answer1Button = "#answer1 button.check-work";
-
-                        shows(answer1Button, "correct");
-                        cy.get(mathInput1DisplayAnchor).should(
-                            "contain.text",
-                            "2",
-                        );
-
-                        cy.get(mathInput1Anchor).type("{end}-", {
-                            force: true,
-                        });
-                        shows(answer1Button, "unvalidated");
-                        cy.get(mathInput1Anchor).type("{enter}", {
-                            force: true,
-                        });
-                        shows(answer1Button, "incorrect");
-                        cy.get(mathInput1DisplayAnchor).should(
-                            "contain.text",
-                            "2−",
-                        );
-                        cy.get("#ca").should("have.text", "0.25");
-
-                        cy.log("back to second page");
-                        cy.get("#pcontrols_next").click();
-                        cy.get("#title1").should("not.exist");
-                        cy.get("#section2_title").should(
-                            "have.text",
-                            "Section 2",
-                        );
-                        cy.get("#title2").should("not.exist");
-
-                        cy.log("back to first page");
-                        cy.get("#pcontrols_previous").click();
-                        cy.get("#title1").should("have.text", "Page 1");
-                        cy.get("#section2_title").should("not.exist");
-                        cy.get("#title2").should("not.exist");
-
-                        shows(answer1Button, "incorrect");
-                        cy.get(mathInput1DisplayAnchor).should(
-                            "contain.text",
-                            "2−",
-                        );
-
-                        cy.log("to third page");
-
-                        cy.get("#pcontrols_next").click();
-                        cy.get("#title1").should("not.exist");
-                        cy.get("#section2_title").should(
-                            "have.text",
-                            "Section 2",
-                        );
-                        cy.get("#title2").should("not.exist");
-
-                        cy.get("#pcontrols_next").click();
-                        cy.get("#title1").should("not.exist");
-                        cy.get("#section2_title").should("not.exist");
-                        cy.get("#title2").should("have.text", "Page 3");
-
-                        shows(answer3Button, "incorrect");
-                        cy.get(mathInput3DisplayAnchor).should(
-                            "contain.text",
-                            "2q",
-                        );
-
-                        shows(answer4Button, "incorrect");
-                        cy.get(mathInput4DisplayAnchor).should(
-                            "contain.text",
-                            "3",
-                        );
-
-                        shows(answer2Button, "correct");
-                        cy.get(mathInput2DisplayAnchor).should(
-                            "contain.text",
-                            "2x",
-                        );
-                        cy.get("#ca").should("have.text", "0.25");
-
-                        cy.get(mathInput2Anchor)
-                            .type("{end}:", { force: true })
-                            .blur();
-                        shows(answer2Button, "unvalidated");
-                        cy.get(mathInput2DisplayAnchor).should(
-                            "contain.text",
-                            "2x:",
-                        );
-                        cy.get("#ca").should("have.text", "0.25");
-
-                        cy.log("to second page");
-                        cy.get("#pcontrols_previous").click();
-                        cy.get("#title1").should("not.exist");
-                        cy.get("#section2_title").should(
-                            "have.text",
-                            "Section 2",
-                        );
-                        cy.get("#title2").should("not.exist");
-
-                        cy.log("back to third page");
-                        cy.get("#pcontrols_next").click();
-                        cy.get("#title1").should("not.exist");
-                        cy.get("#section2_title").should("not.exist");
-                        cy.get("#title2").should("have.text", "Page 3");
-
-                        shows(answer2Button, "unvalidated");
-                        cy.get(mathInput2DisplayAnchor).should(
-                            "contain.text",
-                            "2x:",
-                        );
-                        shows(answer3Button, "incorrect");
-                        cy.get(mathInput3DisplayAnchor).should(
-                            "contain.text",
-                            "2q",
-                        );
-                        shows(answer4Button, "incorrect");
-                        cy.get(mathInput4DisplayAnchor).should(
-                            "contain.text",
-                            "3",
-                        );
-                        cy.get("#ca").should("have.text", "0.25");
-                    });
-                });
-            });
-
-            cy.wait(2000); // wait for 1 second debounce
-            cy.reload();
-
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#a").should("have.text", "a"); //wait for page to load
-
-            cy.log("on third page without first and second defined");
-            cy.get("#title1").should("not.exist");
-            cy.get("#section2_title").should("not.exist");
-            cy.get("#title2").should("have.text", "Page 3");
-
-            cy.window().then(async (win) => {
-                let mathInput2Anchor = "#answer2 textarea";
-                let mathInput2DisplayAnchor = "#answer2 .mq-editable-field";
-                let answer2Button = "#answer2 button.check-work";
-                let mathInput3Anchor = "#answer3 textarea";
-                let mathInput3DisplayAnchor = "#answer3 .mq-editable-field";
-                let answer3Button = "#answer3 button.check-work";
-                let mathInput4Anchor = "#answer4 textarea";
-                let mathInput4DisplayAnchor = "#answer4 .mq-editable-field";
-                let answer4Button = "#answer4 button.check-work";
-
                 shows(answer2Button, "unvalidated");
-                cy.get(mathInput2DisplayAnchor).should("contain.text", "2x:");
-                shows(answer3Button, "incorrect");
-                cy.get(mathInput3DisplayAnchor).should("contain.text", "2q");
-                shows(answer4Button, "incorrect");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
-                cy.get("#ca").should("have.text", "0.25");
+                cy.get(mathInput2Anchor).type("{enter}", { force: true });
+                shows(answer2Button, "correct");
+                cy.get("#ca").should("have.text", "0.5");
+                cy.get(mathInput2DisplayAnchor).should("contain.text", "2x");
 
-                cy.log("to second page");
+                cy.log("back to second page");
                 cy.get("#pcontrols_previous").click();
                 cy.get("#title1").should("not.exist");
                 cy.get("#section2_title").should("have.text", "Section 2");
@@ -583,35 +363,34 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
                 cy.get("#p3").should("have.text", "Hello, You!");
 
                 shows(answer4Button, "incorrect");
-                cy.get("#ca").should("have.text", "0.25");
+                cy.get("#ca").should("have.text", "0.5");
                 cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
-
-                cy.log("back to third page");
-                cy.get("#pcontrols_next").click();
-                shows(answer2Button, "unvalidated");
-                cy.get(mathInput2DisplayAnchor).should("contain.text", "2x:");
-                shows(answer3Button, "incorrect");
-                cy.get(mathInput3DisplayAnchor).should("contain.text", "2q");
-                shows(answer4Button, "incorrect");
-                cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
-                cy.get("#ca").should("have.text", "0.25");
 
                 cy.log("to first page");
                 cy.get("#pcontrols_previous").click();
-                cy.get("#title1").should("not.exist");
-                cy.get("#section2_title").should("have.text", "Section 2");
-                cy.get("#title2").should("not.exist");
-
-                cy.get("#pcontrols_previous").click();
                 cy.get("#title1").should("have.text", "Page 1");
                 cy.get("#section2_title").should("not.exist");
                 cy.get("#title2").should("not.exist");
+
+                shows(answer4Button, "incorrect");
+                cy.get("#ca").should("have.text", "0.5");
+                cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
 
                 cy.window().then(async (win) => {
                     let mathInput1Anchor = "#answer1 textarea";
                     let mathInput1DisplayAnchor = "#answer1 .mq-editable-field";
                     let answer1Button = "#answer1 button.check-work";
 
+                    shows(answer1Button, "correct");
+                    cy.get(mathInput1DisplayAnchor).should("contain.text", "2");
+
+                    cy.get(mathInput1Anchor).type("{end}-", {
+                        force: true,
+                    });
+                    shows(answer1Button, "unvalidated");
+                    cy.get(mathInput1Anchor).type("{enter}", {
+                        force: true,
+                    });
                     shows(answer1Button, "incorrect");
                     cy.get(mathInput1DisplayAnchor).should(
                         "contain.text",
@@ -619,12 +398,178 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
                     );
                     cy.get("#ca").should("have.text", "0.25");
 
+                    cy.log("back to second page");
+                    cy.get("#pcontrols_next").click();
+                    cy.get("#title1").should("not.exist");
+                    cy.get("#section2_title").should("have.text", "Section 2");
+                    cy.get("#title2").should("not.exist");
+
+                    cy.log("back to first page");
+                    cy.get("#pcontrols_previous").click();
+                    cy.get("#title1").should("have.text", "Page 1");
+                    cy.get("#section2_title").should("not.exist");
+                    cy.get("#title2").should("not.exist");
+
+                    shows(answer1Button, "incorrect");
+                    cy.get(mathInput1DisplayAnchor).should(
+                        "contain.text",
+                        "2−",
+                    );
+
+                    cy.log("to third page");
+
+                    cy.get("#pcontrols_next").click();
+                    cy.get("#title1").should("not.exist");
+                    cy.get("#section2_title").should("have.text", "Section 2");
+                    cy.get("#title2").should("not.exist");
+
+                    cy.get("#pcontrols_next").click();
+                    cy.get("#title1").should("not.exist");
+                    cy.get("#section2_title").should("not.exist");
+                    cy.get("#title2").should("have.text", "Page 3");
+
+                    shows(answer3Button, "incorrect");
+                    cy.get(mathInput3DisplayAnchor).should(
+                        "contain.text",
+                        "2q",
+                    );
+
                     shows(answer4Button, "incorrect");
                     cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
+
+                    shows(answer2Button, "correct");
+                    cy.get(mathInput2DisplayAnchor).should(
+                        "contain.text",
+                        "2x",
+                    );
+                    cy.get("#ca").should("have.text", "0.25");
+
+                    cy.get(mathInput2Anchor)
+                        .type("{end}:", { force: true })
+                        .blur();
+                    shows(answer2Button, "unvalidated");
+                    cy.get(mathInput2DisplayAnchor).should(
+                        "contain.text",
+                        "2x:",
+                    );
+                    cy.get("#ca").should("have.text", "0.25");
+
+                    cy.log("to second page");
+                    cy.get("#pcontrols_previous").click();
+                    cy.get("#title1").should("not.exist");
+                    cy.get("#section2_title").should("have.text", "Section 2");
+                    cy.get("#title2").should("not.exist");
+
+                    cy.log("back to third page");
+                    cy.get("#pcontrols_next").click();
+                    cy.get("#title1").should("not.exist");
+                    cy.get("#section2_title").should("not.exist");
+                    cy.get("#title2").should("have.text", "Page 3");
+
+                    shows(answer2Button, "unvalidated");
+                    cy.get(mathInput2DisplayAnchor).should(
+                        "contain.text",
+                        "2x:",
+                    );
+                    shows(answer3Button, "incorrect");
+                    cy.get(mathInput3DisplayAnchor).should(
+                        "contain.text",
+                        "2q",
+                    );
+                    shows(answer4Button, "incorrect");
+                    cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
+                    cy.get("#ca").should("have.text", "0.25");
                 });
             });
-        },
-    );
+        });
+
+        cy.wait(2000); // wait for 1 second debounce
+        cy.reload();
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        cy.log("on third page without first and second defined");
+        cy.get("#title1").should("not.exist");
+        cy.get("#section2_title").should("not.exist");
+        cy.get("#title2").should("have.text", "Page 3");
+
+        cy.window().then(async (win) => {
+            let mathInput2Anchor = "#answer2 textarea";
+            let mathInput2DisplayAnchor = "#answer2 .mq-editable-field";
+            let answer2Button = "#answer2 button.check-work";
+            let mathInput3Anchor = "#answer3 textarea";
+            let mathInput3DisplayAnchor = "#answer3 .mq-editable-field";
+            let answer3Button = "#answer3 button.check-work";
+            let mathInput4Anchor = "#answer4 textarea";
+            let mathInput4DisplayAnchor = "#answer4 .mq-editable-field";
+            let answer4Button = "#answer4 button.check-work";
+
+            shows(answer2Button, "unvalidated");
+            cy.get(mathInput2DisplayAnchor).should("contain.text", "2x:");
+            shows(answer3Button, "incorrect");
+            cy.get(mathInput3DisplayAnchor).should("contain.text", "2q");
+            shows(answer4Button, "incorrect");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
+            cy.get("#ca").should("have.text", "0.25");
+
+            cy.log("to second page");
+            cy.get("#pcontrols_previous").click();
+            cy.get("#title1").should("not.exist");
+            cy.get("#section2_title").should("have.text", "Section 2");
+            cy.get("#title2").should("not.exist");
+
+            cy.get("#name_input").should("have.value", "You");
+            cy.get("#p3").should("have.text", "Hello, You!");
+
+            shows(answer4Button, "incorrect");
+            cy.get("#ca").should("have.text", "0.25");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
+
+            cy.log("back to third page");
+            cy.get("#pcontrols_next").click();
+            shows(answer2Button, "unvalidated");
+            cy.get(mathInput2DisplayAnchor).should("contain.text", "2x:");
+            shows(answer3Button, "incorrect");
+            cy.get(mathInput3DisplayAnchor).should("contain.text", "2q");
+            shows(answer4Button, "incorrect");
+            cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
+            cy.get("#ca").should("have.text", "0.25");
+
+            cy.log("to first page");
+            cy.get("#pcontrols_previous").click();
+            cy.get("#title1").should("not.exist");
+            cy.get("#section2_title").should("have.text", "Section 2");
+            cy.get("#title2").should("not.exist");
+
+            cy.get("#pcontrols_previous").click();
+            cy.get("#title1").should("have.text", "Page 1");
+            cy.get("#section2_title").should("not.exist");
+            cy.get("#title2").should("not.exist");
+
+            cy.window().then(async (win) => {
+                let mathInput1Anchor = "#answer1 textarea";
+                let mathInput1DisplayAnchor = "#answer1 .mq-editable-field";
+                let answer1Button = "#answer1 button.check-work";
+
+                shows(answer1Button, "incorrect");
+                cy.get(mathInput1DisplayAnchor).should("contain.text", "2−");
+                cy.get("#ca").should("have.text", "0.25");
+
+                shows(answer4Button, "incorrect");
+                cy.get(mathInput4DisplayAnchor).should("contain.text", "3");
+            });
+        });
+    });
 
     it("With weights", () => {
         let doenetML = `<document name="doc">

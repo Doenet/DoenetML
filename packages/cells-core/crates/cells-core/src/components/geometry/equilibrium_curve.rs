@@ -46,6 +46,9 @@ component! {
         stable: by_planner { interactive, rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -57,6 +60,12 @@ component! {
         extrapolateForward: echo("false"),
         showCoordsWhenDragging: echo("true"),
         switchable: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it. Last, set by name
+        // after the table's start is planned by position.
+        draggable: by_planner { rendered, boolean },
     }
     list {
         names: [throughPoints, through],
@@ -81,7 +90,7 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.
-    presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // As a curve's (ADR 0087).
     constrain_target { by_element: curve_target }
     attributes {
@@ -93,6 +102,7 @@ component! {
         splineForm: Text,
         flipFunction: LiteralFlag,
         stable: Flag(true),
+        draggable: Flag(true),
     }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
@@ -116,8 +126,11 @@ const _: () = {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
+    let draggable = Attrs::of(ctx.record()).draggable;
+    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
     wires.finish(&mut wiring, [stable]);
+    wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)
 }
 

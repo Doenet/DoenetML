@@ -23,12 +23,26 @@ pub struct FactoringOpts {
     pub monomial_must_match: bool,
     /// `allowOnlySignDifferences`: the factors equal up to sign.
     pub only_sign_differences: bool,
+    /// `allowedErrorInNumbers`, its bits (0 for exact): how far numbers
+    /// may differ where the two are first compared, and where their
+    /// signs are (as the current core's).
+    pub allowed_error_bits: u64,
+    /// `allowedErrorIsAbsolute`.
+    pub error_is_absolute: bool,
+    /// `includeErrorInNumberExponents`.
+    pub error_in_exponents: bool,
 }
 
 /// Whether `a` and `b` have the same factoring in the variable `var`.
 pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts) -> bool {
     let eq = me::EqOptions::default();
-    if check_equality(a, b, CompareOpts::default(), &eq) != 1.0 {
+    let within_error = CompareOpts {
+        allowed_error_bits: opts.allowed_error_bits,
+        error_is_absolute: opts.error_is_absolute,
+        error_in_exponents: opts.error_in_exponents,
+        ..CompareOpts::default()
+    };
+    if check_equality(a, b, within_error, &eq) != 1.0 {
         return false;
     }
     let (mut t1, mut t2) = (unminus(to_js(a)), unminus(to_js(b)));
@@ -53,7 +67,16 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
     if opts.only_sign_differences {
         let (n1, n2) = (normalize_signs(&t1), normalize_signs(&t2));
         return match (n1, n2) {
-            (Some(n1), Some(n2)) => me::equals_syntactic(&n1, &n2, &eq),
+            (Some(n1), Some(n2)) => me::equals_syntactic(
+                &n1,
+                &n2,
+                &me::EqOptions {
+                    allowed_error_in_numbers: f64::from_bits(opts.allowed_error_bits),
+                    allowed_error_is_absolute: opts.error_is_absolute,
+                    include_error_in_number_exponents: opts.error_in_exponents,
+                    ..eq.clone()
+                },
+            ),
             _ => false,
         };
     }

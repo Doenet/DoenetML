@@ -116,7 +116,13 @@ expectedFailures:
         reason: "a vector or its tail read in a math newValue is cells-bad-math: each updateValue is an error box"
         fails:
             - "after the load: unexpected error cells-bad-math"
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after step 1 (click): $v.tail is [[1,1]], expected "(2,2)"'
+            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvShift\\\" target=\\\"$v.tail\\\" newValue=\\\"$v.tail+(1,1)\\\"/>\""
+            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvDouble\\\" target=\\\"$v\\\" newValue=\\\"2$v\\\"/>\""
+            - 'after step 2 (click): $v.tail is [[1,1]], expected "(2,2)"'
+            - 'after step 2 (click): $v is [[3,2]], expected "(4,2)"'
+            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvShift\\\" target=\\\"$v.tail\\\" newValue=\\\"$v.tail+(1,1)\\\"/>\""
+            - "after step 2 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"uvDouble\\\" target=\\\"$v\\\" newValue=\\\"2$v\\\"/>\""
 ```
 
 ```yaml case
@@ -125,13 +131,6 @@ doenetML: <point name="Q">9</point><updateValue name="uv" target="$Q.xs" newValu
 expect: { references: [ { ref: $Q.x, value: 9 } ] }
 steps:
     - { do: click, name: uv, expect: { references: [ { ref: $Q.x, value: 10 } ] } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point of one coordinate as a target takes no number (as $Q does not): the click changes nothing, with a warning"
-        fails:
-            - "after step 1 (click): $Q.x is"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case

@@ -87,7 +87,7 @@ expectedFailures:
         ref: "#4226"
         reason: "no warning, and the copy sets the declared component"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
 ```
 
@@ -103,7 +103,7 @@ expectedFailures:
         ref: "#4226"
         reason: "no warning, and the copy sets the declared component"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<text name=\"isResponse\">d</text>"'
 ```
 
@@ -214,20 +214,6 @@ steps:
       value: "3/2"
       expect:
           renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 1.5 } }
-expectedFailures:
-    cells:
-        ref: "#4077"
-        reason: "a reference in size is an error, and the graph isn't drawn"
-        fails:
-            - "after the load: renders m.g: it is not drawn"
-            - "after the load: renders m2.g: it is not drawn"
-            - 'after the load: unexpected error doenet-e0090 at "size=\"$size\""'
-            - "after step 1 (typeText): renders m.g: it is not drawn"
-            - "after step 1 (typeText): renders m2.g: it is not drawn"
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "size=\"$size\""'
-            - "after step 2 (typeMath): renders m.g: it is not drawn"
-            - "after step 2 (typeMath): renders m2.g: it is not drawn"
-            - 'after step 2 (typeMath): unexpected error doenet-e0090 at "size=\"$size\""'
 ```
 
 ```yaml case
@@ -470,13 +456,13 @@ expectedFailures:
         ref: "#3072"
         reason: "the number is NaN, with no error"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no error at "n=\"abc\""'
     cells:
         ref: "#4208"
         reason: "the number is NaN, with no error"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no error at "n=\"abc\""'
 ```
 
@@ -518,7 +504,7 @@ expectedFailures:
         reason: "the label attribute is refused, and the default is kept"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<module name=\"c\" copy=\"$m\" lab=\"New one\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lab=\"New one\""'
 ```
 
 ## Undeclared attributes
@@ -541,11 +527,5 @@ expectedFailures:
         ref: "#2825"
         reason: "no error box"
         fails:
-            - 'after the load: shows'
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole tag"
-        fails:
-            - 'after the load: no error at "bogus=\"1\""'
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" bogus=\"1\"/>"'
+            - "after the load: shows"
 ```

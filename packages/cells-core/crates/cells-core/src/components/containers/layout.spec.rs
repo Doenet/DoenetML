@@ -84,4 +84,22 @@ spec! {
         request { "b.value" = 0 }
         expect { "t.tableName" = "Table", "u.tableName" = "Table 1" }
     }
+
+    // An extend of a table, even one that writes nothing, is a table of
+    // its own in the count, as a copy is (#3001).
+    case "an extend of a table takes a number of its own" {
+        doenet r#"<table name="t"><title>Data</title><tabular><row><cell>1</cell></row></tabular></table>
+                  <table name="u" extend="$t"/><table name="w" copy="$t"/>
+                  <text name="a">$t.tableName|$u.tableName|$u.title|$w.tableName</text>"#;
+        expect { "a.value" = "Table 1|Table 2|Data|Table 3" }
+    }
+
+    // A `<latex>`'s LaTeX read back, that read as math, and its number
+    // (#2866).
+    case "a latex's value, math and number" {
+        doenet r#"<math name="x">y^2</math><latex name="l">\frac{1}{2} $x</latex><latex name="k">3+4</latex>
+                  <text name="t">$l.value|$l.latex|$k.number|$k.numCharacters</text><math name="m">$k.math</math>"#;
+        expect { "t.value" = "\\frac{1}{2} y^{2}|\\frac{1}{2} y^{2}|7|3", "m.value" = 7 }
+        diagnostics []
+    }
 }

@@ -7,7 +7,7 @@ mod common;
 
 use cells_core::Document;
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 use common::{type_into, v};
 
 fn submit(doc: &mut Document, name: &str) {
@@ -30,17 +30,22 @@ fn consider_as_responses_naming_inputs_makes_them_its_inputs() {
     assert_eq!(doc.answer_inputs(a).len(), 2);
 }
 
-/// The refusal's message names `<considerAsResponses>`; its code is in
-/// the spec. A text is recorded as a text (ANSWERS-2.1), and an entry of a
-/// list as its value (#3680), in the spec; a repeat in it, a varying number
-/// of responses (#3412), is refused.
+/// A text is recorded as a text (ANSWERS-2.1), and an entry of a list as
+/// its value (#3680), in the spec; a repeat in it makes a response of each
+/// reference in its body, one per iteration (#3680).
 #[test]
-fn consider_as_responses_holding_a_repeat_is_refused_naming_it() {
-    let src = r#"<number name="n">3</number>
-           <answer><considerAsResponses>$n <repeat for="1 2" valueName="v">$v</repeat></considerAsResponses>
-             <award><when>$n = 3</when></award></answer>"#;
-    let (_, message) = load_error(src);
-    assert!(message.contains("considerAsResponses"), "{src}: {message}");
+fn consider_as_responses_holding_a_repeat_records_each_iteration() {
+    let mut doc = load(
+        r#"<number name="n">3</number>
+           <answer name="a"><considerAsResponses>$n <repeat for="1 2" valueName="v">$v</repeat></considerAsResponses>
+             <award><when>$n = 3</when></award></answer>
+           <p name="p">$a.numResponses $a.numSubmittedResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3 0");
+    submit(&mut doc, "a");
+    assert_eq!(doc.rendered_text(p), "3 3");
 }
 
 #[test]

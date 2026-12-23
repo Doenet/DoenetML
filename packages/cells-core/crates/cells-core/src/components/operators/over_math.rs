@@ -55,14 +55,9 @@ impl Kind {
 }
 
 /// How an operator over math simplifies its expression, from its
-/// `simplify` and `expand`, as a `<math>`'s do.
-pub(crate) fn simplify_post(simplify: bool, expand: bool) -> Post {
-    match (simplify, expand) {
-        (true, true) => Post::SimplifyExpand,
-        (false, true) => Post::Expand,
-        (true, false) => Post::Simplify,
-        (false, false) => Post::None,
-    }
+/// `simplify` (read by [`simplify_of`]) and `expand`, as a `<math>`'s do.
+pub(crate) fn simplify_post(simplify: crate::program::Simplify, expand: bool) -> Post {
+    Post::normalized(simplify, expand)
 }
 
 /// `value`: an `Evaluate` of `expr` when the element is symbolic, else
@@ -139,7 +134,7 @@ pub(crate) fn reduced_value(
 /// `post`, a simplify and expand of an operator over math, after the
 /// reduction `op` of the entries of its one value (ADR 0063).
 pub(crate) fn reduce_post(op: crate::program::Reduction, population: bool, post: Post) -> Post {
-    let (simplify, expand) = flags(post);
+    let (simplify, expand) = post.simplify_expand();
     Post::Reduce {
         op,
         population,
@@ -157,18 +152,8 @@ pub(crate) fn numbers_post(ctx: &PlanCtx<'_, '_>, kind: Kind, args: &[ExprId], p
     if kind != Kind::ByOperands || !args.iter().all(|&id| ctx.may_be_number(id)) {
         return post;
     }
-    let (simplify, expand) = flags(post);
+    let (simplify, expand) = post.simplify_expand();
     Post::NumberOverNumbers { simplify, expand }
-}
-
-/// Whether `post`, a `<math>`'s or an operator's, simplifies and expands.
-fn flags(post: Post) -> (bool, bool) {
-    match post {
-        Post::Simplify => (true, false),
-        Post::Expand => (false, true),
-        Post::SimplifyExpand => (true, true),
-        _ => (false, false),
-    }
 }
 
 /// A one-input operator over math: its operand, the children read as a
@@ -189,18 +174,75 @@ fn one_input(
     }
     let source = match children.value {
         ChildValue::Blank => return Ok((Wire::absent(), Wire::absent())),
+        // Text read as a `<math>`'s own text is, with the element's
+        // `format`, `splitSymbols`, `functionSymbols` and
+        // `parseScientificNotation` (the current core's operators are
+        // maths). Text that does not parse so is read as it is unwritten,
+        // which says why.
+        ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
+            match reading(ctx).map(|opts| ctx.math_read_with(&children.nodes, opts)) {
+                Some(Ok(id)) => Source::math(id),
+                _ => ctx.value_of(children)?,
+            }
+        }
         _ => ctx.value_of(children)?,
     };
     let expr = match post {
         Some(post) => {
-            let id = ctx
-                .operand_expr(&source)
-                .map(|id| ctx.operator_expr(&[id], |texts| texts[0].clone()));
+            // Spelled as its operand, so read as the operand is.
+            let id = ctx.operand_expr(&source).map(|operand| {
+                let id = ctx.operator_expr(&[operand], |texts| texts[0].clone());
+                ctx.read_as_operand(id, operand);
+                id
+            });
             Kind::ByOperands.expr(id, post)
         }
         None => Wire::absent(),
     };
     Ok((Wire::scalar(source, GivenId::Children(0)), expr))
+}
+
+/// How far an operator over math simplifies its value, from its
+/// `simplify` as written, as a `<math>`'s (ADR 0095): not when not
+/// written. A keyword it does not take is an error at it, read as not
+/// written (DIAGNOSTICS-2.8).
+pub(crate) fn simplify_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    text: Option<&str>,
+) -> crate::program::Simplify {
+    use crate::program::Simplify;
+    let Some(text) = text else {
+        return Simplify::None;
+    };
+    crate::program::simplify_level(text).unwrap_or_else(|| {
+        ctx.error_not_boxing(&Error::BadKeyword {
+            attr: "simplify".into(),
+            text: text.trim().into(),
+            allowed: "none, full, numbers, numbersPreserveOrder or normalizeOrder".into(),
+        });
+        Simplify::None
+    })
+}
+
+/// How an operator over math reads its text, from the literal attributes
+/// a `<math>` reads it by (`Outline::math_read`); none when it writes none
+/// of them, read then as any value is.
+fn reading(ctx: &PlanCtx<'_, '_>) -> Option<crate::sym::ParseOpts> {
+    let text = |name: &str| ctx.written_attr_text(name);
+    let opts = crate::sym::ParseOpts {
+        latex: text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+        no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
+        function_symbols: text("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect()
+        }),
+        scientific: text("parseScientificNotation")
+            .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+        ..Default::default()
+    };
+    (!opts.is_default()).then_some(opts)
 }
 
 /// The wiring of a one-input operator over math whose public ports

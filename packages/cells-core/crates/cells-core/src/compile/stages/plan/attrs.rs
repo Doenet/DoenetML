@@ -98,6 +98,7 @@ impl<'a> Planning<'a> {
                 PropFrom::ListLen => "list length",
                 PropFrom::Display => "display",
                 PropFrom::Hold => "hold",
+                PropFrom::Style => "style",
             });
             let bound = match def.bind.and_then(|b| site_attr(d, &sites, b)) {
                 Some((si, a)) => {
@@ -179,8 +180,29 @@ impl<'a> Planning<'a> {
                             def.attr_name(),
                             d.attr_children(a),
                             def.ref_prop,
-                        )?;
-                        self.read_at_site(site, v)
+                        );
+                        let node = self.rd.own_row(site.t, site.e).node;
+                        match v {
+                            // A group of several is no one value: a type
+                            // mismatch, and the prop as if not written.
+                            Ok(v) if self.rd.several_in_one(&mut self.ar, site.t, a, &v) => {
+                                default(def.default, pi)
+                            }
+                            Ok(v) => self.read_at_site(site, v),
+                            // Literal text that is no number: an error at
+                            // the attribute, and the prop is as if it were
+                            // not written (DIAGNOSTICS-2.8, #3075).
+                            Err(Error::BadValue { text, .. })
+                                if !text.is_empty()
+                                    && node != NodeId::NONE
+                                    && !self.rd.reads_values(d.attr_children(a)) =>
+                            {
+                                let attr = d.attr_name(a).to_string();
+                                self.ar.error_at(node, &Error::BadNumber { attr, text });
+                                default(def.default, pi)
+                            }
+                            Err(e) => return Err(e),
+                        }
                     }
                     None => default(def.default, pi),
                 },
@@ -231,7 +253,11 @@ impl<'a> Planning<'a> {
                                     d.attr_children(a),
                                 )?),
                             };
-                            self.read_at_site(site, v)
+                            if self.rd.several_in_one(&mut self.ar, site.t, a, &v) {
+                                default(def.default, pi)
+                            } else {
+                                self.read_at_site(site, v)
+                            }
                         }
                         None => default(def.default, pi),
                     },
@@ -251,9 +277,20 @@ impl<'a> Planning<'a> {
                                 },
                             );
                         let site = &sites[child_site];
-                        let source = self.plan_value_children(
-                            site.t, site.e, site.scope, &children, scientific,
-                        )?;
+                        let source = match self.plan_choice_value(
+                            site.t,
+                            site.e,
+                            site.scope,
+                            &children,
+                            component_type,
+                            pi,
+                            &mut hidden,
+                        )? {
+                            Some(source) => source,
+                            None => self.plan_value_children(
+                                site.t, site.e, site.scope, &children, scientific,
+                            )?,
+                        };
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden)
                     }
@@ -261,10 +298,11 @@ impl<'a> Planning<'a> {
                 // Wired by the build from the tree (ADR 0032, decision 4).
                 (None, PropFrom::Aggregate(a)) => Source::aggregate(a),
                 // Planned after the table, for every type (`plan_anchor`,
-                // `plan_display`, `plan_hold_flags`).
-                (None, PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold) => {
-                    Source::absent()
-                }
+                // `plan_display`, `plan_hold_flags`, `plan_style_number`).
+                (
+                    None,
+                    PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold | PropFrom::Style,
+                ) => Source::absent(),
                 // A table's list is its own props' points.
                 (None, PropFrom::ListLen) => match component_type.list().map(|l| &l.points) {
                     Some(ListPoints::Table(points)) => Source::constant(points.len() as f64),
@@ -489,6 +527,11 @@ impl<'a> Planning<'a> {
                 let message = boolean_as_number(&self.rd.dast.macro_display(node));
                 self.ar.type_mix(node, &message)
             }
+            // A group of several is read as its content (PLACEMENT-1.1):
+            // math text of it.
+            ChildValue::Reference(p) if self.rd.group_of_several(&self.ar, t, *p).is_some() => {
+                Source::math(self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)?)
+            }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
             // end reads it through the reference.
@@ -521,6 +564,107 @@ impl<'a> Planning<'a> {
                 }
             }
         })
+    }
+
+    /// A value whose children are one reactive choice and nothing else,
+    /// built as its component (`<integer><conditionalContent><case
+    /// condition="…">$a</case><else>$b</else></conditionalContent></integer>`,
+    /// [`is_value_choice`](crate::compile::read::SourceReader::is_value_choice)):
+    /// the value of the case shown, each case's content read as the
+    /// element's children are, picked by the choice's `choice`, and the
+    /// missing value while none holds. None for any other children, and
+    /// for a choice whose cases name elements of their own: read from
+    /// here, a reference couldn't reach what a case holds.
+    #[allow(clippy::too_many_arguments)]
+    fn plan_choice_value(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        v: &ValueChildren,
+        component_type: ComponentType,
+        pi: usize,
+        hidden: &mut Vec<Source>,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
+        let mut content = v.nodes.iter().copied().filter(|&n| match d.kind(n) {
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(n), None) = (content.next(), content.next()) else {
+            return Ok(None);
+        };
+        let Some(k) = self.rd.value_elem(t, n) else {
+            return Ok(None);
+        };
+        let row = self.rd.own_row(t, k);
+        let Body::Choice(cid) = row.body else {
+            return Ok(None);
+        };
+        let def = self.rd.choice(cid);
+        if !def.reactive || def.branches.len() + 2 > crate::limits::MAX_VEC_IN {
+            return Ok(None);
+        }
+        // Each case's content, as written: the cases' (`<case>`, `<else>`),
+        // or the choice's own for one with a `condition` of its own.
+        let branches: Vec<Vec<NodeId>> =
+            if def.branches.len() == 1 && d.attr_peek(n, "condition").is_some() {
+                vec![d.children(n).to_vec()]
+            } else {
+                d.children(n)
+                    .iter()
+                    .copied()
+                    .filter(|&c| d.kind(c) == NodeKind::Element)
+                    .map(|c| d.children(c).to_vec())
+                    .collect()
+            };
+        if branches.len() != def.branches.len() {
+            return Ok(None);
+        }
+        // A named element in a case is the case's own, which a reference
+        // from here can't reach.
+        fn names_any(d: &crate::dast::Dast, nodes: &[NodeId]) -> bool {
+            nodes.iter().any(|&c| {
+                d.kind(c) == NodeKind::Element
+                    && (d.attr_peek(c, "name").is_some() || names_any(d, d.children(c)))
+            })
+        }
+        if branches.iter().any(|b| names_any(d, b)) {
+            return Ok(None);
+        }
+        let base = component_type.prop_defs().len();
+        let port = |hidden: &mut Vec<Source>, source: Source| {
+            hidden.push(source);
+            Port::table(base + hidden.len() - 1)
+        };
+        let ty = row.component_type;
+        let choice = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            RefProp::named(ty, "choice"),
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        let pick = port(
+            hidden,
+            Source::op(
+                OpSpec::Add,
+                vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
+            ),
+        );
+        let mut args = vec![
+            pick,
+            port(hidden, Source::constant(crate::program::MISSING)),
+        ];
+        for nodes in &branches {
+            let value = self
+                .rd
+                .value_children(&mut self.ar, t, scope, nodes.clone())?;
+            let source = self.plan_value_children(t, e, scope, &value, false)?;
+            let source = self.read_as_number(t, component_type, pi, source, hidden);
+            args.push(port(hidden, source));
+        }
+        let n = crate::limits::byte(args.len() - 1);
+        Ok(Some(Source::vector(VecOp::Choose { n }, args)))
     }
 
     /// Replace cell leaves that name a `<math>` element of this template

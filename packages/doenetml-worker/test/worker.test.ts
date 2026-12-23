@@ -35,6 +35,7 @@ vi.hoisted(() => {
 const {
     CellsCoreWorker,
     STATE_REPORT_DELAY_MS,
+    STATE_REPORT_THROTTLE_MS,
     attemptsCap,
     displayFlags,
     localStateStore,
@@ -206,13 +207,16 @@ describe("state reports", () => {
     async function loaded() {
         const worker = await start(SOURCE);
         const reports: CellsStateReport[] = [];
+        const pending: CellsStateReport[] = [];
         worker.setStateReporter((r) => reports.push(r.state));
+        worker.setPendingStateReporter((r) => pending.push(r.state));
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
         // The load's own report (`_load`), which this test does not count.
+        // It starts the throttle.
         await worker.flushState();
         reports.length = 0;
-        return { worker, root, reports };
+        return { worker, root, reports, pending };
     }
 
     it("reports once at a load that restored nothing, as the JavaScript core does, but not at a restore or under readOnly", async () => {
@@ -243,19 +247,80 @@ describe("state reports", () => {
         expect(none).toHaveLength(0);
     });
 
-    it("reports once, a while after the last of a run of ticks", async () => {
+    it("reports once, a while after the last of a run of ticks, and no sooner than the throttle allows", async () => {
         vi.useFakeTimers();
-        const { worker, root, reports } = await loaded();
+        const { worker, root, reports, pending } = await loaded();
         await check(worker, root, true);
         await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS / 2);
         await check(worker, root, false);
         await check(worker, root, true);
         await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS / 2);
-        expect(reports).toHaveLength(0);
+        expect(pending).toHaveLength(0);
         await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        // The load's report started the throttle: the change is mirrored to
+        // the main thread, not reported.
+        expect(reports).toHaveLength(0);
+        expect(pending).toHaveLength(1);
+        // The throttle's end reports it.
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_THROTTLE_MS);
         expect(reports).toHaveLength(1);
+        expect(reports[0]).toEqual(pending[0]);
         // Nothing changed since: flushing reports nothing more.
         expect(await worker.flushState()).toBe(true);
+        expect(reports).toHaveLength(1);
+        // Nor does the throttle's end, after which a change is reported
+        // after the debounce alone.
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_THROTTLE_MS);
+        expect(reports).toHaveLength(1);
+        await check(worker, root, false);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        expect(reports).toHaveLength(2);
+        expect(pending).toHaveLength(1);
+    });
+
+    it("reports at once what the throttle holds back on a flush, and mirrors each change it holds back", async () => {
+        vi.useFakeTimers();
+        const { worker, root, reports, pending } = await loaded();
+        await check(worker, root, true);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        await check(worker, root, false);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        expect(reports).toHaveLength(0);
+        // Each mirror is the state of its moment.
+        expect(pending).toHaveLength(2);
+        expect(pending[0].state).not.toBe(pending[1].state);
+
+        expect(await worker.flushState()).toBe(true);
+        expect(reports).toEqual([pending[1]]);
+        // The flush's report starts the throttle again.
+        await check(worker, root, true);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        expect(reports).toHaveLength(1);
+        expect(pending).toHaveLength(3);
+    });
+
+    it("reports at once on a submission while the throttle holds reports back", async () => {
+        vi.useFakeTimers();
+        const { worker, root, reports } = await loaded();
+        await check(worker, root, true);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        expect(reports).toHaveLength(0);
+        await worker.submitAllAnswers();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].onSubmission).toBe(true);
+    });
+
+    it("reports what the throttle holds back when terminated", async () => {
+        vi.useFakeTimers();
+        const { worker, root, reports, pending } = await loaded();
+        worker._isHostedCore = true;
+        await check(worker, root, true);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        expect(reports).toHaveLength(0);
+        await worker.terminate();
+        expect(reports).toEqual(pending);
+        // And no throttle is left to report again.
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_THROTTLE_MS);
         expect(reports).toHaveLength(1);
     });
 
@@ -826,6 +891,19 @@ describe("saved state, local and the host's", () => {
         return { worker, root, reports, props };
     }
 
+    it("keeps a change locally after the debounce, while the throttle holds the host's report back", async () => {
+        vi.useFakeTimers();
+        const { worker, root, reports } = await open({ allowLocalState: true });
+        const before = [...kept.values()];
+        await check(worker, root, true);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        expect(reports).toHaveLength(0);
+        const after = [...kept.values()];
+        expect(after).toHaveLength(1);
+        expect(after[0]).not.toEqual(before[0]);
+        vi.useRealTimers();
+    });
+
     it("keeps the state locally with allowLocalState, under a key of its own, and restores it", async () => {
         const first = await open({ allowLocalState: true });
         await check(first.worker, first.root, true);
@@ -1163,6 +1241,119 @@ describe("events for a host", () => {
             numAttemptsLeft: 1,
         });
         expect(Number.isNaN(Date.parse(submitted[0].timestamp))).toBe(false);
+    });
+
+    it("records a matching's check work as the JavaScript core does, numbered with the answers", async () => {
+        // CORE-REQUESTS row 102: a block scored as one submits as an
+        // answer does, its type its own (`submitScoredComponentResponses`).
+        const { worker, id, parsed } = await recording(
+            `<answer name="a"><mathInput/>x</answer>
+            <matching name="m2" shuffleOrder="false"><label>L</label><match><premise>two</premise><response>dos</response></match></matching>`,
+        );
+        await worker.dispatchAction({
+            component: "matching",
+            actionName: "setMatch",
+            componentIdx: id("matching"),
+            args: { premiseSlot: 1, responseSlot: 1 },
+        });
+        await worker.dispatchAction({
+            component: "matching",
+            actionName: "submitAnswer",
+            componentIdx: id("matching"),
+            args: {},
+        });
+        const submitted = parsed().filter((e) => e.verb === "submitted");
+        expect(submitted).toHaveLength(1);
+        expect(submitted[0]).toMatchObject({
+            object: {
+                componentIdx: id("matching"),
+                componentType: "matching",
+                answerNumber: 2,
+                rootName: "m2",
+            },
+            result: {
+                response: [1],
+                responseText: ["dos"],
+                componentTypes: ["numberList"],
+                creditAchieved: 1,
+                numSubmissions: 1,
+            },
+        });
+    });
+
+    it("sorts a card sort's cards into piles and records its check work as the JavaScript core does", async () => {
+        // CORE-REQUESTS row 101: a `<cardSort>` drawn by `<matching>`'s
+        // renderer in its open mode; its cards named by their places
+        // shown.
+        const { worker, id, parsed } = await recording(
+            `<cardSort name="cs" shuffleOrder="false"><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>`,
+        );
+        const act = (actionName: string, args: object) =>
+            worker.dispatchAction({
+                component: "matching",
+                actionName,
+                componentIdx: id("matching"),
+                args,
+            });
+        const root = await worker.returnDast();
+        const sort = (root.elements as any[]).find(
+            (e) => e?.name === "matching",
+        );
+        expect(sort.data.props).toMatchObject({
+            openSort: true,
+            numPremises: 3,
+            numResponses: 0,
+            allowMultipleMatches: false,
+            matchedResponseSlots: [[], [], []],
+            piles: [],
+            numPilesHint: null,
+            premisesLabel: "Cards",
+            responsesLabel: "Piles",
+        });
+        const changed = async (actionName: string, args: object) => {
+            const response = (await act(actionName, args)) as any;
+            return Object.values(response.payload).find(
+                (u: any) => u.type === "elementUpdate",
+            ) as any;
+        };
+        expect(
+            (
+                await changed("setMatchWith", {
+                    premiseSlot: 2,
+                    ontoPremiseSlot: 1,
+                })
+            ).changedState,
+        ).toMatchObject({
+            matchedResponseSlots: [[1], [1], []],
+            piles: [{ pile: 1, cardSlots: [1, 2] }],
+        });
+        expect(
+            (await changed("setMatch", { premiseSlot: 3, pile: "new" }))
+                .changedState,
+        ).toMatchObject({
+            matchedResponseSlots: [[1], [1], [2]],
+            piles: [
+                { pile: 1, cardSlots: [1, 2] },
+                { pile: 2, cardSlots: [3] },
+            ],
+        });
+        await act("submitAnswer", {});
+        const submitted = parsed().filter((e) => e.verb === "submitted");
+        expect(submitted).toHaveLength(1);
+        expect(submitted[0]).toMatchObject({
+            object: {
+                componentType: "cardSort",
+                answerNumber: 1,
+                rootName: "cs",
+            },
+            result: {
+                response: [1, 1, 2],
+                responseText: ["pile 1: a1", "pile 1: a2", "pile 2: c"],
+                componentTypes: ["integer", "integer", "integer"],
+                creditAchieved: 1,
+                numSubmissions: 1,
+            },
+        });
     });
 
     it("names each response's source as a field of the responses reaches it, null for none", async () => {

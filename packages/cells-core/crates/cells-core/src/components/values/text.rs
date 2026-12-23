@@ -33,6 +33,11 @@ component! {
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
+    combined_props {
+        // Where it sits in a graph, as an image's and a label's
+        // (CORE-REQUESTS row 67).
+        anchor: [anchorX, anchorY],
+    }
     alternate_names {
         // `$t.text` is its value (text.properties).
         text: value,
@@ -80,6 +85,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     planned.number = Source::computed_k(OpSpec::BlankTo, number, NO_VALUE).into();
     wiring.set_planned(planned);
     Ok(wiring)
+}
+
+/// A text operator's `math` and `number`, from its value at `value` (a
+/// `<pluralize>`'s, an `<extractMathOperator>`'s), as a `<text>`'s: its
+/// text read as math, and that math's number, NaN where it has none.
+/// Each made only where read (ADR 0127).
+pub(crate) fn math_of_text(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    value: Port,
+) -> (Wire, Wire) {
+    let as_math = || Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![value]);
+    let math = match ctx.reads_prop("math") {
+        true => as_math().into(),
+        false => Wire::absent(),
+    };
+    let number = match ctx.reads_prop("number") {
+        true => {
+            let math = wiring.hidden(as_math());
+            let number =
+                wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![math]));
+            Source::computed_k(OpSpec::BlankTo, number, NO_VALUE).into()
+        }
+        false => Wire::absent(),
+    };
+    (math, number)
 }
 
 /// A text's props from its value (a `<text>`'s, or an item made as one):
@@ -147,6 +178,11 @@ pub(crate) fn text_of_children(
         {
             match ctx.stand_in(p) {
                 Some(q) => of_reference(ctx, wiring, q),
+                // A group of several: its content (PLACEMENT-1.1).
+                None if ctx.group_of_several(p) => ctx
+                    .content_joined(children, wiring, text_of)?
+                    .ok_or_else(mixed)?
+                    .into(),
                 // A group of other content: the blank, with
                 // `doenet-w0203`, as any other component with no value.
                 None => valueless_any(ctx, p)
@@ -165,8 +201,9 @@ pub(crate) fn text_of_children(
 }
 
 /// A text of one reference (ADR 0041 decision 5, ADR 0053): a static
-/// sequence's entries joined with commas (one text entry aliased, as a
-/// text), a value the records say is no text its text, made in the tick;
+/// sequence's entries joined with commas, or with nothing between them
+/// when it is written `displayWithCommas="false"` (one text entry aliased,
+/// as a text), a value the records say is no text its text, made in the tick;
 /// anything else an alias, as before.
 fn of_reference(
     ctx: &mut PlanCtx<'_, '_>,
@@ -181,7 +218,11 @@ fn of_reference(
                 [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
                     Source::reference(*q).into()
                 }
-                _ => super::joined(wiring, entries, kind == Some(ValueKind::Boolean)).into(),
+                _ => {
+                    let commas = !ctx.referent_without_commas(p);
+                    super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas)
+                        .into()
+                }
             }
         }
         None => match ctx.entry_kind(&one) {
@@ -229,7 +270,8 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if let Some(entries) = ctx.reference_entries(p) {
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
-        return super::joined(wiring, entries, kind == Some(ValueKind::Boolean));
+        let commas = !ctx.referent_without_commas(p);
+        return super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas);
     }
     match ctx.entry_kind(&ListEntry::Ref(p)) {
         Some(kind) => shown(ctx, wiring, p, kind),

@@ -146,10 +146,23 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     },
     callAction: { callAction: [{}] },
     updateValue: { updateValue: [{}] },
-    _fractionInputComponent: { updateValue: [{ text: "3" }] },
+    _fractionInputComponent: {
+        updateValue: [{ text: "3" }, {}],
+        updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+    },
     _matrixComponentInput: {
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+    },
+    spreadsheet: {
+        onChange: [
+            {
+                changes: [
+                    [0, 1, null, "x"],
+                    [1, 0, "", "2+3"],
+                ],
+            },
+        ],
     },
     matrixInput: {
         updateNumRows: [{ numRows: 2 }],
@@ -216,6 +229,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         setMatch: [
             { premiseSlot: 1, responseSlot: 2, matched: true },
             { premiseSlot: 1, responseSlot: 2, matched: false },
+        ],
+        clearMatches: [{}],
+        submitAnswer: [{}],
+    },
+    cardSort: {
+        setMatchWith: [{ premiseSlot: 2, ontoPremiseSlot: 1 }],
+        setMatch: [
+            { premiseSlot: 3, pile: "new", matched: true },
+            { premiseSlot: 3, pile: 1, matched: true },
+            { premiseSlot: 3, matched: false },
         ],
         clearMatches: [{}],
         submitAnswer: [{}],
@@ -359,6 +382,7 @@ const DOC = `
 <setup><number name="hidden">$n + 2</number></setup>
 <fractionInput name="fi" prefillNumerator="1"/>
 <matrixInput name="mxi" prefill="(1,2)"/>
+<spreadsheet name="ss" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet>
 <givenAnswer name="ga"><p>given</p></givenAnswer>
 <subsetOfRealsInput name="sri" prefill="(0, 5)"/>
 <codeEditor name="ce" prefill="&lt;p>x&lt;/p>"/>
@@ -368,6 +392,7 @@ const DOC = `
   <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
 <matching name="mtc"><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>
+<cardSort name="cs"><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
 <parsons name="prs"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 <paginatorControls name="pc" paginator="$pgn"/>
 <paginator name="pgn"><p>page one</p><p>page two</p></paginator>
@@ -743,7 +768,8 @@ describe("a renderer action requests only interactive cells", () => {
 
     // #3359: MathQuill's LaTeX, parsed by the core with the input's
     // options. While the student types, the field is sent back what was
-    // typed; once entered, the value's own LaTeX.
+    // typed; once entered, it keeps what was typed (mathInput.box) until
+    // the value changes from elsewhere.
     it("a math input takes LaTeX as typed and enters it", async () => {
         const bridge = await load(
             `<mathInput name="mi" prefill="x"/><mathInput name="n" bindValueTo="$k"/><number name="k">1</number>`,
@@ -771,14 +797,88 @@ describe("a renderer action requests only interactive cells", () => {
         expect(props("mi").text).toBe("1/2");
         act("mi", "updateValue", {});
         expect(props("mi").text).toBe("1/2");
-        expect(props("mi").rawRendererValue).toBe(
-            props("mi").immediateValueLatex,
-        );
+        expect(props("mi").rawRendererValue).toBe("\\frac{1}{2}");
 
         // Bound to a number: the number typed, on Enter.
         act("n", "updateRawValue", { rawRendererValue: "5" });
         act("n", "updateValue", {});
         expect(props("n").text).toBe("5");
+    });
+
+    it("a math input's box keeps the LaTeX entered, until the value changes from elsewhere (mathInput.box)", async () => {
+        const bridge = await load(
+            `<math name="m">x</math><mathInput name="a" bindValueTo="$m"/><mathInput name="b" bindValueTo="$m"/>`,
+        );
+        const elements = () => bridge.flatDast().elements as any[];
+        const idOf = (name: string) =>
+            bridge._idByComponent.get(bridge.core.resolve_path(name))!;
+        const props = (name: string) => elements()[idOf(name)].data.props;
+        const act = (
+            name: string,
+            actionName: string,
+            args: Record<string, unknown>,
+        ) =>
+            bridge.dispatch({
+                component: "mathInput",
+                actionName,
+                componentIdx: idOf(name),
+                args,
+            });
+        // Typed in the reader's notation: entered, the box keeps it.
+        act("a", "updateRawValue", { rawRendererValue: "1/2" });
+        act("a", "updateValue", {});
+        expect(props("a").rawRendererValue).toBe("1/2");
+        expect(props("a").text).toBe("1/2");
+        // The other input, given the same value, shows its own LaTeX.
+        expect(props("b").rawRendererValue).toBe(props("b").latex);
+        // Changed from elsewhere: the box shows the new value.
+        act("b", "updateRawValue", { rawRendererValue: "y" });
+        act("b", "updateValue", {});
+        expect(props("a").text).toBe("y");
+        expect(props("a").rawRendererValue).toBe(props("a").latex);
+    });
+
+    it("a fraction or a matrix input's box enters the LaTeX typed into it on Enter, as its renderer sends it", async () => {
+        const bridge = await load(
+            `<fractionInput name="f"/><matrixInput name="m" numRows="1" numColumns="1"/><math name="mv">$m</math>`,
+        );
+        const elements = () => bridge.flatDast().elements as any[];
+        const boxes = (name: string) => {
+            const c = bridge.core.resolve_path(name);
+            return elements()
+                .filter((e) => e?.name === "mathInput")
+                .map((e) => e.data.id)
+                .filter((id) => {
+                    let k = bridge._componentById.get(id);
+                    while (k !== undefined && k !== null) {
+                        if (k === c) return true;
+                        k = bridge.table.parent(k);
+                    }
+                    return false;
+                });
+        };
+        // A field's keystroke and its Enter, with no text: the box's value.
+        const type = (id: number, latex: string) => {
+            bridge.dispatch({
+                component: "mathInput",
+                actionName: "updateRawValue",
+                componentIdx: id,
+                args: { rawRendererValue: latex },
+            });
+            bridge.dispatch({
+                component: "mathInput",
+                actionName: "updateValue",
+                componentIdx: id,
+                args: {},
+            });
+        };
+        const [numerator] = boxes("f");
+        type(numerator, "2");
+        expect(elements()[numerator].data.props.text).toBe("2");
+        const [cell] = boxes("m");
+        type(cell, "x2x");
+        const mv = bridge._idByComponent.get(bridge.core.resolve_path("mv"))!;
+        expect(elements()[mv].data.props.latex).not.toMatch(/＿/);
     });
 
     it("a circuit's first box holds 1 and is disabled", async () => {

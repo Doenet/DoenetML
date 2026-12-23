@@ -1,7 +1,7 @@
 //! `<graph>`: the container shapes are drawn in, its visible ranges, and
 //! their scales (ADR 0084).
 
-use super::media::{MEDIUM, layout};
+use super::media::{MEDIUM, layout_following};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -57,7 +57,17 @@ component! {
         xLabelPosition: choice(&["right", "left"]) { rendered },
         yLabelPosition: choice(&["top", "bottom"]) { rendered },
         yLabelAlignment: choice(&["left", "right"]) { rendered },
-        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered },
+        // Whether it describes nothing, so needs no short description
+        // (#3000), as an image's.
+        decorative: by_planner { rendered },
+        // Its axis labels' text: its last `<xLabel>` and `<yLabel>`
+        // child's value, blank with none (#3000). The view draws the
+        // child, with its math typeset.
+        xLabel: by_planner { text },
+        yLabel: by_planner { text },
+        // Read by the view, no property (a reference to it is unknown, as
+        // on the current core).
+        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered, private },
         // A grid's spacings, when given as two positive numbers (ADR 0100).
         xGridSpacing: by_planner { rendered },
         yGridSpacing: by_planner { rendered },
@@ -66,7 +76,6 @@ component! {
         addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true", "false"]),
         controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
         hideOffGraphIndicators: echo("false"),
-        decorative: echo("false"),
         renderer: echo_choice(&["doenet", "prefigure"]),
     }
     // The current core's names of the ranges (`$g.yMax`).
@@ -87,8 +96,8 @@ component! {
         ymax: Value,
         aspectRatio: Scalar,
         identicalAxisScales: LiteralFlag,
-        size: Choice(MEDIUM),
-        width: Length,
+        size: ChoiceOrRef(MEDIUM),
+        width: LengthOrRef,
         displayXAxis: OptFlag,
         displayYAxis: OptFlag,
         displayXAxisTicks: OptFlag,
@@ -97,6 +106,7 @@ component! {
         displayYAxisTickLabels: OptFlag,
         showNavigation: OptFlag,
         showBorder: OptFlag,
+        decorative: Flag(false),
     }
     planner: Plan(plan),
 }
@@ -108,8 +118,14 @@ component! {
 /// of its own.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
-    let a = Attrs::of(ctx.record());
-    let l = layout(ctx, a.size, a.width, attr::size, MEDIUM);
+    let mut a = Attrs::of(ctx.record());
+    // A ratio written as text that is no number is an error at it, read
+    // as not written (DIAGNOSTICS-2.8, #3072).
+    if ctx.literal_not_a_number("aspectRatio") {
+        a.aspectRatio = None;
+    }
+    let mut wiring = ElemWiring::of(ComponentType::Graph);
+    let l = layout_following(ctx, &mut wiring, a.size, a.width, attr::size, MEDIUM)?;
     // A setting given, else shown: nothing writes one not given.
     let given = |source: &Option<Source>, id: Attr| {
         source
@@ -142,6 +158,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
         navigation: flag(&a.showNavigation, attr::showNavigation),
         border: flag(&a.showBorder, attr::showBorder),
+        decorative: Wire::scalar(a.decorative, GivenId::Attr(attr::decorative, 0)),
+        x_label: axis_label(ctx, "xLabel"),
+        y_label: axis_label(ctx, "yLabel"),
     };
     let given = [
         a.xmin.is_some(),
@@ -149,6 +168,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         a.ymin.is_some(),
         a.ymax.is_some(),
     ];
+    // A bound read from what a reader enters keeps its default while
+    // that isn't a number, with an info at the attribute decided at
+    // compile, there for good (DIAGNOSTICS-2.2, #3072, #3949).
+    for (bound, name, default) in [
+        (&mut a.xmin, "xMin", -10.0),
+        (&mut a.xmax, "xMax", 10.0),
+        (&mut a.ymin, "yMin", -10.0),
+        (&mut a.ymax, "yMax", 10.0),
+    ] {
+        let Some(source) = bound.as_ref() else {
+            continue;
+        };
+        let Some(input) = ctx.input_read_by(source) else {
+            continue;
+        };
+        ctx.info_at_attribute(
+            Some(name),
+            "cells-bound-default",
+            &format!(
+                "`{name}` is read from `{input}`, which a reader enters: while it isn't a number, the graph uses the default, {default}"
+            ),
+        );
+        let read = wiring.hidden(source.clone());
+        *bound = Some(Source::computed_k(OpSpec::NanTo, read, default));
+    }
     let prelim = [
         Wire::attr(attr::xmin, a.xmin.clone()).unwrap_or_else(|| Wire::given_by(attr::xmin, -10.0)),
         Wire::attr(attr::xmax, a.xmax.clone()).unwrap_or_else(|| Wire::given_by(attr::xmax, 10.0)),
@@ -157,7 +201,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     ];
     let identical = matches!(a.identicalAxisScales, Some(Some(true)));
     let ratio = Wire::attr(attr::aspectRatio, a.aspectRatio.clone());
-    let mut wiring = ElemWiring::of(ComponentType::Graph);
     // A graph inside a graph is drawn in it: its ranges are its parent's,
     // and a request on one is a request on the parent's (`graphParentXmin`).
     let mut parent = |name| {
@@ -187,6 +230,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             displayYAxisTickLabels: shows.y_labels,
             showNavigation: shows.navigation,
             showBorder: shows.border,
+            decorative: shows.decorative.clone(),
+            xLabel: shows.x_label.clone(),
+            yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
             xGridSpacing: Wire::absent(),
@@ -218,6 +264,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             displayYAxisTickLabels: shows.y_labels,
             showNavigation: shows.navigation,
             showBorder: shows.border,
+            decorative: shows.decorative.clone(),
+            xLabel: shows.x_label.clone(),
+            yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
             xGridSpacing: Wire::absent(),
@@ -335,6 +384,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         displayYAxisTickLabels: shows.y_labels,
         showNavigation: shows.navigation,
         showBorder: shows.border,
+        decorative: shows.decorative.clone(),
+        xLabel: shows.x_label.clone(),
+        yLabel: shows.y_label.clone(),
         // Planned with what holds it (`plan/fix.rs`).
         fixAxes: Wire::absent(),
         // Planned with its grid setting (`plan/display.rs`).
@@ -356,6 +408,18 @@ struct Shows {
     y_labels: Wire,
     navigation: Wire,
     border: Wire,
+    decorative: Wire,
+    x_label: Wire,
+    y_label: Wire,
+}
+
+/// The value of its last child written `<tag>` (`xLabel`, `yLabel`):
+/// blank text with none (#3000).
+fn axis_label(ctx: &PlanCtx<'_, '_>, tag: &str) -> Wire {
+    match ctx.last_child_written(tag) {
+        Some(label) => Wire::from(label.port(super::layout::axis_label::VALUE)),
+        None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

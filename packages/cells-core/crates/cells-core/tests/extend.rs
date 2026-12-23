@@ -460,7 +460,7 @@ fn a_cycle_of_extends_is_reported() {
         r#"<graph><point name="A" extend="$A" x="1"/></graph>"#,
     ] {
         let err = cells_core::testing::test_utils::load_cycle(source);
-        assert!(err.contains("dependency cycle"), "{source}: {err}");
+        assert!(err.contains("Circular dependency"), "{source}: {err}");
     }
     let source = r#"<graph name="g" extend="$h"/><graph name="h" extend="$g"/>"#;
     let doc = load(source).unwrap_or_else(|e| panic!("{source}: {e}"));
@@ -469,7 +469,7 @@ fn a_cycle_of_extends_is_reported() {
             .iter()
             .any(|d| d.kind == DiagnosticKind::Error
                 && d.node.is_some()
-                && d.message.contains("dependency cycle")),
+                && d.message.contains("Circular dependency")),
         "{source}: {:?}",
         doc.diagnostics()
     );
@@ -508,7 +508,7 @@ fn a_cycle_of_values_is_the_builds() {
         r#"<math name="a">$b + 1</math><math name="b">$a + 1</math>"#,
     ] {
         let err = cells_core::testing::test_utils::load_cycle(source);
-        assert!(err.contains("dependency cycle"), "{source}: {err}");
+        assert!(err.contains("Circular dependency"), "{source}: {err}");
     }
 }
 
@@ -553,7 +553,7 @@ fn a_container_copy_inside_its_referent_is_a_cycle() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.kind == DiagnosticKind::Error && d.message.contains("dependency cycle")),
+            .any(|d| d.kind == DiagnosticKind::Error && d.message.contains("Circular dependency")),
         "{:?}",
         doc.diagnostics()
     );
@@ -760,4 +760,29 @@ fn an_action_not_shown_or_on_a_fixed_click_does_nothing() {
     doc.act(p, "pointClicked", &[]);
     doc.act(q, "pointClicked", &[]);
     assert_eq!((v(&doc, "n", "value"), v(&doc, "m", "value")), (0.0, 1.0));
+}
+
+/// An extend of a repeat whose iterations hold a repeat of points links
+/// the inner iterations too (ADR 0128, decision 1, one level down): each
+/// point is its counterpart, reached through the extend's own name, and a
+/// drag of either moves both.
+#[test]
+fn an_extend_of_a_repeat_links_a_repeat_in_its_iterations() {
+    let mut doc = load(
+        r#"<repeat name="r" for="-10 5" valueName="n"><graph><repeat name="s" for="1 2" valueName="l"><point name="P">(1, 2)</point></repeat></graph></repeat>
+           <repeat extend="$r" name="rc"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::move_point(&mut doc, "rc[2].s[2].P", 3.0, 4.0);
+    assert_eq!(v(&doc, "r[2].s[2].P", "x"), 3.0);
+    assert_eq!(v(&doc, "r[1].s[2].P", "x"), 1.0);
+    common::move_point(&mut doc, "r[1].s[1].P", 5.0, 6.0);
+    assert_eq!(v(&doc, "rc[1].s[1].P", "y"), 6.0);
 }

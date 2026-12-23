@@ -341,14 +341,14 @@ impl ElemWiring {
         let props = component_type
             .prop_defs()
             .iter()
-            .map(|d| (d.from == PropFrom::Hold).then(Source::absent))
+            .map(|d| matches!(d.from, PropFrom::Hold | PropFrom::Style).then(Source::absent))
             .collect();
         ElemWiring {
             component_type,
             props,
             n_points: 0,
             own_entry: None,
-            given: HashMap::new(),
+            given: HashMap::default(),
             draw_on: None,
         }
     }
@@ -429,6 +429,38 @@ impl ElemWiring {
         }
     }
 
+    /// Each entry of a value list a value written over the one planned
+    /// (a draw), kept while the planned value is the one it was written
+    /// over (`VecOp::SequenceWritten`, keyed by it): what a select with
+    /// `fixed` written takes, which its hold decides (#3892). Three given
+    /// leaves per entry hold the value written, missing while none is,
+    /// and the planned value it was written over; a reload keeps them.
+    pub(crate) fn written_over_entries(&mut self) {
+        for k in 0..self.n_points {
+            let port = self.entry(k);
+            let planned = self.props[port.index()]
+                .take()
+                .expect("an entry planned before a value is written over it");
+            let held = self.hidden(planned);
+            // A given leaf the entry held is the hidden port's now.
+            #[allow(clippy::iter_over_hash_type, reason = "each moves its own port")]
+            for p in self.given.values_mut() {
+                if *p == port {
+                    *p = held;
+                }
+            }
+            let k = k as u32;
+            let mut given =
+                |j: u32| self.hidden_wire(Wire::given(GivenId::Children(3 * k + j), NO_VALUE));
+            let (written, at, none) = (given(0), given(1), given(2));
+            let zero = self.hidden(Source::constant(0.0));
+            self.props[port.index()] = Some(Source::computed(
+                OpSpec::Vec(VecOp::SequenceWritten),
+                vec![held, written, at, none, held, zero],
+            ));
+        }
+    }
+
     /// The list's named sequence `name` (ADR 0053, ADR 0086), one wire
     /// per cell of each entry (a point's x then y, ADR 0091), which fill
     /// its public ports after the entries.
@@ -470,6 +502,10 @@ impl ElemWiring {
     /// `live` and else `also` (the list's own `hide`), as an entry is
     /// hidden by its list (ADR 0041 decision 2).
     pub(crate) fn hide_past(&mut self, live: Port, also: Option<Port>) {
+        // A `hide` written nowhere is blank, which hides nothing: read as
+        // whether it holds, else a blank list's rows would show past the
+        // live length (`Max` keeps a blank).
+        let also = also.map(|also| self.hidden(Source::computed(OpSpec::Truthy, vec![also])));
         let hides = (1..=self.n_points)
             .map(|k| {
                 let k = self.hidden(Source::constant(k as f64));
@@ -639,7 +675,7 @@ impl ElemWiring {
                 PropFrom::Computed { .. } | PropFrom::Aggregate(_) => {
                     Some(Wire::from_table(ty, Port::table(i)).source)
                 }
-                PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold => {
+                PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold | PropFrom::Style => {
                     Some(Source::absent())
                 }
                 PropFrom::ListLen => Some(Source::constant(self.n_points as f64)),
@@ -661,6 +697,14 @@ impl ElemWiring {
     }
 
     /// `set_public` for a typed plan of sources that hold no shared state.
+    /// One prop, at `port`, with its given leaf: for a planner that fills
+    /// its table's start by position (`set_public`) and a prop after it.
+    pub(crate) fn set_prop(&mut self, port: Port, p: Wire) {
+        self.props[port.index()] = Some(p.source);
+        if let Some(id) = p.given {
+            self.given.insert(id, port);
+        }
+    }
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
     }
@@ -727,13 +771,20 @@ impl ElemWiring {
 
     /// Whether `port` is planned as a given value: a number, or an
     /// expression (a math input's typed one, which a copy shares or seeds).
-    /// A given text is not: a text setting a copy doesn't write (a
-    /// `<video>`'s `size`) follows the copy's own settings.
-    pub(in crate::compile) fn is_given(&self, port: Port) -> bool {
-        matches!(
-            self.props[port.index()],
-            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_)))
-        )
+    /// A given text is when it is content, or an input's `prefill` (what a
+    /// `<textInput>` holds), and not when a setting: a text setting a copy
+    /// doesn't write (a `<video>`'s `size`) follows the copy's own
+    /// settings.
+    pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
+        match self.props[port.index()] {
+            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_))) => true,
+            Some(Source::Leaf(Leaf::GivenText(_))) => match id {
+                GivenId::Children(_) => true,
+                GivenId::Attr(a, _) => a.name() == "prefill",
+                _ => false,
+            },
+            _ => false,
+        }
     }
 
     /// Every port's source, by [`Port::index`], and how many points the list
@@ -777,8 +828,10 @@ impl ElemWiring {
         };
         // A display setting the type's planner leaves alone (an echo past
         // the prefix a reused planner fills) is absent, as `set_planned`
-        // leaves it: `plan_display` plans it after the planner.
-        let defs = self.component_type.prop_defs();
+        // leaves it: `plan_display` plans it after the planner. A prop the
+        // table computes, left alone so, is the table's.
+        let ty = self.component_type;
+        let defs = ty.prop_defs();
         let props = self
             .props
             .into_iter()
@@ -787,6 +840,12 @@ impl ElemWiring {
                 Some(p) => p,
                 None if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) => {
                     Source::absent()
+                }
+                None if defs.get(i).is_some_and(|d| {
+                    matches!(d.from, PropFrom::Computed { .. } | PropFrom::Aggregate(_))
+                }) =>
+                {
+                    Wire::from_table(ty, Port::table(i)).source
                 }
                 None => panic!("public prop {i} left unplanned"),
             })

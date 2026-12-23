@@ -15,6 +15,44 @@ spec! {
         expect { "lo.value" = 2, "hi.value" = 6, "none.value" = 0 }
     }
 
+    // #3984: a list target, whatever its count, gives a list of
+    // positions, one per target entry; an action's target is what it
+    // writes, an indexOf's what it reads, so the list stays as written.
+    case "an indexOf of a list target is a list of positions" {
+        doenet r#"<list name="t">30 10 5</list><list name="one">20</list><list name="w" type="text">b z</list>
+                  <indexOf name="i" target="$t">10 20 30</indexOf>
+                  <indexOf name="j" target="$one">10 20 30</indexOf>
+                  <indexOf name="k" target="$w">a b c</indexOf>"#;
+        expect {
+            "i.numItems" = 3, "i.number1" = 3, "i.number2" = 1, "i.number3" = 0,
+            "j.numItems" = 1, "j.number1" = 2,
+            "k.numItems" = 2, "k.number1" = 2, "k.number2" = 0,
+        }
+    }
+
+    // #3005: a searchSorted's list target gives a place per entry, with
+    // its side; none for an empty target.
+    case "a searchSorted of a list target is a list of places" {
+        doenet r#"<list name="t">0 4 9</list>
+                  <searchSorted name="s" target="$t">1 3 5</searchSorted>
+                  <searchSorted name="r" target="1 3" side="right">1 3 5</searchSorted>
+                  <searchSorted name="e" target="">1 2</searchSorted>"#;
+        expect {
+            "s.numItems" = 3, "s.number1" = 1, "s.number2" = 3, "s.number3" = 4,
+            "r.numItems" = 2, "r.number1" = 2, "r.number2" = 3,
+            "e.numItems" = 0,
+        }
+    }
+
+    // #3984: targets written as several pieces, or none, are a list too;
+    // one piece is one target, one value.
+    case "targets written as several pieces, or none, give a list" {
+        doenet r#"<indexOf name="i" target="3 1">1 3 5</indexOf>
+                  <indexOf name="e" target="">1 2</indexOf>
+                  <indexOf name="one" target="3">1 3 5</indexOf>"#;
+        expect { "i.numItems" = 2, "i.number1" = 2, "i.number2" = 1, "e.numItems" = 0, "one.value" = 2 }
+    }
+
     case "the first equal to the target, or 0" {
         doenet r#"<indexOf name="i" target="20">10 20 30 20</indexOf>
                   <indexOf name="j" target="99">10 20 30</indexOf>"#;
@@ -95,5 +133,14 @@ spec! {
     case "a target on argMin is refused" {
         doenet r#"<argMin name="a" target="2">1 2</argMin>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    // Its text and LaTeX, its value shown; one entry, as the current
+    // core's (a math there, #2866).
+    case "argMax and argMin show their positions" {
+        doenet r#"<argMax name="a">3 7 2</argMax><argMin name="b" displayDigits="2">3 7 2</argMin>
+                  <text name="at">$a.text</text><text name="bl">$b.latex</text>
+                  <number name="d" extend="$a.numDimensions"/>"#;
+        expect { "at.value" = "2", "bl.value" = "3", "d.value" = 1 }
     }
 }

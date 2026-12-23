@@ -21,4 +21,27 @@ spec! {
                   <boolean name="b">$i = (3, 5]</boolean>"#;
         expect { "b.value" = 1 }
     }
+
+    // A set's text, LaTeX, number and shape, read back as a math's
+    // (#2866).
+    case "a set's text, latex and shape read back as a math's" {
+        doenet r#"<interval name="i">(1,2]</interval><subsetOfReals name="s">(4,5] union {7}</subsetOfReals>
+                  <text name="a">$i.text|$i.latex|$i.isNumber|$i.numDimensions|$i.numRows|$i.createIntervals</text>
+                  <text name="b">$s.text|$s.isNumeric</text>"#;
+        expect {
+            "a.value" = "(1, 2]|\\left( 1, 2 \\right]|false|1|1|true",
+            "b.value" = "(4, 5] ∪ {7}|false",
+        }
+        diagnostics []
+    }
+
+    // How a value drawn as math is typeset, as written, else inline
+    // (#2866): an interval's, a matrix's, an electron configuration's.
+    case "renderMode on the values drawn as math" {
+        doenet r#"<interval name="a" renderMode="display">(1,2)</interval><matrix name="m"><row>1 2</row></matrix>
+                  <electronConfiguration name="e" renderMode="display">1s^2</electronConfiguration>
+                  <text name="t">$a.renderMode|$m.renderMode|$e.renderMode</text>"#;
+        expect { "t.value" = "display|inline|display" }
+        diagnostics []
+    }
 }

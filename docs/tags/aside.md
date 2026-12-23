@@ -45,11 +45,6 @@ expectedFailures:
         reason: "level is ignored: the heading is at depth 3"
         fails:
             - "after the load: renders a: depth"
-    cells:
-        ref: "#2994"
-        reason: "level is refused: an error, and the heading goes by nesting, depth 2"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<aside name=\"a\" level=\"5\"><title>A</title><p>x</p></aside>"'
 ```
 
 ## Opening

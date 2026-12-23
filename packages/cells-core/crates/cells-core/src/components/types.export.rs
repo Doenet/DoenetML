@@ -86,7 +86,7 @@ fn one(t: ComponentType) -> Value {
     };
     let def = t.def();
     let mut names: Vec<&str> = t.prop_defs().iter().map(|p| p.name).collect();
-    names.extend(def.combined_props.iter().map(|(n, _)| *n));
+    names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
@@ -142,6 +142,35 @@ const UNIVERSAL_ATTRS: &[&str] = &["name", "extend", "copy", "copyWithState"];
 /// the core, so this table and what the core reads can't drift
 /// (`tests/schema.rs`).
 const READ_BY_NAME: &[(&str, &[&str])] = &[
+    // An answer's kind, its hand grading, how it reads the maths in it,
+    // and the choices it is sugar for (compile/read/answer.rs, variants).
+    (
+        "answer",
+        &[
+            "type",
+            "handGraded",
+            "splitSymbols",
+            "parseScientificNotation",
+            "matchPartial",
+            "selectMultiple",
+            "shuffleOrder",
+            "preserveLastChoice",
+        ],
+    ),
+    // How an award or a when compares, over its answer (`compare_attrs`),
+    // and how an award reads its content (`math_read_over`).
+    (
+        "award",
+        &["matchPartial", "splitSymbols", "parseScientificNotation"],
+    ),
+    ("when", &["matchPartial"]),
+    // A conditional's one case written on itself (`condition`), its
+    // feedback form's too (outline/choice.rs, #3765).
+    ("conditionalContent", &["condition"]),
+    // A case's condition, which its conditional reads (outline/choice.rs).
+    ("case", &["condition"]),
+    // What a collect gathers, read where it settles (`CollectsByAttr`).
+    ("collect", &["componentType"]),
     (
         "aside",
         &[
@@ -214,7 +243,11 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ),
     ("image", &["displayMode", "horizontalAlign"]),
     ("video", &["displayMode", "horizontalAlign"]),
+    // Its mode, a setting read in the tick (ADR 0089).
+    ("animateFromSequence", &["animationMode"]),
     ("parsons", &["horizontalAlign"]),
+    // Its `animationMode`, a setting read in the tick (ADR 0089).
+    ("animateFromSequence", &["animationMode"]),
     // `exclude`: its values less those excluded, counted when compiled
     // (#3003).
     ("repeatForSequence", &["valueName", "indexName", "exclude"]),
@@ -258,13 +291,15 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
         Some(AttrKind::Scalars) => json!({ "name": name, "type": "numberList" }),
         Some(AttrKind::Entries) => json!({ "name": name, "type": "textList" }),
         Some(AttrKind::Text) => json!({ "name": name, "type": "text" }),
-        Some(AttrKind::Choice(values)) => json!({
+        Some(AttrKind::Choice(values) | AttrKind::ChoiceOrRef(values)) => json!({
             "name": name,
             "type": "text",
             "defaultValue": values.first(),
             "values": values,
         }),
-        Some(AttrKind::Length) => json!({ "name": name, "type": "componentSize" }),
+        Some(AttrKind::Length | AttrKind::LengthOrRef) => {
+            json!({ "name": name, "type": "componentSize" })
+        }
         Some(AttrKind::Ref | AttrKind::Component | AttrKind::Link | AttrKind::After(_)) => {
             json!({ "name": name, "type": "reference" })
         }
@@ -304,8 +339,14 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
             // takes it, which a `<choice>`, a container, does not (ADR 0122).
             PropFrom::Hold if p.name == "disabled" && !t.takes_disabled() => {}
             PropFrom::Hold => add(p.name, Some(AttrKind::Flag { default: false })),
+            // A style number is its own attribute on every element (ADR
+            // 0126), an integer.
+            PropFrom::Style => add(p.name, Some(AttrKind::Scalar)),
             // A value drawn in a graph sits at its `anchor` (ADR 0047).
             PropFrom::Anchor { .. } => add("anchor", Some(AttrKind::Point)),
+            // A keyword setting an action reads (`animationMode`): its
+            // attribute of the same name.
+            PropFrom::Display if p.choices.is_some() && p.read_by_action => add(p.name, None),
             _ => {
                 if let Some(a) = p.attr {
                     add(a, None);
@@ -327,6 +368,19 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     // function symbols in it (`math_read`, #2986).
     if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
         add("referencesAreFunctionSymbols", None);
+    }
+    // The compare attributes, on what compares nothing by them, and on a
+    // `<boolean>`, which compares by them (`compare_attrs`) or, a
+    // literal or a reference, compares nothing (`compares_nothing`).
+    if def.flags.compares_nothing || t == ComponentType::Boolean {
+        for &name in crate::components::COMPARE_ATTRS {
+            add(name, None);
+        }
+    }
+    // The digits its credit shows, read where a reference reads the
+    // credit (`credit_digits`).
+    if t.prop_index("displayDigitsForCreditAchieved").is_some() {
+        add("displayDigitsForCreditAchieved", None);
     }
     // Whether it is hidden: a type with a `hide` prop reads it from its
     // attribute, whatever its planner (`plan_display`).
@@ -359,7 +413,7 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
 pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     let def = t.def();
     let mut names: Vec<&'static str> = t.prop_defs().iter().map(|p| p.name).collect();
-    names.extend(def.combined_props.iter().map(|(n, _)| *n));
+    names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
         names.extend(list.sequences.iter().copied());
@@ -370,15 +424,31 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     names.extend(
         crate::components::derived::DERIVED
             .iter()
-            .filter(|d| d.of == t)
+            .filter(|d| d.of_type(t))
             .map(|d| d.name),
     );
+    // An answer's responses, records a reference reaches by name
+    // (ANSWERS-1.2), not props of its table.
+    let records: &[&'static str] = if def.machinery == Some(crate::components::Machinery::Answer) {
+        &["currentResponses", "submittedResponses"]
+    } else {
+        &[]
+    };
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
-        let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);
+        // An alternate name resolves as a reference reads it: as the
+        // prop it names (`values`, a choice input's `selectedValues`).
+        let keep = !n.starts_with('_')
+            && t.resolve_prop(t.canonical_prop(n)).is_some()
+            && !seen.contains(n);
         seen.push(n);
         keep
     });
+    for &n in records {
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
     names
 }
 
@@ -419,10 +489,43 @@ pub fn schema() -> Value {
             .into_iter()
             .map(|(name, kind)| schema_attr(name, kind))
             .collect();
-        let properties: Vec<Value> = prop_names(t)
-            .into_iter()
-            .map(|n| schema_prop(t, n))
-            .collect();
+        // A case is made by its choice, and its name names no component
+        // (ADR 0017): no reference reads a prop of it.
+        let properties: Vec<Value> = if t.plays(crate::components::Role::Case) {
+            Vec::new()
+        } else {
+            let mut props: Vec<Value> = prop_names(t)
+                .into_iter()
+                .map(|n| schema_prop(t, n))
+                .collect();
+            // A spreadsheet's grid read whole by the names its places go
+            // by (ADR 0134), rows then columns, or columns then rows.
+            if crate::components::containers::spreadsheet::placement::Sheet::of(t).is_some() {
+                props.extend(["cells", "rows", "columns"].map(|name| {
+                    json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
+                }));
+                // Its places' formulas computed (`evaluatedCellB1`, #2970)
+                // and its places read as points (`pointsInCellA1`), by the
+                // same names, read a place at a time.
+                props.extend(["evaluatedCells", "evaluatedRows", "evaluatedColumns"].map(|name| {
+                    json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
+                }));
+                props.extend(["pointsInCells", "pointsInRows", "pointsInColumns"].map(|name| {
+                    json!({ "name": name, "type": "point", "isArray": true, "numDimensions": 2 })
+                }));
+            }
+            // A math's entries by the current core's names (`$m.x`,
+            // `$m.y`, `$m.z`), which a reference reads of the value it
+            // holds (ADR 0041); a matrix has none (LISTS-1.3).
+            if t.handle_sel().is_some() && !def.flags.matrix {
+                for name in ["x", "y", "z"] {
+                    if !props.iter().any(|p| p["name"] == name) {
+                        props.push(json!({ "name": name, "type": "math" }));
+                    }
+                }
+            }
+            props
+        };
         for &tag in def.tags {
             if elements.iter().any(|e| e["name"] == tag) {
                 continue;

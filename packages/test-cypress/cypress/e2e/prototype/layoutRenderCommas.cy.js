@@ -298,18 +298,14 @@ $fi.iterates
                 cy.get("#nestedRepeatItem").should("have.text", "6, 8");
             },
         );
-        knownFailure(
-            "#3960",
-            "a choiceInput's choiceTexts arrives as its first item only (CORE-REQUESTS row 23)",
-            "commas when extend array prop, test renderers",
-            () => {
-                // The original also read each element's text state variable;
-                // the rendered text checked here is the same text.
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("commas when extend array prop, test renderers", () => {
+            // The original also read each element's text state variable;
+            // the rendered text checked here is the same text.
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
         <choiceInput name="ci">
           <choice>yes</choice>
           <choice>no</choice>
@@ -346,71 +342,63 @@ $fi.iterates
         <text name="in_text">$ci.choiceTexts</text>
 
         `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(".doenet-document").should(
-                    "contain.text",
-                    "In document: yes, no, maybe",
-                );
-                cy.get("#in_alert").should("have.text", "yes, no, maybe");
-                cy.get("#in_blockQuote").should("have.text", "yes, no, maybe");
-                cy.get("#in_c").should("have.text", "yes, no, maybe");
-                cy.get("#in_caption").should("have.text", "yes, no, maybe");
-                cy.get("#in_cell").should("have.text", "yes, no, maybe");
-                cy.get("#in_choice").should("have.text", "yes, no, maybe");
-                cy.get("#in_span").should("have.text", "yes, no, maybe");
-                cy.get("#in_em").should("have.text", "yes, no, maybe");
-                cy.get("#in_feedback").should("have.text", "yes, no, maybe");
-                cy.get("#in_footnote").click();
-                cy.get("#in_footnote").should("contain.text", "yes, no, maybe");
-                cy.get("#in_hint_w_title").click();
-                cy.get("#in_hint_w_title").should(
-                    "contain.text",
-                    "yes, no, maybe",
-                );
-                cy.get("#in_hint_wo_title").click();
-                cy.get("#in_hint_wo_title").should(
-                    "contain.text",
-                    "yes, no, maybe",
-                );
-                cy.get("#in_label").should("have.text", "yes, no, maybe");
-                cy.get("#in_li").should("have.text", "yes, no, maybe");
-                cy.get("#in_li2").should("have.text", "yes, no, maybe");
-                cy.get("#in_p").should("have.text", "yes, no, maybe");
-                cy.get("#in_pre").should("have.text", "yes, no, maybe");
-                cy.get("#in_q").should("have.text", "“yes, no, maybe”");
-                cy.get("#in_section_w_title").should(
-                    "contain.text",
-                    "Title: yes, no, maybe",
-                );
-                cy.get("#in_section_w_title").should(
-                    "contain.text",
-                    "Text: yes, no, maybe",
-                );
-                cy.get("#in_section_wo_title").should(
-                    "contain.text",
-                    "yes, no, maybe",
-                );
-                cy.get("#in_solution").click();
-                cy.get("#in_solution").should("contain.text", "yes, no, maybe");
-                cy.get("#in_sq").should("have.text", "‘yes, no, maybe’");
-                cy.get("#in_text").should("have.text", "yes, no, maybe");
-            },
-        );
+            cy.get(".doenet-document").should(
+                "contain.text",
+                "In document: yes, no, maybe",
+            );
+            cy.get("#in_alert").should("have.text", "yes, no, maybe");
+            cy.get("#in_blockQuote").should("have.text", "yes, no, maybe");
+            cy.get("#in_c").should("have.text", "yes, no, maybe");
+            cy.get("#in_caption").should("have.text", "yes, no, maybe");
+            cy.get("#in_cell").should("have.text", "yes, no, maybe");
+            cy.get("#in_choice").should("have.text", "yes, no, maybe");
+            cy.get("#in_span").should("have.text", "yes, no, maybe");
+            cy.get("#in_em").should("have.text", "yes, no, maybe");
+            cy.get("#in_feedback").should("have.text", "yes, no, maybe");
+            cy.get("#in_footnote").click();
+            cy.get("#in_footnote").should("contain.text", "yes, no, maybe");
+            cy.get("#in_hint_w_title").click();
+            cy.get("#in_hint_w_title").should("contain.text", "yes, no, maybe");
+            cy.get("#in_hint_wo_title").click();
+            cy.get("#in_hint_wo_title").should(
+                "contain.text",
+                "yes, no, maybe",
+            );
+            cy.get("#in_label").should("have.text", "yes, no, maybe");
+            cy.get("#in_li").should("have.text", "yes, no, maybe");
+            cy.get("#in_li2").should("have.text", "yes, no, maybe");
+            cy.get("#in_p").should("have.text", "yes, no, maybe");
+            cy.get("#in_pre").should("have.text", "yes, no, maybe");
+            cy.get("#in_q").should("have.text", "“yes, no, maybe”");
+            cy.get("#in_section_w_title").should(
+                "contain.text",
+                "Title: yes, no, maybe",
+            );
+            cy.get("#in_section_w_title").should(
+                "contain.text",
+                "Text: yes, no, maybe",
+            );
+            cy.get("#in_section_wo_title").should(
+                "contain.text",
+                "yes, no, maybe",
+            );
+            cy.get("#in_solution").click();
+            cy.get("#in_solution").should("contain.text", "yes, no, maybe");
+            cy.get("#in_sq").should("have.text", "‘yes, no, maybe’");
+            cy.get("#in_text").should("have.text", "yes, no, maybe");
+        });
 
-        knownFailure(
-            "#3960",
-            "a choiceInput's choiceTexts arrives as its first item only (CORE-REQUESTS row 23)",
-            "asList when copy array prop, test renderers",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("asList when copy array prop, test renderers", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
         <choiceInput name="ci">
           <choice>yes</choice>
           <choice>no</choice>
@@ -447,59 +435,55 @@ $fi.iterates
         <text name="in_text">$ci.choiceTexts</text>
 
         `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(".doenet-document").should(
-                    "contain.text",
-                    "In document: yes, no, maybe",
-                );
-                cy.get("#in_alert").should("have.text", "yes, no, maybe");
-                cy.get("#in_blockquote").should("have.text", "yes, no, maybe");
-                cy.get("#in_c").should("have.text", "yes, no, maybe");
-                cy.get("#in_caption").should("have.text", "yes, no, maybe");
-                cy.get("#in_cell").should("have.text", "yes, no, maybe");
-                cy.get("#in_choice").should("have.text", "yes, no, maybe");
-                cy.get("#in_span").should("have.text", "yes, no, maybe");
-                cy.get("#in_em").should("have.text", "yes, no, maybe");
-                cy.get("#in_feedback").should("have.text", "yes, no, maybe");
-                cy.get("#in_footnote").click();
-                cy.get("#in_footnote").should("contain.text", "yes, no, maybe");
-                cy.get("#in_hint_w_title").click();
-                cy.get("#in_hint_w_title").should(
-                    "contain.text",
-                    "yes, no, maybe",
-                );
-                cy.get("#in_hint_wo_title").click();
-                cy.get("#in_hint_wo_title").should(
-                    "contain.text",
-                    "yes, no, maybe",
-                );
-                cy.get("#in_label").should("have.text", "yes, no, maybe");
-                cy.get("#in_li").should("have.text", "yes, no, maybe");
-                cy.get("#in_li2").should("have.text", "yes, no, maybe");
-                cy.get("#in_p").should("have.text", "yes, no, maybe");
-                cy.get("#in_pre").should("have.text", "yes, no, maybe");
-                cy.get("#in_q").should("have.text", "“yes, no, maybe”");
-                cy.get("#in_section_w_title").should(
-                    "contain.text",
-                    "Title: yes, no, maybe",
-                );
-                cy.get("#in_section_w_title").should(
-                    "contain.text",
-                    "Text: yes, no, maybe",
-                );
-                cy.get("#in_section_wo_title").should(
-                    "contain.text",
-                    "yes, no, maybe",
-                );
-                cy.get("#in_solution").click();
-                cy.get("#in_solution").should("contain.text", "yes, no, maybe");
-                cy.get("#in_sq").should("have.text", "‘yes, no, maybe’");
-                cy.get("#in_text").should("have.text", "yes, no, maybe");
-            },
-        );
+            cy.get(".doenet-document").should(
+                "contain.text",
+                "In document: yes, no, maybe",
+            );
+            cy.get("#in_alert").should("have.text", "yes, no, maybe");
+            cy.get("#in_blockquote").should("have.text", "yes, no, maybe");
+            cy.get("#in_c").should("have.text", "yes, no, maybe");
+            cy.get("#in_caption").should("have.text", "yes, no, maybe");
+            cy.get("#in_cell").should("have.text", "yes, no, maybe");
+            cy.get("#in_choice").should("have.text", "yes, no, maybe");
+            cy.get("#in_span").should("have.text", "yes, no, maybe");
+            cy.get("#in_em").should("have.text", "yes, no, maybe");
+            cy.get("#in_feedback").should("have.text", "yes, no, maybe");
+            cy.get("#in_footnote").click();
+            cy.get("#in_footnote").should("contain.text", "yes, no, maybe");
+            cy.get("#in_hint_w_title").click();
+            cy.get("#in_hint_w_title").should("contain.text", "yes, no, maybe");
+            cy.get("#in_hint_wo_title").click();
+            cy.get("#in_hint_wo_title").should(
+                "contain.text",
+                "yes, no, maybe",
+            );
+            cy.get("#in_label").should("have.text", "yes, no, maybe");
+            cy.get("#in_li").should("have.text", "yes, no, maybe");
+            cy.get("#in_li2").should("have.text", "yes, no, maybe");
+            cy.get("#in_p").should("have.text", "yes, no, maybe");
+            cy.get("#in_pre").should("have.text", "yes, no, maybe");
+            cy.get("#in_q").should("have.text", "“yes, no, maybe”");
+            cy.get("#in_section_w_title").should(
+                "contain.text",
+                "Title: yes, no, maybe",
+            );
+            cy.get("#in_section_w_title").should(
+                "contain.text",
+                "Text: yes, no, maybe",
+            );
+            cy.get("#in_section_wo_title").should(
+                "contain.text",
+                "yes, no, maybe",
+            );
+            cy.get("#in_solution").click();
+            cy.get("#in_solution").should("contain.text", "yes, no, maybe");
+            cy.get("#in_sq").should("have.text", "‘yes, no, maybe’");
+            cy.get("#in_text").should("have.text", "yes, no, maybe");
+        });
     },
 );

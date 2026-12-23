@@ -16,7 +16,7 @@
 //! them would keep every one of them for the session. The input holds its
 //! current text beside an id of its own, which a keystroke replaces.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use crate::build::{ScopeId, TemplateSlot};
 use crate::dast::{StrId, StringTable};
@@ -66,7 +66,7 @@ impl Texts<'_> {
     fn index(&mut self) -> &mut HashMap<String, StrId> {
         let strings = &*self.strings;
         self.interned.get_or_insert_with(|| {
-            let mut ids = HashMap::new();
+            let mut ids = HashMap::default();
             for i in StrId::below(strings.len()).rev() {
                 ids.insert(strings.get(i).to_string(), i);
             }
@@ -90,7 +90,7 @@ impl Texts<'_> {
         };
         let strings = &mut *self.strings;
         let ids = self.interned.get_or_insert_with(|| {
-            let mut ids = HashMap::new();
+            let mut ids = HashMap::default();
             for i in StrId::below(strings.len()).rev() {
                 ids.insert(strings.get(i).to_string(), i);
             }
@@ -305,6 +305,16 @@ pub enum Sep {
     /// hold no text) left out: an answer's `feedbacks`, its awards' and
     /// choices' feedbacks, of which those not given are empty (#2993).
     Words,
+    /// `, ` between the texts that are not empty, as [`Sep::Words`]: the
+    /// texts of the choices a choice input that selects several has chosen,
+    /// as its answer's response shows them (#3762).
+    Commas,
+    /// The unit separator (U+001F): a spreadsheet's row of places' texts,
+    /// as its formulas read them (`spreadsheet.evaluated-cells`).
+    Unit,
+    /// The record separator (U+001E): a spreadsheet's rows, each joined by
+    /// [`Sep::Unit`].
+    Record,
 }
 
 impl Sep {
@@ -315,6 +325,9 @@ impl Sep {
             Sep::Space => " ",
             Sep::Empty => "",
             Sep::Words => " ",
+            Sep::Commas => ", ",
+            Sep::Unit => "\u{1f}",
+            Sep::Record => "\u{1e}",
         }
     }
 }
@@ -582,6 +595,68 @@ impl Typed {
             self.texts.values().map(|(t, _)| t.len()).sum(),
         )
     }
+}
+
+/// How much list `typed` matches list `wanted`, each entry equal or not:
+/// 1 when they are the same entries in order (in any order when
+/// `unordered`); else, with `partial`, the most entries matched (the best
+/// common subsequence, or the best matching in any order) over the longer
+/// count, or, `exact`, those matching where they stand; else 0. As a list
+/// of maths compares (`sym::compare`), for texts (answer.text-list,
+/// #3668).
+pub(crate) fn list_match(
+    typed: &[String],
+    wanted: &[String],
+    partial: bool,
+    unordered: bool,
+    exact: bool,
+) -> f64 {
+    let (n1, n2) = (typed.len(), wanted.len());
+    let longest = n1.max(n2) as f64;
+    if longest == 0.0 {
+        return 1.0;
+    }
+    // Only where they stand (`matchByExactPositions`).
+    if exact {
+        let matched = typed.iter().zip(wanted).filter(|(x, y)| x == y).count() as f64;
+        if n1 == n2 && matched == n1 as f64 {
+            return 1.0;
+        }
+        return if partial { matched / longest } else { 0.0 };
+    }
+    let matched = if unordered {
+        let mut used = vec![false; n2];
+        typed
+            .iter()
+            .filter(|x| {
+                let hit = wanted
+                    .iter()
+                    .enumerate()
+                    .find(|&(j, y)| !used[j] && *x == y);
+                if let Some((j, _)) = hit {
+                    used[j] = true;
+                }
+                hit.is_some()
+            })
+            .count() as f64
+    } else {
+        if n1 == n2 && typed.iter().zip(wanted).all(|(x, y)| x == y) {
+            return 1.0;
+        }
+        let mut c = vec![vec![0usize; n2 + 1]; n1 + 1];
+        for i in 0..n1 {
+            for j in 0..n2 {
+                c[i + 1][j + 1] = (c[i][j] + usize::from(typed[i] == wanted[j]))
+                    .max(c[i + 1][j])
+                    .max(c[i][j + 1]);
+            }
+        }
+        c[n1][n2] as f64
+    };
+    if n1 == n2 && matched == n1 as f64 {
+        return 1.0;
+    }
+    if partial { matched / longest } else { 0.0 }
 }
 
 #[cfg(test)]

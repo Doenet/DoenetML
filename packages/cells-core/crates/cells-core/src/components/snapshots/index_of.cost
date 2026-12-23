@@ -1,4 +1,7 @@
 the least and the greatest, the first of equal ones: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
+an indexOf of a list target is a list of positions: cells 37 · essential 0 · constant 37 · instrs 0 · components 19
+a searchSorted of a list target is a list of places: cells 25 · essential 0 · constant 25 · instrs 0 · components 13
+targets written as several pieces, or none, give a list: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 the first equal to the target, or 0: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
 a target from an input follows it: cells 11 · essential 1 · constant 9 · instrs 1 · components 4
 where the target goes among sorted values, before or after equal ones: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
@@ -9,3 +12,4 @@ texts compare as text, a referenced text list too: cells 23 · essential 0 · co
 text values out of text order are warned of: cells 10 · essential 0 · constant 10 · instrs 0 · components 2
 booleans compare false before true: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 a target on argMin is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+argMax and argMin show their positions: cells 14 · essential 0 · constant 14 · instrs 0 · components 6

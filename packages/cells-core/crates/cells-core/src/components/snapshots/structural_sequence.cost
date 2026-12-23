@@ -1,10 +1,11 @@
+a math sequence's length follows a number input: cells 18 · essential 1 · constant 16 · instrs 1 · components 7
 to follows a number input: cells 17 · essential 1 · constant 10 · instrs 4 · components 6
 length, step and from follow inputs: cells 20 · essential 3 · constant 10 · instrs 5 · components 9
 a length of one from from to to is from: cells 18 · essential 1 · constant 11 · instrs 4 · components 6
 excludes that are references: cells 21 · essential 1 · constant 16 · instrs 4 · components 8
-math in a parameter: cells 22 · essential 0 · constant 22 · instrs 0 · components 7
+math in a parameter: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
 all four given is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 letters whose excludes follow a text (ADR 0074): cells 35 · essential 5 · constant 19 · instrs 11 · components 7
 letters whose excludes follow a text, as it changes (ADR 0074): cells 69 · essential 5 · constant 34 · instrs 30 · components 17
 letters whose parameters follow a value: cells 63 · essential 6 · constant 22 · instrs 29 · components 17
-math whose count follows a value is refused (ADR 0074): cells 20 · essential 5 · constant 11 · instrs 4 · components 4
+math whose count follows a value through a `to` is refused (ADR 0074): cells 21 · essential 6 · constant 11 · instrs 4 · components 4

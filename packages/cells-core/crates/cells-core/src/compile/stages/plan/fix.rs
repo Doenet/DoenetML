@@ -206,6 +206,10 @@ impl<'a> Planning<'a> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
         let (extend, cloned, copy) = (row.extend, row.cloned, row.copy);
+        // A cell that holds a place's text (`place_text_shape`) takes no
+        // flag from the place, which has none: what is typed into it
+        // reaches the place, and is held where it lands (ADR 0134).
+        let extend = extend.filter(|_| !self.place_texts.contains_key(&(t, e)));
         // One made again from its DoenetML (a collect or a conditional in a
         // copied container) reads its source's attribute.
         let node = row.attr_node(self.rd.dast, name);
@@ -231,8 +235,20 @@ impl<'a> Planning<'a> {
                 row,
                 attr,
                 hops: 0,
+                case: None,
             };
             let own = self.giver_flag(own, name)?;
+            // A copy built whole from its referent (a bare extend of a
+            // type with a list) has no port of its own for a literal to
+            // set: it holds it as a constant (#4557).
+            let own = match own {
+                Source::Leaf(Leaf::Given(v))
+                    if self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent =>
+                {
+                    Source::constant(v)
+                }
+                own => own,
+            };
             // A reference is fixed when its source is: `false` written on
             // it can't unfix a fixed source (INHERITANCE-1.6). A copy's
             // own decides (INHERITANCE-1.7), and so does a `disabled`
@@ -379,6 +395,7 @@ impl<'a> Planning<'a> {
             row,
             attr,
             hops: 0,
+            case: None,
         };
         Ok(Some(Some(self.giver_flag(giver, name)?)))
     }
@@ -533,9 +550,10 @@ impl<'a> Planning<'a> {
     fn static_flag(&self, t: TemplateId, e: ElemId, k: usize, depth: u32) -> Option<f64> {
         let name = HOLD_PROPS[k];
         let literal = |giver: Giver<'_>| {
-            self.rd
-                .attr_text(giver.attr)
-                .map(|_| f64::from(u8::from(self.rd.attr_flag(giver.row.node, name))))
+            self.rd.attr_text(giver.attr).map(|_| {
+                let node = giver.case.unwrap_or(giver.row.node);
+                f64::from(u8::from(self.rd.attr_flag(node, name)))
+            })
         };
         let row = self.rd.referent_row(t, e);
         if row.node != NodeId::NONE
@@ -547,6 +565,7 @@ impl<'a> Planning<'a> {
                 row,
                 attr,
                 hops: 0,
+                case: None,
             });
         }
         // A copy takes its referent's own `disabled`, not what the
@@ -578,6 +597,7 @@ impl<'a> Planning<'a> {
                                 row: source,
                                 attr,
                                 hops: 0,
+                                case: None,
                             })
                         })
                 }
@@ -624,8 +644,9 @@ impl<'a> Planning<'a> {
                 },
             attr: a,
             hops,
+            case,
         } = giver;
-        let node = row.attr_node(self.rd.dast, name);
+        let node = case.unwrap_or_else(|| row.attr_node(self.rd.dast, name));
         // A literal is a constant, which a fixed value counted as one
         // relies on (INTERACTION-1.3); where a reference names the flag, a
         // value of the element's own, which a change goes through to: a
@@ -650,6 +671,11 @@ impl<'a> Planning<'a> {
         // An expression a container wrote (ATTRIBUTES-1.3, ADR 0113): the
         // container's own flag, which its plan makes a condition.
         if self.is_attr_expression(a) {
+            if case.is_some() {
+                return Err(Error::Unsupported(format!(
+                    "'{name}' written as an expression on a <case>: write it on each element it should hold"
+                )));
+            }
             if component_type.prop_index(name).is_none() {
                 return Err(Error::Unsupported(format!(
                     "'{name}' written as an expression on a <{}>, which has no '{name}' of its own: write it on each element it should hold",
@@ -837,7 +863,12 @@ fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
         .prop_defs()
         .iter()
         .enumerate()
-        .filter(|(_, d)| d.from == PropFrom::Hold || component_type.holds_a_boolean(d.name))
+        // Its style is no location: `fixLocation` leaves it to change
+        // (INHERITANCE-1.2, #2983).
+        .filter(|(_, d)| {
+            matches!(d.from, PropFrom::Hold | PropFrom::Style)
+                || component_type.holds_a_boolean(d.name)
+        })
         .map(|(i, _)| i as u16)
         .collect()
 }

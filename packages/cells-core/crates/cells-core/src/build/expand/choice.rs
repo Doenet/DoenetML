@@ -25,11 +25,27 @@ impl<'c> Builder<'c> {
         };
         let mut kids = Vec::new();
         if !def.reactive {
-            let picks = self.pick(cid, scope);
+            // A clone of a select in a copy of a pick takes its original's
+            // draws (#3894): the original is built before the copy.
+            let followed = def.follows.and_then(|p| match self.resolve(p, scope) {
+                Ok((Resolved::Comp(c0), None)) => self.comp_choice.get(&c0).map(|&i| {
+                    let picked = &self.choice_insts[i].branch_of;
+                    match def.follow_pick {
+                        // Pick k of it: the option that is.
+                        Some(k) => picked.get(k as usize - 1).copied().into_iter().collect(),
+                        None => picked.clone(),
+                    }
+                }),
+                _ => None,
+            });
+            let picks = match followed {
+                Some(picks) => picks,
+                None => self.pick(cid, scope),
+            };
             // A pick's scope is its option and which pick of it this is
             // (ADR 0017), so its state is the option's whatever order the
             // options were drawn in.
-            let mut picked: HashMap<usize, u32> = HashMap::new();
+            let mut picked: HashMap<usize, u32> = HashMap::default();
             for (j, b) in picks.into_iter().enumerate() {
                 let m = picked.entry(b).or_insert(0);
                 *m += 1;
@@ -60,6 +76,16 @@ impl<'c> Builder<'c> {
                     };
                     let flag = self.slot(case, at);
                     self.set_source(flag, BuiltSource::Const(0.0));
+                }
+                // Nor does it have a style of its own (ADR 0126).
+                if let Some(at) = Role::Case.ty().style_prop() {
+                    let style = self.slot(case, at);
+                    self.set_source(style, BuiltSource::Const(f64::NAN));
+                }
+                // Its `hide`, which every type has (ADR 0133): not given.
+                if let Some(at) = Role::Case.ty().prop_index("hide") {
+                    let hide = self.slot(case, at);
+                    self.set_source(hide, BuiltSource::Const(f64::NAN));
                 }
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active_slot = self.slot(case, active);
@@ -166,6 +192,44 @@ impl<'c> Builder<'c> {
         w
     }
 
+    /// What member `m` of a branch interface stands for, as [`Self::picked`]
+    /// made it: a one-pick select's pick, followed down, or the stand-in
+    /// already made for a conditional; else `m`.
+    fn picked_now(&self, mut m: CompIdx) -> CompIdx {
+        for _ in 0..64 {
+            if let Some(&w) = self.shown_stand_ins.get(&m) {
+                return w;
+            }
+            let Some(&i) = self.comp_choice.get(&m) else {
+                return m;
+            };
+            let inst = &self.choice_insts[i];
+            let c = self.compiled.plans;
+            let def = &c.choices[inst.cid.index()];
+            if def.reactive || def.num_to_select != Some(1) || inst.scopes.len() != 1 {
+                return m;
+            }
+            let s = inst.scopes[0];
+            let ones: Vec<ElemId> = c.templates[def.branches[inst.branch_of[0]].index()]
+                .children
+                .iter()
+                .filter_map(|c| match c {
+                    &Child::Elem(y) => Some(y),
+                    _ => None,
+                })
+                .collect();
+            let [y] = ones[..] else {
+                return m;
+            };
+            let next = self.scope_comps[s.index()][y.index()];
+            if next == CompIdx::NONE {
+                return m;
+            }
+            m = next;
+        }
+        m
+    }
+
     /// A component standing for `members`, of their type, with as many
     /// props as the most any of them has: a list as long as the longest,
     /// the shorter ones missing past their end.
@@ -229,7 +293,11 @@ impl<'c> Builder<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
-                                self.op_slot(OpSpec::Sym(SymKind::NumberAsMath), &[value], scope)
+                                self.op_slot(
+                                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                                    &[value],
+                                    scope,
+                                )
                             }
                             None => self.missing_slot(),
                         };
@@ -256,8 +324,11 @@ impl<'c> Builder<'c> {
             let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
             let source = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);
             self.set_source(s, source);
-            if kind == ValueType::Text {
-                self.typed_slots.push((s, ValueType::Text));
+            // A text, and a math the members hold as an expression (a math
+            // list's entries): the stand-in holds the same kind, else its
+            // value is read as a number (CORE-REQUESTS row 32's "0, 1").
+            if matches!(kind, ValueType::Text | ValueType::Math) {
+                self.typed_slots.push((s, kind));
             }
         }
         if symbolic && let Some(pi) = component_type.prop_index("expr") {
@@ -369,10 +440,11 @@ impl<'c> Builder<'c> {
                     .position(|&x| x == s)
                     .expect("a pick of this select");
                 let s = inst.scopes[j];
-                (
-                    Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
-                    s,
-                )
+                // What the name stands for in that pick, as the interface's
+                // stand-in has it (`picked`): a one-pick select is what it
+                // picked (CORE-REQUESTS row 71).
+                let m = self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()];
+                (Resolved::Comp(self.picked_now(m)), s)
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];

@@ -13,7 +13,9 @@ component! {
     /// `decorative` when it describes nothing, else it needs a
     /// `<shortDescription>`.
     tags: ["image"],
-    flags: [copyable],
+    // Its one value a reader moves is its anchor, which `fixLocation`
+    // holds (stream 14, #4253).
+    flags: [copyable, located],
     needs: Description,
     list_item: Top,
     props {
@@ -36,14 +38,35 @@ component! {
         licenseVersion: echo_choice(&["4.0", "1.0", "2.0", "2.5", "3.0"]),
         asFileName: echo(""),
         mimeType: echo(""),
+        // Its licenses' names and URLs, side by side, as the current
+        // core's `Image.js` derives them from `licenseCodes`, else
+        // `licenseName` and `licenseUrl` (#2866); each list joined with
+        // commas. Made only where read (ADR 0127).
+        licenseNames: by_planner { text, derived },
+        licenseUrls: by_planner { text, derived },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it is drawn in a graph, which a drag moves (`moveImage`,
+        // CORE-REQUESTS row 72).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
+    }
+    // Where it came from, which the renderer reads as written to credit
+    // it (#2920).
+    presentation {
+        authorName, authorUrl, imageName, originalUrl, licenseCodes, licenseVersion, licenseName,
+        licenseUrl,
+        // How a download of it is named and typed, which the current core's
+        // renderer is given and reads no further.
+        asFileName, mimeType,
     }
     attributes {
         size: Choice(MEDIUM),
         width: Length,
         decorative: Flag(false),
         rotate: Scalar,
-        source: Text,
+        source: Content,
         aspectRatio: Scalar,
     }
     // A click or a focus: what waits on it acts (ADR 0092).
@@ -59,18 +82,185 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let l = layout(ctx, attrs.size, attrs.width, attr::size, MEDIUM);
-    let source = ctx.intern(attrs.source.as_deref().unwrap_or("").trim());
     let mut wiring = ElemWiring::of(ctx.component_type());
+    // Its source as written, trimmed, or what a reference in it reads
+    // (`source="$ti"`), as a `<text>`'s content is read.
+    let source = match attrs.source {
+        Some(v) if !matches!(v.value, ChildValue::Text { .. } | ChildValue::Blank) => {
+            crate::components::values::text::text_of_children(
+                ctx,
+                &mut wiring,
+                &v,
+                Some(GivenId::Attr(attr::source, 0)),
+            )?
+        }
+        v => {
+            let text = match v.map(|v| v.value) {
+                Some(ChildValue::Text { text, .. }) => text,
+                _ => String::new(),
+            };
+            let id = ctx.intern(text.trim());
+            Wire::given_text(GivenId::Attr(attr::source, 0), id)
+        }
+    };
     wiring.set_planned(Planned {
         size: l.size,
         width: l.width,
         decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
         rotate: Wire::attr(attr::rotate, attrs.rotate)
             .unwrap_or_else(|| Wire::given_by(attr::rotate, 0.0)),
-        source: Wire::given_text(GivenId::Attr(attr::source, 0), source),
+        source,
         aspectRatio: Wire::attr(attr::aspectRatio, attrs.aspectRatio).unwrap_or_else(Wire::absent),
+        licenseNames: license_list(ctx, "licenseNames")?,
+        licenseUrls: license_list(ctx, "licenseUrls")?,
     });
     Ok(wiring)
+}
+
+/// Its licenses' names (`licenseNames`) or URLs where a reference reads
+/// them, from its literal attributes, joined with commas.
+fn license_list(ctx: &mut PlanCtx<'_, '_>, name: &str) -> Result<Wire> {
+    if !ctx.reads_prop(name) {
+        return Ok(Wire::absent());
+    }
+    let text = |attr: &str| -> Result<Option<String>> {
+        match (ctx.written_attr_nodes(attr), ctx.written_attr_text(attr)) {
+            (None, _) => Ok(None),
+            (Some(_), Some(t)) => Ok(Some(t)),
+            (Some(_), None) => Err(crate::error::Error::Unsupported(format!(
+                "<image {attr}> written with a reference, its `{name}` read back"
+            ))),
+        }
+    };
+    let codes = text("licenseCodes")?;
+    let version = license_version(text("licenseVersion")?.as_deref());
+    let (license, url) = (text("licenseName")?, text("licenseUrl")?);
+    let (names, urls) = licenses(
+        codes.as_deref(),
+        &version,
+        license.as_deref(),
+        url.as_deref(),
+    );
+    let list = if name == "licenseNames" { names } else { urls };
+    let id = ctx.intern(&list.join(", "));
+    Ok(Source::Leaf(Leaf::GivenText(Some(id))).into())
+}
+
+/// The licenses an image's `licenseCodes` may name, as the current core's
+/// `mediaLicenses` (`@doenet/utils`): each code, its name, and its URL, in
+/// which a Creative Commons license's `{v}` is its version.
+pub(crate) const LICENSES: &[(&str, &str, &str)] = &[
+    (
+        "cc-by",
+        "Creative Commons Attribution",
+        "https://creativecommons.org/licenses/by/{v}/",
+    ),
+    (
+        "cc-by-sa",
+        "Creative Commons Attribution-ShareAlike",
+        "https://creativecommons.org/licenses/by-sa/{v}/",
+    ),
+    (
+        "cc-by-nd",
+        "Creative Commons Attribution-NoDerivatives",
+        "https://creativecommons.org/licenses/by-nd/{v}/",
+    ),
+    (
+        "cc-by-nc",
+        "Creative Commons Attribution-NonCommercial",
+        "https://creativecommons.org/licenses/by-nc/{v}/",
+    ),
+    (
+        "cc-by-nc-sa",
+        "Creative Commons Attribution-NonCommercial-ShareAlike",
+        "https://creativecommons.org/licenses/by-nc-sa/{v}/",
+    ),
+    (
+        "cc-by-nc-nd",
+        "Creative Commons Attribution-NonCommercial-NoDerivatives",
+        "https://creativecommons.org/licenses/by-nc-nd/{v}/",
+    ),
+    (
+        "cc0",
+        "CC0 1.0 Public Domain Dedication",
+        "https://creativecommons.org/publicdomain/zero/1.0/",
+    ),
+    (
+        "pdm",
+        "Public Domain Mark 1.0",
+        "https://creativecommons.org/publicdomain/mark/1.0/",
+    ),
+    (
+        "gfdl",
+        "GNU Free Documentation License",
+        "https://www.gnu.org/licenses/fdl-1.3.html",
+    ),
+    (
+        "fal",
+        "Free Art License 1.3",
+        "https://artlibre.org/licence/lal/en/",
+    ),
+    (
+        "ogl",
+        "Open Government Licence v3.0 (UK)",
+        "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    ),
+    ("mit", "MIT License", "https://opensource.org/license/mit"),
+    (
+        "apache-2.0",
+        "Apache License 2.0",
+        "https://www.apache.org/licenses/LICENSE-2.0",
+    ),
+];
+
+/// The versions a Creative Commons `licenseVersion` may be, the first its
+/// default (`Image.js`).
+pub(crate) const LICENSE_VERSIONS: &[&str] = &["4.0", "1.0", "2.0", "2.5", "3.0"];
+
+/// The licenses `licenseCodes` names, as written: each code it can read,
+/// lower-cased; those it can't left out.
+pub(crate) fn license_codes(
+    text: &str,
+) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> {
+    text.split_whitespace().filter_map(|code| {
+        let code = code.to_lowercase();
+        LICENSES.iter().find(|l| l.0 == code)
+    })
+}
+
+/// `licenseVersion` as written, lower-cased; `4.0` when not written or no
+/// version.
+pub(crate) fn license_version(text: Option<&str>) -> String {
+    text.map(|t| t.trim().to_lowercase())
+        .filter(|v| LICENSE_VERSIONS.contains(&v.as_str()))
+        .unwrap_or_else(|| LICENSE_VERSIONS[0].to_string())
+}
+
+/// Its licenses' names and URLs, side by side, as `Image.js` derives
+/// them: of the codes `codes` names, else of `name` (with `url`, or
+/// `""`), else none.
+pub(crate) fn licenses(
+    codes: Option<&str>,
+    version: &str,
+    name: Option<&str>,
+    url: Option<&str>,
+) -> (Vec<String>, Vec<String>) {
+    let read: Vec<_> = codes
+        .map(|t| license_codes(t).collect())
+        .unwrap_or_default();
+    if !read.is_empty() {
+        return read
+            .iter()
+            .map(|l| (l.1.to_string(), l.2.replace("{v}", version)))
+            .unzip();
+    }
+    match name {
+        Some(name) => (
+            vec![name.to_string()],
+            vec![url.unwrap_or_default().to_string()],
+        ),
+        None => (Vec::new(), Vec::new()),
+    }
 }
 
 #[cfg(test)]

@@ -15,18 +15,19 @@ use super::inputs::presentation;
 use super::read::{Reader, flag, hidden_by_hide, is_tag, prop_cell};
 
 /// The premises and the responses of matching `c`, each in the order
-/// written: its own and its `<match>`es', as its planner reaches them.
+/// written: its own and its `<match>`es', as its planner reaches them; a
+/// card sort's cards, through its `<pile>`s, are its premises.
 fn written(doc: &Document, c: CompIdx) -> (Vec<CompIdx>, Vec<CompIdx>) {
     fn walk(doc: &Document, c: CompIdx, premises: &mut Vec<CompIdx>, responses: &mut Vec<CompIdx>) {
         for child in doc.children(c) {
             let Child::Component(k) = child else {
                 continue;
             };
-            if is_tag(doc, k, "premise") {
+            if is_tag(doc, k, "premise") || is_tag(doc, k, "card") {
                 premises.push(k);
             } else if is_tag(doc, k, "matchResponse") {
                 responses.push(k);
-            } else if is_tag(doc, k, "match") {
+            } else if is_tag(doc, k, "match") || is_tag(doc, k, "pile") {
                 walk(doc, k, premises, responses);
             }
         }
@@ -153,10 +154,17 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     let (premise_indices, active_premises) = slots(&s.premises, r);
     let (response_indices, active_responses) = slots(&s.responses, r);
+    // Each item's text with its white space collapsed to single spaces and
+    // trimmed, as the current core's `clean`.
     let text = |r: &mut Reader<'_>, items: &[CompIdx]| -> Vec<String> {
         items
             .iter()
-            .map(|&k| r.doc.rendered_text(k).trim().to_string())
+            .map(|&k| {
+                slot_text(r.doc, k)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .collect()
     };
     let premise_texts = text(r, &s.premises);
@@ -164,27 +172,70 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Each premise's matches, a mask of the responses by place written
     // (bit `k` for response `k + 1`), as response slots.
     let masks = sequence(r, c, "matchState");
-    let matched: Vec<Vec<usize>> = s
-        .premise_written
-        .iter()
-        .map(|&p| {
-            let mask = masks.get(p).copied().unwrap_or(0.0);
-            let mask = if mask.is_finite() && mask >= 0.0 {
-                mask as u64
-            } else {
-                0
-            };
-            let mut slots: Vec<usize> = s
-                .response_slot_of
-                .iter()
-                .enumerate()
-                .filter(|&(k, _)| k < 64 && mask & (1 << k) != 0)
-                .map(|(_, &slot)| slot)
-                .collect();
-            slots.sort_unstable();
-            slots
-        })
-        .collect();
+    let open_sort = is_tag(r.doc, c, "cardSort");
+    let matched: Vec<Vec<usize>> = if open_sort {
+        // A card sort's card is matched to its pile, by number, when it
+        // is shown and in one.
+        s.premise_written
+            .iter()
+            .zip(&premise_indices)
+            .map(|(&p, &index)| {
+                let pile = masks.get(p).copied().unwrap_or(0.0);
+                if index >= 0 && pile.fract() == 0.0 && pile >= 1.0 {
+                    vec![pile as usize]
+                } else {
+                    Vec::new()
+                }
+            })
+            .collect()
+    } else {
+        s.premise_written
+            .iter()
+            .map(|&p| {
+                let mask = masks.get(p).copied().unwrap_or(0.0);
+                let mask = if mask.is_finite() && mask >= 0.0 {
+                    mask as u64
+                } else {
+                    0
+                };
+                let mut slots: Vec<usize> = s
+                    .response_slot_of
+                    .iter()
+                    .enumerate()
+                    .filter(|&(k, _)| k < 64 && mask & (1 << k) != 0)
+                    .map(|(_, &slot)| slot)
+                    .collect();
+                slots.sort_unstable();
+                slots
+            })
+            .collect()
+    };
+    if open_sort {
+        // The student's piles, in pile-number order, each with the slots
+        // of its cards in the order shown.
+        let mut piles: Vec<(usize, Vec<usize>)> = Vec::new();
+        for (slot, list) in matched.iter().enumerate() {
+            for &pile in list {
+                match piles.iter_mut().find(|(p, _)| *p == pile) {
+                    Some((_, slots)) => slots.push(slot + 1),
+                    None => piles.push((pile, vec![slot + 1])),
+                }
+            }
+        }
+        piles.sort_by_key(|(p, _)| *p);
+        let piles: Vec<Value> = piles
+            .into_iter()
+            .map(|(pile, slots)| serde_json::json!({ "pile": pile, "cardSlots": slots }))
+            .collect();
+        out.insert("openSort".into(), true.into());
+        out.insert("piles".into(), piles.into());
+        let hint = if r.bool(c, "showNumPiles") {
+            r.num(c, "numKeyPiles").into()
+        } else {
+            Value::Null
+        };
+        out.insert("numPilesHint".into(), hint);
+    }
 
     let num = |r: &mut Reader<'_>, name: &str| -> f64 {
         if prop_cell(r.doc, c, name).is_none() {
@@ -204,19 +255,36 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("premiseSlotTexts".into(), premise_texts.into());
     out.insert("responseSlotTexts".into(), response_texts.into());
     out.insert("matchedResponseSlots".into(), matched.into());
-    out.insert(
-        "allowMultipleMatches".into(),
-        r.bool(c, "allowMultipleMatches").into(),
-    );
+    let multiple = !open_sort && r.bool(c, "allowMultipleMatches");
+    out.insert("allowMultipleMatches".into(), multiple.into());
     out.insert("premisesLabel".into(), r.text(c, "premisesLabel").into());
     out.insert("responsesLabel".into(), r.text(c, "responsesLabel").into());
     out.insert("justSubmitted".into(), r.bool(c, "justSubmitted").into());
+    // The places shown of the premises to check again just after a
+    // submission (`showItemFeedback`, #3349), as the core computes them: a
+    // list of places, from 1.
+    let feedback: Vec<usize> = match prop_cell(r.doc, c, "itemFeedback") {
+        Some(cell) => {
+            r.cell(cell);
+            r.doc
+                .math_text(cell)
+                .split(|ch: char| !ch.is_ascii_digit())
+                .filter_map(|n| n.parse().ok())
+                .collect()
+        }
+        None => Vec::new(),
+    };
+    out.insert("numItemFeedback".into(), feedback.len().into());
+    out.insert("itemFeedback".into(), feedback.into());
     out.insert(
         "creditAchieved".into(),
         (if credit.is_nan() { 0.0 } else { credit }).into(),
     );
     out.insert("numAttemptsLeft".into(), left.into());
-    out.insert("colorCorrectness".into(), true.into());
+    // Colored only where correctness is shown and colored
+    // (answer.color-correctness).
+    let color = r.bool(c, "showCorrectness") && r.bool(c, "colorCorrectness");
+    out.insert("colorCorrectness".into(), color.into());
     out.insert("fixed".into(), false.into());
     out.insert("hidden".into(), false.into());
     // Its `<description>` is sent as `descriptionElementId`
@@ -248,4 +316,36 @@ fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     for name in ["forceFullCheckWorkButton", "forceSmallCheckWorkButton"] {
         out.insert(name.into(), flag(doc, c, name).into());
     }
+}
+
+/// An item's text as its slot names it: its text, an `<m>` among its
+/// children read as the math it writes (`x² + 2 x + 1`, not its LaTeX), as
+/// the current core's `<m>` text is (#4266, CORE-REQUESTS row 133).
+fn slot_text(doc: &crate::document::Document, k: CompIdx) -> String {
+    use crate::document::Child;
+    let notation = |j: CompIdx| match doc.component_type(j).tag() {
+        "m" | "me" => Some(false),
+        "md" => Some(true),
+        _ => None,
+    };
+    let children: Vec<Child<'_>> = doc.children(k).collect();
+    if !children
+        .iter()
+        .any(|ch| matches!(ch, Child::Component(j) if notation(*j).is_some()))
+    {
+        return doc.rendered_text(k);
+    }
+    let mut out = String::new();
+    for ch in children {
+        match ch {
+            Child::Text(t) => out.push_str(t),
+            Child::Component(j) => match notation(j) {
+                Some(rows) => out.push_str(
+                    &crate::sym::Engine::new().notation_text(&doc.rendered_text(j), rows),
+                ),
+                None => out.push_str(&doc.rendered_text(j)),
+            },
+        }
+    }
+    out
 }

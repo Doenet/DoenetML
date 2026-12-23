@@ -1,6 +1,14 @@
 # A style number is a prop every type has, and its style is read from the table
 
-Status: proposed 2026-12-18. Approved by the user as a plan (#2983). Amends
+Status: accepted 2026-12-22. Approved by the user as a plan (#2983).
+Decisions 1 to 4 are in place (`compile/stages/plan/style.rs`,
+`Document::style_number`, `style/describe.rs`). Of decision 5, a 0 written
+on a graphical object is an error (`doenet-e0108`, the lint), and a 0 a
+reference gives that the DoenetML decides (a constant, or a given value
+the check finds nothing writes) is a warning at the attribute
+(`Planning::warn_style_zero`, `compile::style_zero_warnings`); a
+`<styleDefinition styleNumber="0">` error is still to do (#4198).
+Decision 2's words are English only (see "Decision 2, as built"). Amends
 ADR 0084 (its "Not done": a `styleNumber` given by a reference, and the
 style descriptions). Builds on ADR 0087, ADR 0122 and ADR 0123.
 
@@ -37,7 +45,11 @@ reference to one is `cells-unknown-prop`.
    - the type's default, 1 or 0 by its declaration (`draws_in_style`).
 
    A label's default is its object's `styleNumber`. A list's
-   `styleNumber` fills in what an entry's source doesn't set.
+   `styleNumber` fills in what an entry's source doesn't set (not yet:
+   a reference to an entry reads its source's). A 0 that a reference
+   gives on a type that draws in a style's colors gives way, as the
+   document runs, to the rest of the walk (`ZeroTo`). A copy's clones
+   are planned where the copy puts them, not where their originals sit.
 2. **A style's text props are computed from the table.** `textColor`,
    `textColorDarkMode`, `backgroundColor`, `backgroundColorDarkMode`,
    `textStyleDescription` and the other descriptions are text props of
@@ -59,6 +71,32 @@ reference to one is `cells-unknown-prop`.
    through a reference is decided by the compile where it can be. Infos
    that would follow a value as the document runs are not made: only the
    compile emits diagnostics.
+
+## Decision 2, as built
+
+- The props are derived (ADR 0127) and read up the tree
+  (`Up::Style`): `textColor`, `backgroundColor` and
+  `textStyleDescription` of every type; `styleDescription` and
+  `styleDescriptionWithNoun` of the types the current core describes;
+  `borderStyleDescription` and `fillStyleDescription` of the closed
+  shapes. Unread, they cost nothing (decision 3).
+- Where a reference to one is built, the build makes the words of every
+  style the table of the component's scope can give (style 0, the
+  table's styles, the default), with the style attributes the component
+  or its referents write over them (`StyleTexts`). One `StyleText`
+  instruction picks among them by the `styleNumber` cell, and, for a
+  closed shape, its `filled` and a regular polygon's `numSides`, so a
+  `styleNumber` that changes changes them. The table is not a cell per
+  key: the words live in the program (`Program::style_texts`), as a
+  tape does.
+- A reader's styles (`set_style_overrides`) make the words again and the
+  instructions run again. A `StyleText` is never folded into a constant.
+- The words are composed as the current core composes them in English
+  (`@doenet/utils`' `styleDescriptions`), in the light theme. The host
+  gives no words for them yet, so a document in another language shows
+  English: the bridge would render the catalog's templates for them as
+  it does a section's name (`cells_core::words`).
+- `<text>`'s `anchor` (CORE-REQUESTS row 67) is no style prop: not here.
 
 ## Consequences
 

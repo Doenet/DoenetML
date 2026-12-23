@@ -28,12 +28,6 @@ expect: { shows: "2 2.5 5" }
 name: an item with no numerical value makes it NaN
 doenetML: <p><median>x 1</median> <median>1 2 x</median></p>
 expect: { shows: "NaN NaN" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "NaN is shown \\mathrm{NaN}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -90,12 +84,28 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
     cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop, so the info can't be seen (#4235)"
+        ref: "#4235"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
+```
+
+```yaml case
+name: a median is a number, and not one when an item has no numerical value
+doenetML: <p><median name="a"><number>3</number><number>17</number><number>5-4</number></median> <median name="b">1 4 5 10000</median> <median name="c">1 4 5 x+1</median></p>
+expect:
+    shows: "3 4.5 NaN"
+    references:
+        - { ref: $a.isNumber, value: true }
+        - { ref: $b.isNumber, value: true }
+        - { ref: $c.isNumber, value: false }
+expectedFailures:
+    cells:
+        ref: "#3645, #2987"
+        reason: "NaN is shown \\mathrm{NaN}, and a median has no isNumber"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<median><sequence length=\"$n\"/></median>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<median><sequence length=\"$n\"/></median>"'
+            - "after the load: $a.isNumber is"
+            - "after the load: $b.isNumber is"
+            - "after the load: $c.isNumber is"
 ```

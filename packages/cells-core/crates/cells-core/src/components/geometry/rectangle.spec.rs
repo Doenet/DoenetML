@@ -20,19 +20,20 @@ spec! {
         expect { "r.vertices" = [0, -3, 9, -3, 9, 1, 0, 1], "r.area" = 36, "r.perimeter" = 26 }
     }
 
-    case "a corner and a size: a point on a vertex keeps the size or the anchor" {
+    case "a corner and a size: a point on a vertex holds the opposite vertex" {
         doenet r#"<graph><rectangle name="r" width="3" height="-3"/>
                   <point name="v1" extend="$r.vertex1"/><point name="v2" extend="$r.vertex2"/>
                   <point name="v4" extend="$r.vertex4"/></graph>"#;
         expect { "r.vertex3" = (3, -3), "r.height" = 3 }
-        // The first vertex alone: the size is kept.
+        // The first vertex alone: the opposite one holds, the size
+        // following (#3369).
         request { "v1.coords" = (1, 1) }
-        expect { "r.vertex1" = (1, 1), "r.vertex3" = (4, -2) }
+        expect { "r.vertex1" = (1, 1), "r.vertex3" = (3, -3) }
         // The second: its x is the far corner's, its y the anchor's.
         request { "v2.coords" = (2, 0) }
         expect { "r.vertex1" = (1, 0), "r.vertex3" = (2, -3) }
         request { "v4.coords" = (-1, -5) }
-        expect { "r.vertex1" = (-1, 0), "r.vertex3" = (0, -5) }
+        expect { "r.vertex1" = (-1, 0), "r.vertex3" = (2, -5) }
     }
 
     case "a center and a size" {
@@ -49,12 +50,12 @@ spec! {
         expect { "r.vertex1" = (1.5, 1.5), "r.vertex3" = (2.5, 2.5) }
     }
 
-    case "a vertex and a center: a point on the vertex holds the center" {
+    case "a vertex and a center: a point on a vertex holds the opposite vertex" {
         doenet r#"<graph><rectangle name="r" vertices="(1,2)" center="(3,3)"/>
                   <point name="v1" extend="$r.vertex1"/><point name="v3" extend="$r.vertex3"/></graph>"#;
         expect { "r.vertex3" = (5, 4), "r.width" = 4, "r.height" = 2 }
         request { "v1.coords" = (0, 0) }
-        expect { "r.vertex3" = (6, 6), "r.center" = (3, 3) }
+        expect { "r.vertex3" = (5, 4), "r.center" = (2.5, 2) }
         request { "v3.coords" = (2, 4) }
         expect { "r.vertex1" = (0, 0), "r.center" = (1, 2) }
     }

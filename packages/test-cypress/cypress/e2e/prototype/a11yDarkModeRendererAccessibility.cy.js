@@ -6,7 +6,6 @@
  * reason is a known failure naming its issue (`knownFailure` in
  * `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 import { expectNoColorContrastViolations } from "../../support/colorContrast";
 
 /**
@@ -301,16 +300,8 @@ and <tagc>section</tagc> to close one.</p>`,
             },
         ];
 
-        // What the prototype lacks, by case (#3349).
-        const missing = {
-            cardSort: "the prototype has no cardSort",
-        };
         for (const testCase of cases) {
-            const test = missing[testCase.name]
-                ? (title, fn) =>
-                      knownFailure("#3349", missing[testCase.name], title, fn)
-                : it;
-            test(`dark mode: ${testCase.name}`, () => {
+            it(`dark mode: ${testCase.name}`, () => {
                 loadInDarkMode(testCase.doenetML, testCase.settle);
                 // Some cases act first, to bring up what only shows later.
                 testCase.act?.();
@@ -573,32 +564,7 @@ describe(
         });
 
         function checkContrast() {
-            cy.checkA11y(
-                [".doenet-document"],
-                {
-                    runOnly: { type: "rule", values: ["color-contrast"] },
-                    includedImpacts: [
-                        "critical",
-                        "serious",
-                        "moderate",
-                        "minor",
-                    ],
-                },
-                (violations) => {
-                    expect(
-                        violations,
-                        JSON.stringify(
-                            violations.map((v) => ({
-                                id: v.id,
-                                nodes: v.nodes.map((n) => n.html),
-                            })),
-                            null,
-                            2,
-                        ),
-                    ).to.have.length(0);
-                },
-                true,
-            );
+            expectNoColorContrastViolations(".doenet-document");
         }
 
         it("dark mode: correct check-work button", () => {
@@ -667,40 +633,32 @@ describe(
             });
         }
 
-        knownFailure(
-            "#2921",
-            "the cells core has no alwaysVisible on bezierControls",
-            "bezier handles update after a dark-mode toggle",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
-                cy.get("#testRunner_toggleControls").should("exist");
+        it("bezier handles update after a dark-mode toggle", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
+            cy.get("#testRunner_toggleControls").should("exist");
 
-                cy.window().then((win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: DOENETML,
-                            darkMode: "light",
-                        },
-                        "*",
-                    );
-                });
-                cy.get("#g").should("exist");
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: DOENETML,
+                        darkMode: "light",
+                    },
+                    "*",
+                );
+            });
+            cy.get("#g").should("exist");
 
-                assertVisiblePointFillIncludesColor("#404040");
+            assertVisiblePointFillIncludesColor("#404040");
 
-                cy.window().then((win) => {
-                    win.postMessage(
-                        { usePrototype: true, darkMode: "dark" },
-                        "*",
-                    );
-                });
-                cy.get('[data-theme="dark"]').should("exist");
+            cy.window().then((win) => {
+                win.postMessage({ usePrototype: true, darkMode: "dark" }, "*");
+            });
+            cy.get('[data-theme="dark"]').should("exist");
 
-                assertVisiblePointFillIncludesColor("#b0b0b0");
-            },
-        );
+            assertVisiblePointFillIncludesColor("#b0b0b0");
+        });
     },
 );
 

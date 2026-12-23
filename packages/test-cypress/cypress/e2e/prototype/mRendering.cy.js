@@ -9,6 +9,8 @@
  * are stable.
  */
 
+import { loadPrototype } from "./prototype";
+
 const inputSelector = ".doenet-document input.text-input";
 const mSelector = ".doenet-document .para";
 
@@ -21,12 +23,6 @@ function normalizeMath(text) {
             .replace(/[\u2061\u200b\u2062\u2063]/g, "")
             .trim()
     );
-}
-
-function loadPrototype(doenetML) {
-    cy.window().then((win) => {
-        win.postMessage({ doenetML, usePrototype: true }, "*");
-    });
 }
 
 describe("Prototype <m> rendering Tests", { tags: ["@group1"] }, function () {

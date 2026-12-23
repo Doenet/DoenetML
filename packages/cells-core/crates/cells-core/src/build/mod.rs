@@ -29,7 +29,7 @@
 //! - [`structure`]: what a build made of the document's shape;
 //! - [`coverage`]: for tests, whether the template graph covers a build's;
 
-use std::collections::{HashMap, HashSet};
+use crate::fx::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::sym::{Engine, Handle, Tree};
@@ -56,6 +56,7 @@ pub(crate) mod coverage;
 mod define;
 mod emit;
 mod expand;
+pub(crate) use expand::capped_list_type;
 mod live;
 mod orient;
 mod slot_cells;
@@ -191,6 +192,8 @@ pub struct BuildOutput {
     operands: Operands,
     value_types: Vec<ValueType>,
     tapes: Vec<crate::sym::tape::Tape>,
+    /// The words `StyleText` instructions pick among (ADR 0126).
+    style_texts: Vec<crate::style::describe::StyleTexts>,
     /// The cells a `fixed` holds.
     holds: crate::program::Holds,
     /// What a cell's owner is read from, for a cycle's error.
@@ -236,6 +239,7 @@ impl BuildOutput {
         let program = match Program::schedule(self.instrs, n, self.operands) {
             Ok(mut p) => {
                 p.tapes = self.tapes;
+                p.style_texts = self.style_texts;
                 p.holds = self.holds;
                 p
             }

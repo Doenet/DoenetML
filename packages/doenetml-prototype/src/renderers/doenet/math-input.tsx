@@ -33,7 +33,7 @@ import {
 import * as Ariakit from "@ariakit/react";
 import {
     useInMathSlot,
-    usePlacementDescription,
+    useShortDescriptionOrPlacement,
     useMathSlotEditing,
 } from "./_math-slots";
 import {
@@ -88,6 +88,9 @@ type MathInputData = {
         /** Why what is typed could not be parsed, for the preview; the
          * cells core does not send it yet (#2928). */
         errorMessageRawRenderer?: string | null;
+        /** The names it sets upright as functions, where the author
+         * changed them. */
+        effectiveFunctionNames?: string[];
     } & InputLabelProps;
 };
 
@@ -96,9 +99,17 @@ type MathInputData = {
 const AUTO_COMMANDS =
     "alpha beta gamma delta epsilon zeta eta mu nu xi omega rho sigma tau phi chi psi omega iota kappa lambda Gamma Delta Xi Omega Sigma Phi Psi Omega Lambda sqrt pi Pi theta Theta integral infinity forall exists";
 
-/** The function names MathQuill sets upright. The cells core does not send
- * an input's own names yet (#2996), so every input has the default ones. */
-const AUTO_OPERATOR_NAMES = DEFAULT_MATH_INPUT_FUNCTION_NAMES.join(" ");
+/**
+ * The names the field sets upright as functions, as `DoenetViewer`'s: the
+ * input's own (`effectiveFunctionNames`, from `additionalFunctionNames`,
+ * `removedFunctionNames` and `resetFunctionNames`), else the default ones.
+ * MathQuill refuses an empty list, so none is a name no one can type (a
+ * dash ends a run of letters), as `DoenetViewer` writes it.
+ */
+function autoOperatorNames(names: string[] | undefined): string {
+    const list = names ?? DEFAULT_MATH_INPUT_FUNCTION_NAMES;
+    return list.length > 0 ? list.join(" ") : "a-";
+}
 
 /**
  * What was typed, as text the cells core parses: LaTeX parsed by
@@ -106,8 +117,8 @@ const AUTO_OPERATOR_NAMES = DEFAULT_MATH_INPUT_FUNCTION_NAMES.join(" ");
  * LaTeX commands (`\alpha`), which the core's text parser refuses. LaTeX
  * that does not parse is sent as it is, and the core then keeps its value.
  *
- * A stopgap until the core parses an input's LaTeX itself with the input's
- * options (#3359); then the field sends what was typed.
+ * The field no longer enters text: the core parses an input's LaTeX
+ * itself (#3359), and an entry is sent as typed (CORE-REQUESTS row 65).
  */
 export function latexToText(latex: string): string {
     if (latex.trim() === "") {
@@ -126,8 +137,9 @@ export function latexToText(latex: string): string {
  * the field keeps what was typed; it shows the core's expression when that
  * changes from elsewhere, or when the core refuses the entry.
  *
- * MathQuill edits LaTeX, but the cells core parses only text until a math
- * input takes LaTeX (#3359), so the field sends text (`latexToText`).
+ * MathQuill edits LaTeX, and the field sends it as typed, keystroke by
+ * keystroke and on its entry; the cells core parses it with the input's
+ * options (#3359), as `DoenetViewer`'s core does.
  *
  * The Doenet virtual keyboard types into the field while it has focus, as in
  * `DoenetViewer` (`../../viewer/virtual-keyboard`): moving focus into the
@@ -178,11 +190,30 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const agreed = React.useRef(fromCore);
     // While an entry is with the core: what was entered.
     const awaiting = React.useRef<{ entered: string } | null>(null);
+    // The entry the core last answered (a new object each answer).
+    const [answered, setAnswered] = React.useState<{
+        entered: string;
+    } | null>(null);
     const lastFromCore = React.useRef(fromCore);
     // The LaTeX the core last had from the field, typed or entered, so a
     // change the field didn't type (the core's own value set into it) is
     // not sent back as a keystroke.
     const typedKnown = React.useRef(fromCore);
+    // Set while the field is being given the core's LaTeX (on mount, from
+    // elsewhere, or as the core's answer), until the field has drawn it:
+    // MathQuill writes it back in its own form (`x + 1` as `x+1`), and that
+    // change is the core's value, not typing, so it is what the field and
+    // the core agree on and isn't sent. A blur then commits nothing, as
+    // `DoenetViewer`'s core ignores an entry that changes nothing (row 145).
+    const showingCore = React.useRef(true);
+    const fieldLatexNow = React.useRef(fieldLatex);
+    fieldLatexNow.current = fieldLatex;
+    // Gives the field the core's LaTeX. Marked only when the field's value
+    // changes: one the same draws nothing, so nothing would clear the mark.
+    const showCore = (core: string) => {
+        if (fieldLatexNow.current !== core) showingCore.current = true;
+        setFieldLatex(core);
+    };
     // What the field has sent as typed since its last entry was answered.
     // The core's view follows the typing (its LaTeX is the expression being
     // typed), and its `rawRendererValue` is then what was sent: such a
@@ -190,24 +221,24 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const sentTyped = React.useRef(new Set<string>());
     const rawFromCore = node.data.props.rawRendererValue ?? "";
     const echoed = sentTyped.current.has(rawFromCore);
-    // The core's raw value as of the latest render, which tells, once the
-    // core has answered an entry, whether it took it (below).
-    const lastRawFromCore = React.useRef(rawFromCore);
-    lastRawFromCore.current = rawFromCore;
     React.useLayoutEffect(() => {
         if (fromCore === lastFromCore.current) return;
         lastFromCore.current = fromCore;
         if (echoed) return;
-        if (awaiting.current) {
-            // The core's answer to the student's entry: the field keeps it.
-            awaiting.current = null;
-            return;
-        }
+        // While an entry is with the core, its answer decides (below).
+        if (awaiting.current) return;
         agreed.current = fromCore;
         typedKnown.current = fromCore;
         sentTyped.current.clear();
-        setFieldLatex(fromCore);
+        showCore(fromCore);
+        // `showCore` reads only refs and a state setter.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fromCore, echoed]);
+    // The field has drawn what it was given by now: its own effects, which
+    // set MathQuill's LaTeX, run before this one.
+    React.useEffect(() => {
+        showingCore.current = false;
+    }, [fieldLatex]);
 
     // A keystroke, as `DoenetViewer`'s: the LaTeX as typed goes to the
     // core (`updateRawValue`, #3359), which parses it as the input's
@@ -229,41 +260,52 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             return;
         }
         const entered = field.latex();
+        // The entry goes to the core as the LaTeX typed (if the keystrokes
+        // haven't sent it already), which the core reads with the JS rules
+        // (`x2x` one symbol, as `DoenetViewer`; CORE-REQUESTS row 65), then
+        // is entered: an `updateValue` with no text enters what was typed.
+        sendTyped(entered);
         agreed.current = entered;
         typedKnown.current = entered;
         setFieldLatex(entered);
         awaiting.current = { entered };
-        const rawAtEntry = lastRawFromCore.current;
-        // An entry the core refuses (a math input bound to a slider, given
-        // what the slider can't take, #3972) leaves the core's value as it
-        // was: once the core has answered, the field still holding the
-        // entry shows the core's value again. An entry it takes, the core
-        // writes back as its own LaTeX (its `rawRendererValue` becomes its
-        // `latex`), and the field keeps what was typed; its `latex` may
-        // not have changed at all, having followed the typing.
-        send("updateValue", { text: latexToText(entered) }).then(() =>
-            setTimeout(() => {
-                const pending = awaiting.current;
-                if (!pending || pending.entered !== entered) return;
-                awaiting.current = null;
-                // The core has answered the typing before it too.
-                sentTyped.current.clear();
-                const core = lastFromCore.current;
-                const raw = lastRawFromCore.current;
-                if (raw !== rawAtEntry && raw === core) {
-                    // Taken: the field keeps the entry.
-                    return;
-                }
-                agreed.current = core;
-                typedKnown.current = core;
-                setFieldLatex(core);
-                const now = mathField.current;
-                if (now && now.latex() === entered && entered !== core) {
-                    now.latex(core);
-                }
-            }, 0),
-        );
-    }, [send]);
+        // An entry the core takes, its view keeps as typed (its
+        // `rawRendererValue` is the entry, mathInput.box), and the field
+        // keeps it. One it refuses (a math input bound to a slider, given
+        // what the slider can't take, #3972) or changes (a number rounded)
+        // leaves its own value's LaTeX there: once the core has answered,
+        // the field shows the core's value.
+        send("updateValue", {}).then(() => setAnswered({ entered }));
+    }, [send, sendTyped]);
+
+    // The core's answer to an entry, decided on the render after the
+    // action settled, so the core's view of it is in the props: taken, the
+    // field keeps the entry; refused or changed, it shows the core's value.
+    React.useLayoutEffect(() => {
+        const pending = awaiting.current;
+        if (!answered || !pending || pending.entered !== answered.entered) {
+            return;
+        }
+        const entered = pending.entered;
+        awaiting.current = null;
+        // The core has answered the typing before it too.
+        sentTyped.current.clear();
+        if (rawFromCore === entered) {
+            // Taken: the field keeps the entry.
+            return;
+        }
+        agreed.current = fromCore;
+        typedKnown.current = fromCore;
+        const now = mathField.current;
+        if (now && now.latex() === entered && entered !== fromCore) {
+            showingCore.current = true;
+            now.latex(fromCore);
+            showingCore.current = false;
+        }
+        showCore(fromCore);
+        // Only an answer, not the props it reads, runs this.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [answered]);
 
     const pressEnter = React.useCallback(() => {
         commit();
@@ -343,6 +385,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         placement: inMathSlot ? "top" : "right",
         onEscapeFromPreview: () => textareaRef.current?.focus(),
     });
+    // Read by the field's textarea, made once.
+    const dismissPreviewRef = React.useRef(preview.dismissPreview);
+    dismissPreviewRef.current = preview.dismissPreview;
 
     const state = useInputValidationState(labelProps.creditAchieved);
     const t = useT();
@@ -369,14 +414,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // an input is described by where it is drawn, as `DoenetViewer`'s core
     // describes it: by the expression it is a gap in ("x = blank + 3"). (A
     // matrix input's boxes get "row r, column c" from the core.)
-    const slotDescription = usePlacementDescription();
+    const ownOrPlacement = useShortDescriptionOrPlacement(labelProps);
     // With the credit its answer shows appended, as `DoenetViewer`'s
     // ("What is x? (Correct)").
     const shortDescription = withValidationState(
-        labelProps.shortDescription?.trim() ||
-            (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
-                ? slotDescription
-                : undefined),
+        ownOrPlacement,
         node.data.props.includeValidationStateInShortDescription === false
             ? undefined
             : state,
@@ -446,7 +488,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     latex={fieldLatex}
                     config={{
                         autoCommands: AUTO_COMMANDS,
-                        autoOperatorNames: AUTO_OPERATOR_NAMES,
+                        autoOperatorNames: autoOperatorNames(
+                            node.data.props.effectiveFunctionNames,
+                        ),
                         handlers: {
                             enter: () => pressEnterRef.current(),
                         },
@@ -467,6 +511,14 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             textarea.setAttribute("autocomplete", "off");
                             textarea.setAttribute("autocorrect", "off");
                             textarea.spellcheck = false;
+                            // Escape in the field closes its preview until
+                            // the next edit, as `DoenetViewer`'s; focus
+                            // stays in the field.
+                            textarea.addEventListener("keydown", (e) => {
+                                if (e.key === "Escape") {
+                                    dismissPreviewRef.current();
+                                }
+                            });
                             if (aria["aria-label"] && !shortDescriptionId) {
                                 textarea.setAttribute(
                                     "aria-label",
@@ -500,6 +552,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                         // The field has already been redrawn at its new size.
                         slotEditing.resized();
                         if (showPreview) setTypedLatex(field.latex());
+                        if (showingCore.current) {
+                            agreed.current = field.latex();
+                            typedKnown.current = field.latex();
+                            return;
+                        }
                         sendTyped(field.latex());
                     }}
                     mathquillDidMount={(field: MathField) => {

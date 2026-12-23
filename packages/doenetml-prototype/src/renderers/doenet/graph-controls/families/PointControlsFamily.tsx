@@ -11,7 +11,7 @@ import {
     selectGraphControlsByType,
 } from "../model";
 import { formatCoordinateForControls } from "../mathFormatParse";
-import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
+import { cardLabels } from "../labelWithLatex";
 
 type PointSectionConfig = {
     controlIdSuffix: string;
@@ -90,17 +90,10 @@ export default React.memo(function PointControlsFamily({
                 { number: point.pointNumber },
                 `Point ${point.pointNumber}`,
             );
-            const pointLabelForAria = accessibleLabelText({
-                label: point.label,
-                labelHasLatex: point.labelHasLatex,
-                fallback: pointFallbackLabel,
-            });
-            const pointLabelForDisplay = point.label.trim()
-                ? renderLabelWithLatex({
-                      label: point.label,
-                      labelHasLatex: point.labelHasLatex,
-                  })
-                : pointFallbackLabel;
+            const {
+                labelForAria: pointLabelForAria,
+                labelForDisplay: pointLabelForDisplay,
+            } = cardLabels(point, pointFallbackLabel);
 
             return (
                 <ControlCard

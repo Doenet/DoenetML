@@ -17,8 +17,12 @@ import "../../../../doenetml/src/Viewer/renderers/textInput.css";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 import { OnBoardContext } from "./on-board";
-import { useMathSlotEditing, usePlacementDescription } from "./_math-slots";
+import {
+    useMathSlotEditing,
+    useShortDescriptionOrPlacement,
+} from "./_math-slots";
 import { useCoreAction } from "./_core-action";
+import { sizeToCss, type Size } from "./_size";
 
 type TextInputData = {
     props: {
@@ -38,14 +42,6 @@ type TextInputData = {
     } & InputLabelProps;
 };
 
-type Size = { size: number; isAbsolute: boolean };
-
-/** A size as CSS, as `DoenetViewer`'s `sizeToCSS`. */
-function sizeToCSS(size: Size | undefined): string | undefined {
-    if (!size || typeof size.size !== "number") return undefined;
-    return `${size.size}${size.isAbsolute ? "px" : "%"}`;
-}
-
 /** A text field. Every keystroke is sent; Enter and blur commit it. */
 export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const id = node.data.id;
@@ -63,14 +59,10 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // it is described by where it is drawn, as `DoenetViewer`'s core
     // describes it (Input.js `describeAsMathBlank`): in an expression, by
     // the expression it is a gap in ("x = blank + 3"), as a mathInput.
-    const placement = usePlacementDescription();
+    const shortDescription = useShortDescriptionOrPlacement(ownLabelProps);
     const labelProps =
-        placement &&
-        !ownLabelProps.shortDescription?.trim() &&
-        !ownLabelProps.label?.trim() &&
-        !ownLabelProps.externalLabel?.trim() &&
-        ownLabelProps.externalLabelElementId == null
-            ? { ...ownLabelProps, shortDescription: placement }
+        shortDescription && !ownLabelProps.shortDescription?.trim()
+            ? { ...ownLabelProps, shortDescription }
             : ownLabelProps;
     // On a graph, as JSXGraph draws it: one line, and a relative width,
     // with no column to be a share of, falls back to 100px
@@ -80,8 +72,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const width =
         onBoard && widthProp?.isAbsolute !== true
             ? "100px"
-            : (sizeToCSS(widthProp) ?? (expanded ? "100%" : "100px"));
-    const height = sizeToCSS(heightProp) ?? "120px";
+            : (sizeToCss(widthProp) ?? (expanded ? "100%" : "100px"));
+    const height = sizeToCss(heightProp) ?? "120px";
     // As `DoenetViewer`'s `expandedRelativeWidth`: only a relative width
     // needs the row stretched to the column to measure itself against.
     const stretch = expanded && widthProp?.isAbsolute !== true;
@@ -113,7 +105,24 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
 
     const updateValue = () => {
         send("updateValue");
+        edited.current = false;
+        committed.current = latestText.current;
     };
+    // Whether a blur has anything to commit. DoenetViewer's renderer
+    // commits on every blur, and its core ignores a commit that changes
+    // nothing (`inputUpdateValue`), so an unchanged blur triggers no
+    // `triggerWith` (CORE-REQUESTS row 145). Here the renderer skips it: a
+    // blur commits only when the field was typed in since it was last
+    // committed and its text differs from the text it had then. Until it
+    // is typed in, the text it shows counts as committed, so a change the
+    // core makes on its own is not committed again.
+    const edited = React.useRef(false);
+    const committed = React.useRef(text);
+    const latestText = React.useRef(text);
+    React.useLayoutEffect(() => {
+        latestText.current = text;
+        if (!edited.current) committed.current = text;
+    }, [text]);
 
     // `DoenetViewer`'s classes.
     const className =
@@ -128,12 +137,18 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     latest.current = {
         onChange: (e) => {
             typedSinceDraw.current = true;
+            edited.current = true;
+            latestText.current = e.target.value;
             type(e.target.value);
         },
         onFocus: () => slotEditing.setEditing(true),
         onBlur: () => {
             slotEditing.setEditing(false);
-            updateValue();
+            if (edited.current && latestText.current !== committed.current) {
+                updateValue();
+            } else {
+                edited.current = false;
+            }
         },
         // As `DoenetViewer`'s, as Enter is pressed: in an expanded input,
         // before its line break is typed, so the value committed is the

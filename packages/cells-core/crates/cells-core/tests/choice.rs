@@ -194,3 +194,102 @@ fn an_extend_of_a_group_of_one_through_an_interface_loads() {
     );
     assert_eq!(v(&doc, "l", "fixed"), 0.0);
 }
+
+/// A name a select's picks hold, each a one-pick select, read through a
+/// pick (`$item`, found in the pick): the build reads what the inner select
+/// picked, as the interface's stand-in and the load's check do. It was the
+/// inner select, a whole select copied, which the load had not reported
+/// (CORE-REQUESTS row 71).
+#[test]
+fn a_name_a_pick_holds_as_a_one_pick_select_is_what_it_picked() {
+    let doc = load(
+        r#"<select name="p"><option><p name="par">A <select name="item"><option><text>red</text></option></select></p></option><option><p name="par">B <select name="item"><option><text>blue</text></option></select></p></option></select><p name="q">$item</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let shown = doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert!(shown == "red" || shown == "blue", "{shown}");
+}
+
+/// A conditional in a math whose cases are text is read as the case shown,
+/// a math of its own, where it is written (CORE-REQUESTS row 14).
+#[test]
+fn a_conditional_in_a_math_reads_the_case_shown() {
+    let doc = load(
+        r#"<number name="n">2</number><math name="k"><conditionalContent><case condition="$n > 1">$n</case><else>0</else></conditionalContent>+1</math>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "k", "value"), 3.0);
+}
+
+/// A math list read through a conditional's interface shows its entries,
+/// as maths: its stand-in's entries were read as numbers, the handles of
+/// their expressions ("0, 1" for "1, 2").
+#[test]
+fn a_math_list_through_an_interface_shows_its_entries() {
+    let doc = load(
+        r#"<conditionalContent name="c"><case condition="true"><list name="x">7 9</list></case><else><list name="x">4 5</list></else></conditionalContent><p name="p">$c.x</p>
+           <conditionalContent name="d"><case condition="true"><group name="y"><list>1 2</list></group></case></conditionalContent><list name="l" extend="$d.y"/>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "7, 9");
+    assert_eq!(doc.rendered_text(doc.resolve_path("l").unwrap()), "1, 2");
+}
+
+/// `$$k`, an evaluation with no input, in an index is `$k`, as the current
+/// core reads it (`$hex[$$hex2number]`, the hardware assignment).
+#[test]
+fn an_evaluation_with_no_input_in_an_index_is_its_value() {
+    let doc = load(
+        r#"<textList name="hex">a b c</textList><integer name="k">2</integer><p name="p">$hex[$$k]</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "b");
+}
+
+/// A name a select's picks hold, a `<text>` in one and a one-pick letters
+/// `<selectFromSequence>` in another, is a text: the selectFromSequence
+/// reads as the letter it draws, as the current core reads it
+/// (CORE-REQUESTS row 71).
+#[test]
+fn a_letters_select_from_sequence_beside_a_text_is_a_text() {
+    let doc = load(
+        r#"<select name="p"><option><p name="par">A <select name="item"><option><text>red</text></option></select></p></option><option><p name="par">B <select name="item"><option><selectFromSequence type="letters" to="g"/></option></select></p></option></select><p name="q">$item</p>
+           <p>X <selectFromSequence name="s" type="letters" to="c"/></p><p name="r">$s</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let q = doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert!(
+        q == "red" || (q.len() == 1 && ("a"..="g").contains(&q.as_str())),
+        "{q}"
+    );
+    let r = doc.rendered_text(doc.resolve_path("r").unwrap());
+    assert!(["a", "b", "c"].contains(&r.as_str()), "{r}");
+}

@@ -67,4 +67,44 @@ spec! {
                   <number name="n">$c[2] + 1</number>"#;
         expect { "c.count" = 2, "n.value" = 21 }
     }
+
+    // A paragraph is gathered with what it holds (CORE-REQUESTS 89, #3846):
+    // each copy shows its original's text, and they are counted.
+    case "paragraphs are gathered with what they hold" {
+        doenet r#"<section name="sec"><p name="a">A <number>1</number></p><p name="b">B <number>2</number></p></section>
+                  <collect name="ps" componentType="p" from="$sec"/>
+                  <text name="t">$ps[2].text|$ps.numItems</text>"#;
+        expect { "t.value" = "B 2|2" }
+    }
+
+    // An answer in a gathered paragraph is scored once, where it is
+    // written: its copy is it.
+    case "an answer in a gathered paragraph counts once" {
+        doenet r#"<document name="d"><section name="sec"><p><mathInput name="m"/><answer name="a" response="$m">1</answer></p></section>
+                  <answer name="b">2</answer><collect name="ps" componentType="p" from="$sec"/></document>"#;
+        expect { "d.creditAchieved" = 0 }
+        request { "m.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "d.creditAchieved" = 0.5 }
+    }
+
+    // A name inside a gathered paragraph is its original's of that name,
+    // in whichever item the index names (CORE-REQUESTS 89).
+    case "a name inside a gathered paragraph, by any index" {
+        doenet r#"<group name="grp"><p name="a">A <number name="n1">1</number></p><p name="b">B <number name="n1">2</number></p></group>
+                  <collect name="ps" componentType="p" from="$grp"/><mathInput name="ind" prefill="2"/>
+                  <number name="x">$ps[$ind].n1</number><number name="y">$ps[1].n1.value</number><text name="z">$ps[2].n1</text>"#;
+        expect { "x.value" = 2, "y.value" = 1, "z.value" = "2" }
+        diagnostics["doenet-i0054"]
+        request { "ind.expr" = "1" }
+        expect { "x.value" = 1 }
+    }
+
+    // A name the gathered items give components of different types reads
+    // as no one type: refused, not read as the first's.
+    case "a name of different types in the gathered items is refused" {
+        doenet r#"<group name="grp"><p name="a"><number name="n1">1</number></p><p name="b"><text name="n1">t</text></p></group>
+                  <collect name="ps" componentType="p" from="$grp"/><number name="x">$ps[1].n1</number>"#;
+        diagnostics["cells-unsupported"]
+    }
 }

@@ -10,7 +10,7 @@ component! {
     /// literal, one reference, or a condition), and `value` its negation.
     /// A request cannot change it, as in the current core.
     tags: ["not"],
-    flags: [copyable],
+    flags: [copyable, compares_nothing],
     value: Boolean,
     props {
         operand: by_planner,
@@ -18,7 +18,7 @@ component! {
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),
         allowedErrorInNumbers: echo("0"),

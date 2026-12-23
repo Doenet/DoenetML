@@ -37,7 +37,7 @@ component! {
         isolatedPoints: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         format: echo_choice(&["text", "latex"]),
-        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
         expand: echo("false"),
         renderMode: echo_choice(&["inline", "display"]),
         createVectors: echo("false"),
@@ -47,8 +47,17 @@ component! {
         displayBlanks: echo("true"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         displayMode: echo_choice(&["intervals", "inequalities"]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
         ..anchor
     }
+    // How it is typeset, inline or display: its view's, as a `<math>`'s
+    // (#2866).
+    presentation { renderMode }
     attributes {
         variable: Content,
         displayMode: Content,
@@ -91,7 +100,7 @@ fn wiring_of(id: ExprId, variable: Source, inequalities: bool) -> ElemWiring {
 
 /// What `extend="$x.prop"` makes of a value: the subset of expression
 /// `id`, in `x`, as intervals.
-pub(crate) fn extended(id: ExprId) -> Vec<Source> {
+pub(crate) fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
     wiring_of(id, Source::Leaf(Leaf::Const(NO_VALUE)), false)
         .finish()
         .0

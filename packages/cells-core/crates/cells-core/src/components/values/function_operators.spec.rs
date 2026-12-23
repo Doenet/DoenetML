@@ -86,4 +86,14 @@ spec! {
                   <evaluate forceNumeric name="a" function="$w" input="7"/>"#;
         expect { "a.value" = 2 }
     }
+
+    // How its function evaluates, as the current core's: its function
+    // child's, else one input, symbolic, and its math's entries as outputs.
+    case "it says how its function evaluates" {
+        doenet r#"<function name="f" symbolic="false">x^2</function><function name="g">(x,2x)</function>
+                  <clampFunction name="c">$f</clampFunction><wrapFunctionPeriodic name="w">$g</wrapFunctionPeriodic>
+                  <clampFunction name="m">(x, 1)</clampFunction>
+                  <text name="p">$c.symbolic $c.numInputs $w.numOutputs $m.symbolic $m.numInputs $m.numOutputs</text>"#;
+        expect { "p.value" = "false 1 2 true 1 2" }
+    }
 }

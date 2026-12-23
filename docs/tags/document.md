@@ -32,13 +32,6 @@ expect: { shows: "Games of chance [Games of chance]" }
 name: a document with no title has none
 doenetML: <document name="d"><p>[$d.title]</p></document>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#2994"
-        reason: "a document with no title has no title property: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.title"'
 ```
 
 ## Credit

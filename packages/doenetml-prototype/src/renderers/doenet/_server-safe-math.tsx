@@ -40,19 +40,23 @@ export const _ServerSafeMath: React.FC<
         mathStartMarker = `\\begin{equation}\\tag{${renderMode.numbered}}`;
         mathEndMarker = "\\end{equation}";
     } else if (renderMode === "align") {
-        mathStartMarker = "\\begin{align*}";
-        mathEndMarker = "\\end{align*}";
+        // As DoenetViewer's: each row carries its `\tag{}` or `\notag`.
+        mathStartMarker = "\\begin{align}";
+        mathEndMarker = "\\end{align}";
     }
 
     // better-react-mathjax cannot handle multiple children (it will not update
     // when they change), so create a single string. Without a `latex` prop
-    // (rust core) fall back to joining the children.
+    // (rust core) fall back to joining the children. Neither is nothing to
+    // typeset, not the word `undefined` (CORE-REQUESTS row 123).
     const latexString = `${mathStartMarker}${
         hasLatex
             ? latex
-            : Array.isArray(children)
-              ? children.join("")
-              : String(children)
+            : children == null
+              ? ""
+              : Array.isArray(children)
+                ? children.join("")
+                : String(children)
     }${mathEndMarker}`;
     return (
         <MathJaxWhenReady onTypeset={onTypeset} immediate={immediate}>

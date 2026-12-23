@@ -55,6 +55,8 @@ pub(in crate::build) enum PlannedOp {
         template: SymTemplateId,
         post: Post,
         blank: bool,
+        /// The template is one leaf alone: it writes nothing through.
+        lone: bool,
     },
 }
 
@@ -70,11 +72,11 @@ impl PlannedOp {
     pub(in crate::build) fn writes(&self) -> u64 {
         match self {
             PlannedOp::Spec(spec) => spec.writes(),
-            // A `<matrix>`'s template writes its entries (ADR 0060).
+            // A `<matrix>`'s template writes its entries (ADR 0060), a
+            // `<math>`'s its leaves (CORE-REQUESTS row 77).
             PlannedOp::Template {
-                post: Post::Matrix { .. },
-                ..
-            } => u64::MAX,
+                post, blank, lone, ..
+            } if post.writes_through(*blank || *lone) => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }
@@ -203,9 +205,16 @@ pub(in crate::build) struct Builder<'c> {
     /// Point lists awaiting their synthesized children.
     pub(in crate::build) pointlists: Vec<CompIdx>,
     pub(in crate::build) collected: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Bare copies of a collect, given copies of what it gathers once it
+    /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
+    pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
+    /// The math a point's coordinates are entries of, by the reference
+    /// and scope that name it (#3444): resolved once, so a drag writes
+    /// both coordinates through one value.
+    pub(in crate::build) coord_maths: HashMap<(RefId, ScopeId), SlotId>,
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
@@ -216,6 +225,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The slots of the operators derived props are, made where a
     /// reference is resolved, by what they hold (ADR 0127).
     pub(in crate::build) derived: HashMap<SlotId, ValueType>,
+    /// The words the `StyleText` operators made where a reference to a
+    /// style's text prop is resolved pick among (ADR 0126), by `list`.
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -319,6 +331,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) consts: HashMap<u64, SlotId>,
     /// The slots a `fixed` holds, each with a flag slot.
     pub(in crate::build) holds: Vec<(SlotId, SlotId)>,
+    /// The words `StyleText` operators pick among (ADR 0126).
+    pub(in crate::build) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// Essential math slots seeded from another slot's value when first
     /// built: (slot, source slot).
     pub(in crate::build) seeds: Vec<(SlotId, SlotId)>,
@@ -410,6 +424,7 @@ impl<'c> Builder<'c> {
             slot_scope,
             counted_slots,
             author_ops,
+            style_texts,
             ..
         } = self;
         Expanded {
@@ -435,6 +450,7 @@ impl<'c> Builder<'c> {
             missing,
             consts,
             holds,
+            style_texts,
             seeds,
             seed_entries,
             copied_seeds,
@@ -680,6 +696,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                ref_node: Default::default(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
@@ -700,35 +717,38 @@ impl<'c> Builder<'c> {
             pending: Vec::new(),
             collects: Vec::new(),
             pointlists: Vec::new(),
-            collected: HashMap::new(),
+            collected: HashMap::default(),
+            collect_copies: Vec::new(),
             choice_insts: Vec::new(),
-            comp_choice: HashMap::new(),
-            stand_ins: HashMap::new(),
-            shown_stand_ins: HashMap::new(),
+            comp_choice: HashMap::default(),
+            coord_maths: HashMap::default(),
+            stand_ins: HashMap::default(),
+            shown_stand_ins: HashMap::default(),
             missing: None,
-            derived: HashMap::new(),
-            consts: HashMap::new(),
+            derived: HashMap::default(),
+            style_texts: Vec::new(),
+            consts: HashMap::default(),
             holds: Vec::new(),
             seeds: Vec::new(),
-            seed_entries: HashMap::new(),
-            copied_seeds: HashSet::new(),
+            seed_entries: HashMap::default(),
+            copied_seeds: HashSet::default(),
             copy_makes: Vec::new(),
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
             slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
-            follows_counts: HashSet::new(),
-            step_gates: HashMap::new(),
+            follows_counts: HashSet::default(),
+            step_gates: HashMap::default(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,
-            instantiated: HashMap::new(),
-            lowered: HashMap::new(),
+            instantiated: HashMap::default(),
+            lowered: HashMap::default(),
             failed_node: None,
             iterations: 0,
-            desired: HashMap::new(),
-            section_index: HashMap::new(),
+            desired: HashMap::default(),
+            section_index: HashMap::default(),
         }
     }
 
@@ -1068,8 +1088,20 @@ impl<'c> Builder<'c> {
                     .mask(e),
             };
             let n_alloc = n_slots - mask.count_ones() as usize;
+            // A copy outlining made of a `$g` written alone has no node of
+            // its own: the `$g` is the source a reader goes to
+            // (CORE-REQUESTS row 85).
+            let ref_node = match plan.extend {
+                Some(p) if el.node == NodeId::NONE => {
+                    Some(self.compiled.plans.refs[p.index()].node).filter(|&n| n != NodeId::NONE)
+                }
+                _ => None,
+            };
             let comp =
                 self.new_component(el.component_type, el.name, parent, el.node, scope, n_alloc);
+            if let Some(n) = ref_node {
+                self.components.ref_node.insert(comp, n);
+            }
             if mask != 0 {
                 self.elided_ports[comp.index()] = mask;
                 if self.elided.is_none() {
@@ -1105,7 +1137,33 @@ impl<'c> Builder<'c> {
                 Body::Repeat { template } => {
                     let node = self.repeat_node(t, ElemId::from_index(e));
                     let n = self.counts.get(scope, node);
+                    // Its own presentational children first (a matrix
+                    // input's `<label>`, CORE-REQUESTS row 20), then its
+                    // iterations.
+                    let row = self.compiled.plans.templates[t.index()].row(ElemId::from_index(e));
+                    let own = row.component_type.def().item.is_some()
+                        && !row.component_type.def().children.built();
                     let mut kids = Vec::new();
+                    if own {
+                        // Only those: a list's literal text is a child
+                        // of its row too, read as its items.
+                        let tpl = &self.compiled.plans.templates[t.index()];
+                        let shown: Vec<Child> = tpl
+                            .row(ElemId::from_index(e))
+                            .children
+                            .iter()
+                            .filter(|ch| {
+                                matches!(ch, Child::Elem(x) if matches!(
+                                    tpl.row(*x).component_type.tag(),
+                                    "label" | "shortDescription" | "description"
+                                ))
+                            })
+                            .cloned()
+                            .collect();
+                        for ch in &shown {
+                            kids.push(self.child_entry(t, ch, scope, comp));
+                        }
+                    }
                     // Not `with_capacity(n)`: a count may be any `u32`,
                     // and the budget stops it long before.
                     let mut iter_scopes = Vec::new();
@@ -1139,7 +1197,8 @@ impl<'c> Builder<'c> {
                     let node = self.compiled.plans.templates[t.index()]
                         .row(ElemId::from_index(e))
                         .node;
-                    match self.expand_choice(cid, node, scope, comp) {
+                    let owner = self.repeat_node(t, ElemId::from_index(e));
+                    match self.expand_choice(cid, owner, scope, comp) {
                         Ok(kids) => kids,
                         Err(err) => {
                             self.fail_at(node);
@@ -1180,37 +1239,34 @@ impl<'c> Builder<'c> {
         Ok(out)
     }
 
-    /// The node a repeat's iterations and count are keyed by: its own;
-    /// for a clone, the copy's it is in (ADR 0075); or for one outlining
-    /// made (a matrix input's row, ADR 0045) the nearest enclosing
-    /// element's, which no other repeat in its scope shares.
-    fn repeat_node(&self, mut t: TemplateId, mut e: ElemId) -> NodeId {
+    /// The node a repeat's iterations and count are keyed by: its own; for
+    /// an inner element outlining made (a spreadsheet's grid, ADR 0131) its
+    /// owner's; else, for one no DoenetML node is written for (a clone or
+    /// a rebuild in a copied container), a node of its element key
+    /// ([`crate::compile::ir::owner_node`]), which saved state names, so
+    /// two in one copy, and the same one in two copies, are keyed apart.
+    fn repeat_node(&self, t: TemplateId, mut e: ElemId) -> NodeId {
+        let tpl = &self.compiled.plans.templates[t.index()];
         loop {
-            let node = self.compiled.plans.templates[t.index()].row(e).node;
-            if node != NodeId::NONE {
-                return node;
+            let row = tpl.row(e);
+            if row.node != NodeId::NONE {
+                return row.node;
             }
-            // A clone (a shape over a repeat's points in a copied
-            // container, ADR 0075): the copy's, which holds no other.
-            let tpl = &self.compiled.plans.templates[t.index()];
-            if tpl.row(e).cloned {
-                let mut copy = e;
-                while tpl.row(copy).cloned {
-                    let up = tpl.row(copy).name_scope;
-                    if up == crate::compile::ir::ROOT_SCOPE || up == copy {
-                        break;
-                    }
-                    copy = up;
-                }
-                let node = tpl.row(copy).node;
-                if node != NodeId::NONE {
-                    return node;
-                }
+            let owner = row.name_scope;
+            if !row.cloned
+                && owner != crate::compile::ir::ROOT_SCOPE
+                && owner != e
+                && tpl
+                    .row(owner)
+                    .component_type
+                    .inner()
+                    .iter()
+                    .any(|i| i.ty == row.component_type)
+            {
+                e = owner;
+                continue;
             }
-            match self.compiled.plans.templates[t.index()].parent {
-                Some((pt, pe)) => (t, e) = (pt, pe),
-                None => return node,
-            }
+            return crate::compile::ir::owner_node(NodeId::NONE, tpl.sealed.elems[e.index()].key);
         }
     }
 
@@ -1263,6 +1319,9 @@ impl<'c> Builder<'c> {
                                 scope,
                                 0,
                             );
+                            if shown == NodeId::NONE {
+                                self.components.ref_node.insert(idx, node);
+                            }
                             if let Err(e) = self.place(idx, plan, scope) {
                                 self.fail_at(node);
                                 return Err(e);
@@ -1357,6 +1416,9 @@ impl<'c> Builder<'c> {
                             scope,
                             0,
                         );
+                        if node == NodeId::NONE {
+                            self.components.ref_node.insert(idx, rc.node);
+                        }
                         self.pending.push((idx, plan, scope, rc.has_index));
                         ChildEntry::comp(idx)
                     }
@@ -1407,6 +1469,9 @@ impl<'c> Builder<'c> {
                 self.fail_at_comp(comp);
                 return Err(e);
             }
+        }
+        for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
+            self.copy_gathered(copy, collect, scope);
         }
         let pointlists = std::mem::take(&mut self.pointlists);
         for comp in pointlists {
@@ -1472,7 +1537,7 @@ impl<'c> Builder<'c> {
     fn hold_all(&mut self) -> Result<()> {
         // Per held component: each flag's slot and the table ports it
         // spares.
-        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::new();
+        let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::default();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let c = self.compiled.plans;
@@ -1506,14 +1571,26 @@ impl<'c> Builder<'c> {
             .iter()
             .map(|(&c, fs)| (c, fs.iter().map(|f| f.0).collect()))
             .collect();
+        // Whose a target is: that of the end of its aliases (#4557: a
+        // `fixed` extend's alias through a slot no component owns to its
+        // source's state kept the alias, so the hold held the source).
+        let end = |b: &Self, mut t: SlotId| {
+            for _ in 0..b.sources.len() {
+                match b.sources[t.index()] {
+                    BuiltSource::Alias(next) if next != t => t = next,
+                    _ => break,
+                }
+            }
+            t
+        };
         let own = |b: &Self, comp: CompIdx, t: SlotId| {
-            let owner = b.slot_comp[t.index()];
+            let owner = b.slot_comp[end(b, t).index()];
             owner == comp
                 || owner == CompIdx::NONE
                 || (flags_of.contains_key(&owner) && flags_of.get(&owner) == flags_of.get(&comp))
         };
         // One copy per copied slot and set of flags.
-        let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::new();
+        let mut copies: HashMap<(SlotId, Vec<SlotId>), SlotId> = HashMap::default();
         for s in SlotId::below(self.sources.len()) {
             let comp = self.slot_comp[s.index()];
             let Some(by) = held.get(&comp) else {
@@ -1537,6 +1614,11 @@ impl<'c> Builder<'c> {
                     Some(&first) => BuiltSource::Alias(first),
                     None => {
                         copies.insert(key, s);
+                        // The copy holds what it copies: a text or a math
+                        // as such, not the number a cell starts as.
+                        if let kind @ (ValueType::Math | ValueType::Text) = self.value_type(t) {
+                            self.typed_slots.push((s, kind));
+                        }
                         self.op_source(OpSpec::Copy, &[t])
                     }
                 };
@@ -1560,13 +1642,23 @@ impl<'c> Builder<'c> {
         let (target, prop) = self.resolve(plan, scope)?;
         let through_iteration = matches!(target, Resolved::Iter(..));
         let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty();
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313).
+        let point_entry = self.compiled.plans.refs[plan.index()]
+            .entries
+            .last()
+            .is_some_and(|x| x.width == 2);
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
+        // A count (`numItems`), a whole number, shows as one, by none of
+        // its owner's (#4562).
         if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
-            self.components.settings_from.insert(idx, *owner);
+            if !rp.of.prop_is_integer(&rp.name()) {
+                self.components.settings_from.insert(idx, *owner);
+            }
             self.note_response_copy(idx, *owner, rp.sel);
         }
         match (target, prop) {
@@ -1617,6 +1709,14 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
             }
+            // An entry of a sort of points shows as that point (#4313).
+            (target, Some(prop)) if point_entry => {
+                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                self.made_point(idx, &targets);
+            }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
                 // A point's or a vector's coordinates are as many as it has
@@ -1637,8 +1737,47 @@ impl<'c> Builder<'c> {
                         || matches!(target, Resolved::Comp(c)
                             if self.value_list_width(c, prop.sel) == Some(1))) =>
             {
-                let targets = self.port_targets(target, Some(prop), plan, None, scope)?;
-                self.place_value_list(idx, prop, &targets);
+                let comp = match &target {
+                    Resolved::Comp(c) => Some(*c),
+                    _ => None,
+                };
+                let mut targets = self.port_targets(target, Some(prop), plan, None, scope)?;
+                let shown_live = comp.and_then(|c| self.components.shape(c).live_of(prop.sel));
+                // A counted list of none (an answer's response before it
+                // records one) is one missing entry, live or not.
+                if targets.is_empty()
+                    && matches!(shown_live, Some(crate::components::Live::Counted { .. }))
+                {
+                    targets.push(self.missing_slot());
+                }
+                let live = match shown_live {
+                    Some(crate::components::Live::Prop(i)) => comp.map(|c| self.slot(c, i)),
+                    // How many of its entries hold a value: each 1 or 0.
+                    Some(crate::components::Live::Counted { unsubmitted }) => {
+                        let mut count = None;
+                        for &t in &targets {
+                            let held = self.op_slot(OpSpec::IsFinite, &[t], scope);
+                            count = Some(match count {
+                                None => held,
+                                Some(n) => self.op_slot(OpSpec::Add, &[n, held], scope),
+                            });
+                        }
+                        // A blank until the first submission.
+                        match (count, unsubmitted) {
+                            (Some(n), Some(pi)) if let Some(c) = comp => {
+                                let one = self.const_slot(1.0);
+                                let subs = self.slot(c, pi);
+                                // None yet, the count missing before any.
+                                let some = self.op_slot(OpSpec::Le, &[one, subs], scope);
+                                let none = self.op_slot(OpSpec::Not, &[some], scope);
+                                Some(self.op_slot(OpSpec::Add, &[n, none], scope))
+                            }
+                            (count, _) => count,
+                        }
+                    }
+                    None => None,
+                };
+                self.place_value_list(idx, prop, &targets, live, scope);
             }
             (target, Some(prop)) => {
                 // A prop its element types, of an element planning decided
@@ -1679,18 +1818,34 @@ impl<'c> Builder<'c> {
                     },
                     None => self.value_type(targets[0]),
                 };
+                // A number its type declares a math (a circle's radius, a
+                // list operator's entry) shows as a math of it, as the
+                // current core makes one (CORE-REQUESTS row 117).
+                let as_math = held == ValueType::Number && prop.of.declares_math(prop.sel);
+                // A derived prop its operator makes a boolean of (a sum's
+                // `isNumber`, #2987) shows as one.
+                let derived_boolean = prop.sel.derived().is_some()
+                    && crate::components::derived::derived_boolean(prop.of, &prop.name());
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
-                    None if boolean => Role::BooleanValue.ty(),
+                    None if boolean || derived_boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
-                    None if held == ValueType::Math => Role::MathValue.ty(),
+                    None if held == ValueType::Math || as_math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
                 };
                 let value = component_type.scalar_prop().expect("a value");
                 self.components.component_type[idx.index()] = component_type;
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
-                self.set_source(s, BuiltSource::Alias(targets[0]));
+                let source = if as_math && component_type == Role::MathValue.ty() {
+                    self.op_source(
+                        OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                        &[targets[0]],
+                    )
+                } else {
+                    BuiltSource::Alias(targets[0])
+                };
+                self.set_source(s, source);
                 // An answer's credit shows the digits the answer asks
                 // (`displayDigitsForCreditAchieved`, #3760).
                 if let Some((answer, digits)) = credit_digits
@@ -1729,6 +1884,13 @@ impl<'c> Builder<'c> {
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
                 let read_as_value = !through_iteration && reads_as.is_some();
+                // A bare `$c` of a collect shows copies of what it gathers,
+                // made once the collect is expanded (CORE-REQUESTS row 97).
+                if component_type.gathers() && !component_type.copyable() && !read_as_value {
+                    self.copy_into(idx, referent);
+                    self.collect_copies.push((idx, referent, scope));
+                    return Ok(());
+                }
                 if !component_type.copyable() && !read_as_value {
                     return Err(Error::UncopyableType(component_type.tag().into()));
                 }
@@ -1763,10 +1925,16 @@ impl<'c> Builder<'c> {
         );
         let full_sequence =
             matches!(sel, PropSel::At(PropAt::Sequence(i)) if shape.sequence_is_full(i));
-        if (index_type && !full_sequence) || shape.ty.scored().is_some() {
+        // A list with a live length of its own shows as a capped list of
+        // its entries, live as long as it is (ADR 0041 decision 2).
+        let live = shape.live_of(sel).is_some();
+        if shape.ty.scored().is_some() && !live {
             return None;
         }
-        if !shape.hide_slots(self.slots().n_public(c)).is_empty() {
+        if !live
+            && (index_type && !full_sequence
+                || !shape.hide_slots(self.slots().n_public(c)).is_empty())
+        {
             return None;
         }
         match sel {
@@ -1780,11 +1948,23 @@ impl<'c> Builder<'c> {
     /// a typed list of the value its entries hold, each entry aliasing
     /// one of `targets`, with rows of its own; its table props the
     /// missing value.
-    fn place_value_list(&mut self, idx: CompIdx, prop: RefProp, targets: &[SlotId]) {
+    fn place_value_list(
+        &mut self,
+        idx: CompIdx,
+        prop: RefProp,
+        targets: &[SlotId],
+        live: Option<SlotId>,
+        scope: ScopeId,
+    ) {
         let ty = value_list_type(
             prop.of.shows_as(prop.sel),
             targets.first().map(|&t| self.value_type(t)),
         );
+        let ty = if live.is_some() {
+            capped_list_type(ty)
+        } else {
+            ty
+        };
         let shape = crate::components::ListShape::new(ty, None);
         let n_table = ty.prop_defs().len();
         let n = n_table + shape.list_props(targets.len());
@@ -1802,9 +1982,27 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(t));
             }
         }
-        for pi in shape.hide_slots(n) {
-            let s = self.slot(idx, pi);
-            self.set_source(s, BuiltSource::Const(0.0));
+        match live {
+            // Capped: as long as the referent's live length, each entry's
+            // row hidden past it (ADR 0041 decision 2).
+            Some(live) => {
+                if let Some(pi) = ty.live_len() {
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(live));
+                }
+                for (k, pi) in shape.hide_slots(n).enumerate() {
+                    let at = self.const_slot((k + 1) as f64);
+                    let past = self.op_slot(OpSpec::Lt, &[live, at], scope);
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(past));
+                }
+            }
+            None => {
+                for pi in shape.hide_slots(n) {
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Const(0.0));
+                }
+            }
         }
         self.rows_of(idx, &[]);
     }
@@ -1899,8 +2097,16 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, n);
         for pi in 0..n {
             let s = self.slot(idx, pi);
-            let source = BuiltSource::Alias(self.slot(referent, pi));
-            self.set_source(s, source);
+            let from = self.slot(referent, pi);
+            // A math or a text the referent holds, held as such past what
+            // its template types (a list copy's entries, read through a
+            // conditional's interface: "0, 1" for "1, 2").
+            if pi >= component_type.prop_defs().len()
+                && let kind @ (ValueType::Math | ValueType::Text) = self.value_type(from)
+            {
+                self.typed_slots.push((s, kind));
+            }
+            self.set_source(s, BuiltSource::Alias(from));
         }
     }
 
@@ -2090,6 +2296,33 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        // A flag written on the copy that holds it always is its own, not
+        // its referent's (#4557).
+        let n = self.slots().n_public(referent);
+        for k in 0..crate::components::HOLD_PROPS.len() {
+            let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n) else {
+                continue;
+            };
+            let tpl = &self.compiled.plans.templates[inst.template.index()];
+            if matches!(tpl.plan(inst.elem).props.get(pi), Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0)
+            {
+                let s = self.slot(inst.comp, pi);
+                self.set_source(s, BuiltSource::Const(1.0));
+            }
+        }
+        // A choice input's `inline` written on the copy, as `false`, is its
+        // own (#3692).
+        if let Some(v) = crate::components::own_copy_inline(component_type, |pi| {
+            self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props
+                .get(pi)
+                .cloned()
+        }) && v.0 < n
+        {
+            let s = self.slot(inst.comp, v.0);
+            self.set_source(s, BuiltSource::Const(v.1));
+        }
         Ok(())
     }
 
@@ -2116,6 +2349,25 @@ impl<'c> Builder<'c> {
             });
         }
         Ok(Some(referent))
+    }
+
+    /// The referent of the `extend` component `c` is written with, where
+    /// it is no copy of it (a point's props alias the referent's, so its
+    /// `referent` is none): what an echo the element does not write reads
+    /// through (ADR 0124, 0127), as the template walk's `echo_node` does.
+    pub(in crate::build) fn written_extend_referent(&mut self, c: CompIdx) -> Option<CompIdx> {
+        let i = *self.comp_instance.get(c.index())?;
+        if i == InstanceId::NONE {
+            return None;
+        }
+        let inst = *self.instances.get(i.index())?;
+        let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
+        let (p, component_type) = (row.extend?, row.component_type);
+        // A referent of another type is refused where the element is
+        // built; here it echoes nothing.
+        self.extend_referent(p, inst.scope, component_type)
+            .ok()
+            .flatten()
     }
 
     /// Sources for every prop of one instantiated element.
@@ -2226,7 +2478,9 @@ impl<'c> Builder<'c> {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
                 Leaf::Given(v) => BuiltSource::Given(*v),
-                Leaf::GivenText(id) => BuiltSource::Given(id.map_or(f64::NAN, StrId::to_value)),
+                Leaf::GivenText(id) => {
+                    BuiltSource::Given(crate::compile::ir::given_text_value(*id))
+                }
                 Leaf::GivenMath(tree) => match tree {
                     Some(tree) => BuiltSource::Given(self.engine.import(tree).to_value()),
                     None => BuiltSource::Given(f64::NAN),
@@ -2292,6 +2546,25 @@ impl<'c> Builder<'c> {
             Source::Flow(flow) => match flow {
                 Flow::Alias(arg) => {
                     BuiltSource::Alias(self.arg_slot(*arg, comp, inst.scope, component_type, pi)?)
+                }
+                // An evaluate of one reference (a numeric attribute that is
+                // a math list's entry, `plan_scalar`) reads the number the
+                // cell is: its expression evaluated where it holds math,
+                // the cell itself where it holds a number.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
+                        && matches!(**args, [Arg::Ref(..)]) =>
+                {
+                    let slot = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
+                    if self.value_type(slot) == ValueType::Math {
+                        BuiltSource::Alias(self.op_slot(
+                            OpSpec::Sym(SymKind::Evaluate),
+                            &[slot],
+                            inst.scope,
+                        ))
+                    } else {
+                        BuiltSource::Alias(slot)
+                    }
                 }
                 Flow::Op(spec, args) => {
                     let start = OpInputIdx::from_index(self.op_inputs.len());
@@ -2498,6 +2771,20 @@ fn slot_off_of(b: &Builder<'_>, inst: Instance) -> TemplateSlot {
 /// The typed list a list prop's entries show as: booleans where the prop
 /// shows as them, else as the first entry holds (a text, a math), else
 /// numbers.
+/// The capped list a value list of type `ty` shows as where the list it
+/// reads has a live length of its own (ADR 0041 decision 2).
+pub(crate) fn capped_list_type(ty: ComponentType) -> ComponentType {
+    if ty == Role::TextValues.ty() {
+        Role::CappedTextValues.ty()
+    } else if ty == Role::MathValues.ty() {
+        Role::CappedMathValues.ty()
+    } else if ty == Role::BooleanValues.ty() {
+        Role::CappedBooleanValues.ty()
+    } else {
+        Role::CappedNumberValues.ty()
+    }
+}
+
 fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType {
     match (role, held) {
         (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),

@@ -48,13 +48,6 @@ principle: LISTS-2.5
 name: the values a repeat makes are its items
 doenetML: <p><sum><repeatForSequence length="3" valueName="v"><number>$v</number></repeatForSequence></sum></p>
 expect: { shows: "6" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat inside the sum is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeatForSequence length=\"3\" valueName=\"v\"><number>$v</number></repeatForSequence></sum>"'
 ```
 
 ```yaml case
@@ -107,18 +100,36 @@ expectedFailures:
         reason: "a blank, not 0"
         fails:
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><sequence length=\"$n\"/></sum>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum><sequence length=\"$n\"/></sum>"'
 ```
 
 ```yaml case
 name: a reference to a list is its entries
 doenetML: <list name="l" type="number">4 1 3 2</list><p><sum>$l</sum></p>
 expect: { shows: "4, 1, 3, 2 10" }
+```
+
+```yaml case
+principle: [LISTS-1.6, LISTS-2.5, REFERENCES-2.4, VALUES-2.11]
+name: items written as text, references side by side, a list or a sum among them, and an extend
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="q">6/2</math></setup>
+    <p><sum name="t">3 17 1</sum>|<sum>6/2 17 5-4</sum>|<sum name="n">$a$b$c</sum>|<sum>$a $b $c</sum>|<sum>$q$b$c</sum>|<sum><list type="number">3 17 5-4</list></sum>|<sum name="w"><math>3</math><sum><number>17</number><number>1</number></sum></sum>|<sum name="s">x x+y x+y+z</sum>|<sum><list type="math">x x+y x+y+z</list></sum>|<sum name="en" extend="$n"/>|<sum name="es" extend="$s"/></p>
+expect:
+    shows: "21|\\frac{6}{2} + 17 + 5 - 4|21|21|\\frac{6}{2} + 17 + 1|21|21|x + x + y + x + y + z|x + x + y + x + y + z|21|x + x + y + x + y + z"
+    references:
+        - { ref: $t.isNumber, value: true }
+        - { ref: $n.isNumber, value: true }
+        - { ref: $w.isNumber, value: true }
+        - { ref: $en.isNumber, value: true }
+        - { ref: $es.isNumber, value: false }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a sum has no isNumber"
+        fails:
+            - "after the load: $t.isNumber is"
+            - "after the load: $n.isNumber is"
+            - "after the load: $w.isNumber is"
+            - "after the load: $en.isNumber is"
+            - "after the load: $es.isNumber is"
 ```

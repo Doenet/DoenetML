@@ -111,4 +111,14 @@ spec! {
         doenet r#"<paginator name="pgn"><repeatForSequence from="1" to="2"><p>p</p></repeatForSequence></paginator>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // Its labels as written, else the current core's words, and whether
+    // its own `disabled` disables it (#2866).
+    case "its labels and disabledDirectly" {
+        doenet r#"<paginator name="pg"><p>a</p><p>b</p></paginator>
+                  <paginatorControls name="c" paginator="$pg" nextLabel="Onward" disabled/><paginatorControls name="d" paginator="$pg"/>
+                  <text name="t">$c.previousLabel|$c.nextLabel|$c.pageLabel|$c.disabledDirectly|$d.disabledDirectly</text>"#;
+        expect { "t.value" = "Previous|Onward|Page|true|false" }
+        diagnostics []
+    }
 }

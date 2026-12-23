@@ -193,3 +193,72 @@ fn a_list_emptied_as_a_whole_loads_and_empties() {
     doc.act(uv, "trigger", &[]);
     assert_eq!(text(&doc, "l"), "");
 }
+
+/// LISTS-1.7 (CORE-REQUESTS rows 12 and 147): a `<mathInput list>`'s value
+/// is a list, which a math, one value, reads as the blank, with a warning
+/// at the reference; so does a math attribute; an extend of it as a math
+/// is the blank too. A spec case would compare the blank's display handle
+/// across a pruned and an unpruned build, which number it differently.
+#[test]
+fn a_list_input_where_one_value_is_read_is_the_blank() {
+    let doc = load(
+        r#"<mathInput name="i" list prefill="1, 2"><label>i</label></mathInput>
+           <math name="m">$i</math><math name="m1">$i + 1</math><math name="e" extend="$i"/>
+           <point name="P" x="$i" y="3"/>
+           <p name="t">$m, $m1, $e, $P</p>"#,
+    )
+    .unwrap();
+    let warned = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0203")
+        .count();
+    assert_eq!(warned, 3, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "t"), "＿, ＿ + 1, ＿, (＿, 3)");
+}
+
+/// A sampler or a selection of numbers drawing one number, with no count
+/// written or a count of one, is that number where one value is read, as
+/// on the current core; drawing more, it is a list, the blank there
+/// (LISTS-1.7). A selection bounded by one is refused as reading what a
+/// reader changes (doenet-e0070), not as unbounded.
+#[test]
+fn a_draw_of_one_is_one_value() {
+    let doc = load(
+        r#"<sampleRandomNumbers name="r" from="3" to="3" type="discreteUniform"/>
+           <selectRandomNumbers name="s" from="4" to="4" type="discreteUniform"/>
+           <sampleRandomNumbers name="r2" numSamples="2" from="3" to="3" type="discreteUniform"/>
+           <point name="P" x="$r" y="$s"/><math name="m">$r + $s</math><math name="m2">$r2</math>
+           <p name="t">$P, $m, $m2</p>"#,
+    )
+    .unwrap();
+    let warned: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0203")
+        .collect();
+    assert_eq!(warned.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "t"), "(3, 4), 3 + 4, ＿");
+    let (code, _) = cells_core::testing::test_utils::load_error(
+        r#"<sampleRandomNumbers name="r" from="1" to="5" type="discreteUniform"/><selectFromSequence from="1" to="$r"/>"#,
+    );
+    assert_eq!(code, "doenet-e0070");
+}
+
+/// An index after a `<solveEquations>` names nothing, a warning naming
+/// `solutions` (LISTS-1.3, `doenet-w0182`); the solutions are reached by
+/// that name.
+#[test]
+fn an_index_after_a_solve_equations_names_nothing() {
+    let doc = load(
+        r#"<solveEquations name="s">x^2=1</solveEquations><p name="t">$s[1] $s.solutions[2]</p>"#,
+    )
+    .unwrap();
+    let warned: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0182")
+        .collect();
+    assert_eq!(warned.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "t"), "＿ 1");
+}

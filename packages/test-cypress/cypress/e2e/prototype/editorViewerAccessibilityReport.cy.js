@@ -2,7 +2,7 @@
  * `EditorViewer/editorViewerAccessibilityReport.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure, tolerateUncaught } from "./prototype";
+import { loadPrototype } from "./prototype";
 describe(
     "Prototype EditorViewer WCAG Violations notification and accessibility report",
     { tags: ["@group3"] },
@@ -16,12 +16,6 @@ describe(
             cy.wait(100);
             cy.get("#testRunner_toggleControls").click();
         });
-
-        function postDoenetML(doenetML) {
-            cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
-            });
-        }
 
         function hoverAccessibilityDiagnostic(selector) {
             cy.get(selector)
@@ -40,7 +34,7 @@ describe(
         }
 
         function postDiagnosticsFixture() {
-            postDoenetML(`
+            loadPrototype(`
             <styleDefinition styleNumber="200" textColor="#ff9900" />
             <text name="p200" styleNumber="200">Low contrast text</text>
             <sequence length="n" />
@@ -50,9 +44,7 @@ describe(
         }
 
         it("displays WCAG Violation notification when contrast violations exist", () => {
-            // Some runs, not all, as the editor first loads (#2919).
-            tolerateUncaught("#2919", /Typesetting failed/);
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="100" textColor="#ff9900" />
 <text name="p100" styleNumber="100">Low contrast text</text>
 `);
@@ -75,7 +67,7 @@ describe(
         });
 
         it("does not display WCAG Violation notification when no violations exist", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="101" textColor="#111111" />
 <text name="p101" styleNumber="101">Good contrast text</text>
 `);
@@ -97,7 +89,7 @@ describe(
         });
 
         it("diagnosticsSummaryCallback reports level 1 accessibility issue", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="112" textColor="#ff9900" />
 <text name="p112" styleNumber="112">Low contrast text</text>
 `);
@@ -113,7 +105,7 @@ describe(
         });
 
         it("diagnosticsSummaryCallback reports no level 1 accessibility issue", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="113" textColor="#111111" />
 <text name="p113" styleNumber="113">Good contrast text</text>
 `);
@@ -129,7 +121,7 @@ describe(
         });
 
         it("diagnosticsSummaryCallback reports warning", () => {
-            postDoenetML(`
+            loadPrototype(`
     <text name="t">hello</text>
     <ray endpoint="(0,0)" direction="(1,1)" through="(2,3)" />
 `);
@@ -146,7 +138,7 @@ describe(
         });
 
         it("diagnosticsSummaryCallback reports error", () => {
-            postDoenetML(`
+            loadPrototype(`
     <text name="t">hello</text>
     <abc />
 `);
@@ -164,7 +156,7 @@ describe(
 
         it("diagnosticsSummaryCallback fires on each diagnostics update, including when counts are unchanged", () => {
             const sourceA = `<textInput /><text name="t">hello</text>`;
-            postDoenetML(sourceA);
+            loadPrototype(sourceA);
 
             cy.get("#t").should("contain.text", "hello");
 
@@ -224,7 +216,7 @@ describe(
 
         it("diagnosticsSummaryCallback's doenetML pairs with the source the viewer rendered, not the editor buffer", () => {
             const sourceA = `<textInput /><text name="t">hello</text>`;
-            postDoenetML(sourceA);
+            loadPrototype(sourceA);
 
             cy.get("#t").should("contain.text", "hello");
 
@@ -261,7 +253,7 @@ describe(
         });
 
         it("displays accessibility report with WCAG AA Violations section", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="102" textColor="#ff9900" />
 <text name="p102" styleNumber="102">Low contrast text</text>
 `);
@@ -277,29 +269,24 @@ describe(
             cy.contains("insufficient contrast").should("exist");
         });
 
-        knownFailure(
-            "CORE-REQUESTS row 82",
-            "the cells core gives no diagnostic for math in a shortDescription",
-            "displays Other Accessibility Issues section when level 2 issues exist",
-            () => {
-                postDoenetML(`
+        it("displays Other Accessibility Issues section when level 2 issues exist", () => {
+            loadPrototype(`
 <textInput name="ti"><shortDescription>have math <math>x^2</math></shortDescription></textInput>
 `);
 
-                cy.get("#ti").should("be.visible");
+            cy.get("#ti").should("be.visible");
 
-                cy.get(".accessibility-status-button").click();
+            cy.get(".accessibility-status-button").click();
 
-                cy.contains("None found").should("exist");
-                cy.contains("h3", "Other accessibility issues").should("exist");
-                cy.contains(
-                    "Short descriptions should not contain math components",
-                ).should("exist");
-            },
-        );
+            cy.contains("None found").should("exist");
+            cy.contains("h3", "Other accessibility issues").should("exist");
+            cy.contains(
+                "Short descriptions should not contain math components",
+            ).should("exist");
+        });
 
         it("matches the tooltip heading color to level 1 accessibility diagnostics", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="108" textColor="#ff9900" />
 <text name="p108" styleNumber="108">Contrast violation</text>
 `);
@@ -395,7 +382,7 @@ describe(
         });
 
         it("displays error message with proper contrast for code formatting in backticks", () => {
-            postDoenetML(`<bad />`);
+            loadPrototype(`<bad />`);
 
             // Open the errors tab by finding the tab with id="errors"
             cy.get("#errors").should("exist").click();
@@ -460,7 +447,7 @@ describe(
         });
 
         it("displays warning tooltip for figure inside paragraph and passes accessibility scan", () => {
-            postDoenetML(`<p><figure /></p>`);
+            loadPrototype(`<p><figure /></p>`);
 
             // Open warnings panel to show warning list entry
             cy.get("#warnings").should("exist").click();
@@ -492,49 +479,69 @@ describe(
             });
         });
 
-        knownFailure(
-            "CORE-REQUESTS row 83",
-            "the cells core's diagnostic for an updateValue's bad target doesn't say 'Invalid value'",
-            "renders diagnostic markdown safely without HTML injection or javascript links",
-            () => {
-                postDoenetML(`
-<updateValue target="[click](javascript:alert(1)) <img src=x onerror=alert(1)>" newValue="1" />
+        // The author text below is markdown and HTML that must stay inert
+        // wherever a diagnostic shows it: no link, no javascript: href, no
+        // image. The original reaches "Invalid value" through an
+        // updateValue's target; the cells core rejects that updateValue at
+        // load (it can never act, ACTIONS-1.6), so the safety check is run on
+        // that load error and on a repro that still reaches "Invalid value"
+        // with the author text in it (a displayDigits that isn't a number).
+        const unsafeAuthorText =
+            "[click](javascript:alert(1)) <img src=x onerror=alert(1)>";
+
+        function shouldBeInert(container) {
+            cy.get(`${container} img`).should("not.exist");
+            cy.get(`${container} a[href^="javascript:"]`).should("not.exist");
+            cy.get(`${container} a[href*="alert"]`).should("not.exist");
+            cy.get(container)
+                .find("a")
+                .each(($a) => {
+                    expect($a.text()).not.to.include("click");
+                });
+        }
+
+        function shouldBeInertInTooltip(rangeSelector) {
+            cy.get("body").then(($body) => {
+                if ($body.find(`${rangeSelector}:visible`).length > 0) {
+                    hoverAccessibilityDiagnostic(`${rangeSelector}:visible`);
+                    cy.get("body").then(($bodyAfterHover) => {
+                        if (
+                            $bodyAfterHover.find(
+                                ".cm-tooltip-lint .cm-lint-body",
+                            ).length > 0
+                        ) {
+                            shouldBeInert(".cm-tooltip-lint");
+                        }
+                    });
+                }
+            });
+        }
+
+        it("renders diagnostic markdown safely without HTML injection or javascript links", () => {
+            loadPrototype(`
+<number displayDigits="${unsafeAuthorText}">1</number>
 `);
 
-                cy.get("#warnings").should("exist").click();
-                cy.contains("Invalid value").should("exist");
+            cy.get("#errors").should("exist").click();
+            cy.get(".diagnostics-response-tabs-container")
+                .should("contain.text", "Invalid value")
+                .and("contain.text", unsafeAuthorText);
+            shouldBeInert(".diagnostics-response-tabs-container");
+            shouldBeInertInTooltip(".cm-lintRange-error");
+        });
 
-                cy.get(".diagnostics-response-tabs-container img").should(
-                    "not.exist",
-                );
-                cy.get(
-                    '.diagnostics-response-tabs-container a[href^="javascript:"]',
-                ).should("not.exist");
+        it("renders the load error of an updateValue with a markdown target safely", () => {
+            loadPrototype(`
+<updateValue target="${unsafeAuthorText}" newValue="1" />
+`);
 
-                cy.get("body").then(($body) => {
-                    if (
-                        $body.find(".cm-lintRange-warning:visible").length > 0
-                    ) {
-                        hoverAccessibilityDiagnostic(
-                            ".cm-lintRange-warning:visible",
-                        );
-                        cy.get("body").then(($bodyAfterHover) => {
-                            if (
-                                $bodyAfterHover.find(
-                                    ".cm-tooltip-lint .cm-lint-body",
-                                ).length > 0
-                            ) {
-                                cy.get(".cm-tooltip-lint img").should(
-                                    "not.exist",
-                                );
-                                cy.get(
-                                    '.cm-tooltip-lint a[href^="javascript:"]',
-                                ).should("not.exist");
-                            }
-                        });
-                    }
-                });
-            },
-        );
+            cy.get("#errors").should("exist").click();
+            cy.get(".diagnostics-response-tabs-container").should(
+                "contain.text",
+                "can never act: it has no target",
+            );
+            shouldBeInert(".diagnostics-response-tabs-container");
+            shouldBeInertInTooltip(".cm-lintRange-error");
+        });
     },
 );

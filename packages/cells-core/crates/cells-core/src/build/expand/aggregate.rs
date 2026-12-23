@@ -32,6 +32,10 @@ impl<'c> Builder<'c> {
             self.credit(root);
         }
         for c in CompIdx::below(self.components.len()) {
+            // A copy (a collect's) aliases its referent's credit.
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
             if let Some(Scored::Aggregates { .. }) =
                 self.components.component_type[c.index()].scored()
             {
@@ -49,6 +53,9 @@ impl<'c> Builder<'c> {
         // Whether what each container holds was just submitted, and the
         // credit its section-wide check work reports (ADR 0097).
         for c in CompIdx::below(self.components.len()) {
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
             self.just_submitted(c);
         }
         self.check_work_credits(root);
@@ -56,6 +63,49 @@ impl<'c> Builder<'c> {
         self.num_columns_all();
         self.grid_sources();
         self.value_lists();
+        self.spreadsheet_sources();
+    }
+
+    /// Place every spreadsheet's cells (ADR 0134): how far they reach, a
+    /// counted value, and each place of its grid's text, the text of the
+    /// cell placed there, else what a reader typed there.
+    fn spreadsheet_sources(&mut self) {
+        use crate::components::containers::spreadsheet::placement::{self, Sheet};
+        for c in CompIdx::below(self.components.len()) {
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
+            let Some(sheet) = Sheet::of(self.components.component_type[c.index()]) else {
+                continue;
+            };
+            let placed = placement::place(&*self, c);
+            let s = self.slot(c, sheet.rows_at);
+            let rows = self.counted(s, placed.rows as f64);
+            self.fill_aggregate(s, AggOp::PlacedRows, rows);
+            let s = self.slot(c, sheet.cols_at);
+            let cols = self.counted(s, placed.cols as f64);
+            self.fill_aggregate(s, AggOp::PlacedColumns, cols);
+            let grids: Vec<CompIdx> = self
+                .child_comps(c)
+                .into_iter()
+                .filter(|&k| self.components.component_type[k.index()] == sheet.grid)
+                .collect();
+            for grid in grids {
+                for (i, row) in self.child_comps(grid).into_iter().enumerate() {
+                    for (j, p) in self.child_comps(row).into_iter().enumerate() {
+                        if self.components.component_type[p.index()] != sheet.place {
+                            continue;
+                        }
+                        let from = match placed.at.get(&(i as i64, j as i64)) {
+                            Some(&cell) => self.slot(cell, sheet.cell_text),
+                            None => self.slot(p, sheet.place_typed),
+                        };
+                        let s = self.slot(p, sheet.place_text);
+                        self.fill_aggregate(s, AggOp::PlaceText, BuiltSource::Alias(from));
+                    }
+                }
+            }
+        }
     }
 
     /// Materialize every list of its iterations' values
@@ -71,7 +121,9 @@ impl<'c> Builder<'c> {
             }
             let inst = self.instances[i.index()];
             let plans = self.compiled.plans;
-            let lists: Vec<(usize, Option<u8>)> = plans.templates[inst.template.index()]
+            // Each a list of values, or of products where each iteration
+            // holds several (ADR 0136).
+            let lists: Vec<(usize, Option<u8>, bool)> = plans.templates[inst.template.index()]
                 .plan(inst.elem)
                 .props
                 .iter()
@@ -79,29 +131,116 @@ impl<'c> Builder<'c> {
                 .filter_map(|(pi, p)| match p {
                     Source::Flow(Flow::Aggregate(Aggregate {
                         op: AggOp::Values { first },
+                        over: Collection::Iterations | Collection::Gathered,
+                    })) => Some((pi, *first, false)),
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::Products,
                         over: Collection::Iterations,
-                    })) => Some((pi, *first)),
+                    })) => Some((pi, None, true)),
                     _ => None,
                 })
                 .collect();
-            for (pi, first) in lists {
+            // The components an iteration holds: its template's.
+            let per = match plans.templates[inst.template.index()].row(inst.elem).body {
+                Body::Repeat { template } => plans.templates[template.index()]
+                    .children
+                    .iter()
+                    .filter(|c| !matches!(c, Child::Text(_)))
+                    .count(),
+                _ => 1,
+            };
+            for (pi, first, products) in lists {
+                // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<SlotId> = first
                     .map(|f| self.slot(c, usize::from(f)))
                     .into_iter()
+                    .flat_map(|s| [s, s])
                     .collect();
                 for item in self.child_comps(c) {
+                    // A collect's copy reads its original's slots.
+                    let item = match self.components.referent[item.index()] {
+                        r if r != CompIdx::NONE => r,
+                        _ => item,
+                    };
                     let ty = self.components.component_type[item.index()];
-                    if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
-                        inputs.push(self.slot(item, at));
-                    }
+                    // The expression its value stands for, a math's handle,
+                    // and the value, a lowered math's or a number's number.
+                    let coords = ty
+                        .lists_as_coords()
+                        .then(|| ty.default_sel())
+                        .flatten()
+                        .and_then(|sel| self.sel_slots(item, sel));
+                    let pair =
+                        match (coords, ty.math_list_ports()) {
+                            // A point's or a vector's coordinates: the tuple
+                            // of them, one alone its number.
+                            (Some(xs), _) => match xs[..] {
+                                [one] => (self.missing_slot(), one),
+                                _ => {
+                                    let n = crate::limits::byte(xs.len());
+                                    let scope = self.components.scope[item.index()];
+                                    let tuple = self.op_slot(
+                                        OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }),
+                                        &xs,
+                                        scope,
+                                    );
+                                    self.typed_slots
+                                        .push((tuple, crate::program::ValueType::Math));
+                                    (tuple, self.missing_slot())
+                                }
+                            },
+                            (None, Some((expr, value))) => (
+                                match expr {
+                                    Some(x) => self.slot(item, x),
+                                    None => self.missing_slot(),
+                                },
+                                self.slot(item, value),
+                            ),
+                            // A value the element types (`$v` in a repeat, a
+                            // math or a number): as the build typed its cell.
+                            (None, None) => match ty
+                                .value_typed_by_element()
+                                .then(|| ty.default_prop().and_then(|p| ty.prop_index(p)))
+                                .flatten()
+                            {
+                                Some(value) => {
+                                    let s = self.slot(item, value);
+                                    // A math's handle where the cell is typed
+                                    // math, a number where it is a number.
+                                    if self.typed_slots.iter().any(|&(t, k)| {
+                                        t == s && k == crate::program::ValueType::Math
+                                    }) {
+                                        (s, s)
+                                    } else if self.typed_slots.iter().any(|&(t, _)| t == s) {
+                                        (self.missing_slot(), self.missing_slot())
+                                    } else {
+                                        (self.missing_slot(), s)
+                                    }
+                                }
+                                None => (self.missing_slot(), self.missing_slot()),
+                            },
+                        };
+                    inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
                 let source = if inputs.len() > u8::MAX as usize {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    self.op_source(OpSpec::Sym(SymKind::ListOfMath), &inputs)
+                    let kind = if products {
+                        SymKind::ListOfProducts {
+                            per: crate::limits::byte(per),
+                        }
+                    } else {
+                        SymKind::ListOfMath
+                    };
+                    self.op_source(OpSpec::Sym(kind), &inputs)
                 };
-                self.fill_aggregate(s, AggOp::Values { first }, source);
+                let op = if products {
+                    AggOp::Products
+                } else {
+                    AggOp::Values { first }
+                };
+                self.fill_aggregate(s, op, source);
             }
         }
     }
@@ -156,7 +295,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The components among `c`'s children.
-    fn child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
+    pub(in crate::build) fn child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
         let (s, n) = (
             self.components.child_start[c.index()] as usize,
             self.components.child_count[c.index()] as usize,
@@ -214,6 +353,8 @@ impl<'c> Builder<'c> {
                 0,
             );
             self.copy_into(copy, c);
+            self.collect_style(copy, c, comp, inst);
+            self.copy_children(copy, c, inst.scope);
             copies.push(copy);
         }
         let entries: Vec<ChildEntry> = copies.iter().map(|&c| ChildEntry::comp(c)).collect();
@@ -233,6 +374,77 @@ impl<'c> Builder<'c> {
         self.fill_aggregate(s0, AggOp::Count, count);
         self.collected.insert(comp, copies);
         Ok(())
+    }
+
+    /// The collect's style number on its copy `copy` of `of`, where `of`
+    /// writes none ([`Plans::collect_style_port`], as the template graph
+    /// asks): its slot, or its constant where a pruned build gives the
+    /// constant no slot.
+    fn collect_style(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
+        let i = self.comp_instance[of.index()];
+        if i.is_none() {
+            return;
+        }
+        let source = self.instances[i.index()];
+        let Some((pi, at)) = self.compiled.plans.collect_style_port(
+            self.compiled.dast,
+            (source.template, source.elem),
+            (inst.template, inst.elem),
+        ) else {
+            return;
+        };
+        let Some(around) = self.slot_or_const(collect, at) else {
+            return;
+        };
+        let s = self.slot(copy, pi);
+        self.set_source(s, BuiltSource::Alias(around));
+    }
+
+    /// Give `copy`, a bare copy of collect `collect`, copies of what the
+    /// collect gathered, as its children (CORE-REQUESTS row 97).
+    pub(in crate::build) fn copy_gathered(
+        &mut self,
+        copy: CompIdx,
+        collect: CompIdx,
+        scope: ScopeId,
+    ) {
+        let gathered = self.collected.get(&collect).cloned().unwrap_or_default();
+        let mut entries = Vec::with_capacity(gathered.len());
+        for c in gathered {
+            let made =
+                self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
+            self.copy_into(made, c);
+            self.copy_children(made, c, scope);
+            entries.push(ChildEntry::comp(made));
+        }
+        self.set_children(copy, &entries);
+    }
+
+    /// Give `copy`, a copy a collect gathered of a container (a `<p>`),
+    /// copies of `of`'s children in their places, as an extend's are: its
+    /// text as written, each component a copy of its own. A value has none.
+    fn copy_children(&mut self, copy: CompIdx, of: CompIdx, scope: ScopeId) {
+        if !self.components.component_type[of.index()].container() {
+            return;
+        }
+        let (s, n) = (
+            self.components.child_start[of.index()] as usize,
+            self.components.child_count[of.index()] as usize,
+        );
+        let kids: Vec<ChildEntry> = self.components.child_list[s..s + n].to_vec();
+        let mut entries = Vec::with_capacity(kids.len());
+        for k in kids {
+            let Some(c) = k.as_comp() else {
+                entries.push(k);
+                continue;
+            };
+            let made =
+                self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
+            self.copy_into(made, c);
+            self.copy_children(made, c, scope);
+            entries.push(ChildEntry::comp(made));
+        }
+        self.set_children(copy, &entries);
     }
 
     /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
@@ -262,6 +474,44 @@ impl<'c> Builder<'c> {
             self.slots().slot_label(s)
         );
         self.set_source(s, source);
+    }
+}
+
+/// The build's tree for placing a spreadsheet's cells (ADR 0134): the
+/// components it stamped, looked through as the view looks through them.
+impl crate::components::containers::spreadsheet::placement::PlaceTree for Builder<'_> {
+    type C = CompIdx;
+
+    fn part(&self, c: CompIdx) -> crate::components::containers::spreadsheet::placement::Part {
+        crate::components::containers::spreadsheet::placement::part_of(
+            self.components.component_type[c.index()],
+        )
+    }
+
+    fn children(&self, c: CompIdx) -> Vec<CompIdx> {
+        self.child_comps(c)
+    }
+
+    fn attr(&self, c: CompIdx, name: &str) -> Option<String> {
+        let mut k = c;
+        loop {
+            let node = self.components.dast_node[k.index()];
+            if node != NodeId::NONE
+                && let Some(text) =
+                    crate::components::containers::spreadsheet::placement::written_attr(
+                        self.compiled.dast,
+                        node,
+                        name,
+                    )
+            {
+                return Some(text);
+            }
+            let r = self.components.referent[k.index()];
+            if r == CompIdx::NONE || r == k {
+                return None;
+            }
+            k = r;
+        }
     }
 }
 

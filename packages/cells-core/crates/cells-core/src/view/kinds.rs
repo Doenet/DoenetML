@@ -23,6 +23,9 @@ pub(crate) const OMITTED: u8 = 16;
 /// DoenetViewer draws a list or a composite (`<span id="nl"><span
 /// id="nl:1">…</span>, …</span>`): the user's decision on #4042.
 pub(crate) const WRAPPED: u8 = 32;
+/// Colors its words with its style where one is written on it or around
+/// it (#4227): a value drawn in text whose contract sends no style.
+pub(crate) const TEXT_STYLED: u8 = 64;
 
 /// The kinds of type `ty`, as bits.
 pub(crate) fn kinds(ty: ComponentType) -> u8 {
@@ -44,7 +47,10 @@ fn of_tag(tag: &str) -> u8 {
     if LIST_LIKE_TAGS.contains(&tag) {
         k |= LIST_LIKE;
     }
-    if matches!(tag, "repeat" | "repeatForSequence" | "select") {
+    if matches!(
+        tag,
+        "repeat" | "repeatForSequence" | "select" | "_addedChildren"
+    ) {
         k |= PER_SCOPE;
     }
     if BLOCK_TAGS.contains(&tag) {
@@ -56,8 +62,47 @@ fn of_tag(tag: &str) -> u8 {
     if WRAPPED_TAGS.contains(&tag) {
         k |= WRAPPED;
     }
+    if TEXT_STYLED_TAGS.contains(&tag) {
+        k |= TEXT_STYLED;
+    }
     k
 }
+
+/// The types drawn in a style's text colors (#4227) beside those whose
+/// contract sends them (a text, a math, a number, a label): a function
+/// drawn as text, which the math renderer draws; a boolean; and the
+/// containers, whose own words are in their style and, as CSS inherits
+/// it, what they hold (INHERITANCE-1.13): a paragraph, a division, a
+/// span, an alert, an emphasis and a section of each kind.
+const TEXT_STYLED_TAGS: &[&str] = &[
+    "function",
+    "boolean",
+    "p",
+    "div",
+    "span",
+    "alert",
+    "term",
+    "em",
+    "section",
+    "subsection",
+    "subsubsection",
+    "aside",
+    "activity",
+    "definition",
+    "example",
+    "exercise",
+    "exercises",
+    "note",
+    "objectives",
+    "paragraphs",
+    "part",
+    "problem",
+    "problems",
+    "proof",
+    "question",
+    "task",
+    "theorem",
+];
 
 /// The lists and composites drawn in a span of their own: all that stand
 /// as their children but a label, a case, a postponed container, a sticky
@@ -71,6 +116,7 @@ const WRAPPED_TAGS: &[&str] = &[
     "select",
     "conditionalContent",
     "pointList",
+    "vectorList",
     "numberList",
     "textList",
     "booleanList",
@@ -97,16 +143,20 @@ const WRAPPED_TAGS: &[&str] = &[
     "tally",
     "binCounts",
     "split",
+    "_textPieces",
 ];
 
 const TRANSPARENT_TAGS: &[&str] = &[
     "repeat",
     "repeatForSequence",
+    // The children an adder adds, looked through as a repeat (ADR 0138).
+    "_addedChildren",
     "collect",
     "group",
     // A component's label, drawn as a group's children (ADR 0075).
     "label",
     "pointList",
+    "vectorList",
     "stickyGroup",
     "conditionalContent",
     "select",
@@ -147,6 +197,7 @@ const TRANSPARENT_TAGS: &[&str] = &[
     "cellBlock",
     // A text's pieces, each a text.
     "split",
+    "_textPieces",
     // A module is a group, looked through as one (ADR 0117).
     "module",
 ];
@@ -158,6 +209,7 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "select",
     "asList",
     "pointList",
+    "vectorList",
     "numberList",
     "textList",
     "booleanList",
@@ -184,6 +236,7 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "tally",
     "binCounts",
     "split",
+    "_textPieces",
 ];
 
 const BLOCK_TAGS: &[&str] = &[

@@ -5,6 +5,8 @@ import {
     type SourceNodes,
 } from "./source-navigation";
 import { useSpliceSavedState } from "./splice-get-state";
+import { StateLoadNoticeContext } from "./viewer/state-load-notice";
+import { useVariantIndex } from "./use-variant-index";
 import React from "react";
 // `@doenet/utils`'s context, as `DoenetViewer`'s, so a viewer inside the
 // editor, or on a page with MathJax of its own, shares the page's MathJax
@@ -19,6 +21,7 @@ import type {
     WarningRecord,
 } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
+import { withErrorsAndWarnings } from "./host";
 import { IdPrefixContext } from "./renderers/utils";
 import { AnswerResponsesContext } from "./renderers/doenet/_answer-responses";
 import { Provider } from "react-redux";
@@ -196,13 +199,16 @@ export type DoenetMLProps = {
     // Accepted, inactive (the README's table): taken so that a host
     // passing `DoenetViewer`'s props compiles, and not read.
     styleOverrides?: ReaderStyleOverrides | null;
-    /** `DoenetViewer`'s; not acted on (#2918). */
+    /** `false` runs the core without drawing the document, as
+     * `DoenetViewer`'s: the host still gets its callbacks (its document
+     * structure, variant, diagnostics). */
     render?: boolean;
     /** `DoenetViewer`'s starting values of the JavaScript core's counters;
      * not acted on (#2918). */
     initializeCounters?: Record<string, number>;
     /** @deprecated As in `DoenetViewer`: use `setDiagnosticsCallback`.
-     * Not called. */
+     * Called where it is, with the same diagnostics split into errors and
+     * warnings. */
     setErrorsAndWarningsCallback?: (errorsAndWarnings: {
         errors: ErrorRecord[];
         warnings: WarningRecord[];
@@ -279,7 +285,9 @@ export function DoenetMLWithStore({
     generatedVariantCallback,
     documentStructureCallback,
     initializedCallback,
-    setDiagnosticsCallback,
+    setDiagnosticsCallback: specifiedDiagnosticsCallback,
+    setErrorsAndWarningsCallback,
+    render = true,
     coreStartFailedCallback,
     onInit,
     mathjaxUrl,
@@ -307,6 +315,21 @@ export function DoenetMLWithStore({
     forceUnsuppressCheckWork,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
+    // The deprecated `setErrorsAndWarningsCallback`, as `DoenetViewer` keeps
+    // it: called beside `setDiagnosticsCallback`, with the errors and the
+    // warnings among the diagnostics, after a warning that it is
+    // deprecated.
+    React.useEffect(() => {
+        if (setErrorsAndWarningsCallback) {
+            console.warn(
+                "DoenetViewer: setErrorsAndWarningsCallback is deprecated. Use setDiagnosticsCallback instead.",
+            );
+        }
+    }, []);
+    const setDiagnosticsCallback = withErrorsAndWarnings(
+        specifiedDiagnosticsCallback,
+        setErrorsAndWarningsCallback,
+    );
     // Click-to-navigate for the editor (`source-navigation.ts`): the
     // elements note their source nodes as they render, and the document's
     // root, from `onInit`, is where the clicks are heard.
@@ -358,7 +381,7 @@ export function DoenetMLWithStore({
     // no `initialState` (`null` asks for none). Not with `allowLocalState`,
     // whose state, kept in the browser, `DoenetViewer` restores first: the
     // prototype's worker restores it without saying whether it found one.
-    const spliceState = useSpliceSavedState(
+    const spliceSaved = useSpliceSavedState(
         specifiedFlags.allowLoadState === true &&
             !flags.allowLocalState &&
             initialState === undefined,
@@ -370,6 +393,25 @@ export function DoenetMLWithStore({
             userId,
             messageParent: flags.messageParent,
         },
+        store.instance,
+        flags.allowSaveState,
+    );
+    const stateLoadNotice = React.useMemo(
+        () => ({
+            message: spliceSaved.notice,
+            held: spliceSaved.held,
+            onReplace: spliceSaved.replace,
+        }),
+        [spliceSaved.notice, spliceSaved.held, spliceSaved.replace],
+    );
+    // `DoenetViewer`'s pick when the host requests no variant: one at
+    // random, kept until the document or the reader changes (#3996). A
+    // restored state loads at its own saved variant whatever is picked.
+    const variantIndex = useVariantIndex(
+        requestedVariantIndex,
+        doenetML,
+        activityId,
+        userId,
     );
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
@@ -419,54 +461,62 @@ export function DoenetMLWithStore({
                                         <SourceNodesContext.Provider
                                             value={sourceNodes}
                                         >
-                                            <PageViewer
-                                                // A state the host answers
-                                                // with restarts the document
-                                                // from it.
-                                                key={
-                                                    spliceState
-                                                        ? "restored"
-                                                        : "clean"
-                                                }
-                                                source={doenetML}
-                                                flags={flags}
-                                                darkMode={darkMode || "system"}
-                                                attempt={{
-                                                    activityId,
-                                                    docId,
-                                                    attemptNumber,
-                                                    requestedVariantIndex:
-                                                        includeVariantSelector
-                                                            ? variantSelector.index
-                                                            : requestedVariantIndex,
-                                                    initialState:
-                                                        initialState ??
-                                                        spliceState,
-                                                    localeData: localeDataFor(
-                                                        documentLocale,
-                                                        localeResources,
-                                                    ),
-                                                }}
-                                                host={{
-                                                    activityId,
-                                                    docId,
-                                                    attemptNumber,
-                                                    userId,
-                                                    messageParent:
-                                                        flags.messageParent,
-                                                    reportScoreAndStateCallback,
-                                                    setIsInErrorState,
-                                                    generatedVariantCallback:
-                                                        variantSelector.generatedVariantCallback,
-                                                    documentStructureCallback,
-                                                    initializedCallback,
-                                                    setDiagnosticsCallback,
-                                                    coreStartFailedCallback,
-                                                    onInit: onInitWithRoot,
-                                                    fetchExternalDoenetML,
-                                                    doenetImagesUrl,
-                                                }}
-                                            />
+                                            <StateLoadNoticeContext.Provider
+                                                value={stateLoadNotice}
+                                            >
+                                                <PageViewer
+                                                    // A state the host answers
+                                                    // with restarts the document
+                                                    // from it.
+                                                    key={
+                                                        spliceSaved.state
+                                                            ? "restored"
+                                                            : "clean"
+                                                    }
+                                                    source={doenetML}
+                                                    flags={flags}
+                                                    darkMode={
+                                                        darkMode || "system"
+                                                    }
+                                                    attempt={{
+                                                        activityId,
+                                                        docId,
+                                                        attemptNumber,
+                                                        requestedVariantIndex:
+                                                            includeVariantSelector
+                                                                ? variantSelector.index
+                                                                : variantIndex,
+                                                        initialState:
+                                                            initialState ??
+                                                            spliceSaved.state,
+                                                        localeData:
+                                                            localeDataFor(
+                                                                documentLocale,
+                                                                localeResources,
+                                                            ),
+                                                    }}
+                                                    render={render}
+                                                    host={{
+                                                        activityId,
+                                                        docId,
+                                                        attemptNumber,
+                                                        userId,
+                                                        messageParent:
+                                                            flags.messageParent,
+                                                        reportScoreAndStateCallback,
+                                                        setIsInErrorState,
+                                                        generatedVariantCallback:
+                                                            variantSelector.generatedVariantCallback,
+                                                        documentStructureCallback,
+                                                        initializedCallback,
+                                                        setDiagnosticsCallback,
+                                                        coreStartFailedCallback,
+                                                        onInit: onInitWithRoot,
+                                                        fetchExternalDoenetML,
+                                                        doenetImagesUrl,
+                                                    }}
+                                                />
+                                            </StateLoadNoticeContext.Provider>
                                         </SourceNodesContext.Provider>
                                     </AnswerResponsesContext.Provider>
                                 </IdPrefixContext.Provider>

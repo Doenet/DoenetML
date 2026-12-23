@@ -28,12 +28,6 @@ expect:
         g: { yLabel: distance, yLabelHasLatex: false, xLabel: "" }
     references:
         - { ref: $g.yLabel, value: distance }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $g.yLabel is an unknown property"
-        fails:
-            - "after the load: $g.yLabel is"
 ```
 
 ```yaml case
@@ -61,12 +55,6 @@ steps:
               g: { yLabel: Height meters }
           references:
               - { ref: $g.yLabel, value: Height meters }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $g.yLabel is an unknown property"
-        fails:
-            - "after step 1 (typeText): $g.yLabel is"
 ```
 
 ```yaml case
@@ -111,12 +99,5 @@ expectedFailures:
         reason: "the yLabel is drawn, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<yLabel name=\"yl\">height</yLabel>"'
-    cells:
-        ref: "#4061, #3000"
-        reason: "no warning, and the reference shows nothing"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
             - 'after the load: no warning at "<yLabel name=\"yl\">height</yLabel>"'
 ```

@@ -104,15 +104,6 @@ doenetML: |
     <p>$s.numItems $t.numItems</p>
 variants: [1, 2]
 expect: { shows: "«s» «f» «t» 4 4" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "a sequence whose from reads another selection can't be counted: an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectFromSequence name=\"t\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"t\"'
 ```
 
 ```yaml case
@@ -171,12 +162,6 @@ expect: { shows: "1, 1, 1 3" }
 name: a numToSelect of 0 draws nothing
 doenetML: <p>x<selectFromSequence name="s" numToSelect="0"/>y</p><p>$s.numItems</p>
 expect: { shows: "xy 0" }
-expectedFailures:
-    cells:
-        ref: "#3891"
-        reason: "the document doesn't load: the stack overflows"
-        fails:
-            - "does not load: Error: Maximum call stack size exceeded"
 ```
 
 ```yaml case
@@ -745,17 +730,14 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
     cells:
-        ref: "#3892, #3178"
-        reason: "fixed false is ignored, so the writes snap back; no warning at a binding that can never write"
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
         fails:
             - 'after the load: no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (reload): shows"
 ```
 
 ```yaml case
@@ -787,14 +769,6 @@ steps:
       name: mb
       value: "3"
       expect: { shows: "[true] 9 [9]" }
-expectedFailures:
-    cells:
-        ref: "#3892"
-        reason: "fixed false is ignored, so the write snaps back"
-        fails:
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
