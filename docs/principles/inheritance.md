@@ -719,6 +719,48 @@ steps:
 ```
 
 ```yaml case
+name: fixLocation holds a math in a graph where it is drawn, and its value still changes through an input bound to an extend
+principle: [INHERITANCE-1.2, REFERENCES-1.5]
+doenetML: |
+    <graph><math name="m" fixLocation anchor="(1,2)" draggable>x</math><math name="free" anchor="(3,3)">f</math></graph>
+    <math name="m2" extend="$m"/>
+    <mathInput name="mi" bindValueTo="$m2"/>
+expect:
+    shows: "[graph: math, math] x [x]"
+    renders:
+        m: { anchor: [1, 2], text: x, movable: false }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: m
+      to: [5, 6]
+      expect:
+          renders:
+              m: { anchor: [1, 2] }
+    - do: drag
+      name: free
+      to: [5, 6]
+      expect:
+          renders:
+              free: { anchor: [5, 6] }
+    - do: typeMath
+      name: mi
+      value: "y"
+      expect:
+          shows: "[graph: math, math] y [y]"
+          renders:
+              m: { anchor: [1, 2], text: y }
+expectedFailures:
+    cells:
+        ref: "#4237"
+        reason: "fixLocation isn't sent, so the math is drawn movable, and a drag moves it"
+        fails:
+            - "after the load: renders m: movable"
+            - "after step 1 (drag): renders m: anchor"
+            - "after step 3 (typeMath): renders m: anchor"
+```
+
+```yaml case
 name: fixLocation holds a point's coordinates and a line's equation against an entry through a math reading the whole object
 principle: INHERITANCE-1.2
 doenetML: |
