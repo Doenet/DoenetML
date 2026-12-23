@@ -1110,13 +1110,6 @@ steps:
     - { do: editText, name: ce, value: b, expect: { shows: "[4] [b] [2] 1 a 2 a" } }
     - { do: editMath, name: mi2, value: "5", expect: { shows: "[4] [b] [5] 1 a 2 a" } }
     - { do: reload, expect: { shows: "[4] [b] [5] 4 b 5 b" } }
-expectedFailures:
-    cells:
-        ref: "#4435"
-        reason: "the code editor's edit is entered at once"
-        fails:
-            - "after step 3 (editText): shows"
-            - "after step 4 (editMath): shows"
 ```
 
 ```yaml case
