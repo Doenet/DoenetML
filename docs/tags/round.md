@@ -77,8 +77,15 @@ expect:
         - { ref: $r10, value: 1524000000 }
         - { ref: $t, value: 0.333 }
         - { ref: $u, value: 0.2857 }
+        - { ref: $r11, value: "sin(55.3 x)" }
         - { ref: $r11.value, value: "sin(55.3 x)" }
         - { ref: $er, value: 3.43 }
+expectedFailures:
+    cells:
+        ref: "#4677"
+        reason: "a round whose value is an expression reads NaN through a reference to it"
+        fails:
+            - "after the load: $r11 is"
 ```
 
 ```yaml case

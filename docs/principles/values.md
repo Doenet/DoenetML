@@ -4617,8 +4617,9 @@ A `<count>` is a number whatever these say: it counts its items (count.items).
 | `<p><sum forceNumeric>x 1</sum> <mean forceNumeric><math>6/2</math> 17 1</mean></p>` | shows `NaN 7` |
 | `<p><mean><math>6/2</math> 17 1</mean> <count forceSymbolic>3 17 1</count></p>` | shows `\frac{\frac{6}{2} + 17 + 1}{3} 3` |
 
-**Exceptions.** A `<min>` or `<max>` of exact values: min.value, max.value. A `<median>`, `<gcd>`
-and `<lcm>` take these attributes too, and aren't stated here.
+**Exceptions.** A `<min>` or `<max>` of exact values: min.value, max.value. A blank among the
+items: VALUES-2.3. A `<median>`, `<gcd>` and `<lcm>` take these attributes too, and aren't stated
+here.
 
 **Why.** The operators are one family to an author: each attribute means the same on each of
 them as on a `<math>`.
