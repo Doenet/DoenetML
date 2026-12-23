@@ -2433,13 +2433,6 @@ name: "a conditional whose cases each show a one-pick select of a math matches a
 doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><select name="x"><option><math>2</math></option></select></else></conditionalContent></case><else><math name="x">5</math></else></conditionalContent><p>$cc.x</p>
 expect:
   shows: "true 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2448,13 +2441,6 @@ name: "a conditional whose cases each show a one-pick select of a math matches a
 doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><select name="x"><option><math>2</math></option></select></else></conditionalContent></case><else><select name="x"><option><math>5</math></option></select></else></conditionalContent><p>$cc.x</p>
 expect:
   shows: "true 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0093 at the reference"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
