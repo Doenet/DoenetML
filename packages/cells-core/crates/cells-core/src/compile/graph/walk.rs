@@ -44,6 +44,7 @@ impl<'c> Stamp<'c> {
         let outer = std::mem::take(&mut self.walk_need);
         for (si, step) in plan.steps.iter().enumerate() {
             let to_iface = matches!(plan.steps.get(si + 1), Some(Step::Iface(..)));
+            self.next_elem = matches!(plan.steps.get(si + 1), Some(Step::Elem(_)));
             cur = self.step(cur, step, t, src_depth, to_iface, &mut label, true);
             // A walk of an index cell walked another plan.
             self.walking = p;
@@ -351,6 +352,13 @@ impl<'c> Stamp<'c> {
         let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
             return At::Missing;
         };
+        // An element of a pick of a select of one option: that option's,
+        // in whichever pick (a cloned pick's content, #3894).
+        if self.next_elem
+            && let [b] = self.c.plans.choices[cid.index()].branches[..]
+        {
+            return At::Iter(b);
+        }
         if let Some(&w) = self.picks.get(&cid) {
             return At::Comp(Comp::Made(w));
         }
@@ -760,6 +768,19 @@ impl<'c> Stamp<'c> {
                 Some(c) => c,
                 None => return none(label),
             },
+        };
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let c = match self.children(c)[..] {
+            [one]
+                if prop.is_none()
+                    && self.component_type(c).value_sel().is_none()
+                    && self.component_type(one).default_prop().is_none()
+                    && self.component_type(one).value_sel().is_some() =>
+            {
+                one
+            }
+            _ => c,
         };
         let ty = self.component_type(c);
         // An error box (an element boxed on a later compile) has no props:

@@ -36,7 +36,7 @@ const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 
-async function renderPage(source: string) {
+async function renderPage(source: string, render?: boolean) {
     const dast = normalizeDocumentDast(lezerToDast(source));
     const parserErrors = extractDastErrors(dast);
     const bridge = await loadCellsDocument(dast);
@@ -44,7 +44,12 @@ async function renderPage(source: string) {
     store.dispatch(_dastReducerActions._setFlatDastRoot(bridge.flatDast()));
     const html = renderToString(
         <Provider store={store}>
-            <PageViewer source={source} flags={defaultFlags} darkMode="light" />
+            <PageViewer
+                source={source}
+                flags={defaultFlags}
+                darkMode="light"
+                render={render}
+            />
         </Provider>,
     );
     return { html, parserErrors };
@@ -57,6 +62,12 @@ beforeAll(async () => {
 });
 
 describe("the page viewer", () => {
+    it("draws nothing with render={false}, as DoenetViewer's (#2918)", async () => {
+        const source = `<text name="t">Hello</text>`;
+        expect((await renderPage(source)).html).toContain("Hello");
+        expect((await renderPage(source, false)).html).toBe("");
+    });
+
     it("renders a document whose source has only warnings", async () => {
         const { html, parserErrors } = await renderPage(
             `<p>Values: <numberList name="v">1 2 3</numberList></p>

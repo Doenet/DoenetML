@@ -3,7 +3,8 @@
 //! 0041), one value per text piece and per reference, as the current
 //! core's index operators (`ListIndexOperators.js`) compute numerically.
 //! `<indexOf>` and `<searchSorted>` look for one `target`; a list of
-//! targets, which the current core answers with a list, is refused.
+//! targets is answered with a list of positions ([`list`]), as the
+//! current core answers it.
 //! Their operands are read as `<sort>` reads its (`type`, else what each
 //! looks like): texts compare as text ([`SymKind::TextFind`]), booleans
 //! (`type="boolean"`) false before true.
@@ -102,26 +103,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             return refuse("allowUnsorted");
         }
     }
-    let right = match attrs.side.as_deref().map(|s| s.trim().to_ascii_lowercase()) {
-        None => false,
-        Some(s) if s == "left" => false,
-        Some(s) if s == "right" => true,
-        Some(s) => {
-            return Err(Error::BadValue {
-                attr: "side".into(),
-                text: s,
-            });
-        }
-    };
-    let unsorted = match attrs.allowUnsorted {
-        None => false,
-        Some(Some(b)) => b,
-        Some(None) => {
-            return Err(Error::Unsupported(
-                "<searchSorted allowUnsorted> bound to a value".into(),
-            ));
-        }
-    };
+    let (right, unsorted) = side_and_unsorted(attrs.side.as_deref(), attrs.allowUnsorted)?;
     let op = match find {
         Find::Least => Reduction::ArgMin,
         Find::Greatest => Reduction::ArgMax,
@@ -136,35 +118,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
     let as_boolean = !as_text && read == Pieces::Boolean;
     if find == Find::Place && !unsorted {
-        // Judged by the comparison the search uses: `2 10` is out of
-        // order as text.
-        let texts: Option<Vec<&str>> = pieces
-            .iter()
-            .map(|e| match e {
-                ListEntry::Text(_, text) => Some(text.trim()),
-                _ => None,
-            })
-            .collect();
-        let out_of_order = texts.is_some_and(|t| {
-            if as_text {
-                return t.windows(2).any(|w| w[1] < w[0]);
-            }
-            let v: Option<Vec<f64>> = t
-                .iter()
-                .map(|x| x.parse::<f64>().ok().filter(|v| !v.is_nan()))
-                .collect();
-            v.is_some_and(|v| v.windows(2).any(|w| w[1] < w[0]))
-        });
-        if out_of_order {
-            ctx.warn_with(
-                NOT_SORTED,
-                &format!(
-                    "`{}` reports where a target belongs among values that are already in ascending order, and these are not in that order, so it gives 0, which is not the index of any item. Order the values first, such as with `<sort>`, or write `allowUnsorted` to have the position worked out from the values as they are.",
-                    ty.tag()
-                ),
-                &[("component", ty.tag().to_string())],
-            );
-        }
+        warn_unless_sorted(ctx, ty.tag(), &pieces, as_text);
     }
     let mut wiring = ElemWiring::of(ty);
     let value = match (takes_target, attrs.target) {
@@ -257,6 +211,66 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// A `<searchSorted>`'s `side` (whether to the right of equal values)
+/// and `allowUnsorted`.
+fn side_and_unsorted(side: Option<&str>, allow: Option<Option<bool>>) -> Result<(bool, bool)> {
+    let right = match side.map(|s| s.trim().to_ascii_lowercase()) {
+        None => false,
+        Some(s) if s == "left" => false,
+        Some(s) if s == "right" => true,
+        Some(s) => {
+            return Err(Error::BadValue {
+                attr: "side".into(),
+                text: s,
+            });
+        }
+    };
+    let unsorted = match allow {
+        None => false,
+        Some(Some(b)) => b,
+        Some(None) => {
+            return Err(Error::Unsupported(
+                "<searchSorted allowUnsorted> bound to a value".into(),
+            ));
+        }
+    };
+    Ok((right, unsorted))
+}
+
+/// The warning of a `<searchSorted>` (written `tag`) whose values, written
+/// as text, are not in increasing order.
+fn warn_unless_sorted(ctx: &mut PlanCtx<'_, '_>, tag: &str, pieces: &[ListEntry], as_text: bool) {
+    // Judged by the comparison the search uses: `2 10` is out of
+    // order as text.
+    let texts: Option<Vec<&str>> = pieces
+        .iter()
+        .map(|e| match e {
+            ListEntry::Text(_, text) => Some(text.trim()),
+            _ => None,
+        })
+        .collect();
+    let out_of_order = texts.is_some_and(|t| {
+        if as_text {
+            return t.windows(2).any(|w| w[1] < w[0]);
+        }
+        let v: Option<Vec<f64>> = t
+            .iter()
+            .map(|x| x.parse::<f64>().ok().filter(|v| !v.is_nan()))
+            .collect();
+        v.is_some_and(|v| v.windows(2).any(|w| w[1] < w[0]))
+    });
+    if out_of_order {
+        ctx.warn_with(
+                NOT_SORTED,
+                &format!(
+                    "`{}` reports where a target belongs among values that are already in ascending order, and these are not in that order, so it gives 0, which is not the index of any item. Order the values first, such as with `<sort>`, or write `allowUnsorted` to have the position worked out from the values as they are.",
+                    tag
+                ),
+                &[("component", tag.to_string())],
+            );
+    }
+}
+
 /// The port of a `target` read as `mode` reads the operands: one
 /// reference as an operand, else its text (a string, or a boolean:
 /// `true` 1, anything else 0).
@@ -292,8 +306,9 @@ fn target_port(
     }))
 }
 
-/// An `<indexOf>` whose `target` is a list (#3984): a list of positions,
-/// one per target entry, as the current core answers a list of targets.
+/// An `<indexOf>` or a `<searchSorted>` whose `target` is a list (#3984,
+/// #3005): a list of positions, one per target entry, as the current core
+/// answers a list of targets.
 pub(crate) mod list {
     use super::*;
 
@@ -302,7 +317,8 @@ pub(crate) mod list {
         /// it: `numbers` (`number1`, ...), entry k the position of the
         /// first operand equal to the target's entry k, 0 when none is;
         /// `numComponents` the target's count. Drawn as the number list it
-        /// is.
+        /// is. A `<searchSorted>`'s, entry k where the target's entry k
+        /// would go.
         tags: ["numberList"],
         flags: [copyable, internal],
         roles: [IndexPositions],
@@ -316,7 +332,7 @@ pub(crate) mod list {
         list {
             names: [numbers, values],
             item: number,
-            values: number of Number, max_by: maxNumber, entries: children,
+            values: number of Number, max_by: maxNumber,
             rendered: true,
         }
         alternate_names {
@@ -326,18 +342,48 @@ pub(crate) mod list {
         attributes {
             target: Entries,
             r#type: Text,
+            side: Text,
+            allowUnsorted: LiteralFlag,
             maxNumber: Literal(f64::INFINITY),
         }
+        // As many entries as its target has, not its operands.
+        counted_entries { pieces: targets, count: one_each }
         children: List,
         planner: Plan(plan),
     }
 
+    /// Its target's pieces, which it counts one entry each (ADR 0078).
+    fn targets(record: &Record) -> Vec<ListPiece> {
+        Attrs::of(record).target
+    }
+
+    fn one_each(_: &Record, n: usize) -> usize {
+        n
+    }
+
     /// One position per entry of its target, each over the same operand
-    /// ports, compared as one `<indexOf>` compares (texts as text,
-    /// booleans as booleans, else numbers).
+    /// ports, compared as one `<indexOf>` or `<searchSorted>` (as it is
+    /// written) compares: texts as text, booleans as booleans, else
+    /// numbers.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let ty = ctx.component_type();
+        let tag = ctx.record().tag().to_string();
         let attrs = Attrs::of(ctx.record());
+        let place = tag == "searchSorted";
+        if !place && (attrs.side.is_some() || attrs.allowUnsorted.is_some()) {
+            return Err(Error::Unsupported(format!(
+                "<{tag} side allowUnsorted>: only <searchSorted> takes `side` and `allowUnsorted`"
+            )));
+        }
+        let (right, unsorted) = side_and_unsorted(attrs.side.as_deref(), attrs.allowUnsorted)?;
+        let (op, find) = if place {
+            (
+                Reduction::SearchSorted { right, unsorted },
+                TextFind::Place { right, unsorted },
+            )
+        } else {
+            (Reduction::IndexOf, TextFind::Equal)
+        };
         // The target list's entries: a reference to a list, its entries.
         let mut targets = Vec::new();
         for entry in ctx.list_entries(attrs.target, attrs.maxNumber?)? {
@@ -354,6 +400,9 @@ pub(crate) mod list {
         let ops = operands_of(ctx, pieces.clone(), read)?;
         let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
         let as_boolean = !as_text && read == Pieces::Boolean;
+        if place && !unsorted {
+            warn_unless_sorted(ctx, &tag, &pieces, as_text);
+        }
         let mode = if as_text {
             Mode::Text
         } else if as_boolean {
@@ -363,7 +412,7 @@ pub(crate) mod list {
         };
         if ops.len() >= crate::limits::MAX_VEC_IN {
             return Err(Error::Unsupported(format!(
-                "<indexOf> of more than {} operands",
+                "<{tag}> of more than {} operands",
                 crate::limits::MAX_VEC_IN - 2
             )));
         }
@@ -394,13 +443,13 @@ pub(crate) mod list {
                         ),
                     };
                     let target = wiring.hidden_wire(wire);
-                    entries.push(position(target, &operand_args, as_text));
+                    entries.push(position(target, &operand_args, as_text, op, find));
                     continue;
                 }
                 ListEntry::Math(_) => {
-                    return Err(Error::Unsupported(
-                        "<indexOf> of a target list holding math text".into(),
-                    ));
+                    return Err(Error::Unsupported(format!(
+                        "<{tag}> of a target list holding math text"
+                    )));
                 }
             };
             // An entry of the list named, read as the operands are.
@@ -422,16 +471,22 @@ pub(crate) mod list {
                     false,
                 )?[0]
             };
-            entries.push(position(target, &operand_args, as_text));
+            entries.push(position(target, &operand_args, as_text, op, find));
         }
         wiring.set_entries(entries);
         wiring.set_planned(Planned {});
         Ok(wiring)
     }
 
-    /// The position of the first operand equal to `target`, 0 when none
-    /// is: compared as text, or as numbers (booleans read as 0 and 1).
-    fn position(target: Port, operands: &[Port], as_text: bool) -> Wire {
+    /// The position `op` (as numbers, booleans read as 0 and 1) or `find`
+    /// (as text) finds for `target` among `operands`.
+    fn position(
+        target: Port,
+        operands: &[Port],
+        as_text: bool,
+        op: Reduction,
+        find: TextFind,
+    ) -> Wire {
         let mut args = vec![target];
         args.extend(operands.iter().copied());
         if as_text {
@@ -439,7 +494,7 @@ pub(crate) mod list {
                 OpSpec::Sym(SymKind::TextFind {
                     n: byte(args.len()),
                     kinds: 0,
-                    find: TextFind::Equal,
+                    find,
                 }),
                 args,
             )
@@ -447,7 +502,7 @@ pub(crate) mod list {
         } else {
             Source::vector(
                 VecOp::Reduce {
-                    op: Reduction::IndexOf,
+                    op,
                     n: byte(args.len()),
                 },
                 args,

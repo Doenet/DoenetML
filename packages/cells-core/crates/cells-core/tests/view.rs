@@ -3785,3 +3785,27 @@ fn a_short_description_naming_a_point_follows_it() {
     };
     assert_eq!(said, Value::from("A graph of the point (3, 0)"));
 }
+
+/// A function's curve is broken where it jumps across a pole, as
+/// JSXGraph's adaptive plot breaks it (CORE-REQUESTS row 29): `1/x` is
+/// sent with one gap, a null vertex, between its two branches; a steep
+/// line is sent whole.
+#[test]
+fn a_function_curve_is_broken_at_a_pole() {
+    let doc = load(
+        r#"<graph><function name="f">1/x</function><function name="g">1000x</function></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let gaps = |name: &str| -> Vec<usize> {
+        let p = props(element(&root, &v, &doc, name));
+        let vs = p["numericalVertices"].as_array().unwrap().clone();
+        vs.iter()
+            .enumerate()
+            .filter(|(_, v)| v[0].is_null())
+            .map(|(i, _)| i)
+            .collect()
+    };
+    assert_eq!(gaps("f"), vec![100]);
+    assert!(gaps("g").is_empty());
+}

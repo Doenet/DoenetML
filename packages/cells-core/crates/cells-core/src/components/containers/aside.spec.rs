@@ -37,4 +37,27 @@ spec! {
                   <text name="ta">$a.title</text><text name="tb">$b.title</text><text name="tc">$c.title</text>"#;
         expect { "ta.value" = "1", "tb.value" = "Aside", "tc.value" = "T" }
     }
+
+    // Its full number, after its parent's under includeParentNumber, as a
+    // section's; a subsection inside an aside can include the aside's.
+    case "an aside's sectionNumber" {
+        doenet r#"<section/><section><aside name="a"/><aside name="b" includeParentNumber>
+                  <subsection name="c" includeParentNumber/></aside></section><aside name="d"/>
+                  <text name="t">$a.sectionNumber|$b.sectionNumber|$c.sectionNumber|$d.sectionNumber|$b.title</text>"#;
+        expect { "t.value" = "1|2.2|2.2.1|1|Aside 2.2", "c.number" = 1 }
+    }
+
+    // Its asList (`displayWithCommas`, as a section's) is accepted off;
+    // on, which would make the sections in it items of a list, is refused
+    // rather than ignored.
+    case "an aside's asList: off is accepted, on refused" {
+        doenet r#"<aside name="a" displayWithCommas="false"/><aside asList="false"/><text name="t">$a.asList</text>"#;
+        expect { "t.value" = "false" }
+        diagnostics ["doenet-w0108"]
+    }
+
+    case "a proof's asList on is refused" {
+        doenet r#"<proof displayWithCommas/>"#;
+        diagnostics ["cells-unsupported"]
+    }
 }

@@ -214,4 +214,11 @@ spec! {
         request { "mi.expr" = "-3" }
         expect { "s.expr" = "0", "p.expr" = "-6" }
     }
+
+    // A fold's text and LaTeX, as a `<math>`'s (`MathBaseOperator`).
+    case "a fold reads back as a math" {
+        doenet r#"<sum name="s" displayDecimals="1"><math>x</math><number>2.25</number></sum>
+                  <text name="st">$s.text</text><boolean name="sn">$s.isNumeric</boolean>"#;
+        expect { "st.value" = "x + 2.3", "sn.value" = 0 }
+    }
 }

@@ -267,6 +267,51 @@ const PRESENTATION: [&str; 3] = [
     "submitLabelNoCorrectness",
 ];
 
+/// What a sectioning component that is no section (an `<aside>`, a
+/// `<proof>`) plans of its scoring and check work, as a scored container
+/// does: its check work's wires, its correctness flags, and whether it
+/// aggregates scores (off unless written, or with section-wide check
+/// work), with the weight it writes. Its props are those of
+/// [`scored_container!`]'s, by the same names.
+macro_rules! sectioning_scoring {
+    ($ctx:expr, $wiring:expr, $attrs:expr, $at:expr) => {{
+        use $crate::components::containers::check_work as cw;
+        let w = cw::plan(
+            $ctx,
+            $wiring,
+            cw::Ports {
+                section_wide: $at.sectionWideCheckWork,
+                num_submissions: $at.numSubmissions,
+                max_num_attempts: $at.maxNumAttempts,
+                suppress: $at.suppressAnswerSubmitButtons,
+            },
+            $attrs.sectionWideCheckWork.clone(),
+            $attrs.maxNumAttempts.clone(),
+        );
+        let correctness = $ctx.correctness(
+            (
+                $attrs.showCorrectness.clone(),
+                $attrs.colorCorrectness.clone(),
+            ),
+            ($at.showCorrectness, $at.colorCorrectnessWritten),
+        );
+        let tag = $ctx.component_type().tag();
+        let aggregate = cw::aggregates(tag, $attrs.aggregateScores, false, w.literal)?;
+        cw::warn_unused_weight($ctx, aggregate);
+        // One that does not aggregate carries no weight.
+        let weight_written = if aggregate {
+            $attrs
+                .weight
+                .clone()
+                .map_or(Wire::constant(1.0), Wire::from)
+        } else {
+            Wire::constant(0.0)
+        };
+        (w, correctness, aggregate, weight_written)
+    }};
+}
+pub(crate) use sectioning_scoring;
+
 /// A paragraph, block or list's own: its scoring and check work.
 macro_rules! scored_container {
     ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })? $(text: $text:ident)?) => {
@@ -383,6 +428,9 @@ scored_container! {
     p: {
         /// `<p>`, in its line of a list item (ADR 0084).
         "p" => .list_item(ListItemRole::Baseline),
+        /// `<cascadeMessage>`: a `<p>` a cascade shows for a gap between
+        /// its steps (`cascade.rs`).
+        "cascadeMessage",
     } {
         hide: display,
         // Its content's text, as it shows (#3837).
@@ -416,6 +464,15 @@ scored_container! {
         /// `<ol>`: an `<ul>` whose items are numbered, which is the
         /// renderer's.
         "ol" => .presentation(&LIST_PRESENTATION),
+        /// `<introduction>`: the opening block of a division, a `<div>`
+        /// as the current core's is: a section inside it is numbered
+        /// among the sections around it (ADR 0054).
+        "introduction" => .passes_divisions(),
+        /// `<conclusion>`: the closing block of a division, a `<div>`.
+        "conclusion" => .passes_divisions(),
+        /// `<statement>`: the statement of a problem or a theorem, a
+        /// `<div>`.
+        "statement" => .passes_divisions(),
     } {
         hide: display,
     }

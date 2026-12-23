@@ -165,6 +165,8 @@ A tag statement has no tier, so `tier1` and `tier2` select only tests that name 
 
 A spec case (`yaml case` in `docs/principles/*.md` and `docs/tags/*.md`) that a core is known to fail carries a marker, `expectedFailures: { js | cells: { ref, reason, fails } }`; a docs example a core is known to fail is listed in `src/test/docsExamples/knownFailures/` of `doenetml-worker-javascript`. On the JavaScript core a marker is exact: a marked case that passes, or fails other than as its `fails` names, fails its test. On the cells core, whose markers move each time main is merged, that is reported instead of failed (`src/test/principles/markerDrift.ts`): the run ends with "unexpected passes: N" and "drifts: M", and on CI the same goes into the job summary. An unmarked case that fails still fails on both cores, and so does a `fails` of the wrong form. The cells integrator's hourly pass clears what is reported, so don't leave a reported line for long, and don't count on a cells marker to catch a regression in a marked case: check the summary.
 
+After merging main, or pulling a merge of it, rebuild before trusting a failure: `npm run test:before -w @doenet/doenetml-worker-javascript` (the parser, now in `packages/parser`, among what it builds) and the cells wasm (`npm run build:rust -w @doenet/cells-core` and `build:rust:test`). A stale built parser or wasm fails cases that pass, such as a `<select>`'s w0145/e0099 and TYPES-2.5.
+
 ### Common Test Commands
 
 ```bash

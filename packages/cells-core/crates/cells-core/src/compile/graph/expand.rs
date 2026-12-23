@@ -358,7 +358,7 @@ impl<'c> Stamp<'c> {
                     return;
                 }
                 // A type a bare reference reads as a value is no copy of it.
-                if !rt.copyable() && (through_iteration || reads_as.is_none()) {
+                if !rt.copyable() && !rt.gathers() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));
                     return;
                 }
