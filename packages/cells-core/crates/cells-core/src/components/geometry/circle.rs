@@ -217,6 +217,44 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if n > usable {
         let _ = ctx.warn_at_attribute("through", over.0, over.1, &[]);
     }
+    // Points written that make no circle: a warning at `through`, and the
+    // circle is blank (DIAGNOSTICS-2.1, #4168).
+    let literal: Option<Vec<[f64; 2]>> = through.iter().take(usable).map(|p| p.literal()).collect();
+    match (hc, hr, literal.as_deref()) {
+        (false, false, Some(&[[x1, y1], [x2, y2], [x3, y3]]))
+            // Two the same make one through the others (`center_of_points`).
+            if (x2 - x1) * (y3 - y1) == (y2 - y1) * (x3 - x1)
+                && [x1, y1] != [x2, y2]
+                && [x1, y1] != [x3, y3]
+                && [x2, y2] != [x3, y3] =>
+        {
+            ctx.warn_at_attribute(
+                "through",
+                "cells-circle-points-in-a-line",
+                "three points in a line make no circle",
+                &[],
+            );
+        }
+        (false, true, Some(&[[x1, y1], [x2, y2]])) => {
+            let r = radius.as_ref().and_then(Source::literal);
+            let d2 = (x1 - x2).powi(2) + (y1 - y2).powi(2);
+            if let Some(r) = r
+                && (r < 0.0 || 4.0 * r * r < d2)
+            {
+                // As the current core words it (`Circle.js`).
+                let dist = (d2.sqrt() * 100.0).round() / 100.0;
+                ctx.warn_at_attribute(
+                    "through",
+                    "doenet-w0031",
+                    &format!(
+                        "Cannot calculate circle: given that the distance between the two points is {dist}, the specified radius {r} is too small."
+                    ),
+                    &[("distance", dist.to_string()), ("radius", r.to_string())],
+                );
+            }
+        }
+        _ => {}
+    }
     let [cx, cy, radius] = match (hc, hr, n.min(usable)) {
         (_, _, 0) => {
             let [cx, cy] = if hc {
