@@ -208,6 +208,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
     ("ownNumber", Is(C::Integer)),
+    // What a math assumes, and the symbols it reads as functions.
+    ("assumptions", Is(C::Math)),
+    ("functionSymbols", Is(C::Text)),
     // Whether a section's heading bar shows its credit, not its progress.
     ("completedColorRequiresCredit", Is(C::Boolean)),
     // A figure's caption's text; a footnote's marker.

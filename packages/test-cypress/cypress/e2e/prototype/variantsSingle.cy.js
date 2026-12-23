@@ -238,16 +238,13 @@ describe(
             },
         );
 
-        knownFailure(
-            "CORE-REQUESTS row 79",
-            "a choice holding a <lorem> has an empty selectedValue; a reload with no variant requested picks a new one (#3996)",
-            "choiceInputs, reload",
-            () => {
-                allowLocalState();
+        it("choiceInputs, reload", () => {
+            allowLocalState();
 
-                const lorem =
-                    `<choice><lorem generateWords="3" /></choice>`.repeat(5);
-                const choiceDoc = `
+            const lorem = `<choice><lorem generateWords="3" /></choice>`.repeat(
+                5,
+            );
+            const choiceDoc = `
     <variantControl numVariants="100"/>
     <p><choiceInput shuffleOrder name="c1">${lorem}</choiceInput></p>
     <p><choiceInput shuffleOrder inline name="c2">${lorem}</choiceInput></p>
@@ -256,48 +253,47 @@ describe(
     <p><text extend="$c1.selectedValue" name="c1v" /></p>
     `;
 
-                let originalChoices;
+            let originalChoices;
 
-                for (let ind = 1; ind <= 4; ind++) {
-                    if (ind > 1) {
-                        newAttemptAndReload();
-                    }
-                    const doenetML = `<text name="text1">${ind}</text>${choiceDoc}`;
-                    load(doenetML, ind);
-                    cy.get("#text1").should("have.text", `${ind}`);
-
-                    let shown;
-                    allChoicesShown().then((all) => {
-                        expect(all).not.eqls(originalChoices);
-                        originalChoices = all;
-                        shown = all;
-                    });
-
-                    // Select a choice, so that the state is saved to IndexedDB.
-                    cy.get("#c1 input").eq(0).click();
-                    cy.then(() => cy.get("#c1v").should("have.text", shown[0]));
-                    cy.get("#c1 input").eq(0).should("be.checked");
-
-                    cy.wait(2000); // the save debounce
-                    cy.reload();
-
-                    // No variant requested: the attempt's is loaded from
-                    // IndexedDB.
-                    load(doenetML);
-                    cy.get("#text1").should("have.text", `${ind}`);
-
-                    allChoicesShown().then((all) => {
-                        expect(all).eqls(originalChoices);
-                    });
-
-                    cy.get("#c1 input").eq(0).should("be.checked");
-                    cy.get("#c1 input").eq(1).click();
-                    cy.then(() => cy.get("#c1v").should("have.text", shown[1]));
-                    cy.get("#c1 input").eq(0).should("not.be.checked");
-                    cy.get("#c1 input").eq(1).should("be.checked");
+            for (let ind = 1; ind <= 4; ind++) {
+                if (ind > 1) {
+                    newAttemptAndReload();
                 }
-            },
-        );
+                const doenetML = `<text name="text1">${ind}</text>${choiceDoc}`;
+                load(doenetML, ind);
+                cy.get("#text1").should("have.text", `${ind}`);
+
+                let shown;
+                allChoicesShown().then((all) => {
+                    expect(all).not.eqls(originalChoices);
+                    originalChoices = all;
+                    shown = all;
+                });
+
+                // Select a choice, so that the state is saved to IndexedDB.
+                cy.get("#c1 input").eq(0).click();
+                cy.then(() => cy.get("#c1v").should("have.text", shown[0]));
+                cy.get("#c1 input").eq(0).should("be.checked");
+
+                cy.wait(2000); // the save debounce
+                cy.reload();
+
+                // No variant requested: the attempt's is loaded from
+                // IndexedDB.
+                load(doenetML);
+                cy.get("#text1").should("have.text", `${ind}`);
+
+                allChoicesShown().then((all) => {
+                    expect(all).eqls(originalChoices);
+                });
+
+                cy.get("#c1 input").eq(0).should("be.checked");
+                cy.get("#c1 input").eq(1).click();
+                cy.then(() => cy.get("#c1v").should("have.text", shown[1]));
+                cy.get("#c1 input").eq(0).should("not.be.checked");
+                cy.get("#c1 input").eq(1).should("be.checked");
+            }
+        });
 
         it("excluded sequence items, reload", () => {
             allowLocalState();

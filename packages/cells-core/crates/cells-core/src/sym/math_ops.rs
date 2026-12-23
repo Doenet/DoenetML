@@ -82,6 +82,18 @@ pub(crate) fn entries_list(engine: &mut Engine, h: Handle) -> Handle {
     engine.store(e)
 }
 
+/// `h` read as a vector ([`engine::vector_entries`]): the tuple of its
+/// entries, one entry alone itself.
+pub(crate) fn entries_vector(engine: &mut Engine, h: Handle) -> Handle {
+    let mut xs = crate::sym::engine::vector_entries(engine.expr(h));
+    let e = if xs.len() == 1 {
+        xs.pop().expect("one entry")
+    } else {
+        Expr::Seq(SeqKind::Tuple, xs)
+    };
+    engine.store(e)
+}
+
 /// `h`, a list of more than one entry made the tuple of its entries; any
 /// other value as it is (LISTS-2.9: a list alone in parentheses).
 pub(crate) fn list_as_tuple(engine: &mut Engine, h: Handle) -> Handle {

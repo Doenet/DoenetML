@@ -890,14 +890,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
     - { do: typeMath, name: mi, value: "1", expect: {} }
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4650"
-        reason: "the headless harness drops an element of a module copy that unhides; core's flat DAST has it"
-        fails:
-            - "after step 3 (submit): d shows"
-            - "after step 4 (typeMath): d shows"
-            - "after step 5 (reload): d shows"
 ```
 
 ```yaml case
@@ -3195,7 +3187,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
             - "after step 70 (submit): $q13.creditAchieved is"
             - "after step 74 (submit): $q14.creditAchieved is"
-            - "after step 80 (submit): $q16.creditAchieved is [0], expected 1"
             - "after step 84 (submit): $q17.creditAchieved is [0], expected 1"
             - "after step 115 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that"
 ```
@@ -3349,15 +3340,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select, group or conditional content is cells-no-default-prop; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a bare reference to a select whose options hold text is no list in math (cells-bad-math)"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
-            - 'unexpected error cells-unsupported at "<answer name=\"a7\"><award><group><'
             - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.'
-            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
-            - "after step 1 (typeMath): unexpected error cells-bad-math at \"<answer name=\\\"a5\\\">$c</answer>\""
 ```
 
 ```yaml case
@@ -3373,15 +3360,6 @@ steps:
     - { do: typeMath, name: a2, value: "1, 2", expect: {} }
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: { shows: "[answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a bare reference to a group is cells-no-default-prop, and a group in an award cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a2\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
-            - "after the load: unexpected error cells-bad-math at \"<answer name=\\\"a1\\\">$g</answer>\""
 ```
 
 ```yaml case
@@ -4968,13 +4946,6 @@ expect:
     diagnostics:
         - { level: error, marks: $t.foo, code: doenet-e0106 }
         - { level: error, marks: $P.X, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a text is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$t.'
 ```
 
 ```yaml case
@@ -5084,12 +5055,6 @@ expect:
     shows: "[answer] ⟦e0078⟧ [answer]"
     diagnostics:
         - { level: error, marks: <award extend="$aw"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "cells-unsupported at the answer holding it, not e0078 at the award"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5113,14 +5078,6 @@ expect:
     shows: "[] ⟦e0078⟧ []"
     diagnostics:
         - { level: error, marks: <choice extend="$c"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "no error: the extended choice is made"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choice extend=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput><choice extend=\"$c\"/><choice>d</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -5134,16 +5091,6 @@ expect:
     diagnostics:
         - { level: error, marks: <choice extend="$c"/>, code: doenet-e0078 }
         - { level: error, marks: <choice copyWithState="$d"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "the error at an extend or copyWithState of a choice is at its choiceInput, which is made an error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<choice extend=\"$c\"/>"'
-            - 'after the load: no error at "<choice copyWithState=\"$d\"/>"'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\">'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"cj\">'
 ```
 
 ```yaml case
@@ -5157,14 +5104,6 @@ expect:
     diagnostics:
         - { level: error, marks: <award name="aw2" copyWithState="$aw"/>, code: doenet-e0078 }
         - { level: error, marks: <choice copyWithState="$c"/>, code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "the award's error box is shown inside the answer, and the choice's error marks and boxes the whole choiceInput"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choice copyWithState=\"$c\"/>'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\"><choice name=\"c\">'
 ```
 
 ```yaml case
@@ -5174,12 +5113,6 @@ expect:
     shows: "[] ⟦e0078⟧ [answer]"
     diagnostics:
         - { level: error, marks: '<award extend="$r[1].aw"/>', code: doenet-e0078 }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "the error box is shown inside the answer, after it, not before it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5195,7 +5128,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "the answer draws a check-work button though it has nothing to check, and the <Award>'s box in it shows no code"
+        reason: "the answer, which has nothing to check, draws as an answer with its button, where an empty box is expected"
         fails:
             - "after the load: shows"
 ```

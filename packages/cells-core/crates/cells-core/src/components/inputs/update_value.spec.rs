@@ -330,4 +330,21 @@ spec! {
         act("ul", "updateValue")
         expect { "t.value" = 10 }
     }
+
+    // A target the DoenetML never shows, a conditionalContent whose
+    // conditions are all written false, can never act: an error at load
+    // (#4120, ACTIONS-1.6); one a value decides is no error.
+    case "a target never shown as written is an error at load" {
+        doenet r#"<conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/>
+                  <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
+        diagnostics["cells-action-never-acts"]
+    }
+
+    // An input bound to a repeatForSequence's value can never land, a
+    // warning at the binding, and an action on that value, whose cell the
+    // input asks already, can never act: an error at load (#4120, #3178).
+    case "a repeatForSequence's value an input is bound to can't be an action's target" {
+        doenet r#"<repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"><label>v</label></mathInput></repeatForSequence><updateValue name="uv" target="$r[2].v" newValue="100"/>"#;
+        diagnostics["cells-request-lands-nowhere", "cells-action-never-acts"]
+    }
 }
