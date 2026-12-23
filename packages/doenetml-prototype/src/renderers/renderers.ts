@@ -119,6 +119,7 @@ const AngleInGraph = fromGraphRenderers("AngleInGraph");
 const CircleInGraph = fromGraphRenderers("CircleInGraph");
 const CobwebPolylineInGraph = fromGraphRenderers("CobwebPolylineInGraph");
 const FieldInGraph = fromGraphRenderers("FieldInGraph");
+const ImageInGraph = fromGraphRenderers("ImageInGraph");
 const LegendInGraph = fromGraphRenderers("LegendInGraph");
 const LineInGraph = fromGraphRenderers("LineInGraph");
 const LineSegmentInGraph = fromGraphRenderers("LineSegmentInGraph");
@@ -556,6 +557,8 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     triggerSet: { component: ButtonInGraph },
     updateValue: { component: ButtonInGraph },
     circle: { component: CircleInGraph },
+    // An image at its anchor (#2920).
+    image: { component: ImageInGraph },
     legend: { component: LegendInGraph },
     line: { component: LineInGraph },
     lineSegment: { component: LineSegmentInGraph },

@@ -296,7 +296,8 @@ is shown would tell the author after a reader had met it.
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
-after its input), #3982 (the cells core refuses `for`), #4410 (the cells core sends an input in an
+after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the cells core
+gives no warning for a label that labels nothing), #4410 (the cells core sends an input in an
 equation no name from it, and reports it).
 
 **Cases.**
@@ -581,8 +582,8 @@ expect:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
+        ref: "#4128"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
 ```
@@ -1321,6 +1322,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index from a blank input in an iteration lifted out by a reference is one info at the index, and follows the input
+doenetML: |
+    <mathInput name="n"/>
+    <list name="g">7</list>
+    <repeatForSequence from="1" to="5" valueName="i" name="r"><p><number>$i</number> $g[$n]</p></repeatForSequence>
+    <div>$r[3]</div>
+expect:
+    shows: "[] 7 1 ＿ 2 ＿ 3 ＿ 4 ＿ 5 ＿ 3 ＿"
+    diagnostics:
+        - { level: info, marks: "$g[$n]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" } }
+expectedFailures:
+    cells:
+        ref: "#3794, #3949"
+        reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "$r[3]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$g[$n]"'
+```
+
+```yaml case
 name: a sampler the DoenetML makes invalid is an error at the attribute, and its sample is a blank
 doenetML: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
 expect:
@@ -1972,7 +1996,8 @@ steps:
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
 (DIAGNOSTICS-1.2). The rest of the document renders. A reference to a component in error is
 missing (VALUES-1.2) and shows `＿`.
-- **Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
+- **Inside a tag that can't show an error** (a `<math>`, a list, a list operator such as a
+  `<sort>`, a `<shuffle>`, a `<tally>` or an `<indexOf>`, an `<answer>`, a `<line>`, a
   `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place, and
   the error box follows the outermost such tag, in the nearest tag that can show it, or below a
   `<graph>`.
@@ -1986,6 +2011,7 @@ missing (VALUES-1.2) and shows `＿`.
 |---|---|
 | `<p>a <bogus/> b</p><p>c</p>` | `a`, an error box, `b`; then `c` |
 | `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, an error box after the math, then `c`; `e0104` at `$nothing` |
+| `<tally><bogus/> 3 1</tally><p>c</p>` | shows `1, 1` (the blank is in no category), an error box after the tally, then `c`; `e0002` at `<bogus/>` |
 | `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two error boxes, then `c`; `e0005` at `$b` and at `$a` |
 | `<answer><award credit="$typo">x</award></answer>` | a working answer, then an error box; `e0104` at `$typo` |
 
@@ -2002,7 +2028,10 @@ from a reader.
 iteration), #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
 the whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
-cycle after an update, or one where no composite can be singled out, still stops the document).
+cycle after an update, or one where no composite can be singled out, still stops the document),
+#4620 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its
+pieces as text), #4621 (the cells core: a repeat over that `<tally>` reads three items, and its
+`categories` is `1`).
 
 **Cases.**
 
@@ -2081,6 +2110,141 @@ expectedFailures:
         reason: "the core stops: a rectangle whose vertices name nothing doesn't load"
         fails:
             - "does not load: Error: Cannot read properties of undefined"
+```
+
+```yaml case
+name: a property a math doesn't have, written in a list, is an error at the reference, a blank entry and a box after the list
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <math name="x">1</math>
+    <p><list>$x.nothere 2</list></p>
+    <p><mathList>$x.nothere 2</mathList></p>
+expect:
+    shows: "1 ＿, 2 ⟦e0106⟧ ＿, 2 ⟦e0106⟧"
+    diagnostics:
+        - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
+        - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
+        - { level: warning, marks: <mathList>$x.nothere 2</mathList>, code: doenet-w0267 }
+expectedFailures:
+    cells:
+        ref: "#3045"
+        reason: "the message doesn't quote the reference as written: `component 'x' has no prop 'nothere'`"
+        fails:
+            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
+            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
+            - 'after the load: unexpected error cells-unknown-prop at "$x.nothere"'
+```
+
+```yaml case
+name: a list holding an item in error is a list of its entries, a blank in the error's place, which a repeat over it and an index into it read
+principle: LISTS-2.1
+doenetML: |
+    <p name="l1p"><list name="l1"><mathInput/> 3</list></p>
+    <p name="l2p"><mathList name="l2"><mathInput/> 3</mathList></p>
+    <p name="l3p"><list name="l3"><math>1, 2</math> 3</list></p>
+    <p name="l5p"><list name="l5"><bogus/> 3</list></p>
+    <p name="l6p"><list name="l6"><math><bogus/></math> 3</list></p>
+    <p name="l8p"><list name="l8"><group><bogus/></group> 3</list></p>
+    <p name="r1"><repeat for="$l1" valueName="v"><math>$v</math></repeat></p>
+    <p name="r2"><repeat for="$l2" valueName="v"><math>$v</math></repeat></p>
+    <p name="r3"><repeat for="$l3" valueName="v"><math>$v</math></repeat></p>
+    <p name="i1"><repeatForSequence from="1" to="2" valueName="i"><math>$l1[$i]</math></repeatForSequence></p>
+    <p name="r5"><repeat for="$l5" valueName="v"><math>$v</math></repeat></p>
+    <p name="r6"><repeat for="$l6" valueName="v"><math>$v</math></repeat></p>
+    <p name="r8"><repeat for="$l8" valueName="v"><math>$v</math></repeat></p>
+expect:
+    showsOf:
+        - { name: l1p, shows: "＿, 3 ⟦e0100⟧" }
+        - { name: l2p, shows: "＿, 3 ⟦e0100⟧" }
+        - { name: l3p, shows: "＿, 3 ⟦e0098⟧" }
+        - { name: l5p, shows: "＿, 3 ⟦e0002⟧" }
+        - { name: l6p, shows: "＿, 3 ⟦e0002⟧" }
+        - { name: l8p, shows: "＿, 3 ⟦e0002⟧" }
+        - { name: r1, shows: "＿, 3" }
+        - { name: r2, shows: "＿, 3" }
+        - { name: r3, shows: "＿, 3" }
+        - { name: i1, shows: "＿, 3" }
+        - { name: r5, shows: "＿, 3" }
+        - { name: r6, shows: "＿, 3" }
+        - { name: r8, shows: "＿, 3" }
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+        - { level: warning, marks: <mathList name="l2"><mathInput/> 3</mathList>, code: doenet-w0267 }
+        - { level: error, marks: "<math>1, 2</math>", code: doenet-e0098 }
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "the error box takes the item's place, and the list is the error: a repeat over it, or an index into it, reads one blank"
+        fails:
+            - 'after the load: l1p shows'
+            - 'after the load: l2p shows'
+            - 'after the load: l3p shows'
+            - 'after the load: l5p shows'
+            - 'after the load: l6p shows'
+            - 'after the load: l8p shows'
+            - 'after the load: r1 shows'
+            - 'after the load: r2 shows'
+            - 'after the load: r3 shows'
+            - 'after the load: i1 shows'
+            - 'after the load: r5 shows'
+            - 'after the load: r6 shows'
+            - 'after the load: r8 shows'
+    cells:
+        ref: "#4575, #4280, #4576"
+        reason: "the input is shown with no error, the comma math's error marks the whole list, and a repeat over a list holding an input, a comma math or an error is refused"
+        fails:
+            - 'after the load: l1p shows'
+            - 'after the load: l3p shows'
+            - 'after the load: l5p shows'
+            - 'after the load: l6p shows'
+            - 'after the load: l8p shows'
+            - 'after the load: r1 shows'
+            - 'after the load: r3 shows'
+            - 'after the load: i1 shows'
+            - 'after the load: r5 shows'
+            - 'after the load: r8 shows'
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: no error at "<math>1, 2</math>"'
+            - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l1\" valueName=\"v\"><math>$v</math></repeat>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l3\" valueName=\"v\"><math>$v</math></repeat>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l5\" valueName=\"v\"><math>$v</math></repeat>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
+```
+
+```yaml case
+principle: [LISTS-2.5, tally.counts]
+name: a tally holding an item in error counts the rest, the blank in no category, with the box after it, and a repeat over it reads the counts
+doenetML: |
+    <p name="t"><tally name="l7"><bogus/> 3 1</tally></p>
+    <p name="r">[<repeat for="$l7" valueName="v"><math>$v</math></repeat>]</p>
+    <p name="c">$l7.categories</p>
+expect:
+    showsOf:
+        - { name: t, shows: "1, 1 ⟦e0002⟧" }
+        - { name: r, shows: "[1, 1]" }
+        - { name: c, shows: "1, 3" }
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+expectedFailures:
+    js:
+        ref: "#4620"
+        reason: "the tally is the error and shows its pieces as text, a repeat over it reads one blank, and its categories are an error"
+        fails:
+            - 'after the load: t shows'
+            - 'after the load: r shows'
+            - 'after the load: c shows'
+            - 'after the load: unexpected error doenet-e0091 at "$l7.categories"'
+    cells:
+        ref: "#4621"
+        reason: "a repeat over the tally reads three items, and its categories are 1"
+        fails:
+            - 'after the load: r shows'
+            - 'after the load: c shows'
 ```
 
 ```yaml case
@@ -2683,6 +2847,34 @@ expectedFailures:
             - 'after step 2 (typeMath): no error at "$l[5]"'
 ```
 
+```yaml case
+name: an index into a math, in a list, names nothing, an error at the reference and a blank entry
+principle: NAMES-1.3
+doenetML: <math name="x">1</math><p name="p"><list name="l">$x[3] 2</list></p><p name="q">$l.numItems $l[2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "＿, 2 ⟦e0104⟧" }
+        - { name: q, shows: "2 2" }
+    diagnostics:
+        - { level: error, marks: "$x[3]", quotes: ["$x[3]"], code: doenet-w0100 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning (w0100), not an error, and no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$x[3]" quoting ["$x[3]"]'
+            - 'after the load: unexpected warning doenet-w0100 at "$x[3]"'
+    cells:
+        ref: "#4578"
+        reason: "the error marks the whole list, which shows only its box, and its count and entries are blanks"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "$x[3]" quoting ["$x[3]"]'
+            - 'after the load: unexpected error cells-no-entry at "<list name=\"l\">$x[3] 2</list>"'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -2879,18 +3071,6 @@ expectedFailures:
             - "after the load: $m.slope is"
             - 'after the load: no warning at "slope=\"\""'
             - 'after the load: no warning at "equation=\"\""'
-    cells:
-        ref: "#4169, #4170"
-        reason: "an empty slope is read as a blank, with no warning; an empty equation is an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: points"
-            - "after the load: renders m: it is not drawn"
-            - "after the load: $l.slope is"
-            - "after the load: $m.slope is"
-            - 'after the load: no warning at "slope=\"\""'
-            - 'after the load: no warning at "equation=\"\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
 ```
 
 ```yaml case
@@ -3224,6 +3404,46 @@ expect:
     diagnostics:
         - { level: error, marks: renameTo="L" }
         - { level: error, marks: renameTo="L" }
+```
+
+```yaml case
+principle: LISTS-2.8
+name: an attribute a list's type doesn't take is an error at it, and the list is made without it, a box after it
+doenetML: |
+    <p name="p1"><list name="l1" type="text" displayDigits="3">red green</list></p>
+    <p name="p2"><list name="l2" type="number" splitSymbols="false">1/4 2</list></p>
+    <p name="p3"><list name="l3" draggable>1 2</list></p>
+    <p name="p4"><list displayDigits="3">1 2</list></p>
+    <p name="r">$l1 | $l2 | $l3</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "red, green ⟦e0004⟧" }
+        - { name: p2, shows: "0.25, 2 ⟦e0004⟧" }
+        - { name: p3, shows: "1, 2 ⟦e0004⟧" }
+        - { name: p4, shows: "1, 2" }
+        - { name: r, shows: "red, green | 0.25, 2 | 1, 2" }
+    diagnostics:
+        - { level: error, marks: displayDigits="3", code: doenet-e0004 }
+        - { level: error, marks: splitSymbols="false", code: doenet-e0004 }
+        - { level: error, marks: draggable, code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the attributes' errors show no box"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+    cells:
+        ref: "#4532"
+        reason: "no error for displayDigits on a list of texts, and the other two errors mark the whole list"
+        fails:
+            - "after the load: p1 shows"
+            - 'after the load: no error at "displayDigits=\"3\""'
+            - 'after the load: no error at "splitSymbols=\"false\""'
+            - 'after the load: no error at "draggable"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l2\" type=\"number\" splitSymbols=\"false\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l3\" draggable>1 2</list>": attribute '''
 ```
 
 ```yaml case

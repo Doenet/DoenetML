@@ -1612,7 +1612,7 @@ describe("Pretext export", async () => {
 
     failsOnCells(
         "#2952",
-        "a graph exports nothing: its PreFigure XML is the JavaScript core's prefigureXML, which the cells core has no counterpart for (deferred, #2925)",
+        "graph exported as a placeholder until PreFigure output exists (#2925)",
     )("renders a graph with a point", async () => {
         source = `<graph><point name="P" x="1" y="2" /></graph>`;
         expect(
@@ -1621,6 +1621,21 @@ describe("Pretext export", async () => {
             `"<image><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"></axes><point at="point_0" p="(1,2)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point></coordinates><annotations></annotations></diagram></prefigure></image>"`,
         );
     });
+
+    it.runIf(TEST_CORE === "cells")(
+        "writes a graph the cells core draws as a placeholder named by its short description (#2952)",
+        async () => {
+            // Its words escaped as text.
+            source = `<graph><shortDescription>x < y & z</shortDescription><point x="1" y="2" /></graph>`;
+            expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
+                "<p>[Graph: x &#x3C; y &#x26; z]</p>",
+            );
+            source = `<graph><point x="1" y="2" /></graph>`;
+            expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
+                "<p>[Graph not exported]</p>",
+            );
+        },
+    );
 
     it("renders a cascade", async () => {
         source = `<cascade boxAll>

@@ -106,16 +106,16 @@ fn a_hold_flag_takes_a_condition() {
 }
 
 /// Text that is no number stays an error, and so does a value bound to
-/// an expression an input would write through.
+/// an expression an input would write through. Written empty, the credit
+/// is read as not written, with a warning at it (DIAGNOSTICS-2.8).
 #[test]
 fn text_that_is_no_number_stays_an_error() {
-    for src in [
-        r#"<answer><award credit="abc"><when>true</when></award></answer>"#,
-        r#"<answer><award credit=""><when>true</when></award></answer>"#,
-    ] {
-        let (code, _) = load_error(src);
-        assert_eq!(code, "cells-bad-attribute-value", "{src}");
-    }
+    let (code, _) = load_error(r#"<answer><award credit="abc"><when>true</when></award></answer>"#);
+    assert_eq!(code, "cells-bad-attribute-value");
+    let doc = load(r#"<answer><award credit=""><when>true</when></award></answer>"#).unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"doenet-e0072"), "{codes:?}");
+    assert!(!codes.contains(&"cells-bad-attribute-value"), "{codes:?}");
     let (code, message) = load_error(
         r#"<number name="a">1</number><mathInput bindValueTo="$a+1"><label>m</label></mathInput>"#,
     );
