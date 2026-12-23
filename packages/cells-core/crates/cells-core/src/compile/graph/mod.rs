@@ -1410,11 +1410,6 @@ impl<'c> Stamp<'c> {
                     self.g.scope_leaves.insert(from, ScopeLeaf::Draw);
                     Def::Const(None)
                 }
-                Leaf::Scope(ScopeConst::Seed(p)) => {
-                    let target = self.one_cell(*p, t, e, pi).0;
-                    self.g.seeds.push((from, target));
-                    Def::Given(Some(f64::NAN))
-                }
                 // One stamped box stands for every entry: it reads both.
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
                     let matrix = self.one_cell(*p, t, e, pi).0;
@@ -1968,7 +1963,7 @@ impl<'c> Stamp<'c> {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
-                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow)) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {

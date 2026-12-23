@@ -43,11 +43,13 @@ component! {
         showTicks: echo("true"),
         rotateTickLabels: echo("false"),
         showValue: echo("true"),
+        // Its label as text (INHERITANCE-1.9; `plan_label`).
+        label: display { text },
         labelIsName: echo("false"),
         width: echo("300px"),
         height: echo("100px"),
     }
-    presentation { showTicks, showControls, showValue, width, height }
+    presentation { showTicks, showControls, showValue, rotateTickLabels, width, height }
     drag { renames { value: preliminaryValue } }
     attributes {
         initialValue: Value,
@@ -257,11 +259,13 @@ pub(crate) mod text {
             showTicks: echo("true"),
             rotateTickLabels: echo("false"),
             showValue: echo("true"),
+            // Its label as text (INHERITANCE-1.9; `plan_label`).
+            label: display { text },
             labelIsName: echo("false"),
             width: echo("300px"),
             height: echo("100px"),
         }
-        presentation { showTicks, showControls, showValue, width, height }
+        presentation { showTicks, showControls, showValue, rotateTickLabels, width, height }
         drag { renames { value: preliminaryValue } }
         attributes {
             r#type: Text,

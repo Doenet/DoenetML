@@ -270,7 +270,28 @@ impl<'a> PlanCtx<'_, 'a> {
                         None,
                         RefDisplay::Spelled("(a child)".into()),
                     ));
-                    self.joined_ref(wiring, p)
+                    let source = self.joined_ref(wiring, p);
+                    // One that writes its `hide` adds nothing while it is
+                    // hidden, as it shows (LISTS-1.5, #2982).
+                    let node = self.p.rd.own_row(t, k).node;
+                    match (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
+                        .then(|| self.child_prop(k, "hide"))
+                        .flatten()
+                    {
+                        Some(h) => {
+                            let shown = wiring.hidden(source);
+                            let hide = wiring.hidden(Source::reference(h));
+                            let hidden =
+                                wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+                            let one = wiring.hidden(Source::constant(1.0));
+                            let pick =
+                                wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
+                            let id = self.p.ar.intern_literal(d, "");
+                            let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+                            Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, empty])
+                        }
+                        None => source,
+                    }
                 }
             };
             parts.push(wiring.hidden(source));
@@ -1563,6 +1584,63 @@ impl<'a> PlanCtx<'_, 'a> {
                 .attr_peek(node, "displayWithCommas")
                 .and_then(|a| rd.attr_text(a))
                 .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+    }
+
+    /// The references in `nodes`, the element's content, by their place
+    /// among them, that its `referencesAreFunctionSymbols` names, as a
+    /// `<math>`'s (`Outline::ref_functions`, #2986): each one written as
+    /// one of the references listed. None when it writes none.
+    pub(crate) fn ref_function_symbols(&self, nodes: &[NodeId]) -> Vec<u32> {
+        let node = self.node();
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return Vec::new();
+        }
+        let Some(a) = d.attr(node, "referencesAreFunctionSymbols") else {
+            return Vec::new();
+        };
+        let listed: Vec<String> = d
+            .attr_children(a)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Macro)
+            .map(|&n| spell_math(d, &[n]))
+            .collect();
+        spliced(d, nodes)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Macro)
+            .enumerate()
+            .filter(|&(_, &n)| listed.contains(&spell_math(d, &[n])))
+            .map(|(i, _)| i as u32)
+            .collect()
+    }
+
+    /// The text attribute `name` holds as it reads the element's math
+    /// text: as written on it, else on the operator over math it is
+    /// written in, and so on out (`over_math::gives_math_read`), as the
+    /// current core's maths fall back to their parent's `splitSymbols`,
+    /// `functionSymbols` and `parseScientificNotation`.
+    pub(crate) fn operator_attr_text(&self, name: &str) -> Option<String> {
+        if let Some(text) = self.written_attr_text(name) {
+            return Some(text);
+        }
+        let rd = &self.p.rd;
+        let (mut t, mut e) = (self.t, self.e);
+        while let Some((at, ae, row)) = rd.enclosing_row(t, e) {
+            if !crate::components::operators::over_math::gives_math_read(row.component_type)
+                || row.node == NodeId::NONE
+            {
+                return None;
+            }
+            if let Some(text) = rd
+                .dast
+                .attr_peek(row.node, name)
+                .and_then(|a| rd.attr_text(a))
+            {
+                return Some(text);
+            }
+            (t, e) = (at, ae);
+        }
+        None
     }
 
     /// The text attribute `name` holds as the element writes it, when it
@@ -2858,6 +2936,19 @@ impl<'a> PlanCtx<'_, 'a> {
         id
     }
 
+    /// Expression `id`, an operator's spelled over its operands, read as
+    /// `opts` say: the `splitSymbols`, `functionSymbols` and
+    /// `parseScientificNotation` of an operator whose text operands all
+    /// read so (a `<sum>`'s).
+    pub(crate) fn read_as(&mut self, id: ExprId, opts: crate::sym::ParseOpts) {
+        let ar = &mut self.p.ar;
+        if let Some(SymText::Spelled(text)) = ar.sym_text.get(&id) {
+            let text = text.clone();
+            ar.sym_text
+                .insert(id, SymText::SpelledAs(text, Box::new(opts)));
+        }
+    }
+
     /// Expression `id`, an operator over `operand` spelled as the operand
     /// itself (`(text)`), read as the operand's text is read: its
     /// `format`, `splitSymbols` and the like carried, where the operand
@@ -3436,7 +3527,8 @@ impl PlanCtx<'_, '_> {
 
     /// Attribute `name` as written on the element's nearest ancestor that
     /// is no structure (its parent as the current core expands it, as
-    /// [`Self::enclosing_type`]), when that ancestor's type `which`
+    /// [`Self::enclosing_type`], or a structure `which` accepts), when
+    /// that ancestor's type `which`
     /// accepts and it writes the attribute: `Some(Some(text))` for a
     /// literal, `Some(None)` for anything else. Presentation as written
     /// (ADR 0089); a dependency in the tree (ADR 0050).
@@ -3448,7 +3540,8 @@ impl PlanCtx<'_, '_> {
         let (mut t, mut e) = (self.t, self.e);
         while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
             let ty = row.component_type;
-            if ty.structure_kind().is_none() {
+            // One `which` names, structure or not (an `<sbsGroup>`).
+            if which(ty) || ty.structure_kind().is_none() {
                 if !which(ty) || row.node == NodeId::NONE {
                     return None;
                 }

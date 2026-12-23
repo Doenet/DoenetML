@@ -136,6 +136,9 @@ pub mod boolean_input {
             label: display { text },
             // Attributes read back as the current core shows them (ADR 0124).
             labelIsName: echo("false"),
+            // Whether it has focus: the core follows no focus, as an answer's
+            // `focused` says, so never; no attribute gives it.
+            focused: echo("false"),
             asToggleButton: echo("false"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             // Where it sits in a graph, as a text's (#4153).
@@ -560,6 +563,8 @@ pub(crate) mod slider {
             showTicks: echo("true"),
             rotateTickLabels: echo("false"),
             showValue: echo("true"),
+            // Its label as text (INHERITANCE-1.9; `plan_label`).
+            label: display { text },
             labelIsName: echo("false"),
             // Its display sizes, as written (slider.drawn): the view sends
             // the width as its renderer draws it.
@@ -568,7 +573,7 @@ pub(crate) mod slider {
         }
         // How the renderer draws it (#3348): its ticks, its previous and
         // next buttons, and its value beside it.
-        presentation { showTicks, showControls, showValue, width, height }
+        presentation { showTicks, showControls, showValue, rotateTickLabels, width, height }
         planner: Props,
     }
 }

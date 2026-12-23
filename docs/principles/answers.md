@@ -419,8 +419,8 @@ expectedFailures:
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
     cells:
-        ref: "#2991"
-        reason: "numResponses is unknown; no warning at a forAnswer naming what isn't an answer (#3686)"
+        ref: "#3686"
+        reason: "no warning at a forAnswer naming what isn't an answer"
         fails:
             - 'after the load: no warning at "forAnswer=\"$m\"'
             - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
@@ -947,27 +947,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$t.currentResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-    cells:
-        ref: "#4551"
-        reason: "an index after the one response is refused"
-        fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (typeMath): c shows"
-            - "after step 1 (typeMath): s shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -1003,28 +982,13 @@ expectedFailures:
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
     cells:
         ref: "#4551"
-        reason: "an index after the one response is refused"
+        reason: "the index is read now, but after a choice or a submit the entry it gives isn't the one the choices selected give"
         fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (choose): c shows"
-            - "after step 1 (choose): s shows"
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (choose): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): c shows"
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 3 (reload): c shows"
-            - "after step 3 (reload): s shows"
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 3 (reload): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.submittedResponse[2]"'
+            - 'after step 1 (choose): c shows'
+            - 'after step 2 (submit): c shows'
+            - 'after step 2 (submit): s shows'
+            - 'after step 3 (reload): c shows'
+            - 'after step 3 (reload): s shows'
 ```
 
 ```yaml case
@@ -3311,13 +3275,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
+        reason: "a point's xs as an answer's content (q17) isn't compared as the list it is"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
-            - "after step 70 (submit): $q13.creditAchieved is"
-            - "after step 74 (submit): $q14.creditAchieved is"
-            - "after step 84 (submit): $q17.creditAchieved is [0], expected 1"
-            - "after step 115 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that"
+            - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
 ```
 
 ```yaml case
@@ -4789,15 +4749,6 @@ steps:
     - { do: submit, name: c6, expect: {} }
     - { do: submit, name: e6, expect: {} }
     - { do: submit, name: sec2.s6, expect: { showsOf: [{ name: p1, shows: "x 1 1 | x 1 1 | x 1 1 | x 1 1" }, { name: p2, shows: "3 1 1 | 3 1 1 | 3 1 1 | 3 1 1" }, { name: p3, shows: "3 1 1 | 3 1 1 | 3 1 1 | 3 1 1" }, { name: p4, shows: "(1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1" }, { name: p5, shows: "(1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1" }, { name: p6, shows: "x 1 1 | x 1 1 | x 1 1 | x 1 1" }, { name: nr, shows: "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
-        fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
-            - "after the load: nr shows"
-            - "after step 11 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
@@ -4995,19 +4946,6 @@ steps:
     - { do: submit, name: d6, expect: {} }
     - { do: submit, name: e6, expect: {} }
     - { do: submit, name: sec2.s6, expect: { showsOf: [{ name: p1, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }, { name: p2, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p3, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }, { name: p4, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p5, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p6, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: nr, shows: "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award whose <when> holds an element is refused (#3705, ADR 0130: each copy needs its own instance of what the when holds), and a submit then lands on its error box"
-        fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d3\"><award copy=\"$bw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d5\"><award copy=\"$bw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c6\"><award copy=\"$aw6\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d6\"><award copy=\"$bw6\"'
-            - "after the load: nr shows"
-            - "after step 12 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
@@ -5243,8 +5181,8 @@ expect:
         - { level: error, marks: <Award name="aw4" copyWithState="$aw"/>, code: doenet-e0002 }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "the answer, which has nothing to check, draws as an answer with its button, where an empty box is expected"
+        ref: "ADR 0130"
+        reason: "an answer whose awards are all unknown tags draws as an answer with its button, where the JavaScript core draws only its input"
         fails:
             - "after the load: shows"
 ```

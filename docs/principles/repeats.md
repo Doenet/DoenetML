@@ -419,6 +419,19 @@ expectedFailures:
 ```
 
 ```yaml case
+name: extends of and references to points three repeats deep in graphs
+doenetML: |
+    <repeatForSequence from="-10" to="5" step="15" name="r1" valueName="n"><graph><repeatForSequence from="-5" to="5" step="10" name="r2" valueName="m"><repeatForSequence from="1" to="2" name="r3" valueName="l"><point name="A">($l+$n, $m)</point></repeatForSequence></repeatForSequence></graph></repeatForSequence>
+    <graph><point extend="$r1[1].r2[1].r3[1].A" name="c1"/><point extend="$r1[2].r2[2].r3[1].A" name="c7"/></graph>
+    <p>$r1[1].r2[2].r3[2].A $r1[2].r2[1].r3[2].A</p>
+expect:
+    shows: "[graph: point, point, point, point] [graph: point, point, point, point] [graph: point, point] (-8, 5) (7, -5)"
+    references:
+        - { ref: "$c1", value: "(-9,-5)" }
+        - { ref: "$c7", value: "(6,5)" }
+```
+
+```yaml case
 name: an iteration taken by an index from an input is shown in an m, and follows the input
 doenetML: |
     <mathInput name="n" prefill="3" />
@@ -664,6 +677,79 @@ expectedFailures:
         fails:
             - "after step 5 (typeMath): $r[2].ans.creditAchieved is"
             - "after step 5 (typeMath): $r[2].ans.submittedResponse is"
+```
+
+```yaml case
+name: two repeats of answers taken to none, and brought back in the other order after a reload, keep their own answers
+doenetML: |
+    <section name="s1"><mathInput name="n" prefill="2"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></section>
+    <section name="s2"><mathInput name="n" prefill="2"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">3$v</answer></repeatForSequence></section>
+expect: { shows: "[2] [answer], [answer] [2] [answer], [answer]" }
+steps:
+    - { do: typeMath, name: "s1.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "s1.r[1].ans", expect: {} }
+    - { do: typeMath, name: "s1.r[2].ans", value: "4", expect: {} }
+    - { do: submit, name: "s1.r[2].ans", expect: {} }
+    - { do: typeMath, name: "s2.r[1].ans", value: "3", expect: {} }
+    - { do: submit, name: "s2.r[1].ans", expect: {} }
+    - { do: typeMath, name: "s2.r[2].ans", value: "6", expect: {} }
+    - { do: submit, name: "s2.r[2].ans", expect: {} }
+    - { do: typeMath, name: s1.n, value: "0", expect: {} }
+    - { do: typeMath, name: s2.n, value: "0", expect: { shows: "[0] [0]" } }
+    - { do: reload, expect: { shows: "[0] [0]" } }
+    - { do: typeMath, name: s2.n, value: "2", expect: {} }
+    - do: typeMath
+      name: s1.n
+      value: "2"
+      expect:
+          shows: "[2] [answer], [answer] [2] [answer], [answer]"
+          references:
+              - { ref: "$s1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$s1.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$s2.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$s2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$s1.r[2].ans.submittedResponse", value: 4 }
+              - { ref: "$s2.r[2].ans.submittedResponse", value: 6 }
+expectedFailures:
+    cells:
+        ref: "#3795"
+        reason: "iterations withheld at the reload come back never submitted"
+        fails:
+            - "after step 13 (typeMath): $s1.r[1].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s1.r[2].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s2.r[1].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s2.r[2].ans.creditAchieved is"
+            - "after step 13 (typeMath): $s1.r[2].ans.submittedResponse is"
+            - "after step 13 (typeMath): $s2.r[2].ans.submittedResponse is"
+```
+
+```yaml case
+name: answers in nested repeats keep their credit through a reload
+doenetML: |
+    <mathInput name="n1" prefill="1"/><mathInput name="n2" prefill="1"/>
+    <repeatForSequence valueName="v1" length="$n1" name="r1"><repeatForSequence valueName="v2" length="$n2" name="r2"><answer name="ans">$v1+10$v2</answer></repeatForSequence></repeatForSequence>
+expect: { shows: "[1] [1] [answer]" }
+steps:
+    - { do: typeMath, name: "r1[1].r2[1].ans", value: "11", expect: {} }
+    - { do: submit, name: "r1[1].r2[1].ans", expect: {} }
+    - { do: typeMath, name: n1, value: "2", expect: {} }
+    - { do: typeMath, name: "r1[2].r2[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "r1[2].r2[1].ans", expect: {} }
+    - { do: typeMath, name: n2, value: "2", expect: {} }
+    - { do: typeMath, name: "r1[1].r2[2].ans", value: "21", expect: {} }
+    - { do: submit, name: "r1[1].r2[2].ans", expect: {} }
+    - { do: typeMath, name: "r1[2].r2[2].ans", value: "22", expect: {} }
+    - { do: submit, name: "r1[2].r2[2].ans", expect: {} }
+    - do: reload
+      expect:
+          shows: "[2] [2] [answer], [answer], [answer], [answer]"
+          references:
+              - { ref: "$r1[1].r2[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[2].r2[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[1].r2[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[2].r2[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r1[1].r2[2].ans.submittedResponse", value: 21 }
+              - { ref: "$r1[2].r2[1].ans.submittedResponse", value: 12 }
 ```
 
 ```yaml case
@@ -1057,6 +1143,88 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"v\" indexName=\"i\">[$i: $v]</repeat>"'
+```
+
+```yaml case
+name: a name after a repeat's value, in a list, reports nothing more when the repeat's for is the error, and with a type written is an error of its own
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <text name="t">a</text><list name="l">1 a</list>
+    <p><repeat for="1 $t" valueName="d"><list>$d.P</list></repeat></p>
+    <p><repeat for="$l" type="text" valueName="e"><list>$e.P</list></repeat></p>
+expect:
+    diagnostics:
+        - { level: error, marks: for="1 $t", code: doenet-e0081 }
+        - { level: error, marks: $e.P, quotes: [$e.P], code: doenet-e0106 }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "a type written on a repeat doesn't convert: e0081 at its for, and nothing at `$e.P`"
+        fails:
+            - 'after the load: no error at "$e.P" quoting ["$e.P"]'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$l\""'
+    cells:
+        ref: "#3826"
+        reason: "type on a repeat is refused, and a name after the value is an unknown property"
+        fails:
+            - 'after the load: no error at "$e.P" quoting ["$e.P"]'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$l\" type=\"text\" valueName=\"e\"><list>$e.P</list></repeat>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.P"'
+```
+
+```yaml case
+name: a type written on a repeat converts an empty list of another type, which makes no iterations
+principle: LISTS-1.8
+doenetML: |
+    <list name="tl" type="text"/><list name="ml" type="math"/><list name="e"/>
+    <p>[<repeat for="$tl" type="math" valueName="v"><point extend="$v"/></repeat>]</p>
+    <p>[<repeat for="$ml" type="text" valueName="w"><point extend="$w"/></repeat>]</p>
+    <p>[<repeat for="$e" type="text" valueName="u"><point extend="$u"/></repeat>]</p>
+expect: { shows: "[] [] []" }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "a type written on a repeat doesn't convert: e0081 at each for"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$tl\""'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$ml\""'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$e\""'
+    cells:
+        ref: "#4577"
+        reason: "a repeat over an empty list of texts stops the load"
+        fails:
+            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
+```
+
+```yaml case
+name: a repeat's for holding a reference that names nothing gives only the reference's error, whatever type says
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.7]
+doenetML: |
+    <list name="e"/>
+    <group name="g">$nothing</group>
+    <repeat for="$nothing" type="text" valueName="v"><point extend="$v"/></repeat>
+    <repeat for="$g" type="text" valueName="x"><point extend="$x"/></repeat>
+    <repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat>
+expect:
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "a type written on a repeat doesn't convert: e0081 at the for of the empty list and the blank"
+        fails:
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$e $nothing\""'
+    cells:
+        ref: "#3825"
+        reason: "a repeat's for of a reference that names nothing, of a group or of two references is refused"
+        fails:
+            - 'after the load: no error at "$nothing"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nothing\" type=\"text\" valueName=\"v\"><point extend=\"$v\"/></repeat>"'
+            - 'after the load: unexpected error doenet-w0104 at "<repeat for=\"$g\" type=\"text\" valueName=\"x\"><point extend=\"$x\"/></repeat>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e $nothing\" type=\"text\" valueName=\"w\"><point extend=\"$w\"/></repeat>"'
 ```
 
 ---

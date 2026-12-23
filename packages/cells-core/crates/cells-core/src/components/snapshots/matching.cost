@@ -1,9 +1,9 @@
-a match groups a premise with its response; a premise in none is a distractor: cells 42 · essential 8 · constant 22 · instrs 11 · components 11
-item feedback marks the premises matched wrong, just after a submission: cells 93 · essential 14 · constant 28 · instrs 49 · components 15
-nothing matched earns nothing; matchPartial false is all or nothing: cells 36 · essential 7 · constant 18 · instrs 10 · components 8
-one match per premise replaces the last; matched is 0 to unmatch: cells 36 · essential 7 · constant 18 · instrs 10 · components 8
-matches names correct responses, several with allowMultipleMatches: cells 39 · essential 7 · constant 21 · instrs 10 · components 7
-a hidden premise takes no part: cells 36 · essential 7 · constant 18 · instrs 10 · components 8
-shuffled, the orders are permutations drawn at load: cells 54 · essential 8 · constant 34 · instrs 11 · components 11
-a disabled matching takes no match: cells 30 · essential 6 · constant 14 · instrs 9 · components 5
-a matching's own showCorrectness hides its item feedback: cells 107 · essential 20 · constant 34 · instrs 50 · components 17
+a match groups a premise with its response; a premise in none is a distractor: cells 43 · essential 8 · constant 23 · instrs 11 · components 11
+item feedback marks the premises matched wrong, just after a submission: cells 94 · essential 14 · constant 29 · instrs 49 · components 15
+nothing matched earns nothing; matchPartial false is all or nothing: cells 37 · essential 7 · constant 19 · instrs 10 · components 8
+one match per premise replaces the last; matched is 0 to unmatch: cells 37 · essential 7 · constant 19 · instrs 10 · components 8
+matches names correct responses, several with allowMultipleMatches: cells 40 · essential 7 · constant 22 · instrs 10 · components 7
+a hidden premise takes no part: cells 37 · essential 7 · constant 19 · instrs 10 · components 8
+shuffled, the orders are permutations drawn at load: cells 55 · essential 8 · constant 35 · instrs 11 · components 11
+a disabled matching takes no match: cells 31 · essential 6 · constant 15 · instrs 9 · components 5
+a matching's own showCorrectness hides its item feedback: cells 108 · essential 20 · constant 35 · instrs 50 · components 17

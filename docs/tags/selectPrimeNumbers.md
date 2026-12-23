@@ -83,6 +83,34 @@ expect:
         - { level: error, marks: <selectPrimeNumbers from="30" to="10"/> }
 ```
 
+```yaml case
+name: primes excluded are never selected, and with nothing written every prime from 2 to 100 may be, made certain by selecting every prime left
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectPrimeNumbers from="9" to="39" exclude="19" numToSelect="7" sort/></p>
+    <p><selectPrimeNumbers from="1020" to="1050" exclude="1031 1049" numToSelect="3" sort/></p>
+    <p><selectPrimeNumbers numToSelect="25" sort/></p>
+    <p>a<selectPrimeNumbers from="9" to="39" exclude="19" numToSelect="8"/>b</p>
+    <p>c<selectPrimeNumbers from="1020" to="1050" exclude="1031 1049" numToSelect="4"/>d</p>
+variants: [1, 2]
+expect:
+    shows: "11, 13, 17, 23, 29, 31, 37 1021, 1033, 1039 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97 a⟦⟧b c⟦⟧d"
+    diagnostics:
+        - { level: error, marks: <selectPrimeNumbers from="9" to="39" exclude="19" numToSelect="8"/> }
+        - { level: error, marks: <selectPrimeNumbers from="1020" to="1050" exclude="1031 1049" numToSelect="4"/> }
+```
+
+```yaml case
+name: primes are selected from large ranges
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectPrimeNumbers from="999980" to="1000000"/> <selectPrimeNumbers from="999950" to="1000000" numToSelect="5" sort/></p>
+    <p><samplePrimeNumbers from="99985" to="99990" numSamples="2"/></p>
+    <p><selectPrimeNumbers name="s" numToSelect="100" to="1000000"/></p><p>$s.numItems</p>
+variants: [1, 2]
+expect: { shows: "999983 999953, 999959, 999961, 999979, 999983 99989, 99989 «s» 100" }
+```
+
 ### selectPrimeNumbers.like-select-from-sequence: several primes, combinations and order, as `<selectFromSequence>` takes them
 
 **Statement.** `numToSelect`, `withReplacement`, `excludeCombinations` and `sort` act on the
@@ -135,28 +163,122 @@ expectedFailures:
 ```
 
 ```yaml case
+name: combinations are left out in the order written, with _ at any place, beside values of exclude that aren't primes of the range
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectPrimeNumbers name="a" numToSelect="2" from="1020" to="1050" exclude="19 1031 1036 1037 1038 1049 1050 1061" excludeCombinations="(1021 1033) (1033 1039) (1039 1021)"/></p>
+    <p><selectPrimeNumbers name="b" numToSelect="3" withReplacement to="3" excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2) (5 2 2) (2 2 2) (2 2 _)"/></p>
+    <p><selectPrimeNumbers name="c" numToSelect="4" withReplacement from="3" to="11" excludeCombinations="(3 _ _ _) (_ 5 _ _) (_ _ 7 _) (_ _ _ 11)"/></p>
+    <p><selectPrimeNumbers name="d" numToSelect="3" to="5" excludeCombinations="(2 _ _) (_ 3 _) (_ _ 5)"/></p>
+    <p><boolean>($a[1] = 1021 and $a[2] = 1039) or ($a[1] = 1033 and $a[2] = 1021) or ($a[1] = 1039 and $a[2] = 1033)</boolean> <boolean>not (($b[1] = 2 and $b[2] = 2) or ($b[1] = 2 and $b[3] = 2) or ($b[2] = 2 and $b[3] = 2))</boolean> <boolean>$c[1] != 3 and $c[2] != 5 and $c[3] != 7 and $c[4] != 11</boolean> <boolean>$d[1] != 2 and $d[2] != 3 and $d[3] != 5 and $d[1] != $d[2] and $d[1] != $d[3] and $d[2] != $d[3]</boolean></p>
+variants: [1, 2, 3, 4, 5, 6, 7, 8]
+expect: { shows: "«a» «b» «c» «d» true true true true" }
+```
+
+```yaml case
+name: ten primes each left out at its own place are all different, none in its place
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectPrimeNumbers name="s" numToSelect="10" to="30" excludeCombinations="(2 _ _ _ _ _ _ _ _ _) (_ 3 _ _ _ _ _ _ _ _) (_ _ 5 _ _ _ _ _ _ _) (_ _ _ 7 _ _ _ _ _ _) (_ _ _ _ 11 _ _ _ _ _) (_ _ _ _ _ 13 _ _ _ _) (_ _ _ _ _ _ 17 _ _ _) (_ _ _ _ _ _ _ 19 _ _) (_ _ _ _ _ _ _ _ 23 _) (_ _ _ _ _ _ _ _ _ 29)"/></p>
+    <p><sort>$s</sort> <boolean>$s[1] != 2 and $s[2] != 3 and $s[3] != 5 and $s[4] != 7 and $s[5] != 11 and $s[6] != 13 and $s[7] != 17 and $s[8] != 19 and $s[9] != 23 and $s[10] != 29</boolean></p>
+# with the combinations ignored, ten primes selected would have none in its place about one time in three, so eight variants
+variants: [1, 2, 3, 4, 5, 6, 7, 8]
+expect: { shows: "«s» 2, 3, 5, 7, 11, 13, 17, 19, 23, 29 true" }
+expectedFailures:
+    cells:
+        ref: "#4638"
+        reason: "more than 60 values and combinations' entries left out is refused (cells-unsupported)"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - "after the load (variant 3): shows"
+            - "after the load (variant 4): shows"
+            - "after the load (variant 5): shows"
+            - "after the load (variant 6): shows"
+            - "after the load (variant 7): shows"
+            - "after the load (variant 8): shows"
+            - 'unexpected error cells-unsupported at "<selectPrimeNumbers name=\"s\"'
+            - 'unexpected error cells-boxed-referent at "<sort>$s</sort>"'
+```
+
+```yaml case
+principle: [CHOICES-2.5, DIAGNOSTICS-2.2]
+name: with numToSelect from another selection, as many primes as it picks, and an index past this variant's count a blank, with an info
+doenetML: |
+    <variantControl numVariants="2"/>
+    <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+    <p><selectPrimeNumbers name="s" to="30" numToSelect="$n"/></p>
+    <p>|$s[2]| $s.numItems</p>
+variants: [1]
+expect:
+    shows: "1 «a» |＿| 1"
+    diagnostics:
+        - level: info
+          marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+        - { level: info, marks: "$s[2]" }
+steps:
+    - do: load
+      variant: 2
+      expect:
+          shows: "3 «b» |«c»| 3"
+          diagnostics:
+              - level: info
+                marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+expectedFailures:
+    js:
+        ref: "#3906"
+        reason: "no info at an index past this variant's count"
+        fails:
+            - 'after the load (variant 1): no info at "$s[2]"'
+    cells:
+        ref: "#3222, #3906"
+        reason: "no info that variants may repeat, and none at an index past this variant's count"
+        fails:
+            - 'no info at "<select name=\"n\">'
+            - 'after the load (variant 1): no info at "$s[2]"'
+```
+
+```yaml case
 name: excludeCombinations may read lists and values that can't change
 doenetML: |
     <setup><list type="number" name="ec">1021 1033</list><number name="e1">1033</number><number name="e2">1039</number><math name="e3">1021</math></setup>
     <p><selectPrimeNumbers numToSelect="2" name="s" from="1020" to="1050" exclude="1031 1049" excludeCombinations="$ec ($e1 1039) ($e2 $e3)"/></p>
     <p><boolean>($s[1] = 1033 and $s[2] = 1021) or ($s[1] = 1021 and $s[2] = 1039) or ($s[1] = 1039 and $s[2] = 1033)</boolean></p>
-variants: [1, 2, 3]
+    <p><selectPrimeNumbers numToSelect="2" from="1020" to="1034" exclude="1031" excludeCombinations="$ec"/></p>
+variants: [1, 2, 3, 4, 5, 6, 7, 8]
+# the list written bare is one combination, which leaves one order of two primes
 expect:
-    shows: "«s» true"
+    shows: "«s» true 1033, 1021"
     diagnostics:
         - level: info
           marks: <selectPrimeNumbers numToSelect="2" name="s" from="1020" to="1050" exclude="1031 1049" excludeCombinations="$ec ($e1 1039) ($e2 $e3)"/>
+        - level: info
+          marks: <selectPrimeNumbers numToSelect="2" from="1020" to="1034" exclude="1031" excludeCombinations="$ec"/>
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "one info in the document, at its first such selection only"
+        fails:
+            - 'no info at "<selectPrimeNumbers numToSelect=\"2\" from=\"1020\" to=\"1034\"'
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'no info at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case
-name: sort orders the primes selected, and doesn't stop the count of unique variants
+name: sort orders the primes selected, false in any case leaves them as selected, and sort doesn't stop the count of unique variants
 doenetML: |
     <p><selectPrimeNumbers name="a" to="13" numToSelect="5" sort/></p>
     <p><selectPrimeNumbers name="b" to="13" numToSelect="5" sort="true"/></p>
     <p><selectPrimeNumbers name="c" to="13" numToSelect="5" sort="decreasing"/></p>
     <p><boolean>$a[1] &lt; $a[2] and $a[2] &lt; $a[3] and $a[3] &lt; $a[4] and $a[4] &lt; $a[5]</boolean> <boolean>$b[1] &lt; $b[2] and $b[2] &lt; $b[3] and $b[3] &lt; $b[4] and $b[4] &lt; $b[5]</boolean> <boolean>$c[1] > $c[2] and $c[2] > $c[3] and $c[3] > $c[4] and $c[4] > $c[5]</boolean></p>
+    <p><selectPrimeNumbers name="t" to="30" numToSelect="10" sort="false"/> <boolean>$t[1] &lt; $t[2] and $t[2] &lt; $t[3] and $t[3] &lt; $t[4] and $t[4] &lt; $t[5] and $t[5] &lt; $t[6] and $t[6] &lt; $t[7] and $t[7] &lt; $t[8] and $t[8] &lt; $t[9] and $t[9] &lt; $t[10]</boolean></p>
+    <p><selectPrimeNumbers name="u" to="30" numToSelect="10" sort="  FALSE  "/> <boolean>$u[1] &lt; $u[2] and $u[2] &lt; $u[3] and $u[3] &lt; $u[4] and $u[4] &lt; $u[5] and $u[5] &lt; $u[6] and $u[6] &lt; $u[7] and $u[7] &lt; $u[8] and $u[8] &lt; $u[9] and $u[9] &lt; $u[10]</boolean></p>
 variants: [1, 2, 3]
-expect: { shows: "«a» «b» «c» true true true" }
+# with sort false, in any case and with spaces, ten primes selected in increasing order by chance is one in 10!
+expect: { shows: "«a» «b» «c» true true true «t» false «u» false" }
 expectedFailures:
     js:
         ref: "#3888"
@@ -185,6 +307,13 @@ doenetML: |
     <p>$s.numItems $t.numItems</p>
 variants: [1, 2, 3]
 expect: { shows: "«s» «t» «u» 2, 2, 2 true true true 3 2" }
+```
+
+```yaml case
+name: a sampler never draws an excluded prime
+doenetML: <p><samplePrimeNumbers from="17" to="23" exclude="17 23" numSamples="3"/></p>
+variants: [1, 2, 3]
+expect: { shows: "19, 19, 19" }
 ```
 
 ### selectPrimeNumbers.sample-redraws: a sampler draws again when what it reads changes, or when resampled
@@ -320,4 +449,56 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«≠a»" }
+```
+
+```yaml case
+name: a sampler draws again when its numSamples changes, and its exclude may read an input's list (five primes up to 10000, so a repeat by chance is negligible)
+doenetML: |
+    <mathInput name="n" prefill="5"/>
+    <mathInput list prefill="2, 3, 5" name="ex"/>
+    <list type="math" name="ml">$ex.list</list>
+    <p name="p"><samplePrimeNumbers name="s" to="10000" numSamples="$n"/></p>
+    <p name="q">$s[1] $s[2] $s[3] $s[4] $s[5]</p>
+    <p name="r"><samplePrimeNumbers to="7" exclude="$ml" numSamples="3"/></p>
+expect:
+    showsOf:
+        - { name: q, shows: "«a»" }
+        - { name: r, shows: "7, 7, 7" }
+steps:
+    - do: typeMath
+      name: n
+      value: "6"
+      expect:
+          showsOf:
+              - { name: q, shows: "«≠a»" }
+              - { name: r, shows: "7, 7, 7" }
+    - do: typeMath
+      name: ex
+      value: "2, 3, 7"
+      expect:
+          showsOf:
+              - { name: r, shows: "5, 5, 5" }
+expectedFailures:
+    cells:
+        ref: "#3011, #2996"
+        reason: "a sampler's numSamples may not read an input (cells-banned), and a math input has no prop list, so the exclude reads nothing"
+        fails:
+            - "after the load: r shows"
+            - "after step 1 (typeMath): q shows"
+            - "after step 1 (typeMath): r shows"
+            - "after step 2 (typeMath): r shows"
+            - 'unexpected error cells-unknown-prop at "$ex.list"'
+            - 'unexpected error cells-banned at "<samplePrimeNumbers name=\"s\" to=\"10000\" numSamples=\"$n\"/>"'
+```
+
+```yaml case
+name: with variantDeterminesSeed, prime samplers in a repeat draw the same on every load in a variant, and others in another (five primes up to 10000, so a repeat by chance is negligible)
+doenetML: |
+    <setup><sequence length="5" name="q"/></setup>
+    <p><repeat for="$q"><samplePrimeNumbers to="10000" variantDeterminesSeed/></repeat></p>
+variants: [1]
+expect: { shows: "«a»" }
+steps:
+    - { do: load, expect: { shows: "«a»" } }
+    - { do: load, variant: 2, expect: { shows: "«≠a»" } }
 ```
