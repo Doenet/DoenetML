@@ -14,7 +14,6 @@
         "reason": "a math input's attributes aren't props, and prefillLatex is unsupported",
         "fails": [
             "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$mi1.prefill",
             "unexpected error cells-unknown-prop at \"$mi1.functionSymbols"
         ]
     },

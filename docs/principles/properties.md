@@ -609,15 +609,6 @@ expectedFailures:
         ref: "#4378, #4587"
         reason: "a property after a list's entry, $ml[2].latex, is refused as too deep, an index from an input gives an info at each chain, and a list of points read whole is several cells"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$ml[2].latex.text"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$s[2].value.latex"'
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'

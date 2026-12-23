@@ -11,10 +11,6 @@
         "ref": "#2996",
         "reason": "cells-unsupported-attribute: attribute 'parseScientificNotation' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/odeSystem.mdx#d883770cd9": {
-        "ref": "#3163",
-        "reason": "cells-unsupported: unsupported: prefill=\"$dvar.value\": a prefill reference must name a value that is not computed"
-    },
     "reference/odeSystem.mdx#eb3c87e597": {
         "ref": "#2996",
         "reason": "cells-unsupported-attribute: attribute 'parseScientificNotation' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"

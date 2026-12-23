@@ -1,9 +1,4 @@
 {
-    "reference/triggerSet.mdx#46aa0b040a": {
-        "ref": "#2984",
-        "reason": "no label property from labelIsName",
-        "fails": ["after the load: $changeStuff.label is"]
-    },
     "reference/triggerSet.mdx#8ca10dafb1": {
         "ref": "#4102, #2983",
         "reason": "a line's equation has no value and can never take a change, and a circle has no styleNumber property; and its styleNumber, now read, can't take an updateValue's change (doenet-w0223)",

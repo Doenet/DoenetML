@@ -22,40 +22,38 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `principles/copies.md` "a copy of a name in a case is made again from that case after a reload": the refusal is lifted, but after step 1 (typeMath) it shows `m: [7] m: [7]`, expected `m: [1] m: [7]` | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
-| `principles/visibility.test.ts` under exam flags, for `copies.md` "a copy of a name in a case…" and both "a copy made as its source's case changes…" cases: "2 branches of a `<conditionalContent>` at once (at most 1)" | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
-| `principles/diagnostics.md` "a collect from a case not made is an info that follows the case" and `tags/collect.md` "a graph in a case is collected while the case is shown": `cells-unsupported`, a `<section>` (a `<graph>`) in a branch interface, at the conditional | fe6d97f42 | stream 21 | routed | 2026-12-23 18:50, 28cae2274 |
-| `principles/lists.md` "a collect of values is read as its entries by each kind of parent", "hidden content between an entry and its list…" and `principles/values.md` "a list of two repeats keeps each iteration's display settings": `cells-unsupported`, "a `<repeat>`, `<collect>` or `<sequence>` whose count a value gives beside other items of a typed `<list>`…" | 49ea8d781 (#4176) | stream 11 | routed | 2026-12-23 18:50, 28cae2274 |
-| `principles/references.md` "names in a list are reached through an extend of a group holding it…": `cells-arity-mismatch` at `<list name="ne" extend="$nl"/>` ("expects 1 cell(s) but the reference supplies 33") | 49ea8d781 (#4176) | stream 11 | routed | 2026-12-23 18:50, 28cae2274 |
-| `principles/actions.md` "what is chained to an action runs though the action hid its own case": the refusal is lifted, but each step has `doenet-w0223` ("this `<updateValue>` changes nothing…") with no node | 64be4adfb | stream 4 (stream 9 retired; its note: the cloned `<updateValue>` has no node, and refuse.rs's by-action branch warns w0223 for it) | routed | 2026-12-23 18:50, 28cae2274 |
-| `principles/choices.md` "a case or option that copies one it is in is a cycle, an error, and the rest loads": does not load (wasm "memory access out of bounds"; natively a stack overflow) | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
-| `principles/choices.md` "a name after a tag made from a select is its property…": step 1 (load) is "the core planned an element it cannot build (a core bug): a `<math>` that was never parsed" | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
-| `principles/choices.md` "with large parameters, a count is rounded up only within their floating point…": `<sequence to="1000+0.3" step="0.1">` is refused ("more than 1000 numbers"), and `$f[1]` is blank | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
-| `principles/copies.md` "a copy of a math's value keeps how the math was simplified…": `<math copy="$m.value"/>` is now refused ("a prop that is not one value"), where only `$mc.simplify` was | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 18:50, 28cae2274 |
-| `principles/inheritance.md` "a function drawn as text is in its paragraph's text color…": `e` renders in `#D4042D`, expected black | between d24e284c9 and 96b477036 (candidates 1d65cb7fb, 7a3e384d8) | stream 13 (styles) | routed | 2026-12-23 18:50, 28cae2274 |
-| `principles/runCase.test.ts` (cells) "a whole regular polygon dragged": the self-test expects the drag to throw a `TypeError`, and the drag now runs (`$s.center is [[0,0]], expected "(1,1)"`) | unknown | prototype team | routed | 2026-12-23 18:50, 28cae2274 |
-| `pretext/pretextParity.test.ts`: `guides/check-accessibility.mdx#c7c4ee333c`, `reference/abs.mdx#538eac7456`, `reference/choiceInput.mdx#bec8664973`, `reference/conditionalContent.mdx#7f6f16dcb7`: the graph placeholder's description renders its math as `x^2`, or a blank, or nothing, where the current core gives `x²` and `＿` | 1ac0ff163 (#2952) | session …4mB6Ty5r1jsQFLFz7 | routed | 2026-12-23 18:50, 28cae2274 |
+| About 17 docs examples (`reference/rectangle.mdx:144/302/340/497`, `polygon.mdx:150`, `polyline.mdx:99`, `triangle.mdx:87`, `lineSegment.mdx:120/395/429`, `line.mdx:415`, `point.mdx:843`, `circle.mdx:340`, `vector.mdx:144`, `curve.mdx:562/589`, `intersection.mdx:24/153/182`, `cobwebPolyline.mdx:177`, `parsons.mdx:167`, `tally.mdx#ca714701f7`), and 8 PreTeXt parity rows of the same examples: `cells-arity-mismatch` "prop 'text' of `<p>` expects 1 cell(s) but the reference supplies N", where a list prop (`$rect.vertices`) is in a `<p>` and one of its entries is also placed | b122b5438 (#2982) | stream 3 | routed | 2026-12-23 21:10, b122b5438 |
+| Docs `reference/collect.mdx#f97b8f1e44`, `#072c6f0eb2`, `#3bea1b015a`, `collect.mdx:173`, `group.mdx:21`, `repeat.mdx#fa4317cee1`, `#e3cc8ee8b1`, `repeatForSequence.mdx#2171f68d25`, `#786699b151`: a new `cells-unsupported` warning, "this `<p>`'s text is not known…", at a `<p>` holding a collect, a repeat or a list reference (and w0203 at `$quadraticFunctions`) | likely b122b5438 or cf0c39a34 (#2982) | stream 3 | routed | 2026-12-23 21:10, b122b5438 |
+| cargo `tests/writable.rs` `census`: the golden set as Context counts 613, expected 601 | 287deee84, df56e4f03 or 6d1fb412c | stream 7 | fixing (stream 7's next push) | 2026-12-23 21:10, b122b5438 |
+| `principles/copies.md` "a copy of a name in a case is made again from that case after a reload": the refusal is lifted, but after step 1 (typeMath) it shows `m: [7] m: [7]`, expected `m: [1] m: [7]` | fe6d97f42 | stream 21 | owned (after row 176) | 2026-12-23 21:10, b122b5438 |
+| `principles/visibility.test.ts` under exam flags, for `copies.md` "a copy of a name in a case…" and both "a copy made as its source's case changes…" cases: "2 branches of a `<conditionalContent>` at once (at most 1)" | fe6d97f42 | stream 21 | owned (after row 176) | 2026-12-23 21:10, b122b5438 |
+| `principles/diagnostics.md` "a collect from a case not made is an info that follows the case" and `tags/collect.md` "a graph in a case is collected while the case is shown": `cells-unsupported`, a `<section>` (a `<graph>`) in a branch interface, at the conditional | fe6d97f42 | stream 21 | owned (after row 176) | 2026-12-23 21:10, b122b5438 |
+| `principles/lists.md` "a collect of values is read as its entries by each kind of parent", "hidden content between an entry and its list…" and `principles/values.md` "a list of two repeats keeps each iteration's display settings": `cells-unsupported`, "a `<repeat>`, `<collect>` or `<sequence>` whose count a value gives beside other items of a typed `<list>`…" | 49ea8d781 (#4176) | stream 11 | routed | 2026-12-23 21:10, b122b5438 |
+| `principles/actions.md` "what is chained to an action runs though the action hid its own case": the refusal is lifted, but each step has `doenet-w0223` ("this `<updateValue>` changes nothing…") with no node | 64be4adfb | stream 4 (stream 9 retired; its note: the cloned `<updateValue>` has no node, and refuse.rs's by-action branch warns w0223 for it) | routed | 2026-12-23 21:10, b122b5438 |
+| `principles/answers.md` "before the first submission, a boolean response is a blank, and a boolean made from it is false": the refusal is lifted, but the response shows `false` where ＿ is expected, and its fifth reading is `⟦⟧` | likely 54701d908 or c1494942e | unassigned | to bisect | 2026-12-23 21:10, b122b5438 |
+| `principles/copies.md` "a copy of an extend of a list pastes the list…": the arity refusal is lifted, but after step 4 (typeMath) the values typed don't arrive (`b, w` where `b, q` is expected; `1, 2, ＿` where `1, 2 9, 2` is expected) | likely 287deee84 or 43c30ab88 | unassigned | to bisect | 2026-12-23 21:10, b122b5438 |
+| `principles/choices.md` "a case or option that copies one it is in is a cycle, an error, and the rest loads": does not load (wasm "memory access out of bounds"; natively a stack overflow) | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 21:10, b122b5438 |
+| `principles/choices.md` "a name after a tag made from a select is its property…": step 1 (load) is "the core planned an element it cannot build (a core bug): a `<math>` that was never parsed" | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 21:10, b122b5438 |
+| `principles/choices.md` "with large parameters, a count is rounded up only within their floating point…": `<sequence to="1000+0.3" step="0.1">` is refused ("more than 1000 numbers"), and `$f[1]` is blank | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 21:10, b122b5438 |
+| `principles/copies.md` "a copy of a math's value keeps how the math was simplified…": `<math copy="$m.value"/>` is now refused ("a prop that is not one value"), where only `$mc.simplify` was | between d24e284c9 and 96b477036 | unassigned | to bisect | 2026-12-23 21:10, b122b5438 |
+| `principles/inheritance.md` "a function drawn as text is in its paragraph's text color…": `e` renders in `#D4042D`, expected black | between d24e284c9 and 96b477036 (candidates 1d65cb7fb, 7a3e384d8) | stream 13 (styles) | routed | 2026-12-23 21:10, b122b5438 |
+| `principles/runCase.test.ts` (cells) "a whole regular polygon dragged": the self-test expects the drag to throw a `TypeError`, and the drag now runs (`$s.center is [[0,0]], expected "(1,1)"`) | unknown | prototype team | routed | 2026-12-23 21:10, b122b5438 |
 
-## Reported by streams, to confirm in pass 14
+## Confirmed fixed in pass 14 (b122b5438)
 
-Several streams report these on fresh builds of the tip. The integrator lists them now, and pass 14
-confirms, bisects and routes them.
+These streams' reports pass on a fresh build of b122b5438: clippy (`-D warnings`); the sir.doenet
+census; `view.rs` (withheld content, image license); `schema.rs` gaps; `selection_reads.rs` and
+`tags/selectFromSequence.md` "fixed read from an input…"; `plan_ctx_grows_deliberately`; the
+`focused` reds in `live.rs`, `replay.rs` and `safe_edits.rs` (77350479d); `lists_triage.rs`;
+`principles/types.md` "a type in another case…" and the select w0145/e0099 (no drift); the
+`references.md` arity mismatch (a2fe4c631, stream 11); the 4 PreTeXt graph-description rows (they
+pass now). Not checked by the integrator: `doenetml-core`'s `bridgeAsView.test.ts` (stream 12's
+report).
 
-| Test or case | Likely since | Reported by | Status |
-| --- | --- | --- | --- |
-| clippy `redundant_guards` at `program/vector.rs:2533` (`Some(f) if f == 0.0`) | eea3f088f | streams 3, 9 | likely fixed in 67a229cc0 |
-| `tests/writable.rs` `census`: sir.doenet Context 2797 vs 2787 (and writable 893 vs ≤ 890) | eea3f088f (a math input follows its prefill) | streams 1, 2, 4, 9, 13, 19, 21 | re-recorded in ddb342f9f, per stream 7 |
-| `tests/writable.rs` `census`: the golden set counts 613 to 615 vs 601 | 287deee84, df56e4f03 or 6d1fb412c | streams 2, 7 | stream 7's next push, per stream 4 |
-| `tests/view.rs` `a_reference_into_withheld_content_is_withheld` (`$h.title` of a withheld hint drawn as a text) and `an_image_sends_its_author_and_license` (licenses `[]`) | e06cf8a12 | streams 2, 7, 11, 13, 19, 20, 21 | to route |
-| `tests/schema.rs` `every_gap_from_the_current_core_is_listed`: `line.variables` and `point.value` are no gaps any more | others' work on the tip | streams 2, 13, 21 | to prune (`SCHEMA_GAPS_PRUNE=1`) |
-| `tests/selection_reads.rs` `a_value_drawn_with_fixed_written_takes_a_write_while_it_is_false` (`["5","6","1, 7"]` vs `["5","8","1, 7"]`) | unknown | streams 2, 13, 19, 20 | to bisect |
-| lib `components::tests::plan_ctx_grows_deliberately` (`PlanCtx` has 161 methods, 160 recorded) | 6e5618050 or 84b7216b7 | streams 13, 18 | to route |
-| `tests/live.rs` `pruning_saves_the_same_state`, `tests/replay.rs` `a_session_saved_and_restored_ends_where_it_left_off`, `tests/safe_edits.rs` `every_edit_called_safe_restores_every_students_work` (`booleanInput.focused`) | ab2a51fee (the `focused` prop) | streams 4, 13, 19 | to route (stream 17) |
-| `tests/lists_triage.rs` `a_plain_math_input_bound_to_a_list_is_bound_to_a_blank` (shows `1, 2`, expected `＿`) | unknown (input work) | stream 19 | to bisect |
-| `doenetml-core` `test/bridgeAsView.test.ts` "labels a component by its name" (`the Second` vs `the second`) | unknown | stream 12 | to bisect |
-| `tags/selectFromSequence.md` "fixed read from an input refuses a write while true and takes one while false": w0203, shows `[]` where `[6]` is expected | the case came with main (125f329fc) or #4641 | stream 3 | to classify |
-| `principles/types.md` "a type in another case is applied, with a warning"; lib `select::spec` and `tags/select.md` "a type that names no type…" (w0145 vs e0099) on fresh builds | unknown | orchestrator, stream 11 | to confirm (it passed here at 00af945df) |
-| docs `collect.mdx#f6d58b6179` drift | addChildren (stream 1's #3013 work) | orchestrator | to confirm |
+The integrator re-recorded these, as their authors meant: the `choices.md` cases whose
+`cells-banned` select extends and copies are now made (ADR 0139, 7d5efee22, at stream 9's
+request); `repeats.md` "a type written on a repeat…" and `values.md` "a boolean input compared with
+a negated comparison…", where one refusal replaced another; and the new `tags/graph.md` case.
 
 ## Regressions a cells marker hides
 

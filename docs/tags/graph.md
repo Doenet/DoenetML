@@ -3420,21 +3420,6 @@ steps:
               m2: { anchor: [-8, 2] }
               m2a: { anchor: [-8, 2] }
               m2b: { anchor: [-5, -4] }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber has no value on a math or its extends"
-        fails:
-            - "after the load: $m1.styleNumber is"
-            - "after the load: $m2.styleNumber is"
-            - "after the load: $m1a.styleNumber is"
-            - "after the load: $m2a.styleNumber is"
-            - "after the load: $m1c.styleNumber is"
-            - "after the load: $m2c.styleNumber is"
-            - "after the load: $m1b.styleNumber is"
-            - "after the load: $m2b.styleNumber is"
-            - "after the load: $m1d.styleNumber is"
-            - "after the load: $m2d.styleNumber is"
 ```
 
 ```yaml case
@@ -3493,33 +3478,22 @@ expectedFailures:
         ref: "#4238, #4237, #4665, #4666"
         reason: "a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the math, and fixLocation doesn't refuse a bound anchor; a drag writes back only the x of an anchor from an input; a math has no draggable property (an error at the reference, and the bound input is false)"
         fails:
-            - "after the load: d2 shows"
             - "after the load: renders item1: positionFromAnchor"
-            - "after step 1 (drag): a1 shows"
-            - "after step 1 (drag): renders item1: anchor"
             - "after step 5 (typeText): renders item1: positionFromAnchor"
             - "after step 6 (typeText): renders item2: positionFromAnchor"
             - "after step 7 (setBoolean): renders item1: movable"
             - "after step 8 (setBoolean): renders item2: movable"
             - "after step 9 (drag): renders item1: anchor"
             - "after step 10 (drag): renders item2: anchor"
-            - "after step 13 (drag): renders item1: anchor"
-            - "after step 15 (setBoolean): renders item1: movable"
-            - "after step 16 (setBoolean): renders item2: movable"
             - "after step 18 (typeMath): renders item2: anchor"
             - "after step 19 (drag): renders item1: anchor"
             - "after step 20 (drag): renders item2: anchor"
             - "after step 21 (typeText): renders item1: positionFromAnchor"
             - "after step 22 (typeText): renders item2: positionFromAnchor"
-            - "after step 23 (setBoolean): renders item1: movable"
-            - "after step 24 (setBoolean): renders item2: movable"
             - "after step 26 (typeMath): renders item2: anchor"
             - "after step 27 (typeText): renders item1: positionFromAnchor"
             - "after step 28 (typeText): renders item2: positionFromAnchor"
-            - "after step 29 (setBoolean): renders item1: movable"
-            - "after step 31 (setBoolean): renders item2: movable"
             - "after step 32 (drag): renders item2: anchor"
-            - 'unexpected error cells-unknown-prop at "$item2.draggable"'
 ```
 
 ```yaml case
@@ -3578,35 +3552,22 @@ expectedFailures:
         ref: "#3508, #4238, #4237, #4665"
         reason: "a number has no anchor or draggable property (an error at each reference, and the bound inputs are empty or false); a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the number; a drag writes back only the x of an anchor from an input"
         fails:
-            - "after the load: d2 shows"
-            - "after the load: renders item1: positionFromAnchor"
-            - "after step 1 (drag): a1 shows"
-            - "after step 1 (drag): renders item1: anchor"
-            - "after step 2 (drag): a2 shows"
-            - "after step 4 (typeMath): renders item2: anchor"
-            - "after step 5 (typeText): renders item1: positionFromAnchor"
-            - "after step 6 (typeText): renders item2: positionFromAnchor"
-            - "after step 7 (setBoolean): renders item1: movable"
-            - "after step 8 (setBoolean): renders item2: movable"
-            - "after step 9 (drag): renders item1: anchor"
-            - "after step 10 (drag): renders item2: anchor"
-            - "after step 13 (drag): renders item1: anchor"
-            - "after step 15 (setBoolean): renders item1: movable"
-            - "after step 16 (setBoolean): renders item2: movable"
-            - "after step 19 (drag): renders item1: anchor"
-            - "after step 20 (drag): renders item2: anchor"
-            - "after step 21 (typeText): renders item1: positionFromAnchor"
-            - "after step 22 (typeText): renders item2: positionFromAnchor"
-            - "after step 23 (setBoolean): renders item1: movable"
-            - "after step 24 (setBoolean): renders item2: movable"
-            - "after step 26 (typeMath): renders item2: anchor"
-            - "after step 27 (typeText): renders item1: positionFromAnchor"
-            - "after step 28 (typeText): renders item2: positionFromAnchor"
-            - "after step 29 (setBoolean): renders item1: movable"
-            - "after step 31 (setBoolean): renders item2: movable"
-            - "after step 32 (drag): renders item2: anchor"
-            - 'unexpected error cells-unknown-prop at "$item2.anchor"'
-            - 'unexpected error cells-unknown-prop at "$item2.draggable"'
+            - 'after the load: renders item1: positionFromAnchor'
+            - 'after step 5 (typeText): renders item1: positionFromAnchor'
+            - 'after step 6 (typeText): renders item2: positionFromAnchor'
+            - 'after step 7 (setBoolean): renders item1: movable'
+            - 'after step 8 (setBoolean): renders item2: movable'
+            - 'after step 9 (drag): renders item1: anchor'
+            - 'after step 10 (drag): renders item2: anchor'
+            - 'after step 19 (drag): renders item1: anchor'
+            - 'after step 20 (drag): renders item2: anchor'
+            - 'after step 21 (typeText): renders item1: positionFromAnchor'
+            - 'after step 22 (typeText): renders item2: positionFromAnchor'
+            - 'after step 26 (typeMath): renders item2: anchor'
+            - 'after step 27 (typeText): renders item1: positionFromAnchor'
+            - 'after step 28 (typeText): renders item2: positionFromAnchor'
+            - 'after step 32 (drag): renders item2: anchor'
+            - 'after step 18 (typeMath): renders item2: anchor'
 ```
 
 ```yaml case

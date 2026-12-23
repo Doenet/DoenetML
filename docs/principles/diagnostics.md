@@ -2192,7 +2192,6 @@ expectedFailures:
             - 'after the load: r8 shows'
             - 'after the load: no error at "<math>1, 2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l3\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l5\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
 ```

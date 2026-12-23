@@ -3097,10 +3097,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
 ```
 
 ```yaml case

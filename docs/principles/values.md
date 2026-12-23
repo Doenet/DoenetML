@@ -1326,21 +1326,7 @@ expectedFailures:
         ref: "#2992, #4455"
         reason: "a comparison in an award of a boolean answer is refused, and the answer is an error; an award that is a missing boolean credits an unchecked box"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 5 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
             - "after step 6 (submit): p1 shows"
-            - 'after step 6 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 7 (typeText): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 8 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 9 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 10 (typeText): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 11 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 12 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - "after step 13 (submit): Error"
 ```
 
 ```yaml case
@@ -1630,17 +1616,8 @@ expectedFailures:
         fails:
             - "after the load: x shows"
             - "after the load: c shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after the load: unexpected error cells-path-too-deep at "$a[1].text"'
             - "after step 1 (typeMath): c shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l[2].latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$a[1].text"'
             - "after step 2 (reload): c shows"
-            - 'after step 2 (reload): unexpected error cells-path-too-deep at "$l[2].latex"'
-            - 'after step 2 (reload): unexpected error cells-path-too-deep at "$l[1].latex"'
-            - 'after step 2 (reload): unexpected error cells-path-too-deep at "$a[1].text"'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"u\"'
             - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"u\"'
             - 'after step 2 (reload): unexpected warning cells-unsupported at "<p name=\"u\"'
@@ -2033,28 +2010,14 @@ expectedFailures:
         ref: "#4284, #2674, #4466"
         reason: "the maxNumber from an input is refused, so the list keeps every entry; the list holding $m[1] is refused (cells-bad-math); no error at $m[1] and $m[2], and no info at $l[$k]"
         fails:
-            - "after the load: $r2.numItems is"
-            - "after the load: $r2[2] is"
-            - 'after the load: no error at "$m[1]"'
-            - 'after the load: no error at "$m[2]"'
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): no error at "$m[1]"'
-            - 'after step 1 (typeMath): no error at "$m[2]"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
-            - 'after step 2 (typeMath): no error at "$m[1]"'
-            - 'after step 2 (typeMath): no error at "$m[2]"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 3 (typeMath): p1 shows"
-            - 'after step 3 (typeMath): no error at "$m[1]"'
-            - 'after step 3 (typeMath): no error at "$m[2]"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
-            - 'after step 3 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
 ```
 
 ```yaml case
@@ -3493,10 +3456,10 @@ expectedFailures:
         ref: "#2992"
         reason: "a <when> in an award of a boolean answer is refused"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'no warning at "$b'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><booleanInput name=\"bi\"/'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
+            - 'after the load: unexpected error cells-bad-math at "<answer name=\"a\"><booleanInput name=\"bi\"/><award><when>$bi = not ($b = 1)</when></award>'
 ```
 
 ```yaml case

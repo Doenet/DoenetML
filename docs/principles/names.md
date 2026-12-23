@@ -646,14 +646,11 @@ expectedFailures:
             - 'after the load: k shows'
             - 'after the load: m shows'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[$two].value[$two]"'
             - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
             - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
             - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[$one]"'
             - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$vl[2].value[1]"'
 ```
 
 ```yaml case
@@ -803,20 +800,15 @@ expectedFailures:
         fails:
             - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
             - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
             - 'after step 4 (typeMath): p shows'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
 ```
 
 ```yaml case

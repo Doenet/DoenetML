@@ -1192,7 +1192,12 @@ expectedFailures:
         ref: "#4577"
         reason: "a repeat over an empty list of texts stops the load"
         fails:
-            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$v\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$w\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$u\"/>"'
 ```
 
 ```yaml case

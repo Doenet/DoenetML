@@ -19,9 +19,6 @@
     "reference/tally.mdx#ca714701f7": {
         "ref": "#3913, #2960",
         "reason": "$t.categories shows only its first category (#3913); size is unsupported on <chart> (#2960)",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"size=\\\"small\\\"\""
-        ]
+        "fails": ["after the load: shows"]
     }
 }
