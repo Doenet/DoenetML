@@ -74,14 +74,14 @@ steps:
 
 ```yaml case
 name: what a picked option holds stays live
-doenetML: <mathInput name="mi" prefill="x"/><select><option><p>a $mi</p></option><option><p>b $mi</p></option></select>
+doenetML: <mathInput name="mi" prefill="x"/><select><option><p>a $mi</p></option><option><p>b $mi</p></option></select><p><select numToSelect="3" withReplacement><option>$mi</option></select></p>
 variants: [1, 2]
-expect: { shows: "[x] «o» x" }
+expect: { shows: "[x] «o» x x, x, x" }
 steps:
     - do: typeMath
       name: mi
       value: y
-      expect: { shows: "[y] «o» y" }
+      expect: { shows: "[y] «o» y y, y, y" }
 ```
 
 ```yaml case
@@ -142,41 +142,13 @@ expectedFailures:
 
 ```yaml case
 principle: CHOICES-2.3
-name: an extend of what holds a repeat of selects shows the same picks as the iterations come and go
+name: an extend of what holds a repeat of selects, and an extend of that, show the same picks as the iterations come and go
 doenetML: |
     <mathInput name="n" prefill="1"/>
     <setup><sequence length="$n" name="s"/></setup>
     <p name="p1"><repeat for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
-    <p extend="$p1"/>
-expect: { shows: "[1] |«a» |«a»" }
-steps:
-    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
-    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
-    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
-```
-
-```yaml case
-principle: CHOICES-2.3
-name: a reference to a repeat of selects, and an extend of what holds it, show the same picks as the iterations come and go
-doenetML: |
-    <mathInput name="n" prefill="1"/>
-    <setup><sequence length="$n" name="s"/></setup>
-    <p><repeat name="r" for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
-    <p name="p2">$r</p>
-    <p extend="$p2"/>
+    <p extend="$p1" name="p3"/>
+    <p extend="$p3"/>
 expect: { shows: "[1] |«a» |«a» |«a»" }
 steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
@@ -184,21 +156,44 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b»" } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of an extend of what holds it is cells-uncopyable-type"
+        ref: "#3868"
+        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of that extend is cells-uncopyable-type"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$r"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'unexpected error cells-unsupported at "<p extend=\"$p1\" name=\"p3\"/>"'
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
+```
+
+```yaml case
+principle: CHOICES-2.3
+name: a reference to a repeat of selects, an extend of what holds it, and an extend of that, show the same picks as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><sequence length="$n" name="s"/></setup>
+    <p><repeat name="r" for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
+    <p name="p2">$r</p>
+    <p extend="$p2" name="p4"/>
+    <p extend="$p4"/>
+expect: { shows: "[1] |«a» |«a» |«a» |«a»" }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b»" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of an extend of what holds it is cells-uncopyable-type, and one more extend a boxed referent"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'unexpected error cells-unsupported at "$r"'
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\" name=\"p4\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p4\"/>"'
 ```
 
 ```yaml case
@@ -220,6 +215,38 @@ expectedFailures:
             - 'after the load (variant 1): unexpected error cells-banned at "<select extend=\"$o\"/>"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected error cells-banned at "<select extend=\"$o\"/>"'
+```
+
+```yaml case
+name: an extend of a select whose picks hold a repeat of selects shows the same picks
+variants: [1, 2]
+doenetML: |
+    <select name="o" numToSelect="2" withReplacement>
+      <option><p>|<repeat for="2 3" valueName="x"><select numToSelect="2"><option><number>$x^2</number></option><option><number>$x^3</number></option></select></repeat>|</p></option>
+    </select>
+    <select extend="$o"/>
+expect: { shows: "|«a»||«b»| |«a»||«b»|" }
+expectedFailures:
+    cells:
+        ref: "#3893"
+        reason: "an extend of a <select> is cells-banned"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'unexpected error cells-banned at "<select extend=\"$o\"/>"'
+```
+
+```yaml case
+name: extends of a prime selection, of an extend and of a paragraph holding it show the same picks, sorted with replacement too
+variants: [1, 2]
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p name="p1"><selectPrimeNumbers name="a" to="100"/> <selectPrimeNumbers name="b" to="100" numToSelect="20" withReplacement sort="increasing"/></p>
+    <p><selectPrimeNumbers extend="$a" name="a2"/> <selectPrimeNumbers extend="$a2"/> <selectPrimeNumbers extend="$b"/></p>
+    <p extend="$p1" name="p2"/>
+    <p extend="$p2"/>
+    <p><boolean>$b[1] &lt;= $b[2] and $b[2] &lt;= $b[3] and $b[3] &lt;= $b[4] and $b[4] &lt;= $b[5] and $b[5] &lt;= $b[6] and $b[6] &lt;= $b[7] and $b[7] &lt;= $b[8] and $b[8] &lt;= $b[9] and $b[9] &lt;= $b[10] and $b[10] &lt;= $b[11] and $b[11] &lt;= $b[12] and $b[12] &lt;= $b[13] and $b[13] &lt;= $b[14] and $b[14] &lt;= $b[15] and $b[15] &lt;= $b[16] and $b[16] &lt;= $b[17] and $b[17] &lt;= $b[18] and $b[18] &lt;= $b[19] and $b[19] &lt;= $b[20]</boolean></p>
+expect: { shows: "«a» «b» «a» «a» «b» «a» «b» «a» «b» true" }
 ```
 
 ```yaml case
@@ -868,6 +895,109 @@ steps:
     - { do: reload, expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
 ```
 
+```yaml case
+name: selections in a repeat over a sequence from an input, a reference to it, and extends of extends keep their picks as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <setup><sequence length="$n" name="s"/></setup>
+    <p name="p1"><repeat name="r" for="$s">|<selectFromSequence to="100"/></repeat></p>
+    <p name="p2">$r</p>
+    <p extend="$p1" name="p3"/>
+    <p extend="$p2" name="p4"/>
+    <p extend="$p3"/>
+    <p extend="$p4"/>
+expect: { shows: "[0]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a» |«a» |«a» |«a» |«a»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a» |«a» |«a» |«a» |«a»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b»" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f»" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of what holds a reference to a repeat of selections is cells-uncopyable-type, so is an extend of an extend of what holds the repeat, and an extend of that is a boxed referent"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\" name=\"p4\"/>"'
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p4\"/>"'
+```
+
+```yaml case
+name: a prime selection and a prime sampler in an iteration, a reference to the repeat and an extend of what holds it keep their values as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <setup><sequence name="seq" length="$n"/></setup>
+    <p name="p1"><repeat for="$seq" name="r">|<selectPrimeNumbers to="100"/>/<samplePrimeNumbers to="1000"/></repeat></p>
+    <p>$r</p>
+    <p extend="$p1"/>
+expect: { shows: "[0]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
+```
+
+```yaml case
+name: prime selections and samplers in a repeat over a sequence from an input, a reference to it, and extends of extends keep their values as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <setup><sequence name="seq" length="$n"/></setup>
+    <p name="p1"><repeat for="$seq" name="r">|<selectPrimeNumbers to="100"/>/<samplePrimeNumbers to="1000"/></repeat></p>
+    <p name="p2">$r</p>
+    <p extend="$p1" name="p3"/>
+    <p extend="$p2" name="p4"/>
+    <p extend="$p3"/>
+    <p extend="$p4"/>
+expect: { shows: "[0]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of what holds a reference to a repeat of selections is cells-uncopyable-type, so is an extend of an extend of what holds the repeat, and an extend of that is a boxed referent"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p2\" name=\"p4\"/>"'
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p4\"/>"'
+```
+
 ### CHOICES-2.4: a selection never fails by chance
 
 **Rule.** If a valid choice exists, the selection finds one, drawing among the valid choices
@@ -906,6 +1036,33 @@ expectedFailures:
             - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
             - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
             - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
+```
+
+```yaml case
+name: a selection finds its one valid combination, though most combinations are left out
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectFromSequence from="1" to="3" numToSelect="2" excludeCombinations="(1 2) (1 3) (2 1) (3 1) (3 2)"/></p>
+    <p><selectPrimeNumbers numToSelect="2" to="5" excludeCombinations="(2 3) (2 5) (3 2) (5 2) (3 5)"/></p>
+variants: [1, 2]
+expect: { shows: "2, 3 5, 3" }
+expectedFailures:
+    js:
+        ref: "#4635"
+        reason: "over 70% of the combinations left out is an error at load (e0044, e0051), though one remains"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'unexpected error doenet-e0044 at "<selectFromSequence from=\"1\"'
+            - 'unexpected error doenet-e0051 at "<selectPrimeNumbers numToSelect=\"2\"'
+    cells:
+        ref: "#4636"
+        reason: "over 70% of the combinations left out is an error at load (cells-choice-domain), though one remains"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'unexpected error cells-choice-domain at "<selectFromSequence from=\"1\"'
+            - 'unexpected error cells-choice-domain at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case
@@ -1231,10 +1388,11 @@ name: a numToSelect may read a chain of numbers and maths written after the sele
 doenetML: |
     <variantControl uniqueVariants="false"/>
     <p><selectPrimeNumbers numToSelect="$n" withReplacement name="s" from="1020" to="1050" exclude="1031 1049"/></p>
+    <p><selectFromSequence numToSelect="$n" withReplacement name="t" from="-4" to="4" step="2" exclude="0"/></p>
     <setup><number extend="$n3" name="n2"/><math extend="$num1" name="n"/><math name="num1">$n2+$num2+2</math><math name="num2">$n3+$num3</math><number extend="$num3" name="n3"/><number name="num3">1</number></setup>
-    <p>$s.numItems</p>
+    <p>$s.numItems $t.numItems</p>
 variants: [1, 2]
-expect: { shows: "«s» 5" }
+expect: { shows: "«s» «t» 5 5" }
 ```
 
 ```yaml case
@@ -6031,6 +6189,25 @@ expect: { shows: «a» }
 steps:
     - do: load
       expect: { shows: «a» }
+```
+
+```yaml case
+name: each selection, and each sampler with variantDeterminesSeed, draws the same in the same variant on every load, and others in another variant (many draws from large ranges, so a repeat by chance is negligible)
+doenetML: |
+    <p name="a"><selectFromSequence from="1" to="100" numToSelect="5"/></p>
+    <p name="b"><selectFromSequence type="letters" from="a" to="z" numToSelect="3"/></p>
+    <p name="c"><selectFromSequence type="math" from="x" step="y" length="10" numToSelect="2"/></p>
+    <p name="d"><selectRandomNumbers numToSelect="3" type="discreteUniform" from="1" to="1000"/></p>
+    <p name="e"><sampleRandomNumbers numSamples="3" type="discreteUniform" from="1" to="1000" variantDeterminesSeed/></p>
+    <p name="f"><selectPrimeNumbers numToSelect="3" to="1000"/></p>
+    <p name="g"><samplePrimeNumbers numSamples="3" to="1000" variantDeterminesSeed/></p>
+    <p name="h"><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="10 20 30" numDraws="12" variantDeterminesSeed/></p>
+variants: [1]
+expect: { shows: "«all»" }
+steps:
+    - { do: load, expect: { shows: "«all»" } }
+    - { do: load, variant: 2, expect: { shows: "«≠all»" } }
+    - { do: load, variant: 7, expect: { shows: "«≠all»" } }
 ```
 
 ### CHOICES-1.7: adding content that isn't random doesn't change a variant's selections

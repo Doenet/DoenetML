@@ -296,7 +296,8 @@ is shown would tell the author after a reader had met it.
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
-after its input), #3982 (the cells core refuses `for`), #4410 (the cells core sends an input in an
+after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the cells core
+gives no warning for a label that labels nothing), #4410 (the cells core sends an input in an
 equation no name from it, and reports it).
 
 **Cases.**
@@ -581,8 +582,8 @@ expect:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
     cells:
-        ref: "#3982"
-        reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
+        ref: "#4128"
+        reason: "no warning"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
 ```
@@ -1318,6 +1319,29 @@ expectedFailures:
         reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
+```
+
+```yaml case
+name: an index from a blank input in an iteration lifted out by a reference is one info at the index, and follows the input
+doenetML: |
+    <mathInput name="n"/>
+    <list name="g">7</list>
+    <repeatForSequence from="1" to="5" valueName="i" name="r"><p><number>$i</number> $g[$n]</p></repeatForSequence>
+    <div>$r[3]</div>
+expect:
+    shows: "[] 7 1 ＿ 2 ＿ 3 ＿ 4 ＿ 5 ＿ 3 ＿"
+    diagnostics:
+        - { level: info, marks: "$g[$n]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" } }
+expectedFailures:
+    cells:
+        ref: "#3794, #3949"
+        reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "$r[3]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$g[$n]"'
 ```
 
 ```yaml case

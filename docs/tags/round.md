@@ -56,6 +56,53 @@ steps:
       expect: { shows: "[3] 3.142" }
 ```
 
+### round.shows-digits: a round shows the digits it rounds to
+
+**Statement.** A round shows the digits it rounds to: with `numDecimals="10"`, each of the ten
+places, and with `numDigits="8"`, each of the eight significant digits (it adds no zeros at the end,
+so `2` to three places shows `2`). Written on the round, `displayDigits` or `displayDecimals`
+decides what it shows instead; its value is still the one it rounds to. The digits it rounds to are
+what the round brings with it: in a list, a display setting written on the list decides over them,
+and with none written there the round shows its own (LISTS-1.5); one written on a container around
+the round, such as a section, replaces only the usual default, so it leaves them alone
+(INHERITANCE-1.8).
+
+```yaml case
+name: a round with numDecimals shows each place it rounds to
+doenetML: <p><round numDecimals="10">1/7</round> <round numDecimals="5">2/3</round> <round numDecimals="10">-3/7</round> <round numDecimals="3">2</round></p>
+expect: { shows: "0.1428571429 0.66667 -0.4285714286 2" }
+```
+
+```yaml case
+name: a round with numDigits shows each significant digit it rounds to
+doenetML: <p><round numDigits="8">1/7</round> <round numDigits="6">200/3</round> <round numDigits="7">22/7</round></p>
+expect: { shows: "0.14285714 66.6667 3.142857" }
+```
+
+```yaml case
+name: displayDigits written on a round decides what it shows, not its value
+doenetML: <p name="p"><round name="a" numDecimals="10" displayDigits="3">1/7</round> <round numDecimals="10" displayDigits="3">-3/7</round></p><p name="v"><number>10000000000 $a</number></p>
+expect: { showsOf: [{ name: p, shows: "0.143 -0.429" }, { name: v, shows: "1428571429" }] }
+expectedFailures:
+    cells:
+        ref: "#4648"
+        reason: "displayDigits on a round is ignored: it shows every digit it rounds to"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: displayDecimals written on a round decides what it shows, not its value
+doenetML: <p><round name="a" numDigits="4" displayDecimals="2">1/7</round> <round numDecimals="10" displayDecimals="4">-3/7</round></p>
+expect: { shows: "0.14 -0.4286", references: [{ ref: "$a", value: 0.1429 }] }
+expectedFailures:
+    cells:
+        ref: "#4648"
+        reason: "displayDecimals on a round is ignored: it shows every digit it rounds to"
+        fails:
+            - "after the load: shows"
+```
+
 ## Diagnostics
 
 ### round.attributes: an empty, invalid or overspecified attribute
