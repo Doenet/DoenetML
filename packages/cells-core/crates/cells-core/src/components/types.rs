@@ -508,7 +508,9 @@ impl ComponentType {
             PolygonOverIterations => Presents(Polygon),
             PointListOverIterations => Presents(PointList),
             BoundMatrixInput => Presents(MatrixInput),
-            StructuralSequence | StructuralLetterSequence => Presents(Sequence),
+            StructuralSequence | StructuralLetterSequence | StructuralMathSequence => {
+                Presents(Sequence)
+            }
             // The iterates of a function, a list of maths (LISTS-1.3).
             FunctionIterates => Presents(MathList),
 
